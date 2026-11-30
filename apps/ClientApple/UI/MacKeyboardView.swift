@@ -101,13 +101,14 @@ struct MacKeyboardView: View {
             modifierStrip
             keyRow(showingSymbols ? Self.digitRow : Self.letterRow1)
             keyRow(showingSymbols ? Self.symbolRow2 : Self.letterRow2)
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 keyRow(showingSymbols ? Self.symbolRow3 : Self.letterRow3)
-                actionKey("⌫", scancode: MacKeycodeMap.deleteBackward, minWidth: 44)
+                flexibleActionKey("⌫", scancode: MacKeycodeMap.deleteBackward, minWidth: 36, maxWidth: 48)
             }
             bottomRow
         }
-        .padding(10)
+        .padding(8)
+        .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
@@ -127,25 +128,39 @@ struct MacKeyboardView: View {
     }
 
     private var bottomRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Button(showingSymbols ? "ABC" : "123") {
                 showingSymbols.toggle()
             }
             .font(.caption.weight(.semibold))
-            .frame(minWidth: 44, minHeight: 36)
-            .padding(.horizontal, 6)
+            .frame(minWidth: 0, maxWidth: 46, minHeight: 36)
             .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-            actionKey("Space", scancode: MacKeycodeMap.space, minWidth: 88)
-            actionKey("⏎", scancode: MacKeycodeMap.returnKey, minWidth: 44)
-            actionKey("←", scancode: MacKeycodeMap.leftArrow, minWidth: 32)
-            actionKey("↓", scancode: MacKeycodeMap.downArrow, minWidth: 32)
-            actionKey("↑", scancode: MacKeycodeMap.upArrow, minWidth: 32)
-            actionKey("→", scancode: MacKeycodeMap.rightArrow, minWidth: 32)
+            flexibleActionKey("Space", scancode: MacKeycodeMap.space, minWidth: 48, maxWidth: .infinity)
+                .layoutPriority(1)
+            flexibleActionKey("⏎", scancode: MacKeycodeMap.returnKey, minWidth: 0, maxWidth: 46)
+            flexibleActionKey("←", scancode: MacKeycodeMap.leftArrow, minWidth: 0, maxWidth: 34)
+            flexibleActionKey("↓", scancode: MacKeycodeMap.downArrow, minWidth: 0, maxWidth: 34)
+            flexibleActionKey("↑", scancode: MacKeycodeMap.upArrow, minWidth: 0, maxWidth: 34)
+            flexibleActionKey("→", scancode: MacKeycodeMap.rightArrow, minWidth: 0, maxWidth: 34)
         }
     }
 
+    private func flexibleActionKey(
+        _ label: String,
+        scancode: UInt16,
+        minWidth: CGFloat,
+        maxWidth: CGFloat
+    ) -> some View {
+        Button(label) {
+            Task { await store.tapOnScreenKey(scancode: scancode) }
+        }
+        .font(.caption.weight(.semibold))
+        .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: 36)
+        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+    }
+
     private func keyRow(_ keys: [KeyCap]) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(keys) { key in
                 Button(key.label) {
                     Task {
@@ -153,7 +168,7 @@ struct MacKeyboardView: View {
                     }
                 }
                 .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 38)
                 .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
             }
         }

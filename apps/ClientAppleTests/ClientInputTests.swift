@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import VetroClient
@@ -466,5 +467,22 @@ struct ClientPhysicalInputTests {
                 .key(scancode: 0x13, isDown: false, modifiers: [])
             ]
         )
+    }
+
+    @MainActor
+    @Test("On-screen MacKeyboardView fits within a 390 pt portrait window without horizontal overflow")
+    func macKeyboardFitsWithinPortraitWidth() {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let host = UIHostingController(rootView: MacKeyboardView(store: store))
+        let narrowSize = host.sizeThatFits(in: CGSize(width: 320, height: 400))
+        let portraitSize = host.sizeThatFits(in: CGSize(width: 370, height: 400))
+        #expect(narrowSize.width <= 321)
+        #expect(portraitSize.width <= 371)
+        #expect(narrowSize.width < portraitSize.width)
     }
 }
