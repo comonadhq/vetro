@@ -39,6 +39,9 @@ extension HostQuicServer {
             return
         }
         let sessionID = active.id
+        defer {
+            liveSessionIDs.remove(sessionID)
+        }
         if let sessionEventHandler {
             await sessionEventHandler(.connected(session))
         }
@@ -149,11 +152,10 @@ extension HostQuicServer {
         do throws(NetworkAdapterError) {
             try ensurePendingAttemptValid(attemptID)
             activeSavedPairingAttempts[remoteKey, default: [:]][attemptID] = attemptRevocationGeneration
-            try await sendServerHandshakeReady(on: channel, transport: &transport)
             return try await installActiveSession(
                 attemptID: attemptID,
                 peerID: peerID,
-                transport: transport,
+                transport: &transport,
                 wasNewlyPaired: true,
                 on: channel
             )
@@ -214,12 +216,11 @@ extension HostQuicServer {
         var transport = responderResult.transport
         try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
         try ensurePendingAttemptValid(attemptID)
-        try await sendServerHandshakeReady(on: channel, transport: &transport)
         let peerID = String(remoteKey.hexString.prefix(16))
         return try await installActiveSession(
             attemptID: attemptID,
             peerID: peerID,
-            transport: transport,
+            transport: &transport,
             wasNewlyPaired: false,
             on: channel
         )
@@ -338,44 +339,86 @@ extension HostQuicServer {
     func installActiveSession(
         attemptID: UUID,
         peerID: String,
-        transport: TransportSession,
+        transport: inout TransportSession,
         wasNewlyPaired: Bool,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         try ensurePendingAttemptValid(attemptID)
-        let attemptRevocationGeneration = pendingHandshakes[attemptID]?.revocationGeneration ?? 0
+        guard let attempt = pendingHandshakes[attemptID] else {
+            throw .unauthorizedPeer
+        }
         var machine = SessionStateMachine()
         do {
             try machine.completeHandshake(peerID: peerID, inputEnabled: defaultInputEnabled)
         } catch {
             throw .protocolViolation(error)
         }
-        var staleChannel: QuicStreamChannel?
-        if let existing = activeConnection {
-            guard existing.peerPublicKey == transport.remoteStaticPublicKey else {
+        let remoteKey = transport.remoteStaticPublicKey
+        let previous = activeConnection
+        if let existing = previous {
+            guard existing.peerPublicKey == remoteKey else {
                 throw .hostBusy
             }
-            staleChannel = existing.channel
         }
+        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
+        let sessionID = UUID()
         activeConnection = ActiveConnection(
-            id: UUID(),
-            peerPublicKey: transport.remoteStaticPublicKey,
+            id: sessionID,
+            peerPublicKey: remoteKey,
+            revocationGeneration: attempt.revocationGeneration,
             channel: channel,
             transport: transport,
             stateMachine: machine,
             shortAuthenticationString: transport.shortAuthenticationString
         )
-        if wasNewlyPaired {
-            committedPairingRevocationGenerations[transport.remoteStaticPublicKey] = attemptRevocationGeneration
-            removeSavedPairingAttempt(attemptID, for: transport.remoteStaticPublicKey)
+        liveSessionIDs.insert(sessionID)
+        do throws(NetworkAdapterError) {
+            try await channel.sendRaw(readyBytes)
+        } catch {
+            liveSessionIDs.remove(sessionID)
+            restorePreviousConnectionIfStillValid(
+                previous,
+                replacing: sessionID,
+                acceptedEpoch: attempt.serverEpoch
+            )
+            throw error
         }
-        await staleChannel?.close()
+        guard activeConnection?.id == sessionID else {
+            liveSessionIDs.remove(sessionID)
+            throw .connectionClosed
+        }
+        if wasNewlyPaired {
+            committedPairingRevocationGenerations[remoteKey] = attempt.revocationGeneration
+            removeSavedPairingAttempt(attemptID, for: remoteKey)
+        }
+        await previous?.channel.close()
+        if activeConnection?.id != sessionID {
+            liveSessionIDs.remove(sessionID)
+        }
         return AuthenticatedPeerSession(
             peerID: peerID,
-            peerPublicKey: transport.remoteStaticPublicKey,
+            peerPublicKey: remoteKey,
             shortAuthenticationString: transport.shortAuthenticationString,
             wasNewlyPaired: wasNewlyPaired,
             sessionState: machine
         )
+    }
+
+    private func restorePreviousConnectionIfStillValid(
+        _ previous: ActiveConnection?,
+        replacing candidateSessionID: UUID,
+        acceptedEpoch: UInt64
+    ) {
+        guard activeConnection?.id == candidateSessionID else {
+            return
+        }
+        if let previous,
+           liveSessionIDs.contains(previous.id),
+           isServerEpochValid(acceptedEpoch),
+           !isPeerRevoked(previous.peerPublicKey, since: previous.revocationGeneration) {
+            activeConnection = previous
+        } else {
+            activeConnection = nil
+        }
     }
 }

@@ -145,18 +145,16 @@ func verifyClientHandshakeConfirmation(
     }
 }
 
-func sendServerHandshakeReady(
-    on channel: QuicStreamChannel,
+func encodeServerHandshakeReady(
     transport: inout TransportSession
-) async throws(NetworkAdapterError) {
+) throws(NetworkAdapterError) -> Data {
     let encryptedAck: Data
     do {
         encryptedAck = try transport.encrypt(HandshakeConfirmation.serverReadyTag)
     } catch {
         throw .noise(error)
     }
-    let responseBytes = try HandshakeFinalResponse.ready(encryptedAck: encryptedAck).encode()
-    try await channel.sendRaw(responseBytes)
+    return try HandshakeFinalResponse.ready(encryptedAck: encryptedAck).encode()
 }
 
 func bigEndianUInt16(_ value: UInt16) -> [UInt8] {

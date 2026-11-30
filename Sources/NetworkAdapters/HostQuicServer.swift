@@ -45,6 +45,7 @@ public actor HostQuicServer {
     struct ActiveConnection {
         let id: UUID
         let peerPublicKey: NoisePublicKey
+        let revocationGeneration: UInt64
         let channel: QuicStreamChannel
         var transport: TransportSession
         var stateMachine: SessionStateMachine
@@ -79,6 +80,7 @@ public actor HostQuicServer {
     private var startingListeners: [UInt64: NWListener] = [:]
     private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
     var activeConnection: ActiveConnection?
+    var liveSessionIDs: Set<UUID> = []
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
@@ -229,6 +231,7 @@ public actor HostQuicServer {
         let pendingChannels = invalidateAllPendingHandshakes()
         let activeChannel = activeConnection?.channel
         activeConnection = nil
+        liveSessionIDs.removeAll()
 
         for pendingListener in pendingListeners {
             pendingListener.cancel()
