@@ -7,6 +7,7 @@
     { "path": ".github/workflows/ci.yml", "obligation": "HOST-SEC-1" },
     { "path": "Package.swift", "obligation": "HOST-CAP-1" },
     { "path": "project.yml", "obligation": "HOST-SEC-1" },
+    { "path": "SECURITY.md", "obligation": "HOST-SEC-1" },
     { "path": "docs/plans/vetro-v1/B01.md", "obligation": "HOST-CAP-1" },
     { "path": "docs/reference/b01-s2-host-contract.md", "obligation": "HOST-CAP-1" },
     { "path": "Sources/CapturePipeline/**", "obligation": "HOST-CAP-1" },
@@ -15,6 +16,7 @@
     { "path": "Tests/CapturePipelineTests/**", "obligation": "HOST-CAP-1" },
     { "path": "Tests/InputEngineTests/**", "obligation": "HOST-REL-1" },
     { "path": "Tests/NetworkAdaptersTests/**", "obligation": "HOST-SEC-1" },
+    { "path": "Tests/TransportCoreTests/AccessPolicyTests.swift", "obligation": "HOST-SEC-1" },
     { "path": "apps/HostMac/**", "obligation": "HOST-SEC-1" },
     { "path": "apps/HostMacTests/**", "obligation": "HOST-TCC-1" },
     { "path": "formal/*", "obligation": "HOST-REL-1" }
