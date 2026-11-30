@@ -330,6 +330,8 @@ struct HardwareVideoRendererTests {
         #expect(keyframeRequestCount == 1)
 
         sink.simulateFailure()
+        #expect(sink.flushAndResetCount == 2)
+        #expect(sink.layerStatus != .failed)
         #expect(keyframeRequestCount == 1)
 
         let droppedDelta = try VideoFramePacket(

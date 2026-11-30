@@ -134,9 +134,6 @@ final class HardwareVideoRenderer {
     }
 
     func handleDisplayLayerFailure() {
-        if recoveryState == .recoveringAfterFailure, keyframeRequestInFlight {
-            return
-        }
         sink.flushAndReset()
         converter.reset()
         recoveryState = .recoveringAfterFailure
