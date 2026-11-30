@@ -151,22 +151,14 @@ struct QRScannerAdapter: Sendable {
     private static func parseRouteEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         if let route = try? TransportRoute.parse(raw) {
             switch route {
-            case let .localNetwork(host, port), let .tailscaleDirect(host, port):
+            case let .localNetwork(host, port):
                 return (host, port)
-            case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                throw .invalidQRCode("unsupported tunnel route for direct connection")
+            case .tailscaleDirect, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                throw .invalidQRCode("only LAN routes are supported in this release")
             }
         }
-        let lower = raw.lowercased()
-        let prefixLength: Int? = if lower.hasPrefix("lan://") {
-            6
-        } else if lower.hasPrefix("ts://") {
-            5
-        } else {
-            nil
-        }
-        if let prefixLength {
-            let remainder = String(raw.dropFirst(prefixLength))
+        if raw.lowercased().hasPrefix("lan://") {
+            let remainder = String(raw.dropFirst(6))
             if remainder.hasPrefix("[") {
                 return try parseBracketedIPv6Endpoint(remainder)
             }

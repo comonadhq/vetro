@@ -173,9 +173,9 @@ struct ClientPairingTests {
         let ipv6Route = try QRScannerAdapter.parseEndpoint("lan://[fe80::1]:54321")
         #expect(ipv6Route.host == "fe80::1")
         #expect(ipv6Route.port == 54321)
-        let tailscaleRoute = try QRScannerAdapter.parseEndpoint("ts://100.64.0.10:54321")
-        #expect(tailscaleRoute.host == "100.64.0.10")
-        #expect(tailscaleRoute.port == 54321)
+        #expect(throws: ClientPairingError.self) {
+            _ = try QRScannerAdapter.parseEndpoint("ts://100.64.0.10:54321")
+        }
         #expect(throws: ClientPairingError.self) {
             _ = try QRScannerAdapter.parseEndpoint("cf://relay.example.com")
         }
