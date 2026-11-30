@@ -55,6 +55,38 @@ struct ClientInputTests {
         #expect(scrollOut.events == [.scroll(deltaX: 20, deltaY: 30, isPrecise: true)])
     }
 
+    @Test("Hold-1-finger anchor drift without a second finger does not emit mouse-down")
+    func holdCueRequiresSecondFingerBeforeStartingDrag() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 200)
+
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 6, location: CGPoint(x: 100, y: 100))],
+            at: 4.0,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let armed = engine.evaluateHoldTimer(at: 4.35, cursor: &cursor)
+        #expect(armed.haptic == .dragCueArmed)
+        #expect(cursor.isHoldCueActive)
+
+        let anchorMove = engine.touchesMoved(
+            [TrackpadTouchSample(id: 6, location: CGPoint(x: 130, y: 100))],
+            at: 4.38,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(cursor.isDragging == false)
+        let emittedButtonDown = anchorMove.events.contains { event in
+            if case .pointerButton(_, true, _, _) = event {
+                return true
+            }
+            return false
+        }
+        #expect(emittedButtonDown == false)
+    }
+
     @Test("Hold-1-finger haptic cue plus 2nd-finger drag emits exact drag events and clears on lift")
     func trackpadHoldCueAndSecondFingerDrag() {
         var engine = TrackpadGestureEngine()

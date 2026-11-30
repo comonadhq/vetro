@@ -27,11 +27,17 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     static let twoFingerTapMaxDriftPoints: CGFloat = 12.0
     static let threeFingerSwipeThresholdPoints: CGFloat = 48.0
 
+    struct HoldCueState: Equatable {
+        let anchorTouchID: Int
+        let anchorStart: CGPoint
+        let dragTouchID: Int?
+    }
+
     enum Mode: Equatable {
         case idle
         case singleFingerCandidate(touchID: Int, startPoint: CGPoint, startTime: TimeInterval)
         case singleFingerMove
-        case holdCueArmed(anchorTouchID: Int, dragTouchID: Int?)
+        case holdCueArmed(HoldCueState)
         case dragging(anchorTouchID: Int, dragTouchID: Int)
         case twoFingerCandidate(startCentroid: CGPoint, startTime: TimeInterval)
         case twoFingerScroll
@@ -83,7 +89,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         else {
             return .empty
         }
-        mode = .holdCueArmed(anchorTouchID: touchID, dragTouchID: nil)
+        mode = .holdCueArmed(HoldCueState(anchorTouchID: touchID, anchorStart: current, dragTouchID: nil))
         cursor.isHoldCueActive = true
         cursor.isDragging = false
         return TrackpadGestureOutput(events: [], haptic: .dragCueArmed)
@@ -151,9 +157,11 @@ private extension TrackpadGestureEngine {
             } else if count >= 3 {
                 mode = .threeFingerPending(startCentroid: currentCentroid())
             }
-        case let .holdCueArmed(anchorID, nil):
-            if let second = samples.first(where: { $0.id != anchorID }) {
-                mode = .holdCueArmed(anchorTouchID: anchorID, dragTouchID: second.id)
+        case let .holdCueArmed(cue) where cue.dragTouchID == nil:
+            if let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
+                mode = .holdCueArmed(
+                    HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: second.id)
+                )
             }
         case .twoFingerCandidate where count >= 3:
             mode = .threeFingerPending(startCentroid: currentCentroid())
@@ -203,10 +211,9 @@ private extension TrackpadGestureEngine {
                 surfaceSize: surfaceSize,
                 cursor: &cursor
             )
-        case let .holdCueArmed(anchorID, dragTouchID):
+        case let .holdCueArmed(cue):
             handleHoldCueMove(
-                anchorID: anchorID,
-                moverID: dragTouchID ?? samples.first?.id ?? anchorID,
+                cue: cue,
                 previousTouches: previousTouches,
                 surfaceSize: surfaceSize,
                 cursor: &cursor
@@ -306,12 +313,27 @@ private extension TrackpadGestureEngine {
     }
 
     mutating func handleHoldCueMove(
-        anchorID: Int,
-        moverID: Int,
+        cue: HoldCueState,
         previousTouches: [Int: CGPoint],
         surfaceSize: CGSize,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
+        guard let moverID = cue.dragTouchID else {
+            guard let current = activeTouches[cue.anchorTouchID],
+                  let previous = previousTouches[cue.anchorTouchID],
+                  Self.distance(from: cue.anchorStart, to: current) > Self.tapMaxDriftPoints
+            else {
+                return .empty
+            }
+            mode = .singleFingerMove
+            cursor.isHoldCueActive = false
+            return emitPointerDelta(
+                dx: current.x - previous.x,
+                dy: current.y - previous.y,
+                surfaceSize: surfaceSize,
+                cursor: &cursor
+            )
+        }
         guard let current = activeTouches[moverID], let previous = previousTouches[moverID] else {
             return .empty
         }
@@ -320,7 +342,7 @@ private extension TrackpadGestureEngine {
         guard abs(dx) > 0.5 || abs(dy) > 0.5 else {
             return .empty
         }
-        mode = .dragging(anchorTouchID: anchorID, dragTouchID: moverID)
+        mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID)
         cursor.isHoldCueActive = false
         cursor.isDragging = true
         let startPos = cursor.normalizedPosition
