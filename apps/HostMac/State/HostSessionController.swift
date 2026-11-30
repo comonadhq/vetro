@@ -46,6 +46,8 @@ final class HostSessionController {
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
+    var inputPolicyEpoch: UInt64 = 0
+    var inputPolicyTask: Task<Void, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -126,6 +128,8 @@ final class HostSessionController {
     }
 
     func stopHosting() async {
+        inputPolicyEpoch &+= 1
+        await inputPolicyTask?.value
         resolvePendingManualSAS(false)
         await inputEngine.endSession(nil, reason: .stopHosting)
         await captureCoordinator.stop()
@@ -194,28 +198,18 @@ final class HostSessionController {
             return
         }
         isViewOnly = enabled
-        let targetSessionID = activeSessionID
-        if enabled {
-            await inputEngine.setInputEnabled(
-                false,
-                forSession: targetSessionID,
-                releaseReason: .viewOnlyEnabled
-            )
-            await server?.setDefaultInputEnabled(false)
-            try? await server?.setInputEnabled(false, forSession: targetSessionID)
-        } else {
-            await server?.setDefaultInputEnabled(true)
-            try? await server?.setInputEnabled(true, forSession: targetSessionID)
-            if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID, activeSessionHasDisplayBounds {
-                await inputEngine.setInputEnabled(true, forSession: targetSessionID)
-            }
-        }
-        if let targetSessionID,
-           let payload = try? ControlMessage.setInputEnabled(!enabled).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await server?.sendFrame(frame, forSession: targetSessionID)
-        }
         notifyBadgeObserver()
+        await enqueueInputPolicyUpdate { [weak self] epoch in
+            guard let self else {
+                return
+            }
+            await self.applyInteractivePolicy(
+                enabled: !enabled,
+                epoch: epoch,
+                releaseReason: enabled ? .viewOnlyEnabled : nil,
+                notifyClient: true
+            )
+        }
     }
 
     func recheckPermissions() async {

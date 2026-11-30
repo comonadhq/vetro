@@ -77,44 +77,134 @@ extension HostSessionController {
         }
     }
 
+    func enqueueInputPolicyUpdate(
+        supersedesPrevious: Bool = true,
+        _ operation: @escaping @MainActor (UInt64) async -> Void
+    ) async {
+        if supersedesPrevious {
+            inputPolicyEpoch &+= 1
+        }
+        let epoch = inputPolicyEpoch
+        let previousTask = inputPolicyTask
+        let nextTask = Task { @MainActor in
+            await previousTask?.value
+            guard inputPolicyEpoch == epoch else {
+                return
+            }
+            await operation(epoch)
+        }
+        inputPolicyTask = nextTask
+        await nextTask.value
+    }
+
+    func applyInteractivePolicy(
+        enabled: Bool,
+        epoch: UInt64,
+        releaseReason: InputReleaseReason?,
+        notifyClient: Bool
+    ) async {
+        let targetSessionID = activeSessionID
+        if enabled {
+            await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
+        } else {
+            await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
+        }
+        guard inputPolicyEpoch == epoch else {
+            return
+        }
+        if notifyClient,
+           let targetSessionID,
+           activeSessionID == targetSessionID,
+           let payload = try? ControlMessage.setInputEnabled(enabled).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await server?.sendFrame(frame, forSession: targetSessionID)
+        }
+        notifyBadgeObserver()
+    }
+
+    private func enableInteractivePolicy(for targetSessionID: UUID?, epoch: UInt64) async {
+        await server?.setDefaultInputEnabled(true)
+        guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
+            return
+        }
+        try? await server?.setInputEnabled(true, forSession: targetSessionID)
+        guard inputPolicyEpoch == epoch else {
+            return
+        }
+        if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID, activeSessionHasDisplayBounds {
+            await inputEngine.setInputEnabled(true, forSession: targetSessionID)
+        }
+    }
+
+    private func disableInteractivePolicy(
+        for targetSessionID: UUID?,
+        epoch: UInt64,
+        releaseReason: InputReleaseReason?
+    ) async {
+        if let releaseReason {
+            await inputEngine.setInputEnabled(
+                false,
+                forSession: targetSessionID,
+                releaseReason: releaseReason
+            )
+            guard inputPolicyEpoch == epoch else {
+                return
+            }
+        }
+        await server?.setDefaultInputEnabled(false)
+        guard inputPolicyEpoch == epoch else {
+            return
+        }
+        if let targetSessionID, activeSessionID == targetSessionID {
+            try? await server?.setInputEnabled(false, forSession: targetSessionID)
+        }
+    }
+
     func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
         let accessibilityTrusted = accessibilityChecker.isAccessibilityTrusted()
+        let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
+        screenRecordingBannerMessage = screenGranted
+            ? nil
+            : "Screen Recording permission is required to stream macOS displays."
+
         if accessibilityTrusted {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
             accessibilityBannerMessage = nil
-            await inputEngine.flushPendingReleasesIfTrusted()
-            if wasForced {
-                await server?.setDefaultInputEnabled(!isViewOnly)
-                if let sessionID = activeSessionID {
-                    try? await server?.setInputEnabled(!isViewOnly, forSession: sessionID)
-                    await inputEngine.setInputEnabled(
-                        !isViewOnly && activeSessionHasDisplayBounds,
-                        forSession: sessionID
-                    )
+            notifyBadgeObserver()
+            await enqueueInputPolicyUpdate(supersedesPrevious: wasForced) { [weak self] epoch in
+                guard let self else {
+                    return
                 }
+                await self.inputEngine.flushPendingReleasesIfTrusted()
+                guard self.inputPolicyEpoch == epoch, wasForced else {
+                    return
+                }
+                await self.applyInteractivePolicy(
+                    enabled: !self.isViewOnly && !self.isForcedViewOnly,
+                    epoch: epoch,
+                    releaseReason: nil,
+                    notifyClient: false
+                )
             }
         } else {
             isForcedViewOnly = true
             isViewOnly = true
             accessibilityBannerMessage =
                 "Accessibility permission is missing. Vetro Host is in forced view-only mode."
-            if releaseHeldInputsOnLoss {
-                await inputEngine.setInputEnabled(
-                    false,
-                    forSession: activeSessionID,
-                    releaseReason: .permissionRevoked
+            notifyBadgeObserver()
+            await enqueueInputPolicyUpdate { [weak self] epoch in
+                guard let self else {
+                    return
+                }
+                await self.applyInteractivePolicy(
+                    enabled: false,
+                    epoch: epoch,
+                    releaseReason: releaseHeldInputsOnLoss ? .permissionRevoked : nil,
+                    notifyClient: releaseHeldInputsOnLoss
                 )
             }
-            await server?.setDefaultInputEnabled(false)
-            try? await server?.setInputEnabled(false, forSession: activeSessionID)
         }
-
-        let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
-        screenRecordingBannerMessage = screenGranted
-            ? nil
-            : "Screen Recording permission is required to stream macOS displays."
-        notifyBadgeObserver()
     }
 
     func handleSessionEvent(_ event: HostSessionEvent) async {
@@ -251,9 +341,7 @@ extension HostSessionController {
             }
             activeSessionHasDisplayBounds = true
             isCaptureActive = true
-            if !isViewOnly, !isForcedViewOnly {
-                await inputEngine.setInputEnabled(true, forSession: sessionID)
-            }
+            await enableInputAfterCaptureBoundsReady(for: sessionID)
         } catch CaptureError.encoderInvalidated {
             if activeSessionID == sessionID {
                 isCaptureActive = false
@@ -285,6 +373,24 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+    }
+
+    private func enableInputAfterCaptureBoundsReady(for sessionID: UUID) async {
+        guard !isViewOnly, !isForcedViewOnly else {
+            return
+        }
+        await enqueueInputPolicyUpdate(supersedesPrevious: false) { [weak self] epoch in
+            guard let self,
+                  self.inputPolicyEpoch == epoch,
+                  self.activeSessionID == sessionID,
+                  !self.isViewOnly,
+                  !self.isForcedViewOnly,
+                  self.activeSessionHasDisplayBounds
+            else {
+                return
+            }
+            await self.inputEngine.setInputEnabled(true, forSession: sessionID)
+        }
     }
 
     func notifyBadgeObserver() {

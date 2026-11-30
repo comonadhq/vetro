@@ -117,6 +117,66 @@ final class StubHIDInjector: HIDEventInjector, @unchecked Sendable {
     func recordedActions() -> [InjectedHIDAction] {
         actions.withLock { $0 }
     }
+
+    func hasMouseMoveAction() -> Bool {
+        actions.withLock { recorded in
+            recorded.contains { action in
+                if case .mouseMove = action {
+                    return true
+                }
+                return false
+            }
+        }
+    }
+}
+
+final class GatedKeyReleaseInjector: HIDEventInjector, @unchecked Sendable {
+    private let actions = Mutex<[InjectedHIDAction]>([])
+    private let armed = Mutex<Bool>(false)
+    private let enteredRelease = DispatchSemaphore(value: 0)
+    private let continueRelease = DispatchSemaphore(value: 0)
+
+    func armNextKeyUpGate() {
+        armed.withLock { $0 = true }
+    }
+
+    func waitForKeyUpReleaseEntry(timeout: DispatchTime) -> Bool {
+        enteredRelease.wait(timeout: timeout) == .success
+    }
+
+    func releaseGate() {
+        continueRelease.signal()
+    }
+
+    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        let shouldBlock = armed.withLock { isArmed in
+            guard isArmed, case .key(_, isDown: false, _) = action else {
+                return false
+            }
+            isArmed = false
+            return true
+        }
+        if shouldBlock {
+            enteredRelease.signal()
+            _ = continueRelease.wait(timeout: .now() + 2)
+        }
+        actions.withLock { $0.append(action) }
+    }
+
+    func recordedActions() -> [InjectedHIDAction] {
+        actions.withLock { $0 }
+    }
+
+    func hasMouseMoveAction() -> Bool {
+        actions.withLock { recorded in
+            recorded.contains { action in
+                if case .mouseMove = action {
+                    return true
+                }
+                return false
+            }
+        }
+    }
 }
 
 final class StubAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
