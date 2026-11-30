@@ -7,6 +7,8 @@ public actor InputEngine {
     private var tracker = HeldInputTracker()
     private var pendingReleaseActions: [InjectedHIDAction] = []
     private var displayBounds: DisplayBounds
+    private var activeSessionID: UUID?
+    private var isSessionInputEnabled = true
 
     public private(set) var injectedActionCount = 0
     public private(set) var releaseInvocationCount = 0
@@ -57,14 +59,55 @@ public actor InputEngine {
         displayBounds = bounds
     }
 
-    public func handleInput(_ event: InputEvent, sessionPhase: SessionPhase) throws(InputEngineError) {
+    public func activateSession(_ sessionID: UUID, inputEnabled: Bool) {
+        if let existing = activeSessionID, existing != sessionID {
+            releaseAllInputs(reason: .disconnect)
+        }
+        activeSessionID = sessionID
+        isSessionInputEnabled = inputEnabled
+    }
+
+    public func setInputEnabled(
+        _ enabled: Bool,
+        forSession sessionID: UUID? = nil,
+        releaseReason: InputReleaseReason = .viewOnlyEnabled
+    ) {
+        if let sessionID, activeSessionID != sessionID {
+            return
+        }
+        isSessionInputEnabled = enabled
+        if !enabled {
+            releaseAllInputs(reason: releaseReason)
+        }
+    }
+
+    public func endSession(_ sessionID: UUID? = nil, reason: InputReleaseReason) {
+        if let sessionID, activeSessionID != sessionID {
+            return
+        }
+        activeSessionID = nil
+        isSessionInputEnabled = false
+        releaseAllInputs(reason: reason)
+    }
+
+    public func handleInput(
+        _ event: InputEvent,
+        sessionID: UUID? = nil,
+        sessionPhase: SessionPhase
+    ) throws(InputEngineError) {
+        if let sessionID {
+            guard activeSessionID == sessionID else {
+                throw .sessionInactive
+            }
+        }
         guard case let .active(_, inputEnabled, _) = sessionPhase else {
             throw .sessionInactive
         }
-        guard inputEnabled else {
+        guard inputEnabled, isSessionInputEnabled else {
             throw .protocolViolation(.inputDisabledByHost)
         }
         guard permissionChecker.isAccessibilityTrusted() else {
+            isSessionInputEnabled = false
             enqueueAndDeliverReleases(reason: .permissionRevoked, canDeliverNow: false)
             throw .accessibilityPermissionMissing
         }

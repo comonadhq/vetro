@@ -97,7 +97,7 @@ final class HostSessionController {
 
     func stopHosting() async {
         resolvePendingManualSAS(false)
-        await inputEngine.releaseAllInputs(reason: .stopHosting)
+        await inputEngine.endSession(nil, reason: .stopHosting)
         await captureCoordinator.stop()
         await server.stop()
         isHosting = false
@@ -153,15 +153,18 @@ final class HostSessionController {
             return
         }
         isViewOnly = enabled
+        let targetSessionID = activeSessionID
         await server.setDefaultInputEnabled(!enabled)
-        if enabled {
-            await inputEngine.releaseAllInputs(reason: .viewOnlyEnabled)
-        }
-        try? await server.setInputEnabled(!enabled)
-        if let sessionID = activeSessionID,
+        try? await server.setInputEnabled(!enabled, forSession: targetSessionID)
+        await inputEngine.setInputEnabled(
+            !enabled,
+            forSession: targetSessionID,
+            releaseReason: .viewOnlyEnabled
+        )
+        if let targetSessionID,
            let payload = try? ControlMessage.setInputEnabled(!enabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await server.sendFrame(frame, forSession: sessionID)
+            try? await server.sendFrame(frame, forSession: targetSessionID)
         }
         notifyBadgeObserver()
     }
@@ -177,8 +180,8 @@ final class HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
-        await inputEngine.releaseAllInputs(reason: .revocation)
         if activePeerPublicKey == publicKey {
+            await inputEngine.endSession(activeSessionID, reason: .revocation)
             await captureCoordinator.stop()
             clearActiveSessionState()
         }
@@ -238,6 +241,10 @@ private extension HostSessionController {
             await inputEngine.flushPendingReleasesIfTrusted()
             if wasForced {
                 await server.setDefaultInputEnabled(!isViewOnly)
+                if let sessionID = activeSessionID {
+                    try? await server.setInputEnabled(!isViewOnly, forSession: sessionID)
+                    await inputEngine.setInputEnabled(!isViewOnly, forSession: sessionID)
+                }
             }
         } else {
             isForcedViewOnly = true
@@ -245,9 +252,13 @@ private extension HostSessionController {
             accessibilityBannerMessage =
                 "Accessibility permission is missing. Vetro Host is in forced view-only mode."
             await server.setDefaultInputEnabled(false)
-            try? await server.setInputEnabled(false)
+            try? await server.setInputEnabled(false, forSession: activeSessionID)
             if releaseHeldInputsOnLoss {
-                await inputEngine.releaseAllInputs(reason: .permissionRevoked)
+                await inputEngine.setInputEnabled(
+                    false,
+                    forSession: activeSessionID,
+                    releaseReason: .permissionRevoked
+                )
             }
         }
 
@@ -262,9 +273,9 @@ private extension HostSessionController {
         switch event {
         case let .connected(session):
             if activeSessionID != nil, activeSessionID != session.sessionID {
-                await inputEngine.releaseAllInputs(reason: .disconnect)
                 await captureCoordinator.stop()
             }
+            await inputEngine.activateSession(session.sessionID, inputEnabled: !isViewOnly)
             activeSessionID = session.sessionID
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
@@ -276,10 +287,10 @@ private extension HostSessionController {
             notifyBadgeObserver()
             await startCaptureForActiveSession(for: session.sessionID, codec: .hevc)
         case let .disconnected(sessionID, _, _):
+            await inputEngine.endSession(sessionID, reason: .disconnect)
             guard activeSessionID == sessionID else {
                 return
             }
-            await inputEngine.releaseAllInputs(reason: .disconnect)
             await captureCoordinator.stop()
             clearActiveSessionState()
         }
@@ -295,9 +306,11 @@ private extension HostSessionController {
                 return
             }
             do {
-                try await inputEngine.handleInput(event, sessionPhase: phase)
+                try await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
             } catch InputEngineError.accessibilityPermissionMissing {
                 await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
+            } catch InputEngineError.protocolViolation(.inputDisabledByHost), InputEngineError.sessionInactive {
+                return
             } catch {
                 lastErrorMessage = "\(error)"
             }
@@ -309,7 +322,7 @@ private extension HostSessionController {
             guard activeSessionID == sessionID else {
                 return
             }
-            await inputEngine.releaseAllInputs(reason: .disconnect)
+            await inputEngine.endSession(sessionID, reason: .disconnect)
             await captureCoordinator.stop()
             clearActiveSessionState()
         }

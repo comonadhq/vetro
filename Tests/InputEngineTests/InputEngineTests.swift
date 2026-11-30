@@ -99,18 +99,29 @@ struct InputEngineTests {
         )
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
 
+        let sessionID = UUID()
+        await engine.activateSession(sessionID, inputEnabled: true)
         try await engine.handleInput(
             .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+            sessionID: sessionID,
             sessionPhase: activePhase
         )
-        try await engine.handleInput(.key(scancode: 4, isDown: true, modifiers: [.option]), sessionPhase: activePhase)
+        try await engine.handleInput(
+            .key(scancode: 4, isDown: true, modifiers: [.option]),
+            sessionID: sessionID,
+            sessionPhase: activePhase
+        )
         #expect(await engine.hasHeldInputs)
 
         checker.setTrusted(false)
         injector.clear()
 
         await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
-            try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
+            try await engine.handleInput(
+                .pointerMove(normalizedX: 0.75, normalizedY: 0.75),
+                sessionID: sessionID,
+                sessionPhase: activePhase
+            )
         }
         #expect(await engine.lastReleaseReason == .permissionRevoked)
         #expect(injector.recordedActions().isEmpty)
@@ -118,7 +129,12 @@ struct InputEngineTests {
         #expect(await engine.hasPendingReleases)
 
         checker.setTrusted(true)
-        try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
+        await engine.setInputEnabled(true, forSession: sessionID)
+        try await engine.handleInput(
+            .pointerMove(normalizedX: 0.75, normalizedY: 0.75),
+            sessionID: sessionID,
+            sessionPhase: activePhase
+        )
         #expect(await engine.hasHeldInputs == false)
         #expect(await engine.hasPendingReleases == false)
         #expect(injector.recordedActions() == [
@@ -179,6 +195,62 @@ struct InputEngineTests {
             #expect(CGEventInjector.clampedScrollWheelDelta(-3.6) == -4)
         }
     #endif
+
+    @Test("Queued key-down with stale active phase is rejected after atomic disable-and-release")
+    func queuedKeyDownWithStalePhaseRejectedAfterDisableAndRelease() async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let engine = InputEngine(injector: injector, permissionChecker: checker)
+        let staleActivePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+        let firstSession = UUID()
+
+        await engine.activateSession(firstSession, inputEnabled: true)
+        try await engine.handleInput(
+            .key(scancode: 6, isDown: true, modifiers: [.command]),
+            sessionID: firstSession,
+            sessionPhase: staleActivePhase
+        )
+        #expect(await engine.hasHeldInputs)
+
+        injector.clear()
+        await engine.setInputEnabled(false, forSession: firstSession, releaseReason: .viewOnlyEnabled)
+        #expect(await engine.hasHeldInputs == false)
+        #expect(injector.recordedActions() == [
+            .key(scancode: 6, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
+
+        injector.clear()
+        await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+            try await engine.handleInput(
+                .key(scancode: 7, isDown: true, modifiers: []),
+                sessionID: firstSession,
+                sessionPhase: staleActivePhase
+            )
+        }
+        #expect(injector.recordedActions().isEmpty)
+        #expect(await engine.hasHeldInputs == false)
+
+        let replacementSession = UUID()
+        await engine.activateSession(replacementSession, inputEnabled: true)
+        try await engine.handleInput(
+            .key(scancode: 8, isDown: true, modifiers: []),
+            sessionID: replacementSession,
+            sessionPhase: staleActivePhase
+        )
+        await engine.endSession(firstSession, reason: .disconnect)
+        #expect(await engine.hasHeldInputs)
+
+        await engine.endSession(replacementSession, reason: .revocation)
+        #expect(await engine.hasHeldInputs == false)
+        await #expect(throws: InputEngineError.sessionInactive) {
+            try await engine.handleInput(
+                .key(scancode: 9, isDown: true, modifiers: []),
+                sessionID: replacementSession,
+                sessionPhase: staleActivePhase
+            )
+        }
+    }
 }
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {
