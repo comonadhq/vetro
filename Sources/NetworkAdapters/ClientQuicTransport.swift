@@ -16,6 +16,14 @@ public actor ClientQuicTransport {
     private var isReceiving = false
     private var receiveWaiters: [CheckedContinuation<Void, Never>] = []
 
+    var isReceivingFrame: Bool {
+        isReceiving
+    }
+
+    var queuedReceiveWaiterCount: Int {
+        receiveWaiters.count
+    }
+
     public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
         self.clientStaticKey = clientStaticKey
         queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")

@@ -354,11 +354,20 @@ extension QuicSecurityEdgeTests {
         let activeRead = Task {
             try await client.receiveFrame()
         }
-        try await Task.sleep(for: .milliseconds(20))
+        let activeDeadline = ContinuousClock.now + .seconds(2)
+        while await !(client.isReceivingFrame), ContinuousClock.now < activeDeadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.isReceivingFrame)
+
         let queuedRead = Task {
             try await client.receiveFrame()
         }
-        try await Task.sleep(for: .milliseconds(20))
+        let queuedDeadline = ContinuousClock.now + .seconds(2)
+        while await client.queuedReceiveWaiterCount < 1, ContinuousClock.now < queuedDeadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.queuedReceiveWaiterCount == 1)
         queuedRead.cancel()
 
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
