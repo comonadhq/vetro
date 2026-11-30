@@ -40,7 +40,19 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        let samples = makeSamples(from: touches)
+        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let location = indirect.location(in: self)
+            let size = bounds.size
+            let buttons = PhysicalPointerClassifier.buttons(
+                fromRawMask: event?.buttonMask.rawValue ?? 0,
+                defaultToPrimary: true
+            )
+            Task { @MainActor [weak self] in
+                await self?.store.handleIndirectPointerBegan(location: location, in: size, buttons: buttons)
+            }
+        }
+        let samples = makeSamples(from: fingerTouches)
         guard !samples.isEmpty else {
             return
         }
@@ -57,7 +69,19 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesMoved(touches, with: event)
-        let samples = makeSamples(from: touches)
+        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let location = indirect.location(in: self)
+            let size = bounds.size
+            let rawMask = event?.buttonMask.rawValue ?? 0
+            let activeButtons: Set<MouseButton>? = rawMask == 0
+                ? nil
+                : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
+            Task { @MainActor [weak self] in
+                await self?.store.handleIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
+            }
+        }
+        let samples = makeSamples(from: fingerTouches)
         guard !samples.isEmpty else {
             return
         }
@@ -73,8 +97,28 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
-        let samples = makeSamples(from: touches)
-        removeIdentifiers(for: touches)
+        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let location = indirect.location(in: self)
+            let size = bounds.size
+            let hasOtherActiveIndirect = (event?.allTouches ?? []).contains { candidate in
+                candidate.type == .indirectPointer
+                    && !touches.contains(candidate)
+                    && candidate.phase != .ended
+                    && candidate.phase != .cancelled
+            }
+            let remaining: Set<MouseButton> = hasOtherActiveIndirect
+                ? PhysicalPointerClassifier.buttons(
+                    fromRawMask: event?.buttonMask.rawValue ?? 0,
+                    defaultToPrimary: false
+                )
+                : []
+            Task { @MainActor [weak self] in
+                await self?.store.handleIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
+            }
+        }
+        let samples = makeSamples(from: fingerTouches)
+        removeIdentifiers(for: fingerTouches)
         cancelHoldTimerIfIdle()
         guard !samples.isEmpty else {
             return
@@ -91,7 +135,16 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesCancelled(touches, with: event)
-        removeIdentifiers(for: touches)
+        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        if !indirectTouches.isEmpty {
+            Task { @MainActor [weak self] in
+                await self?.store.cancelIndirectPointerButtons()
+            }
+        }
+        guard !fingerTouches.isEmpty else {
+            return
+        }
+        removeIdentifiers(for: fingerTouches)
         holdTimer?.invalidate()
         holdTimer = nil
         let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
@@ -186,8 +239,10 @@ final class TrackpadControlUIView: UIView {
         }
     }
 
-    private func makeSamples(from touches: Set<UITouch>) -> [TrackpadTouchSample] {
-        touches.compactMap { touch in
+    private func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
+        var finger: [UITouch] = []
+        var indirect: [UITouch] = []
+        for touch in touches {
             let kind: PointerTouchKind = switch touch.type {
             case .indirectPointer:
                 .indirectPointer
@@ -196,9 +251,17 @@ final class TrackpadControlUIView: UIView {
             default:
                 .directTouch
             }
-            guard PhysicalPointerClassifier.classify(touchKind: kind) == .fingerTrackpad else {
-                return nil
+            if PhysicalPointerClassifier.classify(touchKind: kind) == .physicalMouse {
+                indirect.append(touch)
+            } else {
+                finger.append(touch)
             }
+        }
+        return (finger, indirect)
+    }
+
+    private func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
+        touches.map { touch in
             let key = ObjectIdentifier(touch)
             let identifier: Int
             if let existing = touchIdentifiers[key] {
@@ -212,7 +275,7 @@ final class TrackpadControlUIView: UIView {
         }
     }
 
-    private func removeIdentifiers(for touches: Set<UITouch>) {
+    private func removeIdentifiers(for touches: [UITouch]) {
         for touch in touches {
             touchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }

@@ -185,6 +185,57 @@ struct WorkspaceStoreTests {
         #expect(store.keyboardForwarder.heldScancodes.isEmpty)
     }
 
+    @Test("WorkspaceStore forwards indirect mouse button transitions and releases held buttons on blur")
+    func indirectMouseButtonsForwardAndReleaseOnBlur() async throws {
+        let fixture = try await startLoopbackHost()
+        defer {
+            Task { await fixture.server.stop() }
+        }
+
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+
+        let paired = try await store.pairWithQRURI(fixture.pairingURI)
+        try await store.connect(to: paired)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        await store.handleIndirectPointerBegan(
+            location: CGPoint(x: 100, y: 100),
+            in: CGSize(width: 400, height: 200),
+            buttons: [.right]
+        )
+        #expect(store.physicalPointerTracker.heldButtons == [.right])
+        try await waitUntilMainActor {
+            fixture.receivedActions.withLock {
+                $0.contains(.acceptInput(.pointerButton(
+                    button: .right,
+                    isDown: true,
+                    normalizedX: 0.25,
+                    normalizedY: 0.5
+                )))
+            }
+        }
+
+        await store.setWorkspaceFocused(false)
+        #expect(store.physicalPointerTracker.heldButtons.isEmpty)
+        try await waitUntilMainActor {
+            fixture.receivedActions.withLock {
+                $0.contains(.acceptInput(.pointerButton(
+                    button: .right,
+                    isDown: false,
+                    normalizedX: 0.25,
+                    normalizedY: 0.5
+                )))
+            }
+        }
+
+        await store.disconnect(reason: "test complete")
+    }
+
     private func startLoopbackHost() async throws -> LoopbackFixture {
         let hostKey = NoisePrivateKey()
         let hostServer = HostQuicServer(

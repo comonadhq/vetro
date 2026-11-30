@@ -213,6 +213,31 @@ struct ClientInputTests {
 
         let click = PhysicalPointerClassifier.mouseButtonEvent(button: .right, isDown: true, cursor: cursor)
         #expect(click == .pointerButton(button: .right, isDown: true, normalizedX: 0.25, normalizedY: 0.25))
+
+        var tracker = PhysicalPointerButtonTracker()
+        let downEvents = tracker.handleIndirectPointerBegan(
+            location: CGPoint(x: 200, y: 100),
+            in: CGSize(width: 400, height: 200),
+            buttons: [.left, .right],
+            cursor: &cursor
+        )
+        #expect(tracker.heldButtons == [.left, .right])
+        #expect(
+            downEvents == [
+                .pointerMove(normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .right, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
+            ]
+        )
+
+        let releasedOnBlur = tracker.releaseAllHeldButtons(cursor: cursor)
+        #expect(tracker.heldButtons.isEmpty)
+        #expect(
+            releasedOnBlur == [
+                .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            ]
+        )
     }
 
     @Test("Physical keyboard releases keys on blur and updates Input Check [control:client-keyboard-blur-release]")

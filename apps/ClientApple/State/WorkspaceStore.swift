@@ -54,6 +54,7 @@ final class WorkspaceStore {
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()
+    var physicalPointerTracker = PhysicalPointerButtonTracker()
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer
 
@@ -225,6 +226,48 @@ final class WorkspaceStore {
         }
         keyboardForwarder.recordEmittedEvents(output.events)
         await dispatchInputEvents(output.events)
+    }
+
+    func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
+        let events = physicalPointerTracker.handleIndirectPointerBegan(
+            location: location,
+            in: bounds,
+            buttons: buttons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        await dispatchInputEvents(events)
+    }
+
+    func handleIndirectPointerMoved(location: CGPoint, in bounds: CGSize, activeButtons: Set<MouseButton>?) async {
+        let events = physicalPointerTracker.handleIndirectPointerMoved(
+            location: location,
+            in: bounds,
+            activeButtons: activeButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        await dispatchInputEvents(events)
+    }
+
+    func handleIndirectPointerEnded(location: CGPoint, in bounds: CGSize, remainingButtons: Set<MouseButton>) async {
+        let events = physicalPointerTracker.handleIndirectPointerEnded(
+            location: location,
+            in: bounds,
+            remainingButtons: remainingButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        await dispatchInputEvents(events, allowWhileViewOnly: true)
+    }
+
+    func cancelIndirectPointerButtons() async {
+        let events = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        guard !events.isEmpty else {
+            return
+        }
+        keyboardForwarder.recordEmittedEvents(events)
+        await dispatchInputEvents(events, allowWhileViewOnly: true)
     }
 
     private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {

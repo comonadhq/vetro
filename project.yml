@@ -222,6 +222,7 @@ targets:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
+        UIApplicationSupportsIndirectInputEvents: true
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
         NSBonjourServices:

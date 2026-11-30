@@ -87,6 +87,7 @@ extension WorkspaceStore {
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return
         }
@@ -221,6 +222,7 @@ extension WorkspaceStore {
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return
         }
@@ -233,6 +235,7 @@ extension WorkspaceStore {
         }
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
         receiveLoopTask = nil
         let existing = activeTransport
