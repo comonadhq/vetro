@@ -120,7 +120,12 @@ extension HostQuicServer {
         try ensurePendingAttemptValid(attemptID)
 
         if ticket.mode.requiresManualSASConfirmation {
-            let confirmed = await manualSASVerifier(transport.shortAuthenticationString)
+            let confirmed = await awaitManualSASConfirmation(
+                attemptID: attemptID,
+                ticket: ticket,
+                sas: transport.shortAuthenticationString,
+                on: channel
+            )
             guard confirmed else {
                 throw .manualVerificationDenied
             }
@@ -307,6 +312,7 @@ extension HostQuicServer {
         for (id, var attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
             attempt.isInvalidated = true
             pendingHandshakes[id] = attempt
+            activeManualSASTasks.removeValue(forKey: id)?.cancel()
             channels.append(attempt.channel)
         }
         return channels
@@ -317,9 +323,52 @@ extension HostQuicServer {
         for (id, var attempt) in pendingHandshakes {
             attempt.isInvalidated = true
             pendingHandshakes[id] = attempt
+            activeManualSASTasks.removeValue(forKey: id)?.cancel()
             channels.append(attempt.channel)
         }
         return channels
+    }
+
+    func cancelAllManualSASTasks() {
+        let tasks = Array(activeManualSASTasks.values)
+        activeManualSASTasks.removeAll()
+        for task in tasks {
+            task.cancel()
+        }
+    }
+
+    private func awaitManualSASConfirmation(
+        attemptID: UUID,
+        ticket: PairingTicket,
+        sas: String,
+        on channel: QuicStreamChannel
+    ) async -> Bool {
+        let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
+        guard remainingSeconds > 0 else {
+            return false
+        }
+        let request = ManualSASRequest(
+            ticketID: ticket.ticketID,
+            attemptID: attemptID,
+            shortAuthenticationString: sas
+        )
+        let verifier = manualSASVerifier
+        let verifierTask = Task<Bool, Never> {
+            await verifier(request)
+        }
+        activeManualSASTasks[attemptID] = verifierTask
+        await channel.setDisconnectHandler {
+            verifierTask.cancel()
+        }
+        let expiryTask = Task {
+            try? await Task.sleep(for: .seconds(remainingSeconds))
+            verifierTask.cancel()
+        }
+        let approved = await verifierTask.value
+        expiryTask.cancel()
+        await channel.setDisconnectHandler(nil)
+        activeManualSASTasks.removeValue(forKey: attemptID)
+        return approved && !verifierTask.isCancelled
     }
 
     func releaseHandshakeSlot(_ attemptID: UUID) {

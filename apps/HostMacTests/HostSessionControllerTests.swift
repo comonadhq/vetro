@@ -240,6 +240,48 @@ struct HostSessionControllerTests {
         await controller.stopHosting()
     }
 
+    @Test("Disconnecting or replacing a manual pairing offer resolves SAS and frees handshake slot")
+    func manualSASResolvesOnDisconnectAndOfferReplacement() async throws {
+        let fixture = makeHostFixture(accessibilityTrusted: true)
+        let controller = fixture.controller
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let firstOffer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
+
+        let abandonedClient = ClientQuicTransport()
+        let abandonedTask = Task {
+            try await abandonedClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: controller.hostPublicKey,
+                preSharedKey: firstOffer.ticket.preSharedKey,
+                clientName: "Abandoned iPad"
+            )
+        }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS != nil }
+
+        await abandonedClient.close()
+        _ = await abandonedTask.result
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS == nil }
+
+        let replacementOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        #expect(replacementOffer.pendingManualSAS == nil)
+
+        let secondClient = ClientQuicTransport()
+        _ = try await secondClient.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: controller.hostPublicKey,
+            preSharedKey: replacementOffer.ticket.preSharedKey,
+            clientName: "Fresh iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        #expect(controller.pairedPeers.count == 1)
+
+        await secondClient.close()
+        await controller.stopHosting()
+    }
+
     @Test("HostIdentityStore persists and reloads the same static X25519 key")
     func hostIdentityStorePersistsStaticKey() throws {
         let backend = StubIdentityKeychainBackend()

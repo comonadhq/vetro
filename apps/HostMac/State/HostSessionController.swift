@@ -27,12 +27,19 @@ final class HostSessionController {
     let inputEngine: InputEngine
     let hostPublicKey: NoisePublicKey
 
+    private struct PendingManualSASWaiter {
+        let ticketID: Data
+        let attemptID: UUID
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
     private let peerStore: any PeerStore
     private let accessibilityChecker: any AccessibilityPermissionChecking
     private let screenRecordingChecker: any ScreenRecordingPermissionChecking
     private let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
     private let hostDisplayName: String
-    private var manualSASWaiter: CheckedContinuation<Bool, Never>?
+    private var manualSASWaiter: PendingManualSASWaiter?
+    private var cancelledManualSASAttempts: Set<UUID> = []
     private var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     private(set) var isHosting = false
@@ -142,6 +149,12 @@ final class HostSessionController {
     }
 
     func approveManualSAS() {
+        guard let waiter = manualSASWaiter,
+              waiter.ticketID == activePairingOffer?.ticket.ticketID
+        else {
+            resolvePendingManualSAS(false)
+            return
+        }
         resolvePendingManualSAS(true)
     }
 
@@ -199,11 +212,11 @@ final class HostSessionController {
 
 private extension HostSessionController {
     func installServerCallbacks() async {
-        await server.setManualSASVerifier { [weak self] sas in
+        await server.setManualSASVerifier { [weak self] request in
             guard let self else {
                 return false
             }
-            return await self.awaitManualSASConfirmation(sas)
+            return await self.awaitManualSASConfirmation(request)
         }
         await server.setSessionEventHandler { [weak self] event in
             await self?.handleSessionEvent(event)
@@ -213,25 +226,58 @@ private extension HostSessionController {
         }
     }
 
-    func awaitManualSASConfirmation(_ sas: String) async -> Bool {
-        resolvePendingManualSAS(false)
-        if var offer = activePairingOffer {
-            offer.pendingManualSAS = sas
-            activePairingOffer = offer
+    func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {
+        defer {
+            cancelledManualSASAttempts.remove(request.attemptID)
         }
-        return await withCheckedContinuation { continuation in
-            manualSASWaiter = continuation
+        guard activePairingOffer?.ticket.ticketID == request.ticketID, !Task.isCancelled else {
+            return false
+        }
+        resolvePendingManualSAS(false)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if cancelledManualSASAttempts.remove(request.attemptID) != nil
+                    || Task.isCancelled
+                    || activePairingOffer?.ticket.ticketID != request.ticketID {
+                    continuation.resume(returning: false)
+                    return
+                }
+                if var offer = activePairingOffer {
+                    offer.pendingManualSAS = request.shortAuthenticationString
+                    activePairingOffer = offer
+                }
+                manualSASWaiter = PendingManualSASWaiter(
+                    ticketID: request.ticketID,
+                    attemptID: request.attemptID,
+                    continuation: continuation
+                )
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelManualSAS(attemptID: request.attemptID)
+            }
+        }
+    }
+
+    func cancelManualSAS(attemptID: UUID) {
+        if let waiter = manualSASWaiter, waiter.attemptID == attemptID {
+            resolvePendingManualSAS(false)
+        } else {
+            cancelledManualSASAttempts.insert(attemptID)
         }
     }
 
     func resolvePendingManualSAS(_ approved: Bool) {
-        if var offer = activePairingOffer {
-            offer.pendingManualSAS = nil
-            activePairingOffer = offer
-        }
         if let waiter = manualSASWaiter {
             manualSASWaiter = nil
-            waiter.resume(returning: approved)
+            if var offer = activePairingOffer, offer.ticket.ticketID == waiter.ticketID {
+                offer.pendingManualSAS = nil
+                activePairingOffer = offer
+            }
+            waiter.continuation.resume(returning: approved)
+        } else if var offer = activePairingOffer {
+            offer.pendingManualSAS = nil
+            activePairingOffer = offer
         }
     }
 
@@ -282,11 +328,15 @@ private extension HostSessionController {
             activeSessionID = session.sessionID
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
-            isSharingBadgeVisible = true
             activePairingOffer = nil
-            pairedPeers = await (try? peerStore.loadPeers()) ?? []
-            activePeerName = pairedPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
+            let latestPeers = await (try? peerStore.loadPeers()) ?? []
+            guard activeSessionID == session.sessionID else {
+                return
+            }
+            pairedPeers = latestPeers
+            activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
                 .peerID
+            isSharingBadgeVisible = true
             notifyBadgeObserver()
             await startCaptureForActiveSession(for: session.sessionID, codec: .hevc)
         case let .disconnected(sessionID, _, _):

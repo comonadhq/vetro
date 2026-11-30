@@ -159,8 +159,8 @@ struct QuicTransportTests {
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            manualSASVerifier: { sas in
-                observedSAS.withLock { $0 = sas }
+            manualSASVerifier: { request in
+                observedSAS.withLock { $0 = request.shortAuthenticationString }
                 return shouldApprove.withLock { $0 }
             }
         )

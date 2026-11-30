@@ -193,9 +193,9 @@ struct QuicSecurityEdgeTests {
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            manualSASVerifier: { hostSAS in
+            manualSASVerifier: { request in
                 let observedClientSAS = await coordinator.waitForClientSAS()
-                return observedClientSAS == hostSAS
+                return observedClientSAS == request.shortAuthenticationString
             }
         )
         await installPingEcho(on: server)

@@ -12,6 +12,12 @@ public struct AuthenticatedPeerSession: Sendable {
     public let sessionState: SessionStateMachine
 }
 
+public struct ManualSASRequest: Equatable, Sendable {
+    public let ticketID: Data
+    public let attemptID: UUID
+    public let shortAuthenticationString: String
+}
+
 public enum HostSessionEvent: Sendable {
     case connected(AuthenticatedPeerSession)
     case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
@@ -38,7 +44,7 @@ public struct HostQuicConfiguration: Sendable {
 
 public actor HostQuicServer {
     public typealias Clock = @Sendable () -> Int64
-    public typealias ManualSASVerifier = @Sendable (String) async -> Bool
+    public typealias ManualSASVerifier = @Sendable (ManualSASRequest) async -> Bool
     public typealias FrameHandler = @Sendable (UUID, SessionAction, HostQuicServer) async -> Void
     public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
     public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
@@ -85,6 +91,7 @@ public actor HostQuicServer {
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
+    var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
@@ -163,7 +170,8 @@ public actor HostQuicServer {
         ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
         preSharedKey: NoisePreSharedKey = .generate()
     ) async -> PairingTicket {
-        await pairingRegistry.issueTicket(
+        cancelAllManualSASTasks()
+        return await pairingRegistry.issueTicket(
             mode: mode,
             nowUnixSeconds: clock(),
             ttlSeconds: ttlSeconds,
@@ -241,6 +249,7 @@ public actor HostQuicServer {
         let unauthenticatedChannels = Array(acceptedChannels.values)
         acceptedChannels.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
+        cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil
         liveSessionIDs.removeAll()

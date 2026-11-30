@@ -4,16 +4,64 @@ import Foundation
 import Network
 import Synchronization
 
+private final class DisconnectTracker: Sendable {
+    private let state = Mutex<(disconnected: Bool, handler: (@Sendable () -> Void)?)>((false, nil))
+
+    func markDisconnected() {
+        let callback: (@Sendable () -> Void)? = state.withLock { current in
+            current.disconnected = true
+            let pending = current.handler
+            current.handler = nil
+            return pending
+        }
+        callback?()
+    }
+
+    func setHandler(_ handler: (@Sendable () -> Void)?, isClosed: Bool) {
+        let shouldInvokeImmediately: Bool = state.withLock { current in
+            guard let handler else {
+                current.handler = nil
+                return false
+            }
+            if current.disconnected || isClosed {
+                current.handler = nil
+                return true
+            }
+            current.handler = handler
+            return false
+        }
+        if shouldInvokeImmediately {
+            handler?()
+        }
+    }
+}
+
 public actor QuicStreamChannel {
     public static let maxPlaintextFrameBytes = ChannelKind.video.maxPayloadBytes + WireFrame.headerByteCount
     public static let maxCiphertextFrameBytes = maxPlaintextFrameBytes + CipherState.tagByteCount
 
     private let connection: NWConnection
+    private let disconnectTracker = DisconnectTracker()
     private var readBuffer = Data()
     private var isClosed = false
 
     public init(connection: NWConnection) {
         self.connection = connection
+        let tracker = disconnectTracker
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .failed, .cancelled:
+                tracker.markDisconnected()
+            case .setup, .waiting, .preparing, .ready:
+                break
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    public func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) {
+        disconnectTracker.setHandler(handler, isClosed: isClosed)
     }
 
     public func readClientHandshake() async throws(NetworkAdapterError) -> HandshakeClientMessage {
@@ -108,6 +156,7 @@ public actor QuicStreamChannel {
 
     public func close() {
         isClosed = true
+        disconnectTracker.markDisconnected()
         connection.cancel()
     }
 
