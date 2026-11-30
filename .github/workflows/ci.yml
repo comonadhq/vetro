@@ -20,6 +20,25 @@ jobs:
       - name: Swift version
         run: swift --version
 
+      - name: Pre-boot iOS Simulator and install CLI tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ips=[x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
+          if [ -z "$SIM_UDID" ]; then
+            echo "No available iOS Simulator found for VetroClient tests" >&2
+            exit 1
+          fi
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM_UDID" || true
+          MISSING=()
+          for tool in xcodegen swiftformat swiftlint; do
+            if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
+          done
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            brew install "${MISSING[@]}"
+          fi
+
       - name: Build strict (debug)
         run: swift build -Xswiftc -warnings-as-errors
 
@@ -32,19 +51,16 @@ jobs:
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
 
-      - name: Generate Xcode project and run VetroHost tests
+      - name: Generate Xcode project and run VetroHost and VetroClient tests
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS'
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS'
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
 
       - name: Check SwiftFormat
-        run: |
-          if ! command -v swiftformat >/dev/null 2>&1; then brew install swiftformat; fi
-          swiftformat --lint .
+        run: swiftformat --lint .
 
       - name: Check SwiftLint
-        run: |
-          if ! command -v swiftlint >/dev/null 2>&1; then brew install swiftlint; fi
-          swiftlint lint --strict
+        run: swiftlint lint --strict

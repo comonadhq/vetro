@@ -1,0 +1,394 @@
+import CoreGraphics
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Observation
+import SwiftUI
+
+enum ClientConnectionState: Equatable, Sendable {
+    case disconnected
+    case pairing(provisionalSAS: String?)
+    case connecting(hostName: String)
+    case connected(hostName: String, displays: [DisplayDescriptor], hostInputEnabled: Bool)
+    case failed(String)
+
+    var isConnected: Bool {
+        if case .connected = self {
+            return true
+        }
+        return false
+    }
+
+    var isHostInputEnabled: Bool {
+        if case let .connected(_, _, enabled) = self {
+            return enabled
+        }
+        return false
+    }
+}
+
+enum WorkspaceInputSurfaceMode: String, CaseIterable, Equatable, Sendable {
+    case trackpad = "Trackpad"
+    case macKeyboard = "Keyboard"
+}
+
+enum StoreOperationState: Equatable, Sendable {
+    case idle
+    case pairing
+    case connecting
+}
+
+@MainActor
+@Observable
+final class WorkspaceStore {
+    private(set) var pairedHosts: [PairedHostRecord] = []
+    private(set) var discoveredHosts: [DiscoveredLocalHost] = []
+    var connectionState: ClientConnectionState = .disconnected
+    var activeDisplayID: UInt32?
+    var inputMode: WorkspaceInputSurfaceMode = .trackpad
+    private(set) var isSceneActive = true
+    private(set) var isModalPresented = false
+    var isResponderFocused = true
+    var lastErrorMessage: String?
+
+    var isWorkspaceFocused: Bool {
+        isSceneActive && !isModalPresented && isResponderFocused
+    }
+
+    var activeShortAuthenticationString: String?
+
+    var cursorState = PredictedCursorState()
+    var trackpadEngine = TrackpadGestureEngine()
+    var physicalPointerTracker = PhysicalPointerButtonTracker()
+    var keyboardForwarder = PhysicalKeyboardForwarder()
+    let videoRenderer: HardwareVideoRenderer
+
+    var sessionStateMachine = SessionStateMachine()
+    var activeTransport: (any ClientTransportSession)?
+    var receiveLoopTask: Task<Void, Never>?
+    @ObservationIgnored var sendQueueTail: Task<Void, Never>?
+    @ObservationIgnored var sendQueueGeneration: UInt64 = 0
+    var activeSessionToken = UUID()
+
+    let hostStore: PairedHostStore
+    let identityStore: ClientIdentityStore
+    let pairingAdapter = QRScannerAdapter()
+    let transportFactory: QRScannerAdapter.TransportFactory
+    let clientDeviceName: String
+    let clock: @Sendable () -> Int64
+    private let enableBonjour: Bool
+    private var bonjourBrowser: BonjourDiscoveryBrowser?
+    var operationState: StoreOperationState = .idle
+
+    init(
+        hostStore: PairedHostStore = PairedHostStore(),
+        identityStore: ClientIdentityStore = ClientIdentityStore(),
+        videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
+        enableBonjour: Bool = true,
+        clientDeviceName: String = "Vetro Client",
+        clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
+        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
+    ) {
+        self.hostStore = hostStore
+        self.identityStore = identityStore
+        self.videoRenderer = videoRenderer
+        self.enableBonjour = enableBonjour
+        self.clientDeviceName = clientDeviceName
+        self.clock = clock
+        self.transportFactory = transportFactory
+
+        videoRenderer.onRequestKeyframe = { [weak self] in
+            guard let self else {
+                return
+            }
+            Task { @MainActor in
+                await self.sendControlMessage(.requestKeyframe)
+            }
+        }
+    }
+
+    func startDiscoveryAndLoad() async {
+        await loadPairedHosts()
+        guard enableBonjour, bonjourBrowser == nil else {
+            return
+        }
+        let browser = BonjourDiscoveryBrowser()
+        bonjourBrowser = browser
+        browser.start { [weak self] hosts in
+            Task { @MainActor in
+                self?.discoveredHosts = hosts
+            }
+        }
+    }
+
+    func stopDiscovery() {
+        bonjourBrowser?.stop()
+        bonjourBrowser = nil
+    }
+
+    func loadPairedHosts() async {
+        do {
+            pairedHosts = try await hostStore.loadHosts()
+        } catch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
+        let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
+        return try await performPairing(request: .qr(payload))
+    }
+
+    func pairWithManualInput(_ input: ManualPairingInput) async throws(ClientPairingError) -> PairedHostRecord {
+        let parsed = try QRScannerAdapter.parseManualInput(input)
+        return try await performPairing(request: .manual(parsed))
+    }
+
+    func removeHost(_ record: PairedHostRecord) async {
+        do {
+            try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
+            pairedHosts = try await hostStore.loadHosts()
+        } catch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func setZoomScale(_ scale: CGFloat) {
+        cursorState.setZoomScale(scale)
+    }
+
+    func toggleOnScreenModifier(_ modifier: KeyModifiers) {
+        keyboardForwarder.toggleOnScreenModifier(modifier)
+    }
+
+    func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
+        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
+        await dispatchInputEvents(events)
+    }
+
+    func triggerSystemAction(_ action: SystemAction) async {
+        let events: [InputEvent] = [.systemAction(action)]
+        keyboardForwarder.recordEmittedEvents(events)
+        await dispatchInputEvents(events)
+    }
+
+    func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
+        await enqueuePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
+    }
+
+    @discardableResult
+    func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
+        let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
+        return enqueueInputEvents(events)
+    }
+
+    func handlePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
+        await enqueuePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
+    }
+
+    @discardableResult
+    func enqueuePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
+        let events = keyboardForwarder.handlePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    @discardableResult
+    func enqueueReleaseHeldPhysicalKeysWithoutPausing() -> Task<Void, Never>? {
+        let events = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        guard !events.isEmpty else {
+            return nil
+        }
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {
+        await updateWorkspaceFocus(focused, reason: reason)?.value
+    }
+
+    @discardableResult
+    func updateWorkspaceFocus(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) -> Task<Void, Never>? {
+        isResponderFocused = focused
+        return enqueueReconcileWorkspaceFocus(pauseReason: reason)
+    }
+
+    func setModalPresented(_ presented: Bool) async {
+        isModalPresented = presented
+        await reconcileWorkspaceFocus(pauseReason: .modalPresented)
+    }
+
+    func handleScenePhaseChange(_ phase: ScenePhase) async {
+        switch phase {
+        case .active:
+            isSceneActive = true
+            guard connectionState.isConnected else {
+                return
+            }
+            videoRenderer.handleSceneDidBecomeActive()
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        case .inactive:
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        case .background:
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            if connectionState.isConnected {
+                videoRenderer.handleSceneDidEnterBackground()
+            }
+        @unknown default:
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        }
+    }
+
+    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
+    }
+
+    @discardableResult
+    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
+        if !isWorkspaceFocused {
+            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
+        }
+        if connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
+        }
+        return nil
+    }
+
+    func renderVideoPacket(_ packet: VideoFramePacket) {
+        try? videoRenderer.renderStream(packet)
+    }
+
+    private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
+        guard operationState == .idle else {
+            throw .transportFailed("Another pairing or connection attempt is already in progress.")
+        }
+        operationState = .pairing
+        defer { operationState = .idle }
+        lastErrorMessage = nil
+        connectionState = .pairing(provisionalSAS: nil)
+        let context = PairingExecutionContext(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            clientName: clientDeviceName,
+            nowUnixSeconds: clock(),
+            transportFactory: transportFactory
+        )
+        do {
+            let record = try await pairingAdapter.pairHost(
+                request: request,
+                context: context,
+                onProvisionalSAS: { [weak self] sas in
+                    Task { @MainActor in
+                        self?.connectionState = .pairing(provisionalSAS: sas)
+                    }
+                }
+            )
+            await loadPairedHosts()
+            connectionState = .disconnected
+            return record
+        } catch {
+            connectionState = .failed(error.userMessage)
+            lastErrorMessage = error.userMessage
+            throw error
+        }
+    }
+}
+
+extension WorkspaceStore {
+    func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
+        await enqueueTrackpadOutput(output)?.value
+    }
+
+    @discardableResult
+    func enqueueTrackpadOutput(
+        _ output: TrackpadGestureOutput,
+        allowWhileUnfocused: Bool = false
+    ) -> Task<Void, Never>? {
+        guard !output.events.isEmpty, isWorkspaceFocused || allowWhileUnfocused else {
+            return nil
+        }
+        keyboardForwarder.recordEmittedEvents(output.events)
+        return enqueueInputEvents(
+            output.events,
+            allowWhileViewOnly: allowWhileUnfocused,
+            allowWhileUnfocused: allowWhileUnfocused
+        )
+    }
+
+    func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
+        await enqueueIndirectPointerBegan(location: location, in: bounds, buttons: buttons)?.value
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerBegan(
+        location: CGPoint,
+        in bounds: CGSize,
+        buttons: Set<MouseButton>
+    ) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
+        let events = physicalPointerTracker.handleIndirectPointerBegan(
+            location: location,
+            in: bounds,
+            buttons: buttons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events)
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerMoved(
+        location: CGPoint,
+        in bounds: CGSize,
+        activeButtons: Set<MouseButton>?
+    ) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
+        let events = physicalPointerTracker.handleIndirectPointerMoved(
+            location: location,
+            in: bounds,
+            activeButtons: activeButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events)
+    }
+
+    func handleIndirectPointerEnded(location: CGPoint, in bounds: CGSize, remainingButtons: Set<MouseButton>) async {
+        await enqueueIndirectPointerEnded(location: location, in: bounds, remainingButtons: remainingButtons)?.value
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerEnded(
+        location: CGPoint,
+        in bounds: CGSize,
+        remainingButtons: Set<MouseButton>
+    ) -> Task<Void, Never>? {
+        let events = physicalPointerTracker.handleIndirectPointerEnded(
+            location: location,
+            in: bounds,
+            remainingButtons: remainingButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    @discardableResult
+    func enqueueCancelIndirectPointerButtons() -> Task<Void, Never>? {
+        let events = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        guard !events.isEmpty else {
+            return nil
+        }
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+}

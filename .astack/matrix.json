@@ -2,7 +2,8 @@
   "version": 1,
   "specs": [
     "docs/reference/b01-s1-quic-contract.md",
-    "docs/reference/b01-s2-host-contract.md"
+    "docs/reference/b01-s2-host-contract.md",
+    "docs/reference/b02-s1-client-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -11,7 +12,10 @@
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
-    "apps/HostMacTests/HostSessionControllerTests.swift"
+    "apps/HostMacTests/HostSessionControllerTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests.swift",
+    "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
+    "apps/ClientAppleTests/ClientInputTests.swift"
   ],
   "links": [
     {
@@ -72,6 +76,36 @@
       "criterion": "HOST-TCC-1",
       "controls": [
         "host-tcc-forced-viewonly"
+      ]
+    },
+    {
+      "criterion": "CLI-VID-1",
+      "controls": [
+        "client-video-render-cursor"
+      ]
+    },
+    {
+      "criterion": "CLI-REC-1",
+      "controls": [
+        "client-video-failed-recovery"
+      ]
+    },
+    {
+      "criterion": "CLI-GEST-1",
+      "controls": [
+        "client-trackpad-gestures"
+      ]
+    },
+    {
+      "criterion": "CLI-KBD-1",
+      "controls": [
+        "client-keyboard-blur-release"
+      ]
+    },
+    {
+      "criterion": "CLI-PAIR-1",
+      "controls": [
+        "client-pairing-keychain-rollback"
       ]
     }
   ],

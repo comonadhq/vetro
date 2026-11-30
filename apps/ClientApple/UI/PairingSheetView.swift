@@ -1,0 +1,176 @@
+import SwiftUI
+
+struct PairingSheetView: View {
+    let store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Mode: String, CaseIterable {
+        case qrCode = "QR Code"
+        case manual = "Manual"
+    }
+
+    @State private var mode: Mode = .qrCode
+    @State private var qrURIText = ""
+    @State private var manualInput = ManualPairingInput()
+    @State private var errorMessage: String?
+    @State private var isPairing = false
+    @State private var scanResetToken = 0
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Picker("Pairing Method", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if case let .pairing(provisionalSAS) = store.connectionState {
+                    provisionalSASBanner(provisionalSAS)
+                }
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal)
+                }
+
+                if mode == .qrCode {
+                    qrPairingSection
+                } else {
+                    manualPairingForm
+                }
+            }
+            .navigationTitle("Pair Mac")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private func provisionalSASBanner(_ sas: String?) -> some View {
+        VStack(spacing: 6) {
+            Text(sas == nil ? "Completing Noise pairing..." : "Confirm Code on Mac")
+                .font(.caption.weight(.semibold))
+            if let sas {
+                Text(sas)
+                    .font(.title2.monospacedDigit().bold())
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(12)
+        .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+    }
+
+    private var qrPairingSection: some View {
+        VStack(spacing: 14) {
+            QRCameraScannerView(
+                resetToken: scanResetToken,
+                onScannedCode: { code in
+                    submitQRURI(code)
+                },
+                onCameraError: { error in
+                    errorMessage = error.userMessage
+                }
+            )
+            .frame(height: 240)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Or paste a pairing URI")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("vetro://pair?...", text: $qrURIText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                Button("Pair from URI") {
+                    submitQRURI(qrURIText)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isPairing || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal)
+            Spacer()
+        }
+    }
+
+    private var manualPairingForm: some View {
+        Form {
+            Section("Mac Endpoint") {
+                TextField("Host IP or hostname", text: $manualInput.hostAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Port", text: $manualInput.portString)
+                    .keyboardType(.numberPad)
+                TextField("Display Name (optional)", text: $manualInput.hostName)
+            }
+            Section("One-Time Noise Credentials") {
+                TextField("Host Public Key (base64url)", text: $manualInput.hostPublicKeyBase64URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Pre-Shared Key (base64url)", text: $manualInput.preSharedKeyBase64URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            Section {
+                Button(isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
+                    submitManualPairing()
+                }
+                .disabled(isPairing)
+            }
+        }
+    }
+
+    private func submitQRURI(_ rawURI: String) {
+        guard !isPairing else {
+            return
+        }
+        errorMessage = nil
+        isPairing = true
+        Task {
+            defer { isPairing = false }
+            do {
+                _ = try await store.pairWithQRURI(rawURI)
+                dismiss()
+            } catch let error as ClientPairingError {
+                errorMessage = error.userMessage
+                scanResetToken &+= 1
+            } catch {
+                errorMessage = "\(error)"
+                scanResetToken &+= 1
+            }
+        }
+    }
+
+    private func submitManualPairing() {
+        guard !isPairing else {
+            return
+        }
+        errorMessage = nil
+        isPairing = true
+        Task {
+            defer { isPairing = false }
+            do {
+                _ = try await store.pairWithManualInput(manualInput)
+                dismiss()
+            } catch let error as ClientPairingError {
+                errorMessage = error.userMessage
+                scanResetToken &+= 1
+            } catch {
+                errorMessage = "\(error)"
+                scanResetToken &+= 1
+            }
+        }
+    }
+}

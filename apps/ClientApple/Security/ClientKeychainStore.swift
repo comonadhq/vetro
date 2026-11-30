@@ -1,0 +1,222 @@
+import CryptoNoise
+import Foundation
+import Security
+
+enum ClientKeychainError: Error, Equatable, Sendable {
+    case readFailed(String)
+    case writeFailed(String)
+    case deleteFailed(String)
+    case decodingFailed(String)
+}
+
+protocol ClientKeychainBackend: Sendable {
+    func readData(service: String, account: String) throws(ClientKeychainError) -> Data?
+    func writeData(_ data: Data, service: String, account: String) throws(ClientKeychainError)
+    func deleteData(service: String, account: String) throws(ClientKeychainError)
+}
+
+struct SystemClientKeychainBackend: ClientKeychainBackend {
+    static var accessibilityAttributeName: String {
+        kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+    }
+
+    func readData(service: String, account: String) throws(ClientKeychainError) -> Data? {
+        var query = baseQuery(service: service, account: account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            return nil
+        }
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw .readFailed("Keychain read failed with status \(status)")
+        }
+        return data
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(ClientKeychainError) {
+        let query = baseQuery(service: service, account: account)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: Self.accessibilityAttributeName
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
+        }
+        guard updateStatus == errSecItemNotFound else {
+            throw .writeFailed("Keychain update failed with status \(updateStatus)")
+        }
+        var addQuery = query
+        addQuery[kSecValueData as String] = data
+        addQuery[kSecAttrAccessible as String] = Self.accessibilityAttributeName
+        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        guard addStatus == errSecSuccess else {
+            throw .writeFailed("Keychain add failed with status \(addStatus)")
+        }
+    }
+
+    func deleteData(service: String, account: String) throws(ClientKeychainError) {
+        let query = baseQuery(service: service, account: account)
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw .deleteFailed("Keychain delete failed with status \(status)")
+        }
+    }
+
+    private func baseQuery(service: String, account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+    }
+}
+
+final class InMemoryClientKeychainBackend: ClientKeychainBackend, @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String: Data] = [:]
+
+    func readData(service: String, account: String) throws(ClientKeychainError) -> Data? {
+        lock.withLock { entries["\(service)::\(account)"] }
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(ClientKeychainError) {
+        lock.withLock { entries["\(service)::\(account)"] = data }
+    }
+
+    func deleteData(service: String, account: String) throws(ClientKeychainError) {
+        lock.withLock { _ = entries.removeValue(forKey: "\(service)::\(account)") }
+    }
+}
+
+struct ClientIdentityLoadResult: Sendable {
+    let key: NoisePrivateKey
+    let didCreateNewKey: Bool
+}
+
+struct ClientIdentityStore: Sendable {
+    static let defaultService = "uk.co.comonad.vetro.client.identity"
+    static let defaultAccount = "static-x25519-v1"
+
+    private let backend: any ClientKeychainBackend
+    private let service: String
+    private let account: String
+
+    init(
+        backend: any ClientKeychainBackend = SystemClientKeychainBackend(),
+        service: String = ClientIdentityStore.defaultService,
+        account: String = ClientIdentityStore.defaultAccount
+    ) {
+        self.backend = backend
+        self.service = service
+        self.account = account
+    }
+
+    func loadOrCreateStaticKey() throws(ClientKeychainError) -> ClientIdentityLoadResult {
+        if let rawBytes = try backend.readData(service: service, account: account) {
+            do {
+                let existing = try NoisePrivateKey(rawBytes: rawBytes)
+                return ClientIdentityLoadResult(key: existing, didCreateNewKey: false)
+            } catch {
+                throw .decodingFailed("Failed to decode persisted client static key")
+            }
+        }
+        let freshKey = NoisePrivateKey()
+        try backend.writeData(freshKey.rawRepresentation, service: service, account: account)
+        return ClientIdentityLoadResult(key: freshKey, didCreateNewKey: true)
+    }
+
+    func deleteStaticKey() throws(ClientKeychainError) {
+        try backend.deleteData(service: service, account: account)
+    }
+}
+
+struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
+    var id: String {
+        publicKeyHex
+    }
+
+    let hostName: String
+    let publicKeyHex: String
+    let endpoints: [String]
+    let pairedAtUnixSeconds: Int64
+    let lastConnectedAtUnixSeconds: Int64?
+
+    func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
+        try NoisePublicKey(rawBytes: NoiseEncoding.decodeHex(publicKeyHex))
+    }
+
+    func updatingLastConnected(_ unixSeconds: Int64) -> Self {
+        Self(
+            hostName: hostName,
+            publicKeyHex: publicKeyHex,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: unixSeconds
+        )
+    }
+}
+
+actor PairedHostStore {
+    static let defaultService = "uk.co.comonad.vetro.client.hosts"
+    static let defaultAccount = "paired-hosts-v1"
+
+    private let backend: any ClientKeychainBackend
+    private let service: String
+    private let account: String
+
+    init(
+        backend: any ClientKeychainBackend = SystemClientKeychainBackend(),
+        service: String = PairedHostStore.defaultService,
+        account: String = PairedHostStore.defaultAccount
+    ) {
+        self.backend = backend
+        self.service = service
+        self.account = account
+    }
+
+    func loadHosts() throws(ClientKeychainError) -> [PairedHostRecord] {
+        guard let rawData = try backend.readData(service: service, account: account) else {
+            return []
+        }
+        do {
+            return try JSONDecoder().decode([PairedHostRecord].self, from: rawData)
+        } catch {
+            throw .decodingFailed("Failed to decode paired hosts")
+        }
+    }
+
+    func saveHost(_ record: PairedHostRecord) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
+        hosts.append(record)
+        hosts.sort { $0.hostName.localizedCaseInsensitiveCompare($1.hostName) == .orderedAscending }
+        try persist(hosts)
+    }
+
+    func removeHost(publicKeyHex: String) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        let beforeCount = hosts.count
+        hosts.removeAll { $0.publicKeyHex == publicKeyHex }
+        guard hosts.count != beforeCount else {
+            return
+        }
+        if hosts.isEmpty {
+            try backend.deleteData(service: service, account: account)
+        } else {
+            try persist(hosts)
+        }
+    }
+
+    private func persist(_ hosts: [PairedHostRecord]) throws(ClientKeychainError) {
+        let encoded: Data
+        do {
+            encoded = try JSONEncoder().encode(hosts)
+        } catch {
+            throw .writeFailed("Failed to encode paired hosts")
+        }
+        try backend.writeData(encoded, service: service, account: account)
+    }
+}

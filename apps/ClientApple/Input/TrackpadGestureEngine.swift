@@ -1,0 +1,153 @@
+import CoreGraphics
+import CoreProtocol
+import Foundation
+
+struct TrackpadTouchSample: Equatable, Sendable {
+    let id: Int
+    let location: CGPoint
+}
+
+enum TrackpadHapticCue: Equatable, Sendable {
+    case dragCueArmed
+    case dragEnded
+}
+
+struct TrackpadGestureOutput: Equatable, Sendable {
+    let events: [InputEvent]
+    let haptic: TrackpadHapticCue?
+
+    static let empty = Self(events: [], haptic: nil)
+}
+
+struct TrackpadGestureEngine: Equatable, Sendable {
+    static let holdCueDurationSeconds: TimeInterval = 0.32
+    static let singleTapMaxDurationSeconds: TimeInterval = 0.25
+    static let twoFingerTapMaxDurationSeconds: TimeInterval = 0.30
+    static let tapMaxDriftPoints: CGFloat = 10.0
+    static let twoFingerTapMaxDriftPoints: CGFloat = 12.0
+    static let threeFingerSwipeThresholdPoints: CGFloat = 48.0
+
+    struct HoldCueState: Equatable {
+        let anchorTouchID: Int
+        let anchorStart: CGPoint
+        let dragTouchID: Int?
+    }
+
+    struct TwoFingerCandidateState: Equatable {
+        let startPoints: [Int: CGPoint]
+        let startCentroid: CGPoint
+        let startTime: TimeInterval
+        let tapDisqualified: Bool
+    }
+
+    enum Mode: Equatable {
+        case idle
+        case singleFingerCandidate(touchID: Int, startPoint: CGPoint, startTime: TimeInterval)
+        case singleFingerMove
+        case holdCueArmed(HoldCueState)
+        case dragging(anchorTouchID: Int, dragTouchID: Int)
+        case twoFingerCandidate(TwoFingerCandidateState)
+        case twoFingerScroll
+        case threeFingerPending(startCentroid: CGPoint)
+        case threeFingerCommitted
+    }
+
+    var activeTouches: [Int: CGPoint] = [:]
+    var mode: Mode = .idle
+
+    var isDragging: Bool {
+        if case .dragging = mode {
+            return true
+        }
+        return false
+    }
+
+    var isHoldCueArmed: Bool {
+        if case .holdCueArmed = mode {
+            return true
+        }
+        return false
+    }
+
+    mutating func touchesBegan(
+        _ samples: [TrackpadTouchSample],
+        at timestamp: TimeInterval,
+        surfaceSize _: CGSize,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        for sample in samples {
+            activeTouches[sample.id] = sample.location
+        }
+        updateModeOnTouchDown(samples: samples, at: timestamp)
+        cursor.isHoldCueActive = isHoldCueArmed
+        cursor.isDragging = isDragging
+        return .empty
+    }
+
+    mutating func evaluateHoldTimer(
+        at timestamp: TimeInterval,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        guard case let .singleFingerCandidate(touchID, startPoint, startTime) = mode,
+              activeTouches.count == 1,
+              let current = activeTouches[touchID],
+              timestamp - startTime >= Self.holdCueDurationSeconds,
+              Self.distance(from: startPoint, to: current) <= Self.tapMaxDriftPoints
+        else {
+            return .empty
+        }
+        mode = .holdCueArmed(HoldCueState(anchorTouchID: touchID, anchorStart: current, dragTouchID: nil))
+        cursor.isHoldCueActive = true
+        cursor.isDragging = false
+        return TrackpadGestureOutput(events: [], haptic: .dragCueArmed)
+    }
+
+    mutating func touchesMoved(
+        _ samples: [TrackpadTouchSample],
+        at _: TimeInterval,
+        surfaceSize: CGSize,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        let previousTouches = activeTouches
+        let previousCentroid = currentCentroid()
+        for sample in samples {
+            activeTouches[sample.id] = sample.location
+        }
+        return handleMoveForCurrentMode(
+            samples: samples,
+            previousTouches: previousTouches,
+            previousCentroid: previousCentroid,
+            surfaceSize: surfaceSize,
+            cursor: &cursor
+        )
+    }
+
+    mutating func touchesEnded(
+        _ samples: [TrackpadTouchSample],
+        at timestamp: TimeInterval,
+        surfaceSize _: CGSize,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        for sample in samples {
+            activeTouches.removeValue(forKey: sample.id)
+        }
+        return finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
+    }
+
+    mutating func cancelActiveTouches(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+        let wasDragging = isDragging
+        activeTouches.removeAll()
+        mode = .idle
+        cursor.resetCueAndDrag()
+        guard wasDragging else {
+            return .empty
+        }
+        let pos = cursor.normalizedPosition
+        return TrackpadGestureOutput(
+            events: [
+                .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
+            ],
+            haptic: .dragEnded
+        )
+    }
+}

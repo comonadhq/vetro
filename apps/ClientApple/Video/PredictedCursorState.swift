@@ -1,0 +1,169 @@
+import CoreGraphics
+import Foundation
+
+struct PredictedCursorState: Equatable, Sendable {
+    static let minZoomScale: CGFloat = 1.0
+    static let maxZoomScale: CGFloat = 4.0
+
+    private(set) var normalizedPosition: CGPoint
+    private(set) var zoomScale: CGFloat
+    private(set) var viewportOffset: CGPoint
+    var isHoldCueActive: Bool
+    var isDragging: Bool
+
+    init(
+        normalizedPosition: CGPoint = CGPoint(x: 0.5, y: 0.5),
+        zoomScale: CGFloat = 1.0,
+        isHoldCueActive: Bool = false,
+        isDragging: Bool = false
+    ) {
+        self.normalizedPosition = Self.clampedUnitPoint(normalizedPosition)
+        self.zoomScale = Self.clampedZoom(zoomScale)
+        viewportOffset = .zero
+        self.isHoldCueActive = isHoldCueActive
+        self.isDragging = isDragging
+        recenterViewportForPointer()
+    }
+
+    @discardableResult
+    mutating func applyRelativeDelta(
+        dx: CGFloat,
+        dy: CGFloat,
+        surfaceSize: CGSize,
+        sensitivity: CGFloat = 1.15
+    ) -> CGPoint {
+        let width = max(surfaceSize.width, 1)
+        let height = max(surfaceSize.height, 1)
+        let scaledDeltaX = (dx * sensitivity) / width
+        let scaledDeltaY = (dy * sensitivity) / height
+        let nextPoint = CGPoint(
+            x: normalizedPosition.x + scaledDeltaX,
+            y: normalizedPosition.y + scaledDeltaY
+        )
+        normalizedPosition = Self.clampedUnitPoint(nextPoint)
+        followPointerWithinViewport()
+        return normalizedPosition
+    }
+
+    @discardableResult
+    mutating func applyAbsolutePosition(normalizedX: CGFloat, normalizedY: CGFloat) -> CGPoint {
+        normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
+        followPointerWithinViewport()
+        return normalizedPosition
+    }
+
+    mutating func setZoomScale(_ scale: CGFloat) {
+        zoomScale = Self.clampedZoom(scale)
+        recenterViewportForPointer()
+    }
+
+    mutating func resetCueAndDrag() {
+        isHoldCueActive = false
+        isDragging = false
+    }
+
+    static func fittedVideoRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
+        guard containerSize.width > 0, containerSize.height > 0 else {
+            return .zero
+        }
+        guard videoSize.width > 0, videoSize.height > 0 else {
+            return CGRect(origin: .zero, size: containerSize)
+        }
+        let scale = min(containerSize.width / videoSize.width, containerSize.height / videoSize.height)
+        let fittedWidth = videoSize.width * scale
+        let fittedHeight = videoSize.height * scale
+        let originX = (containerSize.width - fittedWidth) * 0.5
+        let originY = (containerSize.height - fittedHeight) * 0.5
+        return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
+    }
+
+    func cursorPoint(in viewportSize: CGSize) -> CGPoint {
+        let visibleSpan = 1.0 / zoomScale
+        let localX = (normalizedPosition.x - viewportOffset.x) / visibleSpan
+        let localY = (normalizedPosition.y - viewportOffset.y) / visibleSpan
+        return CGPoint(
+            x: Self.clamp(localX, min: 0, max: 1) * viewportSize.width,
+            y: Self.clamp(localY, min: 0, max: 1) * viewportSize.height
+        )
+    }
+
+    func cursorPoint(in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let localPoint = cursorPoint(in: fitted.size)
+        return CGPoint(x: fitted.origin.x + localPoint.x, y: fitted.origin.y + localPoint.y)
+    }
+
+    func normalizedPoint(for containerPoint: CGPoint, in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        guard fitted.width > 0, fitted.height > 0 else {
+            return normalizedPosition
+        }
+        let localX = Self.clamp((containerPoint.x - fitted.origin.x) / fitted.width, min: 0, max: 1)
+        let localY = Self.clamp((containerPoint.y - fitted.origin.y) / fitted.height, min: 0, max: 1)
+        let visibleSpan = 1.0 / zoomScale
+        return Self.clampedUnitPoint(
+            CGPoint(
+                x: viewportOffset.x + localX * visibleSpan,
+                y: viewportOffset.y + localY * visibleSpan
+            )
+        )
+    }
+
+    private mutating func recenterViewportForPointer() {
+        guard zoomScale > 1.0 else {
+            viewportOffset = .zero
+            return
+        }
+        let visibleSpan = 1.0 / zoomScale
+        let maxOffset = 1.0 - visibleSpan
+        viewportOffset = CGPoint(
+            x: Self.clamp(normalizedPosition.x - visibleSpan * 0.5, min: 0, max: maxOffset),
+            y: Self.clamp(normalizedPosition.y - visibleSpan * 0.5, min: 0, max: maxOffset)
+        )
+    }
+
+    private mutating func followPointerWithinViewport() {
+        guard zoomScale > 1.0 else {
+            viewportOffset = .zero
+            return
+        }
+        let visibleSpan = 1.0 / zoomScale
+        let maxOffset = 1.0 - visibleSpan
+        let margin = visibleSpan * 0.15
+
+        var nextX = viewportOffset.x
+        var nextY = viewportOffset.y
+
+        if normalizedPosition.x < nextX + margin {
+            nextX = normalizedPosition.x - margin
+        } else if normalizedPosition.x > nextX + visibleSpan - margin {
+            nextX = normalizedPosition.x - (visibleSpan - margin)
+        }
+
+        if normalizedPosition.y < nextY + margin {
+            nextY = normalizedPosition.y - margin
+        } else if normalizedPosition.y > nextY + visibleSpan - margin {
+            nextY = normalizedPosition.y - (visibleSpan - margin)
+        }
+
+        viewportOffset = CGPoint(
+            x: Self.clamp(nextX, min: 0, max: maxOffset),
+            y: Self.clamp(nextY, min: 0, max: maxOffset)
+        )
+    }
+
+    private static func clampedUnitPoint(_ point: CGPoint) -> CGPoint {
+        CGPoint(
+            x: clamp(point.x.isFinite ? point.x : 0.5, min: 0, max: 1),
+            y: clamp(point.y.isFinite ? point.y : 0.5, min: 0, max: 1)
+        )
+    }
+
+    private static func clampedZoom(_ scale: CGFloat) -> CGFloat {
+        clamp(scale.isFinite ? scale : minZoomScale, min: minZoomScale, max: maxZoomScale)
+    }
+
+    private static func clamp(_ value: CGFloat, min lower: CGFloat, max upper: CGFloat) -> CGFloat {
+        Swift.max(lower, Swift.min(upper, value))
+    }
+}

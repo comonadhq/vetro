@@ -1,0 +1,333 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+
+extension WorkspaceStore {
+    func connect(to record: PairedHostRecord) async throws {
+        guard operationState == .idle else {
+            throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
+        }
+        operationState = .connecting
+        var handedOffToReceiveLoop = false
+        defer {
+            if !handedOffToReceiveLoop {
+                operationState = .idle
+            }
+        }
+        await performDisconnect(reason: "switching host", clearConnectingOperation: false)
+        lastErrorMessage = nil
+        connectionState = .connecting(hostName: record.hostName)
+
+        let identity = try identityStore.loadOrCreateStaticKey()
+        let hostKey = try record.noisePublicKey()
+        let transport = transportFactory(identity.key)
+        let token = UUID()
+        activeSessionToken = token
+        activeTransport = transport
+        videoRenderer.resetForNewSession()
+
+        let sas: String
+        do {
+            sas = try await openTransportConnection(transport: transport, record: record, hostKey: hostKey)
+        } catch {
+            await transport.close()
+            if activeSessionToken == token {
+                activeTransport = nil
+                connectionState = .failed("\(error)")
+                lastErrorMessage = "\(error)"
+            }
+            throw error
+        }
+
+        guard activeSessionToken == token else {
+            await transport.close()
+            return
+        }
+
+        var nextMachine = SessionStateMachine()
+        try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
+        sessionStateMachine = nextMachine
+        activeShortAuthenticationString = sas
+        isResponderFocused = true
+        if isWorkspaceFocused {
+            keyboardForwarder.resumeForwarding()
+        } else {
+            _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
+        }
+
+        try? await hostStore.saveHost(record.updatingLastConnected(clock()))
+        await loadPairedHosts()
+
+        await sendControlMessage(
+            .hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: clientDeviceName,
+                supportsHEVC: true
+            )
+        )
+
+        handedOffToReceiveLoop = true
+        receiveLoopTask = Task { @MainActor [weak self] in
+            await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
+        }
+    }
+
+    func selectDisplay(_ displayID: UInt32) async {
+        activeDisplayID = displayID
+        await sendControlMessage(.selectDisplay(displayID: displayID))
+    }
+
+    func disconnect(reason: String) async {
+        await performDisconnect(reason: reason, clearConnectingOperation: true)
+    }
+
+    private func performDisconnect(reason: String, clearConnectingOperation: Bool) async {
+        let token = activeSessionToken
+        let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        connectionState = .disconnected
+        if clearConnectingOperation, operationState == .connecting {
+            operationState = .idle
+        }
+        await drainTask?.value
+        guard activeSessionToken == token else {
+            return
+        }
+        activeSessionToken = UUID()
+        sendQueueTail?.cancel()
+        sendQueueTail = nil
+        receiveLoopTask?.cancel()
+        receiveLoopTask = nil
+        let transportToClose = activeTransport
+        activeTransport = nil
+        sessionStateMachine.close(reason: reason)
+        videoRenderer.resetForNewSession()
+        cursorState.resetCueAndDrag()
+        activeDisplayID = nil
+        activeShortAuthenticationString = nil
+        await transportToClose?.close()
+    }
+
+    @discardableResult
+    func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
+        var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
+        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        guard !releaseEvents.isEmpty else {
+            return nil
+        }
+        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    func sendControlMessage(_ message: ControlMessage) async {
+        guard let transport = activeTransport,
+              let payload = try? message.encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)?.value
+    }
+
+    func dispatchInputEvents(
+        _ events: [InputEvent],
+        allowWhileViewOnly: Bool = false,
+        allowWhileUnfocused: Bool = false
+    ) async {
+        await enqueueInputEvents(
+            events,
+            allowWhileViewOnly: allowWhileViewOnly,
+            allowWhileUnfocused: allowWhileUnfocused
+        )?.value
+    }
+
+    @discardableResult
+    func enqueueInputEvents(
+        _ events: [InputEvent],
+        allowWhileViewOnly: Bool = false,
+        allowWhileUnfocused: Bool = false
+    ) -> Task<Void, Never>? {
+        guard let transport = activeTransport,
+              connectionState.isConnected,
+              connectionState.isHostInputEnabled || allowWhileViewOnly,
+              isWorkspaceFocused || allowWhileUnfocused
+        else {
+            return nil
+        }
+        let frames: [WireFrame] = events.compactMap { event in
+            guard let payload = try? event.encode(),
+                  let frame = try? WireFrame(channel: .input, payload: payload)
+            else {
+                return nil
+            }
+            return frame
+        }
+        return enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
+    }
+
+    @discardableResult
+    private func enqueueOrderedFrames(
+        _ frames: [WireFrame],
+        transport: any ClientTransportSession,
+        token: UUID
+    ) -> Task<Void, Never>? {
+        guard !frames.isEmpty else {
+            return nil
+        }
+        let previous = sendQueueTail
+        sendQueueGeneration &+= 1
+        let generation = sendQueueGeneration
+        let next = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, self.activeSessionToken == token else {
+                return
+            }
+            for frame in frames {
+                guard !Task.isCancelled, self.activeSessionToken == token else {
+                    return
+                }
+                try? await transport.sendFrame(frame)
+            }
+            if self.sendQueueGeneration == generation {
+                self.sendQueueTail = nil
+            }
+        }
+        sendQueueTail = next
+        return next
+    }
+
+    private func openTransportConnection(
+        transport: any ClientTransportSession,
+        record: PairedHostRecord,
+        hostKey: NoisePublicKey
+    ) async throws -> String {
+        let fingerprint = String(record.publicKeyHex.prefix(16))
+        if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
+           let sas = try? await transport.connect(endpoint: discovered.endpoint, hostPublicKey: hostKey) {
+            return sas
+        }
+        var lastError: Error = ClientPairingError.transportFailed("No reachable host endpoints.")
+        for rawEndpoint in record.endpoints {
+            let parsed = try QRScannerAdapter.parseEndpoint(rawEndpoint)
+            do {
+                return try await transport.connect(host: parsed.host, port: parsed.port, hostPublicKey: hostKey)
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
+    private func runReceiveLoop(
+        transport: any ClientTransportSession,
+        token: UUID,
+        hostName: String
+    ) async {
+        while !Task.isCancelled, activeSessionToken == token {
+            let frame: WireFrame
+            do {
+                frame = try await transport.receiveFrame()
+            } catch {
+                if activeSessionToken == token {
+                    await handleTransportDrop(reason: "\(error)", token: token)
+                }
+                return
+            }
+            guard activeSessionToken == token else {
+                return
+            }
+            await handleIncomingFrame(frame, fallbackHostName: hostName, token: token)
+        }
+    }
+
+    private func handleIncomingFrame(
+        _ frame: WireFrame,
+        fallbackHostName: String,
+        token: UUID
+    ) async {
+        guard let action = try? sessionStateMachine.handleIncomingFrame(frame) else {
+            return
+        }
+        switch action {
+        case let .acceptControl(message):
+            await applyIncomingControl(message, fallbackHostName: fallbackHostName)
+        case .acceptMediaFrame(.video):
+            if let packet = try? VideoFramePacket.decode(frame.payload) {
+                renderVideoPacket(packet)
+            }
+        case let .terminate(reason):
+            await handleTransportDrop(reason: reason, token: token)
+        case .acceptInput, .acceptMediaFrame:
+            break
+        }
+    }
+
+    private func applyIncomingControl(_ message: ControlMessage, fallbackHostName: String) async {
+        switch message {
+        case let .welcome(_, hostName, displays, inputEnabled):
+            try? sessionStateMachine.setInputEnabled(inputEnabled)
+            activeDisplayID = displays.first?.id
+            if operationState == .connecting {
+                operationState = .idle
+            }
+            connectionState = .connected(
+                hostName: hostName.isEmpty ? fallbackHostName : hostName,
+                displays: displays,
+                hostInputEnabled: inputEnabled
+            )
+            if !inputEnabled {
+                await releaseHeldInputsForHostViewOnly()
+            }
+        case let .setInputEnabled(enabled):
+            if case let .connected(hostName, displays, _) = connectionState {
+                connectionState = .connected(
+                    hostName: hostName,
+                    displays: displays,
+                    hostInputEnabled: enabled
+                )
+            }
+            if !enabled {
+                await releaseHeldInputsForHostViewOnly()
+            }
+        case let .ping(timestampMs):
+            await sendControlMessage(.pong(timestampMs: timestampMs))
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession:
+            break
+        }
+    }
+
+    private func releaseHeldInputsForHostViewOnly() async {
+        var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        guard !releaseEvents.isEmpty else {
+            return
+        }
+        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    private func handleTransportDrop(reason: String, token: UUID) async {
+        guard activeSessionToken == token else {
+            return
+        }
+        _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
+        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        activeSessionToken = UUID()
+        if operationState == .connecting {
+            operationState = .idle
+        }
+        sendQueueTail?.cancel()
+        sendQueueTail = nil
+        receiveLoopTask = nil
+        let existing = activeTransport
+        activeTransport = nil
+        sessionStateMachine.close(reason: reason)
+        videoRenderer.resetForNewSession()
+        connectionState = .disconnected
+        lastErrorMessage = reason
+        await existing?.close()
+    }
+}

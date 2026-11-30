@@ -24,13 +24,17 @@
 	<array>
 		<string>_vetro._udp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Vetro uses the camera to scan pairing QR codes from your Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Vetro discovers and connects to paired Macs on your local network.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<true/>
+		<false/>
 	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>
