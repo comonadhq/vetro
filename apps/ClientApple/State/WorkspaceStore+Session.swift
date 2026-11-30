@@ -86,14 +86,19 @@ extension WorkspaceStore {
     }
 
     func releaseHeldInputsAndDrag(reason: KeyboardPauseReason) async {
+        await enqueueReleaseHeldInputsAndDrag(reason: reason)?.value
+    }
+
+    @discardableResult
+    func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
-            return
+            return nil
         }
-        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true)
+        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true)
     }
 
     func sendControlMessage(_ message: ControlMessage) async {
@@ -103,15 +108,20 @@ extension WorkspaceStore {
         else {
             return
         }
-        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)
+        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)?.value
     }
 
     func dispatchInputEvents(_ events: [InputEvent], allowWhileViewOnly: Bool = false) async {
+        await enqueueInputEvents(events, allowWhileViewOnly: allowWhileViewOnly)?.value
+    }
+
+    @discardableResult
+    func enqueueInputEvents(_ events: [InputEvent], allowWhileViewOnly: Bool = false) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
               connectionState.isHostInputEnabled || allowWhileViewOnly
         else {
-            return
+            return nil
         }
         let frames: [WireFrame] = events.compactMap { event in
             guard let payload = try? event.encode(),
@@ -121,16 +131,17 @@ extension WorkspaceStore {
             }
             return frame
         }
-        await enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
+        return enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
     }
 
+    @discardableResult
     private func enqueueOrderedFrames(
         _ frames: [WireFrame],
         transport: any ClientTransportSession,
         token: UUID
-    ) async {
+    ) -> Task<Void, Never>? {
         guard !frames.isEmpty else {
-            return
+            return nil
         }
         let previous = sendQueueTail
         sendQueueGeneration &+= 1
@@ -151,7 +162,7 @@ extension WorkspaceStore {
             }
         }
         sendQueueTail = next
-        await next.value
+        return next
     }
 
     private func openTransportConnection(

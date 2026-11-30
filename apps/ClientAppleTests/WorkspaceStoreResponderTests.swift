@@ -68,6 +68,49 @@ struct WorkspaceStoreResponderTests {
         #expect(store.keyboardForwarder.isForwardingPaused == false)
     }
 
+    @Test("Rapid resign and regain of first responder keeps keyboard forwarding active")
+    func rapidResignAndRegainKeepsForwardingActive() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let controller = UIViewController()
+        let responderView = PhysicalKeyboardResponderView(store: store)
+        controller.view.addSubview(responderView)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            responderView.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        responderView.syncFirstResponder(shouldCaptureFocus: true)
+        #expect(responderView.isFirstResponder)
+
+        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: true)
+        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
+
+        _ = responderView.resignFirstResponder()
+        _ = responderView.becomeFirstResponder()
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(responderView.isFirstResponder)
+        #expect(store.isResponderFocused)
+        #expect(store.keyboardForwarder.isForwardingPaused == false)
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+
+        await responderView.forwardPhysicalKey(hidUsageCode: 0x05, modifierFlags: [], isDown: true)
+        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyB])
+    }
+
     @Test("Ordered session send queue prevents mouse-up from overtaking an in-flight mouse-down batch")
     func orderedSendQueuePreventsMouseUpOvertakingMouseDown() async throws {
         let gatedTransport = GatedOrderTransport()

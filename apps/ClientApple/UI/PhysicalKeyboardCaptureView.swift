@@ -45,27 +45,23 @@ final class PhysicalKeyboardResponderView: UIView {
         guard window != nil else {
             return
         }
-        let transitioned: Bool = if shouldCaptureFocus {
-            !isFirstResponder && becomeFirstResponder()
+        if shouldCaptureFocus {
+            if !isFirstResponder {
+                _ = becomeFirstResponder()
+            }
         } else if isFirstResponder {
-            resignFirstResponder()
-        } else {
-            false
+            _ = resignFirstResponder()
         }
         let actualFocused = isFirstResponder
-        if !transitioned, store.isResponderFocused != actualFocused {
-            Task { @MainActor [weak self] in
-                await self?.store.setWorkspaceFocused(actualFocused, reason: .workspaceBlurred)
-            }
+        if store.isResponderFocused != actualFocused {
+            store.updateWorkspaceFocus(actualFocused, reason: .workspaceBlurred)
         }
     }
 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
-        if became, !store.isResponderFocused {
-            Task { @MainActor [weak self] in
-                await self?.store.setWorkspaceFocused(true)
-            }
+        if became {
+            store.updateWorkspaceFocus(true)
         }
         return became
     }
@@ -73,9 +69,7 @@ final class PhysicalKeyboardResponderView: UIView {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
-            Task { @MainActor [weak self] in
-                await self?.store.setWorkspaceFocused(false, reason: .workspaceBlurred)
-            }
+            store.updateWorkspaceFocus(false, reason: .workspaceBlurred)
         }
         return resigned
     }

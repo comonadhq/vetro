@@ -185,8 +185,13 @@ final class WorkspaceStore {
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {
+        await updateWorkspaceFocus(focused, reason: reason)?.value
+    }
+
+    @discardableResult
+    func updateWorkspaceFocus(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) -> Task<Void, Never>? {
         isResponderFocused = focused
-        await reconcileWorkspaceFocus(pauseReason: reason)
+        return enqueueReconcileWorkspaceFocus(pauseReason: reason)
     }
 
     func setModalPresented(_ presented: Bool) async {
@@ -219,11 +224,18 @@ final class WorkspaceStore {
     }
 
     func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
+    }
+
+    @discardableResult
+    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
         if !isWorkspaceFocused {
-            await releaseHeldInputsAndDrag(reason: pauseReason)
-        } else if connectionState.isConnected {
+            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
+        }
+        if connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
         }
+        return nil
     }
 
     func renderVideoPacket(_ packet: VideoFramePacket) {
