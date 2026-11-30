@@ -85,8 +85,8 @@ public enum HandshakeServerResponse: Equatable, Sendable {
 }
 
 public actor QuicStreamChannel {
-    public static let maxCiphertextFrameBytes =
-        TransportSession.defaultMaxPayloadBytes + CipherState.tagByteCount + WireFrame.headerByteCount
+    public static let maxPlaintextFrameBytes = ChannelKind.video.maxPayloadBytes + WireFrame.headerByteCount
+    public static let maxCiphertextFrameBytes = maxPlaintextFrameBytes + CipherState.tagByteCount
 
     private let connection: NWConnection
     private var readBuffer = Data()
@@ -391,7 +391,7 @@ func runResponderNoiseHandshake(
         )
         let clientPayload = try responder.readMessage(noiseMessage1)
         let message2 = try responder.writeMessage()
-        let transport = try responder.finalize()
+        let transport = try responder.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
         return ResponderHandshakeOutput(
             clientPayload: clientPayload,
             message2: message2,

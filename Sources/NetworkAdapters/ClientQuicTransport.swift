@@ -188,7 +188,7 @@ public actor ClientQuicTransport {
     ) throws(NetworkAdapterError) -> TransportSession {
         do {
             _ = try initiator.readMessage(message2)
-            return try initiator.finalize()
+            return try initiator.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
         } catch {
             throw .noise(error)
         }

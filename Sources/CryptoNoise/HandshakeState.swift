@@ -118,7 +118,9 @@ public struct HandshakeState: Sendable {
         }
     }
 
-    public func finalize() throws(NoiseError) -> TransportSession {
+    public func finalize(
+        maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
+    ) throws(NoiseError) -> TransportSession {
         guard step == .complete else {
             throw .handshakeIncomplete
         }
@@ -141,7 +143,8 @@ public struct HandshakeState: Sendable {
             sendCipher: sendCipher,
             receiveCipher: receiveCipher,
             handshakeHash: symmetricState.handshakeHash,
-            remoteStaticPublicKey: remoteStatic
+            remoteStaticPublicKey: remoteStatic,
+            maxPayloadBytes: maxPayloadBytes
         )
     }
 
