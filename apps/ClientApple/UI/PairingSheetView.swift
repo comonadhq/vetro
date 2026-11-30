@@ -14,6 +14,7 @@ struct PairingSheetView: View {
     @State private var manualInput = ManualPairingInput()
     @State private var errorMessage: String?
     @State private var isPairing = false
+    @State private var scanResetToken = 0
 
     var body: some View {
         NavigationStack {
@@ -73,6 +74,7 @@ struct PairingSheetView: View {
     private var qrPairingSection: some View {
         VStack(spacing: 14) {
             QRCameraScannerView(
+                resetToken: scanResetToken,
                 onScannedCode: { code in
                     submitQRURI(code)
                 },
@@ -143,8 +145,10 @@ struct PairingSheetView: View {
                 dismiss()
             } catch let error as ClientPairingError {
                 errorMessage = error.userMessage
+                scanResetToken &+= 1
             } catch {
                 errorMessage = "\(error)"
+                scanResetToken &+= 1
             }
         }
     }
@@ -162,8 +166,10 @@ struct PairingSheetView: View {
                 dismiss()
             } catch let error as ClientPairingError {
                 errorMessage = error.userMessage
+                scanResetToken &+= 1
             } catch {
                 errorMessage = "\(error)"
+                scanResetToken &+= 1
             }
         }
     }
