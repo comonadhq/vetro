@@ -1,0 +1,189 @@
+import CapturePipeline
+import CoreProtocol
+import CoreVideo
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import VetroHost
+
+struct HostTestFixture {
+    let hostKey: NoisePrivateKey
+    let captureSource: StubDisplayCaptureSource
+    let injector: StubHIDInjector
+    let controller: HostSessionController
+}
+
+actor StubDisplayCaptureSource: DisplayCaptureSource {
+    private let displays: [DisplayDescriptor]
+    private var activeStreamID: UUID?
+    private var callback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
+
+    init(displays: [DisplayDescriptor]) {
+        self.displays = displays
+    }
+
+    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
+        displays
+    }
+
+    func startCapture(
+        streamID: UUID,
+        displayID: UInt32,
+        configuration _: VideoEncoderConfiguration,
+        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
+    ) async throws(CaptureError) {
+        guard displays.contains(where: { $0.id == displayID }) else {
+            throw .displayNotFound(displayID)
+        }
+        activeStreamID = streamID
+        callback = onFrame
+    }
+
+    func stopCapture(streamID: UUID?) async {
+        if let streamID, activeStreamID != streamID {
+            return
+        }
+        activeStreamID = nil
+        callback = nil
+    }
+
+    func emit(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {
+        callback?(buffer, timestampUs)
+    }
+}
+
+final class StubHIDInjector: HIDEventInjector, @unchecked Sendable {
+    private let actions = Mutex<[InjectedHIDAction]>([])
+
+    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        actions.withLock { $0.append(action) }
+    }
+
+    func count() -> Int {
+        actions.withLock { $0.count }
+    }
+
+    func recordedActions() -> [InjectedHIDAction] {
+        actions.withLock { $0 }
+    }
+}
+
+final class StubAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
+    private let state: Mutex<(trusted: Bool, checks: Int)>
+
+    init(trusted: Bool) {
+        state = Mutex((trusted: trusted, checks: 0))
+    }
+
+    func isAccessibilityTrusted() -> Bool {
+        state.withLock { current in
+            current.checks += 1
+            return current.trusted
+        }
+    }
+
+    func setTrusted(_ trusted: Bool) {
+        state.withLock { $0.trusted = trusted }
+    }
+
+    func checkCount() -> Int {
+        state.withLock { $0.checks }
+    }
+}
+
+struct StubScreenRecordingChecker: ScreenRecordingPermissionChecking {
+    let granted: Bool
+
+    func isScreenRecordingGranted() -> Bool {
+        granted
+    }
+}
+
+final class StubIdentityKeychainBackend: KeychainRecordBackend, @unchecked Sendable {
+    private let state = Mutex<(storage: [String: Data], failError: NetworkAdapterError?)>(([:], nil))
+
+    func setFailError(_ error: NetworkAdapterError?) {
+        state.withLock { $0.failError = error }
+    }
+
+    func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
+        try state.withLock { current throws(NetworkAdapterError) in
+            if let error = current.failError {
+                throw error
+            }
+            return current.storage["\(service)::\(account)"]
+        }
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+        try state.withLock { current throws(NetworkAdapterError) in
+            if let error = current.failError {
+                throw error
+            }
+            current.storage["\(service)::\(account)"] = data
+        }
+    }
+
+    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
+        try state.withLock { current throws(NetworkAdapterError) in
+            if let error = current.failError {
+                throw error
+            }
+            _ = current.storage.removeValue(forKey: "\(service)::\(account)")
+        }
+    }
+}
+
+func sendHelloAndAwaitWelcome(
+    on client: ClientQuicTransport,
+    deviceName: String,
+    supportsHEVC: Bool
+) async throws {
+    let payload = try ControlMessage.hello(
+        protocolVersion: ControlMessage.currentProtocolVersion,
+        deviceName: deviceName,
+        supportsHEVC: supportsHEVC
+    ).encode()
+    try await client.sendFrame(WireFrame(channel: .control, payload: payload))
+    let reply = try await client.receiveFrame()
+    #expect(reply.channel == .control)
+    let message = try ControlMessage.decode(reply.payload)
+    guard case .welcome = message else {
+        Issue.record("Expected welcome control reply after hello, got \(message)")
+        return
+    }
+}
+
+func makeTestPixelBuffer(width: Int, height: Int) throws -> CapturedPixelBuffer {
+    var pixelBuffer: CVPixelBuffer?
+    let status = CVPixelBufferCreate(
+        kCFAllocatorDefault,
+        width,
+        height,
+        kCVPixelFormatType_32BGRA,
+        nil,
+        &pixelBuffer
+    )
+    guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
+        throw CaptureError.encodingFailed(status)
+    }
+    return CapturedPixelBuffer(buffer)
+}
+
+@MainActor
+func waitUntilMain(
+    timeout: Duration = .seconds(2),
+    condition: () async -> Bool
+) async throws {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if await condition() {
+            return
+        }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("Timed out waiting for HostSessionController state")
+}

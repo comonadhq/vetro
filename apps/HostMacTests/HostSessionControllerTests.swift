@@ -41,8 +41,11 @@ struct HostSessionControllerTests {
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Alex iPhone"
         )
-        try await waitUntilMain { controller.isSharingBadgeVisible && controller.isCaptureActive }
+        try await waitUntilMain { controller.isSharingBadgeVisible }
         #expect(controller.pairedPeers.count == 1)
+        #expect(controller.isCaptureActive == false)
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+        try await waitUntilMain { controller.isCaptureActive }
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await fixture.captureSource.emit(buffer, timestampUs: 100_000)
@@ -171,7 +174,9 @@ struct HostSessionControllerTests {
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "ViewOnly iPhone"
         )
-        try await waitUntilMain { controller.isSharingBadgeVisible && controller.isCaptureActive }
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "ViewOnly iPhone", supportsHEVC: true)
+        try await waitUntilMain { controller.isCaptureActive }
 
         let blockedKey = try InputEvent.key(scancode: 0, isDown: true, modifiers: []).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: blockedKey))
@@ -190,6 +195,19 @@ struct HostSessionControllerTests {
         await client.close()
     }
 
+    @Test("HostIdentityStore persists and reloads the same static X25519 key")
+    func hostIdentityStorePersistsStaticKey() throws {
+        let backend = StubIdentityKeychainBackend()
+        let store = HostIdentityStore(backend: backend)
+        let first = try store.loadOrCreateStaticKey()
+        let second = try store.loadOrCreateStaticKey()
+        #expect(first.publicKey == second.publicKey)
+    }
+}
+
+@Suite("HostMac Session Edge and Regression Tests")
+@MainActor
+struct HostSessionEdgeTests {
     @Test("Offset displays map pointer coordinates using DisplayBounds origin on startup and display switch")
     func offsetDisplayBoundsUsedForStartupAndDisplaySwitch() async throws {
         let primary = DisplayDescriptor(id: 10, name: "Primary", width: 640, height: 360, scaleFactor: 1)
@@ -222,6 +240,8 @@ struct HostSessionControllerTests {
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Offset iPad"
         )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Offset iPad", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
 
         let move1 = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
@@ -282,20 +302,11 @@ struct HostSessionControllerTests {
         await controller.stopHosting()
     }
 
-    @Test("HostIdentityStore persists and reloads the same static X25519 key")
-    func hostIdentityStorePersistsStaticKey() throws {
-        let backend = StubIdentityKeychainBackend()
-        let store = HostIdentityStore(backend: backend)
-        let first = try store.loadOrCreateStaticKey()
-        let second = try store.loadOrCreateStaticKey()
-        #expect(first.publicKey == second.publicKey)
-    }
-
-    private func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
+    @Test("H.264-only client starts capture from hello without attempting HEVC setup")
+    func h264ClientStartsCaptureFromHelloWhenHEVCUnavailable() async throws {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let captureSource = StubDisplayCaptureSource(displays: [display])
-        let injector = StubHIDInjector()
-        let accessChecker = StubAccessibilityChecker(trusted: accessibilityTrusted)
+        let requestedCodecs = Mutex<[VideoCodec]>([])
         let hostKey = NoisePrivateKey()
         let controller = HostSessionController(
             hostStaticKey: hostKey,
@@ -303,155 +314,68 @@ struct HostSessionControllerTests {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureSource,
-            inputInjector: injector,
-            accessibilityChecker: accessChecker,
+            encoderFactory: { config throws(CaptureError) in
+                requestedCodecs.withLock { $0.append(config.codec) }
+                if config.codec == .hevc {
+                    throw .encoderSetupFailed(-1)
+                }
+                return try VideoToolboxEncoder(configuration: config)
+            },
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true)
         )
-        return HostTestFixture(
-            hostKey: hostKey,
-            captureSource: captureSource,
-            injector: injector,
-            controller: controller
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "H264 iPad"
         )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        #expect(requestedCodecs.withLock { $0 }.isEmpty)
+
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "H264 iPad", supportsHEVC: false)
+        try await waitUntilMain { controller.isCaptureActive }
+        #expect(requestedCodecs.withLock { $0 } == [.h264])
+
+        let buffer = try makeTestPixelBuffer(width: 640, height: 360)
+        await captureSource.emit(buffer, timestampUs: 100_000)
+        let videoFrame = try await client.receiveFrame()
+        let packet = try VideoFramePacket.decode(videoFrame.payload)
+        #expect(packet.codec == .h264)
+        #expect(packet.isKeyframe)
+
+        await client.close()
+        await controller.stopHosting()
     }
-}
-
-private struct HostTestFixture {
-    let hostKey: NoisePrivateKey
-    let captureSource: StubDisplayCaptureSource
-    let injector: StubHIDInjector
-    let controller: HostSessionController
-}
-
-private actor StubDisplayCaptureSource: DisplayCaptureSource {
-    private let displays: [DisplayDescriptor]
-    private var activeStreamID: UUID?
-    private var callback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
-
-    init(displays: [DisplayDescriptor]) {
-        self.displays = displays
-    }
-
-    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
-        displays
-    }
-
-    func startCapture(
-        streamID: UUID,
-        displayID: UInt32,
-        configuration _: VideoEncoderConfiguration,
-        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
-    ) async throws(CaptureError) {
-        guard displays.contains(where: { $0.id == displayID }) else {
-            throw .displayNotFound(displayID)
-        }
-        activeStreamID = streamID
-        callback = onFrame
-    }
-
-    func stopCapture(streamID: UUID?) async {
-        if let streamID, activeStreamID != streamID {
-            return
-        }
-        activeStreamID = nil
-        callback = nil
-    }
-
-    func emit(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {
-        callback?(buffer, timestampUs)
-    }
-}
-
-private final class StubHIDInjector: HIDEventInjector, @unchecked Sendable {
-    private let actions = Mutex<[InjectedHIDAction]>([])
-
-    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        actions.withLock { $0.append(action) }
-    }
-
-    func count() -> Int {
-        actions.withLock { $0.count }
-    }
-
-    func recordedActions() -> [InjectedHIDAction] {
-        actions.withLock { $0 }
-    }
-}
-
-private final class StubAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
-    private let state: Mutex<(trusted: Bool, checks: Int)>
-
-    init(trusted: Bool) {
-        state = Mutex((trusted: trusted, checks: 0))
-    }
-
-    func isAccessibilityTrusted() -> Bool {
-        state.withLock { current in
-            current.checks += 1
-            return current.trusted
-        }
-    }
-
-    func setTrusted(_ trusted: Bool) {
-        state.withLock { $0.trusted = trusted }
-    }
-
-    func checkCount() -> Int {
-        state.withLock { $0.checks }
-    }
-}
-
-private struct StubScreenRecordingChecker: ScreenRecordingPermissionChecking {
-    let granted: Bool
-
-    func isScreenRecordingGranted() -> Bool {
-        granted
-    }
-}
-
-private final class StubIdentityKeychainBackend: KeychainRecordBackend, @unchecked Sendable {
-    private let storage = Mutex<[String: Data]>([:])
-
-    func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
-        storage.withLock { $0["\(service)::\(account)"] }
-    }
-
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
-        storage.withLock { $0["\(service)::\(account)"] = data }
-    }
-
-    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
-        storage.withLock { _ = $0.removeValue(forKey: "\(service)::\(account)") }
-    }
-}
-
-private func makeTestPixelBuffer(width: Int, height: Int) throws -> CapturedPixelBuffer {
-    var pixelBuffer: CVPixelBuffer?
-    let status = CVPixelBufferCreate(
-        kCFAllocatorDefault,
-        width,
-        height,
-        kCVPixelFormatType_32BGRA,
-        nil,
-        &pixelBuffer
-    )
-    guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-        throw CaptureError.encodingFailed(status)
-    }
-    return CapturedPixelBuffer(buffer)
 }
 
 @MainActor
-private func waitUntilMain(
-    timeout: Duration = .seconds(2),
-    condition: () async -> Bool
-) async throws {
-    let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
-        if await condition() {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(5))
-    }
-    Issue.record("Timed out waiting for HostSessionController state")
+private func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
+    let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+    let captureSource = StubDisplayCaptureSource(displays: [display])
+    let injector = StubHIDInjector()
+    let accessChecker = StubAccessibilityChecker(trusted: accessibilityTrusted)
+    let hostKey = NoisePrivateKey()
+    let controller = HostSessionController(
+        hostStaticKey: hostKey,
+        hostName: "Studio Mac",
+        enableBonjour: false,
+        peerStore: InMemoryPeerStore(),
+        captureSource: captureSource,
+        inputInjector: injector,
+        accessibilityChecker: accessChecker,
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+    )
+    return HostTestFixture(
+        hostKey: hostKey,
+        captureSource: captureSource,
+        injector: injector,
+        controller: controller
+    )
 }

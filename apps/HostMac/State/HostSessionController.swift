@@ -64,6 +64,9 @@ final class HostSessionController {
         enableBonjour: Bool = true,
         peerStore: any PeerStore = KeychainPeerStore(),
         captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
+        encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory = { config throws(CaptureError) in
+            try VideoToolboxEncoder(configuration: config)
+        },
         inputInjector: any HIDEventInjector = CGEventInjector(),
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
@@ -86,7 +89,7 @@ final class HostSessionController {
             ),
             clock: clock
         )
-        captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource)
+        captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
     }
 
@@ -338,7 +341,6 @@ private extension HostSessionController {
                 .peerID
             isSharingBadgeVisible = true
             notifyBadgeObserver()
-            await startCaptureForActiveSession(for: session.sessionID, codec: .hevc)
         case let .disconnected(sessionID, _, _):
             await inputEngine.endSession(sessionID, reason: .disconnect)
             guard activeSessionID == sessionID else {
@@ -401,9 +403,7 @@ private extension HostSessionController {
                let frame = try? WireFrame(channel: .control, payload: payload) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-            if !supportsHEVC, isCaptureActive {
-                await startCaptureForActiveSession(for: sessionID, codec: .h264)
-            }
+            await startCaptureForActiveSession(for: sessionID, codec: supportsHEVC ? .hevc : .h264)
         case let .selectDisplay(displayID):
             if let switched = try? await captureCoordinator.selectDisplay(displayID),
                activeSessionID == sessionID {
@@ -453,6 +453,10 @@ private extension HostSessionController {
             isCaptureActive = false
             screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
         } catch {
+            if codec == .hevc, activeSessionID == sessionID, isSharingBadgeVisible {
+                await startCaptureForActiveSession(for: sessionID, codec: .h264)
+                return
+            }
             isCaptureActive = false
             lastErrorMessage = "\(error)"
         }
