@@ -173,7 +173,7 @@ extension WorkspaceStore {
             await applyIncomingControl(message, fallbackHostName: fallbackHostName)
         case .acceptMediaFrame(.video):
             if let packet = try? VideoFramePacket.decode(frame.payload) {
-                _ = videoRenderer.decodeFrame(packet)
+                renderVideoPacket(packet)
             }
         case let .terminate(reason):
             await handleTransportDrop(reason: reason, token: token)

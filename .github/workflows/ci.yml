@@ -32,12 +32,20 @@ jobs:
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
 
-      - name: Generate Xcode project and run VetroHost tests
+      - name: Generate Xcode project and run VetroHost and VetroClient tests
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS'
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS'
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ips=[x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
+          if [ -n "$SIM_UDID" ]; then
+            xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID"
+            xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID"
+          else
+            xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator'
+            xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator'
+          fi
 
       - name: Check SwiftFormat
         run: |

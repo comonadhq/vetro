@@ -192,6 +192,10 @@ final class WorkspaceStore {
         }
     }
 
+    func renderVideoPacket(_ packet: VideoFramePacket) {
+        try? videoRenderer.renderStream(packet)
+    }
+
     func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
         guard !output.events.isEmpty else {
             return
