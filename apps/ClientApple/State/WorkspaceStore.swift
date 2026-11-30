@@ -41,8 +41,15 @@ final class WorkspaceStore {
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
-    var isWorkspaceFocused = true
+    private(set) var isSceneActive = true
+    private(set) var isModalPresented = false
+    var isResponderFocused = true
     var lastErrorMessage: String?
+
+    var isWorkspaceFocused: Bool {
+        isSceneActive && !isModalPresented && isResponderFocused
+    }
+
     var activeShortAuthenticationString: String?
 
     var cursorState = PredictedCursorState()
@@ -167,33 +174,44 @@ final class WorkspaceStore {
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {
-        isWorkspaceFocused = focused
-        if !focused {
-            await releaseHeldInputsAndDrag(reason: reason)
-        } else if connectionState.isConnected {
-            keyboardForwarder.resumeForwarding()
-        }
+        isResponderFocused = focused
+        await reconcileWorkspaceFocus(pauseReason: reason)
+    }
+
+    func setModalPresented(_ presented: Bool) async {
+        isModalPresented = presented
+        await reconcileWorkspaceFocus(pauseReason: .modalPresented)
     }
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
         switch phase {
         case .active:
+            isSceneActive = true
             guard connectionState.isConnected else {
                 return
             }
             videoRenderer.handleSceneDidBecomeActive()
-            if isWorkspaceFocused {
-                keyboardForwarder.resumeForwarding()
-            }
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
         case .inactive:
-            await setWorkspaceFocused(false, reason: .sceneInactive)
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
         case .background:
-            await setWorkspaceFocused(false, reason: .sceneInactive)
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
             if connectionState.isConnected {
                 videoRenderer.handleSceneDidEnterBackground()
             }
         @unknown default:
-            await setWorkspaceFocused(false, reason: .sceneInactive)
+            isSceneActive = false
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        }
+    }
+
+    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        if !isWorkspaceFocused {
+            await releaseHeldInputsAndDrag(reason: pauseReason)
+        } else if connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
         }
     }
 

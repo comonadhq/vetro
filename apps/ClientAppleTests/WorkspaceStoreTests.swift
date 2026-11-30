@@ -124,6 +124,44 @@ struct WorkspaceStoreTests {
         #expect(store.videoRenderer.keyframeRequestCount == 0)
     }
 
+    @Test("Scene reactivation resumes keyboard forwarding unless a modal stays open")
+    func sceneReactivationResumesForwardingWhileRespectingModals() async throws {
+        let fixture = try await startLoopbackHost()
+        defer {
+            Task { await fixture.server.stop() }
+        }
+
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+
+        let paired = try await store.pairWithQRURI(fixture.pairingURI)
+        try await store.connect(to: paired)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await store.handleScenePhaseChange(.inactive)
+        #expect(store.keyboardForwarder.isForwardingPaused)
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+
+        await store.handleScenePhaseChange(.active)
+        #expect(store.keyboardForwarder.isForwardingPaused == false)
+
+        await store.setModalPresented(true)
+        #expect(store.keyboardForwarder.isForwardingPaused)
+        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.active)
+        #expect(store.keyboardForwarder.isForwardingPaused)
+
+        await store.setModalPresented(false)
+        #expect(store.keyboardForwarder.isForwardingPaused == false)
+
+        await store.disconnect(reason: "test complete")
+    }
+
     private func startLoopbackHost() async throws -> LoopbackFixture {
         let hostKey = NoisePrivateKey()
         let hostServer = HostQuicServer(

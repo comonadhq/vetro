@@ -39,8 +39,12 @@ extension WorkspaceStore {
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
         activeShortAuthenticationString = sas
-        keyboardForwarder.resumeForwarding()
-        isWorkspaceFocused = true
+        isResponderFocused = true
+        if isWorkspaceFocused {
+            keyboardForwarder.resumeForwarding()
+        } else {
+            _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
+        }
 
         try? await hostStore.saveHost(record.updatingLastConnected(clock()))
         await loadPairedHosts()

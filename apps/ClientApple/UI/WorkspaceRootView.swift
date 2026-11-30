@@ -24,7 +24,7 @@ struct WorkspaceRootView: View {
         }
         .onChange(of: showingPairingSheet || showingInputCheck) { _, modalPresented in
             Task {
-                await store.setWorkspaceFocused(!modalPresented, reason: .modalPresented)
+                await store.setModalPresented(modalPresented)
             }
         }
         .task {
