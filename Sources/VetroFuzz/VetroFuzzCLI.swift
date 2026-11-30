@@ -1,0 +1,182 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import RateControl
+import TransportCore
+
+private struct SplitMix64 {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    mutating func nextBytes(maxLength: Int) -> Data {
+        let length = Int(next() % UInt64(maxLength + 1))
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(length)
+        var remaining = length
+        while remaining > 0 {
+            var word = next()
+            let take = min(remaining, 8)
+            for _ in 0 ..< take {
+                bytes.append(UInt8(truncatingIfNeeded: word))
+                word >>= 8
+            }
+            remaining -= take
+        }
+        return Data(bytes)
+    }
+}
+
+private struct FuzzConfig {
+    let iterations: Int
+    let seed: UInt64
+
+    static func parse(arguments: [String]) -> Self {
+        var iterations = 10000
+        var seed: UInt64 = 20_261_130
+        var index = 1
+        while index < arguments.count {
+            let arg = arguments[index]
+            if arg == "--iterations", index + 1 < arguments.count, let parsed = Int(arguments[index + 1]), parsed > 0 {
+                iterations = parsed
+                index += 2
+            } else if arg == "--seed", index + 1 < arguments.count, let parsed = UInt64(arguments[index + 1]) {
+                seed = parsed
+                index += 2
+            } else {
+                index += 1
+            }
+        }
+        return Self(iterations: iterations, seed: seed)
+    }
+}
+
+@main
+struct VetroFuzzCLI {
+    static func main() throws {
+        let config = FuzzConfig.parse(arguments: CommandLine.arguments)
+        var rng = SplitMix64(seed: config.seed)
+
+        let hostStatic = NoisePrivateKey()
+        let psk = NoisePreSharedKey.generate()
+        var session = try makeSession(hostStatic: hostStatic, psk: psk)
+        var acceptedDecodings = 0
+
+        for iteration in 0 ..< config.iterations {
+            let randomData = rng.nextBytes(maxLength: 256)
+            acceptedDecodings += fuzzParsers(randomData)
+            fuzzNoise(randomData, hostStatic: hostStatic, psk: psk, session: &session, iteration: iteration)
+            fuzzRateControl(rng: &rng)
+        }
+
+        print(
+            "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
+                + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0)"
+        )
+    }
+
+    private static func fuzzParsers(_ data: Data) -> Int {
+        var validCount = 0
+        var streamBuffer = data
+        if let frames = try? WireFrame.extractFrames(from: &streamBuffer) {
+            validCount += frames.count
+        }
+        if let control = try? ControlMessage.decode(data),
+           let reencoded = try? control.encode(),
+           let redecoded = try? ControlMessage.decode(reencoded) {
+            precondition(redecoded == control, "ControlMessage round-trip law failed.")
+            validCount += 1
+        }
+        if let input = try? InputEvent.decode(data),
+           let reencoded = try? input.encode(),
+           let redecoded = try? InputEvent.decode(reencoded) {
+            precondition(redecoded == input, "InputEvent round-trip law failed.")
+            validCount += 1
+        }
+        if (try? VideoFramePacket.decode(data)) != nil {
+            validCount += 1
+        }
+        if (try? AudioFramePacket.decode(data)) != nil {
+            validCount += 1
+        }
+        if let text = String(bytes: data, encoding: .utf8) {
+            _ = try? PairingPayload.decodeURI(text, nowUnixSeconds: 1_700_000_000)
+            _ = try? TransportRoute.parse(text)
+        }
+        return validCount
+    }
+
+    private static func fuzzNoise(
+        _ data: Data,
+        hostStatic: NoisePrivateKey,
+        psk: NoisePreSharedKey,
+        session: inout TransportSession,
+        iteration: Int
+    ) {
+        if var responder = try? HandshakeState(
+            pattern: .ikPSK2,
+            role: .responder,
+            localStatic: hostStatic,
+            preSharedKey: psk
+        ) {
+            _ = try? responder.readMessage(data)
+        }
+
+        let nonceBefore = session.receiveNonce
+        let opened = try? session.decrypt(data)
+        precondition(
+            opened == nil && session.receiveNonce == nonceBefore,
+            "Random bytes decrypted or mutated receiveNonce at iteration \(iteration)."
+        )
+    }
+
+    private static func fuzzRateControl(rng: inout SplitMix64) {
+        var controller = AdaptiveRateController(profile: .cloudflareTunnel)
+        let rtt = Double(rng.next() % 1000)
+        let pending = Int(rng.next() % 6)
+        let loss = Double(rng.next() % 100) / 100.0
+        let decision = controller.evaluate(
+            CongestionSnapshot(rttMs: rtt, pendingMediaFrames: pending, packetLossRatio: loss)
+        )
+        precondition(
+            decision.targetBitrateBps >= controller.profile.minBitrateBps
+                && decision.targetBitrateBps <= controller.profile.maxBitrateBps,
+            "Bitrate escaped profile bounds."
+        )
+    }
+
+    private static func makeSession(
+        hostStatic: NoisePrivateKey,
+        psk: NoisePreSharedKey
+    ) throws -> TransportSession {
+        let clientStatic = NoisePrivateKey()
+        var initiator = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .initiator,
+            localStatic: clientStatic,
+            remoteStatic: hostStatic.publicKey,
+            preSharedKey: psk
+        )
+        var responder = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .responder,
+            localStatic: hostStatic,
+            preSharedKey: psk
+        )
+        let msg1 = try initiator.writeMessage()
+        _ = try responder.readMessage(msg1)
+        let msg2 = try responder.writeMessage()
+        _ = try initiator.readMessage(msg2)
+        return try responder.finalize()
+    }
+}

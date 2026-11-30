@@ -12,7 +12,8 @@ let package = Package(
         .library(name: "CryptoNoise", targets: ["CryptoNoise"]),
         .library(name: "CoreProtocol", targets: ["CoreProtocol"]),
         .library(name: "RateControl", targets: ["RateControl"]),
-        .library(name: "TransportCore", targets: ["TransportCore"])
+        .library(name: "TransportCore", targets: ["TransportCore"]),
+        .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
     targets: [
         .target(
@@ -36,6 +37,13 @@ let package = Package(
         .target(
             name: "TransportCore",
             dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .executableTarget(
+            name: "VetroFuzz",
+            dependencies: ["CryptoNoise", "CoreProtocol", "RateControl", "TransportCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
