@@ -14,7 +14,13 @@ enum TestVideoEncoderHelper {
         return (stream[0], stream[1])
     }
 
-    static func encodeStreamPackets(codec: VideoCodec, frameCount: Int) throws -> [VideoFramePacket] {
+    static func encodeStreamPackets(
+        codec: VideoCodec,
+        frameCount: Int,
+        startingSequence: UInt64 = 0,
+        startingTimestampUs: UInt64 = 1_000_000,
+        fillByteForIndex: (Int) -> UInt8 = { $0.isMultiple(of: 2) ? 0x20 : 0xE0 }
+    ) throws -> [VideoFramePacket] {
         var session: VTCompressionSession?
         let codecType: CMVideoCodecType = codec == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
         let createStatus = VTCompressionSessionCreate(
@@ -47,8 +53,8 @@ enum TestVideoEncoderHelper {
         let frameDurationUs: UInt64 = 16667
         for index in 0 ..< frameCount {
             let isKeyframe = index == 0
-            let timestampUs: UInt64 = 1_000_000 + UInt64(index) * frameDurationUs
-            let fillByte: UInt8 = index.isMultiple(of: 2) ? 0x20 : 0xE0
+            let timestampUs = startingTimestampUs + UInt64(index) * frameDurationUs
+            let fillByte = fillByteForIndex(index)
             let payload = try encodeSingleFrame(
                 session: activeSession,
                 codec: codec,
@@ -57,7 +63,7 @@ enum TestVideoEncoderHelper {
                 forceKeyframe: isKeyframe
             )
             let packet = try VideoFramePacket(
-                sequence: UInt64(index),
+                sequence: startingSequence + UInt64(index),
                 timestampUs: timestampUs,
                 codec: codec,
                 isKeyframe: isKeyframe,

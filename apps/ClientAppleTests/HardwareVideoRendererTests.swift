@@ -38,13 +38,16 @@ struct HardwareVideoRendererTests {
         arguments: [VideoCodec.hevc, VideoCodec.h264]
     )
     func decodesEncodedFramesAndAdvancesPredictedCursor(codec: VideoCodec) async throws {
-        let frameCount = 60
-        let packets = try TestVideoEncoderHelper.encodeStreamPackets(codec: codec, frameCount: frameCount)
+        let alternatingCount = 4
+        let pipelinedFrameCount = 60
+        let (alternatingPackets, pipelinedPackets) = try makeTestBatches(
+            codec: codec,
+            alternatingCount: alternatingCount,
+            pipelinedCount: pipelinedFrameCount
+        )
         let sink = AVSampleBufferDisplaySink()
         var keyframeRequestCount = 0
-        let renderer = HardwareVideoRenderer(sink: sink) {
-            keyframeRequestCount += 1
-        }
+        let renderer = HardwareVideoRenderer(sink: sink) { keyframeRequestCount += 1 }
         var cursor = PredictedCursorState()
 
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 180)) { window in
@@ -59,19 +62,25 @@ struct HardwareVideoRendererTests {
             #expect(abs(initialCursorFrame.midX - 160) <= 2)
             #expect(abs(initialCursorFrame.midY - 90) <= 2)
 
-            let (distinctDisplayedCount, displayedFPS) = await renderAndMeasureDisplayedFPS(
-                packets: packets,
+            let distinctTransitions = await verifyAlternatingDisplay(
+                packets: alternatingPackets,
+                renderer: renderer,
+                sink: sink
+            )
+            let (finalFrameDisplayed, displayedFPS) = await renderPipelinedAndMeasureFPS(
+                packets: pipelinedPackets,
                 renderer: renderer,
                 sink: sink
             )
             #expect(renderer.recoveryState == .streaming)
-            #expect(renderer.renderedFrameCount == frameCount)
+            #expect(renderer.renderedFrameCount == alternatingCount + pipelinedFrameCount)
             #expect(renderer.activeCodec == codec)
             #expect(renderer.videoSize == CGSize(width: 320, height: 180))
             #expect(sink.layerStatus == .rendering)
             #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
             #expect(keyframeRequestCount == 0)
-            #expect(distinctDisplayedCount == frameCount)
+            #expect(distinctTransitions == alternatingCount)
+            #expect(finalFrameDisplayed)
             #expect(displayedFPS >= 60.0)
 
             cursor.setZoomScale(2.0)
@@ -278,31 +287,66 @@ struct HardwareVideoRendererTests {
 }
 
 private extension HardwareVideoRendererTests {
-    func renderAndMeasureDisplayedFPS(
+    func makeTestBatches(
+        codec: VideoCodec,
+        alternatingCount: Int,
+        pipelinedCount: Int
+    ) throws -> (alternating: [VideoFramePacket], pipelined: [VideoFramePacket]) {
+        let alternating = try TestVideoEncoderHelper.encodeStreamPackets(
+            codec: codec,
+            frameCount: alternatingCount,
+            startingSequence: 0,
+            startingTimestampUs: 1_000_000,
+            fillByteForIndex: { $0.isMultiple(of: 2) ? 0xE0 : 0x20 }
+        )
+        let pipelined = try TestVideoEncoderHelper.encodeStreamPackets(
+            codec: codec,
+            frameCount: pipelinedCount,
+            startingSequence: UInt64(alternatingCount),
+            startingTimestampUs: 2_000_000,
+            fillByteForIndex: { index in
+                if index == pipelinedCount - 1 {
+                    return 0xE0
+                }
+                return index.isMultiple(of: 2) ? 0x20 : 0x38
+            }
+        )
+        return (alternating, pipelined)
+    }
+
+    func verifyAlternatingDisplay(
         packets: [VideoFramePacket],
         renderer: HardwareVideoRenderer,
         sink: AVSampleBufferDisplaySink
-    ) async -> (displayedCount: Int, measuredFPS: Double) {
-        var distinctDisplayedCount = 0
-        if let keyPacket = packets.first {
-            #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: keyPacket.sequence, isKeyframe: true))
-            if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: false) {
-                distinctDisplayedCount += 1
-            }
-        }
-        var steadyStateCount = 0
-        let start = ContinuousClock.now
-        for (index, packet) in packets.enumerated().dropFirst() {
+    ) async -> Int {
+        var transitions = 0
+        for (index, packet) in packets.enumerated() {
             #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
-            let expectBright = !index.isMultiple(of: 2)
+            let expectBright = index.isMultiple(of: 2)
             if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: expectBright) {
-                distinctDisplayedCount += 1
-                steadyStateCount += 1
+                transitions += 1
             }
         }
+        return transitions
+    }
+
+    func renderPipelinedAndMeasureFPS(
+        packets: [VideoFramePacket],
+        renderer: HardwareVideoRenderer,
+        sink: AVSampleBufferDisplaySink
+    ) async -> (finalFrameDisplayed: Bool, measuredFPS: Double) {
+        let sampleRenderer = sink.displayLayer.sampleBufferRenderer
+        let start = ContinuousClock.now
+        for packet in packets {
+            while !sampleRenderer.isReadyForMoreMediaData {
+                await Task.yield()
+            }
+            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+        }
+        let finalDisplayed = await waitForDisplayedPolarity(on: sampleRenderer, expectBright: true)
         let elapsed = start.duration(to: ContinuousClock.now)
         let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        return (distinctDisplayedCount, Double(steadyStateCount) / max(elapsedSeconds, 1e-6))
+        return (finalDisplayed, Double(packets.count) / max(elapsedSeconds, 1e-6))
     }
 
     func waitForDisplayedPolarity(
