@@ -227,20 +227,41 @@ struct ClientPairingTests {
     }
 
     @Test("Expired QR and invalid manual pairing inputs fail before touching Keychain")
-    func invalidInputsFailWithoutPersisting() throws {
+    func invalidInputsFailWithoutPersisting() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let psk = NoisePreSharedKey.generate()
         let expiredPayload = try PairingPayload(
             hostPublicKey: hostKey,
             preSharedKey: psk,
             expiresAtUnixSeconds: 1000,
-            endpoints: ["127.0.0.1:50000"],
+            endpoints: ["lan://127.0.0.1:50000"],
             hostName: "Expired Mac"
         )
 
         #expect(throws: ClientPairingError.expiredPayload) {
             _ = try QRScannerAdapter.parseQRURI(expiredPayload.encodeURI(), nowUnixSeconds: 1000)
         }
+
+        let badEndpointPayload = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: psk,
+            expiresAtUnixSeconds: 2000,
+            endpoints: ["http://127.0.0.1:50000"],
+            hostName: "Bad Endpoint Mac"
+        )
+        let backend = FakeClientKeychainBackend()
+        let adapter = QRScannerAdapter()
+        let context = PairingExecutionContext(
+            hostStore: PairedHostStore(backend: backend),
+            identityStore: ClientIdentityStore(backend: backend),
+            clientName: "Alex iPhone",
+            nowUnixSeconds: 1500,
+            transportFactory: { _ in FakePairingTransport() }
+        )
+        await #expect(throws: ClientPairingError.self) {
+            _ = try await adapter.pairHost(request: .qr(badEndpointPayload), context: context)
+        }
+        #expect(backend.entryCount() == 0)
 
         let badPortInput = ManualPairingInput(
             hostAddress: "192.168.1.5",

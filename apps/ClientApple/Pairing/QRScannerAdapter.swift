@@ -213,8 +213,8 @@ struct QRScannerAdapter: Sendable {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(ClientPairingError) -> PairedHostRecord {
-        let identity = try loadIdentity(from: context.identityStore)
         let plan = try makePairingAttemptPlan(from: request)
+        let identity = try loadIdentity(from: context.identityStore)
         let transport = context.transportFactory(identity.key)
 
         try await executePairingHandshake(
