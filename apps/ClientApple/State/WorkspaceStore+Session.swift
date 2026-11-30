@@ -70,6 +70,8 @@ extension WorkspaceStore {
     func disconnect(reason: String) async {
         await releaseHeldInputsAndDrag(reason: .sessionDisconnected)
         activeSessionToken = UUID()
+        sendQueueTail?.cancel()
+        sendQueueTail = nil
         receiveLoopTask?.cancel()
         receiveLoopTask = nil
         let transportToClose = activeTransport
@@ -101,7 +103,7 @@ extension WorkspaceStore {
         else {
             return
         }
-        try? await transport.sendFrame(frame)
+        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)
     }
 
     func dispatchInputEvents(_ events: [InputEvent], allowWhileViewOnly: Bool = false) async {
@@ -111,14 +113,45 @@ extension WorkspaceStore {
         else {
             return
         }
-        for event in events {
+        let frames: [WireFrame] = events.compactMap { event in
             guard let payload = try? event.encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
-                continue
+                return nil
             }
-            try? await transport.sendFrame(frame)
+            return frame
         }
+        await enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
+    }
+
+    private func enqueueOrderedFrames(
+        _ frames: [WireFrame],
+        transport: any ClientTransportSession,
+        token: UUID
+    ) async {
+        guard !frames.isEmpty else {
+            return
+        }
+        let previous = sendQueueTail
+        sendQueueGeneration &+= 1
+        let generation = sendQueueGeneration
+        let next = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, self.activeSessionToken == token else {
+                return
+            }
+            for frame in frames {
+                guard !Task.isCancelled, self.activeSessionToken == token else {
+                    return
+                }
+                try? await transport.sendFrame(frame)
+            }
+            if self.sendQueueGeneration == generation {
+                self.sendQueueTail = nil
+            }
+        }
+        sendQueueTail = next
+        await next.value
     }
 
     private func openTransportConnection(
@@ -237,6 +270,8 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
+        sendQueueTail?.cancel()
+        sendQueueTail = nil
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil

@@ -61,6 +61,8 @@ final class WorkspaceStore {
     var sessionStateMachine = SessionStateMachine()
     var activeTransport: (any ClientTransportSession)?
     var receiveLoopTask: Task<Void, Never>?
+    @ObservationIgnored var sendQueueTail: Task<Void, Never>?
+    @ObservationIgnored var sendQueueGeneration: UInt64 = 0
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore
