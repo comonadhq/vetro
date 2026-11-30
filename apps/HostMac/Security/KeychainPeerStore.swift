@@ -10,17 +10,71 @@ protocol KeychainRecordBackend: Sendable {
 }
 
 struct SystemKeychainRecordBackend: KeychainRecordBackend {
+    private let useDataProtectionKeychain: Bool
+
+    init(useDataProtectionKeychain: Bool = SystemKeychainRecordBackend.processSupportsDataProtectionKeychain()) {
+        self.useDataProtectionKeychain = useDataProtectionKeychain
+    }
+
+    static func processSupportsDataProtectionKeychain() -> Bool {
+        var selfCode: SecCode?
+        guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let code = selfCode else {
+            return false
+        }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticRef = staticCode else {
+            return false
+        }
+        var info: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+        guard SecCodeCopySigningInformation(staticRef, flags, &info) == errSecSuccess,
+              let dictionary = info as? [String: Any],
+              let entitlements = dictionary[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
+        else {
+            return false
+        }
+        let hasAppID = entitlements["com.apple.application-identifier"] != nil
+        let hasAccessGroups = entitlements["keychain-access-groups"] != nil
+        return hasAppID || hasAccessGroups
+    }
+
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
-        let query: [String: Any] = [
+        try readData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+        try writeData(data, service: service, account: account, useDataProtection: useDataProtectionKeychain)
+    }
+
+    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
+        try deleteData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+    }
+
+    private func baseQuery(service: String, account: String, useDataProtection: Bool) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseDataProtectionKeychain as String: true,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecAttrAccount as String: account
         ]
+        if useDataProtection {
+            query[kSecUseDataProtectionKeychain as String] = true
+        }
+        return query
+    }
+
+    private func readData(
+        service: String,
+        account: String,
+        useDataProtection: Bool
+    ) throws(NetworkAdapterError) -> Data? {
+        var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecMissingEntitlement, useDataProtection {
+            return try readData(service: service, account: account, useDataProtection: false)
+        }
         if status == errSecItemNotFound {
             return nil
         }
@@ -30,18 +84,22 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         return data
     }
 
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseDataProtectionKeychain as String: true
-        ]
+    private func writeData(
+        _ data: Data,
+        service: String,
+        account: String,
+        useDataProtection: Bool
+    ) throws(NetworkAdapterError) {
+        let query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
         let attributesToUpdate: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         let updateStatus = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
+        if updateStatus == errSecMissingEntitlement, useDataProtection {
+            try writeData(data, service: service, account: account, useDataProtection: false)
+            return
+        }
         if updateStatus == errSecSuccess {
             return
         }
@@ -52,19 +110,26 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        if addStatus == errSecMissingEntitlement, useDataProtection {
+            try writeData(data, service: service, account: account, useDataProtection: false)
+            return
+        }
         guard addStatus == errSecSuccess else {
             throw .peerPersistenceFailed("Keychain add failed with status \(addStatus)")
         }
     }
 
-    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseDataProtectionKeychain as String: true
-        ]
+    private func deleteData(
+        service: String,
+        account: String,
+        useDataProtection: Bool
+    ) throws(NetworkAdapterError) {
+        let query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
         let status = SecItemDelete(query as CFDictionary)
+        if status == errSecMissingEntitlement, useDataProtection {
+            try deleteData(service: service, account: account, useDataProtection: false)
+            return
+        }
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw .peerPersistenceFailed("Keychain delete failed with status \(status)")
         }
