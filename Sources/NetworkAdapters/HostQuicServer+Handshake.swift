@@ -1,0 +1,271 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+
+extension HostQuicServer {
+    func handleIncomingConnection(_ connection: NWConnection) async {
+        do {
+            try await waitUntilConnectionReady(connection, queue: queue)
+        } catch {
+            connection.cancel()
+            return
+        }
+        let channel = QuicStreamChannel(connection: connection)
+        do {
+            _ = try await authenticatePeer(on: channel)
+        } catch {
+            if let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
+                try? await channel.sendRaw(rejectionData)
+            }
+            await channel.close()
+            return
+        }
+        guard let active = activeConnection, active.channel === channel else {
+            return
+        }
+        let sessionID = active.id
+        do {
+            try await exchangeFrames(sessionID: sessionID)
+        } catch {
+            if activeConnection?.id == sessionID {
+                activeConnection = nil
+                await channel.close()
+            }
+        }
+    }
+
+    func authenticatePairingPeer(
+        ticketID: Data,
+        noiseMessage1: Data,
+        on channel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
+        let responderResult = try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: .ikPSK2,
+            preSharedKey: ticket.preSharedKey,
+            noiseMessage1: noiseMessage1
+        )
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        let attemptRevocationGeneration = revocationGenerations[remoteKey] ?? 0
+        let attemptID = try reserveHandshakeSlot(
+            for: remoteKey,
+            on: channel,
+            expectedRevocationGeneration: attemptRevocationGeneration
+        )
+        defer { releaseHandshakeSlot(attemptID) }
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendRaw(message2Bytes)
+
+        var transport = responderResult.transport
+        try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
+
+        if ticket.mode.requiresManualSASConfirmation {
+            let confirmed = await manualSASVerifier(transport.shortAuthenticationString)
+            guard confirmed else {
+                throw .manualVerificationDenied
+            }
+            try ensurePendingAttemptValid(attemptID)
+        }
+        return try await persistAndInstallPairedPeer(
+            attemptID: attemptID,
+            attemptRevocationGeneration: attemptRevocationGeneration,
+            responderResult: responderResult,
+            transport: &transport,
+            on: channel
+        )
+    }
+
+    func persistAndInstallPairedPeer(
+        attemptID: UUID,
+        attemptRevocationGeneration: UInt64,
+        responderResult: ResponderHandshakeOutput,
+        transport: inout TransportSession,
+        on channel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        let wasAlreadyPaired = try await peerStore.containsPeer(publicKey: remoteKey)
+        try ensurePendingAttemptValid(attemptID)
+
+        let peerID = String(remoteKey.hexString.prefix(16))
+        let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
+        let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
+        pairingSaveGenerations[remoteKey, default: 0] &+= 1
+        let saveGeneration = pairingSaveGenerations[remoteKey] ?? 0
+        try await peerStore.savePeer(peer)
+        do throws(NetworkAdapterError) {
+            try ensurePendingAttemptValid(attemptID)
+            try await sendServerHandshakeReady(on: channel, transport: &transport)
+            return try await installActiveSession(
+                attemptID: attemptID,
+                peerID: peerID,
+                transport: transport,
+                wasNewlyPaired: true,
+                on: channel
+            )
+        } catch {
+            let wasRevoked = isPeerRevoked(remoteKey, since: attemptRevocationGeneration)
+            let isLatestSave = (pairingSaveGenerations[remoteKey] ?? 0) == saveGeneration
+            if isLatestSave, !wasAlreadyPaired || wasRevoked {
+                try? await peerStore.revokePeer(publicKey: remoteKey)
+            }
+            throw error
+        }
+    }
+
+    func authenticateReconnectPeer(
+        noiseMessage1: Data,
+        on channel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let responderResult = try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: .ik,
+            preSharedKey: nil,
+            noiseMessage1: noiseMessage1
+        )
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        try ensurePeerNotRevoking(remoteKey)
+        let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
+        let peers = try await peerStore.loadPeers()
+        let allowedKeys = peers.compactMap { try? $0.noisePublicKey() }
+        guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
+            throw .unauthorizedPeer
+        }
+        let attemptID = try reserveHandshakeSlot(
+            for: remoteKey,
+            on: channel,
+            expectedRevocationGeneration: expectedRevocationGeneration
+        )
+        defer { releaseHandshakeSlot(attemptID) }
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendRaw(message2Bytes)
+
+        var transport = responderResult.transport
+        try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
+        try await sendServerHandshakeReady(on: channel, transport: &transport)
+        let peerID = String(remoteKey.hexString.prefix(16))
+        return try await installActiveSession(
+            attemptID: attemptID,
+            peerID: peerID,
+            transport: transport,
+            wasNewlyPaired: false,
+            on: channel
+        )
+    }
+
+    func ensurePeerNotRevoking(_ publicKey: NoisePublicKey) throws(NetworkAdapterError) {
+        guard (activeRevocations[publicKey] ?? 0) == 0 else {
+            throw .unauthorizedPeer
+        }
+    }
+
+    func isPeerRevoked(_ publicKey: NoisePublicKey, since generation: UInt64) -> Bool {
+        (activeRevocations[publicKey] ?? 0) > 0 || (revocationGenerations[publicKey] ?? 0) != generation
+    }
+
+    func reserveHandshakeSlot(
+        for remoteKey: NoisePublicKey,
+        on channel: QuicStreamChannel,
+        expectedRevocationGeneration: UInt64
+    ) throws(NetworkAdapterError) -> UUID {
+        guard !isStopped else {
+            throw .connectionClosed
+        }
+        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
+            throw .unauthorizedPeer
+        }
+        for pending in pendingHandshakes.values where !pending.isInvalidated && pending.peerPublicKey != remoteKey {
+            throw .hostBusy
+        }
+        if let existing = activeConnection, existing.peerPublicKey != remoteKey {
+            throw .hostBusy
+        }
+        let attemptID = UUID()
+        pendingHandshakes[attemptID] = PendingHandshake(
+            peerPublicKey: remoteKey,
+            channel: channel,
+            revocationGeneration: expectedRevocationGeneration,
+            isInvalidated: false
+        )
+        return attemptID
+    }
+
+    func ensurePendingAttemptValid(_ attemptID: UUID) throws(NetworkAdapterError) {
+        guard !isStopped else {
+            throw .connectionClosed
+        }
+        guard let attempt = pendingHandshakes[attemptID],
+              !attempt.isInvalidated,
+              !isPeerRevoked(attempt.peerPublicKey, since: attempt.revocationGeneration) else {
+            throw .unauthorizedPeer
+        }
+    }
+
+    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [QuicStreamChannel] {
+        var channels: [QuicStreamChannel] = []
+        for (id, var attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
+            attempt.isInvalidated = true
+            pendingHandshakes[id] = attempt
+            channels.append(attempt.channel)
+        }
+        return channels
+    }
+
+    func invalidateAllPendingHandshakes() -> [QuicStreamChannel] {
+        var channels: [QuicStreamChannel] = []
+        for (id, var attempt) in pendingHandshakes {
+            attempt.isInvalidated = true
+            pendingHandshakes[id] = attempt
+            channels.append(attempt.channel)
+        }
+        return channels
+    }
+
+    func releaseHandshakeSlot(_ attemptID: UUID) {
+        pendingHandshakes.removeValue(forKey: attemptID)
+    }
+
+    func installActiveSession(
+        attemptID: UUID,
+        peerID: String,
+        transport: TransportSession,
+        wasNewlyPaired: Bool,
+        on channel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        try ensurePendingAttemptValid(attemptID)
+        var machine = SessionStateMachine()
+        do {
+            try machine.completeHandshake(peerID: peerID, inputEnabled: configuration.defaultInputEnabled)
+        } catch {
+            throw .protocolViolation(error)
+        }
+        var staleChannel: QuicStreamChannel?
+        if let existing = activeConnection {
+            guard existing.peerPublicKey == transport.remoteStaticPublicKey else {
+                throw .hostBusy
+            }
+            staleChannel = existing.channel
+        }
+        activeConnection = ActiveConnection(
+            id: UUID(),
+            peerPublicKey: transport.remoteStaticPublicKey,
+            channel: channel,
+            transport: transport,
+            stateMachine: machine,
+            shortAuthenticationString: transport.shortAuthenticationString
+        )
+        await staleChannel?.close()
+        return AuthenticatedPeerSession(
+            peerID: peerID,
+            peerPublicKey: transport.remoteStaticPublicKey,
+            shortAuthenticationString: transport.shortAuthenticationString,
+            wasNewlyPaired: wasNewlyPaired,
+            sessionState: machine
+        )
+    }
+}
