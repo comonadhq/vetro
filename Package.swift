@@ -9,11 +9,18 @@ let package = Package(
         .iOS(.v18)
     ],
     products: [
-        .library(name: "CryptoNoise", targets: ["CryptoNoise"])
+        .library(name: "CryptoNoise", targets: ["CryptoNoise"]),
+        .library(name: "CoreProtocol", targets: ["CoreProtocol"])
     ],
     targets: [
         .target(
             name: "CryptoNoise",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "CoreProtocol",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -24,6 +31,13 @@ let package = Package(
             resources: [
                 .copy("Resources/cacophony-ik-vectors.json")
             ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "CoreProtocolTests",
+            dependencies: ["CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
