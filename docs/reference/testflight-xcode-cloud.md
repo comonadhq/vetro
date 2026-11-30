@@ -1,0 +1,18 @@
+# TestFlight and Xcode Cloud Release Contract
+
+This contract defines the iOS and iPadOS TestFlight build and Xcode Cloud setup for `VetroClient` (`uk.co.comonad.vetro.client`).
+
+## Requirements
+
+- [criterion:REL-TF-1] `VetroClient` bundles `AppIcon`, declares all four `UISupportedInterfaceOrientations~ipad` values, omits `ITSAppUsesNonExemptEncryption`, and uses team `2NXKTJVY86` in `Release`.
+- [criterion:REL-XC-1] Executable `apps/ci_scripts/ci_post_clone.sh` installs `xcodegen`, writes numeric `CI_BUILD_NUMBER` to gitignored `Config/XcodeCloud.xcconfig`, and generates `apps/Vetro.xcodeproj`.
+
+## One-time Xcode Cloud Setup
+
+Complete these owner account steps once after this change merges to `main`:
+
+1. Open App Store Connect under team `Comonad Limited (2NXKTJVY86)`. Make sure the iOS app record for `uk.co.comonad.vetro.client` exists.
+2. Run `xcodegen generate --project apps` locally. Open `apps/Vetro.xcodeproj` in Xcode.
+3. Select `Product > Xcode Cloud > Create Workflow...`. Grant GitHub access to `comonadhq/vetro`, then select the `VetroClient` product and scheme.
+4. Set the branch or tag trigger. Add an `Archive - iOS` action with a TestFlight distribution post-action.
+5. Complete Apple export compliance for Noise encryption in App Store Connect on the first uploaded build.

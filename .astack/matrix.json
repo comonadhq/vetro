@@ -3,7 +3,8 @@
   "specs": [
     "docs/reference/b01-s1-quic-contract.md",
     "docs/reference/b01-s2-host-contract.md",
-    "docs/reference/b02-s1-client-contract.md"
+    "docs/reference/b02-s1-client-contract.md",
+    "docs/reference/testflight-xcode-cloud.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -15,7 +16,9 @@
     "apps/HostMacTests/HostSessionControllerTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
-    "apps/ClientAppleTests/ClientInputTests.swift"
+    "apps/ClientAppleTests/ClientInputTests.swift",
+    "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+    "scripts/verify-xcode-cloud-setup.sh"
   ],
   "links": [
     {
@@ -106,6 +109,18 @@
       "criterion": "CLI-PAIR-1",
       "controls": [
         "client-pairing-keychain-rollback"
+      ]
+    },
+    {
+      "criterion": "REL-TF-1",
+      "controls": [
+        "client-testflight-metadata"
+      ]
+    },
+    {
+      "criterion": "REL-XC-1",
+      "controls": [
+        "xcode-cloud-post-clone"
       ]
     }
   ],
