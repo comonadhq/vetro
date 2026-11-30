@@ -137,6 +137,13 @@ public actor HostQuicServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        if !isStopped,
+           let existingListener = listener,
+           case .ready = existingListener.state,
+           port != 0,
+           listeningPort == port {
+            return port
+        }
         let startStopCount = stopCount
         let nwListener = try makeHostNWListener(port: port)
         nextServerEpoch &+= 1
@@ -165,23 +172,28 @@ public actor HostQuicServer {
         }
         let previousListener = listener
         previousListener?.cancel()
-        if configuration.enableBonjour {
-            let advertisement = BonjourHostAdvertisement(
-                hostName: configuration.hostName,
-                hostPublicKey: hostStaticKey.publicKey,
-                port: readyPort
-            )
-            nwListener.service = NWListener.Service(
-                name: advertisement.hostName,
-                type: BonjourHostAdvertisement.serviceType,
-                txtRecord: advertisement.makeTXTRecord()
-            )
-        }
+        configureBonjourService(on: nwListener, port: readyPort)
         listener = nwListener
         listeningPort = readyPort
         serverEpoch = listenEpoch
         isStopped = false
         return readyPort
+    }
+
+    private func configureBonjourService(on nwListener: NWListener, port: UInt16) {
+        guard configuration.enableBonjour else {
+            return
+        }
+        let advertisement = BonjourHostAdvertisement(
+            hostName: configuration.hostName,
+            hostPublicKey: hostStaticKey.publicKey,
+            port: port
+        )
+        nwListener.service = NWListener.Service(
+            name: advertisement.hostName,
+            type: BonjourHostAdvertisement.serviceType,
+            txtRecord: advertisement.makeTXTRecord()
+        )
     }
 
     public func stop() async {
