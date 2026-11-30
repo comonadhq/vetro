@@ -319,4 +319,40 @@ struct QuicLifecycleConcurrencyTests {
         await freshClient.close()
         await server.stop()
     }
+
+    @Test("Failed replacement listen preserves existing listener and accepts clients on original port")
+    func failedRelistenPreservesExistingListenerAndAcceptsClients() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            configuration: HostQuicConfiguration(hostName: "Vetro Studio", enableBonjour: true)
+        )
+        let originalPort = try await server.listen(port: 0)
+
+        let blockingServer = HostQuicServer(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
+        let occupiedPort = try await blockingServer.listen(port: 0)
+
+        let relistenFailed: Bool
+        do {
+            _ = try await server.listen(port: occupiedPort)
+            relistenFailed = false
+        } catch {
+            relistenFailed = true
+        }
+        #expect(relistenFailed)
+        try #require(await server.boundPort == originalPort)
+
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: originalPort, hostPublicKey: hostKey.publicKey)
+        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+
+        await client.close()
+        await blockingServer.stop()
+        await server.stop()
+    }
 }

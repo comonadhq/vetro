@@ -5,7 +5,7 @@ import Network
 
 extension HostQuicServer {
     func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard isServerEpochValid(acceptedEpoch) else {
             connection.cancel()
             return
         }
@@ -19,7 +19,7 @@ extension HostQuicServer {
             return
         }
         connectingConnections.removeValue(forKey: connectionID)
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard isServerEpochValid(acceptedEpoch) else {
             connection.cancel()
             return
         }
@@ -27,7 +27,7 @@ extension HostQuicServer {
         do {
             _ = try await authenticatePeer(on: channel, acceptedEpoch: acceptedEpoch)
         } catch {
-            if !isStopped, acceptedEpoch == serverEpoch,
+            if isServerEpochValid(acceptedEpoch),
                let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
@@ -219,8 +219,12 @@ extension HostQuicServer {
         )
     }
 
+    func isServerEpochValid(_ acceptedEpoch: UInt64) -> Bool {
+        (!isStopped && acceptedEpoch == serverEpoch) || startingEpochs.contains(acceptedEpoch)
+    }
+
     func ensureServerEpochValid(_ acceptedEpoch: UInt64) throws(NetworkAdapterError) {
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard isServerEpochValid(acceptedEpoch) else {
             throw .connectionClosed
         }
     }
@@ -279,14 +283,12 @@ extension HostQuicServer {
     }
 
     func ensurePendingAttemptValid(_ attemptID: UUID) throws(NetworkAdapterError) {
-        guard !isStopped else {
-            throw .connectionClosed
-        }
-        guard let attempt = pendingHandshakes[attemptID], !attempt.isInvalidated else {
+        guard let attempt = pendingHandshakes[attemptID] else {
             throw .unauthorizedPeer
         }
         try ensureServerEpochValid(attempt.serverEpoch)
-        guard !isPeerRevoked(attempt.peerPublicKey, since: attempt.revocationGeneration) else {
+        guard !attempt.isInvalidated,
+              !isPeerRevoked(attempt.peerPublicKey, since: attempt.revocationGeneration) else {
             throw .unauthorizedPeer
         }
     }
