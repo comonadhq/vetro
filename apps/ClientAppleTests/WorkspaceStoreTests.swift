@@ -196,8 +196,10 @@ struct WorkspaceStoreTests {
         #expect(trackpadView.canBecomeFirstResponder == false)
 
         store.inputMode = .macKeyboard
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntilMainActor {
+            window.layoutIfNeeded()
+            return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil
+        }
         let responderAfterSwitch = try #require(
             Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)
         )
@@ -207,8 +209,10 @@ struct WorkspaceStoreTests {
         #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
 
         store.inputMode = .trackpad
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntilMainActor {
+            window.layoutIfNeeded()
+            return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) != nil
+        }
         #expect(responderAfterSwitch.isFirstResponder)
         await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
         #expect(store.keyboardForwarder.heldScancodes.isEmpty)
