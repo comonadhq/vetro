@@ -192,6 +192,7 @@ struct WorkspaceStoreTests {
             Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)?.isFirstResponder == true
         }
         let responderView = try #require(Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window))
+        let pointerView = try #require(Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window))
         let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
         #expect(trackpadView.canBecomeFirstResponder == false)
 
@@ -203,7 +204,16 @@ struct WorkspaceStoreTests {
         let responderAfterSwitch = try #require(
             Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)
         )
+        let pointerAfterSwitch = try #require(
+            Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window)
+        )
         #expect(responderAfterSwitch === responderView)
+        #expect(pointerAfterSwitch === pointerView)
+        let pointerScroll = try #require(
+            pointerAfterSwitch.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first
+        )
+        #expect(pointerScroll.allowedScrollTypesMask == .all)
+        #expect(pointerScroll.allowedTouchTypes.isEmpty)
         #expect(responderAfterSwitch.isFirstResponder)
         await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
         #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])

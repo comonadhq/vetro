@@ -126,6 +126,9 @@ struct WorkspaceRootView: View {
         VStack(spacing: 8) {
             workspaceUtilityStrip(hostName: hostName, displays: displays, hostInputEnabled: hostInputEnabled)
             VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+                .overlay {
+                    IndirectPointerCaptureView(store: store)
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
             Group {
