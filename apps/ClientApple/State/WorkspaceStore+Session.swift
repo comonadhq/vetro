@@ -9,8 +9,13 @@ extension WorkspaceStore {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
         operationState = .connecting
-        defer { operationState = .idle }
-        await disconnect(reason: "switching host")
+        var handedOffToReceiveLoop = false
+        defer {
+            if !handedOffToReceiveLoop {
+                operationState = .idle
+            }
+        }
+        await performDisconnect(reason: "switching host", clearConnectingOperation: false)
         lastErrorMessage = nil
         connectionState = .connecting(hostName: record.hostName)
 
@@ -62,6 +67,7 @@ extension WorkspaceStore {
             )
         )
 
+        handedOffToReceiveLoop = true
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
         }
@@ -73,9 +79,16 @@ extension WorkspaceStore {
     }
 
     func disconnect(reason: String) async {
+        await performDisconnect(reason: reason, clearConnectingOperation: true)
+    }
+
+    private func performDisconnect(reason: String, clearConnectingOperation: Bool) async {
         let token = activeSessionToken
         let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
         connectionState = .disconnected
+        if clearConnectingOperation, operationState == .connecting {
+            operationState = .idle
+        }
         await drainTask?.value
         guard activeSessionToken == token else {
             return
@@ -259,6 +272,9 @@ extension WorkspaceStore {
         case let .welcome(_, hostName, displays, inputEnabled):
             try? sessionStateMachine.setInputEnabled(inputEnabled)
             activeDisplayID = displays.first?.id
+            if operationState == .connecting {
+                operationState = .idle
+            }
             connectionState = .connected(
                 hostName: hostName.isEmpty ? fallbackHostName : hostName,
                 displays: displays,
@@ -304,6 +320,9 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
+        if operationState == .connecting {
+            operationState = .idle
+        }
         sendQueueTail?.cancel()
         sendQueueTail = nil
         receiveLoopTask = nil

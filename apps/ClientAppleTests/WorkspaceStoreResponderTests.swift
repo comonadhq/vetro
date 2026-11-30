@@ -410,4 +410,49 @@ struct WorkspaceStoreConcurrencyTests {
         await connectTask.value
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("WorkspaceStore keeps connection attempt active until welcome arrives")
+    func connectionStaysActiveUntilWelcomeArrives() async throws {
+        let welcomeTransport = GatedPairingTransport(pairError: nil, pauseWelcome: true)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in welcomeTransport }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://127.0.0.1:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+        let savedRecord = PairedHostRecord(
+            hostName: "Saved Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        try await store.connect(to: savedRecord)
+        #expect(store.operationState == .connecting)
+        await #expect(throws: ClientPairingError.self) {
+            _ = try await store.pairWithQRURI(uri)
+        }
+
+        await welcomeTransport.releaseWelcome()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !store.connectionState.isConnected {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for welcome")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.operationState == .idle)
+        await store.disconnect(reason: "test complete")
+    }
 }

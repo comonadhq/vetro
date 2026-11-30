@@ -103,13 +103,19 @@ actor GatedPairingTransport: ClientTransportSession {
     private(set) var connectCallCount = 0
     private let pairError: NetworkAdapterError?
     private let pauseConnect: Bool
+    private let pauseWelcome: Bool
     private var paused = false
     private var pauseWaiter: CheckedContinuation<Void, Never>?
     private var resumeGate: CheckedContinuation<Void, Never>?
+    private var welcomeGate: CheckedContinuation<Void, Never>?
+    private var welcomeReleased = false
+    private var welcomeDelivered = false
+    private var closeContinuation: CheckedContinuation<WireFrame, any Error>?
 
-    init(pairError: NetworkAdapterError?, pauseConnect: Bool = false) {
+    init(pairError: NetworkAdapterError?, pauseConnect: Bool = false, pauseWelcome: Bool = false) {
         self.pairError = pairError
         self.pauseConnect = pauseConnect
+        self.pauseWelcome = pauseWelcome
     }
 
     func pair(
@@ -169,9 +175,46 @@ actor GatedPairingTransport: ClientTransportSession {
 
     func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
 
+    func releaseWelcome() {
+        welcomeReleased = true
+        welcomeGate?.resume()
+        welcomeGate = nil
+    }
+
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if pauseWelcome, !welcomeDelivered {
+            if !welcomeReleased {
+                await withCheckedContinuation { continuation in
+                    welcomeGate = continuation
+                }
+            }
+            welcomeDelivered = true
+            let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+            let payload = (try? ControlMessage.welcome(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: "Saved Mac",
+                displays: [display],
+                inputEnabled: true
+            ).encode()) ?? Data()
+            if let frame = try? WireFrame(channel: .control, payload: payload) {
+                return frame
+            }
+        }
+        if pauseWelcome {
+            do {
+                return try await withCheckedThrowingContinuation { continuation in
+                    closeContinuation = continuation
+                }
+            } catch {
+                throw .connectionClosed
+            }
+        }
         throw .connectionClosed
     }
 
-    func close() async {}
+    func close() async {
+        releaseWelcome()
+        closeContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        closeContinuation = nil
+    }
 }
