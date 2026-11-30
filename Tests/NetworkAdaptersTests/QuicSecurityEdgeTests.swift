@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import Synchronization
 import Testing
 @testable import NetworkAdapters
@@ -69,6 +70,96 @@ struct QuicSecurityEdgeTests {
         #expect(receivedCount.withLock { $0 } == 1)
 
         await client.close()
+        await server.stop()
+    }
+
+    @Test("Pairing attacker with valid ticketID and wrong PSK cannot persist peer")
+    func wrongPskWithValidTicketIDSavesZeroPeers() async throws {
+        let hostKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+        let ticket = await server.beginPairing(mode: .qrCode)
+
+        let attackerKey = NoisePrivateKey()
+        let wrongPsk = NoisePreSharedKey.generate()
+        var attackerHandshake = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .initiator,
+            localStatic: attackerKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue,
+            preSharedKey: wrongPsk
+        )
+        let msg1 = try attackerHandshake.writeMessage(payload: Data("Attacker".utf8))
+        let wire = try HandshakeClientMessage.pairing(ticketID: ticket.ticketID, noiseMessage1: msg1).encode()
+
+        let queue = DispatchQueue(label: "test.attacker.psk")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(connection, queue: queue)
+        let channel = QuicStreamChannel(connection: connection)
+        try await channel.sendRaw(wire)
+        let response = try await HandshakeServerResponse.read(from: channel)
+        if case let .accepted(message2) = response {
+            #expect(throws: NoiseError.authenticationFailed) {
+                _ = try attackerHandshake.readMessage(message2)
+            }
+        }
+        await channel.close()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(try await peerStore.loadPeers().isEmpty)
+        #expect(await server.activePeerPublicKey == nil)
+        await server.stop()
+    }
+
+    @Test("Unconfirmed same-key reconnect does not preempt an active Client session")
+    func unconfirmedSameKeyReconnectDoesNotPreemptActiveSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        await installPingEcho(on: server)
+        let port = try await server.listen(port: 0)
+
+        let activeClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await activeClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+
+        var spoofedInitiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let replayedMsg1 = try spoofedInitiator.writeMessage()
+        let wire = try HandshakeClientMessage.reconnect(noiseMessage1: replayedMsg1).encode()
+        let queue = DispatchQueue(label: "test.replay.ik")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+        let replayConn = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(replayConn, queue: queue)
+        let replayChannel = QuicStreamChannel(connection: replayConn)
+        try await replayChannel.sendRaw(wire)
+        _ = try await HandshakeServerResponse.read(from: replayChannel)
+        try await replayChannel.sendLengthPrefixedCiphertext(Data(repeating: 0xFF, count: 32))
+        await replayChannel.close()
+        try await Task.sleep(for: .milliseconds(30))
+
+        let pingPayload = try ControlMessage.ping(timestampMs: 9001).encode()
+        try await activeClient.sendFrame(WireFrame(channel: .control, payload: pingPayload))
+        let pong = try await activeClient.receiveFrame()
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 9001))
+
+        await activeClient.close()
         await server.stop()
     }
 

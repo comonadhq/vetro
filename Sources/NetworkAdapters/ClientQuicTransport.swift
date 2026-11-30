@@ -188,12 +188,25 @@ public actor ClientQuicTransport {
             try await streamChannel.sendRaw(wireHeader)
 
             let response = try await HandshakeServerResponse.read(from: streamChannel)
-            let session: TransportSession
+            var session: TransportSession
             switch response {
             case let .rejected(code):
                 throw NetworkAdapterError.from(rejectionCode: code)
             case let .accepted(message2):
                 session = try finishInitiatorHandshake(&initiator, message2: message2)
+            }
+            let confirmCiphertext = try encryptHandshakeMessage(&session, plaintext: HandshakeConfirmation.clientTag)
+            try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
+
+            let finalResponse = try await HandshakeFinalResponse.read(from: streamChannel)
+            switch finalResponse {
+            case let .rejected(code):
+                throw NetworkAdapterError.from(rejectionCode: code)
+            case let .ready(encryptedAck):
+                let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
+                guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
+                    throw NetworkAdapterError.noise(.authenticationFailed)
+                }
             }
             sessionID = UUID()
             channel = streamChannel
@@ -202,6 +215,28 @@ public actor ClientQuicTransport {
         } catch {
             await streamChannel.close()
             throw error
+        }
+    }
+
+    private func encryptHandshakeMessage(
+        _ session: inout TransportSession,
+        plaintext: Data
+    ) throws(NetworkAdapterError) -> Data {
+        do {
+            return try session.encrypt(plaintext)
+        } catch {
+            throw .noise(error)
+        }
+    }
+
+    private func decryptHandshakeMessage(
+        _ session: inout TransportSession,
+        ciphertext: Data
+    ) throws(NetworkAdapterError) -> Data {
+        do {
+            return try session.decrypt(ciphertext)
+        } catch {
+            throw .noise(error)
         }
     }
 

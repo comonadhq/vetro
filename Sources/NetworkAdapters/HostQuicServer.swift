@@ -292,24 +292,28 @@ private extension HostQuicServer {
             noiseMessage1: noiseMessage1
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
-        let staleChannel = try reserveHandshakeSlot(for: remoteKey)
+        try reserveHandshakeSlot(for: remoteKey)
         defer { releaseHandshakeSlot(for: remoteKey) }
-        await staleChannel?.close()
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendRaw(message2Bytes)
+
+        var transport = responderResult.transport
+        try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
 
         if ticket.mode.requiresManualSASConfirmation {
-            let confirmed = await manualSASVerifier(responderResult.transport.shortAuthenticationString)
+            let confirmed = await manualSASVerifier(transport.shortAuthenticationString)
             guard confirmed else {
                 throw .manualVerificationDenied
             }
         }
-        let responseBytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         let wasAlreadyPaired = await (try? peerStore.containsPeer(publicKey: remoteKey)) ?? false
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
         let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
         try await peerStore.savePeer(peer)
         do throws(NetworkAdapterError) {
-            try await channel.sendRaw(responseBytes)
+            try await sendServerHandshakeReady(on: channel, transport: &transport)
         } catch {
             if !wasAlreadyPaired {
                 try? await peerStore.revokePeer(publicKey: remoteKey)
@@ -318,7 +322,7 @@ private extension HostQuicServer {
         }
         return try await installActiveSession(
             peerID: peerID,
-            transport: responderResult.transport,
+            transport: transport,
             wasNewlyPaired: true,
             on: channel
         )
@@ -340,35 +344,32 @@ private extension HostQuicServer {
         guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
             throw .unauthorizedPeer
         }
-        let staleChannel = try reserveHandshakeSlot(for: remoteKey)
+        try reserveHandshakeSlot(for: remoteKey)
         defer { releaseHandshakeSlot(for: remoteKey) }
-        await staleChannel?.close()
 
-        let responseBytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
-        try await channel.sendRaw(responseBytes)
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendRaw(message2Bytes)
+
+        var transport = responderResult.transport
+        try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
+        try await sendServerHandshakeReady(on: channel, transport: &transport)
         let peerID = String(remoteKey.hexString.prefix(16))
         return try await installActiveSession(
             peerID: peerID,
-            transport: responderResult.transport,
+            transport: transport,
             wasNewlyPaired: false,
             on: channel
         )
     }
 
-    func reserveHandshakeSlot(for remoteKey: NoisePublicKey) throws(NetworkAdapterError) -> QuicStreamChannel? {
+    func reserveHandshakeSlot(for remoteKey: NoisePublicKey) throws(NetworkAdapterError) {
         if let pending = pendingHandshakePeerKey, pending != remoteKey {
             throw .hostBusy
         }
-        if let existing = activeConnection {
-            guard existing.peerPublicKey == remoteKey else {
-                throw .hostBusy
-            }
-            activeConnection = nil
-            pendingHandshakePeerKey = remoteKey
-            return existing.channel
+        if let existing = activeConnection, existing.peerPublicKey != remoteKey {
+            throw .hostBusy
         }
         pendingHandshakePeerKey = remoteKey
-        return nil
     }
 
     func releaseHandshakeSlot(for remoteKey: NoisePublicKey) {
