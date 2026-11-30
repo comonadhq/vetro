@@ -146,7 +146,7 @@ struct ClientPairingTests {
             hostPublicKey: hostKey,
             preSharedKey: psk,
             expiresAtUnixSeconds: 2000,
-            endpoints: ["192.168.1.42:54321", "[fe80::1]:54321"],
+            endpoints: ["lan://192.168.1.42:54321", "lan://[fe80::1]:54321"],
             hostName: "Alex Mac Studio"
         )
         let transport = FakePairingTransport(sasToReturn: "111-222")
@@ -164,11 +164,21 @@ struct ClientPairingTests {
 
         #expect(record.hostName == "Alex Mac Studio")
         #expect(record.publicKeyHex == hostKey.hexString)
-        #expect(record.endpoints == ["192.168.1.42:54321", "[fe80::1]:54321"])
+        #expect(record.endpoints == ["lan://192.168.1.42:54321", "lan://[fe80::1]:54321"])
         #expect(try await hostStore.loadHosts() == [record])
         #expect(await transport.pairCalls.count == 1)
         #expect(await transport.pairCalls.first?.host == "192.168.1.42")
         #expect(await transport.pairCalls.first?.port == 54321)
+
+        let ipv6Route = try QRScannerAdapter.parseEndpoint("lan://[fe80::1]:54321")
+        #expect(ipv6Route.host == "fe80::1")
+        #expect(ipv6Route.port == 54321)
+        let tailscaleRoute = try QRScannerAdapter.parseEndpoint("ts://100.64.0.10:54321")
+        #expect(tailscaleRoute.host == "100.64.0.10")
+        #expect(tailscaleRoute.port == 54321)
+        #expect(throws: ClientPairingError.self) {
+            _ = try QRScannerAdapter.parseEndpoint("cf://relay.example.com")
+        }
         #expect(
             SystemClientKeychainBackend.accessibilityAttributeName
                 == (kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)

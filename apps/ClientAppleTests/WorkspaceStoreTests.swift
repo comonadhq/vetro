@@ -6,6 +6,7 @@ import Network
 import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroClient
 
 @MainActor
@@ -249,7 +250,7 @@ struct WorkspaceStoreTests {
             hostPublicKey: hostKey.publicKey,
             preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
-            endpoints: ["127.0.0.1:\(port)"],
+            endpoints: [TransportRoute.localNetwork(host: "127.0.0.1", port: port).canonicalString],
             hostName: "Alex Mac"
         ).encodeURI()
         let fixture = LoopbackFixture(server: hostServer, pairingURI: uri)

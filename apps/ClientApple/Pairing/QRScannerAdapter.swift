@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import TransportCore
 
 enum ClientPairingError: Error, Equatable, Sendable {
     case cameraPermissionDenied
@@ -141,20 +142,42 @@ struct QRScannerAdapter: Sendable {
 
     static func parseEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.contains("://") {
+            return try parseRouteEndpoint(trimmed)
+        }
+        return try parseHostPortEndpoint(trimmed)
+    }
+
+    private static func parseRouteEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
+        if let route = try? TransportRoute.parse(raw) {
+            switch route {
+            case let .localNetwork(host, port), let .tailscaleDirect(host, port):
+                return (host, port)
+            case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                throw .invalidQRCode("unsupported tunnel route for direct connection")
+            }
+        }
+        let lower = raw.lowercased()
+        let prefixLength: Int? = if lower.hasPrefix("lan://") {
+            6
+        } else if lower.hasPrefix("ts://") {
+            5
+        } else {
+            nil
+        }
+        if let prefixLength {
+            let remainder = String(raw.dropFirst(prefixLength))
+            if remainder.hasPrefix("[") {
+                return try parseBracketedIPv6Endpoint(remainder)
+            }
+        }
+        throw .invalidQRCode("invalid route endpoint")
+    }
+
+    private static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError)
+        -> (host: String, port: UInt16) {
         if trimmed.hasPrefix("[") {
-            guard let closeIndex = trimmed.firstIndex(of: "]") else {
-                throw .invalidQRCode("unclosed IPv6 endpoint")
-            }
-            let host = String(trimmed[trimmed.index(after: trimmed.startIndex) ..< closeIndex])
-            let afterBracket = trimmed.index(after: closeIndex)
-            guard afterBracket < trimmed.endIndex, trimmed[afterBracket] == ":" else {
-                throw .invalidQRCode("missing port in IPv6 endpoint")
-            }
-            let portString = String(trimmed[trimmed.index(after: afterBracket)...])
-            guard !host.isEmpty, let port = UInt16(portString), port > 0 else {
-                throw .invalidQRCode("invalid IPv6 endpoint port")
-            }
-            return (host, port)
+            return try parseBracketedIPv6Endpoint(trimmed)
         }
         guard let colonIndex = trimmed.lastIndex(of: ":") else {
             throw .invalidQRCode("endpoint missing port")
@@ -163,6 +186,24 @@ struct QRScannerAdapter: Sendable {
         let portString = String(trimmed[trimmed.index(after: colonIndex)...])
         guard !host.isEmpty, let port = UInt16(portString), port > 0 else {
             throw .invalidQRCode("invalid endpoint host or port")
+        }
+        return (host, port)
+    }
+
+    private static func parseBracketedIPv6Endpoint(
+        _ trimmed: String
+    ) throws(ClientPairingError) -> (host: String, port: UInt16) {
+        guard let closeIndex = trimmed.firstIndex(of: "]") else {
+            throw .invalidQRCode("unclosed IPv6 endpoint")
+        }
+        let host = String(trimmed[trimmed.index(after: trimmed.startIndex) ..< closeIndex])
+        let afterBracket = trimmed.index(after: closeIndex)
+        guard afterBracket < trimmed.endIndex, trimmed[afterBracket] == ":" else {
+            throw .invalidQRCode("missing port in IPv6 endpoint")
+        }
+        let portString = String(trimmed[trimmed.index(after: afterBracket)...])
+        guard !host.isEmpty, let port = UInt16(portString), port > 0 else {
+            throw .invalidQRCode("invalid IPv6 endpoint port")
         }
         return (host, port)
     }
