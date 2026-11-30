@@ -240,3 +240,64 @@ struct HostSessionConcurrencyTests {
         return false
     }
 }
+
+@Suite("HostMac Welcome Gate and Keyframe Tests")
+@MainActor
+struct HostWelcomeGateTests {
+    @Test("Failed welcome encoding keeps video gate closed, stops capture, and disables input")
+    func failedWelcomeEncodingStopsCaptureAndBlocksVideo() async throws {
+        let tooManyDisplays = (1 ... 17).map { index in
+            DisplayDescriptor(id: UInt32(index), name: "Display \(index)", width: 640, height: 360, scaleFactor: 1)
+        }
+        let captureSource = StubDisplayCaptureSource(displays: tooManyDisplays)
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "ManyDisplay iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        let sessionID = try #require(controller.activeSessionID)
+
+        let helloPayload = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            deviceName: "ManyDisplay iPhone",
+            supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
+        try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }
+
+        let buffer = try makeTestPixelBuffer(width: 640, height: 360)
+        await captureSource.emit(buffer, timestampUs: 100_000)
+
+        #expect(controller.isCaptureActive == false)
+        #expect(controller.activeSessionWelcomeSent == false)
+        #expect(controller.lastErrorMessage != nil)
+        let phase = await controller.server?.sessionPhase(for: sessionID)
+        if case let .active(_, inputEnabled, _) = phase {
+            #expect(inputEnabled == false)
+        } else {
+            Issue.record("Expected active QUIC session phase, got \(String(describing: phase))")
+        }
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(120)) == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+}

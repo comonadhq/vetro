@@ -357,14 +357,18 @@ extension HostSessionController {
             guard self.activeSessionID == sessionID else {
                 return
             }
-            if let payload = try? ControlMessage.welcome(
-                   protocolVersion: ControlMessage.currentProtocolVersion,
-                   hostName: self.hostDisplayName,
-                   displays: displays,
-                   inputEnabled: effectiveInputEnabled
-               ).encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame, forSession: sessionID)
+            do {
+                let payload = try ControlMessage.welcome(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    hostName: self.hostDisplayName,
+                    displays: displays,
+                    inputEnabled: effectiveInputEnabled
+                ).encode()
+                let frame = try WireFrame(channel: .control, payload: payload)
+                try await host.sendFrame(frame, forSession: sessionID)
+            } catch {
+                await self.handleWelcomeFailure(error, for: sessionID, on: host)
+                return
             }
             guard self.activeSessionID == sessionID else {
                 return
@@ -374,6 +378,18 @@ extension HostSessionController {
                 await self.captureCoordinator.requestKeyframe()
             }
         }
+    }
+
+    private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostQuicServer) async {
+        guard activeSessionID == sessionID else {
+            return
+        }
+        activeSessionHasDisplayBounds = false
+        isCaptureActive = false
+        activeSessionWelcomeSent = false
+        lastErrorMessage = "\(error)"
+        await syncSessionInputState(false, for: sessionID, on: host)
+        await captureCoordinator.stop(ownerID: sessionID)
     }
 
     private func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostQuicServer) async {
