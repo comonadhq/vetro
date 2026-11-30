@@ -4,6 +4,7 @@
   "base": "7ac3902eb1e3169d346c3328be61bcd62453b539",
   "scope": [
     { "path": ".astack/**", "obligation": "B01-BUILD-1" },
+    { "path": "AGENTS.md", "obligation": "B01-BUILD-1" },
     { "path": ".github/workflows/ci.yml", "obligation": "B01-BUILD-1" },
     { "path": ".gitignore", "obligation": "B01-BUILD-1" },
     { "path": ".swiftlint.yml", "obligation": "B01-BUILD-1" },

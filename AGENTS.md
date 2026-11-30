@@ -29,6 +29,7 @@ astack check ste <file> --surface doc --mode deny
 - Keep `Noise_IKpsk2` encryption active inside every transport, including loopback and tunnels.
 - Respect macOS Screen Recording and Accessibility TCC permissions. Never bypass Lock Screen, Secure Input, or FileVault.
 - Keep StoreKit binaries free of external self-build links (App Store Guideline 3.1.1). Document self-builds only in `docs/self-building.md`.
+- Run `astack-sol-loop` with a 2-round budget on every pull request before merge.
 - Keep all prose and identifiers clean-room with zero references to external commercial origins.
 
 ## Where Facts Live
