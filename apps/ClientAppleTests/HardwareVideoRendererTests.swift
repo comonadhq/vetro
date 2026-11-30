@@ -2,11 +2,9 @@ import AVFoundation
 import CoreGraphics
 import CoreMedia
 import CoreProtocol
-import CoreVideo
 import Foundation
-import Synchronization
 import Testing
-import VideoToolbox
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -31,269 +29,60 @@ private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     }
 }
 
-private enum TestVideoEncoderHelper {
-    private static let startCode = Data([0x00, 0x00, 0x00, 0x01])
-
-    static func encodeSamplePackets(codec: VideoCodec) throws -> (keyframe: VideoFramePacket, delta: VideoFramePacket) {
-        var session: VTCompressionSession?
-        let codecType: CMVideoCodecType = codec == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
-        let createStatus = VTCompressionSessionCreate(
-            allocator: kCFAllocatorDefault,
-            width: 320,
-            height: 180,
-            codecType: codecType,
-            encoderSpecification: nil,
-            imageBufferAttributes: nil,
-            compressedDataAllocator: nil,
-            outputCallback: nil,
-            refcon: nil,
-            compressionSessionOut: &session
-        )
-        guard createStatus == noErr, let activeSession = session else {
-            throw ProtocolError.valueOutOfRange("VTCompressionSessionCreate failed \(createStatus)")
-        }
-        defer { VTCompressionSessionInvalidate(activeSession) }
-
-        VTSessionSetProperty(activeSession, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
-        VTSessionSetProperty(
-            activeSession,
-            key: kVTCompressionPropertyKey_AllowFrameReordering,
-            value: kCFBooleanFalse
-        )
-        VTCompressionSessionPrepareToEncodeFrames(activeSession)
-
-        let keyData = try encodeSingleFrame(
-            session: activeSession,
-            codec: codec,
-            fillByte: 0x20,
-            timestampUs: 1_000_000,
-            forceKeyframe: true
-        )
-        let deltaData = try encodeSingleFrame(
-            session: activeSession,
-            codec: codec,
-            fillByte: 0x90,
-            timestampUs: 1_016_667,
-            forceKeyframe: false
-        )
-
-        let keyPacket = try VideoFramePacket(
-            sequence: 0,
-            timestampUs: 1_000_000,
-            codec: codec,
-            isKeyframe: true,
-            width: 320,
-            height: 180,
-            payload: keyData
-        )
-        let deltaPacket = try VideoFramePacket(
-            sequence: 1,
-            timestampUs: 1_016_667,
-            codec: codec,
-            isKeyframe: false,
-            width: 320,
-            height: 180,
-            payload: deltaData
-        )
-        return (keyPacket, deltaPacket)
-    }
-
-    private static func encodeSingleFrame(
-        session: VTCompressionSession,
-        codec: VideoCodec,
-        fillByte: UInt8,
-        timestampUs: UInt64,
-        forceKeyframe: Bool
-    ) throws -> Data {
-        var pixelBuffer: CVPixelBuffer?
-        let attrs: [CFString: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true
-        ]
-        let pbStatus = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            320,
-            180,
-            kCVPixelFormatType_32BGRA,
-            attrs as CFDictionary,
-            &pixelBuffer
-        )
-        guard pbStatus == kCVReturnSuccess, let buffer = pixelBuffer else {
-            throw ProtocolError.valueOutOfRange("CVPixelBufferCreate failed \(pbStatus)")
-        }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        if let base = CVPixelBufferGetBaseAddress(buffer) {
-            memset(base, Int32(fillByte), CVPixelBufferGetBytesPerRow(buffer) * 180)
-        }
-        CVPixelBufferUnlockBaseAddress(buffer, [])
-
-        let encodedResult = Mutex<(status: OSStatus, data: Data)>((noErr, Data()))
-        let properties: CFDictionary? = forceKeyframe
-            ? [kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue] as CFDictionary
-            : nil
-        let pts = CMTime(value: Int64(timestampUs), timescale: 1_000_000)
-
-        let status = VTCompressionSessionEncodeFrame(
-            session,
-            imageBuffer: buffer,
-            presentationTimeStamp: pts,
-            duration: CMTime(value: 1, timescale: 60),
-            frameProperties: properties,
-            infoFlagsOut: nil
-        ) { callbackStatus, _, sampleBuffer in
-            guard callbackStatus == noErr, let sampleBuffer else {
-                encodedResult.withLock { $0.status = callbackStatus }
-                return
-            }
-            let data = Self.extractAnnexB(from: sampleBuffer, codec: codec, includeParamSets: forceKeyframe)
-            encodedResult.withLock { $0.data = data }
-        }
-        VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
-        let result = encodedResult.withLock { $0 }
-        guard status == noErr, result.status == noErr, !result.data.isEmpty else {
-            throw ProtocolError.valueOutOfRange("VT encode failed \(status)/\(result.status)")
-        }
-        return result.data
-    }
-
-    private static func extractAnnexB(
-        from sampleBuffer: CMSampleBuffer,
-        codec: VideoCodec,
-        includeParamSets: Bool
-    ) -> Data {
-        guard let format = CMSampleBufferGetFormatDescription(sampleBuffer),
-              let block = CMSampleBufferGetDataBuffer(sampleBuffer)
-        else {
-            return Data()
-        }
-        var output = Data()
-        let headerLength = appendParameterSets(
-            from: format,
-            codec: codec,
-            includeParamSets: includeParamSets,
-            into: &output
-        )
-        appendLengthPrefixedNALUs(from: block, lengthSize: headerLength, into: &output)
-        return output
-    }
-
-    private static func appendParameterSets(
-        from format: CMFormatDescription,
-        codec: VideoCodec,
-        includeParamSets: Bool,
-        into output: inout Data
-    ) -> Int {
-        var count = 0
-        var headerLength: Int32 = 4
-        if codec == .h264 {
-            CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
-                format,
-                parameterSetIndex: 0,
-                parameterSetPointerOut: nil,
-                parameterSetSizeOut: nil,
-                parameterSetCountOut: &count,
-                nalUnitHeaderLengthOut: &headerLength
-            )
-        } else {
-            CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(
-                format,
-                parameterSetIndex: 0,
-                parameterSetPointerOut: nil,
-                parameterSetSizeOut: nil,
-                parameterSetCountOut: &count,
-                nalUnitHeaderLengthOut: &headerLength
-            )
-        }
-        guard includeParamSets else {
-            return Int(headerLength)
-        }
-        for idx in 0 ..< count {
-            var ptr: UnsafePointer<UInt8>?
-            var size = 0
-            if codec == .h264 {
-                CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
-                    format,
-                    parameterSetIndex: idx,
-                    parameterSetPointerOut: &ptr,
-                    parameterSetSizeOut: &size,
-                    parameterSetCountOut: nil,
-                    nalUnitHeaderLengthOut: nil
-                )
-            } else {
-                CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(
-                    format,
-                    parameterSetIndex: idx,
-                    parameterSetPointerOut: &ptr,
-                    parameterSetSizeOut: &size,
-                    parameterSetCountOut: nil,
-                    nalUnitHeaderLengthOut: nil
-                )
-            }
-            if let ptr, size > 0 {
-                output.append(startCode)
-                output.append(ptr, count: size)
-            }
-        }
-        return Int(headerLength)
-    }
-
-    private static func appendLengthPrefixedNALUs(
-        from block: CMBlockBuffer,
-        lengthSize: Int,
-        into output: inout Data
-    ) {
-        let total = CMBlockBufferGetDataLength(block)
-        var raw = Data(count: total)
-        raw.withUnsafeMutableBytes { buf in
-            if let base = buf.baseAddress {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: total, destination: base)
-            }
-        }
-        var offset = 0
-        while offset + lengthSize <= raw.count {
-            var nalLen = 0
-            for idx in 0 ..< lengthSize {
-                nalLen = (nalLen << 8) | Int(raw[offset + idx])
-            }
-            offset += lengthSize
-            guard nalLen > 0, offset + nalLen <= raw.count else {
-                break
-            }
-            output.append(startCode)
-            output.append(raw[offset ..< (offset + nalLen)])
-            offset += nalLen
-        }
-    }
-}
-
 @MainActor
 @Suite("HardwareVideoRenderer and Predicted Cursor")
 struct HardwareVideoRendererTests {
     @Test(
-        "Decodes HEVC and H.264 frames and updates Predicted Cursor [control:client-video-render-cursor]",
+        "Decodes 60 fps HEVC/H.264 on real sink and updates cursor [control:client-video-render-cursor]",
         arguments: [VideoCodec.hevc, VideoCodec.h264]
     )
-    func decodesEncodedFramesAndAdvancesPredictedCursor(codec: VideoCodec) throws {
-        let (keyPacket, deltaPacket) = try TestVideoEncoderHelper.encodeSamplePackets(codec: codec)
-        let sink = SpyVideoDisplaySink()
+    func decodesEncodedFramesAndAdvancesPredictedCursor(codec: VideoCodec) async throws {
+        let frameCount = 60
+        let packets = try TestVideoEncoderHelper.encodeStreamPackets(codec: codec, frameCount: frameCount)
+        let decodeMetrics = try TestVideoEncoderHelper.measureVideoToolboxDecodeFPS(for: packets)
+        #expect(decodeMetrics.decodedCount == frameCount)
+        #expect(decodeMetrics.measuredFPS >= 60.0)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+
+        let sink = AVSampleBufferDisplaySink()
+        sink.displayLayer.frame = controller.view.bounds
+        controller.view.layer.addSublayer(sink.displayLayer)
+        defer {
+            sink.displayLayer.removeFromSuperlayer()
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+
         var keyframeRequestCount = 0
         let renderer = HardwareVideoRenderer(sink: sink) {
             keyframeRequestCount += 1
         }
 
-        let keyOutcome = renderer.decodeFrame(keyPacket)
-        #expect(keyOutcome == .rendered(sequence: 0, isKeyframe: true))
+        let start = ContinuousClock.now
+        for packet in packets {
+            let outcome = renderer.decodeFrame(packet)
+            #expect(outcome == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+        }
+        let elapsed = start.duration(to: ContinuousClock.now)
+        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        let displayFeedFPS = Double(frameCount) / max(elapsedSeconds, 1e-6)
+
+        try await Task.sleep(for: .milliseconds(50))
+
         #expect(renderer.recoveryState == .streaming)
-        #expect(renderer.renderedFrameCount == 1)
+        #expect(renderer.renderedFrameCount == frameCount)
         #expect(renderer.activeCodec == codec)
         #expect(renderer.videoSize == CGSize(width: 320, height: 180))
-        #expect(sink.enqueuedBuffers.count == 1)
-
-        let deltaOutcome = renderer.decodeFrame(deltaPacket)
-        #expect(deltaOutcome == .rendered(sequence: 1, isKeyframe: false))
-        #expect(renderer.renderedFrameCount == 2)
-        #expect(sink.enqueuedBuffers.count == 2)
+        #expect(sink.layerStatus == .rendering)
+        #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
         #expect(keyframeRequestCount == 0)
+        #expect(displayFeedFPS >= 60.0)
 
         var cursor = PredictedCursorState()
         #expect(cursor.normalizedPosition == CGPoint(x: 0.5, y: 0.5))
