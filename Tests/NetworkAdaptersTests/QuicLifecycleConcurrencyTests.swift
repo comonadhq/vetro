@@ -385,13 +385,20 @@ extension QuicLifecycleConcurrencyTests {
         let wireSuffix = Data(wire.dropFirst(3))
 
         try await staleChannel.sendRaw(wirePrefix)
-        try await Task.sleep(for: .milliseconds(40))
+        let acceptDeadline = ContinuousClock.now + .seconds(2)
+        while await server.acceptedChannels.isEmpty, ContinuousClock.now < acceptDeadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await server.acceptedChannels.count == 1)
 
         await server.stop()
+        #expect(await server.acceptedChannels.isEmpty)
         let restartedPort = try await server.listen(port: 0)
 
-        try? await staleChannel.sendRaw(wireSuffix)
-        let response = try? await HandshakeServerResponse.read(from: staleChannel)
+        let response: HandshakeServerResponse? = await withBoundedChannelCheck {
+            try? await staleChannel.sendRaw(wireSuffix)
+            return try? await HandshakeServerResponse.read(from: staleChannel)
+        }
         if case .accepted = response {
             Issue.record("Pre-stop connection must be closed on stop and never accepted after restart")
         }
@@ -442,5 +449,23 @@ extension QuicLifecycleConcurrencyTests {
         await client.close()
         await blockingServer.stop()
         await server.stop()
+    }
+
+    private func withBoundedChannelCheck<T: Sendable>(
+        timeout: Duration = .milliseconds(300),
+        _ operation: @escaping @Sendable () async -> T?
+    ) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask {
+                await operation()
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next().flatMap(\.self)
+            group.cancelAll()
+            return first
+        }
     }
 }

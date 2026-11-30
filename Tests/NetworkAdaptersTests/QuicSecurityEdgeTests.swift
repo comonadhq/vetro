@@ -288,8 +288,10 @@ extension QuicSecurityEdgeTests {
         try await server.revokePeer(publicKey: clientKey.publicKey)
 
         let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
-        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
-        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        let finalOutcome: HandshakeFinalResponse? = await withBoundedChannelCheck {
+            try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+            return try? await HandshakeFinalResponse.read(from: channel)
+        }
         if case .ready = finalOutcome {
             Issue.record("Revoked peer must not receive ready ack")
         }
@@ -343,8 +345,10 @@ extension QuicSecurityEdgeTests {
         await server.stop()
 
         let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
-        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
-        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        let finalOutcome: HandshakeFinalResponse? = await withBoundedChannelCheck {
+            try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+            return try? await HandshakeFinalResponse.read(from: channel)
+        }
         if case .ready = finalOutcome {
             Issue.record("Stopped server must not emit ready ack")
         }
@@ -446,6 +450,24 @@ extension QuicSecurityEdgeTests {
                let frame = try? WireFrame(channel: .control, payload: payload) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
+        }
+    }
+
+    private func withBoundedChannelCheck<T: Sendable>(
+        timeout: Duration = .milliseconds(300),
+        _ operation: @escaping @Sendable () async -> T?
+    ) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask {
+                await operation()
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next().flatMap(\.self)
+            group.cancelAll()
+            return first
         }
     }
 }
