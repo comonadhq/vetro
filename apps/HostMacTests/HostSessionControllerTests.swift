@@ -7,6 +7,7 @@ import InputEngine
 import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroHost
 
 @Suite("HostMac Session Controller, Pairing, Badge, View-Only, and TCC Tests")
@@ -97,17 +98,17 @@ struct HostSessionControllerTests {
         let port = try #require(controller.listeningPort)
         let offer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
         #expect(offer.manualPort == port)
-        #expect(!offer.manualPublicKeyFingerprint.isEmpty)
-        #expect(!offer.manualPreSharedKeyBase64.isEmpty)
+        let decodedPublicKey = try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(offer.manualPublicKey))
+        let decodedPSK = try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(offer.manualPreSharedKey))
 
         let client = ClientQuicTransport()
         let clientProvisionalSAS = Mutex<String?>(nil)
         let pairTask = Task {
             try await client.pair(
-                host: "127.0.0.1",
-                port: port,
-                hostPublicKey: controller.hostPublicKey,
-                preSharedKey: offer.ticket.preSharedKey,
+                host: offer.manualHostAddress,
+                port: offer.manualPort,
+                hostPublicKey: decodedPublicKey,
+                preSharedKey: decodedPSK,
                 clientName: "Manual iPad",
                 onProvisionalSAS: { provisionalSAS in
                     clientProvisionalSAS.withLock { $0 = provisionalSAS }
@@ -352,6 +353,58 @@ struct HostSessionEdgeTests {
 
         await client.close()
         await controller.stopHosting()
+    }
+
+    @Test("Pairing buttons advertise reachable LAN IPv4 address and reject loopback-only hosts")
+    func pairingAdvertisesReachableLANAddressInsteadOfLoopback() async throws {
+        let selected = HostNetworkAddressResolver.selectPreferredIPv4(from: [
+            InterfaceAddress(interfaceName: "lo0", ipv4Address: "127.0.0.1", isLoopback: true),
+            InterfaceAddress(interfaceName: "awdl0", ipv4Address: "169.254.12.3", isLoopback: false),
+            InterfaceAddress(interfaceName: "en0", ipv4Address: "192.168.1.42", isLoopback: false)
+        ])
+        #expect(selected == "192.168.1.42")
+        #expect(
+            HostNetworkAddressResolver.selectPreferredIPv4(from: [
+                InterfaceAddress(interfaceName: "lo0", ipv4Address: "127.0.0.1", isLoopback: true)
+            ]) == nil
+        )
+
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let lanController = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.42" }
+        )
+        try await lanController.startHosting(port: 0)
+        let port = try #require(lanController.listeningPort)
+        let qrOffer = try await lanController.beginPairing(mode: .qrCode)
+        let payload = try PairingPayload.decodeURI(qrOffer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
+        #expect(qrOffer.manualHostAddress == "192.168.1.42")
+        #expect(payload.endpoints == ["lan://192.168.1.42:\(port)"])
+        await lanController.stopHosting()
+
+        let offlineController = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { nil }
+        )
+        try await offlineController.startHosting(port: 0)
+        await #expect(throws: TransportError.noAvailableRoutes) {
+            _ = try await offlineController.beginPairing(mode: .manualDetails)
+        }
+        await offlineController.stopHosting()
     }
 }
 

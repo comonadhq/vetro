@@ -14,8 +14,8 @@ struct ActivePairingOffer: Equatable, Sendable {
     let qrURI: String
     let manualHostAddress: String
     let manualPort: UInt16
-    let manualPublicKeyFingerprint: String
-    let manualPreSharedKeyBase64: String
+    let manualPublicKey: String
+    let manualPreSharedKey: String
     var pendingManualSAS: String?
 }
 
@@ -37,6 +37,7 @@ final class HostSessionController {
     private let accessibilityChecker: any AccessibilityPermissionChecking
     private let screenRecordingChecker: any ScreenRecordingPermissionChecking
     private let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
+    private let lanAddressResolver: @Sendable () -> String?
     private let hostDisplayName: String
     private var manualSASWaiter: PendingManualSASWaiter?
     private var cancelledManualSASAttempts: Set<UUID> = []
@@ -71,12 +72,15 @@ final class HostSessionController {
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds = { DisplayBounds.forDisplay($0) },
+        lanAddressResolver: @escaping @Sendable ()
+            -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
     ) {
         self.peerStore = peerStore
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
+        self.lanAddressResolver = lanAddressResolver
         hostDisplayName = hostName
         hostPublicKey = hostStaticKey.publicKey
         server = HostQuicServer(
@@ -122,14 +126,19 @@ final class HostSessionController {
     @discardableResult
     func beginPairing(
         mode: PairingChannelMode,
-        advertisedHost: String = "127.0.0.1"
+        advertisedHost: String? = nil
     ) async throws -> ActivePairingOffer {
         guard isHosting, let port = listeningPort else {
             throw NetworkAdapterError.connectionClosed
         }
+        guard let resolvedHost = advertisedHost ?? lanAddressResolver(), !resolvedHost.isEmpty else {
+            lastErrorMessage = "No reachable LAN IPv4 address is available for pairing."
+            throw TransportError.noAvailableRoutes
+        }
+        lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await server.beginPairing(mode: mode)
-        let endpoint = try TransportRoute.parse("lan://\(advertisedHost):\(port)")
+        let endpoint = try TransportRoute.parse("lan://\(resolvedHost):\(port)")
         let payload = try PairingPayload(
             hostPublicKey: hostPublicKey,
             preSharedKey: ticket.preSharedKey,
@@ -141,10 +150,10 @@ final class HostSessionController {
             ticket: ticket,
             mode: mode,
             qrURI: payload.encodeURI(),
-            manualHostAddress: advertisedHost,
+            manualHostAddress: resolvedHost,
             manualPort: port,
-            manualPublicKeyFingerprint: Self.formattedFingerprint(hostPublicKey),
-            manualPreSharedKeyBase64: ticket.preSharedKey.rawBytes.base64EncodedString(),
+            manualPublicKey: hostPublicKey.base64URLString,
+            manualPreSharedKey: ticket.preSharedKey.base64URLString,
             pendingManualSAS: nil
         )
         activePairingOffer = offer
@@ -474,17 +483,5 @@ private extension HostSessionController {
 
     func notifyBadgeObserver() {
         onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
-    }
-
-    static func formattedFingerprint(_ publicKey: NoisePublicKey) -> String {
-        let hex = publicKey.hexString.uppercased()
-        var groups: [Substring] = []
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 4, limitedBy: hex.endIndex) ?? hex.endIndex
-            groups.append(hex[index ..< next])
-            index = next
-        }
-        return groups.prefix(8).joined(separator: "-")
     }
 }

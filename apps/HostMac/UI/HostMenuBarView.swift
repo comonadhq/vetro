@@ -14,6 +14,11 @@ struct HostMenuBarView: View {
             if let captureBanner = controller.screenRecordingBannerMessage {
                 screenRecordingBanner(captureBanner)
             }
+            if let errorMessage = controller.lastErrorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
             controlsSection
             if controller.isHosting {
                 pairingSection
@@ -161,15 +166,10 @@ struct HostMenuBarView: View {
                     .resizable()
                     .frame(width: 148, height: 148)
             }
-            Text("Address: \(offer.manualHostAddress):\(offer.manualPort)")
-                .font(.caption.monospaced())
-            Text("Key: \(offer.manualPublicKeyFingerprint)")
-                .font(.caption2.monospaced())
-                .lineLimit(1)
+            copyableField(title: "Address", value: "\(offer.manualHostAddress):\(offer.manualPort)")
+            copyableField(title: "Public Key", value: offer.manualPublicKey)
             if offer.mode == .manualDetails {
-                Text("One-time PSK: \(offer.manualPreSharedKeyBase64)")
-                    .font(.caption2.monospaced())
-                    .lineLimit(1)
+                copyableField(title: "One-time PSK", value: offer.manualPreSharedKey)
             }
             if let pendingSAS = offer.pendingManualSAS {
                 HStack(spacing: 8) {
@@ -184,6 +184,25 @@ struct HostMenuBarView: View {
         }
         .padding(8)
         .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func copyableField(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(value, forType: .string)
+                }
+                .controlSize(.mini)
+            }
+            Text(value)
+                .font(.caption2.monospaced())
+                .textSelection(.enabled)
+        }
     }
 
     private var pairedPeersSection: some View {
