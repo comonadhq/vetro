@@ -123,6 +123,56 @@ struct HostSessionConcurrencyTests {
         await controller.stopHosting()
     }
 
+    @Test("Restoring Accessibility while loss update awaits InputEngine still notifies client view-only")
+    func accessibilityRestoreDuringLossWaitNotifiesClientViewOnly() async throws {
+        let accessChecker = StubAccessibilityChecker(trusted: true)
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: accessChecker,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
+            clientName: "TCC iPhone"
+        )
+        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "TCC iPhone", supportsHEVC: true))
+
+        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: []).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        let checkNumberInsideInputEngine = accessChecker.checkCount() + 2
+        accessChecker.armGate(onCheckNumber: checkNumberInsideInputEngine)
+        accessChecker.setTrusted(false)
+        let lossTask = Task { @MainActor in await controller.recheckPermissions() }
+        #expect(await Task.detached { accessChecker.waitForGateEntry(timeout: .now() + 2) }.value)
+
+        accessChecker.setTrusted(true)
+        let restoreTask = Task { @MainActor in await controller.recheckPermissions() }
+        try await Task.sleep(for: .milliseconds(30))
+        accessChecker.releaseGate()
+        await lossTask.value
+        await restoreTask.value
+
+        #expect(controller.isViewOnly)
+        #expect(controller.isForcedViewOnly == false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        let update = try #require(await receiveFrameWithTimeout(on: client))
+        #expect(try ControlMessage.decode(update.payload) == .setInputEnabled(false))
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     private func pairInteractiveClient(
         controller: HostSessionController,
         hostKey: NoisePrivateKey,

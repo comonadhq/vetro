@@ -189,17 +189,46 @@ final class GatedKeyReleaseInjector: HIDEventInjector, @unchecked Sendable {
 }
 
 final class StubAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
-    private let state: Mutex<(trusted: Bool, checks: Int)>
+    private struct State {
+        var trusted: Bool
+        var checks = 0
+        var gateOnCheck: Int?
+    }
+
+    private let state: Mutex<State>
+    private let enteredGate = DispatchSemaphore(value: 0)
+    private let continueGate = DispatchSemaphore(value: 0)
 
     init(trusted: Bool) {
-        state = Mutex((trusted: trusted, checks: 0))
+        state = Mutex(State(trusted: trusted))
+    }
+
+    func armGate(onCheckNumber checkNumber: Int) {
+        state.withLock { $0.gateOnCheck = checkNumber }
+    }
+
+    func waitForGateEntry(timeout: DispatchTime) -> Bool {
+        enteredGate.wait(timeout: timeout) == .success
+    }
+
+    func releaseGate() {
+        continueGate.signal()
     }
 
     func isAccessibilityTrusted() -> Bool {
-        state.withLock { current in
+        let (trusted, shouldBlock) = state.withLock { current -> (Bool, Bool) in
             current.checks += 1
-            return current.trusted
+            let hitGate = current.gateOnCheck == current.checks
+            if hitGate {
+                current.gateOnCheck = nil
+            }
+            return (current.trusted, hitGate)
         }
+        if shouldBlock {
+            enteredGate.signal()
+            _ = continueGate.wait(timeout: .now() + 2)
+        }
+        return trusted
     }
 
     func setTrusted(_ trusted: Bool) {
@@ -305,4 +334,22 @@ func waitUntilMain(
         try await Task.sleep(for: .milliseconds(5))
     }
     Issue.record("Timed out waiting for HostSessionController state")
+}
+
+func receiveFrameWithTimeout(
+    on client: ClientQuicTransport,
+    timeout: Duration = .milliseconds(500)
+) async -> WireFrame? {
+    await withTaskGroup(of: WireFrame?.self) { group in
+        group.addTask {
+            try? await client.receiveFrame()
+        }
+        group.addTask {
+            try? await Task.sleep(for: timeout)
+            return nil
+        }
+        let first = await group.next().flatMap(\.self)
+        group.cancelAll()
+        return first
+    }
 }

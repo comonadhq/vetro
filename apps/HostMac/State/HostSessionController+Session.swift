@@ -205,8 +205,8 @@ extension HostSessionController {
                 await self.applyInteractivePolicy(
                     enabled: !self.isViewOnly && !self.isForcedViewOnly,
                     epoch: epoch,
-                    releaseReason: nil,
-                    notifyClient: false
+                    releaseReason: self.isViewOnly ? .viewOnlyEnabled : nil,
+                    notifyClient: true
                 )
             }
         } else {
