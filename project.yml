@@ -118,6 +118,22 @@ targets:
       - target: RateControl_macOS
         embed: false
 
+  InputEngine:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/InputEngine
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: InputEngine
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+
   VetroHost:
     type: application
     platform: macOS
@@ -152,6 +168,8 @@ targets:
       - target: NetworkAdapters_macOS
         embed: false
       - target: CapturePipeline
+        embed: false
+      - target: InputEngine
         embed: false
 
   VetroHostTests:

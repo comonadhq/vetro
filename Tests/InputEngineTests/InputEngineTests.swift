@@ -1,0 +1,202 @@
+import CoreProtocol
+import Foundation
+import InputEngine
+import Synchronization
+import Testing
+
+@Suite("InputEngine View-Only Guard, Stuck-Input Release, and TCC Safety Tests")
+struct InputEngineTests {
+    @Test("View-only and inactive sessions reject InputEvent with zero injected HID calls [control:host-input-guard]")
+    func viewOnlyAndInactiveSessionsInjectZeroEvents() async {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let engine = InputEngine(injector: injector, permissionChecker: checker)
+
+        let events: [InputEvent] = [
+            .pointerMove(normalizedX: 0.5, normalizedY: 0.5),
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+            .key(scancode: 0, isDown: true, modifiers: [.command]),
+            .dictatedText("hello"),
+            .systemAction(.spotlight)
+        ]
+
+        let viewOnlyPhase = SessionPhase.active(peerID: "c1", inputEnabled: false, activeDisplayID: 1)
+        for event in events {
+            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+                try await engine.handleInput(event, sessionPhase: viewOnlyPhase)
+            }
+        }
+
+        await #expect(throws: InputEngineError.sessionInactive) {
+            try await engine.handleInput(events[0], sessionPhase: .awaitingHandshake)
+        }
+        await #expect(throws: InputEngineError.sessionInactive) {
+            try await engine.handleInput(events[0], sessionPhase: .closed(reason: "revoked"))
+        }
+
+        #expect(injector.recordedActions().isEmpty)
+        #expect(await engine.injectedActionCount == 0)
+        #expect(checker.checkCount() == 0)
+    }
+
+    @Test(
+        "Held keys, modifiers, and drag clear on stop, revocation, and view-only [control:host-input-release]",
+        arguments: [InputReleaseReason.disconnect, .revocation, .viewOnlyEnabled, .stopHosting]
+    )
+    func releaseAllInputsClearsHeldKeysModifiersAndDrag(reason: InputReleaseReason) async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let bounds = DisplayBounds(originX: 100, originY: 50, width: 2000, height: 1000)
+        let engine = InputEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
+        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+
+        try await engine.handleInput(
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(.pointerMove(normalizedX: 0.5, normalizedY: 0.75), sessionPhase: activePhase)
+        try await engine.handleInput(
+            .key(scancode: 6, isDown: true, modifiers: [.command, .shift]),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(
+            .key(scancode: 0, isDown: true, modifiers: [.command, .shift]),
+            sessionPhase: activePhase
+        )
+
+        #expect(await engine.hasHeldInputs)
+        #expect(await engine.heldKeyCount == 2)
+        #expect(await engine.heldMouseButtonCount == 1)
+
+        injector.clear()
+        await engine.releaseAllInputs(reason: reason)
+
+        #expect(await engine.hasHeldInputs == false)
+        #expect(await engine.heldKeyCount == 0)
+        #expect(await engine.heldMouseButtonCount == 0)
+        #expect(await engine.activeModifiers.isEmpty)
+        #expect(await engine.lastReleaseReason == reason)
+        #expect(injector.recordedActions() == [
+            .mouseButton(button: .left, isDown: false, x: 1100, y: 800),
+            .key(scancode: 0, isDown: false, modifiers: []),
+            .key(scancode: 6, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
+
+        injector.clear()
+        await engine.releaseAllInputs(reason: reason)
+        #expect(injector.recordedActions().isEmpty)
+    }
+
+    @Test("Mid-session Accessibility TCC loss releases all held inputs immediately and blocks further injection")
+    func accessibilityLossMidSessionReleasesHeldInputsAndBlocksInjection() async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: checker,
+            displayBounds: DisplayBounds(originX: 0, originY: 0, width: 1000, height: 1000)
+        )
+        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+
+        try await engine.handleInput(
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(.key(scancode: 4, isDown: true, modifiers: [.option]), sessionPhase: activePhase)
+        #expect(await engine.hasHeldInputs)
+
+        checker.setTrusted(false)
+        injector.clear()
+
+        await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
+            try await engine.handleInput(.pointerMove(normalizedX: 0.6, normalizedY: 0.6), sessionPhase: activePhase)
+        }
+        #expect(await engine.hasHeldInputs == false)
+        #expect(await engine.lastReleaseReason == .permissionRevoked)
+        #expect(injector.recordedActions() == [
+            .mouseButton(button: .left, isDown: false, x: 500, y: 500),
+            .key(scancode: 4, isDown: false, modifiers: []),
+            .modifierFlags([])
+        ])
+    }
+
+    @Test("HeldInputTracker emits drag during held move and strips CR/LF for no-Return dictation")
+    func trackerEmitsDragAndStripsReturnFromDictation() async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: checker,
+            displayBounds: DisplayBounds(originX: 0, originY: 0, width: 1000, height: 500)
+        )
+        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+
+        try await engine.handleInput(.pointerMove(normalizedX: 0.25, normalizedY: 0.5), sessionPhase: activePhase)
+        try await engine.handleInput(
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
+        try await engine.handleInput(.dictatedText("ship vetro\r\nnow\n"), sessionPhase: activePhase)
+        try await engine.handleInput(.systemAction(.missionControl), sessionPhase: activePhase)
+
+        #expect(injector.recordedActions() == [
+            .mouseMove(x: 250, y: 250),
+            .mouseButton(button: .left, isDown: true, x: 250, y: 250),
+            .mouseDragged(button: .left, x: 750, y: 375),
+            .unicodeText("ship vetronow"),
+            .systemShortcut(.missionControl)
+        ])
+    }
+
+    @Test("InputEngine performs zero background TCC polls while idle")
+    func inputEngineRunsZeroBackgroundTCCPollsWhenIdle() async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: false)
+        let engine = InputEngine(injector: injector, permissionChecker: checker)
+
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(checker.checkCount() == 0)
+        #expect(await engine.hasHeldInputs == false)
+    }
+}
+
+private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {
+    private let actions = Mutex<[InjectedHIDAction]>([])
+
+    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        actions.withLock { $0.append(action) }
+    }
+
+    func recordedActions() -> [InjectedHIDAction] {
+        actions.withLock { $0 }
+    }
+
+    func clear() {
+        actions.withLock { $0.removeAll() }
+    }
+}
+
+private final class MutablePermissionChecker: AccessibilityPermissionChecking, @unchecked Sendable {
+    private let state: Mutex<(trusted: Bool, checks: Int)>
+
+    init(trusted: Bool) {
+        state = Mutex((trusted: trusted, checks: 0))
+    }
+
+    func isAccessibilityTrusted() -> Bool {
+        state.withLock { current in
+            current.checks += 1
+            return current.trusted
+        }
+    }
+
+    func setTrusted(_ trusted: Bool) {
+        state.withLock { $0.trusted = trusted }
+    }
+
+    func checkCount() -> Int {
+        state.withLock { $0.checks }
+    }
+}
