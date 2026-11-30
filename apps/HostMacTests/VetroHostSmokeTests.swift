@@ -19,5 +19,7 @@ struct VetroHostSmokeTests {
     func hostInfoPlistDeclaresBonjourService() {
         let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
         #expect(services == ["_vetro._udp"])
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        #expect(version == "0.1.0")
     }
 }

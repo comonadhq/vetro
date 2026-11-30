@@ -112,6 +112,8 @@ targets:
       path: apps/HostMac/Info.plist
       properties:
         CFBundleDisplayName: Vetro Host
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSUIElement: true
         NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
@@ -162,6 +164,8 @@ targets:
       path: apps/ClientApple/Info.plist
       properties:
         CFBundleDisplayName: Vetro
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
