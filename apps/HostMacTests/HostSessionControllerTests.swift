@@ -190,6 +190,56 @@ struct HostSessionControllerTests {
         await client.close()
     }
 
+    @Test("Offset displays map pointer coordinates using DisplayBounds origin on startup and display switch")
+    func offsetDisplayBoundsUsedForStartupAndDisplaySwitch() async throws {
+        let primary = DisplayDescriptor(id: 10, name: "Primary", width: 640, height: 360, scaleFactor: 1)
+        let secondary = DisplayDescriptor(id: 20, name: "Offset", width: 640, height: 360, scaleFactor: 1)
+        let injector = StubHIDInjector()
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [primary, secondary]),
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { displayID in
+                displayID == 20
+                    ? DisplayBounds(originX: 1920, originY: -200, width: 1000, height: 500)
+                    : DisplayBounds(originX: 100, originY: 50, width: 800, height: 400)
+            }
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Offset iPad"
+        )
+        try await waitUntilMain { controller.isCaptureActive }
+
+        let move1 = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: move1))
+        try await waitUntilMain { injector.recordedActions().contains(.mouseMove(x: 500, y: 250)) }
+
+        let switchPayload = try ControlMessage.selectDisplay(displayID: 20).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: switchPayload))
+        try await waitUntilMain { await controller.captureCoordinator.activeDisplay?.id == 20 }
+
+        let move2 = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: move2))
+        try await waitUntilMain { injector.recordedActions().contains(.mouseMove(x: 2420, y: 50)) }
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     @Test("HostIdentityStore persists and reloads the same static X25519 key")
     func hostIdentityStorePersistsStaticKey() throws {
         let backend = StubIdentityKeychainBackend()
@@ -279,6 +329,10 @@ private final class StubHIDInjector: HIDEventInjector, @unchecked Sendable {
 
     func count() -> Int {
         actions.withLock { $0.count }
+    }
+
+    func recordedActions() -> [InjectedHIDAction] {
+        actions.withLock { $0 }
     }
 }
 

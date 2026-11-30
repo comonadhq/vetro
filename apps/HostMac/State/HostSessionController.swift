@@ -30,6 +30,7 @@ final class HostSessionController {
     private let peerStore: any PeerStore
     private let accessibilityChecker: any AccessibilityPermissionChecking
     private let screenRecordingChecker: any ScreenRecordingPermissionChecking
+    private let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
     private let hostDisplayName: String
     private var manualSASWaiter: CheckedContinuation<Bool, Never>?
     private var onSharingBadgeChange: ((Bool, Bool) -> Void)?
@@ -59,11 +60,13 @@ final class HostSessionController {
         inputInjector: any HIDEventInjector = CGEventInjector(),
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
+        displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds = { DisplayBounds.forDisplay($0) },
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
     ) {
         self.peerStore = peerStore
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
+        self.displayBoundsResolver = displayBoundsResolver
         hostDisplayName = hostName
         hostPublicKey = hostStaticKey.publicKey
         server = HostQuicServer(
@@ -354,7 +357,7 @@ private extension HostSessionController {
         case let .selectDisplay(displayID):
             if let switched = try? await captureCoordinator.selectDisplay(displayID),
                activeSessionID == sessionID {
-                await inputEngine.updateDisplayBounds(Self.bounds(for: switched))
+                await inputEngine.updateDisplayBounds(displayBoundsResolver(switched.id))
             }
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe()
@@ -393,7 +396,7 @@ private extension HostSessionController {
                 return
             }
             isCaptureActive = true
-            await inputEngine.updateDisplayBounds(Self.bounds(for: display))
+            await inputEngine.updateDisplayBounds(displayBoundsResolver(display.id))
         } catch CaptureError.encoderInvalidated {
             isCaptureActive = false
         } catch CaptureError.screenRecordingPermissionDenied {
@@ -417,10 +420,6 @@ private extension HostSessionController {
 
     func notifyBadgeObserver() {
         onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
-    }
-
-    static func bounds(for display: DisplayDescriptor) -> DisplayBounds {
-        DisplayBounds(originX: 0, originY: 0, width: Double(display.width), height: Double(display.height))
     }
 
     static func formattedFingerprint(_ publicKey: NoisePublicKey) -> String {
