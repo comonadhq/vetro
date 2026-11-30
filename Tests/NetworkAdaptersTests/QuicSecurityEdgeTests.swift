@@ -226,6 +226,115 @@ struct QuicSecurityEdgeTests {
         await server.stop()
     }
 
+    @Test("Revoking a peer mid-reconnect invalidates the pending attempt and blocks session install")
+    func revocationDuringInFlightReconnectPreventsSessionInstall() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+
+        var initiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let msg1 = try initiator.writeMessage()
+        let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+
+        let queue = DispatchQueue(label: "test.revoke.inflight")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(connection, queue: queue)
+        let channel = QuicStreamChannel(connection: connection)
+        try await channel.sendRaw(wire)
+
+        let response = try await HandshakeServerResponse.read(from: channel)
+        guard case let .accepted(message2) = response else {
+            Issue.record("Expected accepted message 2 before revocation, got \(response)")
+            await channel.close()
+            await server.stop()
+            return
+        }
+        _ = try initiator.readMessage(message2)
+        var session = try initiator.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+
+        try await server.revokePeer(publicKey: clientKey.publicKey)
+
+        let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
+        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        if case .ready = finalOutcome {
+            Issue.record("Revoked peer must not receive ready ack")
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await server.activePeerPublicKey == nil)
+
+        await channel.close()
+        await server.stop()
+    }
+
+    @Test("Stopping HostQuicServer invalidates and cancels in-flight handshakes")
+    func stopCancelsInFlightHandshakeWithoutInstallingSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+
+        var initiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let msg1 = try initiator.writeMessage()
+        let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+
+        let queue = DispatchQueue(label: "test.stop.inflight")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(connection, queue: queue)
+        let channel = QuicStreamChannel(connection: connection)
+        try await channel.sendRaw(wire)
+
+        let response = try await HandshakeServerResponse.read(from: channel)
+        guard case let .accepted(message2) = response else {
+            Issue.record("Expected accepted message 2 before stop, got \(response)")
+            await channel.close()
+            await server.stop()
+            return
+        }
+        _ = try initiator.readMessage(message2)
+        var session = try initiator.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+
+        await server.stop()
+
+        let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
+        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        if case .ready = finalOutcome {
+            Issue.record("Stopped server must not emit ready ack")
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await server.activePeerPublicKey == nil)
+
+        await channel.close()
+    }
+
     func installPingEcho(on server: HostQuicServer) async {
         await server.setFrameHandler { action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,

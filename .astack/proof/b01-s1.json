@@ -12,6 +12,7 @@
     { "path": "project.yml", "obligation": "B01-BUILD-1" },
     { "path": "docs/self-building.md", "obligation": "B01-BUILD-1" },
     { "path": "docs/reference/b01-s1-quic-contract.md", "obligation": "B01-QUIC-1" },
+    { "path": "Sources/CryptoNoise/HandshakeState.swift", "obligation": "B01-QUIC-1" },
     { "path": "Sources/NetworkAdapters/**", "obligation": "B01-QUIC-1" },
     { "path": "Tests/NetworkAdaptersTests/**", "obligation": "B01-AUTH-1" },
     { "path": "apps/HostMac/**", "obligation": "B01-PEER-1" },
@@ -170,10 +171,10 @@
   },
   "negative": {
     "file": "formal/HostSession.tla",
-    "action": "ReconnectClient",
-    "original": "    /\\ c \\in pairedPeers\n",
-    "replacement": "",
-    "defect": "ReconnectClient skips the pairedPeers allowlist check and activates an unauthorized Client",
+    "action": "RevokePeer",
+    "original": "    /\\ pendingReconnects' = pendingReconnects \\ {c}\n",
+    "replacement": "    /\\ pendingReconnects' = pendingReconnects\n",
+    "defect": "RevokePeer fails to invalidate in-flight reconnect attempts, letting a revoked Client complete FinishReconnect and activate a Session",
     "expect": {
       "kind": "invariant",
       "name": "ActivePeerIsAuthorized"

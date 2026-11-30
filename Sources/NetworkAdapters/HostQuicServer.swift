@@ -45,6 +45,12 @@ public actor HostQuicServer {
         let shortAuthenticationString: String
     }
 
+    private struct PendingHandshake {
+        let peerPublicKey: NoisePublicKey
+        let channel: QuicStreamChannel
+        var isInvalidated: Bool
+    }
+
     public let hostStaticKey: NoisePrivateKey
     public let configuration: HostQuicConfiguration
 
@@ -56,8 +62,9 @@ public actor HostQuicServer {
 
     private var listener: NWListener?
     private var listeningPort: UInt16?
+    private var isStopped = false
     private var activeConnection: ActiveConnection?
-    private var pendingHandshakePeerKey: NoisePublicKey?
+    private var pendingHandshakes: [UUID: PendingHandshake] = [:]
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
 
@@ -137,13 +144,19 @@ public actor HostQuicServer {
         }
         listener = nwListener
         listeningPort = readyPort
+        isStopped = false
         return readyPort
     }
 
     public func stop() async {
+        isStopped = true
         listener?.cancel()
         listener = nil
         listeningPort = nil
+        let pendingChannels = invalidateAllPendingHandshakes()
+        for pendingChannel in pendingChannels {
+            await pendingChannel.close()
+        }
         if let active = activeConnection {
             activeConnection = nil
             await active.channel.close()
@@ -167,6 +180,10 @@ public actor HostQuicServer {
         reason: String = "peer revoked"
     ) async throws(NetworkAdapterError) {
         try await peerStore.revokePeer(publicKey: publicKey)
+        let revokedPendingChannels = invalidatePendingHandshakes(for: publicKey)
+        for pendingChannel in revokedPendingChannels {
+            await pendingChannel.close()
+        }
         guard let active = activeConnection, active.peerPublicKey == publicKey else {
             return
         }
@@ -292,20 +309,22 @@ private extension HostQuicServer {
             noiseMessage1: noiseMessage1
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
-        try reserveHandshakeSlot(for: remoteKey)
-        defer { releaseHandshakeSlot(for: remoteKey) }
+        let attemptID = try reserveHandshakeSlot(for: remoteKey, on: channel)
+        defer { releaseHandshakeSlot(attemptID) }
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         try await channel.sendRaw(message2Bytes)
 
         var transport = responderResult.transport
         try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
 
         if ticket.mode.requiresManualSASConfirmation {
             let confirmed = await manualSASVerifier(transport.shortAuthenticationString)
             guard confirmed else {
                 throw .manualVerificationDenied
             }
+            try ensurePendingAttemptValid(attemptID)
         }
         let wasAlreadyPaired = await (try? peerStore.containsPeer(publicKey: remoteKey)) ?? false
         let peerID = String(remoteKey.hexString.prefix(16))
@@ -313,19 +332,21 @@ private extension HostQuicServer {
         let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
         try await peerStore.savePeer(peer)
         do throws(NetworkAdapterError) {
+            try ensurePendingAttemptValid(attemptID)
             try await sendServerHandshakeReady(on: channel, transport: &transport)
+            return try await installActiveSession(
+                attemptID: attemptID,
+                peerID: peerID,
+                transport: transport,
+                wasNewlyPaired: true,
+                on: channel
+            )
         } catch {
             if !wasAlreadyPaired {
                 try? await peerStore.revokePeer(publicKey: remoteKey)
             }
             throw error
         }
-        return try await installActiveSession(
-            peerID: peerID,
-            transport: transport,
-            wasNewlyPaired: true,
-            on: channel
-        )
     }
 
     func authenticateReconnectPeer(
@@ -344,17 +365,19 @@ private extension HostQuicServer {
         guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
             throw .unauthorizedPeer
         }
-        try reserveHandshakeSlot(for: remoteKey)
-        defer { releaseHandshakeSlot(for: remoteKey) }
+        let attemptID = try reserveHandshakeSlot(for: remoteKey, on: channel)
+        defer { releaseHandshakeSlot(attemptID) }
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         try await channel.sendRaw(message2Bytes)
 
         var transport = responderResult.transport
         try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
         try await sendServerHandshakeReady(on: channel, transport: &transport)
         let peerID = String(remoteKey.hexString.prefix(16))
         return try await installActiveSession(
+            attemptID: attemptID,
             peerID: peerID,
             transport: transport,
             wasNewlyPaired: false,
@@ -362,28 +385,69 @@ private extension HostQuicServer {
         )
     }
 
-    func reserveHandshakeSlot(for remoteKey: NoisePublicKey) throws(NetworkAdapterError) {
-        if let pending = pendingHandshakePeerKey, pending != remoteKey {
+    func reserveHandshakeSlot(
+        for remoteKey: NoisePublicKey,
+        on channel: QuicStreamChannel
+    ) throws(NetworkAdapterError) -> UUID {
+        guard !isStopped else {
+            throw .connectionClosed
+        }
+        for pending in pendingHandshakes.values where !pending.isInvalidated && pending.peerPublicKey != remoteKey {
             throw .hostBusy
         }
         if let existing = activeConnection, existing.peerPublicKey != remoteKey {
             throw .hostBusy
         }
-        pendingHandshakePeerKey = remoteKey
+        let attemptID = UUID()
+        pendingHandshakes[attemptID] = PendingHandshake(
+            peerPublicKey: remoteKey,
+            channel: channel,
+            isInvalidated: false
+        )
+        return attemptID
     }
 
-    func releaseHandshakeSlot(for remoteKey: NoisePublicKey) {
-        if pendingHandshakePeerKey == remoteKey {
-            pendingHandshakePeerKey = nil
+    func ensurePendingAttemptValid(_ attemptID: UUID) throws(NetworkAdapterError) {
+        guard !isStopped else {
+            throw .connectionClosed
+        }
+        guard let attempt = pendingHandshakes[attemptID], !attempt.isInvalidated else {
+            throw .unauthorizedPeer
         }
     }
 
+    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [QuicStreamChannel] {
+        var channels: [QuicStreamChannel] = []
+        for (id, var attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
+            attempt.isInvalidated = true
+            pendingHandshakes[id] = attempt
+            channels.append(attempt.channel)
+        }
+        return channels
+    }
+
+    func invalidateAllPendingHandshakes() -> [QuicStreamChannel] {
+        var channels: [QuicStreamChannel] = []
+        for (id, var attempt) in pendingHandshakes {
+            attempt.isInvalidated = true
+            pendingHandshakes[id] = attempt
+            channels.append(attempt.channel)
+        }
+        return channels
+    }
+
+    func releaseHandshakeSlot(_ attemptID: UUID) {
+        pendingHandshakes.removeValue(forKey: attemptID)
+    }
+
     func installActiveSession(
+        attemptID: UUID,
         peerID: String,
         transport: TransportSession,
         wasNewlyPaired: Bool,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        try ensurePendingAttemptValid(attemptID)
         var machine = SessionStateMachine()
         do {
             try machine.completeHandshake(peerID: peerID, inputEnabled: configuration.defaultInputEnabled)
