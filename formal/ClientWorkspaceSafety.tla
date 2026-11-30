@@ -3,6 +3,7 @@ EXTENDS Naturals, FiniteSets
 
 Keys == {"k1", "k2"}
 DecoderStates == {"awaitingKeyframe", "streaming", "recovering"}
+DeltaActions == {"none", "enqueued", "dropped"}
 
 VARIABLES
     sessionActive,
@@ -14,6 +15,7 @@ VARIABLES
     decoderState,
     keyframeRequestsInFlight,
     forwardedWhileBlocked,
+    lastDeltaAction,
     enqueuedDeltaWhileRecovering
 
 vars == <<
@@ -26,6 +28,7 @@ vars == <<
     decoderState,
     keyframeRequestsInFlight,
     forwardedWhileBlocked,
+    lastDeltaAction,
     enqueuedDeltaWhileRecovering
 >>
 
@@ -42,6 +45,7 @@ Init ==
     /\ decoderState = "awaitingKeyframe"
     /\ keyframeRequestsInFlight = 0
     /\ forwardedWhileBlocked = FALSE
+    /\ lastDeltaAction = "none"
     /\ enqueuedDeltaWhileRecovering = FALSE
 
 ConnectSession ==
@@ -54,6 +58,7 @@ ConnectSession ==
     /\ dragActive' = FALSE
     /\ decoderState' = "awaitingKeyframe"
     /\ keyframeRequestsInFlight' = 0
+    /\ lastDeltaAction' = "none"
     /\ UNCHANGED <<forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
 
 PressPhysicalKey(k) ==
@@ -62,24 +67,24 @@ PressPhysicalKey(k) ==
        THEN /\ heldKeys' = heldKeys \cup {k}
             /\ forwardedWhileBlocked' = (forwardedWhileBlocked \/ ~CanForwardKey)
        ELSE /\ UNCHANGED <<heldKeys, forwardedWhileBlocked>>
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, dragActive, decoderState, keyframeRequestsInFlight, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, dragActive, decoderState, keyframeRequestsInFlight, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 ReleasePhysicalKey(k) ==
     /\ k \in heldKeys
     /\ heldKeys' = heldKeys \ {k}
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 StartDrag ==
     /\ sessionActive
     /\ workspaceFocused
     /\ ~dragActive
     /\ dragActive' = TRUE
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 EndDrag ==
     /\ dragActive
     /\ dragActive' = FALSE
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 BlurWorkspace ==
     /\ workspaceFocused
@@ -87,14 +92,14 @@ BlurWorkspace ==
     /\ forwardingPaused' = TRUE
     /\ heldKeys' = {}
     /\ dragActive' = FALSE
-    /\ UNCHANGED <<sessionActive, hostInputEnabled, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, hostInputEnabled, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 FocusWorkspace ==
     /\ sessionActive
     /\ ~workspaceFocused
     /\ workspaceFocused' = TRUE
     /\ forwardingPaused' = FALSE
-    /\ UNCHANGED <<sessionActive, hostInputEnabled, heldKeys, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, hostInputEnabled, heldKeys, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 HostSetViewOnly ==
     /\ sessionActive
@@ -102,32 +107,33 @@ HostSetViewOnly ==
     /\ hostInputEnabled' = FALSE
     /\ heldKeys' = {}
     /\ dragActive' = FALSE
-    /\ UNCHANGED <<sessionActive, workspaceFocused, forwardingPaused, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, forwardingPaused, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 HostEnableInput ==
     /\ sessionActive
     /\ ~hostInputEnabled
     /\ hostInputEnabled' = TRUE
-    /\ UNCHANGED <<sessionActive, workspaceFocused, forwardingPaused, heldKeys, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, forwardingPaused, heldKeys, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 ReceiveKeyframe ==
     /\ sessionActive
     /\ decoderState' = "streaming"
     /\ keyframeRequestsInFlight' = 0
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 ReceiveDeltaFrame ==
     /\ sessionActive
-    /\ IF decoderState = "streaming"
-       THEN UNCHANGED <<decoderState, keyframeRequestsInFlight, enqueuedDeltaWhileRecovering>>
-       ELSE UNCHANGED <<decoderState, keyframeRequestsInFlight, enqueuedDeltaWhileRecovering>>
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, forwardedWhileBlocked>>
+    /\ LET enqueueDelta == (decoderState = "streaming")
+       IN /\ lastDeltaAction' = IF enqueueDelta THEN "enqueued" ELSE "dropped"
+          /\ enqueuedDeltaWhileRecovering' =
+               (enqueuedDeltaWhileRecovering \/ (enqueueDelta /\ decoderState # "streaming"))
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, decoderState, keyframeRequestsInFlight, forwardedWhileBlocked>>
 
 DisplayLayerFails ==
     /\ sessionActive
     /\ decoderState' = "recovering"
     /\ keyframeRequestsInFlight' = IF keyframeRequestsInFlight = 0 THEN 1 ELSE keyframeRequestsInFlight
-    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
+    /\ UNCHANGED <<sessionActive, workspaceFocused, hostInputEnabled, forwardingPaused, heldKeys, dragActive, forwardedWhileBlocked, lastDeltaAction, enqueuedDeltaWhileRecovering>>
 
 DisconnectSession ==
     /\ sessionActive
@@ -139,6 +145,7 @@ DisconnectSession ==
     /\ dragActive' = FALSE
     /\ decoderState' = "awaitingKeyframe"
     /\ keyframeRequestsInFlight' = 0
+    /\ lastDeltaAction' = "none"
     /\ UNCHANGED <<forwardedWhileBlocked, enqueuedDeltaWhileRecovering>>
 
 Next ==
@@ -168,6 +175,7 @@ TypeOK ==
     /\ decoderState \in DecoderStates
     /\ keyframeRequestsInFlight \in {0, 1}
     /\ forwardedWhileBlocked \in BOOLEAN
+    /\ lastDeltaAction \in DeltaActions
     /\ enqueuedDeltaWhileRecovering \in BOOLEAN
 
 NoForwardingWhilePausedOrDisconnected ==

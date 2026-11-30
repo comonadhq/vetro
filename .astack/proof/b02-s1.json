@@ -156,6 +156,13 @@
       {
         "concrete": {
           "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+          "symbol": "decodeFrame"
+        },
+        "modelAction": "ReceiveDeltaFrame"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
           "symbol": "handleDisplayLayerFailure"
         },
         "modelAction": "DisplayLayerFails"
@@ -187,13 +194,13 @@
   },
   "negative": {
     "file": "formal/ClientWorkspaceSafety.tla",
-    "action": "BlurWorkspace",
-    "original": "    /\\ heldKeys' = {}\n",
-    "replacement": "    /\\ UNCHANGED heldKeys\n",
-    "defect": "BlurWorkspace pauses forwarding without emitting synthetic key-up for held keys, leaving stuck keys and violating NoHeldKeysWhenBlurredOrDisconnected",
+    "action": "ReceiveDeltaFrame",
+    "original": "    /\\ LET enqueueDelta == (decoderState = \"streaming\")\n",
+    "replacement": "    /\\ LET enqueueDelta == TRUE\n",
+    "defect": "ReceiveDeltaFrame enqueues a delta frame while the decoder is not streaming, violating SingleKeyframeRequestPerFailure",
     "expect": {
       "kind": "invariant",
-      "name": "NoHeldKeysWhenBlurredOrDisconnected"
+      "name": "SingleKeyframeRequestPerFailure"
     }
   },
   "limits": [
