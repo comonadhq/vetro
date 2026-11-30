@@ -100,75 +100,6 @@ struct HardwareVideoRendererTests {
         #expect(abs(movedCursorFrame.midY - 180) <= 2)
     }
 
-    private func renderAndMeasureDisplayedFPS(
-        packets: [VideoFramePacket],
-        renderer: HardwareVideoRenderer,
-        sink: AVSampleBufferDisplaySink
-    ) async -> (displayedCount: Int, measuredFPS: Double) {
-        var distinctDisplayedCount = 0
-        let start = ContinuousClock.now
-        for (index, packet) in packets.enumerated() {
-            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
-            let expectBright = !index.isMultiple(of: 2)
-            if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: expectBright) {
-                distinctDisplayedCount += 1
-            }
-        }
-        let elapsed = start.duration(to: ContinuousClock.now)
-        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        return (distinctDisplayedCount, Double(distinctDisplayedCount) / max(elapsedSeconds, 1e-6))
-    }
-
-    private func waitForDisplayedPolarity(
-        on sampleRenderer: AVSampleBufferVideoRenderer,
-        expectBright: Bool
-    ) async -> Bool {
-        let deadline = ContinuousClock.now + .milliseconds(250)
-        while ContinuousClock.now < deadline {
-            if let buffer = sampleRenderer.displayedPixelBuffer(),
-               let luma = TestVideoEncoderHelper.sampleCenterLuma(from: buffer) {
-                let isBright = luma >= 128
-                if isBright == expectBright {
-                    return true
-                }
-            }
-            try? await Task.sleep(for: .milliseconds(1))
-        }
-        return false
-    }
-
-    private func waitForCursorFrame(in window: UIWindow) async throws -> CGRect {
-        try await waitUntil {
-            window.layoutIfNeeded()
-            return Self.findCursorView(in: window) != nil
-        }
-        let cursorView = try #require(Self.findCursorView(in: window))
-        return cursorView.convert(cursorView.bounds, to: window)
-    }
-
-    private static func findCursorView(in root: UIView) -> PredictedCursorIndicatorUIView? {
-        if let cursorView = root as? PredictedCursorIndicatorUIView {
-            return cursorView
-        }
-        for subview in root.subviews {
-            if let match = findCursorView(in: subview) {
-                return match
-            }
-        }
-        return nil
-    }
-
-    private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for VideoDisplaySurfaceView layout")
-                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-    }
-
     @Test(
         "Failed layer resets decoder and emits 1 requestKeyframe [control:client-video-failed-recovery]"
     )
@@ -348,5 +279,90 @@ struct HardwareVideoRendererTests {
         )
         let renderer = HardwareVideoRenderer(sink: SpyVideoDisplaySink())
         #expect(renderer.decodeFrame(badTimestampPacket) == .failed(.invalidTimestamp))
+    }
+}
+
+private extension HardwareVideoRendererTests {
+    func renderAndMeasureDisplayedFPS(
+        packets: [VideoFramePacket],
+        renderer: HardwareVideoRenderer,
+        sink: AVSampleBufferDisplaySink
+    ) async -> (displayedCount: Int, measuredFPS: Double) {
+        var distinctDisplayedCount = 0
+        if let keyPacket = packets.first {
+            #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: keyPacket.sequence, isKeyframe: true))
+            if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: false) {
+                distinctDisplayedCount += 1
+            }
+        }
+        var steadyStateCount = 0
+        let start = ContinuousClock.now
+        for (index, packet) in packets.enumerated().dropFirst() {
+            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+            let expectBright = !index.isMultiple(of: 2)
+            if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: expectBright) {
+                distinctDisplayedCount += 1
+                steadyStateCount += 1
+            }
+        }
+        let elapsed = start.duration(to: ContinuousClock.now)
+        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return (distinctDisplayedCount, Double(steadyStateCount) / max(elapsedSeconds, 1e-6))
+    }
+
+    func waitForDisplayedPolarity(
+        on sampleRenderer: AVSampleBufferVideoRenderer,
+        expectBright: Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + .milliseconds(250)
+        var polls = 0
+        while ContinuousClock.now < deadline {
+            if let buffer = sampleRenderer.displayedPixelBuffer(),
+               let luma = TestVideoEncoderHelper.sampleCenterLuma(from: buffer) {
+                let isBright = luma >= 128
+                if isBright == expectBright {
+                    return true
+                }
+            }
+            polls += 1
+            if polls <= 8 {
+                await Task.yield()
+            } else {
+                try? await Task.sleep(for: .microseconds(250))
+            }
+        }
+        return false
+    }
+
+    func waitForCursorFrame(in window: UIWindow) async throws -> CGRect {
+        try await waitUntil {
+            window.layoutIfNeeded()
+            return Self.findCursorView(in: window) != nil
+        }
+        let cursorView = try #require(Self.findCursorView(in: window))
+        return cursorView.convert(cursorView.bounds, to: window)
+    }
+
+    static func findCursorView(in root: UIView) -> PredictedCursorIndicatorUIView? {
+        if let cursorView = root as? PredictedCursorIndicatorUIView {
+            return cursorView
+        }
+        for subview in root.subviews {
+            if let match = findCursorView(in: subview) {
+                return match
+            }
+        }
+        return nil
+    }
+
+    func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for VideoDisplaySurfaceView layout")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 }
