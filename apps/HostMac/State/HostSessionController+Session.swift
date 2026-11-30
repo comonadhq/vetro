@@ -327,12 +327,9 @@ extension HostSessionController {
             welcomeGate: welcomeGate
         )
         await serializeOnInputPolicyQueue { [weak self] in
-            guard let self, self.activeSessionID == sessionID else {
-                return
-            }
-            let effectiveInputEnabled = self.activeSessionHasDisplayBounds && !self.isViewOnly && !self.isForcedViewOnly
-            await self.syncSessionInputState(effectiveInputEnabled, for: sessionID, on: host)
-            guard self.activeSessionID == sessionID else {
+            guard let self,
+                  let effectiveInputEnabled = await self.syncStableSessionInputState(for: sessionID, on: host)
+            else {
                 return
             }
             do {
@@ -370,10 +367,25 @@ extension HostSessionController {
         await captureCoordinator.stop(ownerID: sessionID)
     }
 
+    private func syncStableSessionInputState(for sessionID: UUID, on host: HostQuicServer) async -> Bool? {
+        while activeSessionID == sessionID {
+            let targetInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            await syncSessionInputState(targetInputEnabled, for: sessionID, on: host)
+            guard activeSessionID == sessionID else {
+                return nil
+            }
+            let latestInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            if latestInputEnabled == targetInputEnabled {
+                return latestInputEnabled
+            }
+        }
+        return nil
+    }
+
     private func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostQuicServer) async {
         if enabled {
             try? await host.setInputEnabled(true, forSession: sessionID)
-            guard activeSessionID == sessionID else {
+            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, activeSessionHasDisplayBounds else {
                 return
             }
             await inputEngine.setInputEnabled(true, forSession: sessionID)
