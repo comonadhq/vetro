@@ -1,0 +1,394 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+
+public struct AuthenticatedPeerSession: Sendable {
+    public let peerID: String
+    public let peerPublicKey: NoisePublicKey
+    public let shortAuthenticationString: String
+    public let wasNewlyPaired: Bool
+    public let sessionState: SessionStateMachine
+}
+
+public struct HostQuicConfiguration: Sendable {
+    public static let alpn = "vetro-v1"
+    public static let protocolPrologue = Data("vetro-quic-v1".utf8)
+
+    public let hostName: String
+    public let defaultInputEnabled: Bool
+    public let enableBonjour: Bool
+
+    public init(
+        hostName: String = "Vetro Host",
+        defaultInputEnabled: Bool = true,
+        enableBonjour: Bool = false
+    ) {
+        self.hostName = hostName
+        self.defaultInputEnabled = defaultInputEnabled
+        self.enableBonjour = enableBonjour
+    }
+}
+
+public actor HostQuicServer {
+    public typealias Clock = @Sendable () -> Int64
+    public typealias ManualSASVerifier = @Sendable (String) async -> Bool
+    public typealias FrameHandler = @Sendable (SessionAction, HostQuicServer) async -> Void
+    public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
+
+    struct ActiveConnection {
+        let id: UUID
+        let peerPublicKey: NoisePublicKey
+        let channel: QuicStreamChannel
+        var transport: TransportSession
+        var stateMachine: SessionStateMachine
+        let shortAuthenticationString: String
+    }
+
+    struct PendingHandshake {
+        let peerPublicKey: NoisePublicKey
+        let channel: QuicStreamChannel
+        let serverEpoch: UInt64
+        let revocationGeneration: UInt64
+        var isPersistingPeer: Bool
+        var isInvalidated: Bool
+    }
+
+    public let hostStaticKey: NoisePrivateKey
+    public let configuration: HostQuicConfiguration
+
+    let peerStore: any PeerStore
+    let pairingRegistry: PairingRegistry
+    let clock: Clock
+    let manualSASVerifier: ManualSASVerifier
+    let queue: DispatchQueue
+
+    private var listener: NWListener?
+    private var listeningPort: UInt16?
+    var isStopped = false
+    var serverEpoch: UInt64 = 0
+    private var nextServerEpoch: UInt64 = 0
+    private var stopCount: UInt64 = 0
+    private var startingListeners: [UInt64: NWListener] = [:]
+    private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
+    var activeConnection: ActiveConnection?
+    var connectingConnections: [UUID: NWConnection] = [:]
+    var acceptedChannels: [UUID: QuicStreamChannel] = [:]
+    var pendingHandshakes: [UUID: PendingHandshake] = [:]
+    var revocationGenerations: [NoisePublicKey: UInt64] = [:]
+    var activeRevocations: [NoisePublicKey: Int] = [:]
+    var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
+    var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
+    private var frameHandler: FrameHandler?
+    private var rejectedInputHandler: RejectedInputHandler?
+
+    public init(
+        hostStaticKey: NoisePrivateKey,
+        peerStore: any PeerStore,
+        configuration: HostQuicConfiguration = HostQuicConfiguration(),
+        pairingRegistry: PairingRegistry = PairingRegistry(),
+        clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
+        manualSASVerifier: @escaping ManualSASVerifier = { _ in false }
+    ) {
+        self.hostStaticKey = hostStaticKey
+        self.peerStore = peerStore
+        self.configuration = configuration
+        self.pairingRegistry = pairingRegistry
+        self.clock = clock
+        self.manualSASVerifier = manualSASVerifier
+        queue = DispatchQueue(label: "com.comonadhq.vetro.host.quic")
+    }
+
+    public var boundPort: UInt16? {
+        listeningPort
+    }
+
+    public var activePeerPublicKey: NoisePublicKey? {
+        activeConnection?.peerPublicKey
+    }
+
+    public var activeShortAuthenticationString: String? {
+        activeConnection?.shortAuthenticationString
+    }
+
+    public var currentSessionPhase: SessionPhase? {
+        activeConnection?.stateMachine.phase
+    }
+
+    public func setFrameHandler(_ handler: FrameHandler?) {
+        frameHandler = handler
+    }
+
+    public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
+        rejectedInputHandler = handler
+    }
+
+    public func beginPairing(
+        mode: PairingChannelMode,
+        ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
+        preSharedKey: NoisePreSharedKey = .generate()
+    ) async -> PairingTicket {
+        await pairingRegistry.issueTicket(
+            mode: mode,
+            nowUnixSeconds: clock(),
+            ttlSeconds: ttlSeconds,
+            preSharedKey: preSharedKey
+        )
+    }
+
+    public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        try await listen(port: port, startListener: startListenerAndAwaitPort)
+    }
+
+    func listen(
+        port: UInt16,
+        startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
+    ) async throws(NetworkAdapterError) -> UInt16 {
+        if !isStopped,
+           let existingListener = listener,
+           case .ready = existingListener.state,
+           port != 0,
+           listeningPort == port {
+            return port
+        }
+        let startStopCount = stopCount
+        let nwListener = try makeHostNWListener(port: port)
+        nextServerEpoch &+= 1
+        let listenEpoch = nextServerEpoch
+        nwListener.newConnectionHandler = { [weak self] incomingConnection in
+            Task {
+                await self?.acceptIncomingConnection(incomingConnection, acceptedEpoch: listenEpoch)
+            }
+        }
+        startingListeners[listenEpoch] = nwListener
+        let readyPort: UInt16
+        do throws(NetworkAdapterError) {
+            readyPort = try await startListener(nwListener, queue)
+        } catch {
+            discardStartingListener(for: listenEpoch, listener: nwListener)
+            throw error
+        }
+        guard stopCount == startStopCount, listenEpoch > serverEpoch else {
+            discardStartingListener(for: listenEpoch, listener: nwListener)
+            throw .connectionClosed
+        }
+        startingListeners.removeValue(forKey: listenEpoch)
+        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
+        let previousListener = listener
+        previousListener?.cancel()
+        configureBonjourService(on: nwListener, port: readyPort)
+        listener = nwListener
+        listeningPort = readyPort
+        serverEpoch = listenEpoch
+        isStopped = false
+        for queuedConnection in queuedConnections {
+            Task {
+                await self.handleIncomingConnection(queuedConnection, acceptedEpoch: listenEpoch)
+            }
+        }
+        return readyPort
+    }
+
+    public func stop() async {
+        stopCount &+= 1
+        isStopped = true
+        nextServerEpoch &+= 1
+        serverEpoch = nextServerEpoch
+        let pendingListeners = Array(startingListeners.values)
+        startingListeners.removeAll()
+        let queuedStartConnections = Array(pendingStartConnections.values.joined())
+        pendingStartConnections.removeAll()
+        listener?.cancel()
+        listener = nil
+        listeningPort = nil
+        let pendingConnections = Array(connectingConnections.values)
+        connectingConnections.removeAll()
+        let unauthenticatedChannels = Array(acceptedChannels.values)
+        acceptedChannels.removeAll()
+        let pendingChannels = invalidateAllPendingHandshakes()
+        let activeChannel = activeConnection?.channel
+        activeConnection = nil
+
+        for pendingListener in pendingListeners {
+            pendingListener.cancel()
+        }
+        for queuedConnection in queuedStartConnections {
+            abortUnstartedConnection(queuedConnection)
+        }
+        for pendingConnection in pendingConnections {
+            pendingConnection.cancel()
+        }
+        for channel in unauthenticatedChannels {
+            await channel.close()
+        }
+        for pendingChannel in pendingChannels {
+            await pendingChannel.close()
+        }
+        await activeChannel?.close()
+    }
+
+    public func setInputEnabled(_ enabled: Bool) throws(NetworkAdapterError) {
+        guard var active = activeConnection else {
+            throw .connectionClosed
+        }
+        do {
+            try active.stateMachine.setInputEnabled(enabled)
+        } catch {
+            throw .protocolViolation(error)
+        }
+        activeConnection = active
+    }
+
+    public func revokePeer(
+        publicKey: NoisePublicKey,
+        reason: String = "peer revoked"
+    ) async throws(NetworkAdapterError) {
+        activeRevocations[publicKey, default: 0] += 1
+        defer { decrementActiveRevocation(for: publicKey) }
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
+        revocationGenerations[publicKey, default: 0] &+= 1
+        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
+            await pendingChannel.close()
+        }
+        try await peerStore.revokePeer(publicKey: publicKey)
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
+        revocationGenerations[publicKey, default: 0] &+= 1
+        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
+            await pendingChannel.close()
+        }
+        guard let active = activeConnection, active.peerPublicKey == publicKey else {
+            return
+        }
+        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await sendFrame(frame)
+        }
+        if activeConnection?.id == active.id {
+            activeConnection = nil
+        }
+        await active.channel.close()
+    }
+
+    public func authenticatePeer(
+        on channel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        try await authenticatePeer(on: channel, acceptedEpoch: serverEpoch)
+    }
+
+    public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        guard var active = activeConnection else {
+            throw .connectionClosed
+        }
+        let ciphertext: Data
+        do {
+            ciphertext = try active.transport.encrypt(frame.encode())
+        } catch {
+            throw .noise(error)
+        }
+        activeConnection = active
+        try await active.channel.sendLengthPrefixedCiphertext(ciphertext)
+    }
+
+    public func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
+        while let current = activeConnection, current.id == sessionID {
+            let ciphertext = try await current.channel.readLengthPrefixedCiphertext()
+            guard var latest = activeConnection, latest.id == sessionID else {
+                return
+            }
+            let plaintext: Data
+            do {
+                plaintext = try latest.transport.decrypt(ciphertext)
+            } catch {
+                activeConnection = latest
+                throw .noise(error)
+            }
+            let action: SessionAction
+            do throws(ProtocolError) {
+                let frame = try WireFrame.decode(plaintext)
+                if frame.channel == .control,
+                   case .setInputEnabled = try ControlMessage.decode(frame.payload) {
+                    throw ProtocolError.inputDisabledByHost
+                }
+                action = try latest.stateMachine.handleIncomingFrame(frame)
+            } catch ProtocolError.inputDisabledByHost {
+                activeConnection = latest
+                if let rejectedInputHandler {
+                    await rejectedInputHandler(.inputDisabledByHost)
+                }
+                continue
+            } catch {
+                activeConnection = latest
+                throw .protocolViolation(error)
+            }
+            activeConnection = latest
+            if let frameHandler {
+                await frameHandler(action, self)
+            }
+            if case .terminate = action {
+                activeConnection = nil
+                await latest.channel.close()
+                return
+            }
+        }
+    }
+}
+
+extension HostQuicServer {
+    var pendingStartConnectionCount: Int {
+        pendingStartConnections.values.reduce(0) { $0 + $1.count }
+    }
+
+    func abortUnstartedConnection(_ connection: NWConnection) {
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                connection.stateUpdateHandler = nil
+                connection.forceCancel()
+            case .failed, .cancelled:
+                connection.stateUpdateHandler = nil
+            case .setup, .waiting, .preparing:
+                break
+            @unknown default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+}
+
+private extension HostQuicServer {
+    func acceptIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        if startingListeners[acceptedEpoch] != nil {
+            pendingStartConnections[acceptedEpoch, default: []].append(connection)
+            return
+        }
+        await handleIncomingConnection(connection, acceptedEpoch: acceptedEpoch)
+    }
+
+    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
+        startingListeners.removeValue(forKey: listenEpoch)
+        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
+        for queuedConnection in queuedConnections {
+            abortUnstartedConnection(queuedConnection)
+        }
+        nwListener.cancel()
+    }
+
+    func configureBonjourService(on nwListener: NWListener, port: UInt16) {
+        guard configuration.enableBonjour else {
+            return
+        }
+        let advertisement = BonjourHostAdvertisement(
+            hostName: configuration.hostName,
+            hostPublicKey: hostStaticKey.publicKey,
+            port: port
+        )
+        nwListener.service = NWListener.Service(
+            name: advertisement.hostName,
+            type: BonjourHostAdvertisement.serviceType,
+            txtRecord: advertisement.makeTXTRecord()
+        )
+    }
+}

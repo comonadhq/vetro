@@ -1,0 +1,265 @@
+name: Vetro
+
+options:
+  bundleIdPrefix: com.comonadhq.vetro
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  generateEmptyDirectories: false
+
+configs:
+  Debug: debug
+  Release: release
+  SelfHostedDebug: debug
+  SelfHostedRelease: release
+
+configFiles:
+  SelfHostedDebug: Config/SelfHosted.xcconfig
+  SelfHostedRelease: Config/SelfHosted.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+
+targets:
+  CryptoNoise:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/CryptoNoise
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: CryptoNoise
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+
+  CoreProtocol:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/CoreProtocol
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: CoreProtocol
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+
+  RateControl:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/RateControl
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: RateControl
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+
+  TransportCore:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/TransportCore
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: TransportCore
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_${platform}
+        embed: false
+
+  NetworkAdapters:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/NetworkAdapters
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: NetworkAdapters
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CryptoNoise_${platform}
+        embed: false
+      - target: CoreProtocol_${platform}
+        embed: false
+      - target: TransportCore_${platform}
+        embed: false
+
+  VetroHost:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: apps/HostMac
+        excludes:
+          - Info.plist
+    info:
+      path: apps/HostMac/Info.plist
+      properties:
+        CFBundleDisplayName: Vetro Host
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
+        NSBonjourServices:
+          - _vetro._udp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.host
+        INFOPLIST_FILE: HostMac/Info.plist
+    dependencies:
+      - target: CryptoNoise_macOS
+        embed: false
+      - target: CoreProtocol_macOS
+        embed: false
+      - target: RateControl_macOS
+        embed: false
+      - target: TransportCore_macOS
+        embed: false
+      - target: NetworkAdapters_macOS
+        embed: false
+
+  VetroHostTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: apps/HostMacTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: VetroHost
+      - target: CryptoNoise_macOS
+        embed: false
+      - target: CoreProtocol_macOS
+        embed: false
+      - target: NetworkAdapters_macOS
+        embed: false
+
+  VetroClient:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: apps/ClientApple
+        excludes:
+          - Info.plist
+    info:
+      path: apps/ClientApple/Info.plist
+      properties:
+        CFBundleDisplayName: Vetro
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
+        NSBonjourServices:
+          - _vetro._udp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.client
+        INFOPLIST_FILE: ClientApple/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: CryptoNoise_iOS
+        embed: false
+      - target: CoreProtocol_iOS
+        embed: false
+      - target: RateControl_iOS
+        embed: false
+      - target: TransportCore_iOS
+        embed: false
+      - target: NetworkAdapters_iOS
+        embed: false
+
+  VetroClientTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: apps/ClientAppleTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: VetroClient
+      - target: CryptoNoise_iOS
+        embed: false
+      - target: CoreProtocol_iOS
+        embed: false
+      - target: NetworkAdapters_iOS
+        embed: false
+
+schemes:
+  VetroHost:
+    build:
+      targets:
+        VetroHost: all
+        VetroHostTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VetroHostTests
+    archive:
+      config: Release
+
+  VetroHostSelfHosted:
+    build:
+      targets:
+        VetroHost: all
+        VetroHostTests: [test]
+    run:
+      config: SelfHostedDebug
+    test:
+      config: SelfHostedDebug
+      targets:
+        - VetroHostTests
+    archive:
+      config: SelfHostedRelease
+
+  VetroClient:
+    build:
+      targets:
+        VetroClient: all
+        VetroClientTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VetroClientTests
+    archive:
+      config: Release
+
+  VetroClientSelfHosted:
+    build:
+      targets:
+        VetroClient: all
+        VetroClientTests: [test]
+    run:
+      config: SelfHostedDebug
+    test:
+      config: SelfHostedDebug
+      targets:
+        - VetroClientTests
+    archive:
+      config: SelfHostedRelease

@@ -1,0 +1,91 @@
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import VetroHost
+
+private final class FakeKeychainBackend: KeychainRecordBackend, Sendable {
+    private struct State {
+        var entries: [String: Data] = [:]
+        var shouldFailWrites = false
+    }
+
+    private let state = Mutex(State())
+
+    func setFailWrites(_ fail: Bool) {
+        state.withLock { $0.shouldFailWrites = fail }
+    }
+
+    func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
+        state.withLock { $0.entries["\(service)::\(account)"] }
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+        let didFail = state.withLock { current -> Bool in
+            if current.shouldFailWrites {
+                return true
+            }
+            current.entries["\(service)::\(account)"] = data
+            return false
+        }
+        if didFail {
+            throw .peerPersistenceFailed("injected keychain write error")
+        }
+    }
+
+    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
+        state.withLock { _ = $0.entries.removeValue(forKey: "\(service)::\(account)") }
+    }
+}
+
+@Suite("KeychainPeerStore Persistence and Rollback")
+struct KeychainPeerStoreTests {
+    @Test("persistPeer saves, loads, and revokes paired clients without touching system Keychain")
+    func persistLoadAndRevokePeer() async throws {
+        let backend = FakeKeychainBackend()
+        let store = KeychainPeerStore(backend: backend)
+        let key = NoisePrivateKey().publicKey
+        let peer = PairedPeer(id: "iphone-1", name: "Alex iPhone", publicKey: key, pairedAtUnixSeconds: 1700)
+
+        try await store.persistPeer(peer)
+        let loaded = try await store.loadPeers()
+        #expect(loaded == [peer])
+        #expect(try await store.containsPeer(publicKey: key) == true)
+
+        try await store.revokePeer(publicKey: key)
+        #expect(try await store.loadPeers().isEmpty)
+        #expect(try await store.containsPeer(publicKey: key) == false)
+    }
+
+    @Test("Failed Keychain write aborts persistPeer leaving zero saved peers [control:keychain-save-rollback]")
+    func failedKeychainWriteLeavesZeroPeers() async throws {
+        let backend = FakeKeychainBackend()
+        backend.setFailWrites(true)
+        let store = KeychainPeerStore(backend: backend)
+        let key = NoisePrivateKey().publicKey
+        let peer = PairedPeer(id: "iphone-1", name: "Alex iPhone", publicKey: key, pairedAtUnixSeconds: 1700)
+
+        await #expect(throws: NetworkAdapterError.peerPersistenceFailed("injected keychain write error")) {
+            try await store.persistPeer(peer)
+        }
+        #expect(try await store.loadPeers().isEmpty)
+        #expect(try await store.containsPeer(publicKey: key) == false)
+    }
+
+    @Test("SystemKeychainRecordBackend saves, reloads, and revokes a peer on ad-hoc Host builds")
+    func systemKeychainBackendSavesReloadsAndRevokes() async throws {
+        let uniqueService = "com.comonadhq.vetro.tests.\(UUID().uuidString)"
+        let store = KeychainPeerStore(backend: SystemKeychainRecordBackend(), service: uniqueService)
+        let key = NoisePrivateKey().publicKey
+        let peer = PairedPeer(id: "sys-1", name: "System Test iPhone", publicKey: key, pairedAtUnixSeconds: 1800)
+
+        try await store.persistPeer(peer)
+        let reloadedStore = KeychainPeerStore(backend: SystemKeychainRecordBackend(), service: uniqueService)
+        let loaded = try await reloadedStore.loadPeers()
+        #expect(loaded == [peer])
+
+        try await reloadedStore.revokePeer(publicKey: key)
+        #expect(try await reloadedStore.loadPeers().isEmpty)
+    }
+}

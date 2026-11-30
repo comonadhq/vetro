@@ -1,18 +1,19 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import PackageDescription
 
 let package = Package(
     name: "Vetro",
     platforms: [
-        .macOS(.v15),
-        .iOS(.v18)
+        .macOS(.v26),
+        .iOS(.v26)
     ],
     products: [
         .library(name: "CryptoNoise", targets: ["CryptoNoise"]),
         .library(name: "CoreProtocol", targets: ["CoreProtocol"]),
         .library(name: "RateControl", targets: ["RateControl"]),
         .library(name: "TransportCore", targets: ["TransportCore"]),
+        .library(name: "NetworkAdapters", targets: ["NetworkAdapters"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
     targets: [
@@ -37,6 +38,13 @@ let package = Package(
         .target(
             name: "TransportCore",
             dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "NetworkAdapters",
+            dependencies: ["CryptoNoise", "CoreProtocol", "TransportCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -75,6 +83,13 @@ let package = Package(
         .testTarget(
             name: "TransportCoreTests",
             dependencies: ["TransportCore", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "NetworkAdaptersTests",
+            dependencies: ["NetworkAdapters", "CryptoNoise", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

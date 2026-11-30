@@ -1,0 +1,76 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+
+public enum HandshakeRejectionCode: UInt8, Equatable, Sendable {
+    case unauthorizedPeer = 0x81
+    case pairingExpired = 0x82
+    case pairingReplayed = 0x83
+    case hostBusy = 0x84
+    case peerPersistenceFailed = 0x85
+    case authenticationFailed = 0x86
+    case manualVerificationDenied = 0x87
+}
+
+public enum NetworkAdapterError: Error, Equatable, Sendable {
+    case identityGenerationFailed(String)
+    case listenerFailed(String)
+    case connectionFailed(String)
+    case connectionClosed
+    case invalidHandshakeHeader
+    case messageTooLarge(maxBytes: Int, actual: Int)
+    case pairingNotActive
+    case pairingTokenExpired
+    case pairingTokenReplayed
+    case manualVerificationDenied
+    case unauthorizedPeer
+    case hostBusy
+    case peerPersistenceFailed(String)
+    case noise(NoiseError)
+    case protocolViolation(ProtocolError)
+
+    public var rejectionCode: HandshakeRejectionCode {
+        switch self {
+        case .unauthorizedPeer:
+            .unauthorizedPeer
+        case .pairingTokenExpired, .pairingNotActive:
+            .pairingExpired
+        case .pairingTokenReplayed:
+            .pairingReplayed
+        case .hostBusy:
+            .hostBusy
+        case .peerPersistenceFailed:
+            .peerPersistenceFailed
+        case .manualVerificationDenied:
+            .manualVerificationDenied
+        case .identityGenerationFailed,
+             .listenerFailed,
+             .connectionFailed,
+             .connectionClosed,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .noise,
+             .protocolViolation:
+            .authenticationFailed
+        }
+    }
+
+    public static func from(rejectionCode: HandshakeRejectionCode) -> Self {
+        switch rejectionCode {
+        case .unauthorizedPeer:
+            .unauthorizedPeer
+        case .pairingExpired:
+            .pairingTokenExpired
+        case .pairingReplayed:
+            .pairingTokenReplayed
+        case .hostBusy:
+            .hostBusy
+        case .peerPersistenceFailed:
+            .peerPersistenceFailed("remote host failed to persist pairing")
+        case .manualVerificationDenied:
+            .manualVerificationDenied
+        case .authenticationFailed:
+            .noise(.authenticationFailed)
+        }
+    }
+}

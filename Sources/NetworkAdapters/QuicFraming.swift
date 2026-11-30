@@ -1,0 +1,348 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+import Synchronization
+
+public actor QuicStreamChannel {
+    public static let maxPlaintextFrameBytes = ChannelKind.video.maxPayloadBytes + WireFrame.headerByteCount
+    public static let maxCiphertextFrameBytes = maxPlaintextFrameBytes + CipherState.tagByteCount
+
+    private let connection: NWConnection
+    private var readBuffer = Data()
+    private var isClosed = false
+
+    public init(connection: NWConnection) {
+        self.connection = connection
+    }
+
+    public func readClientHandshake() async throws(NetworkAdapterError) -> HandshakeClientMessage {
+        let modeBytes = try await readExact(count: 1)
+        guard let rawMode = modeBytes.first, let mode = HandshakeWireMode(rawValue: rawMode) else {
+            throw .invalidHandshakeHeader
+        }
+        switch mode {
+        case .pairing:
+            let ticketID = try await readExact(count: PairingTicket.ticketIDByteCount)
+            let lengthBytes = try await readExact(count: 2)
+            let messageLength = decodeBigEndianUInt16(lengthBytes)
+            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
+                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
+            }
+            let message1 = try await readExact(count: messageLength)
+            return .pairing(ticketID: ticketID, noiseMessage1: message1)
+        case .reconnect:
+            let lengthBytes = try await readExact(count: 2)
+            let messageLength = decodeBigEndianUInt16(lengthBytes)
+            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
+                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
+            }
+            let message1 = try await readExact(count: messageLength)
+            return .reconnect(noiseMessage1: message1)
+        }
+    }
+
+    public func sendLengthPrefixedCiphertext(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        guard ciphertext.count <= Self.maxCiphertextFrameBytes else {
+            throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: ciphertext.count)
+        }
+        var packet = Data(capacity: 4 + ciphertext.count)
+        packet.append(contentsOf: bigEndianUInt32(UInt32(ciphertext.count)))
+        packet.append(ciphertext)
+        try await sendRaw(packet)
+    }
+
+    public func readLengthPrefixedCiphertext() async throws(NetworkAdapterError) -> Data {
+        let header = try await readExact(count: 4)
+        let length = decodeBigEndianUInt32(header)
+        guard length > 0, length <= Self.maxCiphertextFrameBytes else {
+            throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: length)
+        }
+        return try await readExact(count: length)
+    }
+
+    public func sendRaw(_ data: Data) async throws(NetworkAdapterError) {
+        guard !isClosed else {
+            throw .connectionClosed
+        }
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                connection.send(content: data, completion: .contentProcessed { error in
+                    if let error {
+                        continuation.resume(throwing: NetworkAdapterError.connectionFailed(error.localizedDescription))
+                    } else {
+                        continuation.resume()
+                    }
+                })
+            }
+        } catch let adapterError as NetworkAdapterError {
+            throw adapterError
+        } catch {
+            throw .connectionFailed(error.localizedDescription)
+        }
+    }
+
+    public func readExact(count: Int) async throws(NetworkAdapterError) -> Data {
+        guard count >= 0 else {
+            throw .invalidHandshakeHeader
+        }
+        if count == 0 {
+            return Data()
+        }
+        while readBuffer.count < count {
+            guard !isClosed else {
+                throw .connectionClosed
+            }
+            let chunk = try await receiveChunk(maxLength: max(4096, count - readBuffer.count))
+            if chunk.isEmpty {
+                isClosed = true
+                throw .connectionClosed
+            }
+            readBuffer.append(chunk)
+        }
+        let end = readBuffer.index(readBuffer.startIndex, offsetBy: count)
+        let exact = Data(readBuffer[..<end])
+        readBuffer = Data(readBuffer[end...])
+        return exact
+    }
+
+    public func close() {
+        isClosed = true
+        connection.cancel()
+    }
+
+    private func receiveChunk(maxLength: Int) async throws(NetworkAdapterError) -> Data {
+        do {
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let resumed = Mutex(false)
+                    connection.receive(
+                        minimumIncompleteLength: 1,
+                        maximumLength: maxLength
+                    ) { content, _, isComplete, error in
+                        let shouldResume = resumed.withLock { alreadyResumed in
+                            if alreadyResumed {
+                                return false
+                            }
+                            alreadyResumed = true
+                            return true
+                        }
+                        guard shouldResume else {
+                            return
+                        }
+                        if let content, !content.isEmpty {
+                            continuation.resume(returning: content)
+                        } else if let error {
+                            continuation.resume(
+                                throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
+                            )
+                        } else if isComplete {
+                            continuation.resume(returning: Data())
+                        } else {
+                            continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        }
+                    }
+                }
+            } onCancel: {
+                connection.cancel()
+            }
+        } catch let adapterError as NetworkAdapterError {
+            throw adapterError
+        } catch {
+            throw .connectionFailed(error.localizedDescription)
+        }
+    }
+}
+
+func waitUntilConnectionReady(
+    _ connection: NWConnection,
+    queue: DispatchQueue
+) async throws(NetworkAdapterError) {
+    do {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let resumed = Mutex(false)
+                connection.stateUpdateHandler = { state in
+                    let outcome: Result<Void, NetworkAdapterError>? = switch state {
+                    case .ready:
+                        .success(())
+                    case let .failed(error):
+                        .failure(.connectionFailed(error.localizedDescription))
+                    case .cancelled:
+                        .failure(.connectionClosed)
+                    case .setup, .waiting, .preparing:
+                        nil
+                    @unknown default:
+                        nil
+                    }
+                    guard let outcome else {
+                        return
+                    }
+                    let shouldResume = resumed.withLock { alreadyResumed in
+                        if alreadyResumed {
+                            return false
+                        }
+                        alreadyResumed = true
+                        return true
+                    }
+                    guard shouldResume else {
+                        return
+                    }
+                    switch outcome {
+                    case .success:
+                        continuation.resume()
+                    case let .failure(error):
+                        continuation.resume(throwing: error)
+                    }
+                }
+                connection.start(queue: queue)
+            }
+        } onCancel: {
+            connection.cancel()
+        }
+    } catch let adapterError as NetworkAdapterError {
+        throw adapterError
+    } catch {
+        throw .connectionFailed(error.localizedDescription)
+    }
+}
+
+func startListenerAndAwaitPort(
+    _ nwListener: NWListener,
+    queue: DispatchQueue
+) async throws(NetworkAdapterError) -> UInt16 {
+    do {
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
+            let resumed = Mutex(false)
+            nwListener.stateUpdateHandler = { state in
+                guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
+                    return
+                }
+                let shouldResume = resumed.withLock { alreadyResumed in
+                    guard !alreadyResumed else {
+                        return false
+                    }
+                    alreadyResumed = true
+                    return true
+                }
+                guard shouldResume else {
+                    return
+                }
+                continuation.resume(with: outcome)
+            }
+            nwListener.start(queue: queue)
+        }
+    } catch let adapterError as NetworkAdapterError {
+        throw adapterError
+    } catch {
+        throw .listenerFailed(error.localizedDescription)
+    }
+}
+
+private func listenerStateOutcome(
+    _ state: NWListener.State,
+    port: UInt16?
+) -> Result<UInt16, NetworkAdapterError>? {
+    switch state {
+    case .ready:
+        if let port, port > 0 {
+            .success(port)
+        } else {
+            .failure(.listenerFailed("listener became ready without a bound port"))
+        }
+    case let .failed(error):
+        .failure(.listenerFailed(error.localizedDescription))
+    case .cancelled:
+        .failure(.listenerFailed("listener cancelled"))
+    case .setup, .waiting:
+        nil
+    @unknown default:
+        nil
+    }
+}
+
+func makeHostNWListener(port: UInt16) throws(NetworkAdapterError) -> NWListener {
+    let parameters = try makeHostQuicParameters()
+    do {
+        if port == 0 {
+            return try NWListener(using: parameters, on: .any)
+        }
+        guard let specificPort = NWEndpoint.Port(rawValue: port) else {
+            throw NetworkAdapterError.listenerFailed("invalid port \(port)")
+        }
+        return try NWListener(using: parameters, on: specificPort)
+    } catch let adapterError as NetworkAdapterError {
+        throw adapterError
+    } catch {
+        throw .listenerFailed(error.localizedDescription)
+    }
+}
+
+func parseNoiseClientName(from payload: Data) -> String? {
+    guard !payload.isEmpty,
+          payload.count <= ControlMessage.maxNameBytes,
+          let decoded = String(bytes: payload, encoding: .utf8)
+    else {
+        return nil
+    }
+    let trimmed = decoded.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+}
+
+struct ResponderHandshakeOutput {
+    let clientPayload: Data
+    let message2: Data
+    let transport: TransportSession
+}
+
+func runResponderNoiseHandshake(
+    hostStaticKey: NoisePrivateKey,
+    pattern: NoisePattern,
+    preSharedKey: NoisePreSharedKey?,
+    noiseMessage1: Data
+) throws(NetworkAdapterError) -> ResponderHandshakeOutput {
+    do {
+        var responder = try HandshakeState(
+            pattern: pattern,
+            role: .responder,
+            localStatic: hostStaticKey,
+            prologue: HostQuicConfiguration.protocolPrologue,
+            preSharedKey: preSharedKey
+        )
+        let clientPayload = try responder.readMessage(noiseMessage1)
+        let message2 = try responder.writeMessage()
+        let transport = try responder.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+        return ResponderHandshakeOutput(
+            clientPayload: clientPayload,
+            message2: message2,
+            transport: transport
+        )
+    } catch {
+        throw .noise(error)
+    }
+}
+
+func makeHostQuicParameters() throws(NetworkAdapterError) -> NWParameters {
+    let identity = try EphemeralQuicIdentity.generate()
+    guard let secIdentity = sec_identity_create(identity.secIdentity) else {
+        throw .identityGenerationFailed("sec_identity_create returned nil")
+    }
+    let quicOptions = NWProtocolQUIC.Options(alpn: [HostQuicConfiguration.alpn])
+    quicOptions.direction = .bidirectional
+    sec_protocol_options_set_local_identity(quicOptions.securityProtocolOptions, secIdentity)
+    return NWParameters(quic: quicOptions)
+}
+
+func makeClientQuicParameters(queue: DispatchQueue) -> NWParameters {
+    let quicOptions = NWProtocolQUIC.Options(alpn: [HostQuicConfiguration.alpn])
+    quicOptions.direction = .bidirectional
+    // Outer QUIC TLS carries an ephemeral self-signed host identity; CryptoNoise authenticates peers.
+    sec_protocol_options_set_verify_block(
+        quicOptions.securityProtocolOptions,
+        { _, _, complete in
+            complete(true)
+        },
+        queue
+    )
+    return NWParameters(quic: quicOptions)
+}

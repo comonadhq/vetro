@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "specs": [
+    "docs/reference/b01-s1-quic-contract.md"
+  ],
+  "tests": [
+    "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+    "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
+    "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
+    "apps/HostMacTests/KeychainPeerStoreTests.swift"
+  ],
+  "links": [
+    {
+      "criterion": "B01-BUILD-1",
+      "controls": [
+        "entitlement-self-built"
+      ]
+    },
+    {
+      "criterion": "B01-QUIC-1",
+      "controls": [
+        "quic-loopback-roundtrip"
+      ]
+    },
+    {
+      "criterion": "B01-AUTH-1",
+      "controls": [
+        "pairing-ttl-replay",
+        "quic-auth-rejections",
+        "quic-contention",
+        "quic-view-only-guard"
+      ]
+    },
+    {
+      "criterion": "B01-PEER-1",
+      "controls": [
+        "keychain-save-rollback",
+        "quic-keychain-rollback",
+        "quic-revocation"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "session-input-guard",
+      "kind": "shared",
+      "reason": "Covers pure SessionStateMachine view-only guard shared with B01/S2 InputEngine."
+    }
+  ]
+}
