@@ -397,6 +397,9 @@ extension QuicTransportTests {
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
 
+        let escalatePayload = try ControlMessage.setInputEnabled(true).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: escalatePayload))
+
         let clickPayload = try InputEvent.pointerButton(
             button: .left,
             isDown: true,
@@ -412,9 +415,12 @@ extension QuicTransportTests {
 
         let recordedActions = await recorder.allActions()
         let rejectedInputs = await recorder.allRejectedInputs()
-        #expect(rejectedInputs == [.inputDisabledByHost])
+        #expect(rejectedInputs == [.inputDisabledByHost, .inputDisabledByHost])
         #expect(recordedActions.contains { action in
             if case .acceptInput = action {
+                return true
+            }
+            if case .acceptControl(.setInputEnabled) = action {
                 return true
             }
             return false

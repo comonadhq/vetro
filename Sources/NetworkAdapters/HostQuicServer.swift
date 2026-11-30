@@ -218,8 +218,12 @@ public actor HostQuicServer {
                 throw .noise(error)
             }
             let action: SessionAction
-            do {
+            do throws(ProtocolError) {
                 let frame = try WireFrame.decode(plaintext)
+                if frame.channel == .control,
+                   case .setInputEnabled = try ControlMessage.decode(frame.payload) {
+                    throw ProtocolError.inputDisabledByHost
+                }
                 action = try latest.stateMachine.handleIncomingFrame(frame)
             } catch ProtocolError.inputDisabledByHost {
                 activeConnection = latest
