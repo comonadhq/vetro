@@ -1,4 +1,5 @@
 import CoreProtocol
+import Foundation
 import Testing
 @testable import VetroHost
 
@@ -12,5 +13,11 @@ struct VetroHostSmokeTests {
             #expect(HostRuntimeInfo.entitlementMode == .storeKitManaged)
             #expect(HostRuntimeInfo.statusSummary == "Host ready")
         #endif
+    }
+
+    @Test
+    func hostInfoPlistDeclaresBonjourService() {
+        let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
+        #expect(services == ["_vetro._udp"])
     }
 }

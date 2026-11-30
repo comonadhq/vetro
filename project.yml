@@ -106,15 +106,20 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: apps/HostMac
+        excludes:
+          - Info.plist
+    info:
+      path: apps/HostMac/Info.plist
+      properties:
+        CFBundleDisplayName: Vetro Host
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
+        NSBonjourServices:
+          - _vetro._udp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.host
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Vetro Host
-        INFOPLIST_KEY_LSUIElement: YES
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
-        INFOPLIST_KEY_NSBonjourServices:
-          - _vetro._udp
+        INFOPLIST_FILE: HostMac/Info.plist
     dependencies:
       - target: CryptoNoise_macOS
         embed: false
@@ -151,16 +156,22 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: apps/ClientApple
+        excludes:
+          - Info.plist
+    info:
+      path: apps/ClientApple/Info.plist
+      properties:
+        CFBundleDisplayName: Vetro
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
+        NSBonjourServices:
+          - _vetro._udp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.client
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Vetro
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
-        INFOPLIST_KEY_NSBonjourServices:
-          - _vetro._udp
+        INFOPLIST_FILE: ClientApple/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
       - target: CryptoNoise_iOS
