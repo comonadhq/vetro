@@ -43,6 +43,76 @@ private actor ListenStartGate {
     }
 }
 
+private struct GatedListenHarness {
+    let hostKey: NoisePrivateKey
+    let clientKey: NoisePrivateKey
+    let server: HostQuicServer
+    let gate: ListenStartGate
+    let client: ClientQuicTransport
+    let candidatePort: UInt16
+    let listenTask: Task<UInt16, any Error>
+    let connectTask: Task<String, any Error>
+
+    static func start() async -> Self {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let gate = ListenStartGate()
+        let listenTask = Task {
+            try await server.listen(port: 0) { nwListener, queue throws(NetworkAdapterError) in
+                let port = try await startListenerAndAwaitPort(nwListener, queue: queue)
+                await gate.pauseAfterReady(port: port)
+                return port
+            }
+        }
+        let candidatePort = await gate.waitForCandidatePort()
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let connectTask = Task {
+            try await client.connect(
+                host: "127.0.0.1",
+                port: candidatePort,
+                hostPublicKey: hostKey.publicKey
+            )
+        }
+        return Self(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            server: server,
+            gate: gate,
+            client: client,
+            candidatePort: candidatePort,
+            listenTask: listenTask,
+            connectTask: connectTask
+        )
+    }
+
+    func waitForBufferedConnection(timeout: Duration = .seconds(2)) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if await server.pendingStartConnectionCount > 0 {
+                return true
+            }
+            if await server.activePeerPublicKey != nil {
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return await server.pendingStartConnectionCount > 0
+    }
+
+    func cleanup() async {
+        await gate.release()
+        connectTask.cancel()
+        await client.close()
+        await server.stop()
+        _ = await listenTask.result
+        _ = await connectTask.result
+    }
+}
+
 @Suite("HostQuicServer Listener Rebind and Epoch Isolation Suite")
 struct HostListenerLifecycleTests {
     @Test("Calling listen with the currently bound port succeeds without Address already in use")
@@ -72,106 +142,62 @@ struct HostListenerLifecycleTests {
 
     @Test("Uncommitted starting listener cannot authenticate or change active session when a newer listen commits")
     func uncommittedStartingListenerCannotInstallSessionBeforeCommit() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let gate = ListenStartGate()
-
-        let olderListenTask = Task {
-            try await server.listen(port: 0) { nwListener, queue throws(NetworkAdapterError) in
-                let port = try await startListenerAndAwaitPort(nwListener, queue: queue)
-                await gate.pauseAfterReady(port: port)
-                return port
-            }
+        let harness = await GatedListenHarness.start()
+        guard await harness.waitForBufferedConnection() else {
+            Issue.record("Expected starting listener to buffer incoming connection before commit")
+            await harness.cleanup()
+            return
         }
+        #expect(await harness.server.activePeerPublicKey == nil)
 
-        let candidatePort = await gate.waitForCandidatePort()
-        let candidateClient = ClientQuicTransport(clientStaticKey: clientKey)
-        let connectTask = Task {
-            try await candidateClient.connect(
-                host: "127.0.0.1",
-                port: candidatePort,
-                hostPublicKey: hostKey.publicKey
-            )
+        let committedPort: UInt16
+        do {
+            committedPort = try await harness.server.listen(port: 0)
+        } catch {
+            await harness.cleanup()
+            throw error
         }
+        await harness.gate.release()
 
-        while await server.pendingStartConnectionCount == 0 {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(await server.activePeerPublicKey == nil)
-
-        let committedPort = try await server.listen(port: 0)
-        await gate.release()
-
-        let olderListenResult = await olderListenTask.result
-        if case .success = olderListenResult {
+        if case .success = await harness.listenTask.result {
             Issue.record("Older listen must fail after newer listen commits a newer epoch")
         }
-        let connectResult = await connectTask.result
-        if case .success = connectResult {
+        if case .success = await harness.connectTask.result {
             Issue.record("Client on uncommitted superseded listener must not authenticate")
         }
-        #expect(await server.activePeerPublicKey == nil)
-        #expect(await server.boundPort == committedPort)
+        #expect(await harness.server.activePeerPublicKey == nil)
+        #expect(await harness.server.boundPort == committedPort)
+        await harness.client.close()
 
-        await candidateClient.close()
-
-        let committedClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let committedClient = ClientQuicTransport(clientStaticKey: harness.clientKey)
         _ = try await committedClient.connect(
             host: "127.0.0.1",
             port: committedPort,
-            hostPublicKey: hostKey.publicKey
+            hostPublicKey: harness.hostKey.publicKey
         )
-        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+        #expect(await harness.server.activePeerPublicKey == harness.clientKey.publicKey)
 
         await committedClient.close()
-        await server.stop()
+        await harness.server.stop()
     }
 
     @Test("Early connection accepted during listen startup authenticates after that listener commits")
     func earlyConnectionOnWinningStartingListenerAuthenticatesAfterCommit() async throws {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let gate = ListenStartGate()
-
-        let listenTask = Task {
-            try await server.listen(port: 0) { nwListener, queue throws(NetworkAdapterError) in
-                let port = try await startListenerAndAwaitPort(nwListener, queue: queue)
-                await gate.pauseAfterReady(port: port)
-                return port
-            }
+        let harness = await GatedListenHarness.start()
+        guard await harness.waitForBufferedConnection() else {
+            Issue.record("Expected starting listener to buffer incoming connection before commit")
+            await harness.cleanup()
+            return
         }
+        #expect(await harness.server.activePeerPublicKey == nil)
 
-        let candidatePort = await gate.waitForCandidatePort()
-        let earlyClient = ClientQuicTransport(clientStaticKey: clientKey)
-        let connectTask = Task {
-            try await earlyClient.connect(
-                host: "127.0.0.1",
-                port: candidatePort,
-                hostPublicKey: hostKey.publicKey
-            )
-        }
+        await harness.gate.release()
+        let boundPort = try await harness.listenTask.value
+        #expect(boundPort == harness.candidatePort)
 
-        while await server.pendingStartConnectionCount == 0 {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(await server.activePeerPublicKey == nil)
+        _ = try await harness.connectTask.value
+        #expect(await harness.server.activePeerPublicKey == harness.clientKey.publicKey)
 
-        await gate.release()
-        let boundPort = try await listenTask.value
-        #expect(boundPort == candidatePort)
-
-        _ = try await connectTask.value
-        #expect(await server.activePeerPublicKey == clientKey.publicKey)
-
-        await earlyClient.close()
-        await server.stop()
+        await harness.cleanup()
     }
 }
