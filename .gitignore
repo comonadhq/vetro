@@ -1,0 +1,17 @@
+.DS_Store
+/.build
+/Packages
+xcuserdata/
+DerivedData/
+.swiftpm/configuration/registries.json
+.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
+.netrc
+*.xcuserstate
+*.xcscmblueprint
+*.dSYM.zip
+*.dSYM
+*.ipa
+*.dmg
+*.pkg
+.env
+.env.*

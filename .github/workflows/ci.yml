@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test, Fuzz, Lint (macOS)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build strict (debug)
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Run Swift Testing suite
+        run: swift test -Xswiftc -warnings-as-errors
+
+      - name: Run deterministic fuzz smoke (25k iterations)
+        run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
+
+      - name: Check SwiftFormat
+        run: |
+          if ! command -v swiftformat >/dev/null 2>&1; then brew install swiftformat; fi
+          swiftformat --lint .
+
+      - name: Check SwiftLint
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then brew install swiftlint; fi
+          swiftlint lint --strict
