@@ -166,26 +166,64 @@ struct WorkspaceStoreTests {
     }
 
     @Test("Physical keyboard responder stays active when switching between trackpad and on-screen keyboard")
-    func physicalKeyboardResponderPersistsAcrossInputModeToggle() async {
+    func physicalKeyboardResponderPersistsAcrossInputModeToggle() async throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             enableBonjour: false
         )
-        let responderView = PhysicalKeyboardResponderView(store: store)
-        #expect(responderView.canBecomeFirstResponder)
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
-        let trackpadView = TrackpadControlUIView(store: store)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        defer {
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+
+        try await waitUntilMainActor {
+            Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)?.isFirstResponder == true
+        }
+        let responderView = try #require(Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window))
+        let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
         #expect(trackpadView.canBecomeFirstResponder == false)
 
         store.inputMode = .macKeyboard
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        let responderAfterSwitch = try #require(
+            Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)
+        )
+        #expect(responderAfterSwitch === responderView)
+        #expect(responderAfterSwitch.isFirstResponder)
+        await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
         #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
 
         store.inputMode = .trackpad
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(responderAfterSwitch.isFirstResponder)
+        await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
         #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+    }
+
+    private static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
+        if let match = root as? T {
+            return match
+        }
+        for child in root.subviews {
+            if let match = firstSubview(ofType: type, in: child) {
+                return match
+            }
+        }
+        return nil
     }
 
     @Test("WorkspaceStore forwards indirect mouse button transitions and releases held buttons on blur")
