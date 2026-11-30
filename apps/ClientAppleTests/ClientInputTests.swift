@@ -437,63 +437,55 @@ struct ClientPhysicalInputTests {
 
     @MainActor
     @Test("On-screen MacKeyboardView fits within 320 pt and 370 pt widths with usable button frames")
-    func macKeyboardFitsWithinPortraitWidth() throws {
+    func macKeyboardFitsWithinPortraitWidth() async throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             enableBonjour: false
         )
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let minimumWidths: [String: CGFloat] = [
+            "123": 38, "Space": 56, "⏎": 38, "←": 28, "↓": 28, "↑": 28, "→": 28
+        ]
         for containerWidth in [CGFloat(320), CGFloat(370)] {
-            let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: containerWidth, height: 320)
-            let host = UIHostingController(rootView: MacKeyboardView(store: store))
-            host.safeAreaRegions = []
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-            defer {
-                window.rootViewController = nil
-                window.isHidden = true
-            }
+            try await TestWindowLease.withWindow(
+                frame: CGRect(x: 0, y: 0, width: containerWidth, height: 320)
+            ) { window in
+                var observedFrames: [String: CGRect] = [:]
+                let measured = MacKeyboardView(store: store)
+                    .onPreferenceChange(MacKeyboardKeyFramesKey.self) { frames in
+                        observedFrames = frames
+                    }
+                let host = UIHostingController(rootView: measured)
+                host.safeAreaRegions = []
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                window.layoutIfNeeded()
 
-            let fitting = host.sizeThatFits(in: CGSize(width: containerWidth, height: 320))
-            #expect(fitting.width <= containerWidth + 1)
+                let deadline = ContinuousClock.now + .seconds(2)
+                while !minimumWidths.keys.allSatisfy({ observedFrames[$0] != nil }),
+                      ContinuousClock.now < deadline {
+                    window.layoutIfNeeded()
+                    try await Task.sleep(for: .milliseconds(10))
+                }
 
-            let rootView = try #require(host.view)
-            let buttonFrames = Self.collectAccessibilityFrames(in: rootView)
-            let minimumWidths: [String: CGFloat] = [
-                "123": 38, "Space": 56, "⏎": 38, "←": 28, "↓": 28, "↑": 28, "→": 28
-            ]
-            for (label, minWidth) in minimumWidths {
-                let frame = try #require(buttonFrames[label])
-                #expect(frame.width >= minWidth)
-                #expect(frame.minX >= -1)
-                #expect(frame.maxX <= containerWidth + 1)
-            }
-        }
-    }
+                let fitting = host.sizeThatFits(in: CGSize(width: containerWidth, height: 320))
+                #expect(fitting.width <= containerWidth + 1)
 
-    @MainActor
-    private static func collectAccessibilityFrames(in object: Any) -> [String: CGRect] {
-        var frames: [String: CGRect] = [:]
-        if let accessible = object as? NSObject,
-           let label = accessible.accessibilityLabel,
-           !label.isEmpty,
-           accessible.accessibilityFrame.width > 0 {
-            frames[label] = accessible.accessibilityFrame
-        }
-        if let view = object as? UIView {
-            if let elements = view.accessibilityElements {
-                for element in elements {
-                    frames.merge(collectAccessibilityFrames(in: element)) { current, _ in current }
+                var bottomRowFrames: [CGRect] = []
+                for (label, minWidth) in minimumWidths {
+                    let frame = try #require(observedFrames[label])
+                    #expect(frame.width >= minWidth)
+                    #expect(frame.height >= 34)
+                    #expect(frame.minX >= -1)
+                    #expect(frame.maxX <= containerWidth + 1)
+                    bottomRowFrames.append(frame)
+                }
+                let ordered = bottomRowFrames.sorted { $0.minX < $1.minX }
+                for pair in zip(ordered, ordered.dropFirst()) {
+                    #expect(pair.0.maxX <= pair.1.minX + 0.5)
                 }
             }
-            for subview in view.subviews {
-                frames.merge(collectAccessibilityFrames(in: subview)) { current, _ in current }
-            }
         }
-        return frames
     }
 }

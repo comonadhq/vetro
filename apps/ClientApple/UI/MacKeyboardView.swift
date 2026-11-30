@@ -1,7 +1,16 @@
 import CoreProtocol
 import SwiftUI
 
+struct MacKeyboardKeyFramesKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, latest in latest }
+    }
+}
+
 struct MacKeyboardView: View {
+    static let coordinateSpaceName = "MacKeyboardView"
     let store: WorkspaceStore
     @State private var showingSymbols = false
 
@@ -110,6 +119,7 @@ struct MacKeyboardView: View {
         .padding(8)
         .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .coordinateSpace(name: Self.coordinateSpaceName)
     }
 
     private var modifierStrip: some View {
@@ -128,14 +138,16 @@ struct MacKeyboardView: View {
     }
 
     private var bottomRow: some View {
-        HStack(spacing: 4) {
+        let toggleLabel = showingSymbols ? "ABC" : "123"
+        return HStack(spacing: 4) {
             Button {
                 showingSymbols.toggle()
             } label: {
-                Text(showingSymbols ? "ABC" : "123")
+                Text(toggleLabel)
                     .font(.caption.weight(.semibold))
                     .frame(width: 40, height: 36)
                     .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                    .background(keyFrameReporter(for: toggleLabel))
             }
             .buttonStyle(.plain)
             flexibleActionKey("Space", scancode: MacKeycodeMap.space, minWidth: 56, maxWidth: .infinity)
@@ -155,6 +167,7 @@ struct MacKeyboardView: View {
                 .font(.caption.weight(.semibold))
                 .frame(width: width, height: 36)
                 .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                .background(keyFrameReporter(for: label))
         }
         .buttonStyle(.plain)
     }
@@ -172,8 +185,18 @@ struct MacKeyboardView: View {
                 .font(.caption.weight(.semibold))
                 .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: 36)
                 .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                .background(keyFrameReporter(for: label))
         }
         .buttonStyle(.plain)
+    }
+
+    private func keyFrameReporter(for label: String) -> some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: MacKeyboardKeyFramesKey.self,
+                value: [label: proxy.frame(in: .named(Self.coordinateSpaceName))]
+            )
+        }
     }
 
     private func keyRow(_ keys: [KeyCap]) -> some View {
