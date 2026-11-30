@@ -136,11 +136,16 @@ extension HostQuicServer {
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
         let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
-        pairingSaveGenerations[remoteKey, default: 0] &+= 1
-        let saveGeneration = pairingSaveGenerations[remoteKey] ?? 0
+        nextPairingSaveGeneration &+= 1
+        let saveGeneration = nextPairingSaveGeneration
+        pendingHandshakes[attemptID]?.isPersistingPeer = true
         try await peerStore.savePeer(peer)
         do throws(NetworkAdapterError) {
             try ensurePendingAttemptValid(attemptID)
+            latestPairingSaves[remoteKey] = PairingSaveMarker(
+                saveGeneration: saveGeneration,
+                revocationGeneration: attemptRevocationGeneration
+            )
             try await sendServerHandshakeReady(on: channel, transport: &transport)
             return try await installActiveSession(
                 attemptID: attemptID,
@@ -151,8 +156,19 @@ extension HostQuicServer {
             )
         } catch {
             let wasRevoked = isPeerRevoked(remoteKey, since: attemptRevocationGeneration)
-            let isLatestSave = (pairingSaveGenerations[remoteKey] ?? 0) == saveGeneration
-            if isLatestSave, !wasAlreadyPaired || wasRevoked {
+            let hasNewerUnrevokedSave = latestPairingSaves[remoteKey].map { marker in
+                marker.saveGeneration != saveGeneration
+                    && !isPeerRevoked(remoteKey, since: marker.revocationGeneration)
+            } ?? false
+            if !hasNewerUnrevokedSave, !wasAlreadyPaired || wasRevoked {
+                if latestPairingSaves[remoteKey]?.saveGeneration == saveGeneration {
+                    latestPairingSaves.removeValue(forKey: remoteKey)
+                }
+                activeRevocations[remoteKey, default: 0] += 1
+                defer { decrementActiveRevocation(for: remoteKey) }
+                if wasRevoked {
+                    revocationGenerations[remoteKey, default: 0] &+= 1
+                }
                 try? await peerStore.revokePeer(publicKey: remoteKey)
             }
             throw error
@@ -209,8 +225,22 @@ extension HostQuicServer {
         }
     }
 
+    func decrementActiveRevocation(for publicKey: NoisePublicKey) {
+        let remaining = (activeRevocations[publicKey] ?? 1) - 1
+        if remaining <= 0 {
+            activeRevocations.removeValue(forKey: publicKey)
+        } else {
+            activeRevocations[publicKey] = remaining
+        }
+    }
+
     func ensurePeerNotRevoking(_ publicKey: NoisePublicKey) throws(NetworkAdapterError) {
-        guard (activeRevocations[publicKey] ?? 0) == 0 else {
+        let hasRevokedSavePendingCleanup = pendingHandshakes.values.contains { attempt in
+            attempt.peerPublicKey == publicKey
+                && attempt.isPersistingPeer
+                && (attempt.isInvalidated || isPeerRevoked(publicKey, since: attempt.revocationGeneration))
+        }
+        guard (activeRevocations[publicKey] ?? 0) == 0, !hasRevokedSavePendingCleanup else {
             throw .unauthorizedPeer
         }
     }
@@ -226,6 +256,7 @@ extension HostQuicServer {
         expectedRevocationGeneration: UInt64
     ) throws(NetworkAdapterError) -> UUID {
         try ensureServerEpochValid(acceptedEpoch)
+        try ensurePeerNotRevoking(remoteKey)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             throw .unauthorizedPeer
         }
@@ -241,6 +272,7 @@ extension HostQuicServer {
             channel: channel,
             serverEpoch: acceptedEpoch,
             revocationGeneration: expectedRevocationGeneration,
+            isPersistingPeer: false,
             isInvalidated: false
         )
         return attemptID

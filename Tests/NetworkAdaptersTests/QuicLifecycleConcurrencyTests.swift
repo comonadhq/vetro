@@ -200,6 +200,72 @@ struct QuicLifecycleConcurrencyTests {
         await server.stop()
     }
 
+    @Test("Suspended earlier pairing save cannot restore a peer revoked after a second pairing saved")
+    func suspendedEarlierPairingSaveCannotRestorePeerRevokedAfterSecondPairing() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = GatedPeerStore()
+        await peerStore.armGate(on: .savePeer)
+
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+        let firstTicket = await server.beginPairing(mode: .qrCode)
+        let firstClient = ClientQuicTransport(clientStaticKey: clientKey)
+
+        let firstPairTask = Task {
+            try await firstClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostKey.publicKey,
+                preSharedKey: firstTicket.preSharedKey,
+                clientName: "iPhone First"
+            )
+        }
+
+        await peerStore.waitUntilGateEntered()
+
+        let secondTicket = await server.beginPairing(mode: .qrCode)
+        let secondClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await secondClient.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: secondTicket.preSharedKey,
+            clientName: "iPhone Second"
+        )
+        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+
+        try await server.revokePeer(publicKey: clientKey.publicKey)
+        #expect(try await peerStore.loadPeers().isEmpty)
+
+        await peerStore.releaseGate()
+
+        let firstOutcome = await firstPairTask.result
+        if case .success = firstOutcome {
+            Issue.record("Earlier suspended pairing must fail after peer revocation")
+        }
+        #expect(await server.activePeerPublicKey == nil)
+        #expect(try await peerStore.loadPeers().isEmpty)
+
+        let reconnectClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let reconnectOutcome: Result<String, any Error>
+        do {
+            reconnectOutcome = try await .success(
+                reconnectClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+            )
+        } catch {
+            reconnectOutcome = .failure(error)
+        }
+        if case .success = reconnectOutcome {
+            Issue.record("Revoked peer must not reconnect after stale suspended pairing save resumes")
+        }
+
+        await reconnectClient.close()
+        await secondClient.close()
+        await firstClient.close()
+        await server.stop()
+    }
+
     @Test("Connection waiting for first handshake message cannot survive stop and register after restart")
     func preHandshakeConnectionCannotSurviveStopAndRegisterAfterRestart() async throws {
         let hostKey = NoisePrivateKey()
