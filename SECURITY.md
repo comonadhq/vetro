@@ -16,4 +16,4 @@ Vetro assumes that local Wi-Fi networks, intermediate routers, and tunnel provid
 
 Do not open a public GitHub issue for a security vulnerability.
 
-Send a private report through GitHub Security Advisories on `comonadhq/vetro`, or email `security@comonad.hq`. Include reproduction steps, affected commit or release version, and impact. We acknowledge reports within 48 hours and coordinate disclosure after a fix is available.
+Send a private report through GitHub Security Advisories on `comonadhq/vetro`, or email `security@comonad.co.uk`. Include reproduction steps, affected commit or release version, and impact. We acknowledge reports within 48 hours and coordinate disclosure after a fix is available.

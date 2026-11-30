@@ -117,7 +117,7 @@ public actor HostQuicServer {
         self.clock = clock
         self.manualSASVerifier = manualSASVerifier
         defaultInputEnabled = configuration.defaultInputEnabled
-        queue = DispatchQueue(label: "com.comonadhq.vetro.host.quic")
+        queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
 
     public var boundPort: UInt16? {

@@ -18,7 +18,7 @@ public actor ClientQuicTransport {
 
     public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
         self.clientStaticKey = clientStaticKey
-        queue = DispatchQueue(label: "com.comonadhq.vetro.client.quic")
+        queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
     }
 
     public var shortAuthenticationString: String? {

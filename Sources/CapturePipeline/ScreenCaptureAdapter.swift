@@ -39,7 +39,7 @@
     }
 
     public actor ScreenCaptureKitSource: DisplayCaptureSource {
-        private let sampleQueue = DispatchQueue(label: "com.comonadhq.vetro.capture.sck", qos: .userInteractive)
+        private let sampleQueue = DispatchQueue(label: "uk.co.comonad.vetro.capture.sck", qos: .userInteractive)
         private var latestStreamID: UUID?
         private var activeStreamID: UUID?
         private var activeStream: SCStream?

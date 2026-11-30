@@ -3,7 +3,7 @@ import Foundation
 import NetworkAdapters
 
 struct HostIdentityStore: Sendable {
-    static let defaultService = "com.comonadhq.vetro.host.identity"
+    static let defaultService = "uk.co.comonad.vetro.host.identity"
     static let defaultAccount = "static-x25519-v1"
 
     private let backend: any KeychainRecordBackend

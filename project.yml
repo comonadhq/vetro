@@ -1,7 +1,7 @@
 name: Vetro
 
 options:
-  bundleIdPrefix: com.comonadhq.vetro
+  bundleIdPrefix: uk.co.comonad.vetro
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -154,7 +154,7 @@ targets:
           - _vetro._udp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.host
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host
         INFOPLIST_FILE: HostMac/Info.plist
     dependencies:
       - target: CryptoNoise_macOS
@@ -227,7 +227,7 @@ targets:
           - _vetro._udp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.client
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.client
         INFOPLIST_FILE: ClientApple/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:

@@ -137,7 +137,7 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
 }
 
 actor KeychainPeerStore: PeerStore {
-    static let defaultService = "com.comonadhq.vetro.host.peers"
+    static let defaultService = "uk.co.comonad.vetro.host.peers"
     static let defaultAccount = "paired-clients-v1"
 
     private let backend: any KeychainRecordBackend
