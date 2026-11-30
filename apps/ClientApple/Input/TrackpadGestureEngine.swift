@@ -124,7 +124,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         for sample in samples {
             activeTouches.removeValue(forKey: sample.id)
         }
-        return finishTouches(endedSamples: samples, at: timestamp, cancelled: false, cursor: &cursor)
+        return finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
     }
 
     mutating func cancelActiveTouches(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
@@ -360,7 +360,6 @@ private extension TrackpadGestureEngine {
     mutating func finishTouches(
         endedSamples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
-        cancelled: Bool,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         switch mode {
@@ -370,8 +369,7 @@ private extension TrackpadGestureEngine {
             }
             mode = .idle
             let endPoint = endedSamples.first(where: { $0.id == touchID })?.location ?? startPoint
-            if !cancelled,
-               timestamp - startTime <= Self.singleTapMaxDurationSeconds,
+            if timestamp - startTime <= Self.singleTapMaxDurationSeconds,
                Self.distance(from: startPoint, to: endPoint) <= Self.tapMaxDriftPoints {
                 return emitClick(button: .left, cursor: cursor)
             }
@@ -381,7 +379,7 @@ private extension TrackpadGestureEngine {
                 return .empty
             }
             mode = .idle
-            if !cancelled, timestamp - startTime <= Self.twoFingerTapMaxDurationSeconds {
+            if timestamp - startTime <= Self.twoFingerTapMaxDurationSeconds {
                 return emitClick(button: .right, cursor: cursor)
             }
             return .empty
