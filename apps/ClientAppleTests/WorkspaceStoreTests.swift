@@ -111,6 +111,19 @@ struct WorkspaceStoreTests {
         #expect(store.connectionState == .disconnected)
     }
 
+    @Test("Scene activation while disconnected does not emit spurious keyframe requests")
+    func disconnectedSceneActivationDoesNotRequestKeyframe() async {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+
+        await store.handleScenePhaseChange(.active)
+        #expect(store.videoRenderer.keyframeRequestCount == 0)
+    }
+
     private func startLoopbackHost() async throws -> LoopbackFixture {
         let hostKey = NoisePrivateKey()
         let hostServer = HostQuicServer(

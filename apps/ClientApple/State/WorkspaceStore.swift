@@ -178,15 +178,20 @@ final class WorkspaceStore {
     func handleScenePhaseChange(_ phase: ScenePhase) async {
         switch phase {
         case .active:
+            guard connectionState.isConnected else {
+                return
+            }
             videoRenderer.handleSceneDidBecomeActive()
-            if isWorkspaceFocused, connectionState.isConnected {
+            if isWorkspaceFocused {
                 keyboardForwarder.resumeForwarding()
             }
         case .inactive:
             await setWorkspaceFocused(false, reason: .sceneInactive)
         case .background:
             await setWorkspaceFocused(false, reason: .sceneInactive)
-            videoRenderer.handleSceneDidEnterBackground()
+            if connectionState.isConnected {
+                videoRenderer.handleSceneDidEnterBackground()
+            }
         @unknown default:
             await setWorkspaceFocused(false, reason: .sceneInactive)
         }
