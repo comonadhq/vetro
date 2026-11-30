@@ -98,7 +98,7 @@ extension WorkspaceStore {
         guard !releaseEvents.isEmpty else {
             return nil
         }
-        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true)
+        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     func sendControlMessage(_ message: ControlMessage) async {
@@ -111,15 +111,28 @@ extension WorkspaceStore {
         await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)?.value
     }
 
-    func dispatchInputEvents(_ events: [InputEvent], allowWhileViewOnly: Bool = false) async {
-        await enqueueInputEvents(events, allowWhileViewOnly: allowWhileViewOnly)?.value
+    func dispatchInputEvents(
+        _ events: [InputEvent],
+        allowWhileViewOnly: Bool = false,
+        allowWhileUnfocused: Bool = false
+    ) async {
+        await enqueueInputEvents(
+            events,
+            allowWhileViewOnly: allowWhileViewOnly,
+            allowWhileUnfocused: allowWhileUnfocused
+        )?.value
     }
 
     @discardableResult
-    func enqueueInputEvents(_ events: [InputEvent], allowWhileViewOnly: Bool = false) -> Task<Void, Never>? {
+    func enqueueInputEvents(
+        _ events: [InputEvent],
+        allowWhileViewOnly: Bool = false,
+        allowWhileUnfocused: Bool = false
+    ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
-              connectionState.isHostInputEnabled || allowWhileViewOnly
+              connectionState.isHostInputEnabled || allowWhileViewOnly,
+              isWorkspaceFocused || allowWhileUnfocused
         else {
             return nil
         }
@@ -270,7 +283,7 @@ extension WorkspaceStore {
         guard !releaseEvents.isEmpty else {
             return
         }
-        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true)
+        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     private func handleTransportDrop(reason: String, token: UUID) async {

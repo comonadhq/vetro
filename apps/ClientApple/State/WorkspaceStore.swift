@@ -167,21 +167,39 @@ final class WorkspaceStore {
     }
 
     func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
+        await enqueuePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
+    }
+
+    @discardableResult
+    func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
         let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        await dispatchInputEvents(events)
+        return enqueueInputEvents(events)
     }
 
     func handlePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) async {
+        await enqueuePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)?.value
+    }
+
+    @discardableResult
+    func enqueuePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
         let events = keyboardForwarder.handlePhysicalKeyUp(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        await dispatchInputEvents(events, allowWhileViewOnly: true)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     func releaseHeldPhysicalKeysWithoutPausing() async {
+        await enqueueReleaseHeldPhysicalKeysWithoutPausing()?.value
+    }
+
+    @discardableResult
+    func enqueueReleaseHeldPhysicalKeysWithoutPausing() -> Task<Void, Never>? {
         let events = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         guard !events.isEmpty else {
-            return
+            return nil
         }
-        await dispatchInputEvents(events, allowWhileViewOnly: true)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {
@@ -242,56 +260,6 @@ final class WorkspaceStore {
         try? videoRenderer.renderStream(packet)
     }
 
-    func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
-        guard !output.events.isEmpty else {
-            return
-        }
-        keyboardForwarder.recordEmittedEvents(output.events)
-        await dispatchInputEvents(output.events)
-    }
-
-    func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
-        let events = physicalPointerTracker.handleIndirectPointerBegan(
-            location: location,
-            in: bounds,
-            buttons: buttons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events)
-    }
-
-    func handleIndirectPointerMoved(location: CGPoint, in bounds: CGSize, activeButtons: Set<MouseButton>?) async {
-        let events = physicalPointerTracker.handleIndirectPointerMoved(
-            location: location,
-            in: bounds,
-            activeButtons: activeButtons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events)
-    }
-
-    func handleIndirectPointerEnded(location: CGPoint, in bounds: CGSize, remainingButtons: Set<MouseButton>) async {
-        let events = physicalPointerTracker.handleIndirectPointerEnded(
-            location: location,
-            in: bounds,
-            remainingButtons: remainingButtons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events, allowWhileViewOnly: true)
-    }
-
-    func cancelIndirectPointerButtons() async {
-        let events = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
-        guard !events.isEmpty else {
-            return
-        }
-        keyboardForwarder.recordEmittedEvents(events)
-        await dispatchInputEvents(events, allowWhileViewOnly: true)
-    }
-
     private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
@@ -320,5 +288,107 @@ final class WorkspaceStore {
             lastErrorMessage = error.userMessage
             throw error
         }
+    }
+}
+
+extension WorkspaceStore {
+    func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
+        await enqueueTrackpadOutput(output)?.value
+    }
+
+    @discardableResult
+    func enqueueTrackpadOutput(
+        _ output: TrackpadGestureOutput,
+        allowWhileUnfocused: Bool = false
+    ) -> Task<Void, Never>? {
+        guard !output.events.isEmpty, isWorkspaceFocused || allowWhileUnfocused else {
+            return nil
+        }
+        keyboardForwarder.recordEmittedEvents(output.events)
+        return enqueueInputEvents(
+            output.events,
+            allowWhileViewOnly: allowWhileUnfocused,
+            allowWhileUnfocused: allowWhileUnfocused
+        )
+    }
+
+    func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
+        await enqueueIndirectPointerBegan(location: location, in: bounds, buttons: buttons)?.value
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerBegan(
+        location: CGPoint,
+        in bounds: CGSize,
+        buttons: Set<MouseButton>
+    ) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
+        let events = physicalPointerTracker.handleIndirectPointerBegan(
+            location: location,
+            in: bounds,
+            buttons: buttons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events)
+    }
+
+    func handleIndirectPointerMoved(location: CGPoint, in bounds: CGSize, activeButtons: Set<MouseButton>?) async {
+        await enqueueIndirectPointerMoved(location: location, in: bounds, activeButtons: activeButtons)?.value
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerMoved(
+        location: CGPoint,
+        in bounds: CGSize,
+        activeButtons: Set<MouseButton>?
+    ) -> Task<Void, Never>? {
+        guard isWorkspaceFocused else {
+            return nil
+        }
+        let events = physicalPointerTracker.handleIndirectPointerMoved(
+            location: location,
+            in: bounds,
+            activeButtons: activeButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events)
+    }
+
+    func handleIndirectPointerEnded(location: CGPoint, in bounds: CGSize, remainingButtons: Set<MouseButton>) async {
+        await enqueueIndirectPointerEnded(location: location, in: bounds, remainingButtons: remainingButtons)?.value
+    }
+
+    @discardableResult
+    func enqueueIndirectPointerEnded(
+        location: CGPoint,
+        in bounds: CGSize,
+        remainingButtons: Set<MouseButton>
+    ) -> Task<Void, Never>? {
+        let events = physicalPointerTracker.handleIndirectPointerEnded(
+            location: location,
+            in: bounds,
+            remainingButtons: remainingButtons,
+            cursor: &cursorState
+        )
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    func cancelIndirectPointerButtons() async {
+        await enqueueCancelIndirectPointerButtons()?.value
+    }
+
+    @discardableResult
+    func enqueueCancelIndirectPointerButtons() -> Task<Void, Never>? {
+        let events = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        guard !events.isEmpty else {
+            return nil
+        }
+        keyboardForwarder.recordEmittedEvents(events)
+        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 }

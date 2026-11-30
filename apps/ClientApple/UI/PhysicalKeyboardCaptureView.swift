@@ -82,10 +82,7 @@ final class PhysicalKeyboardResponderView: UIView {
             }
             handled = true
             let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            let flags = key.modifierFlags
-            Task { @MainActor [weak self] in
-                await self?.forwardPhysicalKey(hidUsageCode: usage, modifierFlags: flags, isDown: true)
-            }
+            store.enqueuePhysicalKeyDown(hidUsageCode: usage, modifiers: Self.mapModifiers(key.modifierFlags))
         }
         if !handled {
             super.pressesBegan(presses, with: event)
@@ -100,10 +97,7 @@ final class PhysicalKeyboardResponderView: UIView {
             }
             handled = true
             let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            let flags = key.modifierFlags
-            Task { @MainActor [weak self] in
-                await self?.forwardPhysicalKey(hidUsageCode: usage, modifierFlags: flags, isDown: false)
-            }
+            store.enqueuePhysicalKeyUp(hidUsageCode: usage, modifiers: Self.mapModifiers(key.modifierFlags))
         }
         if !handled {
             super.pressesEnded(presses, with: event)
@@ -117,26 +111,17 @@ final class PhysicalKeyboardResponderView: UIView {
             }
             return (UInt16(truncatingIfNeeded: key.keyCode.rawValue), key.modifierFlags)
         }
-        Task { @MainActor [weak self] in
-            await self?.releaseCancelledPhysicalKeys(cancelledKeys)
-        }
-        super.pressesCancelled(presses, with: event)
-    }
-
-    func releaseCancelledPhysicalKeys(
-        _ keys: [(hidUsageCode: UInt16, modifierFlags: UIKeyModifierFlags)]
-    ) async {
-        if keys.isEmpty {
-            await store.releaseHeldPhysicalKeysWithoutPausing()
+        if cancelledKeys.isEmpty {
+            store.enqueueReleaseHeldPhysicalKeysWithoutPausing()
         } else {
-            for key in keys {
-                await forwardPhysicalKey(
+            for key in cancelledKeys {
+                store.enqueuePhysicalKeyUp(
                     hidUsageCode: key.hidUsageCode,
-                    modifierFlags: key.modifierFlags,
-                    isDown: false
+                    modifiers: Self.mapModifiers(key.modifierFlags)
                 )
             }
         }
+        super.pressesCancelled(presses, with: event)
     }
 
     func forwardPhysicalKey(hidUsageCode: UInt16, modifierFlags: UIKeyModifierFlags, isDown: Bool) async {

@@ -171,15 +171,84 @@ struct WorkspaceStoreResponderTests {
         #expect(sentButtons == [true, false])
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("WorkspaceStore rejects deferred trackpad presses after blur cancels the drag")
+    func blurRejectsStaleTrackpadMouseDown() async throws {
+        let transport = GatedOrderTransport(pauseFirstInput: false)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let record = PairedHostRecord(
+            hostName: "Blur Guard Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        try await store.connect(to: record)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !store.connectionState.isConnected {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for transport welcome")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let surface = CGSize(width: 400, height: 200)
+        _ = store.trackpadEngine.touchesBegan(
+            [TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))],
+            at: 1.0,
+            surfaceSize: surface,
+            cursor: &store.cursorState
+        )
+        _ = store.trackpadEngine.evaluateHoldTimer(at: 1.35, cursor: &store.cursorState)
+        _ = store.trackpadEngine.touchesBegan(
+            [TrackpadTouchSample(id: 2, location: CGPoint(x: 160, y: 100))],
+            at: 1.40,
+            surfaceSize: surface,
+            cursor: &store.cursorState
+        )
+        let dragOutput = store.trackpadEngine.touchesMoved(
+            [TrackpadTouchSample(id: 2, location: CGPoint(x: 200, y: 120))],
+            at: 1.45,
+            surfaceSize: surface,
+            cursor: &store.cursorState
+        )
+        #expect(store.trackpadEngine.isDragging)
+
+        await store.setWorkspaceFocused(false)
+        await store.applyTrackpadOutput(dragOutput)
+
+        let sentButtons = await transport.sentInputEvents.compactMap { event -> Bool? in
+            if case let .pointerButton(.left, isDown, _, _) = event {
+                return isDown
+            }
+            return nil
+        }
+        #expect(sentButtons == [false])
+        await store.disconnect(reason: "test complete")
+    }
 }
 
 private actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentInputEvents: [InputEvent] = []
+    private let shouldPauseFirstInput: Bool
     private var welcomeDelivered = false
     private var pausedFirstInput = false
     private var firstInputPauseWaiter: CheckedContinuation<Void, Never>?
     private var firstInputResumeGate: CheckedContinuation<Void, Never>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+
+    init(pauseFirstInput: Bool = true) {
+        shouldPauseFirstInput = pauseFirstInput
+    }
 
     func pair(
         parameters _: TransportPairingParameters,
@@ -205,7 +274,7 @@ private actor GatedOrderTransport: ClientTransportSession {
             return
         }
         sentInputEvents.append(event)
-        if !pausedFirstInput {
+        if shouldPauseFirstInput, !pausedFirstInput {
             pausedFirstInput = true
             firstInputPauseWaiter?.resume()
             firstInputPauseWaiter = nil

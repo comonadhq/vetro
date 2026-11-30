@@ -48,9 +48,10 @@ final class TrackpadControlUIView: UIView {
                 fromRawMask: event?.buttonMask.rawValue ?? 0,
                 defaultToPrimary: true
             )
-            Task { @MainActor [weak self] in
-                await self?.store.handleIndirectPointerBegan(location: location, in: size, buttons: buttons)
-            }
+            store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
+        }
+        guard store.isWorkspaceFocused else {
+            return
         }
         let samples = makeSamples(from: fingerTouches)
         guard !samples.isEmpty else {
@@ -77,9 +78,10 @@ final class TrackpadControlUIView: UIView {
             let activeButtons: Set<MouseButton>? = rawMask == 0
                 ? nil
                 : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
-            Task { @MainActor [weak self] in
-                await self?.store.handleIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
-            }
+            store.enqueueIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
+        }
+        guard store.isWorkspaceFocused else {
+            return
         }
         let samples = makeSamples(from: fingerTouches)
         guard !samples.isEmpty else {
@@ -113,9 +115,7 @@ final class TrackpadControlUIView: UIView {
                     defaultToPrimary: false
                 )
                 : []
-            Task { @MainActor [weak self] in
-                await self?.store.handleIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
-            }
+            store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
         }
         let samples = makeSamples(from: fingerTouches)
         removeIdentifiers(for: fingerTouches)
@@ -137,9 +137,7 @@ final class TrackpadControlUIView: UIView {
         super.touchesCancelled(touches, with: event)
         let (fingerTouches, indirectTouches) = partitionTouches(touches)
         if !indirectTouches.isEmpty {
-            Task { @MainActor [weak self] in
-                await self?.store.cancelIndirectPointerButtons()
-            }
+            store.enqueueCancelIndirectPointerButtons()
         }
         guard !fingerTouches.isEmpty else {
             return
@@ -148,7 +146,7 @@ final class TrackpadControlUIView: UIView {
         holdTimer?.invalidate()
         holdTimer = nil
         let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
-        handleOutput(output)
+        handleOutput(output, allowWhileUnfocused: true)
     }
 
     private func installIndirectPointerGestures() {
@@ -161,7 +159,7 @@ final class TrackpadControlUIView: UIView {
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
-        guard recognizer.state == .began || recognizer.state == .changed else {
+        guard recognizer.state == .began || recognizer.state == .changed, store.isWorkspaceFocused else {
             return
         }
         let location = recognizer.location(in: self)
@@ -170,13 +168,11 @@ final class TrackpadControlUIView: UIView {
             in: bounds.size,
             cursor: &store.cursorState
         )
-        Task { @MainActor [weak self] in
-            await self?.store.applyTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
-        }
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }
 
     @objc private func handleIndirectScroll(_ recognizer: UIPanGestureRecognizer) {
-        guard recognizer.state == .changed else {
+        guard recognizer.state == .changed, store.isWorkspaceFocused else {
             return
         }
         let translation = recognizer.translation(in: self)
@@ -186,9 +182,7 @@ final class TrackpadControlUIView: UIView {
             deltaY: translation.y,
             isPrecise: true
         )
-        Task { @MainActor [weak self] in
-            await self?.store.applyTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
-        }
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }
 
     private func scheduleHoldTimerIfNeeded() {
@@ -222,7 +216,7 @@ final class TrackpadControlUIView: UIView {
         }
     }
 
-    private func handleOutput(_ output: TrackpadGestureOutput) {
+    private func handleOutput(_ output: TrackpadGestureOutput, allowWhileUnfocused: Bool = false) {
         if let haptic = output.haptic {
             switch haptic {
             case .dragCueArmed:
@@ -234,9 +228,7 @@ final class TrackpadControlUIView: UIView {
         guard !output.events.isEmpty else {
             return
         }
-        Task { @MainActor [weak self] in
-            await self?.store.applyTrackpadOutput(output)
-        }
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused)
     }
 
     private func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
