@@ -108,10 +108,6 @@ extension WorkspaceStore {
         await transportToClose?.close()
     }
 
-    func releaseHeldInputsAndDrag(reason: KeyboardPauseReason) async {
-        await enqueueReleaseHeldInputsAndDrag(reason: reason)?.value
-    }
-
     @discardableResult
     func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
