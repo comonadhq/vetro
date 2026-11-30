@@ -156,8 +156,8 @@ final class WorkspaceStore {
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }
 
-    func tapOnScreenKey(scancode: UInt16) async {
-        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode)
+    func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
+        let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
         await dispatchInputEvents(events)
     }
 

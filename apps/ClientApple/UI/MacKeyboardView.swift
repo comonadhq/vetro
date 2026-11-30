@@ -3,14 +3,23 @@ import SwiftUI
 
 struct MacKeyboardView: View {
     let store: WorkspaceStore
+    @State private var showingSymbols = false
 
-    private struct KeyCap: Identifiable {
+    struct KeyCap: Identifiable, Equatable, Sendable {
         let id: String
         let label: String
         let scancode: UInt16
+        let extraModifiers: KeyModifiers
+
+        init(id: String, label: String, scancode: UInt16, extraModifiers: KeyModifiers = []) {
+            self.id = id
+            self.label = label
+            self.scancode = scancode
+            self.extraModifiers = extraModifiers
+        }
     }
 
-    private let row1: [KeyCap] = [
+    static let letterRow1: [KeyCap] = [
         KeyCap(id: "q", label: "Q", scancode: MacKeycodeMap.keyQ),
         KeyCap(id: "w", label: "W", scancode: MacKeycodeMap.keyW),
         KeyCap(id: "e", label: "E", scancode: MacKeycodeMap.keyE),
@@ -23,7 +32,7 @@ struct MacKeyboardView: View {
         KeyCap(id: "p", label: "P", scancode: 0x23)
     ]
 
-    private let row2: [KeyCap] = [
+    static let letterRow2: [KeyCap] = [
         KeyCap(id: "a", label: "A", scancode: MacKeycodeMap.keyA),
         KeyCap(id: "s", label: "S", scancode: MacKeycodeMap.keyS),
         KeyCap(id: "d", label: "D", scancode: MacKeycodeMap.keyD),
@@ -35,7 +44,7 @@ struct MacKeyboardView: View {
         KeyCap(id: "l", label: "L", scancode: 0x25)
     ]
 
-    private let row3: [KeyCap] = [
+    static let letterRow3: [KeyCap] = [
         KeyCap(id: "z", label: "Z", scancode: MacKeycodeMap.keyZ),
         KeyCap(id: "x", label: "X", scancode: MacKeycodeMap.keyX),
         KeyCap(id: "c", label: "C", scancode: MacKeycodeMap.keyC),
@@ -45,13 +54,55 @@ struct MacKeyboardView: View {
         KeyCap(id: "m", label: "M", scancode: 0x2E)
     ]
 
+    static let digitRow: [KeyCap] = [
+        KeyCap(id: "1", label: "1", scancode: 0x12),
+        KeyCap(id: "2", label: "2", scancode: 0x13),
+        KeyCap(id: "3", label: "3", scancode: 0x14),
+        KeyCap(id: "4", label: "4", scancode: 0x15),
+        KeyCap(id: "5", label: "5", scancode: 0x17),
+        KeyCap(id: "6", label: "6", scancode: 0x16),
+        KeyCap(id: "7", label: "7", scancode: 0x1A),
+        KeyCap(id: "8", label: "8", scancode: 0x1C),
+        KeyCap(id: "9", label: "9", scancode: 0x19),
+        KeyCap(id: "0", label: "0", scancode: 0x1D)
+    ]
+
+    static let symbolRow2: [KeyCap] = [
+        KeyCap(id: "-", label: "-", scancode: 0x1B),
+        KeyCap(id: "/", label: "/", scancode: 0x2C),
+        KeyCap(id: ":", label: ":", scancode: 0x29, extraModifiers: [.shift]),
+        KeyCap(id: ";", label: ";", scancode: 0x29),
+        KeyCap(id: "(", label: "(", scancode: 0x19, extraModifiers: [.shift]),
+        KeyCap(id: ")", label: ")", scancode: 0x1D, extraModifiers: [.shift]),
+        KeyCap(id: "$", label: "$", scancode: 0x15, extraModifiers: [.shift]),
+        KeyCap(id: "&", label: "&", scancode: 0x1A, extraModifiers: [.shift]),
+        KeyCap(id: "@", label: "@", scancode: 0x13, extraModifiers: [.shift]),
+        KeyCap(id: "\"", label: "\"", scancode: 0x27, extraModifiers: [.shift])
+    ]
+
+    static let symbolRow3: [KeyCap] = [
+        KeyCap(id: ".", label: ".", scancode: 0x2F),
+        KeyCap(id: ",", label: ",", scancode: 0x2B),
+        KeyCap(id: "?", label: "?", scancode: 0x2C, extraModifiers: [.shift]),
+        KeyCap(id: "!", label: "!", scancode: 0x12, extraModifiers: [.shift]),
+        KeyCap(id: "'", label: "'", scancode: 0x27),
+        KeyCap(id: "_", label: "_", scancode: 0x1B, extraModifiers: [.shift]),
+        KeyCap(id: "+", label: "+", scancode: 0x18, extraModifiers: [.shift]),
+        KeyCap(id: "=", label: "=", scancode: 0x18),
+        KeyCap(id: "#", label: "#", scancode: 0x14, extraModifiers: [.shift])
+    ]
+
+    static var symbolLayerKeys: [KeyCap] {
+        digitRow + symbolRow2 + symbolRow3
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             modifierStrip
-            keyRow(row1)
-            keyRow(row2)
+            keyRow(showingSymbols ? Self.digitRow : Self.letterRow1)
+            keyRow(showingSymbols ? Self.symbolRow2 : Self.letterRow2)
             HStack(spacing: 6) {
-                keyRow(row3)
+                keyRow(showingSymbols ? Self.symbolRow3 : Self.letterRow3)
                 actionKey("⌫", scancode: MacKeycodeMap.deleteBackward, minWidth: 44)
             }
             bottomRow
@@ -77,12 +128,19 @@ struct MacKeyboardView: View {
 
     private var bottomRow: some View {
         HStack(spacing: 6) {
-            actionKey("Space", scancode: MacKeycodeMap.space, minWidth: 110)
-            actionKey("⏎", scancode: MacKeycodeMap.returnKey, minWidth: 48)
-            actionKey("←", scancode: MacKeycodeMap.leftArrow, minWidth: 34)
-            actionKey("↓", scancode: MacKeycodeMap.downArrow, minWidth: 34)
-            actionKey("↑", scancode: MacKeycodeMap.upArrow, minWidth: 34)
-            actionKey("→", scancode: MacKeycodeMap.rightArrow, minWidth: 34)
+            Button(showingSymbols ? "ABC" : "123") {
+                showingSymbols.toggle()
+            }
+            .font(.caption.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 36)
+            .padding(.horizontal, 6)
+            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+            actionKey("Space", scancode: MacKeycodeMap.space, minWidth: 88)
+            actionKey("⏎", scancode: MacKeycodeMap.returnKey, minWidth: 44)
+            actionKey("←", scancode: MacKeycodeMap.leftArrow, minWidth: 32)
+            actionKey("↓", scancode: MacKeycodeMap.downArrow, minWidth: 32)
+            actionKey("↑", scancode: MacKeycodeMap.upArrow, minWidth: 32)
+            actionKey("→", scancode: MacKeycodeMap.rightArrow, minWidth: 32)
         }
     }
 
@@ -90,7 +148,9 @@ struct MacKeyboardView: View {
         HStack(spacing: 5) {
             ForEach(keys) { key in
                 Button(key.label) {
-                    Task { await store.tapOnScreenKey(scancode: key.scancode) }
+                    Task {
+                        await store.tapOnScreenKey(scancode: key.scancode, extraModifiers: key.extraModifiers)
+                    }
                 }
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: 38)

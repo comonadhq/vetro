@@ -403,8 +403,8 @@ struct ClientPhysicalInputTests {
         #expect(forwarder.counters.keysReleasedCount == 1)
     }
 
-    @Test("On-screen Mac keyboard applies sticky modifiers and resets them after key tap")
-    func onScreenMacKeyboardAppliesOneShotModifiers() {
+    @Test("On-screen Mac keyboard applies sticky modifiers, digits, and symbol keys")
+    func onScreenMacKeyboardAppliesOneShotModifiers() throws {
         var forwarder = PhysicalKeyboardForwarder()
         forwarder.toggleOnScreenModifier(.command)
         #expect(forwarder.onScreenModifiers == [.command])
@@ -418,5 +418,18 @@ struct ClientPhysicalInputTests {
         )
         #expect(forwarder.onScreenModifiers.isEmpty)
         #expect(forwarder.heldScancodes.isEmpty)
+
+        let symbolLabels = Set(MacKeyboardView.symbolLayerKeys.map(\.label))
+        for required in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "/", ":", "@", "-", "_", "?", "!"] {
+            #expect(symbolLabels.contains(required))
+        }
+        let atKey = try #require(MacKeyboardView.symbolLayerKeys.first { $0.label == "@" })
+        let atEvents = forwarder.tapOnScreenKey(scancode: atKey.scancode, extraModifiers: atKey.extraModifiers)
+        #expect(
+            atEvents == [
+                .key(scancode: 0x13, isDown: true, modifiers: [.shift]),
+                .key(scancode: 0x13, isDown: false, modifiers: [])
+            ]
+        )
     }
 }

@@ -91,8 +91,8 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
-    mutating func tapOnScreenKey(scancode: UInt16) -> [InputEvent] {
-        let modifiers = onScreenModifiers
+    mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {
+        let modifiers = onScreenModifiers.union(extraModifiers)
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
