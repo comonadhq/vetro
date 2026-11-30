@@ -144,7 +144,6 @@ final class HardwareVideoRenderer {
         sink.flushAndReset()
         converter.reset()
         recoveryState = .awaitingKeyframe
-        keyframeRequestInFlight = false
     }
 
     func handleSceneDidBecomeActive() {

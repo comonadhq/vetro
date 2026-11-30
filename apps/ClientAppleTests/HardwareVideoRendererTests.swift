@@ -123,6 +123,10 @@ struct HardwareVideoRendererTests {
         #expect(sink.layerStatus != .failed)
         #expect(keyframeRequestCount == 1)
 
+        renderer.handleSceneDidEnterBackground()
+        renderer.handleSceneDidBecomeActive()
+        #expect(keyframeRequestCount == 1)
+
         let droppedDelta = try VideoFramePacket(
             sequence: 2,
             timestampUs: 1_033_333,
@@ -151,6 +155,10 @@ struct HardwareVideoRendererTests {
         #expect(renderer.recoveryState == .streaming)
         #expect(sink.enqueuedBuffers.count == 3)
         #expect(keyframeRequestCount == 1)
+
+        renderer.handleSceneDidEnterBackground()
+        renderer.handleSceneDidBecomeActive()
+        #expect(keyframeRequestCount == 2)
     }
 
     @Test("Sequence gap drops broken delta frame and emits 1 requestKeyframe until fresh IDR")
