@@ -210,6 +210,8 @@
                     let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: pts)
                     if completeStatus != noErr {
                         finish(.failure(.encodingFailed(completeStatus)))
+                    } else {
+                        finish(.failure(.encodingFailed(-1)))
                     }
                 }
             } catch let captureError as CaptureError {

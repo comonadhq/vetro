@@ -114,14 +114,31 @@ public actor QuicStreamChannel {
             throw .connectionClosed
         }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                connection.send(content: data, completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: NetworkAdapterError.connectionFailed(error.localizedDescription))
-                    } else {
-                        continuation.resume()
-                    }
-                })
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    let resumed = Mutex(false)
+                    connection.send(content: data, completion: .contentProcessed { error in
+                        let shouldResume = resumed.withLock { already in
+                            guard !already else {
+                                return false
+                            }
+                            already = true
+                            return true
+                        }
+                        guard shouldResume else {
+                            return
+                        }
+                        if let error {
+                            continuation.resume(
+                                throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
+                            )
+                        } else {
+                            continuation.resume()
+                        }
+                    })
+                }
+            } onCancel: {
+                connection.cancel()
             }
         } catch let adapterError as NetworkAdapterError {
             throw adapterError
@@ -261,25 +278,29 @@ func startListenerAndAwaitPort(
     queue: DispatchQueue
 ) async throws(NetworkAdapterError) -> UInt16 {
     do {
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
-            let resumed = Mutex(false)
-            nwListener.stateUpdateHandler = { state in
-                guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
-                    return
-                }
-                let shouldResume = resumed.withLock { alreadyResumed in
-                    guard !alreadyResumed else {
-                        return false
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
+                let resumed = Mutex(false)
+                nwListener.stateUpdateHandler = { state in
+                    guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
+                        return
                     }
-                    alreadyResumed = true
-                    return true
+                    let shouldResume = resumed.withLock { alreadyResumed in
+                        guard !alreadyResumed else {
+                            return false
+                        }
+                        alreadyResumed = true
+                        return true
+                    }
+                    guard shouldResume else {
+                        return
+                    }
+                    continuation.resume(with: outcome)
                 }
-                guard shouldResume else {
-                    return
-                }
-                continuation.resume(with: outcome)
+                nwListener.start(queue: queue)
             }
-            nwListener.start(queue: queue)
+        } onCancel: {
+            nwListener.cancel()
         }
     } catch let adapterError as NetworkAdapterError {
         throw adapterError
