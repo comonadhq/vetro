@@ -11,9 +11,12 @@ extension TrackpadGestureEngine {
         case .singleFingerCandidate:
             if count == 2 {
                 mode = .twoFingerCandidate(
-                    startPoints: activeTouches,
-                    startCentroid: currentCentroid(),
-                    startTime: timestamp
+                    TwoFingerCandidateState(
+                        startPoints: activeTouches,
+                        startCentroid: currentCentroid(),
+                        startTime: timestamp,
+                        tapDisqualified: false
+                    )
                 )
             } else if count >= 3 {
                 mode = .threeFingerPending(startCentroid: currentCentroid())
@@ -42,9 +45,12 @@ extension TrackpadGestureEngine {
         }
         if touchCount == 2 {
             return .twoFingerCandidate(
-                startPoints: activeTouches,
-                startCentroid: currentCentroid(),
-                startTime: timestamp
+                TwoFingerCandidateState(
+                    startPoints: activeTouches,
+                    startCentroid: currentCentroid(),
+                    startTime: timestamp,
+                    tapDisqualified: false
+                )
             )
         }
         if touchCount >= 3 {
@@ -90,12 +96,8 @@ extension TrackpadGestureEngine {
                 surfaceSize: surfaceSize,
                 cursor: &cursor
             )
-        case let .twoFingerCandidate(startPoints, startCentroid, _):
-            handleTwoFingerCandidateMove(
-                startPoints: startPoints,
-                startCentroid: startCentroid,
-                previousCentroid: previousCentroid
-            )
+        case let .twoFingerCandidate(candidate):
+            handleTwoFingerCandidateMove(candidate: candidate, previousCentroid: previousCentroid)
         case .twoFingerScroll:
             emitScroll(dx: currentCentroid().x - previousCentroid.x, dy: currentCentroid().y - previousCentroid.y)
         case let .threeFingerPending(startCentroid):
@@ -162,22 +164,33 @@ extension TrackpadGestureEngine {
     }
 
     mutating func handleTwoFingerCandidateMove(
-        startPoints: [Int: CGPoint],
-        startCentroid: CGPoint,
+        candidate: TwoFingerCandidateState,
         previousCentroid: CGPoint
     ) -> TrackpadGestureOutput {
+        let drifted = candidate.tapDisqualified
+            || exceededTwoFingerDrift(touches: activeTouches, startPoints: candidate.startPoints)
         guard activeTouches.count >= 2 else {
-            if exceededTwoFingerDrift(touches: activeTouches, startPoints: startPoints) {
+            if drifted {
                 mode = .idle
             }
             return .empty
         }
         let nextCentroid = currentCentroid()
-        guard Self.distance(from: startCentroid, to: nextCentroid) > Self.twoFingerTapMaxDriftPoints else {
-            return .empty
+        if Self.distance(from: candidate.startCentroid, to: nextCentroid) > Self.twoFingerTapMaxDriftPoints {
+            mode = .twoFingerScroll
+            return emitScroll(dx: nextCentroid.x - previousCentroid.x, dy: nextCentroid.y - previousCentroid.y)
         }
-        mode = .twoFingerScroll
-        return emitScroll(dx: nextCentroid.x - previousCentroid.x, dy: nextCentroid.y - previousCentroid.y)
+        if drifted, !candidate.tapDisqualified {
+            mode = .twoFingerCandidate(
+                TwoFingerCandidateState(
+                    startPoints: candidate.startPoints,
+                    startCentroid: candidate.startCentroid,
+                    startTime: candidate.startTime,
+                    tapDisqualified: true
+                )
+            )
+        }
+        return .empty
     }
 
     func exceededTwoFingerDrift(touches: [Int: CGPoint], startPoints: [Int: CGPoint]) -> Bool {
@@ -261,9 +274,10 @@ extension TrackpadGestureEngine {
                 return emitClick(button: .left, cursor: cursor)
             }
             return .empty
-        case let .twoFingerCandidate(startPoints, _, startTime):
+        case let .twoFingerCandidate(candidate):
             let endedMap = Dictionary(uniqueKeysWithValues: endedSamples.map { ($0.id, $0.location) })
-            if exceededTwoFingerDrift(touches: endedMap, startPoints: startPoints) {
+            if candidate.tapDisqualified
+                || exceededTwoFingerDrift(touches: endedMap, startPoints: candidate.startPoints) {
                 mode = .idle
                 return .empty
             }
@@ -271,7 +285,7 @@ extension TrackpadGestureEngine {
                 return .empty
             }
             mode = .idle
-            if timestamp - startTime <= Self.twoFingerTapMaxDurationSeconds {
+            if timestamp - candidate.startTime <= Self.twoFingerTapMaxDurationSeconds {
                 return emitClick(button: .right, cursor: cursor)
             }
             return .empty

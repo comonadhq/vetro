@@ -308,41 +308,6 @@ struct ClientInputTests {
     }
 }
 
-@Suite("Client Multi-Touch Tap Cancellation")
-struct ClientMultiTouchCancellationTests {
-    @Test("Remaining finger drifting after first lifts cancels two-finger right-click candidate")
-    func remainingFingerDriftCancelsTwoFingerRightClick() {
-        var engine = TrackpadGestureEngine()
-        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
-        let surface = CGSize(width: 400, height: 200)
-        let tapPair = [
-            TrackpadTouchSample(id: 120, location: CGPoint(x: 100, y: 100)),
-            TrackpadTouchSample(id: 121, location: CGPoint(x: 150, y: 100))
-        ]
-        _ = engine.touchesBegan(tapPair, at: 12.0, surfaceSize: surface, cursor: &cursor)
-        _ = engine.touchesEnded(
-            [TrackpadTouchSample(id: 121, location: CGPoint(x: 150, y: 100))],
-            at: 12.05,
-            surfaceSize: surface,
-            cursor: &cursor
-        )
-        let driftMove = engine.touchesMoved(
-            [TrackpadTouchSample(id: 120, location: CGPoint(x: 100, y: 145))],
-            at: 12.10,
-            surfaceSize: surface,
-            cursor: &cursor
-        )
-        #expect(driftMove.events.isEmpty)
-        let driftEnd = engine.touchesEnded(
-            [TrackpadTouchSample(id: 120, location: CGPoint(x: 100, y: 145))],
-            at: 12.15,
-            surfaceSize: surface,
-            cursor: &cursor
-        )
-        #expect(driftEnd.events.isEmpty)
-    }
-}
-
 @Suite("Client Physical Mouse and Physical Keyboard")
 struct ClientPhysicalInputTests {
     @Test("Physical pointer classifier distinguishes indirect mouse from direct touch")

@@ -33,13 +33,20 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         let dragTouchID: Int?
     }
 
+    struct TwoFingerCandidateState: Equatable {
+        let startPoints: [Int: CGPoint]
+        let startCentroid: CGPoint
+        let startTime: TimeInterval
+        let tapDisqualified: Bool
+    }
+
     enum Mode: Equatable {
         case idle
         case singleFingerCandidate(touchID: Int, startPoint: CGPoint, startTime: TimeInterval)
         case singleFingerMove
         case holdCueArmed(HoldCueState)
         case dragging(anchorTouchID: Int, dragTouchID: Int)
-        case twoFingerCandidate(startPoints: [Int: CGPoint], startCentroid: CGPoint, startTime: TimeInterval)
+        case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
         case threeFingerPending(startCentroid: CGPoint)
         case threeFingerCommitted
