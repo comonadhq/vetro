@@ -267,15 +267,16 @@ struct HostSessionEdgeTests {
         let controller = fixture.controller
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
-        let firstOffer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
+        let offer = try await controller.beginPairing(mode: .manualDetails, advertisedHost: "127.0.0.1")
+        let hostPublicKey = try #require(controller.hostPublicKey)
 
         let abandonedClient = ClientQuicTransport()
         let abandonedTask = Task {
             try await abandonedClient.pair(
                 host: "127.0.0.1",
                 port: port,
-                hostPublicKey: controller.hostPublicKey,
-                preSharedKey: firstOffer.ticket.preSharedKey,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: offer.ticket.preSharedKey,
                 clientName: "Abandoned iPad"
             )
         }
@@ -292,7 +293,7 @@ struct HostSessionEdgeTests {
         _ = try await secondClient.pair(
             host: "127.0.0.1",
             port: port,
-            hostPublicKey: controller.hostPublicKey,
+            hostPublicKey: hostPublicKey,
             preSharedKey: replacementOffer.ticket.preSharedKey,
             clientName: "Fresh iPhone"
         )
@@ -405,6 +406,37 @@ struct HostSessionEdgeTests {
             _ = try await offlineController.beginPairing(mode: .manualDetails)
         }
         await offlineController.stopHosting()
+    }
+
+    @Test("Keychain identity error blocks hosting until Start Hosting retries and succeeds")
+    func keychainIdentityErrorSurfacesAndRetriesOnStartHosting() async throws {
+        let backend = StubIdentityKeychainBackend()
+        backend.setFailError(.peerPersistenceFailed("keychain locked"))
+        let identityStore = HostIdentityStore(backend: backend)
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let controller = HostSessionController(
+            identityStore: identityStore,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        #expect(controller.hostPublicKey == nil)
+        #expect(controller.lastErrorMessage != nil)
+        await #expect(throws: NetworkAdapterError.peerPersistenceFailed("keychain locked")) {
+            try await controller.startHosting(port: 0)
+        }
+        #expect(controller.isHosting == false)
+
+        backend.setFailError(nil)
+        try await controller.startHosting(port: 0)
+        #expect(controller.isHosting)
+        let loadedKey = try identityStore.loadOrCreateStaticKey()
+        #expect(controller.hostPublicKey == loadedKey.publicKey)
+        await controller.stopHosting()
     }
 }
 

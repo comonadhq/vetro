@@ -8,8 +8,7 @@ struct VetroHostApp: App {
     private let badgeWindowController = SharingBadgeWindowController()
 
     init() {
-        let hostKey = (try? HostIdentityStore().loadOrCreateStaticKey()) ?? NoisePrivateKey()
-        let initialController = HostSessionController(hostStaticKey: hostKey)
+        let initialController = HostSessionController(identityStore: HostIdentityStore())
         _controller = State(initialValue: initialController)
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
