@@ -296,6 +296,9 @@ private extension TrackpadGestureEngine {
         startCentroid: CGPoint,
         previousCentroid: CGPoint
     ) -> TrackpadGestureOutput {
+        guard activeTouches.count >= 2 else {
+            return .empty
+        }
         let nextCentroid = currentCentroid()
         guard Self.distance(from: startCentroid, to: nextCentroid) > Self.twoFingerTapMaxDriftPoints else {
             return .empty
@@ -305,7 +308,9 @@ private extension TrackpadGestureEngine {
     }
 
     mutating func handleThreeFingerMove(startCentroid: CGPoint) -> TrackpadGestureOutput {
-        guard let action = Self.detectThreeFingerSwipe(from: startCentroid, to: currentCentroid()) else {
+        guard activeTouches.count >= 3,
+              let action = Self.detectThreeFingerSwipe(from: startCentroid, to: currentCentroid())
+        else {
             return .empty
         }
         mode = .threeFingerCommitted
@@ -399,13 +404,23 @@ private extension TrackpadGestureEngine {
         case let .holdCueArmed(cue):
             finishHoldCueArmed(cue: cue, endedSamples: endedSamples, cursor: &cursor)
             return .empty
-        case .singleFingerMove, .twoFingerScroll,
-             .threeFingerPending, .threeFingerCommitted, .idle:
-            if activeTouches.isEmpty {
+        case .twoFingerScroll, .threeFingerPending, .singleFingerMove, .threeFingerCommitted, .idle:
+            if activeTouches.count < minimumContacts(for: mode) {
                 mode = .idle
                 cursor.resetCueAndDrag()
             }
             return .empty
+        }
+    }
+
+    func minimumContacts(for currentMode: Mode) -> Int {
+        switch currentMode {
+        case .twoFingerScroll:
+            2
+        case .threeFingerPending:
+            3
+        default:
+            1
         }
     }
 

@@ -239,6 +239,72 @@ struct ClientInputTests {
             timestamp += 1.0
         }
     }
+
+    @Test("Two-finger scroll and three-finger swipe end when a required contact lifts")
+    func multiTouchGesturesEndWhenRequiredContactLifts() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 200)
+
+        let scrollFingers = [
+            TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 100)),
+            TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 100))
+        ]
+        _ = engine.touchesBegan(scrollFingers, at: 10.0, surfaceSize: surface, cursor: &cursor)
+        let scrolling = engine.touchesMoved(
+            [
+                TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 130)),
+                TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 130))
+            ],
+            at: 10.05,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(scrolling.events == [.scroll(deltaX: 0, deltaY: 30, isPrecise: true)])
+
+        _ = engine.touchesEnded(
+            [TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 130))],
+            at: 10.08,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let afterOneLifts = engine.touchesMoved(
+            [TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 170))],
+            at: 10.12,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(afterOneLifts.events.isEmpty)
+        _ = engine.touchesEnded(
+            [TrackpadTouchSample(id: 100, location: CGPoint(x: 100, y: 170))],
+            at: 10.15,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+
+        let threeFingers = [
+            TrackpadTouchSample(id: 110, location: CGPoint(x: 100, y: 100)),
+            TrackpadTouchSample(id: 111, location: CGPoint(x: 140, y: 100)),
+            TrackpadTouchSample(id: 112, location: CGPoint(x: 180, y: 100))
+        ]
+        _ = engine.touchesBegan(threeFingers, at: 11.0, surfaceSize: surface, cursor: &cursor)
+        _ = engine.touchesEnded(
+            [TrackpadTouchSample(id: 112, location: CGPoint(x: 180, y: 100))],
+            at: 11.02,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let twoRemainingMove = engine.touchesMoved(
+            [
+                TrackpadTouchSample(id: 110, location: CGPoint(x: 100, y: 20)),
+                TrackpadTouchSample(id: 111, location: CGPoint(x: 140, y: 20))
+            ],
+            at: 11.06,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(twoRemainingMove.events.isEmpty)
+    }
 }
 
 @Suite("Client Physical Mouse and Physical Keyboard")
