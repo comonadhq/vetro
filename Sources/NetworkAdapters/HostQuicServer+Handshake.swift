@@ -4,18 +4,31 @@ import Foundation
 import Network
 
 extension HostQuicServer {
-    func handleIncomingConnection(_ connection: NWConnection) async {
+    func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        guard !isStopped, acceptedEpoch == serverEpoch else {
+            connection.cancel()
+            return
+        }
+        let connectionID = UUID()
+        connectingConnections[connectionID] = connection
         do {
             try await waitUntilConnectionReady(connection, queue: queue)
         } catch {
+            connectingConnections.removeValue(forKey: connectionID)
+            connection.cancel()
+            return
+        }
+        connectingConnections.removeValue(forKey: connectionID)
+        guard !isStopped, acceptedEpoch == serverEpoch else {
             connection.cancel()
             return
         }
         let channel = QuicStreamChannel(connection: connection)
         do {
-            _ = try await authenticatePeer(on: channel)
+            _ = try await authenticatePeer(on: channel, acceptedEpoch: acceptedEpoch)
         } catch {
-            if let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
+            if !isStopped, acceptedEpoch == serverEpoch,
+               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
             await channel.close()
@@ -35,9 +48,38 @@ extension HostQuicServer {
         }
     }
 
+    func authenticatePeer(
+        on channel: QuicStreamChannel,
+        acceptedEpoch: UInt64
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        try ensureServerEpochValid(acceptedEpoch)
+        let channelID = UUID()
+        acceptedChannels[channelID] = channel
+        defer { acceptedChannels.removeValue(forKey: channelID) }
+
+        let clientMessage = try await channel.readClientHandshake()
+        try ensureServerEpochValid(acceptedEpoch)
+        switch clientMessage {
+        case let .pairing(ticketID, noiseMessage1):
+            return try await authenticatePairingPeer(
+                ticketID: ticketID,
+                noiseMessage1: noiseMessage1,
+                acceptedEpoch: acceptedEpoch,
+                on: channel
+            )
+        case let .reconnect(noiseMessage1):
+            return try await authenticateReconnectPeer(
+                noiseMessage1: noiseMessage1,
+                acceptedEpoch: acceptedEpoch,
+                on: channel
+            )
+        }
+    }
+
     func authenticatePairingPeer(
         ticketID: Data,
         noiseMessage1: Data,
+        acceptedEpoch: UInt64,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
@@ -52,6 +94,7 @@ extension HostQuicServer {
         let attemptID = try reserveHandshakeSlot(
             for: remoteKey,
             on: channel,
+            acceptedEpoch: acceptedEpoch,
             expectedRevocationGeneration: attemptRevocationGeneration
         )
         defer { releaseHandshakeSlot(attemptID) }
@@ -118,6 +161,7 @@ extension HostQuicServer {
 
     func authenticateReconnectPeer(
         noiseMessage1: Data,
+        acceptedEpoch: UInt64,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let responderResult = try runResponderNoiseHandshake(
@@ -137,6 +181,7 @@ extension HostQuicServer {
         let attemptID = try reserveHandshakeSlot(
             for: remoteKey,
             on: channel,
+            acceptedEpoch: acceptedEpoch,
             expectedRevocationGeneration: expectedRevocationGeneration
         )
         defer { releaseHandshakeSlot(attemptID) }
@@ -158,6 +203,12 @@ extension HostQuicServer {
         )
     }
 
+    func ensureServerEpochValid(_ acceptedEpoch: UInt64) throws(NetworkAdapterError) {
+        guard !isStopped, acceptedEpoch == serverEpoch else {
+            throw .connectionClosed
+        }
+    }
+
     func ensurePeerNotRevoking(_ publicKey: NoisePublicKey) throws(NetworkAdapterError) {
         guard (activeRevocations[publicKey] ?? 0) == 0 else {
             throw .unauthorizedPeer
@@ -171,11 +222,10 @@ extension HostQuicServer {
     func reserveHandshakeSlot(
         for remoteKey: NoisePublicKey,
         on channel: QuicStreamChannel,
+        acceptedEpoch: UInt64,
         expectedRevocationGeneration: UInt64
     ) throws(NetworkAdapterError) -> UUID {
-        guard !isStopped else {
-            throw .connectionClosed
-        }
+        try ensureServerEpochValid(acceptedEpoch)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             throw .unauthorizedPeer
         }
@@ -189,6 +239,7 @@ extension HostQuicServer {
         pendingHandshakes[attemptID] = PendingHandshake(
             peerPublicKey: remoteKey,
             channel: channel,
+            serverEpoch: acceptedEpoch,
             revocationGeneration: expectedRevocationGeneration,
             isInvalidated: false
         )
@@ -199,9 +250,11 @@ extension HostQuicServer {
         guard !isStopped else {
             throw .connectionClosed
         }
-        guard let attempt = pendingHandshakes[attemptID],
-              !attempt.isInvalidated,
-              !isPeerRevoked(attempt.peerPublicKey, since: attempt.revocationGeneration) else {
+        guard let attempt = pendingHandshakes[attemptID], !attempt.isInvalidated else {
+            throw .unauthorizedPeer
+        }
+        try ensureServerEpochValid(attempt.serverEpoch)
+        guard !isPeerRevoked(attempt.peerPublicKey, since: attempt.revocationGeneration) else {
             throw .unauthorizedPeer
         }
     }

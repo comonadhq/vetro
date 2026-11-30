@@ -48,6 +48,7 @@ public actor HostQuicServer {
     struct PendingHandshake {
         let peerPublicKey: NoisePublicKey
         let channel: QuicStreamChannel
+        let serverEpoch: UInt64
         let revocationGeneration: UInt64
         var isInvalidated: Bool
     }
@@ -64,7 +65,10 @@ public actor HostQuicServer {
     private var listener: NWListener?
     private var listeningPort: UInt16?
     var isStopped = false
+    var serverEpoch: UInt64 = 0
     var activeConnection: ActiveConnection?
+    var connectingConnections: [UUID: NWConnection] = [:]
+    var acceptedChannels: [UUID: QuicStreamChannel] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
@@ -127,13 +131,32 @@ public actor HostQuicServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        listener?.cancel()
+        listener = nil
+        listeningPort = nil
+        serverEpoch &+= 1
+        let listenEpoch = serverEpoch
         let nwListener = try makeHostNWListener(port: port)
         nwListener.newConnectionHandler = { [weak self] incomingConnection in
             Task {
-                await self?.handleIncomingConnection(incomingConnection)
+                await self?.handleIncomingConnection(incomingConnection, acceptedEpoch: listenEpoch)
             }
         }
-        let readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
+        isStopped = false
+        let readyPort: UInt16
+        do throws(NetworkAdapterError) {
+            readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
+        } catch {
+            nwListener.cancel()
+            if serverEpoch == listenEpoch {
+                isStopped = true
+            }
+            throw error
+        }
+        guard !isStopped, serverEpoch == listenEpoch else {
+            nwListener.cancel()
+            throw .connectionClosed
+        }
         if configuration.enableBonjour {
             let advertisement = BonjourHostAdvertisement(
                 hostName: configuration.hostName,
@@ -148,23 +171,33 @@ public actor HostQuicServer {
         }
         listener = nwListener
         listeningPort = readyPort
-        isStopped = false
         return readyPort
     }
 
     public func stop() async {
         isStopped = true
+        serverEpoch &+= 1
         listener?.cancel()
         listener = nil
         listeningPort = nil
+        let pendingConnections = Array(connectingConnections.values)
+        connectingConnections.removeAll()
+        let unauthenticatedChannels = Array(acceptedChannels.values)
+        acceptedChannels.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
+        let activeChannel = activeConnection?.channel
+        activeConnection = nil
+
+        for pendingConnection in pendingConnections {
+            pendingConnection.cancel()
+        }
+        for channel in unauthenticatedChannels {
+            await channel.close()
+        }
         for pendingChannel in pendingChannels {
             await pendingChannel.close()
         }
-        if let active = activeConnection {
-            activeConnection = nil
-            await active.channel.close()
-        }
+        await activeChannel?.close()
     }
 
     public func setInputEnabled(_ enabled: Bool) throws(NetworkAdapterError) {
@@ -217,13 +250,7 @@ public actor HostQuicServer {
     public func authenticatePeer(
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        let clientMessage = try await channel.readClientHandshake()
-        switch clientMessage {
-        case let .pairing(ticketID, noiseMessage1):
-            return try await authenticatePairingPeer(ticketID: ticketID, noiseMessage1: noiseMessage1, on: channel)
-        case let .reconnect(noiseMessage1):
-            return try await authenticateReconnectPeer(noiseMessage1: noiseMessage1, on: channel)
-        }
+        try await authenticatePeer(on: channel, acceptedEpoch: serverEpoch)
     }
 
     public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {

@@ -199,4 +199,58 @@ struct QuicLifecycleConcurrencyTests {
         await client.close()
         await server.stop()
     }
+
+    @Test("Connection waiting for first handshake message cannot survive stop and register after restart")
+    func preHandshakeConnectionCannotSurviveStopAndRegisterAfterRestart() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let firstPort = try await server.listen(port: 0)
+
+        let queue = DispatchQueue(label: "test.prehandshake.stop")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: firstPort))
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(connection, queue: queue)
+        let staleChannel = QuicStreamChannel(connection: connection)
+        var initiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let msg1 = try initiator.writeMessage()
+        let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+        let wirePrefix = Data(wire.prefix(3))
+        let wireSuffix = Data(wire.dropFirst(3))
+
+        try await staleChannel.sendRaw(wirePrefix)
+        try await Task.sleep(for: .milliseconds(40))
+
+        await server.stop()
+        let restartedPort = try await server.listen(port: 0)
+
+        try? await staleChannel.sendRaw(wireSuffix)
+        let response = try? await HandshakeServerResponse.read(from: staleChannel)
+        if case .accepted = response {
+            Issue.record("Pre-stop connection must be closed on stop and never accepted after restart")
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await server.activePeerPublicKey == nil)
+
+        await staleChannel.close()
+
+        let freshClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await freshClient.connect(host: "127.0.0.1", port: restartedPort, hostPublicKey: hostKey.publicKey)
+        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+
+        await freshClient.close()
+        await server.stop()
+    }
 }
