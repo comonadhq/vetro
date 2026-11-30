@@ -223,6 +223,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
+        NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
         NSBonjourServices:
           - _vetro._udp
     settings:
@@ -255,10 +256,19 @@ targets:
       - target: VetroClient
       - target: CryptoNoise_iOS
         embed: false
+        link: false
       - target: CoreProtocol_iOS
         embed: false
+        link: false
+      - target: RateControl_iOS
+        embed: false
+        link: false
+      - target: TransportCore_iOS
+        embed: false
+        link: false
       - target: NetworkAdapters_iOS
         embed: false
+        link: false
 
 schemes:
   VetroHost:
