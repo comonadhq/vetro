@@ -8,17 +8,23 @@ struct VideoDisplaySurfaceView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let viewportSize = geometry.size
+            let containerSize = geometry.size
+            let fittedRect = PredictedCursorState.fittedVideoRect(videoSize: renderer.videoSize, in: containerSize)
             let zoomScale = cursorState.zoomScale
-            let translateX = -cursorState.viewportOffset.x * viewportSize.width * zoomScale
-            let translateY = -cursorState.viewportOffset.y * viewportSize.height * zoomScale
+            let translateX = -cursorState.viewportOffset.x * fittedRect.width * zoomScale
+            let translateY = -cursorState.viewportOffset.y * fittedRect.height * zoomScale
 
             ZStack(alignment: .topLeading) {
                 Color.black
                 if let displayLayer = renderer.displayLayer {
-                    SampleBufferLayerRepresentable(displayLayer: displayLayer)
-                        .frame(width: viewportSize.width * zoomScale, height: viewportSize.height * zoomScale)
-                        .offset(x: translateX, y: translateY)
+                    ZStack(alignment: .topLeading) {
+                        SampleBufferLayerRepresentable(displayLayer: displayLayer)
+                            .frame(width: fittedRect.width * zoomScale, height: fittedRect.height * zoomScale)
+                            .offset(x: translateX, y: translateY)
+                    }
+                    .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
+                    .clipped()
+                    .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
                 if renderer.renderedFrameCount == 0 {
                     ContentUnavailableView(
@@ -27,9 +33,10 @@ struct VideoDisplaySurfaceView: View {
                         description: Text("Waiting for the first keyframe from your Mac.")
                     )
                     .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: containerSize.width, height: containerSize.height)
                 }
                 PredictedCursorOverlayView(
-                    position: cursorState.cursorPoint(in: viewportSize),
+                    position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
                     isHoldCueActive: cursorState.isHoldCueActive,
                     isDragging: cursorState.isDragging
                 )

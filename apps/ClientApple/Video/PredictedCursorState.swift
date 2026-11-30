@@ -62,6 +62,21 @@ struct PredictedCursorState: Equatable, Sendable {
         isDragging = false
     }
 
+    static func fittedVideoRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
+        guard containerSize.width > 0, containerSize.height > 0 else {
+            return .zero
+        }
+        guard videoSize.width > 0, videoSize.height > 0 else {
+            return CGRect(origin: .zero, size: containerSize)
+        }
+        let scale = min(containerSize.width / videoSize.width, containerSize.height / videoSize.height)
+        let fittedWidth = videoSize.width * scale
+        let fittedHeight = videoSize.height * scale
+        let originX = (containerSize.width - fittedWidth) * 0.5
+        let originY = (containerSize.height - fittedHeight) * 0.5
+        return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
+    }
+
     func cursorPoint(in viewportSize: CGSize) -> CGPoint {
         let visibleSpan = 1.0 / zoomScale
         let localX = (normalizedPosition.x - viewportOffset.x) / visibleSpan
@@ -70,6 +85,12 @@ struct PredictedCursorState: Equatable, Sendable {
             x: Self.clamp(localX, min: 0, max: 1) * viewportSize.width,
             y: Self.clamp(localY, min: 0, max: 1) * viewportSize.height
         )
+    }
+
+    func cursorPoint(in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        let localPoint = cursorPoint(in: fitted.size)
+        return CGPoint(x: fitted.origin.x + localPoint.x, y: fitted.origin.y + localPoint.y)
     }
 
     private mutating func recenterViewportForPointer() {

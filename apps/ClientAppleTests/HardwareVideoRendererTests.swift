@@ -410,4 +410,41 @@ struct HardwareVideoRendererTests {
         #expect(renderer.recoveryState == .streaming)
         #expect(keyframeRequestCount == 1)
     }
+
+    @Test("Predicted cursor aligns with aspect-fitted video rect in letterboxed and pillarboxed containers")
+    func predictedCursorUsesFittedVideoRect() {
+        let letterboxRect = PredictedCursorState.fittedVideoRect(
+            videoSize: CGSize(width: 1600, height: 900),
+            in: CGSize(width: 390, height: 400)
+        )
+        #expect(abs(letterboxRect.origin.x - 0) < 0.001)
+        #expect(abs(letterboxRect.origin.y - 90.3125) < 0.001)
+        #expect(abs(letterboxRect.width - 390) < 0.001)
+        #expect(abs(letterboxRect.height - 219.375) < 0.001)
+
+        let pillarboxRect = PredictedCursorState.fittedVideoRect(
+            videoSize: CGSize(width: 900, height: 1600),
+            in: CGSize(width: 400, height: 400)
+        )
+        #expect(abs(pillarboxRect.origin.x - 87.5) < 0.001)
+        #expect(abs(pillarboxRect.origin.y - 0) < 0.001)
+        #expect(abs(pillarboxRect.width - 225) < 0.001)
+        #expect(abs(pillarboxRect.height - 400) < 0.001)
+
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0, y: 0))
+        let topLeft = cursor.cursorPoint(
+            in: CGSize(width: 390, height: 400),
+            videoSize: CGSize(width: 1600, height: 900)
+        )
+        #expect(abs(topLeft.x - 0) < 0.001)
+        #expect(abs(topLeft.y - 90.3125) < 0.001)
+
+        cursor.applyAbsolutePosition(normalizedX: 1, normalizedY: 1)
+        let bottomRight = cursor.cursorPoint(
+            in: CGSize(width: 390, height: 400),
+            videoSize: CGSize(width: 1600, height: 900)
+        )
+        #expect(abs(bottomRight.x - 390) < 0.001)
+        #expect(abs(bottomRight.y - 309.6875) < 0.001)
+    }
 }
