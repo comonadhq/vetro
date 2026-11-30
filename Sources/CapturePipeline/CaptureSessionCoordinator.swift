@@ -12,6 +12,7 @@
         private let encoderFactory: EncoderFactory
 
         private var captureEpoch: UInt64 = 0
+        private var activeStreamID: UUID?
         private var encoder: (any VideoFrameEncoder)?
         private var rateController: AdaptiveRateController?
         private var packetHandler: PacketHandler?
@@ -46,21 +47,23 @@
             profile: TransportProfile = .localNetwork,
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> DisplayDescriptor {
-            await stop()
-            let displays = try await captureSource.listDisplays()
-            guard !displays.isEmpty else {
-                throw .noDisplaysAvailable
+            captureEpoch &+= 1
+            let startedEpoch = captureEpoch
+            let streamID = UUID()
+            let previous = detachActiveResources()
+            if let previousStreamID = previous.streamID {
+                await captureSource.stopCapture(streamID: previousStreamID)
             }
-            let selected: DisplayDescriptor
-            if let displayID {
-                guard let match = displays.first(where: { $0.id == displayID }) else {
-                    throw .displayNotFound(displayID)
-                }
-                selected = match
-            } else {
-                selected = displays[0]
+            await previous.encoder?.invalidate()
+            guard captureEpoch == startedEpoch else {
+                throw .encoderInvalidated
             }
 
+            let displays = try await captureSource.listDisplays()
+            guard captureEpoch == startedEpoch else {
+                throw .encoderInvalidated
+            }
+            let selected = try Self.selectDisplay(displayID, from: displays)
             let controller = AdaptiveRateController(profile: profile)
             let config = try VideoEncoderConfiguration(
                 codec: codec,
@@ -70,9 +73,7 @@
                 targetFPS: controller.currentFPS
             )
             let newEncoder = try encoderFactory(config)
-
-            captureEpoch &+= 1
-            let startedEpoch = captureEpoch
+            activeStreamID = streamID
             encoder = newEncoder
             rateController = controller
             packetHandler = onEncodedPacket
@@ -85,6 +86,7 @@
 
             do throws(CaptureError) {
                 try await captureSource.startCapture(
+                    streamID: streamID,
                     displayID: selected.id,
                     configuration: config,
                     onFrame: { [weak self] buffer, timestampUs in
@@ -94,11 +96,11 @@
                     }
                 )
             } catch {
-                await cleanupAfterStartFailure(epoch: startedEpoch, encoder: newEncoder)
+                await cleanupAfterStartFailure(epoch: startedEpoch, streamID: streamID, encoder: newEncoder)
                 throw error
             }
             guard captureEpoch == startedEpoch else {
-                await captureSource.stopCapture()
+                await captureSource.stopCapture(streamID: streamID)
                 await newEncoder.invalidate()
                 throw .encoderInvalidated
             }
@@ -151,27 +153,51 @@
 
         public func stop() async {
             captureEpoch &+= 1
+            let previous = detachActiveResources()
+            await captureSource.stopCapture(streamID: nil)
+            await previous.encoder?.invalidate()
+        }
+
+        private func detachActiveResources() -> (streamID: UUID?, encoder: (any VideoFrameEncoder)?) {
             isCapturing = false
             isEncodingFrame = false
             dropUntilKeyframe = false
             activeDisplay = nil
             packetHandler = nil
             rateController = nil
+            let currentStreamID = activeStreamID
+            activeStreamID = nil
             let currentEncoder = encoder
             encoder = nil
-            await captureSource.stopCapture()
-            await currentEncoder?.invalidate()
+            return (currentStreamID, currentEncoder)
         }
 
-        private func cleanupAfterStartFailure(epoch: UInt64, encoder failedEncoder: any VideoFrameEncoder) async {
+        private func cleanupAfterStartFailure(
+            epoch: UInt64,
+            streamID: UUID,
+            encoder failedEncoder: any VideoFrameEncoder
+        ) async {
             if captureEpoch == epoch {
-                isCapturing = false
-                activeDisplay = nil
-                packetHandler = nil
-                rateController = nil
-                encoder = nil
+                _ = detachActiveResources()
             }
+            await captureSource.stopCapture(streamID: streamID)
             await failedEncoder.invalidate()
+        }
+
+        private static func selectDisplay(
+            _ displayID: UInt32?,
+            from displays: [DisplayDescriptor]
+        ) throws(CaptureError) -> DisplayDescriptor {
+            guard !displays.isEmpty else {
+                throw .noDisplaysAvailable
+            }
+            if let displayID {
+                guard let match = displays.first(where: { $0.id == displayID }) else {
+                    throw .displayNotFound(displayID)
+                }
+                return match
+            }
+            return displays[0]
         }
 
         private func handleCapturedFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {

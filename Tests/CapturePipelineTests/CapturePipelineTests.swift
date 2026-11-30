@@ -171,20 +171,113 @@
                 _ = try await deniedCoordinator.start(displayID: nil, codec: .hevc, profile: .localNetwork) { _ in }
             }
         }
+
+        @Test("stop during display enumeration prevents start from opening capture afterward")
+        func stopDuringListDisplaysPreventsLateCaptureStart() async throws {
+            let display = DisplayDescriptor(id: 7, name: "Built-in Display", width: 640, height: 360, scaleFactor: 2)
+            let gatedSource = FakeDisplayCaptureSource(displays: [display])
+            await gatedSource.armListDisplaysGate()
+            let coordinator = CaptureSessionCoordinator(captureSource: gatedSource)
+
+            let startTask = Task {
+                try await coordinator.start(displayID: 7, codec: .hevc, profile: .localNetwork) { _ in }
+            }
+            try await waitUntil { await gatedSource.isWaitingInListDisplays }
+
+            await coordinator.stop()
+            await gatedSource.releaseListDisplaysGate()
+
+            do {
+                _ = try await startTask.value
+                Issue.record("start() must fail after stop() completed during listDisplays()")
+            } catch CaptureError.encoderInvalidated {}
+            #expect(await coordinator.isCapturing == false)
+            #expect(await gatedSource.startCaptureCallCount == 0)
+        }
+
+        @Test("Superseded start cleanup stops only its own stream and keeps the newer stream active")
+        func supersededStartCleanupDoesNotStopNewerStream() async throws {
+            let display = DisplayDescriptor(id: 7, name: "Built-in Display", width: 640, height: 360, scaleFactor: 2)
+            let gatedSource = FakeDisplayCaptureSource(displays: [display])
+            await gatedSource.armFirstStartCaptureGate()
+            let coordinator = CaptureSessionCoordinator(captureSource: gatedSource)
+
+            let firstTask = Task {
+                try await coordinator.start(displayID: 7, codec: .hevc, profile: .localNetwork) { _ in }
+            }
+            try await waitUntil { await gatedSource.isWaitingInStartCapture }
+
+            let packets = Mutex<[VideoFramePacket]>([])
+            _ = try await coordinator.start(displayID: 7, codec: .hevc, profile: .localNetwork) { packet in
+                packets.withLock { $0.append(packet) }
+            }
+            #expect(await coordinator.isCapturing)
+
+            await gatedSource.releaseStartCaptureGate()
+            do {
+                _ = try await firstTask.value
+                Issue.record("Superseded start() must throw encoderInvalidated")
+            } catch CaptureError.encoderInvalidated {}
+
+            let buffer = try makeSyntheticPixelBuffer(width: 640, height: 360, fillByte: 0x40)
+            await gatedSource.emitFrame(buffer, timestampUs: 200_000)
+            try await waitUntil { packets.withLock { $0.count } >= 1 }
+            #expect(await coordinator.isCapturing)
+            await coordinator.stop()
+        }
     }
 
     private actor FakeDisplayCaptureSource: DisplayCaptureSource {
         private let displays: [DisplayDescriptor]
         private let injectedError: CaptureError?
-        private var frameCallback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
+        private var streams: [UUID: @Sendable (CapturedPixelBuffer, UInt64) -> Void] = [:]
         private var lastCallback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
+        private var listGateArmed = false
+        private var listGateWaiter: CheckedContinuation<Void, Never>?
+        private var startGateArmed = false
+        private var startGateWaiter: CheckedContinuation<Void, Never>?
+        private(set) var isWaitingInListDisplays = false
+        private(set) var isWaitingInStartCapture = false
+        private(set) var startCaptureCallCount = 0
 
         init(displays: [DisplayDescriptor], injectedError: CaptureError? = nil) {
             self.displays = displays
             self.injectedError = injectedError
         }
 
+        func armListDisplaysGate() {
+            listGateArmed = true
+        }
+
+        func releaseListDisplaysGate() {
+            listGateArmed = false
+            isWaitingInListDisplays = false
+            if let waiter = listGateWaiter {
+                listGateWaiter = nil
+                waiter.resume()
+            }
+        }
+
+        func armFirstStartCaptureGate() {
+            startGateArmed = true
+        }
+
+        func releaseStartCaptureGate() {
+            startGateArmed = false
+            isWaitingInStartCapture = false
+            if let waiter = startGateWaiter {
+                startGateWaiter = nil
+                waiter.resume()
+            }
+        }
+
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
+            if listGateArmed {
+                isWaitingInListDisplays = true
+                await withCheckedContinuation { continuation in
+                    listGateWaiter = continuation
+                }
+            }
             if let injectedError {
                 throw injectedError
             }
@@ -192,26 +285,41 @@
         }
 
         func startCapture(
+            streamID: UUID,
             displayID: UInt32,
             configuration _: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError) {
+            startCaptureCallCount += 1
+            if startGateArmed {
+                startGateArmed = false
+                isWaitingInStartCapture = true
+                await withCheckedContinuation { continuation in
+                    startGateWaiter = continuation
+                }
+            }
             if let injectedError {
                 throw injectedError
             }
             guard displays.contains(where: { $0.id == displayID }) else {
                 throw .displayNotFound(displayID)
             }
-            frameCallback = onFrame
+            streams[streamID] = onFrame
             lastCallback = onFrame
         }
 
-        func stopCapture() async {
-            frameCallback = nil
+        func stopCapture(streamID: UUID?) async {
+            if let streamID {
+                streams.removeValue(forKey: streamID)
+            } else {
+                streams.removeAll()
+            }
         }
 
         func emitFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {
-            frameCallback?(buffer, timestampUs)
+            for callback in streams.values {
+                callback(buffer, timestampUs)
+            }
         }
 
         func emitLateFrameAfterStop(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {

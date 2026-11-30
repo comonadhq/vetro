@@ -9,11 +9,12 @@
     public protocol DisplayCaptureSource: Sendable {
         func listDisplays() async throws(CaptureError) -> [DisplayDescriptor]
         func startCapture(
+            streamID: UUID,
             displayID: UInt32,
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError)
-        func stopCapture() async
+        func stopCapture(streamID: UUID?) async
     }
 
     private final class ScreenStreamDelegate: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -39,6 +40,8 @@
 
     public actor ScreenCaptureKitSource: DisplayCaptureSource {
         private let sampleQueue = DispatchQueue(label: "com.comonadhq.vetro.capture.sck", qos: .userInteractive)
+        private var latestStreamID: UUID?
+        private var activeStreamID: UUID?
         private var activeStream: SCStream?
         private var activeDelegate: ScreenStreamDelegate?
 
@@ -59,12 +62,26 @@
         }
 
         public func startCapture(
+            streamID: UUID,
             displayID: UInt32,
             configuration: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError) {
-            await stopCapture()
+            let previousStream = activeStream
+            activeStream = nil
+            activeDelegate = nil
+            activeStreamID = nil
+            latestStreamID = streamID
+            if let previousStream {
+                try? await previousStream.stopCapture()
+            }
+            guard latestStreamID == streamID else {
+                throw .encoderInvalidated
+            }
             let content = try await loadShareableContent()
+            guard latestStreamID == streamID else {
+                throw .encoderInvalidated
+            }
             guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
                 throw .displayNotFound(displayID)
             }
@@ -85,14 +102,30 @@
             } catch {
                 throw Self.mapError(error)
             }
+            guard latestStreamID == streamID else {
+                try? await stream.stopCapture()
+                throw .encoderInvalidated
+            }
             activeDelegate = delegate
             activeStream = stream
+            activeStreamID = streamID
         }
 
-        public func stopCapture() async {
+        public func stopCapture(streamID: UUID?) async {
+            if let streamID {
+                if latestStreamID == streamID {
+                    latestStreamID = nil
+                }
+                guard activeStreamID == streamID else {
+                    return
+                }
+            } else {
+                latestStreamID = nil
+            }
             let stream = activeStream
             activeStream = nil
             activeDelegate = nil
+            activeStreamID = nil
             if let stream {
                 try? await stream.stopCapture()
             }

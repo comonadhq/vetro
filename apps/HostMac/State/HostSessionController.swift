@@ -336,6 +336,10 @@ private extension HostSessionController {
     }
 
     func startCaptureForActiveSession(codec: VideoCodec) async {
+        let expectedPeer = activePeerPublicKey
+        guard expectedPeer != nil else {
+            return
+        }
         let hostServer = server
         do {
             let display = try await captureCoordinator.start(
@@ -351,8 +355,15 @@ private extension HostSessionController {
                     try? await hostServer.sendFrame(frame)
                 }
             )
+            guard activePeerPublicKey == expectedPeer, isSharingBadgeVisible else {
+                await captureCoordinator.stop()
+                isCaptureActive = false
+                return
+            }
             isCaptureActive = true
             await inputEngine.updateDisplayBounds(Self.bounds(for: display))
+        } catch CaptureError.encoderInvalidated {
+            isCaptureActive = false
         } catch CaptureError.screenRecordingPermissionDenied {
             isCaptureActive = false
             screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."

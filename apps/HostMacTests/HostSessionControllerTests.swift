@@ -233,6 +233,7 @@ private struct HostTestFixture {
 
 private actor StubDisplayCaptureSource: DisplayCaptureSource {
     private let displays: [DisplayDescriptor]
+    private var activeStreamID: UUID?
     private var callback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
 
     init(displays: [DisplayDescriptor]) {
@@ -244,6 +245,7 @@ private actor StubDisplayCaptureSource: DisplayCaptureSource {
     }
 
     func startCapture(
+        streamID: UUID,
         displayID: UInt32,
         configuration _: VideoEncoderConfiguration,
         onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
@@ -251,10 +253,15 @@ private actor StubDisplayCaptureSource: DisplayCaptureSource {
         guard displays.contains(where: { $0.id == displayID }) else {
             throw .displayNotFound(displayID)
         }
+        activeStreamID = streamID
         callback = onFrame
     }
 
-    func stopCapture() async {
+    func stopCapture(streamID: UUID?) async {
+        if let streamID, activeStreamID != streamID {
+            return
+        }
+        activeStreamID = nil
         callback = nil
     }
 
