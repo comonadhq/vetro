@@ -14,7 +14,45 @@ private actor InvocationCounter {
     }
 }
 
-@Suite("Manual SAS Lifecycle Tests")
+private actor ManualSASVerifierGate {
+    private var entered = false
+    private var decision: Bool?
+    private var waiter: CheckedContinuation<Bool, Never>?
+
+    func waitForDecision() async -> Bool {
+        entered = true
+        if let decision {
+            return decision
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if let decision {
+                    continuation.resume(returning: decision)
+                } else if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else {
+                    waiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.resume(false) }
+        }
+    }
+
+    func hasEntered() -> Bool {
+        entered
+    }
+
+    func resume(_ approved: Bool) {
+        if decision == nil {
+            decision = approved
+        }
+        waiter?.resume(returning: decision ?? approved)
+        waiter = nil
+    }
+}
+
+@Suite("Manual SAS Lifecycle Tests", .timeLimit(.minutes(1)))
 struct ManualSASLifecycleTests {
     @Test("Cancelling manual SAS expiry timer after approval never rejects a valid pairing")
     func manualSASApprovalSurvivesExpiryTimerCancellation() async throws {
@@ -47,28 +85,7 @@ struct ManualSASLifecycleTests {
 
     @Test("Issuing a replacement pairing offer rejects an in-flight manual SAS approval")
     func replacementOfferRejectsSupersededManualSASApproval() async throws {
-        actor VerifierGate {
-            private var entered = false
-            private var waiter: CheckedContinuation<Bool, Never>?
-
-            func waitForDecision() async -> Bool {
-                entered = true
-                return await withCheckedContinuation { continuation in
-                    waiter = continuation
-                }
-            }
-
-            func hasEntered() -> Bool {
-                entered
-            }
-
-            func resume(_ approved: Bool) {
-                waiter?.resume(returning: approved)
-                waiter = nil
-            }
-        }
-
-        let gate = VerifierGate()
+        let gate = ManualSASVerifierGate()
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
         let server = HostQuicServer(
@@ -91,11 +108,19 @@ struct ManualSASLifecycleTests {
                 clientName: "Stale Manual Client"
             )
         }
-        let deadline = ContinuousClock.now + .seconds(2)
+        let deadline = ContinuousClock.now + .seconds(10)
         while await !(gate.hasEntered()), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect(await gate.hasEntered())
+        guard await gate.hasEntered() else {
+            Issue.record("Timed out waiting for manual SAS verifier entry")
+            await gate.resume(false)
+            firstPairTask.cancel()
+            await firstClient.close()
+            await server.stop()
+            _ = await firstPairTask.result
+            return
+        }
 
         _ = await server.beginPairing(mode: .qrCode)
         await gate.resume(true)

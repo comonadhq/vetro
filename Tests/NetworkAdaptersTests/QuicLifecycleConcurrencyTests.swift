@@ -15,7 +15,6 @@ actor GatedPeerStore: PeerStore {
     private var peersByKeyHex: [String: PairedPeer] = [:]
     private var armedGate: GateOperation?
     private var hasEnteredGate = false
-    private var enterWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
     private var hasReleasedGate = false
 
@@ -32,11 +31,9 @@ actor GatedPeerStore: PeerStore {
     }
 
     func waitUntilGateEntered() async {
-        if hasEnteredGate {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            enterWaiter = continuation
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !hasEnteredGate, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
         }
     }
 
@@ -75,20 +72,24 @@ actor GatedPeerStore: PeerStore {
         }
         armedGate = nil
         hasEnteredGate = true
-        if let waiter = enterWaiter {
-            enterWaiter = nil
-            waiter.resume()
-        }
         guard !hasReleasedGate else {
             return
         }
-        await withCheckedContinuation { continuation in
-            releaseWaiter = continuation
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if hasReleasedGate || Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    releaseWaiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.releaseGate() }
         }
     }
 }
 
-@Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite")
+@Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite", .timeLimit(.minutes(1)))
 struct QuicLifecycleConcurrencyTests {
     @Test("Revocation during suspended reconnect loadPeers rejects the stale allowlist result")
     func revocationDuringSuspendedReconnectLoadPeersRejectsSession() async throws {

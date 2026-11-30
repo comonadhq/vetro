@@ -42,7 +42,7 @@ private actor ActionRecorder {
     }
 }
 
-@Suite("Loopback QUIC Transport, Noise Authentication, Contention, and Revocation")
+@Suite("Loopback QUIC Transport, Noise Authentication, Contention, and Revocation", .timeLimit(.minutes(1)))
 struct QuicTransportTests {
     @Test(
         "Pairing and reconnect round-trip encrypted WireFrames with matching SAS [control:quic-loopback-roundtrip]"

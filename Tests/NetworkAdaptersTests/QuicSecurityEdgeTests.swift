@@ -6,7 +6,46 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite")
+private actor SASMatchCoordinator {
+    private var clientSAS: String?
+    private var hostWaiter: CheckedContinuation<String, Never>?
+
+    func deliverClientSAS(_ sas: String) {
+        clientSAS = sas
+        if let waiter = hostWaiter {
+            hostWaiter = nil
+            waiter.resume(returning: sas)
+        }
+    }
+
+    func waitForClientSAS() async -> String {
+        if let existing = clientSAS {
+            return existing
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if let existing = clientSAS {
+                    continuation.resume(returning: existing)
+                } else if Task.isCancelled {
+                    continuation.resume(returning: "")
+                } else {
+                    hostWaiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter() }
+        }
+    }
+
+    private func cancelWaiter() {
+        if let waiter = hostWaiter {
+            hostWaiter = nil
+            waiter.resume(returning: "")
+        }
+    }
+}
+
+@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite", .timeLimit(.minutes(1)))
 struct QuicSecurityEdgeTests {
     @Test("Concurrent receiveFrame and sendFrame preserve Noise sendNonce across suspension")
     func concurrentReceiveAndSendPreservesSendNonce() async throws {
@@ -165,28 +204,6 @@ struct QuicSecurityEdgeTests {
 
     @Test("Manual Pairing exposes matching provisional SAS on Client before Host approval without deadlock")
     func manualPairingDisplaysProvisionalSASBeforeHostApproval() async throws {
-        actor SASMatchCoordinator {
-            private var clientSAS: String?
-            private var hostWaiter: CheckedContinuation<String, Never>?
-
-            func deliverClientSAS(_ sas: String) {
-                clientSAS = sas
-                if let waiter = hostWaiter {
-                    hostWaiter = nil
-                    waiter.resume(returning: sas)
-                }
-            }
-
-            func waitForClientSAS() async -> String {
-                if let existing = clientSAS {
-                    return existing
-                }
-                return await withCheckedContinuation { continuation in
-                    hostWaiter = continuation
-                }
-            }
-        }
-
         let coordinator = SASMatchCoordinator()
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()

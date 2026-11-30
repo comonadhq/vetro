@@ -7,7 +7,7 @@
     import Synchronization
     import Testing
 
-    @Suite("CapturePipeline VideoToolbox and Coordinator Tests")
+    @Suite("CapturePipeline VideoToolbox and Coordinator Tests", .timeLimit(.minutes(1)))
     struct CapturePipelineTests {
         @Test(
             "VideoToolboxEncoder emits low-latency frames with AllowFrameReordering == false [control:host-capture-vt]",
