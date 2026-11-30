@@ -14,6 +14,7 @@
     { "path": "Sources/NetworkAdapters/**", "obligation": "HOST-SEC-1" },
     { "path": "Tests/CapturePipelineTests/**", "obligation": "HOST-CAP-1" },
     { "path": "Tests/InputEngineTests/**", "obligation": "HOST-REL-1" },
+    { "path": "Tests/NetworkAdaptersTests/**", "obligation": "HOST-SEC-1" },
     { "path": "apps/HostMac/**", "obligation": "HOST-SEC-1" },
     { "path": "apps/HostMacTests/**", "obligation": "HOST-TCC-1" },
     { "path": "formal/*", "obligation": "HOST-REL-1" }
@@ -124,14 +125,14 @@
       { "law": "monad-right", "status": "witnessed", "witness": "control:host-tcc-forced-viewonly" },
       { "law": "monad-assoc", "status": "witnessed", "witness": "control:session-input-guard" }
     ],
-    "typedWitness": "apps/HostMac/State/HostSessionController.swift"
+    "typedWitness": "apps/HostMac/State/HostSessionController+Session.swift"
   },
   "abstraction": {
     "hides": "VideoToolbox Annex-B extraction, ScreenCaptureKit delegate bridging, CGEvent synthesis, and NSPanel badge window management",
     "callersKnow": [
       "VideoToolboxEncoder enforces AllowFrameReordering == false for HEVC and H.264",
-      "InputEngine blocks unauthenticated, view-only, and untrusted-Accessibility input with zero HID calls",
-      "HostSessionController releases all held inputs on disconnect, revocation, TCC loss, view-only, and stop, and performs zero background TCC polls"
+      "InputEngine blocks unauthenticated, view-only, and untrusted-Accessibility input with zero HID calls and retains pending releases until trust returns",
+      "HostSessionController releases all held inputs atomically on disconnect, revocation, TCC loss, view-only, and stop, and performs zero background TCC polls"
     ],
     "deletionTest": "Removing CapturePipeline and InputEngine would push raw CVPixelBuffer handling, Annex-B parsing, CGEvent synthesis, and stuck-modifier recovery directly into SwiftUI views.",
     "alternatives": [
@@ -146,7 +147,7 @@
           "path": "Sources/InputEngine/InputEngine.swift",
           "symbol": "handleInput"
         },
-        "modelAction": "PressKey"
+        "modelAction": "ProcessKeyPress"
       },
       {
         "concrete": {
@@ -157,10 +158,10 @@
       },
       {
         "concrete": {
-          "path": "Sources/InputEngine/InputEngine.swift",
-          "symbol": "releaseAllInputs"
+          "path": "apps/HostMac/State/HostSessionController.swift",
+          "symbol": "recheckPermissions"
         },
-        "modelAction": "DetectAccessibilityLossOnInput"
+        "modelAction": "RecheckPermissions"
       },
       {
         "concrete": {
@@ -176,8 +177,8 @@
     "module": "formal/HostInputSafety.tla",
     "config": "formal/HostInputSafety.cfg",
     "dependencies": [],
-    "bounds": ["Two keys k1 and k2, two mouse buttons left and right, one active Session with toggleable Accessibility consent"],
-    "fairness": ["Weak fairness on DetectAccessibilityLossOnInput so mid-session TCC loss releases held inputs"],
+    "bounds": ["Two keys k1 and k2, two mouse buttons left and right, one active Session with explicit pendingInput arrival, pendingReleases retry tracking, and toggleable Accessibility consent"],
+    "fairness": ["Weak fairness only on ProcessKeyPress when pendingInput is true so idle sessions perform zero background TCC polls while arrived input detects Accessibility loss"],
     "invariants": [
       "TypeOK",
       "NoInjectionWhenBlocked",
@@ -185,20 +186,20 @@
       "BadgeMatchesActiveSession",
       "ForcedViewOnlyDisablesInput"
     ],
-    "properties": ["LostAccessibilityReleasesInputs"]
+    "properties": ["PendingInputDetectsAccessibilityLoss"]
   },
   "negative": {
     "file": "formal/HostInputSafety.tla",
-    "action": "ToggleViewOnlyOn",
-    "original": "    /\\ heldKeys' = {}\n",
-    "replacement": "    /\\ heldKeys' = heldKeys\n",
-    "defect": "ToggleViewOnlyOn fails to release held keys when entering view-only mode, leaving stuck keys on the Host",
+    "action": "ProcessKeyPress",
+    "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted\n",
+    "replacement": "    /\\ IF sessionActive /\\ ~forcedViewOnly /\\ accessibilityTrusted\n",
+    "defect": "ProcessKeyPress omits the inputEnabled view-only check, allowing a queued input event to inject while blocked and violating NoInjectionWhenBlocked",
     "expect": {
       "kind": "invariant",
-      "name": "NoStuckInputsWhenInactiveOrViewOnly"
+      "name": "NoInjectionWhenBlocked"
     }
   },
   "limits": [
-    "Finite model proves two-key and two-button Host input safety and badge coupling; real VideoToolbox compression and loopback QUIC delivery are proven by Swift Testing and Xcode Host tests."
+    "Finite model proves two-key and two-button Host input safety, pending release preservation, zero-poll input-triggered TCC detection, and badge coupling; real VideoToolbox compression and loopback QUIC delivery are proven by Swift Testing and Xcode Host tests."
   ]
 }
