@@ -45,15 +45,29 @@ final class PhysicalKeyboardResponderView: UIView {
         guard window != nil else {
             return
         }
-        if shouldCaptureFocus {
-            if !isFirstResponder, becomeFirstResponder() {
-                Task { @MainActor [weak self] in
-                    await self?.store.setWorkspaceFocused(true)
-                }
-            }
+        let transitioned: Bool = if shouldCaptureFocus {
+            !isFirstResponder && becomeFirstResponder()
         } else if isFirstResponder {
-            _ = resignFirstResponder()
+            resignFirstResponder()
+        } else {
+            false
         }
+        let actualFocused = isFirstResponder
+        if !transitioned, store.isResponderFocused != actualFocused {
+            Task { @MainActor [weak self] in
+                await self?.store.setWorkspaceFocused(actualFocused, reason: .workspaceBlurred)
+            }
+        }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became, !store.isResponderFocused {
+            Task { @MainActor [weak self] in
+                await self?.store.setWorkspaceFocused(true)
+            }
+        }
+        return became
     }
 
     override func resignFirstResponder() -> Bool {
@@ -103,9 +117,31 @@ final class PhysicalKeyboardResponderView: UIView {
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        super.pressesCancelled(presses, with: event)
+        let cancelledKeys = presses.compactMap { press -> (hidUsageCode: UInt16, modifierFlags: UIKeyModifierFlags)? in
+            guard let key = press.key else {
+                return nil
+            }
+            return (UInt16(truncatingIfNeeded: key.keyCode.rawValue), key.modifierFlags)
+        }
         Task { @MainActor [weak self] in
-            await self?.store.setWorkspaceFocused(false, reason: .workspaceBlurred)
+            await self?.releaseCancelledPhysicalKeys(cancelledKeys)
+        }
+        super.pressesCancelled(presses, with: event)
+    }
+
+    func releaseCancelledPhysicalKeys(
+        _ keys: [(hidUsageCode: UInt16, modifierFlags: UIKeyModifierFlags)]
+    ) async {
+        if keys.isEmpty {
+            await store.releaseHeldPhysicalKeysWithoutPausing()
+        } else {
+            for key in keys {
+                await forwardPhysicalKey(
+                    hidUsageCode: key.hidUsageCode,
+                    modifierFlags: key.modifierFlags,
+                    isDown: false
+                )
+            }
         }
     }
 

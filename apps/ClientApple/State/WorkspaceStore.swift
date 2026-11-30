@@ -174,6 +174,14 @@ final class WorkspaceStore {
         await dispatchInputEvents(events, allowWhileViewOnly: true)
     }
 
+    func releaseHeldPhysicalKeysWithoutPausing() async {
+        let events = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        guard !events.isEmpty else {
+            return
+        }
+        await dispatchInputEvents(events, allowWhileViewOnly: true)
+    }
+
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {
         isResponderFocused = focused
         await reconcileWorkspaceFocus(pauseReason: reason)
