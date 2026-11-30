@@ -15,6 +15,8 @@ configs:
   SelfHostedRelease: release
 
 configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
   SelfHostedDebug: Config/SelfHosted.xcconfig
   SelfHostedRelease: Config/SelfHosted.xcconfig
 
@@ -24,10 +26,12 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
-    CODE_SIGN_IDENTITY: "-"
+  configs:
+    Debug:
+      CODE_SIGN_IDENTITY: "-"
+    SelfHostedDebug:
+      CODE_SIGN_IDENTITY: "-"
 
 targets:
   CryptoNoise:
@@ -156,6 +160,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host
         INFOPLIST_FILE: HostMac/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: CryptoNoise_macOS
         embed: false
@@ -219,10 +224,20 @@ targets:
         CFBundleDisplayName: Vetro
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
         NSBonjourServices:
@@ -232,6 +247,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.client
         INFOPLIST_FILE: ClientApple/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        SelfHostedDebug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_IDENTITY: "Apple Development"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+        SelfHostedRelease:
+          CODE_SIGN_IDENTITY: "Apple Development"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
     dependencies:
       - target: CryptoNoise_iOS
         embed: false

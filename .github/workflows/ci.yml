@@ -53,7 +53,7 @@ jobs:
 
       - name: Generate Xcode project and run VetroHost and VetroClient tests
         run: |
-          xcodegen generate --project apps
+          ./scripts/verify-xcode-cloud-setup.sh
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO

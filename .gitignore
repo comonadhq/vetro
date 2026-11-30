@@ -15,4 +15,5 @@ DerivedData/
 *.pkg
 .env
 .env.*
+Config/XcodeCloud.xcconfig
 apps/Vetro.xcodeproj
