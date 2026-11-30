@@ -216,10 +216,6 @@ final class HostSessionController {
         try await server.revokePeer(publicKey: publicKey)
         pairedPeers = await (try? peerStore.loadPeers()) ?? []
     }
-
-    func refreshPairedPeers() async {
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
-    }
 }
 
 private extension HostSessionController {
