@@ -202,13 +202,25 @@
             await gatedSource.armFirstStartCaptureGate()
             let coordinator = CaptureSessionCoordinator(captureSource: gatedSource)
 
+            let firstOwner = UUID()
+            let secondOwner = UUID()
             let firstTask = Task {
-                try await coordinator.start(displayID: 7, codec: .hevc, profile: .localNetwork) { _ in }
+                try await coordinator.start(
+                    ownerID: firstOwner,
+                    displayID: 7,
+                    codec: .hevc,
+                    profile: .localNetwork
+                ) { _ in }
             }
             try await waitUntil { await gatedSource.isWaitingInStartCapture }
 
             let packets = Mutex<[VideoFramePacket]>([])
-            _ = try await coordinator.start(displayID: 7, codec: .hevc, profile: .localNetwork) { packet in
+            _ = try await coordinator.start(
+                ownerID: secondOwner,
+                displayID: 7,
+                codec: .hevc,
+                profile: .localNetwork
+            ) { packet in
                 packets.withLock { $0.append(packet) }
             }
             #expect(await coordinator.isCapturing)
@@ -219,11 +231,13 @@
                 Issue.record("Superseded start() must throw encoderInvalidated")
             } catch CaptureError.encoderInvalidated {}
 
+            await coordinator.stop(ownerID: firstOwner)
             let buffer = try makeSyntheticPixelBuffer(width: 640, height: 360, fillByte: 0x40)
             await gatedSource.emitFrame(buffer, timestampUs: 200_000)
             try await waitUntil { packets.withLock { $0.count } >= 1 }
             #expect(await coordinator.isCapturing)
-            await coordinator.stop()
+            await coordinator.stop(ownerID: secondOwner)
+            #expect(await coordinator.isCapturing == false)
         }
     }
 

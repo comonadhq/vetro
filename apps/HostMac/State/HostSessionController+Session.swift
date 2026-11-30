@@ -199,7 +199,7 @@ extension HostSessionController {
             }
             await startCaptureForActiveSession(for: sessionID, codec: supportsHEVC ? .hevc : .h264)
         case let .selectDisplay(displayID):
-            if let switched = try? await captureCoordinator.selectDisplay(displayID),
+            if let switched = try? await captureCoordinator.selectDisplay(displayID, ownerID: sessionID),
                activeSessionID == sessionID {
                 await inputEngine.updateDisplayBounds(displayBoundsResolver(switched.id))
             }
@@ -221,6 +221,7 @@ extension HostSessionController {
         }
         do {
             let display = try await captureCoordinator.start(
+                ownerID: sessionID,
                 displayID: nil,
                 codec: codec,
                 profile: .localNetwork,
@@ -234,19 +235,25 @@ extension HostSessionController {
                 }
             )
             guard activeSessionID == sessionID, isSharingBadgeVisible else {
-                await captureCoordinator.stop()
-                isCaptureActive = false
+                await captureCoordinator.stop(ownerID: sessionID)
                 return
             }
             isCaptureActive = true
             await inputEngine.updateDisplayBounds(displayBoundsResolver(display.id))
         } catch CaptureError.encoderInvalidated {
-            isCaptureActive = false
+            if activeSessionID == sessionID {
+                isCaptureActive = false
+            }
         } catch CaptureError.screenRecordingPermissionDenied {
-            isCaptureActive = false
-            screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
+            if activeSessionID == sessionID {
+                isCaptureActive = false
+                screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
+            }
         } catch {
-            if codec == .hevc, activeSessionID == sessionID, isSharingBadgeVisible {
+            guard activeSessionID == sessionID else {
+                return
+            }
+            if codec == .hevc, isSharingBadgeVisible {
                 await startCaptureForActiveSession(for: sessionID, codec: .h264)
                 return
             }

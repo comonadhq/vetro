@@ -12,6 +12,7 @@
         private let encoderFactory: EncoderFactory
 
         private var captureEpoch: UInt64 = 0
+        private var activeOwnerID: UUID?
         private var activeStreamID: UUID?
         private var encoder: (any VideoFrameEncoder)?
         private var rateController: AdaptiveRateController?
@@ -42,6 +43,7 @@
         }
 
         public func start(
+            ownerID: UUID? = nil,
             displayID: UInt32?,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
@@ -51,6 +53,7 @@
             let startedEpoch = captureEpoch
             let streamID = UUID()
             let previous = detachActiveResources()
+            activeOwnerID = ownerID
             if let previousStreamID = previous.streamID {
                 await captureSource.stopCapture(streamID: previousStreamID)
             }
@@ -73,6 +76,7 @@
                 targetFPS: controller.currentFPS
             )
             let newEncoder = try encoderFactory(config)
+            activeOwnerID = ownerID
             activeStreamID = streamID
             encoder = newEncoder
             rateController = controller
@@ -108,11 +112,18 @@
             return selected
         }
 
-        public func selectDisplay(_ displayID: UInt32) async throws(CaptureError) -> DisplayDescriptor {
+        public func selectDisplay(
+            _ displayID: UInt32,
+            ownerID: UUID? = nil
+        ) async throws(CaptureError) -> DisplayDescriptor {
+            if let ownerID, activeOwnerID != ownerID {
+                throw .encoderInvalidated
+            }
             guard let handler = packetHandler else {
                 throw .streamFailed("capture is not active")
             }
             return try await start(
+                ownerID: activeOwnerID,
                 displayID: displayID,
                 codec: currentCodec,
                 profile: currentProfile,
@@ -151,10 +162,13 @@
             return decision
         }
 
-        public func stop() async {
+        public func stop(ownerID: UUID? = nil) async {
+            if let ownerID, activeOwnerID != ownerID {
+                return
+            }
             captureEpoch &+= 1
             let previous = detachActiveResources()
-            await captureSource.stopCapture(streamID: nil)
+            await captureSource.stopCapture(streamID: ownerID == nil ? nil : previous.streamID)
             await previous.encoder?.invalidate()
         }
 
@@ -165,6 +179,7 @@
             activeDisplay = nil
             packetHandler = nil
             rateController = nil
+            activeOwnerID = nil
             let currentStreamID = activeStreamID
             activeStreamID = nil
             let currentEncoder = encoder
