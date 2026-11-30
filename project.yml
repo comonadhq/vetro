@@ -68,6 +68,19 @@ targets:
     dependencies:
       - target: CoreProtocol_${platform}
 
+  NetworkAdapters:
+    type: library.static
+    platform: [macOS, iOS]
+    sources:
+      - path: Sources/NetworkAdapters
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: NetworkAdapters
+    dependencies:
+      - target: CryptoNoise_${platform}
+      - target: CoreProtocol_${platform}
+      - target: TransportCore_${platform}
+
   VetroHost:
     type: application
     platform: macOS
@@ -88,6 +101,7 @@ targets:
       - target: CoreProtocol_macOS
       - target: RateControl_macOS
       - target: TransportCore_macOS
+      - target: NetworkAdapters_macOS
 
   VetroHostTests:
     type: bundle.unit-test
@@ -102,6 +116,7 @@ targets:
       - target: VetroHost
       - target: CryptoNoise_macOS
       - target: CoreProtocol_macOS
+      - target: NetworkAdapters_macOS
 
   VetroClient:
     type: application
@@ -125,6 +140,7 @@ targets:
       - target: CoreProtocol_iOS
       - target: RateControl_iOS
       - target: TransportCore_iOS
+      - target: NetworkAdapters_iOS
 
   VetroClientTests:
     type: bundle.unit-test
@@ -139,6 +155,7 @@ targets:
       - target: VetroClient
       - target: CryptoNoise_iOS
       - target: CoreProtocol_iOS
+      - target: NetworkAdapters_iOS
 
 schemes:
   VetroHost:
