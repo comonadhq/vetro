@@ -236,7 +236,11 @@ struct WorkspaceStoreResponderTests {
         #expect(sentButtons == [false])
         await store.disconnect(reason: "test complete")
     }
+}
 
+@MainActor
+@Suite("WorkspaceStore Disconnect Drain and Operation Exclusivity")
+struct WorkspaceStoreConcurrencyTests {
     @Test("Disconnect drains pending blur key-ups before closing the transport")
     func disconnectDrainsPendingBlurReleasesBeforeClosing() async throws {
         let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
@@ -332,7 +336,7 @@ struct WorkspaceStoreResponderTests {
         await firstTransport.waitUntilPairingPaused()
 
         await #expect(
-            throws: ClientPairingError.transportFailed("Another pairing attempt is already in progress.")
+            throws: ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         ) {
             _ = try await store.pairWithQRURI(uri)
         }
@@ -345,5 +349,65 @@ struct WorkspaceStoreResponderTests {
         let record = try await store.pairWithQRURI(uri)
         #expect(record.hostName == "Studio Mac")
         #expect(await secondTransport.pairCallCount == 1)
+    }
+
+    @Test("WorkspaceStore admits only one pairing or connection attempt at a time")
+    func pairingAndConnectionAreMutuallyExclusive() async throws {
+        let pairingTransport = GatedPairingTransport(pairError: .connectionClosed)
+        let connectTransport = GatedPairingTransport(pairError: nil, pauseConnect: true)
+        let transportIndex = Mutex<Int>(0)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in
+                let idx = transportIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return idx == 1 ? pairingTransport : connectTransport
+            }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://127.0.0.1:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+        let savedRecord = PairedHostRecord(
+            hostName: "Saved Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        let pairTask = Task { @MainActor in
+            _ = try? await store.pairWithQRURI(uri)
+        }
+        await pairingTransport.waitUntilPairingPaused()
+
+        await #expect(throws: ClientPairingError.self) {
+            try await store.connect(to: savedRecord)
+        }
+        #expect(await connectTransport.connectCallCount == 0)
+
+        await pairingTransport.resumePairing()
+        await pairTask.value
+
+        let connectTask = Task { @MainActor in
+            try? await store.connect(to: savedRecord)
+        }
+        await connectTransport.waitUntilPairingPaused()
+
+        await #expect(throws: ClientPairingError.self) {
+            _ = try await store.pairWithQRURI(uri)
+        }
+        await connectTransport.resumePairing()
+        await connectTask.value
+        await store.disconnect(reason: "test complete")
     }
 }

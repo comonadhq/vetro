@@ -33,6 +33,12 @@ enum WorkspaceInputSurfaceMode: String, CaseIterable, Equatable, Sendable {
     case macKeyboard = "Keyboard"
 }
 
+enum StoreOperationState: Equatable, Sendable {
+    case idle
+    case pairing
+    case connecting
+}
+
 @MainActor
 @Observable
 final class WorkspaceStore {
@@ -73,7 +79,7 @@ final class WorkspaceStore {
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
     private var bonjourBrowser: BonjourDiscoveryBrowser?
-    private var isPairingInFlight = false
+    var operationState: StoreOperationState = .idle
 
     init(
         hostStore: PairedHostStore = PairedHostStore(),
@@ -262,11 +268,11 @@ final class WorkspaceStore {
     }
 
     private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
-        guard !isPairingInFlight else {
-            throw .transportFailed("Another pairing attempt is already in progress.")
+        guard operationState == .idle else {
+            throw .transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        isPairingInFlight = true
-        defer { isPairingInFlight = false }
+        operationState = .pairing
+        defer { operationState = .idle }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
         let context = PairingExecutionContext(

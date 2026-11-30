@@ -5,6 +5,11 @@ import NetworkAdapters
 
 extension WorkspaceStore {
     func connect(to record: PairedHostRecord) async throws {
+        guard operationState == .idle else {
+            throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
+        }
+        operationState = .connecting
+        defer { operationState = .idle }
         await disconnect(reason: "switching host")
         lastErrorMessage = nil
         connectionState = .connecting(hostName: record.hostName)
