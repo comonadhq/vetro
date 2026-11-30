@@ -87,7 +87,6 @@ private final class CameraSessionRunner: @unchecked Sendable {
 
 @MainActor
 private final class QRCameraCaptureViewController: UIViewController {
-    private let onScannedCode: (String) -> Void
     private let onCameraError: (ClientPairingError) -> Void
     private let runner = CameraSessionRunner()
     private let metadataDelegate: MetadataRelay
@@ -106,7 +105,6 @@ private final class QRCameraCaptureViewController: UIViewController {
         onScannedCode: @escaping (String) -> Void,
         onCameraError: @escaping (ClientPairingError) -> Void
     ) {
-        self.onScannedCode = onScannedCode
         self.onCameraError = onCameraError
         metadataDelegate = MetadataRelay(onQRCode: onScannedCode)
         super.init(nibName: nil, bundle: nil)
