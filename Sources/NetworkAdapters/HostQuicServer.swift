@@ -54,11 +54,6 @@ public actor HostQuicServer {
         var isInvalidated: Bool
     }
 
-    struct PairingSaveMarker {
-        let saveGeneration: UInt64
-        let revocationGeneration: UInt64
-    }
-
     public let hostStaticKey: NoisePrivateKey
     public let configuration: HostQuicConfiguration
 
@@ -82,8 +77,8 @@ public actor HostQuicServer {
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
-    var nextPairingSaveGeneration: UInt64 = 0
-    var latestPairingSaves: [NoisePublicKey: PairingSaveMarker] = [:]
+    var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
+    var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
 
@@ -241,13 +236,15 @@ public actor HostQuicServer {
     ) async throws(NetworkAdapterError) {
         activeRevocations[publicKey, default: 0] += 1
         defer { decrementActiveRevocation(for: publicKey) }
-        latestPairingSaves.removeValue(forKey: publicKey)
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
         revocationGenerations[publicKey, default: 0] &+= 1
         for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
             await pendingChannel.close()
         }
         try await peerStore.revokePeer(publicKey: publicKey)
-        latestPairingSaves.removeValue(forKey: publicKey)
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
         revocationGenerations[publicKey, default: 0] &+= 1
         for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
             await pendingChannel.close()

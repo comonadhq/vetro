@@ -136,16 +136,11 @@ extension HostQuicServer {
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
         let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
-        nextPairingSaveGeneration &+= 1
-        let saveGeneration = nextPairingSaveGeneration
         pendingHandshakes[attemptID]?.isPersistingPeer = true
         try await peerStore.savePeer(peer)
         do throws(NetworkAdapterError) {
             try ensurePendingAttemptValid(attemptID)
-            latestPairingSaves[remoteKey] = PairingSaveMarker(
-                saveGeneration: saveGeneration,
-                revocationGeneration: attemptRevocationGeneration
-            )
+            activeSavedPairingAttempts[remoteKey, default: [:]][attemptID] = attemptRevocationGeneration
             try await sendServerHandshakeReady(on: channel, transport: &transport)
             return try await installActiveSession(
                 attemptID: attemptID,
@@ -155,15 +150,18 @@ extension HostQuicServer {
                 on: channel
             )
         } catch {
+            removeSavedPairingAttempt(attemptID, for: remoteKey)
             let wasRevoked = isPeerRevoked(remoteKey, since: attemptRevocationGeneration)
-            let hasNewerUnrevokedSave = latestPairingSaves[remoteKey].map { marker in
-                marker.saveGeneration != saveGeneration
-                    && !isPeerRevoked(remoteKey, since: marker.revocationGeneration)
+            let hasCommittedUnrevokedPairing = committedPairingRevocationGenerations[remoteKey].map {
+                !isPeerRevoked(remoteKey, since: $0)
             } ?? false
-            if !hasNewerUnrevokedSave, !wasAlreadyPaired || wasRevoked {
-                if latestPairingSaves[remoteKey]?.saveGeneration == saveGeneration {
-                    latestPairingSaves.removeValue(forKey: remoteKey)
-                }
+            let hasOtherInFlightUnrevokedSave = (activeSavedPairingAttempts[remoteKey] ?? [:]).values.contains {
+                !isPeerRevoked(remoteKey, since: $0)
+            }
+            let shouldPreservePeer = hasCommittedUnrevokedPairing
+                || hasOtherInFlightUnrevokedSave
+                || (wasAlreadyPaired && !wasRevoked)
+            if !shouldPreservePeer {
                 activeRevocations[remoteKey, default: 0] += 1
                 defer { decrementActiveRevocation(for: remoteKey) }
                 if wasRevoked {
@@ -317,6 +315,18 @@ extension HostQuicServer {
         pendingHandshakes.removeValue(forKey: attemptID)
     }
 
+    func removeSavedPairingAttempt(_ attemptID: UUID, for publicKey: NoisePublicKey) {
+        guard var attempts = activeSavedPairingAttempts[publicKey] else {
+            return
+        }
+        attempts.removeValue(forKey: attemptID)
+        if attempts.isEmpty {
+            activeSavedPairingAttempts.removeValue(forKey: publicKey)
+        } else {
+            activeSavedPairingAttempts[publicKey] = attempts
+        }
+    }
+
     func installActiveSession(
         attemptID: UUID,
         peerID: String,
@@ -325,6 +335,7 @@ extension HostQuicServer {
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         try ensurePendingAttemptValid(attemptID)
+        let attemptRevocationGeneration = pendingHandshakes[attemptID]?.revocationGeneration ?? 0
         var machine = SessionStateMachine()
         do {
             try machine.completeHandshake(peerID: peerID, inputEnabled: configuration.defaultInputEnabled)
@@ -346,6 +357,10 @@ extension HostQuicServer {
             stateMachine: machine,
             shortAuthenticationString: transport.shortAuthenticationString
         )
+        if wasNewlyPaired {
+            committedPairingRevocationGenerations[transport.remoteStaticPublicKey] = attemptRevocationGeneration
+            removeSavedPairingAttempt(attemptID, for: transport.remoteStaticPublicKey)
+        }
         await staleChannel?.close()
         return AuthenticatedPeerSession(
             peerID: peerID,

@@ -266,6 +266,93 @@ struct QuicLifecycleConcurrencyTests {
         await server.stop()
     }
 
+    @Test("Earlier suspended pairing failing ready ack does not delete a second successful pairing record")
+    func earlierSuspendedPairingFailureDoesNotDeleteSecondSuccessfulPairing() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = GatedPeerStore()
+        await peerStore.armGate(on: .savePeer)
+
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+        let firstTicket = await server.beginPairing(mode: .qrCode)
+        let firstChannel = try await openConfirmedPairingChannel(
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            clientKey: clientKey,
+            ticket: firstTicket,
+            clientName: "iPhone First"
+        )
+
+        await peerStore.waitUntilGateEntered()
+
+        let secondTicket = await server.beginPairing(mode: .qrCode)
+        let secondClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await secondClient.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: secondTicket.preSharedKey,
+            clientName: "iPhone Second"
+        )
+        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+
+        await firstChannel.close()
+        try await Task.sleep(for: .milliseconds(50))
+        await peerStore.releaseGate()
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(try await peerStore.loadPeers().count == 1)
+
+        await secondClient.close()
+        let reconnectClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await reconnectClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        #expect(await server.activePeerPublicKey == clientKey.publicKey)
+
+        await reconnectClient.close()
+        await server.stop()
+    }
+
+    private func openConfirmedPairingChannel(
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        clientKey: NoisePrivateKey,
+        ticket: PairingTicket,
+        clientName: String
+    ) async throws -> QuicStreamChannel {
+        var initiator = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostPublicKey,
+            prologue: HostQuicConfiguration.protocolPrologue,
+            preSharedKey: ticket.preSharedKey
+        )
+        let msg1 = try initiator.writeMessage(payload: Data(clientName.utf8))
+        let wire = try HandshakeClientMessage.pairing(ticketID: ticket.ticketID, noiseMessage1: msg1).encode()
+        let queue = DispatchQueue(label: "test.pairing.overlap.rollback")
+        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: nwPort),
+            using: makeClientQuicParameters(queue: queue)
+        )
+        try await waitUntilConnectionReady(connection, queue: queue)
+        let channel = QuicStreamChannel(connection: connection)
+        try await channel.sendRaw(wire)
+        let response = try await HandshakeServerResponse.read(from: channel)
+        guard case let .accepted(msg2) = response else {
+            await channel.close()
+            throw NetworkAdapterError.invalidHandshakeHeader
+        }
+        _ = try initiator.readMessage(msg2)
+        var session = try initiator.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+        let confirm = try session.encrypt(HandshakeConfirmation.clientTag)
+        try await channel.sendLengthPrefixedCiphertext(confirm)
+        return channel
+    }
+}
+
+extension QuicLifecycleConcurrencyTests {
     @Test("Connection waiting for first handshake message cannot survive stop and register after restart")
     func preHandshakeConnectionCannotSurviveStopAndRegisterAfterRestart() async throws {
         let hostKey = NoisePrivateKey()
