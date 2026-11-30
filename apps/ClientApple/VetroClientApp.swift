@@ -1,18 +1,47 @@
 import CoreProtocol
+import Foundation
 import SwiftUI
+
+enum ClientAppBootstrap {
+    static func isRunningUnderTests(environment: [String: String]) -> Bool {
+        environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil
+            || environment["XCTestSessionIdentifier"] != nil
+    }
+
+    @MainActor
+    static func makeInitialStore(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> WorkspaceStore {
+        if isRunningUnderTests(environment: environment) {
+            let memoryBackend = InMemoryClientKeychainBackend()
+            return WorkspaceStore(
+                hostStore: PairedHostStore(backend: memoryBackend),
+                identityStore: ClientIdentityStore(backend: memoryBackend),
+                enableBonjour: false
+            )
+        }
+        return WorkspaceStore()
+    }
+}
 
 @main
 struct VetroClientApp: App {
+    @State private var store: WorkspaceStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        _store = State(initialValue: ClientAppBootstrap.makeInitialStore())
+    }
+
     var body: some Scene {
         WindowGroup {
-            VStack(spacing: 12) {
-                Text("Vetro")
-                    .font(.largeTitle)
-                Text(ClientRuntimeInfo.statusSummary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .padding()
+            WorkspaceRootView(store: store)
+                .onChange(of: scenePhase) { _, nextPhase in
+                    Task {
+                        await store.handleScenePhaseChange(nextPhase)
+                    }
+                }
         }
     }
 }

@@ -1,0 +1,239 @@
+import CoreGraphics
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroClient
+
+@Suite("Client Trackpad Gestures, Physical Mouse, and Physical Keyboard")
+struct ClientInputTests {
+    private struct SwipeCase {
+        let dx: CGFloat
+        let dy: CGFloat
+        let expected: SystemAction
+    }
+
+    @Test("Trackpad emits tap, right-click, and 2-finger scroll [control:client-trackpad-gestures]")
+    func trackpadTapRightClickAndScroll() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 200)
+        let f1 = TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100))
+        let f1End = TrackpadTouchSample(id: 1, location: CGPoint(x: 102, y: 101))
+
+        #expect(engine.touchesBegan([f1], at: 1.0, surfaceSize: surface, cursor: &cursor).events.isEmpty)
+        let tapUp = engine.touchesEnded([f1End], at: 1.12, surfaceSize: surface, cursor: &cursor)
+        #expect(
+            tapUp.events == [
+                .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            ]
+        )
+
+        let pairA = [
+            TrackpadTouchSample(id: 2, location: CGPoint(x: 100, y: 100)),
+            TrackpadTouchSample(id: 3, location: CGPoint(x: 150, y: 100))
+        ]
+        _ = engine.touchesBegan(pairA, at: 2.0, surfaceSize: surface, cursor: &cursor)
+        let rightClick = engine.touchesEnded(pairA, at: 2.15, surfaceSize: surface, cursor: &cursor)
+        #expect(
+            rightClick.events == [
+                .pointerButton(button: .right, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            ]
+        )
+
+        let scrollStart = [
+            TrackpadTouchSample(id: 4, location: CGPoint(x: 100, y: 100)),
+            TrackpadTouchSample(id: 5, location: CGPoint(x: 150, y: 100))
+        ]
+        let scrollEnd = [
+            TrackpadTouchSample(id: 4, location: CGPoint(x: 120, y: 130)),
+            TrackpadTouchSample(id: 5, location: CGPoint(x: 170, y: 130))
+        ]
+        _ = engine.touchesBegan(scrollStart, at: 3.0, surfaceSize: surface, cursor: &cursor)
+        let scrollOut = engine.touchesMoved(scrollEnd, at: 3.05, surfaceSize: surface, cursor: &cursor)
+        #expect(scrollOut.events == [.scroll(deltaX: 20, deltaY: 30, isPrecise: true)])
+    }
+
+    @Test("Hold-1-finger haptic cue plus 2nd-finger drag emits exact drag events and clears on lift")
+    func trackpadHoldCueAndSecondFingerDrag() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 200)
+
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 6, location: CGPoint(x: 100, y: 100))],
+            at: 4.0,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let armed = engine.evaluateHoldTimer(at: 4.35, cursor: &cursor)
+        #expect(armed.haptic == .dragCueArmed)
+        #expect(armed.events.isEmpty)
+        #expect(cursor.isHoldCueActive)
+        #expect(cursor.isDragging == false)
+
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 7, location: CGPoint(x: 180, y: 100))],
+            at: 4.40,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let dragMove = engine.touchesMoved(
+            [TrackpadTouchSample(id: 7, location: CGPoint(x: 220, y: 120))],
+            at: 4.45,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(cursor.isDragging)
+        #expect(dragMove.events.count == 2)
+        #expect(dragMove.events.first == .pointerButton(
+            button: .left,
+            isDown: true,
+            normalizedX: 0.5,
+            normalizedY: 0.5
+        ))
+
+        let dragEnd = engine.touchesEnded(
+            [
+                TrackpadTouchSample(id: 6, location: CGPoint(x: 100, y: 100)),
+                TrackpadTouchSample(id: 7, location: CGPoint(x: 220, y: 120))
+            ],
+            at: 4.55,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(cursor.isDragging == false)
+        #expect(cursor.isHoldCueActive == false)
+        #expect(dragEnd.haptic == .dragEnded)
+        if case let .pointerButton(button, isDown, _, _) = dragEnd.events.first {
+            #expect(button == .left)
+            #expect(isDown == false)
+        } else {
+            Issue.record("Expected left mouse up on drag end")
+        }
+    }
+
+    @Test("Three-finger swipes emit Spaces, Mission Control, and App Switcher once per gesture")
+    func threeFingerSwipesEmitSystemActions() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState()
+        let surface = CGSize(width: 400, height: 200)
+        let cases = [
+            SwipeCase(dx: -64, dy: 0, expected: .spaceRight),
+            SwipeCase(dx: 64, dy: 0, expected: .spaceLeft),
+            SwipeCase(dx: 0, dy: -64, expected: .missionControl),
+            SwipeCase(dx: 0, dy: 64, expected: .appSwitcher)
+        ]
+
+        var nextID = 10
+        var timestamp = 6.0
+        for swipe in cases {
+            let ids = [nextID, nextID + 1, nextID + 2]
+            nextID += 3
+            _ = engine.touchesBegan(
+                [
+                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100, y: 100)),
+                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140, y: 100)),
+                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180, y: 100))
+                ],
+                at: timestamp,
+                surfaceSize: surface,
+                cursor: &cursor
+            )
+            let moved = engine.touchesMoved(
+                [
+                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
+                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
+                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
+                ],
+                at: timestamp + 0.05,
+                surfaceSize: surface,
+                cursor: &cursor
+            )
+            #expect(moved.events == [.systemAction(swipe.expected)])
+            _ = engine.touchesEnded(
+                [
+                    TrackpadTouchSample(id: ids[0], location: CGPoint(x: 100 + swipe.dx, y: 100 + swipe.dy)),
+                    TrackpadTouchSample(id: ids[1], location: CGPoint(x: 140 + swipe.dx, y: 100 + swipe.dy)),
+                    TrackpadTouchSample(id: ids[2], location: CGPoint(x: 180 + swipe.dx, y: 100 + swipe.dy))
+                ],
+                at: timestamp + 0.1,
+                surfaceSize: surface,
+                cursor: &cursor
+            )
+            timestamp += 1.0
+        }
+    }
+
+    @Test("Physical pointer classifier distinguishes indirect mouse from direct touch")
+    func physicalPointerClassificationEmitsMouseEvents() {
+        var cursor = PredictedCursorState()
+        #expect(PhysicalPointerClassifier.classify(touchKind: .indirectPointer) == .physicalMouse)
+        #expect(PhysicalPointerClassifier.classify(touchKind: .directTouch) == .fingerTrackpad)
+
+        let move = PhysicalPointerClassifier.pointerMoveEvent(
+            location: CGPoint(x: 100, y: 50),
+            in: CGSize(width: 400, height: 200),
+            cursor: &cursor
+        )
+        #expect(move == .pointerMove(normalizedX: 0.25, normalizedY: 0.25))
+
+        let click = PhysicalPointerClassifier.mouseButtonEvent(button: .right, isDown: true, cursor: cursor)
+        #expect(click == .pointerButton(button: .right, isDown: true, normalizedX: 0.25, normalizedY: 0.25))
+    }
+
+    @Test("Physical keyboard releases keys on blur and updates Input Check [control:client-keyboard-blur-release]")
+    func physicalKeyboardBlurReleasesHeldKeysAndPausesForwarding() {
+        var forwarder = PhysicalKeyboardForwarder()
+
+        let downA = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [.command])
+        let downSpace = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x2C, modifiers: [.command])
+        #expect(downA == [.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.command])])
+        #expect(downSpace == [.key(scancode: MacKeycodeMap.space, isDown: true, modifiers: [.command])])
+        #expect(forwarder.heldScancodes == [MacKeycodeMap.keyA, MacKeycodeMap.space])
+        #expect(forwarder.counters.keysPressedCount == 2)
+
+        let released = forwarder.pauseAndReleaseAll(reason: .workspaceBlurred)
+        #expect(forwarder.isForwardingPaused)
+        #expect(forwarder.heldScancodes.isEmpty)
+        #expect(forwarder.activeModifiers.isEmpty)
+        #expect(
+            released == [
+                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: []),
+                .key(scancode: MacKeycodeMap.space, isDown: false, modifiers: [])
+            ]
+        )
+        #expect(forwarder.counters.syntheticReleasesCount == 2)
+
+        let ignoredWhilePaused = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        #expect(ignoredWhilePaused.isEmpty)
+        #expect(forwarder.heldScancodes.isEmpty)
+
+        forwarder.resumeForwarding()
+        #expect(forwarder.isForwardingPaused == false)
+        let resumedDown = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x28, modifiers: [])
+        #expect(resumedDown == [.key(scancode: MacKeycodeMap.returnKey, isDown: true, modifiers: [])])
+        let resumedUp = forwarder.handlePhysicalKeyUp(hidUsageCode: 0x28, modifiers: [])
+        #expect(resumedUp == [.key(scancode: MacKeycodeMap.returnKey, isDown: false, modifiers: [])])
+        #expect(forwarder.heldScancodes.isEmpty)
+        #expect(forwarder.counters.keysReleasedCount == 1)
+    }
+
+    @Test("On-screen Mac keyboard applies sticky modifiers and resets them after key tap")
+    func onScreenMacKeyboardAppliesOneShotModifiers() {
+        var forwarder = PhysicalKeyboardForwarder()
+        forwarder.toggleOnScreenModifier(.command)
+        #expect(forwarder.onScreenModifiers == [.command])
+
+        let events = forwarder.tapOnScreenKey(scancode: MacKeycodeMap.keyC)
+        #expect(
+            events == [
+                .key(scancode: MacKeycodeMap.keyC, isDown: true, modifiers: [.command]),
+                .key(scancode: MacKeycodeMap.keyC, isDown: false, modifiers: [])
+            ]
+        )
+        #expect(forwarder.onScreenModifiers.isEmpty)
+        #expect(forwarder.heldScancodes.isEmpty)
+    }
+}

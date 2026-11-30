@@ -1,0 +1,164 @@
+import CoreGraphics
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import VetroClient
+
+@MainActor
+@Suite("WorkspaceStore End-to-End Loopback and Blur Safety", .timeLimit(.minutes(1)))
+struct WorkspaceStoreTests {
+    private final class LoopbackFixture: Sendable {
+        let server: HostQuicServer
+        let pairingURI: String
+        let receivedActions = Mutex<[SessionAction]>([])
+        let latestSessionID = Mutex<UUID?>(nil)
+
+        init(server: HostQuicServer, pairingURI: String) {
+            self.server = server
+            self.pairingURI = pairingURI
+        }
+    }
+
+    @Test("WorkspaceStore pairs, connects over loopback QUIC, and sends synthetic key-up on blur")
+    func loopbackSessionPairsConnectsAndReleasesKeysOnBlur() async throws {
+        let fixture = try await startLoopbackHost()
+        defer {
+            Task { await fixture.server.stop() }
+        }
+
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+
+        let paired = try await store.pairWithQRURI(fixture.pairingURI)
+        #expect(paired.hostName == "Alex Mac")
+        #expect(store.pairedHosts.count == 1)
+
+        try await store.connect(to: paired)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        if case let .connected(hostName, displays, inputEnabled) = store.connectionState {
+            #expect(hostName == "Alex Mac")
+            #expect(displays.count == 1)
+            #expect(inputEnabled == true)
+        } else {
+            Issue.record("Expected connected workspace state")
+        }
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [.shift])
+        try await waitUntilMainActor {
+            fixture.receivedActions.withLock {
+                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift])))
+            }
+        }
+
+        await store.setWorkspaceFocused(false)
+        #expect(store.keyboardForwarder.isForwardingPaused)
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+        try await waitUntilMainActor {
+            fixture.receivedActions.withLock {
+                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])))
+            }
+        }
+
+        await store.disconnect(reason: "test complete")
+        #expect(store.connectionState == .disconnected)
+    }
+
+    @Test("WorkspaceStore requests keyframe on display failure and preserves blur pause across host view-only")
+    func loopbackDisplayFailureAndViewOnlyPreservesBlurState() async throws {
+        let fixture = try await startLoopbackHost()
+        defer {
+            Task { await fixture.server.stop() }
+        }
+
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+
+        let paired = try await store.pairWithQRURI(fixture.pairingURI)
+        try await store.connect(to: paired)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        store.videoRenderer.handleDisplayLayerFailure()
+        try await waitUntilMainActor {
+            fixture.receivedActions.withLock { $0.contains(.acceptControl(.requestKeyframe)) }
+        }
+
+        await store.setWorkspaceFocused(false)
+        #expect(store.keyboardForwarder.isForwardingPaused)
+
+        if let sessionID = fixture.latestSessionID.withLock({ $0 }),
+           let payload = try? ControlMessage.setInputEnabled(false).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try await fixture.server.sendFrame(frame, forSession: sessionID)
+        }
+
+        try await waitUntilMainActor { store.connectionState.isHostInputEnabled == false }
+        #expect(store.keyboardForwarder.isForwardingPaused)
+
+        await store.disconnect(reason: "test complete")
+        #expect(store.connectionState == .disconnected)
+    }
+
+    private func startLoopbackHost() async throws -> LoopbackFixture {
+        let hostKey = NoisePrivateKey()
+        let hostServer = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            configuration: HostQuicConfiguration(hostName: "Alex Mac", defaultInputEnabled: true)
+        )
+        let port = try await hostServer.listen()
+        let ticket = await hostServer.beginPairing(mode: .qrCode)
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
+            endpoints: ["127.0.0.1:\(port)"],
+            hostName: "Alex Mac"
+        ).encodeURI()
+        let fixture = LoopbackFixture(server: hostServer, pairingURI: uri)
+        await hostServer.setFrameHandler { sessionID, action, server in
+            fixture.latestSessionID.withLock { $0 = sessionID }
+            fixture.receivedActions.withLock { $0.append(action) }
+            guard case .acceptControl(.hello) = action else {
+                return
+            }
+            let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 320, height: 180, scaleFactor: 2)
+            if let payload = try? ControlMessage.welcome(
+                   protocolVersion: ControlMessage.currentProtocolVersion,
+                   hostName: "Alex Mac",
+                   displays: [display],
+                   inputEnabled: true
+               ).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await server.sendFrame(frame, forSession: sessionID)
+            }
+        }
+        return fixture
+    }
+
+    private func waitUntilMainActor(
+        timeout: Duration = .seconds(5),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for WorkspaceStore condition")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}
