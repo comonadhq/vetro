@@ -52,20 +52,70 @@ struct PredictedCursorOverlayView: View {
     let isDragging: Bool
 
     var body: some View {
-        ZStack {
-            if isHoldCueActive || isDragging {
-                Circle()
-                    .stroke(isDragging ? Color.accentColor : Color.orange, lineWidth: 2.5)
-                    .frame(width: 28, height: 28)
-            }
-            Image(systemName: "cursorarrow")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.85), radius: 2, x: 0, y: 1)
+        PredictedCursorRepresentable(isHoldCueActive: isHoldCueActive, isDragging: isDragging)
+            .frame(width: 28, height: 28)
+            .position(position)
+            .allowsHitTesting(false)
+    }
+}
+
+private struct PredictedCursorRepresentable: UIViewRepresentable {
+    let isHoldCueActive: Bool
+    let isDragging: Bool
+
+    func makeUIView(context _: Context) -> PredictedCursorIndicatorUIView {
+        PredictedCursorIndicatorUIView()
+    }
+
+    func updateUIView(_ uiView: PredictedCursorIndicatorUIView, context _: Context) {
+        uiView.configure(isHoldCueActive: isHoldCueActive, isDragging: isDragging)
+    }
+}
+
+@MainActor
+final class PredictedCursorIndicatorUIView: UIView {
+    private let iconView = UIImageView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        accessibilityIdentifier = "predicted-cursor"
+        layer.cornerRadius = 14
+        iconView.contentMode = .center
+        iconView.tintColor = .white
+        iconView.image = UIImage(
+            systemName: "cursorarrow",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        )
+        iconView.layer.shadowColor = UIColor.black.withAlphaComponent(0.85).cgColor
+        iconView.layer.shadowRadius = 2
+        iconView.layer.shadowOpacity = 1
+        iconView.layer.shadowOffset = CGSize(width: 0, height: 1)
+        addSubview(iconView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is unavailable for PredictedCursorIndicatorUIView")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        iconView.frame = bounds
+    }
+
+    func configure(isHoldCueActive: Bool, isDragging: Bool) {
+        if isDragging {
+            layer.borderWidth = 2.5
+            layer.borderColor = tintColor.cgColor
+        } else if isHoldCueActive {
+            layer.borderWidth = 2.5
+            layer.borderColor = UIColor.systemOrange.cgColor
+        } else {
+            layer.borderWidth = 0
+            layer.borderColor = nil
         }
-        .position(position)
-        .allowsHitTesting(false)
-        .accessibilityIdentifier("predicted-cursor")
     }
 }
 

@@ -40,10 +40,6 @@ struct HardwareVideoRendererTests {
     func decodesEncodedFramesAndAdvancesPredictedCursor(codec: VideoCodec) async throws {
         let frameCount = 60
         let packets = try TestVideoEncoderHelper.encodeStreamPackets(codec: codec, frameCount: frameCount)
-        let decodeMetrics = try TestVideoEncoderHelper.measureVideoToolboxDecodeFPS(for: packets)
-        #expect(decodeMetrics.decodedCount == frameCount)
-        #expect(decodeMetrics.measuredFPS >= 60.0)
-
         let sink = AVSampleBufferDisplaySink()
         var keyframeRequestCount = 0
         let renderer = HardwareVideoRenderer(sink: sink) {
@@ -65,17 +61,15 @@ struct HardwareVideoRendererTests {
         }
 
         try await waitUntil { sink.displayLayer.superlayer != nil }
+        let initialCursorFrame = try await waitForCursorFrame(in: window)
+        #expect(abs(initialCursorFrame.midX - 160) <= 2)
+        #expect(abs(initialCursorFrame.midY - 90) <= 2)
 
-        let start = ContinuousClock.now
-        for packet in packets {
-            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
-        }
-        let elapsed = start.duration(to: ContinuousClock.now)
-        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        let displayFeedFPS = Double(frameCount) / max(elapsedSeconds, 1e-6)
-
-        try await Task.sleep(for: .milliseconds(50))
-
+        let (distinctDisplayedCount, displayedFPS) = await renderAndMeasureDisplayedFPS(
+            packets: packets,
+            renderer: renderer,
+            sink: sink
+        )
         #expect(renderer.recoveryState == .streaming)
         #expect(renderer.renderedFrameCount == frameCount)
         #expect(renderer.activeCodec == codec)
@@ -83,9 +77,9 @@ struct HardwareVideoRendererTests {
         #expect(sink.layerStatus == .rendering)
         #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
         #expect(keyframeRequestCount == 0)
-        #expect(displayFeedFPS >= 60.0)
+        #expect(distinctDisplayedCount == frameCount)
+        #expect(displayedFPS >= 60.0)
 
-        #expect(cursor.normalizedPosition == CGPoint(x: 0.5, y: 0.5))
         cursor.setZoomScale(2.0)
         let moved = cursor.applyRelativeDelta(
             dx: 160,
@@ -95,15 +89,73 @@ struct HardwareVideoRendererTests {
         )
         #expect(moved == CGPoint(x: 1.0, y: 1.0))
         #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
-        #expect(cursor.cursorPoint(in: CGSize(width: 320, height: 180)) == CGPoint(x: 320, y: 180))
 
         host.rootView = VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor)
         try await waitUntil {
             window.layoutIfNeeded()
             return abs(sink.displayLayer.bounds.width - 640) <= 1 && abs(sink.displayLayer.bounds.height - 360) <= 1
         }
-        #expect(abs(sink.displayLayer.bounds.width - 640) <= 1)
-        #expect(abs(sink.displayLayer.bounds.height - 360) <= 1)
+        let movedCursorFrame = try await waitForCursorFrame(in: window)
+        #expect(abs(movedCursorFrame.midX - 320) <= 2)
+        #expect(abs(movedCursorFrame.midY - 180) <= 2)
+    }
+
+    private func renderAndMeasureDisplayedFPS(
+        packets: [VideoFramePacket],
+        renderer: HardwareVideoRenderer,
+        sink: AVSampleBufferDisplaySink
+    ) async -> (displayedCount: Int, measuredFPS: Double) {
+        var distinctDisplayedCount = 0
+        let start = ContinuousClock.now
+        for (index, packet) in packets.enumerated() {
+            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+            let expectBright = !index.isMultiple(of: 2)
+            if await waitForDisplayedPolarity(on: sink.displayLayer.sampleBufferRenderer, expectBright: expectBright) {
+                distinctDisplayedCount += 1
+            }
+        }
+        let elapsed = start.duration(to: ContinuousClock.now)
+        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return (distinctDisplayedCount, Double(distinctDisplayedCount) / max(elapsedSeconds, 1e-6))
+    }
+
+    private func waitForDisplayedPolarity(
+        on sampleRenderer: AVSampleBufferVideoRenderer,
+        expectBright: Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + .milliseconds(250)
+        while ContinuousClock.now < deadline {
+            if let buffer = sampleRenderer.displayedPixelBuffer(),
+               let luma = TestVideoEncoderHelper.sampleCenterLuma(from: buffer) {
+                let isBright = luma >= 128
+                if isBright == expectBright {
+                    return true
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        return false
+    }
+
+    private func waitForCursorFrame(in window: UIWindow) async throws -> CGRect {
+        try await waitUntil {
+            window.layoutIfNeeded()
+            return Self.findCursorView(in: window) != nil
+        }
+        let cursorView = try #require(Self.findCursorView(in: window))
+        return cursorView.convert(cursorView.bounds, to: window)
+    }
+
+    private static func findCursorView(in root: UIView) -> PredictedCursorIndicatorUIView? {
+        if let cursorView = root as? PredictedCursorIndicatorUIView {
+            return cursorView
+        }
+        for subview in root.subviews {
+            if let match = findCursorView(in: subview) {
+                return match
+            }
+        }
+        return nil
     }
 
     private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {

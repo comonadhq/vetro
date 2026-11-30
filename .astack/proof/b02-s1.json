@@ -205,7 +205,7 @@
   },
   "limits": [
     "Finite model proves two-key blur release, drag release, focus-gated physical keyboard forwarding, and single in-flight keyframe recovery without delta enqueue during recovery.",
-    "iOS Simulator Swift Testing suites verify 60-frame HEVC and H.264 VideoToolbox decode throughput (>= 60 fps), mounted VideoDisplaySurfaceView rendering (.rendering with PredictedCursorOverlayView and zoom alignment), Keychain persistence, and loopback QUIC sessions.",
-    "AVSampleBufferVideoRenderer does not expose a compositor presented-frame counter; physical-device presented frame cadence, hardware decode power, and < 40 ms end-to-end glass-to-glass latency over Wi-Fi require on-device measurement outside iOS Simulator."
+    "iOS Simulator Swift Testing suites verify 60 distinct displayed HEVC and H.264 frames at >= 60 fps via AVSampleBufferVideoRenderer.displayedPixelBuffer() inside mounted VideoDisplaySurfaceView (with rendered PredictedCursorIndicatorUIView coordinates and 2x zoom alignment), Keychain persistence, and loopback QUIC sessions.",
+    "Physical-device hardware decode power and < 40 ms end-to-end glass-to-glass latency over Wi-Fi require on-device measurement outside iOS Simulator."
   ]
 }

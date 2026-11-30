@@ -48,7 +48,7 @@ enum TestVideoEncoderHelper {
         for index in 0 ..< frameCount {
             let isKeyframe = index == 0
             let timestampUs: UInt64 = 1_000_000 + UInt64(index) * frameDurationUs
-            let fillByte = UInt8((0x20 + index * 3) & 0xFF)
+            let fillByte: UInt8 = index.isMultiple(of: 2) ? 0x20 : 0xE0
             let payload = try encodeSingleFrame(
                 session: activeSession,
                 codec: codec,
@@ -70,62 +70,29 @@ enum TestVideoEncoderHelper {
         return packets
     }
 
-    static func measureVideoToolboxDecodeFPS(
-        for packets: [VideoFramePacket]
-    ) throws -> (decodedCount: Int, measuredFPS: Double) {
-        let converter = AnnexBToSampleBufferConverter()
-        let buffers = try packets.map { try converter.convert($0) }
-        guard let firstBuffer = buffers.first,
-              let formatDescription = CMSampleBufferGetFormatDescription(firstBuffer)
-        else {
-            throw ProtocolError.valueOutOfRange("Missing format description for decode benchmark")
+    static func sampleCenterLuma(from pixelBuffer: CVPixelBuffer) -> UInt8? {
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+        let planeCount = CVPixelBufferGetPlaneCount(pixelBuffer)
+        let width = planeCount > 0
+            ? CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+            : CVPixelBufferGetWidth(pixelBuffer)
+        let height = planeCount > 0
+            ? CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+            : CVPixelBufferGetHeight(pixelBuffer)
+        let bytesPerRow = planeCount > 0
+            ? CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+            : CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let baseAddress = planeCount > 0
+            ? CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0)
+            : CVPixelBufferGetBaseAddress(pixelBuffer)
+        guard let baseAddress, width > 0, height > 0 else {
+            return nil
         }
-
-        var session: VTDecompressionSession?
-        let createStatus = VTDecompressionSessionCreate(
-            allocator: kCFAllocatorDefault,
-            formatDescription: formatDescription,
-            decoderSpecification: nil,
-            imageBufferAttributes: nil,
-            outputCallback: nil,
-            decompressionSessionOut: &session
-        )
-        guard createStatus == noErr, let activeSession = session else {
-            throw ProtocolError.valueOutOfRange("VTDecompressionSessionCreate failed \(createStatus)")
-        }
-        defer { VTDecompressionSessionInvalidate(activeSession) }
-
-        let decodedState = Mutex<(count: Int, errorStatus: OSStatus)>((0, noErr))
-        let start = ContinuousClock.now
-        for sampleBuffer in buffers {
-            let status = VTDecompressionSessionDecodeFrame(
-                activeSession,
-                sampleBuffer: sampleBuffer,
-                flags: [],
-                infoFlagsOut: nil
-            ) { callbackStatus, _, imageBuffer, _, _ in
-                decodedState.withLock { state in
-                    if callbackStatus != noErr {
-                        state.errorStatus = callbackStatus
-                    } else if let imageBuffer,
-                              CVPixelBufferGetWidth(imageBuffer) == 320,
-                              CVPixelBufferGetHeight(imageBuffer) == 180 {
-                        state.count += 1
-                    }
-                }
-            }
-            guard status == noErr else {
-                throw ProtocolError.valueOutOfRange("VTDecompressionSessionDecodeFrame failed \(status)")
-            }
-        }
-        let waitStatus = VTDecompressionSessionWaitForAsynchronousFrames(activeSession)
-        let elapsed = start.duration(to: ContinuousClock.now)
-        let result = decodedState.withLock { $0 }
-        guard waitStatus == noErr, result.errorStatus == noErr else {
-            throw ProtocolError.valueOutOfRange("VT decode wait failed \(waitStatus)/\(result.errorStatus)")
-        }
-        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        return (result.count, Double(result.count) / max(seconds, 1e-6))
+        let bytes = baseAddress.assumingMemoryBound(to: UInt8.self)
+        let rowOffset = (height / 2) * bytesPerRow
+        let colOffset = planeCount > 0 ? (width / 2) : (width / 2) * 4
+        return bytes[rowOffset + colOffset]
     }
 
     private static func encodeSingleFrame(
