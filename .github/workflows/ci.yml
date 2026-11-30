@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   verify:
-    name: Build, Test, Fuzz, Lint (macOS)
-    runs-on: macos-15
+    name: Build, Test, Fuzz, Lint (macOS 26)
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,11 +22,20 @@ jobs:
       - name: Build strict (debug)
         run: swift build -Xswiftc -warnings-as-errors
 
-      - name: Run Swift Testing suite
+      - name: Run Swift Testing suite (default)
         run: swift test -Xswiftc -warnings-as-errors
+
+      - name: Run Swift Testing suite (VETRO_DISABLE_BILLING)
+        run: swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING
 
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
+
+      - name: Generate Xcode project and run VetroHost tests
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate --project apps
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS'
 
       - name: Check SwiftFormat
         run: |
