@@ -361,14 +361,20 @@ extension HostQuicServer {
             verifierTask.cancel()
         }
         let expiryTask = Task {
-            try? await Task.sleep(for: .seconds(remainingSeconds))
-            verifierTask.cancel()
+            do {
+                try await Task.sleep(for: .seconds(remainingSeconds))
+                verifierTask.cancel()
+            } catch {
+                return
+            }
         }
         let approved = await verifierTask.value
+        let wasCancelled = verifierTask.isCancelled
         expiryTask.cancel()
+        await expiryTask.value
         await channel.setDisconnectHandler(nil)
         activeManualSASTasks.removeValue(forKey: attemptID)
-        return approved && !verifierTask.isCancelled
+        return approved && !wasCancelled
     }
 
     func releaseHandshakeSlot(_ attemptID: UUID) {
