@@ -46,8 +46,11 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
     private var streams: [UUID: @Sendable (CapturedPixelBuffer, UInt64) -> Void] = [:]
     private var stopGateArmed = false
     private var stopGateWaiter: CheckedContinuation<Void, Never>?
+    private var startGateArmed = false
+    private var startGateWaiter: CheckedContinuation<Void, Never>?
     private var startFailure: CaptureError?
     private(set) var isWaitingInStopCapture = false
+    private(set) var isWaitingInStartCapture = false
 
     init(displays: [DisplayDescriptor], startFailure: CaptureError? = nil) {
         self.displays = displays
@@ -56,6 +59,19 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
 
     func setStartFailure(_ error: CaptureError?) {
         startFailure = error
+    }
+
+    func armNextStartCaptureGate() {
+        startGateArmed = true
+    }
+
+    func releaseStartCaptureGate() {
+        startGateArmed = false
+        isWaitingInStartCapture = false
+        if let waiter = startGateWaiter {
+            startGateWaiter = nil
+            waiter.resume()
+        }
     }
 
     func armNextStopCaptureGate() {
@@ -81,6 +97,13 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
         configuration _: VideoEncoderConfiguration,
         onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
     ) async throws(CaptureError) {
+        if startGateArmed {
+            startGateArmed = false
+            isWaitingInStartCapture = true
+            await withCheckedContinuation { continuation in
+                startGateWaiter = continuation
+            }
+        }
         if let startFailure {
             throw startFailure
         }

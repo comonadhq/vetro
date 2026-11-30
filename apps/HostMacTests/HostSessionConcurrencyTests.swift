@@ -173,6 +173,46 @@ struct HostSessionConcurrencyTests {
         await controller.stopHosting()
     }
 
+    @Test("View-only toggle during hello capture startup never precedes welcome and updates welcome state")
+    func viewOnlyToggleDuringHelloStartupNeverPrecedesWelcome() async throws {
+        let captureSource = StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
+            clientName: "StartupToggle iPhone"
+        )
+
+        await captureSource.armNextStartCaptureGate()
+        let helloTask = Task {
+            try await sendHelloAndAwaitWelcome(on: client, deviceName: "StartupToggle iPhone", supportsHEVC: true)
+        }
+        try await waitUntilMain { await captureSource.isWaitingInStartCapture }
+
+        await controller.setViewOnly(true)
+        await captureSource.releaseStartCaptureGate()
+
+        let welcomeInputEnabled = try await helloTask.value
+        #expect(welcomeInputEnabled == false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(80)) == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     private func pairInteractiveClient(
         controller: HostSessionController,
         hostKey: NoisePrivateKey,

@@ -119,6 +119,16 @@ extension HostSessionController {
         await nextTask.value
     }
 
+    func serializeOnInputPolicyQueue(_ operation: @escaping @MainActor () async -> Void) async {
+        let previousTask = inputPolicyTask
+        let nextTask = Task { @MainActor in
+            await previousTask?.value
+            await operation()
+        }
+        inputPolicyTask = nextTask
+        await nextTask.value
+    }
+
     func applyInteractivePolicy(
         enabled: Bool,
         epoch: UInt64,
@@ -136,6 +146,7 @@ extension HostSessionController {
         }
         let advertisedInputEnabled = enabled && activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
         if notifyClient,
+           activeSessionWelcomeSent,
            let targetSessionID,
            activeSessionID == targetSessionID,
            let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
@@ -235,6 +246,7 @@ extension HostSessionController {
             let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
             activeSessionHasDisplayBounds = false
+            activeSessionWelcomeSent = false
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
@@ -336,27 +348,47 @@ extension HostSessionController {
             codec: supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
-        guard activeSessionID == sessionID else {
-            return
+        await serializeOnInputPolicyQueue { [weak self] in
+            guard let self, self.activeSessionID == sessionID else {
+                return
+            }
+            let effectiveInputEnabled = self.activeSessionHasDisplayBounds && !self.isViewOnly && !self.isForcedViewOnly
+            await self.syncSessionInputState(effectiveInputEnabled, for: sessionID, on: host)
+            guard self.activeSessionID == sessionID else {
+                return
+            }
+            if let payload = try? ControlMessage.welcome(
+                   protocolVersion: ControlMessage.currentProtocolVersion,
+                   hostName: self.hostDisplayName,
+                   displays: displays,
+                   inputEnabled: effectiveInputEnabled
+               ).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await host.sendFrame(frame, forSession: sessionID)
+            }
+            guard self.activeSessionID == sessionID else {
+                return
+            }
+            self.activeSessionWelcomeSent = true
+            if welcomeGate.markWelcomeSent() {
+                await self.captureCoordinator.requestKeyframe()
+            }
         }
-        let effectiveInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
-        if !effectiveInputEnabled {
-            await syncSessionInputDisabled(for: sessionID)
-        }
-        guard activeSessionID == sessionID else {
-            return
-        }
-        if let payload = try? ControlMessage.welcome(
-               protocolVersion: ControlMessage.currentProtocolVersion,
-               hostName: hostDisplayName,
-               displays: displays,
-               inputEnabled: effectiveInputEnabled
-           ).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await host.sendFrame(frame, forSession: sessionID)
-        }
-        if welcomeGate.markWelcomeSent(), activeSessionID == sessionID {
-            await captureCoordinator.requestKeyframe()
+    }
+
+    private func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostQuicServer) async {
+        if enabled {
+            try? await host.setInputEnabled(true, forSession: sessionID)
+            guard activeSessionID == sessionID else {
+                return
+            }
+            await inputEngine.setInputEnabled(true, forSession: sessionID)
+        } else {
+            await inputEngine.setInputEnabled(false, forSession: sessionID)
+            guard activeSessionID == sessionID else {
+                return
+            }
+            try? await host.setInputEnabled(false, forSession: sessionID)
         }
     }
 
@@ -395,7 +427,6 @@ extension HostSessionController {
             }
             activeSessionHasDisplayBounds = true
             isCaptureActive = true
-            await enableInputAfterCaptureBoundsReady(for: sessionID)
         } catch CaptureError.encoderInvalidated {
             if activeSessionID == sessionID {
                 activeSessionHasDisplayBounds = false
@@ -426,49 +457,11 @@ extension HostSessionController {
         isCaptureActive = false
         activeSessionID = nil
         activeSessionHasDisplayBounds = false
+        activeSessionWelcomeSent = false
         activePeerPublicKey = nil
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
-    }
-
-    private func enableInputAfterCaptureBoundsReady(for sessionID: UUID) async {
-        guard !isViewOnly, !isForcedViewOnly else {
-            return
-        }
-        await enqueueInputPolicyUpdate(supersedesPrevious: false) { [weak self] epoch in
-            guard let self,
-                  self.inputPolicyEpoch == epoch,
-                  self.activeSessionID == sessionID,
-                  !self.isViewOnly,
-                  !self.isForcedViewOnly,
-                  self.activeSessionHasDisplayBounds
-            else {
-                return
-            }
-            try? await self.server?.setInputEnabled(true, forSession: sessionID)
-            guard self.inputPolicyEpoch == epoch, self.activeSessionID == sessionID else {
-                return
-            }
-            await self.inputEngine.setInputEnabled(true, forSession: sessionID)
-        }
-    }
-
-    private func syncSessionInputDisabled(for sessionID: UUID) async {
-        await enqueueInputPolicyUpdate(supersedesPrevious: false) { [weak self] epoch in
-            guard let self,
-                  self.inputPolicyEpoch == epoch,
-                  self.activeSessionID == sessionID,
-                  !self.activeSessionHasDisplayBounds || self.isViewOnly || self.isForcedViewOnly
-            else {
-                return
-            }
-            await self.inputEngine.setInputEnabled(false, forSession: sessionID)
-            guard self.inputPolicyEpoch == epoch, self.activeSessionID == sessionID else {
-                return
-            }
-            try? await self.server?.setInputEnabled(false, forSession: sessionID)
-        }
     }
 
     func notifyBadgeObserver() {

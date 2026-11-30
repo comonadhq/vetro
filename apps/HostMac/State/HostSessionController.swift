@@ -60,6 +60,7 @@ final class HostSessionController {
     var screenRecordingBannerMessage: String?
     var activeSessionID: UUID?
     var activeSessionHasDisplayBounds = false
+    var activeSessionWelcomeSent = false
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
     var activeShortAuthenticationString: String?
