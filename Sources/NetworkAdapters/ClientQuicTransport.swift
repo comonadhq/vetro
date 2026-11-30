@@ -4,6 +4,8 @@ import Foundation
 import Network
 
 public actor ClientQuicTransport {
+    public typealias ProvisionalSASObserver = @Sendable (String) async -> Void
+
     public let clientStaticKey: NoisePrivateKey
 
     private let queue: DispatchQueue
@@ -30,7 +32,8 @@ public actor ClientQuicTransport {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
-        clientName: String = "Vetro Client"
+        clientName: String = "Vetro Client",
+        onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
         let request = HandshakeRequest(
@@ -39,6 +42,7 @@ public actor ClientQuicTransport {
             pattern: .ikPSK2,
             preSharedKey: preSharedKey,
             clientPayload: Data(clientName.utf8),
+            onProvisionalSAS: onProvisionalSAS,
             makeWireHeader: { message1 in
                 .pairing(ticketID: ticketID, noiseMessage1: message1)
             }
@@ -51,7 +55,8 @@ public actor ClientQuicTransport {
         port: UInt16,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
-        clientName: String = "Vetro Client"
+        clientName: String = "Vetro Client",
+        onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw .connectionFailed("invalid port \(port)")
@@ -60,7 +65,8 @@ public actor ClientQuicTransport {
             endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
             hostPublicKey: hostPublicKey,
             preSharedKey: preSharedKey,
-            clientName: clientName
+            clientName: clientName,
+            onProvisionalSAS: onProvisionalSAS
         )
     }
 
@@ -74,6 +80,7 @@ public actor ClientQuicTransport {
             pattern: .ik,
             preSharedKey: nil,
             clientPayload: Data(),
+            onProvisionalSAS: nil,
             makeWireHeader: { message1 in
                 .reconnect(noiseMessage1: message1)
             }
@@ -167,6 +174,7 @@ public actor ClientQuicTransport {
         let pattern: NoisePattern
         let preSharedKey: NoisePreSharedKey?
         let clientPayload: Data
+        let onProvisionalSAS: ProvisionalSASObserver?
         let makeWireHeader: (Data) -> HandshakeClientMessage
     }
 
@@ -194,6 +202,9 @@ public actor ClientQuicTransport {
                 throw NetworkAdapterError.from(rejectionCode: code)
             case let .accepted(message2):
                 session = try finishInitiatorHandshake(&initiator, message2: message2)
+            }
+            if let onProvisionalSAS = request.onProvisionalSAS {
+                await onProvisionalSAS(session.shortAuthenticationString)
             }
             let confirmCiphertext = try encryptHandshakeMessage(&session, plaintext: HandshakeConfirmation.clientTag)
             try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)

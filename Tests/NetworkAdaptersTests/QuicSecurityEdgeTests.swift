@@ -163,6 +163,69 @@ struct QuicSecurityEdgeTests {
         await server.stop()
     }
 
+    @Test("Manual Pairing exposes matching provisional SAS on Client before Host approval without deadlock")
+    func manualPairingDisplaysProvisionalSASBeforeHostApproval() async throws {
+        actor SASMatchCoordinator {
+            private var clientSAS: String?
+            private var hostWaiter: CheckedContinuation<String, Never>?
+
+            func deliverClientSAS(_ sas: String) {
+                clientSAS = sas
+                if let waiter = hostWaiter {
+                    hostWaiter = nil
+                    waiter.resume(returning: sas)
+                }
+            }
+
+            func waitForClientSAS() async -> String {
+                if let existing = clientSAS {
+                    return existing
+                }
+                return await withCheckedContinuation { continuation in
+                    hostWaiter = continuation
+                }
+            }
+        }
+
+        let coordinator = SASMatchCoordinator()
+        let hostKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            manualSASVerifier: { hostSAS in
+                let observedClientSAS = await coordinator.waitForClientSAS()
+                return observedClientSAS == hostSAS
+            }
+        )
+        await installPingEcho(on: server)
+        let port = try await server.listen(port: 0)
+        let ticket = await server.beginPairing(mode: .manualDetails)
+
+        let client = ClientQuicTransport()
+        let finalSAS = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            clientName: "Manual iPhone",
+            onProvisionalSAS: { provisionalSAS in
+                await coordinator.deliverClientSAS(provisionalSAS)
+            }
+        )
+        #expect(finalSAS.count == 6)
+        #expect(await server.activeShortAuthenticationString == finalSAS)
+        #expect(try await peerStore.loadPeers().count == 1)
+
+        let pingPayload = try ControlMessage.ping(timestampMs: 707).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: pingPayload))
+        let pong = try await client.receiveFrame()
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 707))
+
+        await client.close()
+        await server.stop()
+    }
+
     func installPingEcho(on server: HostQuicServer) async {
         await server.setFrameHandler { action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,
