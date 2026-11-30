@@ -1,18 +1,20 @@
-# Self-Building Vetro (With Billing Disabled)
+# Self-Building Vetro With Billing Disabled
 
 Vetro is MIT-licensed open-source software.
 
-The macOS host app is always free. The official iOS and iPadOS App Store build includes an optional subscription handled on-device by StoreKit 2 to fund ongoing development, notarization, and maintenance.
+The macOS `Host` application is always free. The App Store `Client` build uses on-device `StoreKit` 2 subscriptions to fund development, notarization, and maintenance.
 
-You can compile Vetro yourself from this repository with billing disabled. Self-built binaries unlock all features locally with zero StoreKit prompts, zero license servers, and zero telemetry.
+You can compile Vetro from source with billing disabled. Self-built binaries unlock all local, BYO transport, and self-hosted relay features with zero `StoreKit` prompts and zero telemetry. Managed relays hosted by Comonad still require a Cloud Pro subscription.
 
 ## Prerequisites
 
-- macOS 15 or later on Apple Silicon or Intel.
-- Xcode 16 or later (Swift 6.0+).
-- An Apple ID for Xcode signing. A free Apple Developer account signs personal builds for 7 days. A paid Apple Developer Program account signs for 1 year.
+- macOS 26 or later.
+- iOS 26 or iPadOS 26 or later for the `Client`.
+- Xcode 26 or later with Swift 6.2.
+- `XcodeGen` installed with Homebrew (`brew install xcodegen`).
+- An Apple ID for Xcode code signatures. A free account signs personal builds for 7 days. A paid Developer account from Apple signs builds for 1 year.
 
-## 1. Clone and Verify Core Packages
+## 1. Clone and test core packages
 
 ```sh
 git clone https://github.com/comonadhq/vetro.git
@@ -20,48 +22,61 @@ cd vetro
 swift test -Xswiftc -warnings-as-errors
 ```
 
-## 2. Disable Billing via the Compile-Time Flag
+## 2. Disable billing at compile time
 
-Vetro isolates entitlement checks behind a single Swift compilation condition: `VETRO_DISABLE_BILLING`.
+Vetro controls billing policy through one Swift compilation condition named `VETRO_DISABLE_BILLING`.
 
-When `VETRO_DISABLE_BILLING` is set:
+When you set `VETRO_DISABLE_BILLING`:
 
-- `EntitlementMode.current` resolves to `.selfBuilt` at compile time.
-- StoreKit 2 purchase flows and paywall views do not compile into the binary.
-- All remote control features stay unlocked on your devices.
+- `EntitlementMode.buildDefault` resolves to `.selfBuilt` at compile time.
+- `StoreKit` 2 purchase flows stay inactive.
+- Local, Tailscale, BYO `Cloudflare` Tunnel, and self-hosted relay features stay unlocked.
 
-### SwiftPM Build Flag (Core and CLI Targets)
+### Build Swift packages with billing disabled
 
 ```sh
+swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING
 swift build -c release -Xswiftc -DVETRO_DISABLE_BILLING
 ```
 
-### Xcode Build Configuration (iOS, iPadOS, and macOS App Targets, M1+)
+### Generate the Xcode project
 
-1. Open the Xcode workspace or project in `apps/`.
-2. Select your personal Signing Team and change the bundle identifier prefix (for example, `com.yourname.vetro.client` and `com.yourname.vetro.host`).
-3. Open **Build Settings** -> **Swift Compiler - Custom Flags** -> **Active Compilation Conditions**.
-4. Add `VETRO_DISABLE_BILLING` to both `Debug` and `Release` configurations, or select the provided `SelfHosted.xcconfig` file.
-5. Build and run on your iPhone, iPad, or Mac (`Cmd+R`).
+Run `XcodeGen` from the repository root to generate `apps/Vetro.xcodeproj`.
 
-### Command-Line `xcodebuild` Example (M1+)
+```sh
+xcodegen generate --project apps
+```
+
+The generated project includes `SelfHostedDebug` and `SelfHostedRelease` build configurations wired to `Config/SelfHosted.xcconfig`. That file appends `VETRO_DISABLE_BILLING` to `SWIFT_ACTIVE_COMPILATION_CONDITIONS`.
+
+### Build in Xcode
+
+1. Open `apps/Vetro.xcodeproj` in Xcode.
+2. Select your Apple Developer team on `VetroHost` and `VetroClient`.
+3. Set your own bundle identifier prefix such as `com.yourname.vetro.host` and `com.yourname.vetro.client`.
+4. Choose the `VetroHostSelfHosted` or `VetroClientSelfHosted` scheme.
+5. Build the app on your Mac, iPhone, or iPad.
+6. Run the app on your target device.
+
+### Build with `xcodebuild`
 
 ```sh
 xcodebuild \
-  -scheme VetroClient \
-  -configuration Release \
+  -project apps/Vetro.xcodeproj \
+  -scheme VetroClientSelfHosted \
+  -configuration SelfHostedRelease \
   -destination 'generic/platform=iOS' \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) VETRO_DISABLE_BILLING' \
   DEVELOPMENT_TEAM='<YOUR_TEAM_ID>' \
   PRODUCT_BUNDLE_IDENTIFIER='com.yourname.vetro.client' \
   build
 ```
 
-## 3. Keep Your Self-Build Up to Date
+## 3. Update your self-build
 
 ```sh
 git pull --ff-only origin main
-swift test -Xswiftc -warnings-as-errors
+xcodegen generate --project apps
+swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING
 ```
 
-Then rebuild the app targets in Xcode using the same `VETRO_DISABLE_BILLING` flag.
+Rebuild `VetroHostSelfHosted` and `VetroClientSelfHosted` after each pull.
