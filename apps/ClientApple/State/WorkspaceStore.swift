@@ -196,10 +196,6 @@ final class WorkspaceStore {
         return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    func releaseHeldPhysicalKeysWithoutPausing() async {
-        await enqueueReleaseHeldPhysicalKeysWithoutPausing()?.value
-    }
-
     @discardableResult
     func enqueueReleaseHeldPhysicalKeysWithoutPausing() -> Task<Void, Never>? {
         let events = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
@@ -347,10 +343,6 @@ extension WorkspaceStore {
         return enqueueInputEvents(events)
     }
 
-    func handleIndirectPointerMoved(location: CGPoint, in bounds: CGSize, activeButtons: Set<MouseButton>?) async {
-        await enqueueIndirectPointerMoved(location: location, in: bounds, activeButtons: activeButtons)?.value
-    }
-
     @discardableResult
     func enqueueIndirectPointerMoved(
         location: CGPoint,
@@ -388,10 +380,6 @@ extension WorkspaceStore {
         )
         keyboardForwarder.recordEmittedEvents(events)
         return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
-    }
-
-    func cancelIndirectPointerButtons() async {
-        await enqueueCancelIndirectPointerButtons()?.value
     }
 
     @discardableResult
