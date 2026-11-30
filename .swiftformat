@@ -1,6 +1,7 @@
 --swiftversion 6.0
 --indent 4
 --maxwidth 120
+--commas inline
 --wraparguments before-first
 --wrapparameters before-first
 --wrapcollections before-first

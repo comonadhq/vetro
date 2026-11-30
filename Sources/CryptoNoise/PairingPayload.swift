@@ -1,0 +1,116 @@
+import Foundation
+
+public struct PairingPayload: Equatable, Sendable {
+    public static let currentVersion = 1
+    public static let maxEndpoints = 8
+    public static let maxEndpointLength = 256
+    public static let maxHostNameLength = 64
+
+    public let version: Int
+    public let hostPublicKey: NoisePublicKey
+    public let preSharedKey: NoisePreSharedKey
+    public let expiresAtUnixSeconds: Int64
+    public let endpoints: [String]
+    public let hostName: String
+
+    public init(
+        version: Int = PairingPayload.currentVersion,
+        hostPublicKey: NoisePublicKey,
+        preSharedKey: NoisePreSharedKey,
+        expiresAtUnixSeconds: Int64,
+        endpoints: [String],
+        hostName: String
+    ) throws(NoiseError) {
+        guard version == Self.currentVersion else {
+            throw .invalidPairingPayload("unsupported version \(version)")
+        }
+        guard !endpoints.isEmpty, endpoints.count <= Self.maxEndpoints else {
+            throw .invalidPairingPayload("endpoints count must be between 1 and \(Self.maxEndpoints)")
+        }
+        for endpoint in endpoints {
+            guard !endpoint.isEmpty, endpoint.count <= Self.maxEndpointLength, !endpoint.contains(",") else {
+                throw .invalidPairingPayload("invalid endpoint entry")
+            }
+        }
+        let trimmedName = hostName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, trimmedName.count <= Self.maxHostNameLength else {
+            throw .invalidPairingPayload("hostName must be 1 to \(Self.maxHostNameLength) characters")
+        }
+        self.version = version
+        self.hostPublicKey = hostPublicKey
+        self.preSharedKey = preSharedKey
+        self.expiresAtUnixSeconds = expiresAtUnixSeconds
+        self.endpoints = endpoints
+        self.hostName = trimmedName
+    }
+
+    public func encodeURI() -> String {
+        var components = URLComponents()
+        components.scheme = "vetro"
+        components.host = "pair"
+        components.queryItems = [
+            URLQueryItem(name: "v", value: String(version)),
+            URLQueryItem(name: "k", value: hostPublicKey.base64URLString),
+            URLQueryItem(name: "p", value: preSharedKey.base64URLString),
+            URLQueryItem(name: "e", value: String(expiresAtUnixSeconds)),
+            URLQueryItem(name: "ep", value: endpoints.joined(separator: ",")),
+            URLQueryItem(name: "n", value: hostName)
+        ]
+        return components.string ?? ""
+    }
+
+    public static func decodeURI(_ uri: String, nowUnixSeconds: Int64) throws(NoiseError) -> Self {
+        guard uri.count <= 4096 else {
+            throw .invalidPairingPayload("URI exceeds maximum length")
+        }
+        guard let components = URLComponents(string: uri),
+              components.scheme == "vetro",
+              components.host == "pair",
+              let items = components.queryItems
+        else {
+            throw .invalidPairingPayload("invalid URI structure")
+        }
+
+        var fields: [String: String] = [:]
+        for item in items {
+            if let value = item.value {
+                fields[item.name] = value
+            }
+        }
+
+        guard let versionString = fields["v"], let version = Int(versionString) else {
+            throw .invalidPairingPayload("missing version")
+        }
+        guard let keyString = fields["k"] else {
+            throw .invalidPairingPayload("missing host key")
+        }
+        guard let pskString = fields["p"] else {
+            throw .invalidPairingPayload("missing pre-shared key")
+        }
+        guard let expiryString = fields["e"], let expiresAt = Int64(expiryString) else {
+            throw .invalidPairingPayload("missing expiry")
+        }
+        guard expiresAt > nowUnixSeconds else {
+            throw .pairingExpired
+        }
+        guard let endpointList = fields["ep"] else {
+            throw .invalidPairingPayload("missing endpoints")
+        }
+        guard let hostName = fields["n"] else {
+            throw .invalidPairingPayload("missing host name")
+        }
+
+        let hostKey = try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(keyString))
+        let psk = try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(pskString))
+        let endpoints = endpointList.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+
+        return try Self(
+            version: version,
+            hostPublicKey: hostKey,
+            preSharedKey: psk,
+            expiresAtUnixSeconds: expiresAt,
+            endpoints: endpoints,
+            hostName: hostName
+        )
+    }
+}
