@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreMedia
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import VetroClient
@@ -43,31 +44,31 @@ struct HardwareVideoRendererTests {
         #expect(decodeMetrics.decodedCount == frameCount)
         #expect(decodeMetrics.measuredFPS >= 60.0)
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
-        let controller = UIViewController()
-        window.rootViewController = controller
-        window.makeKeyAndVisible()
-
         let sink = AVSampleBufferDisplaySink()
-        sink.displayLayer.frame = controller.view.bounds
-        controller.view.layer.addSublayer(sink.displayLayer)
-        defer {
-            sink.displayLayer.removeFromSuperlayer()
-            window.rootViewController = nil
-            window.isHidden = true
-        }
-
         var keyframeRequestCount = 0
         let renderer = HardwareVideoRenderer(sink: sink) {
             keyframeRequestCount += 1
         }
+        var cursor = PredictedCursorState()
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let host = UIHostingController(rootView: VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor))
+        host.safeAreaRegions = []
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        defer {
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+
+        try await waitUntil { sink.displayLayer.superlayer != nil }
 
         let start = ContinuousClock.now
         for packet in packets {
-            let outcome = renderer.decodeFrame(packet)
-            #expect(outcome == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
         }
         let elapsed = start.duration(to: ContinuousClock.now)
         let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
@@ -84,7 +85,6 @@ struct HardwareVideoRendererTests {
         #expect(keyframeRequestCount == 0)
         #expect(displayFeedFPS >= 60.0)
 
-        var cursor = PredictedCursorState()
         #expect(cursor.normalizedPosition == CGPoint(x: 0.5, y: 0.5))
         cursor.setZoomScale(2.0)
         let moved = cursor.applyRelativeDelta(
@@ -95,8 +95,26 @@ struct HardwareVideoRendererTests {
         )
         #expect(moved == CGPoint(x: 1.0, y: 1.0))
         #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
-        let screenPoint = cursor.cursorPoint(in: CGSize(width: 320, height: 180))
-        #expect(screenPoint == CGPoint(x: 320, y: 180))
+        #expect(cursor.cursorPoint(in: CGSize(width: 320, height: 180)) == CGPoint(x: 320, y: 180))
+
+        host.rootView = VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor)
+        try await waitUntil {
+            window.layoutIfNeeded()
+            return abs(sink.displayLayer.bounds.width - 640) <= 1 && abs(sink.displayLayer.bounds.height - 360) <= 1
+        }
+        #expect(abs(sink.displayLayer.bounds.width - 640) <= 1)
+        #expect(abs(sink.displayLayer.bounds.height - 360) <= 1)
+    }
+
+    private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for VideoDisplaySurfaceView layout")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     @Test(
