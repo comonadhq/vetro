@@ -73,6 +73,7 @@ final class WorkspaceStore {
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
     private var bonjourBrowser: BonjourDiscoveryBrowser?
+    private var isPairingInFlight = false
 
     init(
         hostStore: PairedHostStore = PairedHostStore(),
@@ -261,6 +262,11 @@ final class WorkspaceStore {
     }
 
     private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
+        guard !isPairingInFlight else {
+            throw .transportFailed("Another pairing attempt is already in progress.")
+        }
+        isPairingInFlight = true
+        defer { isPairingInFlight = false }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
         let context = PairingExecutionContext(

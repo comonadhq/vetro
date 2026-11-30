@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import Synchronization
 import Testing
 import UIKit
 @testable import VetroClient
@@ -235,6 +236,124 @@ struct WorkspaceStoreResponderTests {
         #expect(sentButtons == [false])
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("WorkspaceStore rejects concurrent pairing attempts until an active attempt finishes rollback")
+    func concurrentPairingIsRejectedUntilRollbackCompletes() async throws {
+        let firstTransport = GatedPairingTransport(pairError: .connectionClosed)
+        let secondTransport = GatedPairingTransport(pairError: nil)
+        let attemptCounter = Mutex<Int>(0)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = attemptCounter.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return index == 1 ? firstTransport : secondTransport
+            }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://127.0.0.1:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+
+        let firstTask = Task { @MainActor in
+            do {
+                _ = try await store.pairWithQRURI(uri)
+                return false
+            } catch {
+                return true
+            }
+        }
+        await firstTransport.waitUntilPairingPaused()
+
+        await #expect(
+            throws: ClientPairingError.transportFailed("Another pairing attempt is already in progress.")
+        ) {
+            _ = try await store.pairWithQRURI(uri)
+        }
+        #expect(await secondTransport.pairCallCount == 0)
+
+        await firstTransport.resumePairing()
+        let firstFailed = await firstTask.value
+        #expect(firstFailed)
+
+        let record = try await store.pairWithQRURI(uri)
+        #expect(record.hostName == "Studio Mac")
+        #expect(await secondTransport.pairCallCount == 1)
+    }
+}
+
+private actor GatedPairingTransport: ClientTransportSession {
+    private(set) var pairCallCount = 0
+    private let pairError: NetworkAdapterError?
+    private var paused = false
+    private var pauseWaiter: CheckedContinuation<Void, Never>?
+    private var resumeGate: CheckedContinuation<Void, Never>?
+
+    init(pairError: NetworkAdapterError?) {
+        self.pairError = pairError
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        pairCallCount += 1
+        if pairError != nil {
+            paused = true
+            pauseWaiter?.resume()
+            pauseWaiter = nil
+            await withCheckedContinuation { continuation in
+                resumeGate = continuation
+            }
+            if let pairError {
+                throw pairError
+            }
+        }
+        return "333-444"
+    }
+
+    func waitUntilPairingPaused() async {
+        if paused {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pauseWaiter = continuation
+        }
+    }
+
+    func resumePairing() {
+        resumeGate?.resume()
+        resumeGate = nil
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        "333-444"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        "333-444"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        throw .connectionClosed
+    }
+
+    func close() async {}
 }
 
 private actor GatedOrderTransport: ClientTransportSession {
