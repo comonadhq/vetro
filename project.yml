@@ -100,6 +100,24 @@ targets:
       - target: TransportCore_${platform}
         embed: false
 
+  CapturePipeline:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/CapturePipeline
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: CapturePipeline
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+      - target: RateControl_macOS
+        embed: false
+
   VetroHost:
     type: application
     platform: macOS
@@ -132,6 +150,8 @@ targets:
       - target: TransportCore_macOS
         embed: false
       - target: NetworkAdapters_macOS
+        embed: false
+      - target: CapturePipeline
         embed: false
 
   VetroHostTests:

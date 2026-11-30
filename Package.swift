@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "RateControl", targets: ["RateControl"]),
         .library(name: "TransportCore", targets: ["TransportCore"]),
         .library(name: "NetworkAdapters", targets: ["NetworkAdapters"]),
+        .library(name: "CapturePipeline", targets: ["CapturePipeline"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
     targets: [
@@ -45,6 +46,13 @@ let package = Package(
         .target(
             name: "NetworkAdapters",
             dependencies: ["CryptoNoise", "CoreProtocol", "TransportCore"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "CapturePipeline",
+            dependencies: ["CoreProtocol", "RateControl"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -90,6 +98,13 @@ let package = Package(
         .testTarget(
             name: "NetworkAdaptersTests",
             dependencies: ["NetworkAdapters", "CryptoNoise", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "CapturePipelineTests",
+            dependencies: ["CapturePipeline", "CoreProtocol", "RateControl"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
