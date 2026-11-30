@@ -237,6 +237,63 @@ struct WorkspaceStoreResponderTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Disconnect drains pending blur key-ups before closing the transport")
+    func disconnectDrainsPendingBlurReleasesBeforeClosing() async throws {
+        let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in gatedTransport }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let record = PairedHostRecord(
+            hostName: "Drain Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        try await store.connect(to: record)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !store.connectionState.isConnected {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for gated transport welcome")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let keyDownTask = Task { @MainActor in
+            await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        }
+        await gatedTransport.waitUntilFirstInputPaused()
+
+        store.updateWorkspaceFocus(false, reason: .workspaceBlurred)
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+
+        let disconnectTask = Task { @MainActor in
+            await store.disconnect(reason: "user disconnected")
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await gatedTransport.closed == false)
+
+        await gatedTransport.resumeFirstInput()
+        await keyDownTask.value
+        await disconnectTask.value
+
+        let sentKeyStates = await gatedTransport.sentInputEvents.compactMap { event -> Bool? in
+            if case let .key(scancode, isDown, _) = event, scancode == MacKeycodeMap.keyA {
+                return isDown
+            }
+            return nil
+        }
+        #expect(sentKeyStates == [true, false])
+        #expect(await gatedTransport.closed)
+    }
+
     @Test("WorkspaceStore rejects concurrent pairing attempts until an active attempt finishes rollback")
     func concurrentPairingIsRejectedUntilRollbackCompletes() async throws {
         let firstTransport = GatedPairingTransport(pairError: .connectionClosed)
@@ -288,161 +345,5 @@ struct WorkspaceStoreResponderTests {
         let record = try await store.pairWithQRURI(uri)
         #expect(record.hostName == "Studio Mac")
         #expect(await secondTransport.pairCallCount == 1)
-    }
-}
-
-private actor GatedPairingTransport: ClientTransportSession {
-    private(set) var pairCallCount = 0
-    private let pairError: NetworkAdapterError?
-    private var paused = false
-    private var pauseWaiter: CheckedContinuation<Void, Never>?
-    private var resumeGate: CheckedContinuation<Void, Never>?
-
-    init(pairError: NetworkAdapterError?) {
-        self.pairError = pairError
-    }
-
-    func pair(
-        parameters _: TransportPairingParameters,
-        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(NetworkAdapterError) -> String {
-        pairCallCount += 1
-        if pairError != nil {
-            paused = true
-            pauseWaiter?.resume()
-            pauseWaiter = nil
-            await withCheckedContinuation { continuation in
-                resumeGate = continuation
-            }
-            if let pairError {
-                throw pairError
-            }
-        }
-        return "333-444"
-    }
-
-    func waitUntilPairingPaused() async {
-        if paused {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            pauseWaiter = continuation
-        }
-    }
-
-    func resumePairing() {
-        resumeGate?.resume()
-        resumeGate = nil
-    }
-
-    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        "333-444"
-    }
-
-    func connect(
-        host _: String,
-        port _: UInt16,
-        hostPublicKey _: NoisePublicKey
-    ) async throws(NetworkAdapterError) -> String {
-        "333-444"
-    }
-
-    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
-
-    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        throw .connectionClosed
-    }
-
-    func close() async {}
-}
-
-private actor GatedOrderTransport: ClientTransportSession {
-    private(set) var sentInputEvents: [InputEvent] = []
-    private let shouldPauseFirstInput: Bool
-    private var welcomeDelivered = false
-    private var pausedFirstInput = false
-    private var firstInputPauseWaiter: CheckedContinuation<Void, Never>?
-    private var firstInputResumeGate: CheckedContinuation<Void, Never>?
-    private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
-
-    init(pauseFirstInput: Bool = true) {
-        shouldPauseFirstInput = pauseFirstInput
-    }
-
-    func pair(
-        parameters _: TransportPairingParameters,
-        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(NetworkAdapterError) -> String {
-        "123-456"
-    }
-
-    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        "123-456"
-    }
-
-    func connect(
-        host _: String,
-        port _: UInt16,
-        hostPublicKey _: NoisePublicKey
-    ) async throws(NetworkAdapterError) -> String {
-        "123-456"
-    }
-
-    func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
-        guard frame.channel == .input, let event = try? InputEvent.decode(frame.payload) else {
-            return
-        }
-        sentInputEvents.append(event)
-        if shouldPauseFirstInput, !pausedFirstInput {
-            pausedFirstInput = true
-            firstInputPauseWaiter?.resume()
-            firstInputPauseWaiter = nil
-            await withCheckedContinuation { continuation in
-                firstInputResumeGate = continuation
-            }
-        }
-    }
-
-    func waitUntilFirstInputPaused() async {
-        if pausedFirstInput {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            firstInputPauseWaiter = continuation
-        }
-    }
-
-    func resumeFirstInput() {
-        firstInputResumeGate?.resume()
-        firstInputResumeGate = nil
-    }
-
-    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        if !welcomeDelivered {
-            welcomeDelivered = true
-            let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
-            let payload = (try? ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Gated Mac",
-                displays: [display],
-                inputEnabled: true
-            ).encode()) ?? Data()
-            if let frame = try? WireFrame(channel: .control, payload: payload) {
-                return frame
-            }
-        }
-        do {
-            return try await withCheckedThrowingContinuation { continuation in
-                receiveContinuation = continuation
-            }
-        } catch {
-            throw .connectionClosed
-        }
-    }
-
-    func close() async {
-        resumeFirstInput()
-        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
-        receiveContinuation = nil
     }
 }

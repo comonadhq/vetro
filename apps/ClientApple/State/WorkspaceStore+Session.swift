@@ -68,7 +68,13 @@ extension WorkspaceStore {
     }
 
     func disconnect(reason: String) async {
-        await releaseHeldInputsAndDrag(reason: .sessionDisconnected)
+        let token = activeSessionToken
+        let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        connectionState = .disconnected
+        await drainTask?.value
+        guard activeSessionToken == token else {
+            return
+        }
         activeSessionToken = UUID()
         sendQueueTail?.cancel()
         sendQueueTail = nil
@@ -81,7 +87,6 @@ extension WorkspaceStore {
         cursorState.resetCueAndDrag()
         activeDisplayID = nil
         activeShortAuthenticationString = nil
-        connectionState = .disconnected
         await transportToClose?.close()
     }
 
