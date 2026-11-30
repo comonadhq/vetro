@@ -92,6 +92,8 @@ public actor HostQuicServer {
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
+    var pairingOfferGeneration: UInt64 = 0
+    var activeManualOfferTicketID: Data?
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
@@ -170,13 +172,20 @@ public actor HostQuicServer {
         ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
         preSharedKey: NoisePreSharedKey = .generate()
     ) async -> PairingTicket {
+        pairingOfferGeneration &+= 1
+        let offerGeneration = pairingOfferGeneration
+        activeManualOfferTicketID = nil
         cancelAllManualSASTasks()
-        return await pairingRegistry.issueTicket(
+        let ticket = await pairingRegistry.issueTicket(
             mode: mode,
             nowUnixSeconds: clock(),
             ttlSeconds: ttlSeconds,
             preSharedKey: preSharedKey
         )
+        if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
+            activeManualOfferTicketID = ticket.ticketID
+        }
+        return ticket
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
@@ -249,6 +258,8 @@ public actor HostQuicServer {
         let unauthenticatedChannels = Array(acceptedChannels.values)
         acceptedChannels.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
+        pairingOfferGeneration &+= 1
+        activeManualOfferTicketID = nil
         cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil

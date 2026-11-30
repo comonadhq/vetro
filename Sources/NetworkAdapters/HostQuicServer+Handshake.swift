@@ -344,7 +344,7 @@ extension HostQuicServer {
         on channel: QuicStreamChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0 else {
+        guard remainingSeconds > 0, activeManualOfferTicketID == ticket.ticketID else {
             return false
         }
         let request = ManualSASRequest(
@@ -352,11 +352,18 @@ extension HostQuicServer {
             attemptID: attemptID,
             shortAuthenticationString: sas
         )
+        let expectedOfferGeneration = pairingOfferGeneration
         let verifier = manualSASVerifier
         let verifierTask = Task<Bool, Never> {
             await verifier(request)
         }
         activeManualSASTasks[attemptID] = verifierTask
+        defer {
+            activeManualSASTasks.removeValue(forKey: attemptID)
+            if activeManualOfferTicketID == ticket.ticketID {
+                activeManualOfferTicketID = nil
+            }
+        }
         await channel.setDisconnectHandler {
             verifierTask.cancel()
         }
@@ -369,12 +376,10 @@ extension HostQuicServer {
             }
         }
         let approved = await verifierTask.value
-        let wasCancelled = verifierTask.isCancelled
         expiryTask.cancel()
         await expiryTask.value
         await channel.setDisconnectHandler(nil)
-        activeManualSASTasks.removeValue(forKey: attemptID)
-        return approved && !wasCancelled
+        return approved && !verifierTask.isCancelled && pairingOfferGeneration == expectedOfferGeneration
     }
 
     func releaseHandshakeSlot(_ attemptID: UUID) {

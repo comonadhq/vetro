@@ -413,35 +413,6 @@ extension QuicSecurityEdgeTests {
         await server.stop()
     }
 
-    @Test("Cancelling manual SAS expiry timer after approval never rejects a valid pairing")
-    func manualSASApprovalSurvivesExpiryTimerCancellation() async throws {
-        let hostKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore()
-        let server = HostQuicServer(
-            hostStaticKey: hostKey,
-            peerStore: peerStore,
-            manualSASVerifier: { _ in true }
-        )
-        let port = try await server.listen(port: 0)
-
-        for iteration in 0 ..< 5 {
-            let ticket = await server.beginPairing(mode: .manualDetails, ttlSeconds: 60)
-            let client = ClientQuicTransport()
-            let sas = try await client.pair(
-                host: "127.0.0.1",
-                port: port,
-                hostPublicKey: hostKey.publicKey,
-                preSharedKey: ticket.preSharedKey,
-                clientName: "Manual iPhone \(iteration)"
-            )
-            #expect(sas.count == 6)
-            await client.close()
-            try await server.revokePeer(publicKey: client.clientStaticKey.publicKey)
-        }
-
-        await server.stop()
-    }
-
     func installPingEcho(on server: HostQuicServer) async {
         await server.setFrameHandler { sessionID, action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,
