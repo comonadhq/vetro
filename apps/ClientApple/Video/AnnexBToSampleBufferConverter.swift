@@ -5,6 +5,7 @@ import Foundation
 enum VideoDecodeError: Error, Equatable, Sendable {
     case emptyPayload
     case missingParameterSets
+    case invalidTimestamp
     case formatDescriptionFailed(OSStatus)
     case blockBufferFailed(OSStatus)
     case sampleBufferFailed(OSStatus)
@@ -238,9 +239,12 @@ final class AnnexBToSampleBufferConverter {
         timestampUs: UInt64,
         isKeyframe: Bool
     ) throws(VideoDecodeError) -> CMSampleBuffer {
+        guard let signedTimestamp = Int64(exactly: timestampUs) else {
+            throw .invalidTimestamp
+        }
         var timing = CMSampleTimingInfo(
             duration: CMTime(value: 1, timescale: 60),
-            presentationTimeStamp: CMTime(value: Int64(timestampUs), timescale: 1_000_000),
+            presentationTimeStamp: CMTime(value: signedTimestamp, timescale: 1_000_000),
             decodeTimeStamp: .invalid
         )
         var sampleSizes = [byteCount]

@@ -264,4 +264,20 @@ struct HardwareVideoRendererTests {
         #expect(abs(bottomRight.x - 390) < 0.001)
         #expect(abs(bottomRight.y - 309.6875) < 0.001)
     }
+
+    @Test("Out-of-range wire timestamp returns VideoDecodeError.invalidTimestamp instead of trapping")
+    func outOfRangeTimestampReturnsDecodeError() throws {
+        let (keyPacket, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let badTimestampPacket = try VideoFramePacket(
+            sequence: 0,
+            timestampUs: UInt64.max,
+            codec: .h264,
+            isKeyframe: true,
+            width: 320,
+            height: 180,
+            payload: keyPacket.payload
+        )
+        let renderer = HardwareVideoRenderer(sink: SpyVideoDisplaySink())
+        #expect(renderer.decodeFrame(badTimestampPacket) == .failed(.invalidTimestamp))
+    }
 }
