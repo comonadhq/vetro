@@ -194,13 +194,21 @@ final class HostSessionController {
         }
         isViewOnly = enabled
         let targetSessionID = activeSessionID
-        await server?.setDefaultInputEnabled(!enabled)
-        try? await server?.setInputEnabled(!enabled, forSession: targetSessionID)
-        await inputEngine.setInputEnabled(
-            !enabled,
-            forSession: targetSessionID,
-            releaseReason: .viewOnlyEnabled
-        )
+        if enabled {
+            await inputEngine.setInputEnabled(
+                false,
+                forSession: targetSessionID,
+                releaseReason: .viewOnlyEnabled
+            )
+            await server?.setDefaultInputEnabled(false)
+            try? await server?.setInputEnabled(false, forSession: targetSessionID)
+        } else {
+            await server?.setDefaultInputEnabled(true)
+            try? await server?.setInputEnabled(true, forSession: targetSessionID)
+            if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID {
+                await inputEngine.setInputEnabled(true, forSession: targetSessionID)
+            }
+        }
         if let targetSessionID,
            let payload = try? ControlMessage.setInputEnabled(!enabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {

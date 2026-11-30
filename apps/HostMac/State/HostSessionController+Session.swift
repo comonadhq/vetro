@@ -96,8 +96,6 @@ extension HostSessionController {
             isViewOnly = true
             accessibilityBannerMessage =
                 "Accessibility permission is missing. Vetro Host is in forced view-only mode."
-            await server?.setDefaultInputEnabled(false)
-            try? await server?.setInputEnabled(false, forSession: activeSessionID)
             if releaseHeldInputsOnLoss {
                 await inputEngine.setInputEnabled(
                     false,
@@ -105,6 +103,8 @@ extension HostSessionController {
                     releaseReason: .permissionRevoked
                 )
             }
+            await server?.setDefaultInputEnabled(false)
+            try? await server?.setInputEnabled(false, forSession: activeSessionID)
         }
 
         let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
@@ -150,7 +150,8 @@ extension HostSessionController {
         }
         switch action {
         case let .acceptInput(event):
-            guard let phase = await host.sessionPhase(for: sessionID) else {
+            guard !isViewOnly, !isForcedViewOnly, let phase = await host.sessionPhase(for: sessionID),
+                  activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly else {
                 return
             }
             do {
