@@ -88,7 +88,10 @@ extension HostSessionController {
                 await server?.setDefaultInputEnabled(!isViewOnly)
                 if let sessionID = activeSessionID {
                     try? await server?.setInputEnabled(!isViewOnly, forSession: sessionID)
-                    await inputEngine.setInputEnabled(!isViewOnly, forSession: sessionID)
+                    await inputEngine.setInputEnabled(
+                        !isViewOnly && activeSessionHasDisplayBounds,
+                        forSession: sessionID
+                    )
                 }
             }
         } else {
@@ -119,10 +122,11 @@ extension HostSessionController {
         case let .connected(session):
             let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
+            activeSessionHasDisplayBounds = false
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
-            await inputEngine.activateSession(session.sessionID, inputEnabled: !isViewOnly)
+            await inputEngine.activateSession(session.sessionID, inputEnabled: false)
             if let previousSessionID, previousSessionID != session.sessionID {
                 await captureCoordinator.stop(ownerID: previousSessionID)
             }
@@ -151,8 +155,9 @@ extension HostSessionController {
         }
         switch action {
         case let .acceptInput(event):
-            guard !isViewOnly, !isForcedViewOnly, let phase = await host.sessionPhase(for: sessionID),
-                  activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly else {
+            guard activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly,
+                  let phase = await host.sessionPhase(for: sessionID),
+                  activeSessionID == sessionID, activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly else {
                 return
             }
             do {
@@ -239,8 +244,16 @@ extension HostSessionController {
                 await captureCoordinator.stop(ownerID: sessionID)
                 return
             }
-            isCaptureActive = true
             await inputEngine.updateDisplayBounds(displayBoundsResolver(display.id))
+            guard activeSessionID == sessionID, isSharingBadgeVisible else {
+                await captureCoordinator.stop(ownerID: sessionID)
+                return
+            }
+            activeSessionHasDisplayBounds = true
+            isCaptureActive = true
+            if !isViewOnly, !isForcedViewOnly {
+                await inputEngine.setInputEnabled(true, forSession: sessionID)
+            }
         } catch CaptureError.encoderInvalidated {
             if activeSessionID == sessionID {
                 isCaptureActive = false
@@ -267,6 +280,7 @@ extension HostSessionController {
         isSharingBadgeVisible = false
         isCaptureActive = false
         activeSessionID = nil
+        activeSessionHasDisplayBounds = false
         activePeerPublicKey = nil
         activePeerName = nil
         activeShortAuthenticationString = nil

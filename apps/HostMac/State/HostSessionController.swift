@@ -57,6 +57,7 @@ final class HostSessionController {
     var accessibilityBannerMessage: String?
     var screenRecordingBannerMessage: String?
     var activeSessionID: UUID?
+    var activeSessionHasDisplayBounds = false
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
     var activeShortAuthenticationString: String?
@@ -205,7 +206,7 @@ final class HostSessionController {
         } else {
             await server?.setDefaultInputEnabled(true)
             try? await server?.setInputEnabled(true, forSession: targetSessionID)
-            if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID {
+            if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID, activeSessionHasDisplayBounds {
                 await inputEngine.setInputEnabled(true, forSession: targetSessionID)
             }
         }
