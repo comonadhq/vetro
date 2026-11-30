@@ -6,7 +6,7 @@ import Network
 extension HostQuicServer {
     func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
         guard isServerEpochValid(acceptedEpoch) else {
-            connection.cancel()
+            abortUnstartedConnection(connection)
             return
         }
         let connectionID = UUID()
@@ -218,7 +218,7 @@ extension HostQuicServer {
     }
 
     func isServerEpochValid(_ acceptedEpoch: UInt64) -> Bool {
-        (!isStopped && acceptedEpoch == serverEpoch) || startingEpochs.contains(acceptedEpoch)
+        !isStopped && acceptedEpoch == serverEpoch
     }
 
     func ensureServerEpochValid(_ acceptedEpoch: UInt64) throws(NetworkAdapterError) {

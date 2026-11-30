@@ -69,8 +69,8 @@ public actor HostQuicServer {
     var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
-    var startingEpochs: Set<UInt64> = []
     private var startingListeners: [UInt64: NWListener] = [:]
+    private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
     var activeConnection: ActiveConnection?
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
@@ -137,6 +137,13 @@ public actor HostQuicServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        try await listen(port: port, startListener: startListenerAndAwaitPort)
+    }
+
+    func listen(
+        port: UInt16,
+        startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
+    ) async throws(NetworkAdapterError) -> UInt16 {
         if !isStopped,
            let existingListener = listener,
            case .ready = existingListener.state,
@@ -150,26 +157,23 @@ public actor HostQuicServer {
         let listenEpoch = nextServerEpoch
         nwListener.newConnectionHandler = { [weak self] incomingConnection in
             Task {
-                await self?.handleIncomingConnection(incomingConnection, acceptedEpoch: listenEpoch)
+                await self?.acceptIncomingConnection(incomingConnection, acceptedEpoch: listenEpoch)
             }
         }
-        startingEpochs.insert(listenEpoch)
         startingListeners[listenEpoch] = nwListener
         let readyPort: UInt16
         do throws(NetworkAdapterError) {
-            readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
+            readyPort = try await startListener(nwListener, queue)
         } catch {
-            startingEpochs.remove(listenEpoch)
-            startingListeners.removeValue(forKey: listenEpoch)
-            nwListener.cancel()
+            discardStartingListener(for: listenEpoch, listener: nwListener)
             throw error
         }
-        startingEpochs.remove(listenEpoch)
-        startingListeners.removeValue(forKey: listenEpoch)
         guard stopCount == startStopCount, listenEpoch > serverEpoch else {
-            nwListener.cancel()
+            discardStartingListener(for: listenEpoch, listener: nwListener)
             throw .connectionClosed
         }
+        startingListeners.removeValue(forKey: listenEpoch)
+        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
         let previousListener = listener
         previousListener?.cancel()
         configureBonjourService(on: nwListener, port: readyPort)
@@ -177,23 +181,12 @@ public actor HostQuicServer {
         listeningPort = readyPort
         serverEpoch = listenEpoch
         isStopped = false
-        return readyPort
-    }
-
-    private func configureBonjourService(on nwListener: NWListener, port: UInt16) {
-        guard configuration.enableBonjour else {
-            return
+        for queuedConnection in queuedConnections {
+            Task {
+                await self.handleIncomingConnection(queuedConnection, acceptedEpoch: listenEpoch)
+            }
         }
-        let advertisement = BonjourHostAdvertisement(
-            hostName: configuration.hostName,
-            hostPublicKey: hostStaticKey.publicKey,
-            port: port
-        )
-        nwListener.service = NWListener.Service(
-            name: advertisement.hostName,
-            type: BonjourHostAdvertisement.serviceType,
-            txtRecord: advertisement.makeTXTRecord()
-        )
+        return readyPort
     }
 
     public func stop() async {
@@ -203,7 +196,8 @@ public actor HostQuicServer {
         serverEpoch = nextServerEpoch
         let pendingListeners = Array(startingListeners.values)
         startingListeners.removeAll()
-        startingEpochs.removeAll()
+        let queuedStartConnections = Array(pendingStartConnections.values.joined())
+        pendingStartConnections.removeAll()
         listener?.cancel()
         listener = nil
         listeningPort = nil
@@ -217,6 +211,9 @@ public actor HostQuicServer {
 
         for pendingListener in pendingListeners {
             pendingListener.cancel()
+        }
+        for queuedConnection in queuedStartConnections {
+            abortUnstartedConnection(queuedConnection)
         }
         for pendingConnection in pendingConnections {
             pendingConnection.cancel()
@@ -335,5 +332,63 @@ public actor HostQuicServer {
                 return
             }
         }
+    }
+}
+
+extension HostQuicServer {
+    var pendingStartConnectionCount: Int {
+        pendingStartConnections.values.reduce(0) { $0 + $1.count }
+    }
+
+    func abortUnstartedConnection(_ connection: NWConnection) {
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                connection.stateUpdateHandler = nil
+                connection.forceCancel()
+            case .failed, .cancelled:
+                connection.stateUpdateHandler = nil
+            case .setup, .waiting, .preparing:
+                break
+            @unknown default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+}
+
+private extension HostQuicServer {
+    func acceptIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        if startingListeners[acceptedEpoch] != nil {
+            pendingStartConnections[acceptedEpoch, default: []].append(connection)
+            return
+        }
+        await handleIncomingConnection(connection, acceptedEpoch: acceptedEpoch)
+    }
+
+    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
+        startingListeners.removeValue(forKey: listenEpoch)
+        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
+        for queuedConnection in queuedConnections {
+            abortUnstartedConnection(queuedConnection)
+        }
+        nwListener.cancel()
+    }
+
+    func configureBonjourService(on nwListener: NWListener, port: UInt16) {
+        guard configuration.enableBonjour else {
+            return
+        }
+        let advertisement = BonjourHostAdvertisement(
+            hostName: configuration.hostName,
+            hostPublicKey: hostStaticKey.publicKey,
+            port: port
+        )
+        nwListener.service = NWListener.Service(
+            name: advertisement.hostName,
+            type: BonjourHostAdvertisement.serviceType,
+            txtRecord: advertisement.makeTXTRecord()
+        )
     }
 }
