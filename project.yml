@@ -31,55 +31,74 @@ settings:
 
 targets:
   CryptoNoise:
-    type: library.static
+    type: framework
     platform: [macOS, iOS]
     sources:
       - path: Sources/CryptoNoise
     settings:
       base:
         PRODUCT_MODULE_NAME: CryptoNoise
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
 
   CoreProtocol:
-    type: library.static
+    type: framework
     platform: [macOS, iOS]
     sources:
       - path: Sources/CoreProtocol
     settings:
       base:
         PRODUCT_MODULE_NAME: CoreProtocol
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
 
   RateControl:
-    type: library.static
+    type: framework
     platform: [macOS, iOS]
     sources:
       - path: Sources/RateControl
     settings:
       base:
         PRODUCT_MODULE_NAME: RateControl
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
 
   TransportCore:
-    type: library.static
+    type: framework
     platform: [macOS, iOS]
     sources:
       - path: Sources/TransportCore
     settings:
       base:
         PRODUCT_MODULE_NAME: TransportCore
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
     dependencies:
       - target: CoreProtocol_${platform}
+        embed: false
 
   NetworkAdapters:
-    type: library.static
+    type: framework
     platform: [macOS, iOS]
     sources:
       - path: Sources/NetworkAdapters
     settings:
       base:
         PRODUCT_MODULE_NAME: NetworkAdapters
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
     dependencies:
       - target: CryptoNoise_${platform}
+        embed: false
       - target: CoreProtocol_${platform}
+        embed: false
       - target: TransportCore_${platform}
+        embed: false
 
   VetroHost:
     type: application
@@ -98,10 +117,15 @@ targets:
           - _vetro._udp
     dependencies:
       - target: CryptoNoise_macOS
+        embed: false
       - target: CoreProtocol_macOS
+        embed: false
       - target: RateControl_macOS
+        embed: false
       - target: TransportCore_macOS
+        embed: false
       - target: NetworkAdapters_macOS
+        embed: false
 
   VetroHostTests:
     type: bundle.unit-test
@@ -115,8 +139,11 @@ targets:
     dependencies:
       - target: VetroHost
       - target: CryptoNoise_macOS
+        embed: false
       - target: CoreProtocol_macOS
+        embed: false
       - target: NetworkAdapters_macOS
+        embed: false
 
   VetroClient:
     type: application
@@ -137,10 +164,15 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
       - target: CryptoNoise_iOS
+        embed: false
       - target: CoreProtocol_iOS
+        embed: false
       - target: RateControl_iOS
+        embed: false
       - target: TransportCore_iOS
+        embed: false
       - target: NetworkAdapters_iOS
+        embed: false
 
   VetroClientTests:
     type: bundle.unit-test
@@ -154,8 +186,11 @@ targets:
     dependencies:
       - target: VetroClient
       - target: CryptoNoise_iOS
+        embed: false
       - target: CoreProtocol_iOS
+        embed: false
       - target: NetworkAdapters_iOS
+        embed: false
 
 schemes:
   VetroHost:
