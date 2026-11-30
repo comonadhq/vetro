@@ -404,6 +404,7 @@ struct ClientPhysicalInputTests {
         #expect(forwarder.counters.keysReleasedCount == 1)
     }
 
+    @MainActor
     @Test("On-screen Mac keyboard applies sticky modifiers, digits, and symbol keys")
     func onScreenMacKeyboardAppliesOneShotModifiers() throws {
         var forwarder = PhysicalKeyboardForwarder()
