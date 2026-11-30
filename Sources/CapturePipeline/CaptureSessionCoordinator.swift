@@ -168,7 +168,11 @@
             }
             captureEpoch &+= 1
             let previous = detachActiveResources()
-            await captureSource.stopCapture(streamID: ownerID == nil ? nil : previous.streamID)
+            if ownerID == nil {
+                await captureSource.stopCapture(streamID: nil)
+            } else if let streamID = previous.streamID {
+                await captureSource.stopCapture(streamID: streamID)
+            }
             await previous.encoder?.invalidate()
         }
 

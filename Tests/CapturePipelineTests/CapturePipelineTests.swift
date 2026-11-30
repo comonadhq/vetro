@@ -239,6 +239,48 @@
             await coordinator.stop(ownerID: secondOwner)
             #expect(await coordinator.isCapturing == false)
         }
+
+        @Test("Owner-scoped stop during listDisplays does not invoke unscoped stopCapture(nil)")
+        func ownerScopedStopDuringListDisplaysDoesNotStopAllStreams() async throws {
+            let display = DisplayDescriptor(id: 7, name: "Built-in Display", width: 640, height: 360, scaleFactor: 2)
+            let gatedSource = FakeDisplayCaptureSource(displays: [display])
+            await gatedSource.armListDisplaysGate()
+            let coordinator = CaptureSessionCoordinator(captureSource: gatedSource)
+
+            let firstOwner = UUID()
+            let firstTask = Task {
+                try await coordinator.start(
+                    ownerID: firstOwner,
+                    displayID: 7,
+                    codec: .hevc,
+                    profile: .localNetwork
+                ) { _ in }
+            }
+            try await waitUntil { await gatedSource.isWaitingInListDisplays }
+
+            await coordinator.stop(ownerID: firstOwner)
+            await gatedSource.releaseListDisplaysGate()
+            do {
+                _ = try await firstTask.value
+                Issue.record("Stopped start() must fail with encoderInvalidated")
+            } catch CaptureError.encoderInvalidated {}
+
+            #expect(await gatedSource.unscopedStopCallCount == 0)
+            let secondOwner = UUID()
+            let packets = Mutex<[VideoFramePacket]>([])
+            _ = try await coordinator.start(
+                ownerID: secondOwner,
+                displayID: 7,
+                codec: .hevc,
+                profile: .localNetwork
+            ) { packet in
+                packets.withLock { $0.append(packet) }
+            }
+            let buffer = try makeSyntheticPixelBuffer(width: 640, height: 360, fillByte: 0x50)
+            await gatedSource.emitFrame(buffer, timestampUs: 300_000)
+            try await waitUntil { packets.withLock { $0.count } >= 1 }
+            await coordinator.stop(ownerID: secondOwner)
+        }
     }
 
     private actor FakeDisplayCaptureSource: DisplayCaptureSource {
@@ -253,6 +295,7 @@
         private(set) var isWaitingInListDisplays = false
         private(set) var isWaitingInStartCapture = false
         private(set) var startCaptureCallCount = 0
+        private(set) var unscopedStopCallCount = 0
 
         init(displays: [DisplayDescriptor], injectedError: CaptureError? = nil) {
             self.displays = displays
@@ -326,6 +369,7 @@
             if let streamID {
                 streams.removeValue(forKey: streamID)
             } else {
+                unscopedStopCallCount += 1
                 streams.removeAll()
             }
         }
