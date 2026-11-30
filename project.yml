@@ -1,7 +1,7 @@
 name: Vetro
 
 options:
-  bundleIdPrefix: com.comonadhq.vetro
+  bundleIdPrefix: uk.co.comonad.vetro
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -100,6 +100,40 @@ targets:
       - target: TransportCore_${platform}
         embed: false
 
+  CapturePipeline:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/CapturePipeline
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: CapturePipeline
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+      - target: RateControl_macOS
+        embed: false
+
+  InputEngine:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/InputEngine
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: InputEngine
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+
   VetroHost:
     type: application
     platform: macOS
@@ -120,7 +154,7 @@ targets:
           - _vetro._udp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.host
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host
         INFOPLIST_FILE: HostMac/Info.plist
     dependencies:
       - target: CryptoNoise_macOS
@@ -132,6 +166,10 @@ targets:
       - target: TransportCore_macOS
         embed: false
       - target: NetworkAdapters_macOS
+        embed: false
+      - target: CapturePipeline
+        embed: false
+      - target: InputEngine
         embed: false
 
   VetroHostTests:
@@ -147,10 +185,25 @@ targets:
       - target: VetroHost
       - target: CryptoNoise_macOS
         embed: false
+        link: false
       - target: CoreProtocol_macOS
         embed: false
+        link: false
+      - target: RateControl_macOS
+        embed: false
+        link: false
+      - target: TransportCore_macOS
+        embed: false
+        link: false
       - target: NetworkAdapters_macOS
         embed: false
+        link: false
+      - target: CapturePipeline
+        embed: false
+        link: false
+      - target: InputEngine
+        embed: false
+        link: false
 
   VetroClient:
     type: application
@@ -174,7 +227,7 @@ targets:
           - _vetro._udp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.comonadhq.vetro.client
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.client
         INFOPLIST_FILE: ClientApple/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:

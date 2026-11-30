@@ -1,13 +1,17 @@
 {
   "version": 1,
   "specs": [
-    "docs/reference/b01-s1-quic-contract.md"
+    "docs/reference/b01-s1-quic-contract.md",
+    "docs/reference/b01-s2-host-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
-    "apps/HostMacTests/KeychainPeerStoreTests.swift"
+    "Tests/CapturePipelineTests/CapturePipelineTests.swift",
+    "Tests/InputEngineTests/InputEngineTests.swift",
+    "apps/HostMacTests/KeychainPeerStoreTests.swift",
+    "apps/HostMacTests/HostSessionControllerTests.swift"
   ],
   "links": [
     {
@@ -38,13 +42,38 @@
         "quic-keychain-rollback",
         "quic-revocation"
       ]
+    },
+    {
+      "criterion": "HOST-CAP-1",
+      "controls": [
+        "host-capture-vt"
+      ]
+    },
+    {
+      "criterion": "HOST-INP-1",
+      "controls": [
+        "host-input-guard",
+        "session-input-guard"
+      ]
+    },
+    {
+      "criterion": "HOST-REL-1",
+      "controls": [
+        "host-input-release"
+      ]
+    },
+    {
+      "criterion": "HOST-SEC-1",
+      "controls": [
+        "host-ui-pairing-badge"
+      ]
+    },
+    {
+      "criterion": "HOST-TCC-1",
+      "controls": [
+        "host-tcc-forced-viewonly"
+      ]
     }
   ],
-  "exemptions": [
-    {
-      "control": "session-input-guard",
-      "kind": "shared",
-      "reason": "Covers pure SessionStateMachine view-only guard shared with B01/S2 InputEngine."
-    }
-  ]
+  "exemptions": []
 }

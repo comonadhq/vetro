@@ -85,7 +85,7 @@ public final class BonjourDiscoveryBrowser: @unchecked Sendable {
     private let browser: NWBrowser
     private let queue: DispatchQueue
 
-    public init(domain: String? = nil, queueLabel: String = "com.comonadhq.vetro.bonjour") {
+    public init(domain: String? = nil, queueLabel: String = "uk.co.comonad.vetro.bonjour") {
         let descriptor = NWBrowser.Descriptor.bonjourWithTXTRecord(
             type: BonjourHostAdvertisement.serviceType,
             domain: domain

@@ -8,7 +8,7 @@ struct AccessPolicyTests {
         let policy = CloudflareAccessPolicy(
             teamDomain: "comonad.cloudflareaccess.com",
             requiredAudience: "aud-vetro-mac",
-            allowedEmails: ["Alex@Comonad.HQ"],
+            allowedEmails: ["Alex@Comonad.co.uk"],
             allowedClockSkewSeconds: 30
         )
 
@@ -17,7 +17,7 @@ struct AccessPolicyTests {
             audiences: ["aud-vetro-mac"],
             expiresAtUnixSeconds: 2000,
             notBeforeUnixSeconds: 1000,
-            email: "alex@comonad.hq"
+            email: "alex@comonad.co.uk"
         )
         try policy.validate(claims: valid, nowUnixSeconds: 1500)
 

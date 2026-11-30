@@ -42,7 +42,7 @@ private actor ActionRecorder {
     }
 }
 
-@Suite("Loopback QUIC Transport, Noise Authentication, Contention, and Revocation")
+@Suite("Loopback QUIC Transport, Noise Authentication, Contention, and Revocation", .timeLimit(.minutes(1)))
 struct QuicTransportTests {
     @Test(
         "Pairing and reconnect round-trip encrypted WireFrames with matching SAS [control:quic-loopback-roundtrip]"
@@ -159,8 +159,8 @@ struct QuicTransportTests {
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            manualSASVerifier: { sas in
-                observedSAS.withLock { $0 = sas }
+            manualSASVerifier: { request in
+                observedSAS.withLock { $0 = request.shortAuthenticationString }
                 return shouldApprove.withLock { $0 }
             }
         )
@@ -381,12 +381,12 @@ extension QuicTransportTests {
             configuration: HostQuicConfiguration(defaultInputEnabled: false)
         )
         let recorder = ActionRecorder()
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             await recorder.record(action)
             if case let .acceptControl(.ping(timestampMs)) = action,
                let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
         }
         await server.setRejectedInputHandler { error in
@@ -431,11 +431,11 @@ extension QuicTransportTests {
     }
 
     private func installEchoHandler(on server: HostQuicServer) async {
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,
                let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
         }
     }

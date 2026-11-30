@@ -20,16 +20,19 @@ public struct PairingTicket: Equatable, Sendable {
     public static let ticketIDByteCount = 16
     public static let defaultTTLSeconds: Int64 = 120
 
+    public let offerID: UUID
     public let ticketID: Data
     public let preSharedKey: NoisePreSharedKey
     public let expiresAtUnixSeconds: Int64
     public let mode: PairingChannelMode
 
     public init(
+        offerID: UUID = UUID(),
         preSharedKey: NoisePreSharedKey,
         expiresAtUnixSeconds: Int64,
         mode: PairingChannelMode
     ) {
+        self.offerID = offerID
         ticketID = Self.deriveTicketID(from: preSharedKey)
         self.preSharedKey = preSharedKey
         self.expiresAtUnixSeconds = expiresAtUnixSeconds

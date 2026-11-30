@@ -4,16 +4,64 @@ import Foundation
 import Network
 import Synchronization
 
+private final class DisconnectTracker: Sendable {
+    private let state = Mutex<(disconnected: Bool, handler: (@Sendable () -> Void)?)>((false, nil))
+
+    func markDisconnected() {
+        let callback: (@Sendable () -> Void)? = state.withLock { current in
+            current.disconnected = true
+            let pending = current.handler
+            current.handler = nil
+            return pending
+        }
+        callback?()
+    }
+
+    func setHandler(_ handler: (@Sendable () -> Void)?, isClosed: Bool) {
+        let shouldInvokeImmediately: Bool = state.withLock { current in
+            guard let handler else {
+                current.handler = nil
+                return false
+            }
+            if current.disconnected || isClosed {
+                current.handler = nil
+                return true
+            }
+            current.handler = handler
+            return false
+        }
+        if shouldInvokeImmediately {
+            handler?()
+        }
+    }
+}
+
 public actor QuicStreamChannel {
     public static let maxPlaintextFrameBytes = ChannelKind.video.maxPayloadBytes + WireFrame.headerByteCount
     public static let maxCiphertextFrameBytes = maxPlaintextFrameBytes + CipherState.tagByteCount
 
     private let connection: NWConnection
+    private let disconnectTracker = DisconnectTracker()
     private var readBuffer = Data()
     private var isClosed = false
 
     public init(connection: NWConnection) {
         self.connection = connection
+        let tracker = disconnectTracker
+        connection.stateUpdateHandler = { state in
+            switch state {
+            case .failed, .cancelled:
+                tracker.markDisconnected()
+            case .setup, .waiting, .preparing, .ready:
+                break
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    public func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) {
+        disconnectTracker.setHandler(handler, isClosed: isClosed)
     }
 
     public func readClientHandshake() async throws(NetworkAdapterError) -> HandshakeClientMessage {
@@ -66,14 +114,31 @@ public actor QuicStreamChannel {
             throw .connectionClosed
         }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                connection.send(content: data, completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: NetworkAdapterError.connectionFailed(error.localizedDescription))
-                    } else {
-                        continuation.resume()
-                    }
-                })
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    let resumed = Mutex(false)
+                    connection.send(content: data, completion: .contentProcessed { error in
+                        let shouldResume = resumed.withLock { already in
+                            guard !already else {
+                                return false
+                            }
+                            already = true
+                            return true
+                        }
+                        guard shouldResume else {
+                            return
+                        }
+                        if let error {
+                            continuation.resume(
+                                throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
+                            )
+                        } else {
+                            continuation.resume()
+                        }
+                    })
+                }
+            } onCancel: {
+                connection.cancel()
             }
         } catch let adapterError as NetworkAdapterError {
             throw adapterError
@@ -108,6 +173,7 @@ public actor QuicStreamChannel {
 
     public func close() {
         isClosed = true
+        disconnectTracker.markDisconnected()
         connection.cancel()
     }
 
@@ -212,25 +278,29 @@ func startListenerAndAwaitPort(
     queue: DispatchQueue
 ) async throws(NetworkAdapterError) -> UInt16 {
     do {
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
-            let resumed = Mutex(false)
-            nwListener.stateUpdateHandler = { state in
-                guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
-                    return
-                }
-                let shouldResume = resumed.withLock { alreadyResumed in
-                    guard !alreadyResumed else {
-                        return false
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
+                let resumed = Mutex(false)
+                nwListener.stateUpdateHandler = { state in
+                    guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
+                        return
                     }
-                    alreadyResumed = true
-                    return true
+                    let shouldResume = resumed.withLock { alreadyResumed in
+                        guard !alreadyResumed else {
+                            return false
+                        }
+                        alreadyResumed = true
+                        return true
+                    }
+                    guard shouldResume else {
+                        return
+                    }
+                    continuation.resume(with: outcome)
                 }
-                guard shouldResume else {
-                    return
-                }
-                continuation.resume(with: outcome)
+                nwListener.start(queue: queue)
             }
-            nwListener.start(queue: queue)
+        } onCancel: {
+            nwListener.cancel()
         }
     } catch let adapterError as NetworkAdapterError {
         throw adapterError

@@ -4,11 +4,23 @@ import Foundation
 import Network
 
 public struct AuthenticatedPeerSession: Sendable {
+    public let sessionID: UUID
     public let peerID: String
     public let peerPublicKey: NoisePublicKey
     public let shortAuthenticationString: String
     public let wasNewlyPaired: Bool
     public let sessionState: SessionStateMachine
+}
+
+public struct ManualSASRequest: Equatable, Sendable {
+    public let ticketID: Data
+    public let attemptID: UUID
+    public let shortAuthenticationString: String
+}
+
+public enum HostSessionEvent: Sendable {
+    case connected(AuthenticatedPeerSession)
+    case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
 }
 
 public struct HostQuicConfiguration: Sendable {
@@ -32,13 +44,15 @@ public struct HostQuicConfiguration: Sendable {
 
 public actor HostQuicServer {
     public typealias Clock = @Sendable () -> Int64
-    public typealias ManualSASVerifier = @Sendable (String) async -> Bool
-    public typealias FrameHandler = @Sendable (SessionAction, HostQuicServer) async -> Void
+    public typealias ManualSASVerifier = @Sendable (ManualSASRequest) async -> Bool
+    public typealias FrameHandler = @Sendable (UUID, SessionAction, HostQuicServer) async -> Void
     public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
+    public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
 
     struct ActiveConnection {
         let id: UUID
         let peerPublicKey: NoisePublicKey
+        let revocationGeneration: UInt64
         let channel: QuicStreamChannel
         var transport: TransportSession
         var stateMachine: SessionStateMachine
@@ -60,7 +74,8 @@ public actor HostQuicServer {
     let peerStore: any PeerStore
     let pairingRegistry: PairingRegistry
     let clock: Clock
-    let manualSASVerifier: ManualSASVerifier
+    var manualSASVerifier: ManualSASVerifier
+    var defaultInputEnabled: Bool
     let queue: DispatchQueue
 
     private var listener: NWListener?
@@ -72,15 +87,20 @@ public actor HostQuicServer {
     private var startingListeners: [UInt64: NWListener] = [:]
     private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
     var activeConnection: ActiveConnection?
+    var liveSessionIDs: Set<UUID> = []
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
+    var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
+    var pairingOfferGeneration: UInt64 = 0
+    var activeManualOfferID: UUID?
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
+    var sessionEventHandler: SessionEventHandler?
 
     public init(
         hostStaticKey: NoisePrivateKey,
@@ -96,7 +116,8 @@ public actor HostQuicServer {
         self.pairingRegistry = pairingRegistry
         self.clock = clock
         self.manualSASVerifier = manualSASVerifier
-        queue = DispatchQueue(label: "com.comonadhq.vetro.host.quic")
+        defaultInputEnabled = configuration.defaultInputEnabled
+        queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
 
     public var boundPort: UInt16? {
@@ -107,12 +128,23 @@ public actor HostQuicServer {
         activeConnection?.peerPublicKey
     }
 
+    public var activeSessionID: UUID? {
+        activeConnection?.id
+    }
+
     public var activeShortAuthenticationString: String? {
         activeConnection?.shortAuthenticationString
     }
 
     public var currentSessionPhase: SessionPhase? {
         activeConnection?.stateMachine.phase
+    }
+
+    public func sessionPhase(for sessionID: UUID) -> SessionPhase? {
+        guard let active = activeConnection, active.id == sessionID else {
+            return nil
+        }
+        return active.stateMachine.phase
     }
 
     public func setFrameHandler(_ handler: FrameHandler?) {
@@ -123,17 +155,37 @@ public actor HostQuicServer {
         rejectedInputHandler = handler
     }
 
+    public func setSessionEventHandler(_ handler: SessionEventHandler?) {
+        sessionEventHandler = handler
+    }
+
+    public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) {
+        manualSASVerifier = verifier
+    }
+
+    public func setDefaultInputEnabled(_ enabled: Bool) {
+        defaultInputEnabled = enabled
+    }
+
     public func beginPairing(
         mode: PairingChannelMode,
         ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
         preSharedKey: NoisePreSharedKey = .generate()
     ) async -> PairingTicket {
-        await pairingRegistry.issueTicket(
+        pairingOfferGeneration &+= 1
+        let offerGeneration = pairingOfferGeneration
+        activeManualOfferID = nil
+        cancelAllManualSASTasks()
+        let ticket = await pairingRegistry.issueTicket(
             mode: mode,
             nowUnixSeconds: clock(),
             ttlSeconds: ttlSeconds,
             preSharedKey: preSharedKey
         )
+        if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
+            activeManualOfferID = ticket.offerID
+        }
+        return ticket
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
@@ -206,8 +258,12 @@ public actor HostQuicServer {
         let unauthenticatedChannels = Array(acceptedChannels.values)
         acceptedChannels.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
+        pairingOfferGeneration &+= 1
+        activeManualOfferID = nil
+        cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil
+        liveSessionIDs.removeAll()
 
         for pendingListener in pendingListeners {
             pendingListener.cancel()
@@ -227,8 +283,8 @@ public actor HostQuicServer {
         await activeChannel?.close()
     }
 
-    public func setInputEnabled(_ enabled: Bool) throws(NetworkAdapterError) {
-        guard var active = activeConnection else {
+    public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
+        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
             throw .connectionClosed
         }
         do {
@@ -263,22 +319,24 @@ public actor HostQuicServer {
         }
         if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await sendFrame(frame)
+            try? await sendFrame(frame, forSession: active.id)
         }
         if activeConnection?.id == active.id {
             activeConnection = nil
         }
         await active.channel.close()
     }
+}
 
-    public func authenticatePeer(
+public extension HostQuicServer {
+    func authenticatePeer(
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         try await authenticatePeer(on: channel, acceptedEpoch: serverEpoch)
     }
 
-    public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
-        guard var active = activeConnection else {
+    func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
             throw .connectionClosed
         }
         let ciphertext: Data
@@ -291,7 +349,7 @@ public actor HostQuicServer {
         try await active.channel.sendLengthPrefixedCiphertext(ciphertext)
     }
 
-    public func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
+    func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
         while let current = activeConnection, current.id == sessionID {
             let ciphertext = try await current.channel.readLengthPrefixedCiphertext()
             guard var latest = activeConnection, latest.id == sessionID else {
@@ -324,10 +382,12 @@ public actor HostQuicServer {
             }
             activeConnection = latest
             if let frameHandler {
-                await frameHandler(action, self)
+                await frameHandler(sessionID, action, self)
             }
             if case .terminate = action {
-                activeConnection = nil
+                if activeConnection?.id == sessionID {
+                    activeConnection = nil
+                }
                 await latest.channel.close()
                 return
             }

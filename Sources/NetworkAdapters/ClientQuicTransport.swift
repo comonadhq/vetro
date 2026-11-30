@@ -11,13 +11,22 @@ public actor ClientQuicTransport {
     private let queue: DispatchQueue
     private var sessionID: UUID?
     private var channel: QuicStreamChannel?
+    private var handshakeChannel: QuicStreamChannel?
     private var transport: TransportSession?
     private var isReceiving = false
     private var receiveWaiters: [CheckedContinuation<Void, Never>] = []
 
+    var isReceivingFrame: Bool {
+        isReceiving
+    }
+
+    var queuedReceiveWaiterCount: Int {
+        receiveWaiters.count
+    }
+
     public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
         self.clientStaticKey = clientStaticKey
-        queue = DispatchQueue(label: "com.comonadhq.vetro.client.quic")
+        queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
     }
 
     public var shortAuthenticationString: String? {
@@ -146,10 +155,13 @@ public actor ClientQuicTransport {
 
     public func close() async {
         let existingChannel = channel
+        let pendingHandshakeChannel = handshakeChannel
         sessionID = nil
         channel = nil
+        handshakeChannel = nil
         transport = nil
         await existingChannel?.close()
+        await pendingHandshakeChannel?.close()
     }
 
     private func acquireReceiveTurn() async {
@@ -187,6 +199,7 @@ public actor ClientQuicTransport {
         let connection = NWConnection(to: request.endpoint, using: parameters)
         try await waitUntilConnectionReady(connection, queue: queue)
         let streamChannel = QuicStreamChannel(connection: connection)
+        handshakeChannel = streamChannel
 
         do throws(NetworkAdapterError) {
             var initiator = try makeInitiator(
@@ -222,11 +235,15 @@ public actor ClientQuicTransport {
                     throw NetworkAdapterError.noise(.authenticationFailed)
                 }
             }
+            handshakeChannel = nil
             sessionID = UUID()
             channel = streamChannel
             transport = session
             return session.shortAuthenticationString
         } catch {
+            if handshakeChannel === streamChannel {
+                handshakeChannel = nil
+            }
             await streamChannel.close()
             throw error
         }

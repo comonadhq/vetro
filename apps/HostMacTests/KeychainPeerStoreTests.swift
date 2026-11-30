@@ -75,7 +75,7 @@ struct KeychainPeerStoreTests {
 
     @Test("SystemKeychainRecordBackend saves, reloads, and revokes a peer on ad-hoc Host builds")
     func systemKeychainBackendSavesReloadsAndRevokes() async throws {
-        let uniqueService = "com.comonadhq.vetro.tests.\(UUID().uuidString)"
+        let uniqueService = "uk.co.comonad.vetro.tests.\(UUID().uuidString)"
         let store = KeychainPeerStore(backend: SystemKeychainRecordBackend(), service: uniqueService)
         let key = NoisePrivateKey().publicKey
         let peer = PairedPeer(id: "sys-1", name: "System Test iPhone", publicKey: key, pairedAtUnixSeconds: 1800)

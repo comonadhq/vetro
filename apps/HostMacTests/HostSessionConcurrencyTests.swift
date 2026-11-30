@@ -1,0 +1,364 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Testing
+@testable import VetroHost
+
+@Suite("HostMac Policy and Startup Concurrency Tests")
+@MainActor
+struct HostSessionConcurrencyTests {
+    @Test("Overlapping view-only toggles keep QUIC and InputEngine aligned with final interactive state")
+    func overlappingViewOnlyTogglesPreserveFinalInteractiveState() async throws {
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)
+        let injector = GatedKeyReleaseInjector()
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Toggle iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Toggle iPhone", supportsHEVC: true)
+        try await waitUntilMain { controller.isCaptureActive }
+        let sessionID = try #require(controller.activeSessionID)
+
+        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: []).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        injector.armNextKeyUpGate()
+        let enableTask = Task { @MainActor in await controller.setViewOnly(true) }
+        #expect(await Task.detached { injector.waitForKeyUpReleaseEntry(timeout: .now() + 2) }.value)
+
+        let disableTask = Task { @MainActor in await controller.setViewOnly(false) }
+        try await Task.sleep(for: .milliseconds(30))
+        injector.releaseGate()
+        await enableTask.value
+        await disableTask.value
+
+        #expect(controller.isViewOnly == false)
+        let phase = await controller.server?.sessionPhase(for: sessionID)
+        #expect(isSessionInputEnabled(phase))
+        let controlReply = try await client.receiveFrame()
+        #expect(try ControlMessage.decode(controlReply.payload) == .setInputEnabled(true))
+
+        let move = try InputEvent.pointerMove(normalizedX: 0.25, normalizedY: 0.5).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: move))
+        try await waitUntilMain { injector.hasMouseMoveAction() }
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Capture startup failure advertises input disabled in welcome and disables QUIC session input")
+    func captureFailureAdvertisesInputDisabledAndSyncsQUIC() async throws {
+        let captureSource = StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)],
+            startFailure: .screenRecordingPermissionDenied
+        )
+        let injector = StubHIDInjector()
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+        )
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
+            clientName: "NoCapture iPhone"
+        )
+
+        let welcomeInputEnabled = try await sendHelloAndAwaitWelcome(
+            on: client,
+            deviceName: "NoCapture iPhone",
+            supportsHEVC: true
+        )
+        #expect(welcomeInputEnabled == false)
+        #expect(controller.isCaptureActive == false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+
+        await controller.setViewOnly(true)
+        await controller.setViewOnly(false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        _ = try await client.receiveFrame()
+        let secondUpdate = try await client.receiveFrame()
+        #expect(try ControlMessage.decode(secondUpdate.payload) == .setInputEnabled(false))
+
+        await captureSource.setStartFailure(nil)
+        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "NoCapture iPhone", supportsHEVC: true))
+        #expect(controller.isCaptureActive)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)))
+
+        let move = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: move))
+        try await waitUntilMain { injector.hasMouseMoveAction() }
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Restoring Accessibility while loss update awaits InputEngine still notifies client view-only")
+    func accessibilityRestoreDuringLossWaitNotifiesClientViewOnly() async throws {
+        let accessChecker = StubAccessibilityChecker(trusted: true)
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: accessChecker,
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
+            clientName: "TCC iPhone"
+        )
+        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "TCC iPhone", supportsHEVC: true))
+
+        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: []).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        let checkNumberInsideInputEngine = accessChecker.checkCount() + 2
+        accessChecker.armGate(onCheckNumber: checkNumberInsideInputEngine)
+        accessChecker.setTrusted(false)
+        let lossTask = Task { @MainActor in await controller.recheckPermissions() }
+        #expect(await Task.detached { accessChecker.waitForGateEntry(timeout: .now() + 2) }.value)
+
+        accessChecker.setTrusted(true)
+        let restoreTask = Task { @MainActor in await controller.recheckPermissions() }
+        try await Task.sleep(for: .milliseconds(30))
+        accessChecker.releaseGate()
+        await lossTask.value
+        await restoreTask.value
+
+        #expect(controller.isViewOnly)
+        #expect(controller.isForcedViewOnly == false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        let update = try #require(await receiveFrameWithTimeout(on: client))
+        #expect(try ControlMessage.decode(update.payload) == .setInputEnabled(false))
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("View-only toggle during hello capture startup never precedes welcome and updates welcome state")
+    func viewOnlyToggleDuringHelloStartupNeverPrecedesWelcome() async throws {
+        let captureSource = StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        let (client, sessionID) = try await pairInteractiveClient(
+            controller: controller,
+            hostKey: hostKey,
+            clientName: "StartupToggle iPhone"
+        )
+
+        await captureSource.armNextStartCaptureGate()
+        let helloTask = Task {
+            try await sendHelloAndAwaitWelcome(on: client, deviceName: "StartupToggle iPhone", supportsHEVC: true)
+        }
+        try await waitUntilMain { await captureSource.isWaitingInStartCapture }
+
+        await controller.setViewOnly(true)
+        await captureSource.releaseStartCaptureGate()
+
+        let welcomeInputEnabled = try await helloTask.value
+        #expect(welcomeInputEnabled == false)
+        #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(80)) == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    private func pairInteractiveClient(
+        controller: HostSessionController,
+        hostKey: NoisePrivateKey,
+        clientName: String
+    ) async throws -> (ClientQuicTransport, UUID) {
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: clientName
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        return try (client, #require(controller.activeSessionID))
+    }
+
+    private func isSessionInputEnabled(_ phase: SessionPhase?) -> Bool {
+        if case let .active(_, inputEnabled, _) = phase {
+            return inputEnabled
+        }
+        return false
+    }
+}
+
+@Suite("HostMac Welcome Gate and Keyframe Tests")
+@MainActor
+struct HostWelcomeGateTests {
+    @Test("Failed welcome encoding keeps video gate closed, stops capture, and disables input")
+    func failedWelcomeEncodingStopsCaptureAndBlocksVideo() async throws {
+        let tooManyDisplays = (1 ... 17).map { index in
+            DisplayDescriptor(id: UInt32(index), name: "Display \(index)", width: 640, height: 360, scaleFactor: 1)
+        }
+        let captureSource = StubDisplayCaptureSource(displays: tooManyDisplays)
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "ManyDisplay iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        let sessionID = try #require(controller.activeSessionID)
+
+        let helloPayload = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            deviceName: "ManyDisplay iPhone",
+            supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
+        try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }
+
+        let buffer = try makeTestPixelBuffer(width: 640, height: 360)
+        await captureSource.emit(buffer, timestampUs: 100_000)
+
+        #expect(controller.isCaptureActive == false)
+        #expect(controller.activeSessionWelcomeSent == false)
+        #expect(controller.lastErrorMessage != nil)
+        let phase = await controller.server?.sessionPhase(for: sessionID)
+        if case let .active(_, inputEnabled, _) = phase {
+            #expect(inputEnabled == false)
+        } else {
+            Issue.record("Expected active QUIC session phase, got \(String(describing: phase))")
+        }
+        #expect(await receiveFrameWithTimeout(on: client, timeout: .milliseconds(120)) == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Welcome video gate drops post-welcome delta frames until a keyframe arrives")
+    func welcomeGateDropsDeltaFramesUntilFirstPostWelcomeKeyframe() async throws {
+        let captureSource = StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+        )
+        let encoder = ScriptedKeyframeEncoder(keyframeFlags: [false, true, false])
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            encoderFactory: { _ in encoder },
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Keyframe iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "Keyframe iPhone", supportsHEVC: true))
+
+        let buffer = try makeTestPixelBuffer(width: 640, height: 360)
+        await captureSource.emit(buffer, timestampUs: 100)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 1 }
+        await captureSource.emit(buffer, timestampUs: 200)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 2 }
+        await captureSource.emit(buffer, timestampUs: 300)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 3 }
+
+        let firstVideo = try #require(await receiveFrameWithTimeout(on: client, timeout: .seconds(2)))
+        let firstPacket = try VideoFramePacket.decode(firstVideo.payload)
+        #expect(firstPacket.isKeyframe)
+        #expect(firstPacket.timestampUs == 200)
+
+        let secondVideo = try #require(await receiveFrameWithTimeout(on: client, timeout: .seconds(2)))
+        let secondPacket = try VideoFramePacket.decode(secondVideo.payload)
+        #expect(secondPacket.isKeyframe == false)
+        #expect(secondPacket.timestampUs == 300)
+
+        let gate = WelcomeFrameGate()
+        #expect(gate.shouldForwardPacket(isKeyframe: true) == false)
+        #expect(gate.markWelcomeSent())
+        #expect(gate.shouldForwardPacket(isKeyframe: false) == false)
+        #expect(gate.shouldForwardPacket(isKeyframe: true))
+        #expect(gate.shouldForwardPacket(isKeyframe: false))
+
+        await client.close()
+        await controller.stopHosting()
+    }
+}

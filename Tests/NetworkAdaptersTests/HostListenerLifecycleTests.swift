@@ -7,31 +7,33 @@ import Testing
 
 private actor ListenStartGate {
     private var boundPort: UInt16?
-    private var readyWaiter: CheckedContinuation<UInt16, Never>?
     private var released = false
     private var releaseWaiter: CheckedContinuation<Void, Never>?
 
     func pauseAfterReady(port: UInt16) async {
         boundPort = port
-        if let waiter = readyWaiter {
-            readyWaiter = nil
-            waiter.resume(returning: port)
-        }
         guard !released else {
             return
         }
-        await withCheckedContinuation { continuation in
-            releaseWaiter = continuation
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if released || Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    releaseWaiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.release() }
         }
     }
 
-    func waitForCandidatePort() async -> UInt16 {
-        if let boundPort {
-            return boundPort
+    func waitForCandidatePort(timeout: Duration = .seconds(5)) async -> UInt16? {
+        let deadline = ContinuousClock.now + timeout
+        while boundPort == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
         }
-        return await withCheckedContinuation { continuation in
-            readyWaiter = continuation
-        }
+        return boundPort
     }
 
     func release() {
@@ -68,7 +70,7 @@ private struct GatedListenHarness {
                 return port
             }
         }
-        let candidatePort = await gate.waitForCandidatePort()
+        let candidatePort = await gate.waitForCandidatePort() ?? 0
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         let connectTask = Task {
             try await client.connect(
@@ -113,7 +115,7 @@ private struct GatedListenHarness {
     }
 }
 
-@Suite("HostQuicServer Listener Rebind and Epoch Isolation Suite")
+@Suite("HostQuicServer Listener Rebind and Epoch Isolation Suite", .timeLimit(.minutes(1)))
 struct HostListenerLifecycleTests {
     @Test("Calling listen with the currently bound port succeeds without Address already in use")
     func listenWithCurrentBoundPortSucceedsWithoutConflict() async throws {

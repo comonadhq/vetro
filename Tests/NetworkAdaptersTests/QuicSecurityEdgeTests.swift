@@ -6,7 +6,46 @@ import Synchronization
 import Testing
 @testable import NetworkAdapters
 
-@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite")
+private actor SASMatchCoordinator {
+    private var clientSAS: String?
+    private var hostWaiter: CheckedContinuation<String, Never>?
+
+    func deliverClientSAS(_ sas: String) {
+        clientSAS = sas
+        if let waiter = hostWaiter {
+            hostWaiter = nil
+            waiter.resume(returning: sas)
+        }
+    }
+
+    func waitForClientSAS() async -> String {
+        if let existing = clientSAS {
+            return existing
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if let existing = clientSAS {
+                    continuation.resume(returning: existing)
+                } else if Task.isCancelled {
+                    continuation.resume(returning: "")
+                } else {
+                    hostWaiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter() }
+        }
+    }
+
+    private func cancelWaiter() {
+        if let waiter = hostWaiter {
+            hostWaiter = nil
+            waiter.resume(returning: "")
+        }
+    }
+}
+
+@Suite("QUIC Security, Concurrency, and Frame-Boundary Regression Suite", .timeLimit(.minutes(1)))
 struct QuicSecurityEdgeTests {
     @Test("Concurrent receiveFrame and sendFrame preserve Noise sendNonce across suspension")
     func concurrentReceiveAndSendPreservesSendNonce() async throws {
@@ -50,12 +89,12 @@ struct QuicSecurityEdgeTests {
         ])
         let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
         let receivedCount = Mutex<Int>(0)
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             if case .acceptMediaFrame(.video) = action {
                 receivedCount.withLock { $0 += 1 }
                 if let payload = try? ControlMessage.pong(timestampMs: 4096).encode(),
                    let ack = try? WireFrame(channel: .control, payload: payload) {
-                    try? await host.sendFrame(ack)
+                    try? await host.sendFrame(ack, forSession: sessionID)
                 }
             }
         }
@@ -165,37 +204,15 @@ struct QuicSecurityEdgeTests {
 
     @Test("Manual Pairing exposes matching provisional SAS on Client before Host approval without deadlock")
     func manualPairingDisplaysProvisionalSASBeforeHostApproval() async throws {
-        actor SASMatchCoordinator {
-            private var clientSAS: String?
-            private var hostWaiter: CheckedContinuation<String, Never>?
-
-            func deliverClientSAS(_ sas: String) {
-                clientSAS = sas
-                if let waiter = hostWaiter {
-                    hostWaiter = nil
-                    waiter.resume(returning: sas)
-                }
-            }
-
-            func waitForClientSAS() async -> String {
-                if let existing = clientSAS {
-                    return existing
-                }
-                return await withCheckedContinuation { continuation in
-                    hostWaiter = continuation
-                }
-            }
-        }
-
         let coordinator = SASMatchCoordinator()
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            manualSASVerifier: { hostSAS in
+            manualSASVerifier: { request in
                 let observedClientSAS = await coordinator.waitForClientSAS()
-                return observedClientSAS == hostSAS
+                return observedClientSAS == request.shortAuthenticationString
             }
         )
         await installPingEcho(on: server)
@@ -271,8 +288,10 @@ extension QuicSecurityEdgeTests {
         try await server.revokePeer(publicKey: clientKey.publicKey)
 
         let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
-        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
-        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        let finalOutcome: HandshakeFinalResponse? = await withBoundedChannelCheck {
+            try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+            return try? await HandshakeFinalResponse.read(from: channel)
+        }
         if case .ready = finalOutcome {
             Issue.record("Revoked peer must not receive ready ack")
         }
@@ -326,8 +345,10 @@ extension QuicSecurityEdgeTests {
         await server.stop()
 
         let confirmCiphertext = try session.encrypt(HandshakeConfirmation.clientTag)
-        try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
-        let finalOutcome = try? await HandshakeFinalResponse.read(from: channel)
+        let finalOutcome: HandshakeFinalResponse? = await withBoundedChannelCheck {
+            try? await channel.sendLengthPrefixedCiphertext(confirmCiphertext)
+            return try? await HandshakeFinalResponse.read(from: channel)
+        }
         if case .ready = finalOutcome {
             Issue.record("Stopped server must not emit ready ack")
         }
@@ -354,11 +375,20 @@ extension QuicSecurityEdgeTests {
         let activeRead = Task {
             try await client.receiveFrame()
         }
-        try await Task.sleep(for: .milliseconds(20))
+        let activeDeadline = ContinuousClock.now + .seconds(2)
+        while await !(client.isReceivingFrame), ContinuousClock.now < activeDeadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.isReceivingFrame)
+
         let queuedRead = Task {
             try await client.receiveFrame()
         }
-        try await Task.sleep(for: .milliseconds(20))
+        let queuedDeadline = ContinuousClock.now + .seconds(2)
+        while await client.queuedReceiveWaiterCount < 1, ContinuousClock.now < queuedDeadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.queuedReceiveWaiterCount == 1)
         queuedRead.cancel()
 
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
@@ -377,13 +407,67 @@ extension QuicSecurityEdgeTests {
         await server.stop()
     }
 
+    @Test("Session-scoped sendFrame rejects stale session IDs after same-key preemption")
+    func staleSessionIDSendsNeverReachReplacementClient() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        await installPingEcho(on: server)
+        let port = try await server.listen(port: 0)
+
+        let firstClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await firstClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let firstSessionID = try #require(await server.activeSessionID)
+
+        let replacementClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await replacementClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let replacementSessionID = try #require(await server.activeSessionID)
+        #expect(replacementSessionID != firstSessionID)
+
+        let staleVideo = try WireFrame(channel: .video, payload: Data([0xAA, 0xBB]))
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            try await server.sendFrame(staleVideo, forSession: firstSessionID)
+        }
+
+        let pingPayload = try ControlMessage.ping(timestampMs: 9001).encode()
+        try await replacementClient.sendFrame(WireFrame(channel: .control, payload: pingPayload))
+        let pong = try await replacementClient.receiveFrame()
+        #expect(pong.channel == .control)
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 9001))
+
+        await replacementClient.close()
+        await firstClient.close()
+        await server.stop()
+    }
+
     func installPingEcho(on server: HostQuicServer) async {
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,
                let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
+        }
+    }
+
+    private func withBoundedChannelCheck<T: Sendable>(
+        timeout: Duration = .milliseconds(300),
+        _ operation: @escaping @Sendable () async -> T?
+    ) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask {
+                await operation()
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next().flatMap(\.self)
+            group.cancelAll()
+            return first
         }
     }
 }

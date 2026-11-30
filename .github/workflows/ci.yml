@@ -12,6 +12,7 @@ jobs:
   verify:
     name: Build, Test, Fuzz, Lint (macOS 26)
     runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,6 +37,7 @@ jobs:
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS'
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS'
 
       - name: Check SwiftFormat
         run: |
