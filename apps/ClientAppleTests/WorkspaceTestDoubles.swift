@@ -1,9 +1,47 @@
+import CoreGraphics
 import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import Testing
+import UIKit
 @testable import VetroClient
+
+@MainActor
+enum TestWindowLease {
+    private static var locked = false
+    private static var waiters: [CheckedContinuation<Void, Never>] = []
+
+    static func withWindow<T>(
+        frame: CGRect,
+        _ body: @MainActor (UIWindow) async throws -> T
+    ) async throws -> T {
+        if locked {
+            await withCheckedContinuation { continuation in
+                waiters.append(continuation)
+            }
+        }
+        locked = true
+        defer {
+            if waiters.isEmpty {
+                locked = false
+            } else {
+                waiters.removeFirst().resume()
+            }
+        }
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = frame
+        defer {
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+        return try await body(window)
+    }
+}
 
 actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentInputEvents: [InputEvent] = []

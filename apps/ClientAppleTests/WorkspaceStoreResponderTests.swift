@@ -23,50 +23,46 @@ struct WorkspaceStoreResponderTests {
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let controller = UIViewController()
-        let responderView = PhysicalKeyboardResponderView(store: store)
-        controller.view.addSubview(responderView)
-        window.rootViewController = controller
-        window.makeKeyAndVisible()
-        defer {
-            responderView.removeFromSuperview()
-            window.isHidden = true
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let controller = UIViewController()
+            let responderView = PhysicalKeyboardResponderView(store: store)
+            controller.view.addSubview(responderView)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            defer { responderView.removeFromSuperview() }
+
+            responderView.syncFirstResponder(shouldCaptureFocus: true)
+            #expect(responderView.isFirstResponder)
+
+            await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: true)
+            #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
+
+            responderView.pressesCancelled([], with: nil)
+            try await Task.sleep(for: .milliseconds(50))
+
+            #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+            #expect(responderView.isFirstResponder)
+            #expect(store.isResponderFocused)
+            #expect(store.keyboardForwarder.isForwardingPaused == false)
+
+            await store.handleScenePhaseChange(.inactive)
+            await store.handleScenePhaseChange(.active)
+            responderView.syncFirstResponder(shouldCaptureFocus: true)
+            try await Task.sleep(for: .milliseconds(50))
+
+            #expect(store.isResponderFocused)
+            #expect(store.keyboardForwarder.isForwardingPaused == false)
+
+            await responderView.forwardPhysicalKey(hidUsageCode: 0x05, modifierFlags: [], isDown: true)
+            #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyB])
+
+            await store.setWorkspaceFocused(false)
+            #expect(store.keyboardForwarder.isForwardingPaused)
+            responderView.syncFirstResponder(shouldCaptureFocus: true)
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(store.isResponderFocused)
+            #expect(store.keyboardForwarder.isForwardingPaused == false)
         }
-
-        responderView.syncFirstResponder(shouldCaptureFocus: true)
-        #expect(responderView.isFirstResponder)
-
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: true)
-        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
-
-        responderView.pressesCancelled([], with: nil)
-        try await Task.sleep(for: .milliseconds(50))
-
-        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
-        #expect(responderView.isFirstResponder)
-        #expect(store.isResponderFocused)
-        #expect(store.keyboardForwarder.isForwardingPaused == false)
-
-        await store.handleScenePhaseChange(.inactive)
-        await store.handleScenePhaseChange(.active)
-        responderView.syncFirstResponder(shouldCaptureFocus: true)
-        try await Task.sleep(for: .milliseconds(50))
-
-        #expect(store.isResponderFocused)
-        #expect(store.keyboardForwarder.isForwardingPaused == false)
-
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x05, modifierFlags: [], isDown: true)
-        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyB])
-
-        await store.setWorkspaceFocused(false)
-        #expect(store.keyboardForwarder.isForwardingPaused)
-        responderView.syncFirstResponder(shouldCaptureFocus: true)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(store.isResponderFocused)
-        #expect(store.keyboardForwarder.isForwardingPaused == false)
     }
 
     @Test("Rapid resign and regain of first responder keeps keyboard forwarding active")
@@ -80,36 +76,32 @@ struct WorkspaceStoreResponderTests {
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let controller = UIViewController()
-        let responderView = PhysicalKeyboardResponderView(store: store)
-        controller.view.addSubview(responderView)
-        window.rootViewController = controller
-        window.makeKeyAndVisible()
-        defer {
-            responderView.removeFromSuperview()
-            window.isHidden = true
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let controller = UIViewController()
+            let responderView = PhysicalKeyboardResponderView(store: store)
+            controller.view.addSubview(responderView)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            defer { responderView.removeFromSuperview() }
+
+            responderView.syncFirstResponder(shouldCaptureFocus: true)
+            #expect(responderView.isFirstResponder)
+
+            await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: true)
+            #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
+
+            _ = responderView.resignFirstResponder()
+            _ = responderView.becomeFirstResponder()
+            try await Task.sleep(for: .milliseconds(50))
+
+            #expect(responderView.isFirstResponder)
+            #expect(store.isResponderFocused)
+            #expect(store.keyboardForwarder.isForwardingPaused == false)
+            #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+
+            await responderView.forwardPhysicalKey(hidUsageCode: 0x05, modifierFlags: [], isDown: true)
+            #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyB])
         }
-
-        responderView.syncFirstResponder(shouldCaptureFocus: true)
-        #expect(responderView.isFirstResponder)
-
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: true)
-        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
-
-        _ = responderView.resignFirstResponder()
-        _ = responderView.becomeFirstResponder()
-        try await Task.sleep(for: .milliseconds(50))
-
-        #expect(responderView.isFirstResponder)
-        #expect(store.isResponderFocused)
-        #expect(store.keyboardForwarder.isForwardingPaused == false)
-        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
-
-        await responderView.forwardPhysicalKey(hidUsageCode: 0x05, modifierFlags: [], isDown: true)
-        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyB])
     }
 
     @Test("Ordered session send queue prevents mouse-up from overtaking an in-flight mouse-down batch")

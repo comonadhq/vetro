@@ -176,56 +176,51 @@ struct WorkspaceStoreTests {
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let host = UIHostingController(rootView: WorkspaceRootView(store: store))
-        window.rootViewController = host
-        window.makeKeyAndVisible()
-        window.layoutIfNeeded()
-        defer {
-            window.rootViewController = nil
-            window.isHidden = true
-        }
-
-        try await waitUntilMainActor {
-            Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)?.isFirstResponder == true
-        }
-        let responderView = try #require(Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window))
-        let pointerView = try #require(Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window))
-        let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
-        #expect(trackpadView.canBecomeFirstResponder == false)
-
-        store.inputMode = .macKeyboard
-        try await waitUntilMainActor {
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil
-        }
-        let responderAfterSwitch = try #require(
-            Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)
-        )
-        let pointerAfterSwitch = try #require(
-            Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window)
-        )
-        #expect(responderAfterSwitch === responderView)
-        #expect(pointerAfterSwitch === pointerView)
-        let pointerScroll = try #require(
-            pointerAfterSwitch.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first
-        )
-        #expect(pointerScroll.allowedScrollTypesMask == .all)
-        #expect(pointerScroll.allowedTouchTypes.isEmpty)
-        #expect(responderAfterSwitch.isFirstResponder)
-        await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
-        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
 
-        store.inputMode = .trackpad
-        try await waitUntilMainActor {
-            window.layoutIfNeeded()
-            return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) != nil
+            try await waitUntilMainActor {
+                Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)?.isFirstResponder == true
+            }
+            let responderView = try #require(Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window))
+            let pointerView = try #require(Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window))
+            let trackpadView = try #require(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window))
+            #expect(trackpadView.canBecomeFirstResponder == false)
+
+            store.inputMode = .macKeyboard
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil
+            }
+            let responderAfterSwitch = try #require(
+                Self.firstSubview(ofType: PhysicalKeyboardResponderView.self, in: window)
+            )
+            let pointerAfterSwitch = try #require(
+                Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window)
+            )
+            #expect(responderAfterSwitch === responderView)
+            #expect(pointerAfterSwitch === pointerView)
+            let pointerScroll = try #require(
+                pointerAfterSwitch.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first
+            )
+            #expect(pointerScroll.allowedScrollTypesMask == .all)
+            #expect(pointerScroll.allowedTouchTypes.isEmpty)
+            #expect(responderAfterSwitch.isFirstResponder)
+            await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
+            #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
+
+            store.inputMode = .trackpad
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) != nil
+            }
+            #expect(responderAfterSwitch.isFirstResponder)
+            await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
+            #expect(store.keyboardForwarder.heldScancodes.isEmpty)
         }
-        #expect(responderAfterSwitch.isFirstResponder)
-        await responderAfterSwitch.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
-        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
     }
 
     private static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {

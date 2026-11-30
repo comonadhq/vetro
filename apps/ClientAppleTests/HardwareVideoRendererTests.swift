@@ -31,7 +31,7 @@ private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
 }
 
 @MainActor
-@Suite("HardwareVideoRenderer and Predicted Cursor")
+@Suite("HardwareVideoRenderer and Predicted Cursor", .serialized)
 struct HardwareVideoRendererTests {
     @Test(
         "Decodes 60 fps HEVC/H.264 on real sink and updates cursor [control:client-video-render-cursor]",
@@ -47,57 +47,52 @@ struct HardwareVideoRendererTests {
         }
         var cursor = PredictedCursorState()
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
-        let host = UIHostingController(rootView: VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor))
-        host.safeAreaRegions = []
-        window.rootViewController = host
-        window.makeKeyAndVisible()
-        window.layoutIfNeeded()
-        defer {
-            window.rootViewController = nil
-            window.isHidden = true
-        }
-
-        try await waitUntil { sink.displayLayer.superlayer != nil }
-        let initialCursorFrame = try await waitForCursorFrame(in: window)
-        #expect(abs(initialCursorFrame.midX - 160) <= 2)
-        #expect(abs(initialCursorFrame.midY - 90) <= 2)
-
-        let (distinctDisplayedCount, displayedFPS) = await renderAndMeasureDisplayedFPS(
-            packets: packets,
-            renderer: renderer,
-            sink: sink
-        )
-        #expect(renderer.recoveryState == .streaming)
-        #expect(renderer.renderedFrameCount == frameCount)
-        #expect(renderer.activeCodec == codec)
-        #expect(renderer.videoSize == CGSize(width: 320, height: 180))
-        #expect(sink.layerStatus == .rendering)
-        #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
-        #expect(keyframeRequestCount == 0)
-        #expect(distinctDisplayedCount == frameCount)
-        #expect(displayedFPS >= 60.0)
-
-        cursor.setZoomScale(2.0)
-        let moved = cursor.applyRelativeDelta(
-            dx: 160,
-            dy: 90,
-            surfaceSize: CGSize(width: 320, height: 180),
-            sensitivity: 1.0
-        )
-        #expect(moved == CGPoint(x: 1.0, y: 1.0))
-        #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
-
-        host.rootView = VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor)
-        try await waitUntil {
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 180)) { window in
+            let host = UIHostingController(rootView: VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor))
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            return abs(sink.displayLayer.bounds.width - 640) <= 1 && abs(sink.displayLayer.bounds.height - 360) <= 1
+
+            try await waitUntil { sink.displayLayer.superlayer != nil }
+            let initialCursorFrame = try await waitForCursorFrame(in: window)
+            #expect(abs(initialCursorFrame.midX - 160) <= 2)
+            #expect(abs(initialCursorFrame.midY - 90) <= 2)
+
+            let (distinctDisplayedCount, displayedFPS) = await renderAndMeasureDisplayedFPS(
+                packets: packets,
+                renderer: renderer,
+                sink: sink
+            )
+            #expect(renderer.recoveryState == .streaming)
+            #expect(renderer.renderedFrameCount == frameCount)
+            #expect(renderer.activeCodec == codec)
+            #expect(renderer.videoSize == CGSize(width: 320, height: 180))
+            #expect(sink.layerStatus == .rendering)
+            #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
+            #expect(keyframeRequestCount == 0)
+            #expect(distinctDisplayedCount == frameCount)
+            #expect(displayedFPS >= 60.0)
+
+            cursor.setZoomScale(2.0)
+            let moved = cursor.applyRelativeDelta(
+                dx: 160,
+                dy: 90,
+                surfaceSize: CGSize(width: 320, height: 180),
+                sensitivity: 1.0
+            )
+            #expect(moved == CGPoint(x: 1.0, y: 1.0))
+            #expect(cursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
+
+            host.rootView = VideoDisplaySurfaceView(renderer: renderer, cursorState: cursor)
+            try await waitUntil {
+                window.layoutIfNeeded()
+                return abs(sink.displayLayer.bounds.width - 640) <= 1 && abs(sink.displayLayer.bounds.height - 360) <= 1
+            }
+            let movedCursorFrame = try await waitForCursorFrame(in: window)
+            #expect(abs(movedCursorFrame.midX - 320) <= 2)
+            #expect(abs(movedCursorFrame.midY - 180) <= 2)
         }
-        let movedCursorFrame = try await waitForCursorFrame(in: window)
-        #expect(abs(movedCursorFrame.midX - 320) <= 2)
-        #expect(abs(movedCursorFrame.midY - 180) <= 2)
     }
 
     @Test(
@@ -314,8 +309,9 @@ private extension HardwareVideoRendererTests {
         on sampleRenderer: AVSampleBufferVideoRenderer,
         expectBright: Bool
     ) async -> Bool {
-        let deadline = ContinuousClock.now + .milliseconds(250)
-        var polls = 0
+        let now = ContinuousClock.now
+        let fastPollUntil = now + .milliseconds(8)
+        let deadline = now + .milliseconds(250)
         while ContinuousClock.now < deadline {
             if let buffer = sampleRenderer.displayedPixelBuffer(),
                let luma = TestVideoEncoderHelper.sampleCenterLuma(from: buffer) {
@@ -324,11 +320,10 @@ private extension HardwareVideoRendererTests {
                     return true
                 }
             }
-            polls += 1
-            if polls <= 8 {
+            if ContinuousClock.now < fastPollUntil {
                 await Task.yield()
             } else {
-                try? await Task.sleep(for: .microseconds(250))
+                try? await Task.sleep(for: .microseconds(200), tolerance: .zero)
             }
         }
         return false
