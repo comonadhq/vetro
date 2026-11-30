@@ -117,9 +117,12 @@ public actor ClientQuicTransport {
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        guard let expectedSessionID = sessionID, let activeChannel = channel, transport != nil else {
+            throw .connectionClosed
+        }
         await acquireReceiveTurn()
         defer { releaseReceiveTurn() }
-        guard let expectedSessionID = sessionID, let activeChannel = channel, transport != nil else {
+        guard !Task.isCancelled, sessionID == expectedSessionID, transport != nil else {
             throw .connectionClosed
         }
         let ciphertext = try await activeChannel.readLengthPrefixedCiphertext()

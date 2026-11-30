@@ -225,7 +225,9 @@ struct QuicSecurityEdgeTests {
         await client.close()
         await server.stop()
     }
+}
 
+extension QuicSecurityEdgeTests {
     @Test("Revoking a peer mid-reconnect invalidates the pending attempt and blocks session install")
     func revocationDuringInFlightReconnectPreventsSessionInstall() async throws {
         let hostKey = NoisePrivateKey()
@@ -333,6 +335,46 @@ struct QuicSecurityEdgeTests {
         #expect(await server.activePeerPublicKey == nil)
 
         await channel.close()
+    }
+
+    @Test("Queued receiveFrame from an old session does not consume or cancel a replacement session")
+    func queuedReceiveFromOldSessionDoesNotTouchReplacementSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        await installPingEcho(on: server)
+        let port = try await server.listen(port: 0)
+
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+
+        let activeRead = Task {
+            try await client.receiveFrame()
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        let queuedRead = Task {
+            try await client.receiveFrame()
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        queuedRead.cancel()
+
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        _ = try? await activeRead.value
+        let queuedResult = await queuedRead.result
+        if case .success = queuedResult {
+            Issue.record("Queued read from old session must not return a frame from the replacement session")
+        }
+
+        let pingPayload = try ControlMessage.ping(timestampMs: 4242).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: pingPayload))
+        let pong = try await client.receiveFrame()
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 4242))
+
+        await client.close()
+        await server.stop()
     }
 
     func installPingEcho(on server: HostQuicServer) async {
