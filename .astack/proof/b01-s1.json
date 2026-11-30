@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "change": "b01-s1-quic-transport",
+  "base": "7ac3902eb1e3169d346c3328be61bcd62453b539",
+  "scope": [
+    { "path": ".astack/**", "obligation": "B01-BUILD-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "B01-BUILD-1" },
+    { "path": ".gitignore", "obligation": "B01-BUILD-1" },
+    { "path": ".swiftlint.yml", "obligation": "B01-BUILD-1" },
+    { "path": "Config/SelfHosted.xcconfig", "obligation": "B01-BUILD-1" },
+    { "path": "Package.swift", "obligation": "B01-BUILD-1" },
+    { "path": "project.yml", "obligation": "B01-BUILD-1" },
+    { "path": "docs/self-building.md", "obligation": "B01-BUILD-1" },
+    { "path": "docs/reference/b01-s1-quic-contract.md", "obligation": "B01-QUIC-1" },
+    { "path": "Sources/NetworkAdapters/**", "obligation": "B01-QUIC-1" },
+    { "path": "Tests/NetworkAdaptersTests/**", "obligation": "B01-AUTH-1" },
+    { "path": "apps/HostMac/**", "obligation": "B01-PEER-1" },
+    { "path": "apps/HostMacTests/**", "obligation": "B01-PEER-1" },
+    { "path": "apps/ClientApple/**", "obligation": "B01-BUILD-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "B01-BUILD-1" },
+    { "path": "formal/*", "obligation": "B01-AUTH-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "symbol": "HostQuicServer"
+    },
+    "terms": ["Host", "Pairing", "Session", "Transport Route", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Active sessions always belong to an authorized paired peer",
+        "modelRef": "ActivePeerIsAuthorized"
+      },
+      {
+        "name": "Pairing PSKs are single-use and cannot pair more peers than consumed tickets",
+        "modelRef": "SingleUsePairingTicket"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["B01-BUILD-1", "B01-QUIC-1", "B01-AUTH-1", "B01-PEER-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "result",
+      "error": "NetworkAdapterError"
+    },
+    "objects": [
+      {
+        "name": "QuicStreamChannel",
+        "link": {
+          "path": "Sources/NetworkAdapters/QuicFraming.swift",
+          "symbol": "QuicStreamChannel"
+        }
+      },
+      {
+        "name": "AuthenticatedPeerSession",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+          "symbol": "AuthenticatedPeerSession"
+        }
+      },
+      {
+        "name": "WireFrame",
+        "link": {
+          "path": "Sources/CoreProtocol/WireFrame.swift",
+          "symbol": "WireFrame"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "authenticate",
+        "from": "QuicStreamChannel",
+        "to": "AuthenticatedPeerSession",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+          "symbol": "authenticatePeer"
+        },
+        "effects": ["network", "fs-read", "fs-write"]
+      },
+      {
+        "name": "send",
+        "from": "AuthenticatedPeerSession",
+        "to": "WireFrame",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+          "symbol": "sendFrame"
+        },
+        "effects": ["network"]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["authenticate", "send"],
+        "op": ">=>"
+      }
+    ],
+    "equality": "observational equality of authenticated Session state and typed NetworkAdapterError values",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:quic-loopback-roundtrip" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:quic-loopback-roundtrip" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:quic-loopback-roundtrip" },
+      { "law": "monad-left", "status": "witnessed", "witness": "control:quic-auth-rejections" },
+      { "law": "monad-right", "status": "witnessed", "witness": "control:quic-contention" },
+      { "law": "monad-assoc", "status": "witnessed", "witness": "control:quic-revocation" }
+    ],
+    "typedWitness": "Sources/NetworkAdapters/HostQuicServer.swift"
+  },
+  "abstraction": {
+    "hides": "ephemeral QUIC TLS identity generation, Noise handshake transcript, and length-prefixed framing",
+    "callersKnow": [
+      "Pairing uses single-use 2-minute Noise_IKpsk2 and reconnect uses pinned Noise_IK",
+      "Second distinct Clients receive hostBusy while same-key reconnect preempts",
+      "Failed Keychain saves roll back with zero saved peers and revocation closes active sessions"
+    ],
+    "deletionTest": "Removing HostQuicServer and PairingRegistry would force every app caller to duplicate Noise framing, TTL replay checks, contention, and Keychain rollback.",
+    "alternatives": [
+      {
+        "name": "Outer TLS client certificates instead of CryptoNoise inside QUIC streams",
+        "rejectedBecause": "Breaks transport-agnostic E2EE over Cloudflare Tunnel and forces certificate trust hacks on LAN"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+          "symbol": "authenticatePeer"
+        },
+        "modelAction": "PairClient"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/KeychainPeerStore.swift",
+          "symbol": "persistPeer"
+        },
+        "modelAction": "PairClientSaveFails"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+          "symbol": "exchangeFrames"
+        },
+        "modelAction": "ReceiveInput"
+      }
+    ],
+    "omitted": ["Cryptographic Curve25519 and ChaCha20-Poly1305 internals verified by Cacophony vectors"]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": ["Two distinct Clients c1 and c2 with up to two single-use Pairing tickets"],
+    "fairness": ["Weak fairness on ExpireTicket so every issued Pairing ticket eventually ends"],
+    "invariants": ["TypeOK", "ActivePeerIsAuthorized", "SingleUsePairingTicket"],
+    "properties": ["TicketEventuallyEnds"]
+  },
+  "negative": {
+    "file": "formal/HostSession.tla",
+    "action": "ReconnectClient",
+    "original": "    /\\ c \\in pairedPeers\n",
+    "replacement": "",
+    "defect": "ReconnectClient skips the pairedPeers allowlist check and activates an unauthorized Client",
+    "expect": {
+      "kind": "invariant",
+      "name": "ActivePeerIsAuthorized"
+    }
+  },
+  "limits": [
+    "Finite model proves single-ticket and two-client session safety; wire framing and crypto are proven by Swift Testing and VetroFuzz."
+  ]
+}
