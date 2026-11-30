@@ -63,7 +63,7 @@ Demo. An iPhone or iPad pairs with the macOS Host on Wi-Fi and controls macOS at
 Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
 Depends on. None.
 Blocks.
-- B01 Build macOS 26 Host engine, XcodeGen scaffold, Bonjour QUIC, capture, and input injection. Lane. b. Brief. B01.md.
+- B01 Build macOS 26 Host engine, XcodeGen scaffold, Bonjour QUIC, capture, and input injection. Lane. b. Brief. done.
 - B02 Build iOS/iPadOS 26 Client workspace, Predicted Cursor, trackpad/keyboard/mouse, foldable poses, Device Groups, and StoreKit seam. Lane. c. Depends on. B01. Brief. B02.md.
 
 ### M2 Tailscale and BYO Cloudflare Tunnel Engine
