@@ -7,8 +7,11 @@ public actor ClientQuicTransport {
     public let clientStaticKey: NoisePrivateKey
 
     private let queue: DispatchQueue
+    private var sessionID: UUID?
     private var channel: QuicStreamChannel?
     private var transport: TransportSession?
+    private var isReceiving = false
+    private var receiveWaiters: [CheckedContinuation<Void, Never>] = []
 
     public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
         self.clientStaticKey = clientStaticKey
@@ -107,18 +110,23 @@ public actor ClientQuicTransport {
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        guard let activeChannel = channel, var activeTransport = transport else {
+        await acquireReceiveTurn()
+        defer { releaseReceiveTurn() }
+        guard let expectedSessionID = sessionID, let activeChannel = channel, transport != nil else {
             throw .connectionClosed
         }
         let ciphertext = try await activeChannel.readLengthPrefixedCiphertext()
+        guard sessionID == expectedSessionID, var latestTransport = transport else {
+            throw .connectionClosed
+        }
         let plaintext: Data
         do {
-            plaintext = try activeTransport.decrypt(ciphertext)
+            plaintext = try latestTransport.decrypt(ciphertext)
         } catch {
-            transport = activeTransport
+            transport = latestTransport
             throw .noise(error)
         }
-        transport = activeTransport
+        transport = latestTransport
         do {
             return try WireFrame.decode(plaintext)
         } catch {
@@ -128,9 +136,29 @@ public actor ClientQuicTransport {
 
     public func close() async {
         let existingChannel = channel
+        sessionID = nil
         channel = nil
         transport = nil
         await existingChannel?.close()
+    }
+
+    private func acquireReceiveTurn() async {
+        if !isReceiving {
+            isReceiving = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            receiveWaiters.append(continuation)
+        }
+    }
+
+    private func releaseReceiveTurn() {
+        if !receiveWaiters.isEmpty {
+            let next = receiveWaiters.removeFirst()
+            next.resume()
+        } else {
+            isReceiving = false
+        }
     }
 
     private struct HandshakeRequest {
@@ -167,6 +195,7 @@ public actor ClientQuicTransport {
             case let .accepted(message2):
                 session = try finishInitiatorHandshake(&initiator, message2: message2)
             }
+            sessionID = UUID()
             channel = streamChannel
             transport = session
             return session.shortAuthenticationString
