@@ -10,7 +10,9 @@ let package = Package(
     ],
     products: [
         .library(name: "CryptoNoise", targets: ["CryptoNoise"]),
-        .library(name: "CoreProtocol", targets: ["CoreProtocol"])
+        .library(name: "CoreProtocol", targets: ["CoreProtocol"]),
+        .library(name: "RateControl", targets: ["RateControl"]),
+        .library(name: "TransportCore", targets: ["TransportCore"])
     ],
     targets: [
         .target(
@@ -21,6 +23,19 @@ let package = Package(
         ),
         .target(
             name: "CoreProtocol",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "RateControl",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "TransportCore",
+            dependencies: ["CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -38,6 +53,20 @@ let package = Package(
         .testTarget(
             name: "CoreProtocolTests",
             dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "RateControlTests",
+            dependencies: ["RateControl"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "TransportCoreTests",
+            dependencies: ["TransportCore", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

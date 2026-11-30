@@ -1,0 +1,90 @@
+import Foundation
+
+public struct FailoverAttempt: Equatable, Sendable {
+    public let route: TransportRoute
+    public let delayBeforeAttemptMs: UInt64
+    public let cycleNumber: Int
+
+    public init(route: TransportRoute, delayBeforeAttemptMs: UInt64, cycleNumber: Int) {
+        self.route = route
+        self.delayBeforeAttemptMs = delayBeforeAttemptMs
+        self.cycleNumber = cycleNumber
+    }
+}
+
+public struct FailoverPlanner: Equatable, Sendable {
+    public let orderedRoutes: [TransportRoute]
+    public let baseBackoffMs: UInt64
+    public let maxBackoffMs: UInt64
+    public let maxCycles: Int
+
+    private var routeIndex = 0
+    private var completedCycles = 0
+
+    public init(
+        routes: [TransportRoute],
+        baseBackoffMs: UInt64 = 500,
+        maxBackoffMs: UInt64 = 15000,
+        maxCycles: Int = 5
+    ) throws(TransportError) {
+        let deduplicated = Self.deduplicateAndSort(routes)
+        guard !deduplicated.isEmpty else {
+            throw .noAvailableRoutes
+        }
+        orderedRoutes = deduplicated
+        self.baseBackoffMs = max(50, baseBackoffMs)
+        self.maxBackoffMs = max(self.baseBackoffMs, maxBackoffMs)
+        self.maxCycles = max(1, maxCycles)
+    }
+
+    public mutating func nextAttempt() throws(TransportError) -> FailoverAttempt {
+        guard completedCycles < maxCycles else {
+            throw .retriesExhausted
+        }
+        let route = orderedRoutes[routeIndex]
+        let delayMs: UInt64 = if completedCycles == 0, routeIndex == 0 {
+            0
+        } else if routeIndex > 0 {
+            150
+        } else {
+            cappedExponentialBackoff(cycle: completedCycles)
+        }
+
+        let attempt = FailoverAttempt(route: route, delayBeforeAttemptMs: delayMs, cycleNumber: completedCycles)
+        routeIndex += 1
+        if routeIndex >= orderedRoutes.count {
+            routeIndex = 0
+            completedCycles += 1
+        }
+        return attempt
+    }
+
+    public mutating func resetForNetworkChange() {
+        routeIndex = 0
+        completedCycles = 0
+    }
+
+    private func cappedExponentialBackoff(cycle: Int) -> UInt64 {
+        let shift = min(cycle - 1, 10)
+        let multiplier = UInt64(1) << shift
+        let (product, overflow) = baseBackoffMs.multipliedReportingOverflow(by: multiplier)
+        if overflow {
+            return maxBackoffMs
+        }
+        return min(maxBackoffMs, product)
+    }
+
+    private static func deduplicateAndSort(_ routes: [TransportRoute]) -> [TransportRoute] {
+        var seen: Set<TransportRoute> = []
+        var unique: [TransportRoute] = []
+        for route in routes where seen.insert(route).inserted {
+            unique.append(route)
+        }
+        return unique.sorted { lhs, rhs in
+            if lhs.priorityRank != rhs.priorityRank {
+                return lhs.priorityRank < rhs.priorityRank
+            }
+            return lhs.canonicalString < rhs.canonicalString
+        }
+    }
+}
