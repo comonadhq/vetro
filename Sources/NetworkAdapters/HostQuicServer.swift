@@ -93,7 +93,7 @@ public actor HostQuicServer {
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
     var pairingOfferGeneration: UInt64 = 0
-    var activeManualOfferTicketID: Data?
+    var activeManualOfferID: UUID?
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
@@ -174,7 +174,7 @@ public actor HostQuicServer {
     ) async -> PairingTicket {
         pairingOfferGeneration &+= 1
         let offerGeneration = pairingOfferGeneration
-        activeManualOfferTicketID = nil
+        activeManualOfferID = nil
         cancelAllManualSASTasks()
         let ticket = await pairingRegistry.issueTicket(
             mode: mode,
@@ -183,7 +183,7 @@ public actor HostQuicServer {
             preSharedKey: preSharedKey
         )
         if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
-            activeManualOfferTicketID = ticket.ticketID
+            activeManualOfferID = ticket.offerID
         }
         return ticket
     }
@@ -259,7 +259,7 @@ public actor HostQuicServer {
         acceptedChannels.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
         pairingOfferGeneration &+= 1
-        activeManualOfferTicketID = nil
+        activeManualOfferID = nil
         cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil

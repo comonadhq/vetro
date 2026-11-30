@@ -3,6 +3,17 @@ import Foundation
 import Testing
 @testable import NetworkAdapters
 
+private actor InvocationCounter {
+    private var count = 0
+    func record() {
+        count += 1
+    }
+
+    func value() -> Int {
+        count
+    }
+}
+
 @Suite("Manual SAS Lifecycle Tests")
 struct ManualSASLifecycleTests {
     @Test("Cancelling manual SAS expiry timer after approval never rejects a valid pairing")
@@ -100,17 +111,6 @@ struct ManualSASLifecycleTests {
 
     @Test("Replaced manual pairing ticket never invokes verifier or persists peer")
     func replacedManualTicketNeverInvokesVerifier() async throws {
-        actor InvocationCounter {
-            private var count = 0
-            func record() {
-                count += 1
-            }
-
-            func value() -> Int {
-                count
-            }
-        }
-
         let counter = InvocationCounter()
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
@@ -134,6 +134,43 @@ struct ManualSASLifecycleTests {
                 hostPublicKey: hostKey.publicKey,
                 preSharedKey: supersededTicket.preSharedKey,
                 clientName: "Late Manual Client"
+            )
+        }
+        #expect(await counter.value() == 0)
+        #expect(try await peerStore.loadPeers().isEmpty)
+
+        await client.close()
+        await server.stop()
+    }
+
+    @Test("Reissuing a manual offer with the same PSK rejects an earlier consumed attempt before SAS")
+    func reissuingManualOfferWithSamePSKRejectsEarlierConsumedAttempt() async throws {
+        let counter = InvocationCounter()
+        let hostKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            manualSASVerifier: { _ in
+                await counter.record()
+                return true
+            }
+        )
+        let port = try await server.listen(port: 0)
+        let sharedPSK = NoisePreSharedKey.generate()
+        _ = await server.beginPairing(mode: .manualDetails, preSharedKey: sharedPSK)
+
+        let client = ClientQuicTransport()
+        await #expect(throws: NetworkAdapterError.manualVerificationDenied) {
+            _ = try await client.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostKey.publicKey,
+                preSharedKey: sharedPSK,
+                clientName: "Old Same-PSK Client",
+                onProvisionalSAS: { _ in
+                    _ = await server.beginPairing(mode: .manualDetails, preSharedKey: sharedPSK)
+                }
             )
         }
         #expect(await counter.value() == 0)

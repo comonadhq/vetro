@@ -344,7 +344,7 @@ extension HostQuicServer {
         on channel: QuicStreamChannel
     ) async -> Bool {
         let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
-        guard remainingSeconds > 0, activeManualOfferTicketID == ticket.ticketID else {
+        guard remainingSeconds > 0, activeManualOfferID == ticket.offerID else {
             return false
         }
         let request = ManualSASRequest(
@@ -360,8 +360,8 @@ extension HostQuicServer {
         activeManualSASTasks[attemptID] = verifierTask
         defer {
             activeManualSASTasks.removeValue(forKey: attemptID)
-            if activeManualOfferTicketID == ticket.ticketID {
-                activeManualOfferTicketID = nil
+            if activeManualOfferID == ticket.offerID {
+                activeManualOfferID = nil
             }
         }
         await channel.setDisconnectHandler {
