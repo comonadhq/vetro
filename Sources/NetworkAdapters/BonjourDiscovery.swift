@@ -49,12 +49,35 @@ public struct DiscoveredLocalHost: Equatable, Hashable, Sendable {
     public let domain: String
     public let hostPublicKeyFingerprint: String
     public let port: UInt16
+    public let endpoint: NWEndpoint
 
-    public init(serviceName: String, domain: String, hostPublicKeyFingerprint: String, port: UInt16) {
+    public init(
+        serviceName: String,
+        domain: String,
+        hostPublicKeyFingerprint: String,
+        port: UInt16,
+        endpoint: NWEndpoint
+    ) {
         self.serviceName = serviceName
         self.domain = domain
         self.hostPublicKeyFingerprint = hostPublicKeyFingerprint
         self.port = port
+        self.endpoint = endpoint
+    }
+
+    public static func from(endpoint: NWEndpoint, txtRecord: NWTXTRecord) -> Self? {
+        guard case let .service(name, _, domain, _) = endpoint,
+              let parsed = BonjourHostAdvertisement.parse(serviceName: name, txtRecord: txtRecord)
+        else {
+            return nil
+        }
+        return Self(
+            serviceName: parsed.hostName,
+            domain: domain,
+            hostPublicKeyFingerprint: parsed.hostPublicKeyFingerprint,
+            port: parsed.port,
+            endpoint: endpoint
+        )
     }
 }
 
@@ -76,18 +99,10 @@ public final class BonjourDiscoveryBrowser: @unchecked Sendable {
     public func start(onUpdate: @escaping @Sendable ([DiscoveredLocalHost]) -> Void) {
         browser.browseResultsChangedHandler = { results, _ in
             let hosts = results.compactMap { result -> DiscoveredLocalHost? in
-                guard case let .service(name, _, domain, _) = result.endpoint,
-                      case let .bonjour(txtRecord) = result.metadata,
-                      let parsed = BonjourHostAdvertisement.parse(serviceName: name, txtRecord: txtRecord)
-                else {
+                guard case let .bonjour(txtRecord) = result.metadata else {
                     return nil
                 }
-                return DiscoveredLocalHost(
-                    serviceName: parsed.hostName,
-                    domain: domain,
-                    hostPublicKeyFingerprint: parsed.hostPublicKeyFingerprint,
-                    port: parsed.port
-                )
+                return DiscoveredLocalHost.from(endpoint: result.endpoint, txtRecord: txtRecord)
             }
             onUpdate(hosts.sorted { $0.serviceName < $1.serviceName })
         }

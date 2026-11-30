@@ -22,6 +22,17 @@ struct AuthenticationAndPairingTests {
             txtRecord: advertisement.makeTXTRecord()
         )
         #expect(parsed == advertisement)
+
+        let serviceEndpoint = NWEndpoint.service(
+            name: "Studio Mac",
+            type: BonjourHostAdvertisement.serviceType,
+            domain: "local.",
+            interface: nil
+        )
+        let discovered = DiscoveredLocalHost.from(endpoint: serviceEndpoint, txtRecord: advertisement.makeTXTRecord())
+        #expect(discovered?.endpoint == serviceEndpoint)
+        #expect(discovered?.serviceName == "Studio Mac")
+        #expect(discovered?.port == 7443)
     }
 
     @Test("BonjourHostAdvertisement rejects malformed or unsupported TXT versions")

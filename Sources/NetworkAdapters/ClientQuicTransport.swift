@@ -24,16 +24,14 @@ public actor ClientQuicTransport {
     }
 
     public func pair(
-        host: String,
-        port: UInt16,
+        endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
         clientName: String = "Vetro Client"
     ) async throws(NetworkAdapterError) -> String {
         let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
         let request = HandshakeRequest(
-            host: host,
-            port: port,
+            endpoint: endpoint,
             hostPublicKey: hostPublicKey,
             pattern: .ikPSK2,
             preSharedKey: preSharedKey,
@@ -45,14 +43,30 @@ public actor ClientQuicTransport {
         return try await performHandshake(request)
     }
 
-    public func connect(
+    public func pair(
         host: String,
         port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        preSharedKey: NoisePreSharedKey,
+        clientName: String = "Vetro Client"
+    ) async throws(NetworkAdapterError) -> String {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw .connectionFailed("invalid port \(port)")
+        }
+        return try await pair(
+            endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
+            hostPublicKey: hostPublicKey,
+            preSharedKey: preSharedKey,
+            clientName: clientName
+        )
+    }
+
+    public func connect(
+        endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
         let request = HandshakeRequest(
-            host: host,
-            port: port,
+            endpoint: endpoint,
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
@@ -62,6 +76,20 @@ public actor ClientQuicTransport {
             }
         )
         return try await performHandshake(request)
+    }
+
+    public func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw .connectionFailed("invalid port \(port)")
+        }
+        return try await connect(
+            endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
+            hostPublicKey: hostPublicKey
+        )
     }
 
     public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
@@ -106,8 +134,7 @@ public actor ClientQuicTransport {
     }
 
     private struct HandshakeRequest {
-        let host: String
-        let port: UInt16
+        let endpoint: NWEndpoint
         let hostPublicKey: NoisePublicKey
         let pattern: NoisePattern
         let preSharedKey: NoisePreSharedKey?
@@ -117,11 +144,8 @@ public actor ClientQuicTransport {
 
     private func performHandshake(_ request: HandshakeRequest) async throws(NetworkAdapterError) -> String {
         await close()
-        guard let nwPort = NWEndpoint.Port(rawValue: request.port) else {
-            throw .connectionFailed("invalid port \(request.port)")
-        }
         let parameters = makeClientQuicParameters(queue: queue)
-        let connection = NWConnection(host: NWEndpoint.Host(request.host), port: nwPort, using: parameters)
+        let connection = NWConnection(to: request.endpoint, using: parameters)
         try await waitUntilConnectionReady(connection, queue: queue)
         let streamChannel = QuicStreamChannel(connection: connection)
 
