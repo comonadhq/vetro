@@ -229,9 +229,10 @@ final class HostSessionController {
             throw NetworkAdapterError.noise(error)
         }
         if activePeerPublicKey == publicKey {
-            await inputEngine.endSession(activeSessionID, reason: .revocation)
-            await captureCoordinator.stop()
+            let revokedSessionID = activeSessionID
             clearActiveSessionState()
+            await inputEngine.endSession(revokedSessionID, reason: .revocation)
+            await captureCoordinator.stop(ownerID: revokedSessionID)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)

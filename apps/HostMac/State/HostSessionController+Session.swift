@@ -117,14 +117,15 @@ extension HostSessionController {
     func handleSessionEvent(_ event: HostSessionEvent) async {
         switch event {
         case let .connected(session):
-            if activeSessionID != nil, activeSessionID != session.sessionID {
-                await captureCoordinator.stop()
-            }
-            await inputEngine.activateSession(session.sessionID, inputEnabled: !isViewOnly)
+            let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
+            await inputEngine.activateSession(session.sessionID, inputEnabled: !isViewOnly)
+            if let previousSessionID, previousSessionID != session.sessionID {
+                await captureCoordinator.stop(ownerID: previousSessionID)
+            }
             let latestPeers = await (try? peerStore.loadPeers()) ?? []
             guard activeSessionID == session.sessionID else {
                 return
@@ -139,8 +140,8 @@ extension HostSessionController {
             guard activeSessionID == sessionID else {
                 return
             }
-            await captureCoordinator.stop()
             clearActiveSessionState()
+            await captureCoordinator.stop(ownerID: sessionID)
         }
     }
 
@@ -171,9 +172,9 @@ extension HostSessionController {
             guard activeSessionID == sessionID else {
                 return
             }
-            await inputEngine.endSession(sessionID, reason: .disconnect)
-            await captureCoordinator.stop()
             clearActiveSessionState()
+            await inputEngine.endSession(sessionID, reason: .disconnect)
+            await captureCoordinator.stop(ownerID: sessionID)
         }
     }
 

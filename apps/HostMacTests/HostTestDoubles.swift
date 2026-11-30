@@ -16,13 +16,53 @@ struct HostTestFixture {
     let controller: HostSessionController
 }
 
+@MainActor
+func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
+    let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+    let captureSource = StubDisplayCaptureSource(displays: [display])
+    let injector = StubHIDInjector()
+    let accessChecker = StubAccessibilityChecker(trusted: accessibilityTrusted)
+    let hostKey = NoisePrivateKey()
+    let controller = HostSessionController(
+        hostStaticKey: hostKey,
+        hostName: "Studio Mac",
+        enableBonjour: false,
+        peerStore: InMemoryPeerStore(),
+        captureSource: captureSource,
+        inputInjector: injector,
+        accessibilityChecker: accessChecker,
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+    )
+    return HostTestFixture(
+        hostKey: hostKey,
+        captureSource: captureSource,
+        injector: injector,
+        controller: controller
+    )
+}
+
 actor StubDisplayCaptureSource: DisplayCaptureSource {
     private let displays: [DisplayDescriptor]
-    private var activeStreamID: UUID?
-    private var callback: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
+    private var streams: [UUID: @Sendable (CapturedPixelBuffer, UInt64) -> Void] = [:]
+    private var stopGateArmed = false
+    private var stopGateWaiter: CheckedContinuation<Void, Never>?
+    private(set) var isWaitingInStopCapture = false
 
     init(displays: [DisplayDescriptor]) {
         self.displays = displays
+    }
+
+    func armNextStopCaptureGate() {
+        stopGateArmed = true
+    }
+
+    func releaseStopCaptureGate() {
+        stopGateArmed = false
+        isWaitingInStopCapture = false
+        if let waiter = stopGateWaiter {
+            stopGateWaiter = nil
+            waiter.resume()
+        }
     }
 
     func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
@@ -38,20 +78,28 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
         guard displays.contains(where: { $0.id == displayID }) else {
             throw .displayNotFound(displayID)
         }
-        activeStreamID = streamID
-        callback = onFrame
+        streams[streamID] = onFrame
     }
 
     func stopCapture(streamID: UUID?) async {
-        if let streamID, activeStreamID != streamID {
-            return
+        if stopGateArmed {
+            stopGateArmed = false
+            isWaitingInStopCapture = true
+            await withCheckedContinuation { continuation in
+                stopGateWaiter = continuation
+            }
         }
-        activeStreamID = nil
-        callback = nil
+        if let streamID {
+            streams.removeValue(forKey: streamID)
+        } else {
+            streams.removeAll()
+        }
     }
 
     func emit(_ buffer: CapturedPixelBuffer, timestampUs: UInt64) {
-        callback?(buffer, timestampUs)
+        for callback in streams.values {
+            callback(buffer, timestampUs)
+        }
     }
 }
 
