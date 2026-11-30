@@ -86,6 +86,20 @@ public protocol HIDEventInjector: Sendable {
             event.post(tap: .cghidEventTap)
         }
 
+        public static func clampedScrollWheelDelta(_ delta: Double) -> Int32 {
+            guard delta.isFinite else {
+                return 0
+            }
+            let rounded = delta.rounded()
+            if rounded >= Double(Int32.max) {
+                return Int32.max
+            }
+            if rounded <= Double(Int32.min) {
+                return Int32.min
+            }
+            return Int32(rounded)
+        }
+
         private func postScrollEvent(
             source: CGEventSource,
             deltaX: Double,
@@ -93,8 +107,8 @@ public protocol HIDEventInjector: Sendable {
             isPrecise: Bool
         ) throws(InputEngineError) {
             let units: CGScrollEventUnit = isPrecise ? .pixel : .line
-            let wheel1 = Int32(clamping: Int(deltaY.rounded()))
-            let wheel2 = Int32(clamping: Int(deltaX.rounded()))
+            let wheel1 = Self.clampedScrollWheelDelta(deltaY)
+            let wheel2 = Self.clampedScrollWheelDelta(deltaX)
             guard let event = CGEvent(
                 scrollWheelEvent2Source: source,
                 units: units,

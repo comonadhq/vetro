@@ -160,6 +160,17 @@ struct InputEngineTests {
         #expect(checker.checkCount() == 0)
         #expect(await engine.hasHeldInputs == false)
     }
+
+    #if os(macOS)
+        @Test("CGEventInjector clamps huge and non-finite scroll deltas to Int32 before conversion")
+        func scrollWheelDeltaClampsBeforeIntegerConversion() {
+            #expect(CGEventInjector.clampedScrollWheelDelta(Double(Float.greatestFiniteMagnitude)) == Int32.max)
+            #expect(CGEventInjector.clampedScrollWheelDelta(-Double(Float.greatestFiniteMagnitude)) == Int32.min)
+            #expect(CGEventInjector.clampedScrollWheelDelta(.nan) == 0)
+            #expect(CGEventInjector.clampedScrollWheelDelta(.infinity) == 0)
+            #expect(CGEventInjector.clampedScrollWheelDelta(-3.6) == -4)
+        }
+    #endif
 }
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {
