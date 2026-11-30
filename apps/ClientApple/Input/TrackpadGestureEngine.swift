@@ -398,13 +398,31 @@ private extension TrackpadGestureEngine {
                 ],
                 haptic: .dragEnded
             )
-        case .holdCueArmed, .singleFingerMove, .twoFingerScroll,
+        case let .holdCueArmed(cue):
+            finishHoldCueArmed(cue: cue, endedSamples: endedSamples, cursor: &cursor)
+            return .empty
+        case .singleFingerMove, .twoFingerScroll,
              .threeFingerPending, .threeFingerCommitted, .idle:
             if activeTouches.isEmpty {
                 mode = .idle
                 cursor.resetCueAndDrag()
             }
             return .empty
+        }
+    }
+
+    mutating func finishHoldCueArmed(
+        cue: HoldCueState,
+        endedSamples: [TrackpadTouchSample],
+        cursor: inout PredictedCursorState
+    ) {
+        if activeTouches.isEmpty || endedSamples.contains(where: { $0.id == cue.anchorTouchID }) {
+            mode = .idle
+            cursor.resetCueAndDrag()
+        } else if let dragID = cue.dragTouchID, endedSamples.contains(where: { $0.id == dragID }) {
+            mode = .holdCueArmed(
+                HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: nil)
+            )
         }
     }
 

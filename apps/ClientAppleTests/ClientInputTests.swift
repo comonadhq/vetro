@@ -88,6 +88,47 @@ struct ClientInputTests {
         #expect(emittedButtonDown == false)
     }
 
+    @Test("Lifting the anchor finger clears an armed hold cue so the remaining finger cannot start a drag")
+    func liftingAnchorFingerClearsArmedHoldCue() {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
+        let surface = CGSize(width: 400, height: 200)
+
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 20, location: CGPoint(x: 100, y: 100))],
+            at: 5.0,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        let armed = engine.evaluateHoldTimer(at: 5.35, cursor: &cursor)
+        #expect(armed.haptic == .dragCueArmed)
+        #expect(cursor.isHoldCueActive)
+
+        _ = engine.touchesBegan(
+            [TrackpadTouchSample(id: 21, location: CGPoint(x: 180, y: 100))],
+            at: 5.40,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        _ = engine.touchesEnded(
+            [TrackpadTouchSample(id: 20, location: CGPoint(x: 100, y: 100))],
+            at: 5.42,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(engine.isHoldCueArmed == false)
+        #expect(cursor.isHoldCueActive == false)
+
+        let remainingMove = engine.touchesMoved(
+            [TrackpadTouchSample(id: 21, location: CGPoint(x: 240, y: 120))],
+            at: 5.45,
+            surfaceSize: surface,
+            cursor: &cursor
+        )
+        #expect(cursor.isDragging == false)
+        #expect(remainingMove.events.isEmpty)
+    }
+
     @Test("Hold-1-finger haptic cue plus 2nd-finger drag emits exact drag events and clears on lift")
     func trackpadHoldCueAndSecondFingerDrag() {
         var engine = TrackpadGestureEngine()
@@ -198,7 +239,10 @@ struct ClientInputTests {
             timestamp += 1.0
         }
     }
+}
 
+@Suite("Client Physical Mouse and Physical Keyboard")
+struct ClientPhysicalInputTests {
     @Test("Physical pointer classifier distinguishes indirect mouse from direct touch")
     func physicalPointerClassificationEmitsMouseEvents() {
         var cursor = PredictedCursorState()
