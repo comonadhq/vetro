@@ -315,6 +315,23 @@ struct HardwareVideoRendererTests {
         )
         #expect(abs(bottomRight.x - 390) < 0.001)
         #expect(abs(bottomRight.y - 309.6875) < 0.001)
+
+        var zoomedCursor = PredictedCursorState(normalizedPosition: CGPoint(x: 1, y: 1), zoomScale: 2.0)
+        #expect(zoomedCursor.viewportOffset == CGPoint(x: 0.5, y: 0.5))
+        let centerHost = zoomedCursor.normalizedPoint(
+            for: CGPoint(x: 195, y: 200),
+            in: CGSize(width: 390, height: 400),
+            videoSize: CGSize(width: 1600, height: 900)
+        )
+        #expect(abs(centerHost.x - 0.75) < 0.001)
+        #expect(abs(centerHost.y - 0.75) < 0.001)
+        zoomedCursor.applyAbsolutePosition(normalizedX: centerHost.x, normalizedY: centerHost.y)
+        let roundTrip = zoomedCursor.cursorPoint(
+            in: CGSize(width: 390, height: 400),
+            videoSize: CGSize(width: 1600, height: 900)
+        )
+        #expect(abs(roundTrip.x - 195) < 0.001)
+        #expect(abs(roundTrip.y - 200) < 0.001)
     }
 
     @Test("Out-of-range wire timestamp returns VideoDecodeError.invalidTimestamp instead of trapping")

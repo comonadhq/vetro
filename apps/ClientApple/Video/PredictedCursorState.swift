@@ -93,6 +93,22 @@ struct PredictedCursorState: Equatable, Sendable {
         return CGPoint(x: fitted.origin.x + localPoint.x, y: fitted.origin.y + localPoint.y)
     }
 
+    func normalizedPoint(for containerPoint: CGPoint, in containerSize: CGSize, videoSize: CGSize) -> CGPoint {
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        guard fitted.width > 0, fitted.height > 0 else {
+            return normalizedPosition
+        }
+        let localX = Self.clamp((containerPoint.x - fitted.origin.x) / fitted.width, min: 0, max: 1)
+        let localY = Self.clamp((containerPoint.y - fitted.origin.y) / fitted.height, min: 0, max: 1)
+        let visibleSpan = 1.0 / zoomScale
+        return Self.clampedUnitPoint(
+            CGPoint(
+                x: viewportOffset.x + localX * visibleSpan,
+                y: viewportOffset.y + localY * visibleSpan
+            )
+        )
+    }
+
     private mutating func recenterViewportForPointer() {
         guard zoomScale > 1.0 else {
             viewportOffset = .zero

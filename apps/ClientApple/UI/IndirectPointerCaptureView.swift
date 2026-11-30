@@ -122,11 +122,12 @@ final class IndirectPointerCaptureUIView: UIView {
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }
 
-    private func mappedPointerCoordinates(for point: CGPoint) -> (location: CGPoint, size: CGSize) {
-        let fitted = PredictedCursorState.fittedVideoRect(videoSize: store.videoRenderer.videoSize, in: bounds.size)
-        guard fitted.width > 0, fitted.height > 0 else {
-            return (point, bounds.size)
-        }
-        return (CGPoint(x: point.x - fitted.origin.x, y: point.y - fitted.origin.y), fitted.size)
+    func mappedPointerCoordinates(for point: CGPoint) -> (location: CGPoint, size: CGSize) {
+        let normalized = store.cursorState.normalizedPoint(
+            for: point,
+            in: bounds.size,
+            videoSize: store.videoRenderer.videoSize
+        )
+        return (normalized, CGSize(width: 1, height: 1))
     }
 }
