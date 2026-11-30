@@ -129,20 +129,34 @@ struct MacKeyboardView: View {
 
     private var bottomRow: some View {
         HStack(spacing: 4) {
-            Button(showingSymbols ? "ABC" : "123") {
+            Button {
                 showingSymbols.toggle()
+            } label: {
+                Text(showingSymbols ? "ABC" : "123")
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 40, height: 36)
+                    .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
             }
-            .font(.caption.weight(.semibold))
-            .frame(minWidth: 0, maxWidth: 46, minHeight: 36)
-            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-            flexibleActionKey("Space", scancode: MacKeycodeMap.space, minWidth: 48, maxWidth: .infinity)
-                .layoutPriority(1)
-            flexibleActionKey("⏎", scancode: MacKeycodeMap.returnKey, minWidth: 0, maxWidth: 46)
-            flexibleActionKey("←", scancode: MacKeycodeMap.leftArrow, minWidth: 0, maxWidth: 34)
-            flexibleActionKey("↓", scancode: MacKeycodeMap.downArrow, minWidth: 0, maxWidth: 34)
-            flexibleActionKey("↑", scancode: MacKeycodeMap.upArrow, minWidth: 0, maxWidth: 34)
-            flexibleActionKey("→", scancode: MacKeycodeMap.rightArrow, minWidth: 0, maxWidth: 34)
+            .buttonStyle(.plain)
+            flexibleActionKey("Space", scancode: MacKeycodeMap.space, minWidth: 56, maxWidth: .infinity)
+            fixedBottomKey("⏎", scancode: MacKeycodeMap.returnKey, width: 40)
+            fixedBottomKey("←", scancode: MacKeycodeMap.leftArrow, width: 30)
+            fixedBottomKey("↓", scancode: MacKeycodeMap.downArrow, width: 30)
+            fixedBottomKey("↑", scancode: MacKeycodeMap.upArrow, width: 30)
+            fixedBottomKey("→", scancode: MacKeycodeMap.rightArrow, width: 30)
         }
+    }
+
+    private func fixedBottomKey(_ label: String, scancode: UInt16, width: CGFloat) -> some View {
+        Button {
+            Task { await store.tapOnScreenKey(scancode: scancode) }
+        } label: {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .frame(width: width, height: 36)
+                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
     }
 
     private func flexibleActionKey(
@@ -151,37 +165,46 @@ struct MacKeyboardView: View {
         minWidth: CGFloat,
         maxWidth: CGFloat
     ) -> some View {
-        Button(label) {
+        Button {
             Task { await store.tapOnScreenKey(scancode: scancode) }
+        } label: {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: 36)
+                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
         }
-        .font(.caption.weight(.semibold))
-        .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: 36)
-        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+        .buttonStyle(.plain)
     }
 
     private func keyRow(_ keys: [KeyCap]) -> some View {
         HStack(spacing: 4) {
             ForEach(keys) { key in
-                Button(key.label) {
+                Button {
                     Task {
                         await store.tapOnScreenKey(scancode: key.scancode, extraModifiers: key.extraModifiers)
                     }
+                } label: {
+                    Text(key.label)
+                        .font(.subheadline.weight(.medium))
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 38)
+                        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
                 }
-                .font(.subheadline.weight(.medium))
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 38)
-                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                .buttonStyle(.plain)
             }
         }
     }
 
     private func actionKey(_ label: String, scancode: UInt16, minWidth: CGFloat) -> some View {
-        Button(label) {
+        Button {
             Task { await store.tapOnScreenKey(scancode: scancode) }
+        } label: {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .frame(minWidth: minWidth, minHeight: 36)
+                .padding(.horizontal, 6)
+                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
         }
-        .font(.caption.weight(.semibold))
-        .frame(minWidth: minWidth, minHeight: 36)
-        .padding(.horizontal, 6)
-        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+        .buttonStyle(.plain)
     }
 
     private func modifierButton(_ label: String, modifier: KeyModifiers) -> some View {

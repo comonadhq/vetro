@@ -435,19 +435,64 @@ struct ClientPhysicalInputTests {
     }
 
     @MainActor
-    @Test("On-screen MacKeyboardView fits within a 390 pt portrait window without horizontal overflow")
-    func macKeyboardFitsWithinPortraitWidth() {
+    @Test("On-screen MacKeyboardView fits within 320 pt and 370 pt widths with usable button frames")
+    func macKeyboardFitsWithinPortraitWidth() throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             enableBonjour: false
         )
-        let host = UIHostingController(rootView: MacKeyboardView(store: store))
-        let narrowSize = host.sizeThatFits(in: CGSize(width: 320, height: 400))
-        let portraitSize = host.sizeThatFits(in: CGSize(width: 370, height: 400))
-        #expect(narrowSize.width <= 321)
-        #expect(portraitSize.width <= 371)
-        #expect(narrowSize.width < portraitSize.width)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for containerWidth in [CGFloat(320), CGFloat(370)] {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: containerWidth, height: 320)
+            let host = UIHostingController(rootView: MacKeyboardView(store: store))
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            defer {
+                window.rootViewController = nil
+                window.isHidden = true
+            }
+
+            let fitting = host.sizeThatFits(in: CGSize(width: containerWidth, height: 320))
+            #expect(fitting.width <= containerWidth + 1)
+
+            let rootView = try #require(host.view)
+            let buttonFrames = Self.collectAccessibilityFrames(in: rootView)
+            let minimumWidths: [String: CGFloat] = [
+                "123": 38, "Space": 56, "⏎": 38, "←": 28, "↓": 28, "↑": 28, "→": 28
+            ]
+            for (label, minWidth) in minimumWidths {
+                let frame = try #require(buttonFrames[label])
+                #expect(frame.width >= minWidth)
+                #expect(frame.minX >= -1)
+                #expect(frame.maxX <= containerWidth + 1)
+            }
+        }
+    }
+
+    @MainActor
+    private static func collectAccessibilityFrames(in object: Any) -> [String: CGRect] {
+        var frames: [String: CGRect] = [:]
+        if let accessible = object as? NSObject,
+           let label = accessible.accessibilityLabel,
+           !label.isEmpty,
+           accessible.accessibilityFrame.width > 0 {
+            frames[label] = accessible.accessibilityFrame
+        }
+        if let view = object as? UIView {
+            if let elements = view.accessibilityElements {
+                for element in elements {
+                    frames.merge(collectAccessibilityFrames(in: element)) { current, _ in current }
+                }
+            }
+            for subview in view.subviews {
+                frames.merge(collectAccessibilityFrames(in: subview)) { current, _ in current }
+            }
+        }
+        return frames
     }
 }
