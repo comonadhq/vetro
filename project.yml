@@ -221,7 +221,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: true
+          UIApplicationSupportsMultipleScenes: false
         UIApplicationSupportsIndirectInputEvents: true
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
