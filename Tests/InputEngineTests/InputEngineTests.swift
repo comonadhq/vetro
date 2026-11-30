@@ -88,10 +88,10 @@ struct InputEngineTests {
         #expect(injector.recordedActions().isEmpty)
     }
 
-    @Test("Mid-session Accessibility TCC loss releases all held inputs immediately and blocks further injection")
+    @Test("Mid-session Accessibility TCC loss preserves denied releases and retries when trust returns")
     func accessibilityLossMidSessionReleasesHeldInputsAndBlocksInjection() async throws {
-        let injector = RecordingHIDInjector()
         let checker = MutablePermissionChecker(trusted: true)
+        let injector = RecordingHIDInjector(permissionGate: checker)
         let engine = InputEngine(
             injector: injector,
             permissionChecker: checker,
@@ -110,14 +110,22 @@ struct InputEngineTests {
         injector.clear()
 
         await #expect(throws: InputEngineError.accessibilityPermissionMissing) {
-            try await engine.handleInput(.pointerMove(normalizedX: 0.6, normalizedY: 0.6), sessionPhase: activePhase)
+            try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
         }
-        #expect(await engine.hasHeldInputs == false)
         #expect(await engine.lastReleaseReason == .permissionRevoked)
+        #expect(injector.recordedActions().isEmpty)
+        #expect(await engine.hasHeldInputs)
+        #expect(await engine.hasPendingReleases)
+
+        checker.setTrusted(true)
+        try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
+        #expect(await engine.hasHeldInputs == false)
+        #expect(await engine.hasPendingReleases == false)
         #expect(injector.recordedActions() == [
             .mouseButton(button: .left, isDown: false, x: 500, y: 500),
             .key(scancode: 4, isDown: false, modifiers: []),
-            .modifierFlags([])
+            .modifierFlags([]),
+            .mouseMove(x: 750, y: 750)
         ])
     }
 
@@ -175,8 +183,16 @@ struct InputEngineTests {
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {
     private let actions = Mutex<[InjectedHIDAction]>([])
+    private let permissionGate: MutablePermissionChecker?
+
+    init(permissionGate: MutablePermissionChecker? = nil) {
+        self.permissionGate = permissionGate
+    }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        if let permissionGate, !permissionGate.currentTrustWithoutCounting() {
+            throw .accessibilityPermissionMissing
+        }
         actions.withLock { $0.append(action) }
     }
 
@@ -201,6 +217,10 @@ private final class MutablePermissionChecker: AccessibilityPermissionChecking, @
             current.checks += 1
             return current.trusted
         }
+    }
+
+    func currentTrustWithoutCounting() -> Bool {
+        state.withLock { $0.trusted }
     }
 
     func setTrusted(_ trusted: Bool) {

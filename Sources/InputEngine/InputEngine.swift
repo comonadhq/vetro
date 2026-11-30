@@ -5,6 +5,7 @@ public actor InputEngine {
     private let injector: any HIDEventInjector
     private let permissionChecker: any AccessibilityPermissionChecking
     private var tracker = HeldInputTracker()
+    private var pendingReleaseActions: [InjectedHIDAction] = []
     private var displayBounds: DisplayBounds
 
     public private(set) var injectedActionCount = 0
@@ -33,7 +34,11 @@ public actor InputEngine {
     #endif
 
     public var hasHeldInputs: Bool {
-        tracker.hasHeldInputs
+        tracker.hasHeldInputs || !pendingReleaseActions.isEmpty
+    }
+
+    public var hasPendingReleases: Bool {
+        !pendingReleaseActions.isEmpty
     }
 
     public var heldKeyCount: Int {
@@ -60,9 +65,10 @@ public actor InputEngine {
             throw .protocolViolation(.inputDisabledByHost)
         }
         guard permissionChecker.isAccessibilityTrusted() else {
-            releaseAllInputs(reason: .permissionRevoked)
+            enqueueAndDeliverReleases(reason: .permissionRevoked, canDeliverNow: false)
             throw .accessibilityPermissionMissing
         }
+        try deliverPendingReleasesOrThrow()
         let actions = tracker.translate(event, bounds: displayBounds)
         for action in actions {
             try injector.inject(action)
@@ -71,11 +77,55 @@ public actor InputEngine {
     }
 
     public func releaseAllInputs(reason: InputReleaseReason) {
-        let actions = tracker.releaseAllActions()
+        let hasActionsToRelease = tracker.hasHeldInputs || !pendingReleaseActions.isEmpty
+        let canDeliver = hasActionsToRelease && permissionChecker.isAccessibilityTrusted()
+        enqueueAndDeliverReleases(reason: reason, canDeliverNow: canDeliver)
+    }
+
+    @discardableResult
+    public func flushPendingReleasesIfTrusted() -> Bool {
+        guard !pendingReleaseActions.isEmpty else {
+            return true
+        }
+        guard permissionChecker.isAccessibilityTrusted() else {
+            return false
+        }
+        return deliverPendingReleases()
+    }
+
+    private func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
+        let newlyReleased = tracker.releaseAllActions()
+        if !newlyReleased.isEmpty {
+            pendingReleaseActions.append(contentsOf: newlyReleased)
+        }
         releaseInvocationCount += 1
         lastReleaseReason = reason
-        for action in actions {
-            try? injector.inject(action)
+        if canDeliverNow {
+            _ = deliverPendingReleases()
         }
+    }
+
+    @discardableResult
+    private func deliverPendingReleases() -> Bool {
+        do {
+            try deliverPendingReleasesOrThrow()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func deliverPendingReleasesOrThrow() throws(InputEngineError) {
+        var index = 0
+        while index < pendingReleaseActions.count {
+            do {
+                try injector.inject(pendingReleaseActions[index])
+                index += 1
+            } catch {
+                pendingReleaseActions.removeFirst(index)
+                throw error
+            }
+        }
+        pendingReleaseActions.removeAll()
     }
 }

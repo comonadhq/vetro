@@ -234,6 +234,7 @@ private extension HostSessionController {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
             accessibilityBannerMessage = nil
+            await inputEngine.flushPendingReleasesIfTrusted()
             if wasForced {
                 await server.setDefaultInputEnabled(!isViewOnly)
             }
