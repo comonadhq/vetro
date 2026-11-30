@@ -6,7 +6,41 @@ import InputEngine
 import NetworkAdapters
 import Observation
 import RateControl
+import Synchronization
 import TransportCore
+
+final class WelcomeFrameGate: Sendable {
+    private struct GateState {
+        var welcomeSent = false
+        var waitingForKeyframe = true
+        var droppedBeforeWelcome = false
+    }
+
+    private let state = Mutex<GateState>(GateState())
+
+    func shouldForwardPacket(isKeyframe: Bool) -> Bool {
+        state.withLock { current in
+            guard current.welcomeSent else {
+                current.droppedBeforeWelcome = true
+                return false
+            }
+            if current.waitingForKeyframe {
+                guard isKeyframe else {
+                    return false
+                }
+                current.waitingForKeyframe = false
+            }
+            return true
+        }
+    }
+
+    func markWelcomeSent() -> Bool {
+        state.withLock { current in
+            current.welcomeSent = true
+            return current.droppedBeforeWelcome
+        }
+    }
+}
 
 struct ActivePairingOffer: Equatable, Sendable {
     let ticket: PairingTicket

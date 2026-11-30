@@ -135,6 +135,46 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
     }
 }
 
+actor ScriptedKeyframeEncoder: VideoFrameEncoder {
+    private var flags: [Bool]
+    private var index = 0
+
+    init(keyframeFlags: [Bool]) {
+        flags = keyframeFlags
+    }
+
+    func encodeFrame(
+        pixelBuffer _: CapturedPixelBuffer,
+        presentationTimestampUs: UInt64,
+        forceKeyframe _: Bool
+    ) async throws(CaptureError) -> VideoFramePacket {
+        let sequence = UInt64(index)
+        let isKeyframe = index < flags.count ? flags[index] : false
+        index += 1
+        do {
+            return try VideoFramePacket(
+                sequence: sequence,
+                timestampUs: presentationTimestampUs,
+                codec: .hevc,
+                isKeyframe: isKeyframe,
+                width: 640,
+                height: 360,
+                payload: Data([0x00, 0x00, 0x00, 0x01, isKeyframe ? 0x26 : 0x02])
+            )
+        } catch {
+            throw .streamFailed("\(error)")
+        }
+    }
+
+    func updateRate(bitrateBps _: Int, fps _: Int) async throws(CaptureError) {}
+    func requestNextKeyframe() async {}
+    func allowFrameReorderingProperty() async throws(CaptureError) -> Bool {
+        false
+    }
+
+    func invalidate() async {}
+}
+
 final class StubHIDInjector: HIDEventInjector, @unchecked Sendable {
     private let actions = Mutex<[InjectedHIDAction]>([])
 

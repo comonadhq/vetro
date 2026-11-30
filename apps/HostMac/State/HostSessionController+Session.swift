@@ -5,28 +5,6 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import RateControl
-import Synchronization
-
-private final class WelcomeFrameGate: Sendable {
-    private let state = Mutex<(welcomeSent: Bool, droppedPacket: Bool)>((false, false))
-
-    func shouldForwardPacket() -> Bool {
-        state.withLock { current in
-            if current.welcomeSent {
-                return true
-            }
-            current.droppedPacket = true
-            return false
-        }
-    }
-
-    func markWelcomeSent() -> Bool {
-        state.withLock { current in
-            current.welcomeSent = true
-            return current.droppedPacket
-        }
-    }
-}
 
 extension HostSessionController {
     func installServerCallbacks(on activeServer: HostQuicServer) async {
@@ -423,7 +401,7 @@ extension HostSessionController {
                 codec: codec,
                 profile: .localNetwork,
                 onEncodedPacket: { packet in
-                    guard welcomeGate.shouldForwardPacket(),
+                    guard welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
                           let encoded = try? packet.encode(),
                           let frame = try? WireFrame(channel: .video, payload: encoded)
                     else {

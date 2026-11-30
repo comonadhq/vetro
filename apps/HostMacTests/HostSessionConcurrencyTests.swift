@@ -300,4 +300,67 @@ struct HostWelcomeGateTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Welcome video gate drops post-welcome delta frames until a keyframe arrives")
+    func welcomeGateDropsDeltaFramesUntilFirstPostWelcomeKeyframe() async throws {
+        let captureSource = StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
+        )
+        let encoder = ScriptedKeyframeEncoder(keyframeFlags: [false, true, false])
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureSource,
+            encoderFactory: { _ in encoder },
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Keyframe iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "Keyframe iPhone", supportsHEVC: true))
+
+        let buffer = try makeTestPixelBuffer(width: 640, height: 360)
+        await captureSource.emit(buffer, timestampUs: 100)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 1 }
+        try await Task.sleep(for: .milliseconds(20))
+        await captureSource.emit(buffer, timestampUs: 200)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 2 }
+        try await Task.sleep(for: .milliseconds(20))
+        await captureSource.emit(buffer, timestampUs: 300)
+        try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 3 }
+
+        let firstVideo = try await client.receiveFrame()
+        let firstPacket = try VideoFramePacket.decode(firstVideo.payload)
+        #expect(firstPacket.isKeyframe)
+        #expect(firstPacket.timestampUs == 200)
+
+        let secondVideo = try await client.receiveFrame()
+        let secondPacket = try VideoFramePacket.decode(secondVideo.payload)
+        #expect(secondPacket.isKeyframe == false)
+        #expect(secondPacket.timestampUs == 300)
+
+        let gate = WelcomeFrameGate()
+        #expect(gate.shouldForwardPacket(isKeyframe: true) == false)
+        #expect(gate.markWelcomeSent())
+        #expect(gate.shouldForwardPacket(isKeyframe: false) == false)
+        #expect(gate.shouldForwardPacket(isKeyframe: true))
+        #expect(gate.shouldForwardPacket(isKeyframe: false))
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
