@@ -156,7 +156,7 @@ final class TrackpadControlUIView: UIView {
         addGestureRecognizer(hover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
-        scrollPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        scrollPan.allowedTouchTypes = []
         addGestureRecognizer(scrollPan)
     }
 

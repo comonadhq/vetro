@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreProtocol
 import Foundation
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("Client Trackpad Gestures, Physical Mouse, and Physical Keyboard")
@@ -238,6 +239,21 @@ struct ClientInputTests {
                 .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
             ]
         )
+    }
+
+    @MainActor
+    @Test("Trackpad scroll gesture recognizer excludes touch types so mouse drags are not cancelled")
+    func indirectScrollRecognizerExcludesAllTouchTypes() throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let view = TrackpadControlUIView(store: store)
+        let pan = try #require(view.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first)
+        #expect(pan.allowedScrollTypesMask == .all)
+        #expect(pan.allowedTouchTypes.isEmpty)
     }
 
     @Test("Physical keyboard releases keys on blur and updates Input Check [control:client-keyboard-blur-release]")
