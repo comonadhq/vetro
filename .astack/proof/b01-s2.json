@@ -37,6 +37,10 @@
         "modelRef": "NoStuckInputsWhenInactiveOrViewOnly"
       },
       {
+        "name": "Denied release posts while Accessibility is untrusted stay preserved in pendingReleases until trust returns",
+        "modelRef": "PendingReleasePreservesOSHeldInputs"
+      },
+      {
         "name": "Persistent sharing badge matches active Session state and clears on stop or disconnect",
         "modelRef": "BadgeMatchesActiveSession"
       }
@@ -183,6 +187,7 @@
       "TypeOK",
       "NoInjectionWhenBlocked",
       "NoStuckInputsWhenInactiveOrViewOnly",
+      "PendingReleasePreservesOSHeldInputs",
       "BadgeMatchesActiveSession",
       "ForcedViewOnlyDisablesInput"
     ],
