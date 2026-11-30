@@ -1,22 +1,38 @@
-# ADR 0003: Pure Core Swift 6 Modules with Strict Safety Gates
+# 0003. Pure Swift 6 core packages isolate parsing and state from OS adapters
 
-## Status
-
-Accepted
+Status: Accepted
+Date: 2026-11-30
+Supersedes: none
+Amends: none
 
 ## Context
 
-Remote desktop hosts hold Screen Recording and Accessibility privileges. A parser crash, data race, or state-machine bypass in network-facing code creates a direct security risk.
+A macOS Host holds Screen Recording and Accessibility privileges. A parser crash, data race, or state bypass in network-facing code creates a direct security risk.
 
-## Decision
+## Decisions
 
-1. Keep `CryptoNoise`, `CoreProtocol`, `RateControl`, and `TransportCore` in pure Swift 6 packages. Allow zero UI or capture imports inside those targets.
-2. Compile with Swift 6 strict concurrency and `-warnings-as-errors`.
-3. Ban `!`, `as!`, `try!`, and implicitly unwrapped optionals through SwiftLint `--strict`.
-4. Enforce hard per-channel byte limits before payload allocation and fuzz all parsers in CI via `VetroFuzz`.
-5. Keep OS adapters (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Network.framework`) in thin edge modules in M1 to M3.
+### D1. Cryptography, wire framing, session invariants, rate control, and failover live in pure Swift 6 packages
+
+`CryptoNoise`, `CoreProtocol`, `RateControl`, and `TransportCore` forbid UI and OS capture imports, compile under Swift 6 strict concurrency with `-warnings-as-errors`, ban `!`, `as!`, and `try!`, and enforce per-channel frame size caps before allocation.
+
+## Domain and effects
+
+Terms. Session, Host
+
+```domain
+context Protocol
+agg  Session @ Sources/CoreProtocol/SessionStateMachine.swift: SessionStateMachine
+inv  SES1 Session: unauthenticated sessions reject input and view-only sessions block input while allowing video
+step handleIncomingFrame : (SessionStateMachine, string) -> string
+law  L1 SES1 session state machine blocks unauthenticated and view-only input   check: tsc
+rung R2
+```
 
 ## Consequences
 
-- Security-critical code compiles and tests in seconds with `swift test` without needing displays, permissions, or simulators.
-- Bugs in framing, crypto, or state transitions are caught by deterministic law tests and fuzz runs before reaching privileged macOS APIs.
+- Security-critical code compiles and passes tests in seconds without displays, permissions, or simulators.
+- Fuzz runs (`VetroFuzz`) catch parser defects before code reaches privileged macOS APIs.
+
+## Alternatives considered
+
+- Put networking, framing, and UI inside one Xcode app target. Rejected because mixing framework state with parsers blocks headless law testing and fuzzing.

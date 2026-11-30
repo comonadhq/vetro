@@ -1,0 +1,33 @@
+{
+  "tracker": {
+    "kind": "github",
+    "requirePartOf": false
+  },
+  "merge": {
+    "authority": "turn"
+  },
+  "ste": {
+    "mode": "deny",
+    "technicalNouns": [
+      "Vetro",
+      "Tailscale",
+      "Cloudflare",
+      "Noise",
+      "QUIC",
+      "Dual-WSS",
+      "StoreKit",
+      "VideoToolbox",
+      "ScreenCaptureKit",
+      "XcodeGen",
+      "SwiftUI",
+      "CryptoKit",
+      "WebCodecs",
+      "Bonjour"
+    ]
+  },
+  "plan": {
+    "dir": "docs/plans",
+    "glossary": "CONTEXT.md",
+    "adr": "docs/adr"
+  }
+}

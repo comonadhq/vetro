@@ -39,7 +39,7 @@ swiftformat --lint .
 - [Architecture](docs/architecture.md)
 - [Self-Building Guide (Billing Disabled)](docs/self-building.md)
 - [Security Model](SECURITY.md)
-- [Roadmap](docs/plans/roadmap.md)
+- [Programme Plan](docs/plans/vetro-v1/index.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License

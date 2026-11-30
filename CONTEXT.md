@@ -1,0 +1,66 @@
+# Vetro
+
+Vetro is an open-source, end-to-end encrypted suite for remote macOS control from iPhone, iPad, and modern browsers across Local Network, Tailscale, Cloudflare Tunnel, and optional managed relays.
+
+## Contexts
+
+```domain
+context Crypto shared : Sources/CryptoNoise/**
+context Protocol shared : Sources/CoreProtocol/**
+context Transport : Sources/TransportCore/**, Sources/RateControl/**, Sources/NetworkAdapters/**
+context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, apps/HostMac/**
+context Client : apps/ClientApple/**, apps/ClientWeb/**
+pure Sources/CryptoNoise/**
+pure Sources/CoreProtocol/**
+pure Sources/RateControl/**
+pure Sources/TransportCore/**
+```
+
+## Language
+
+**Host**:
+The macOS application that captures display frames, enforces access policy, and injects authorized input.
+_Avoid_: Server, daemon, agent
+_Code_: `HostMac`
+
+**Client**:
+The iPhone, iPad, or browser application that renders streamed displays and sends touch, trackpad, keyboard, and dictation input.
+_Avoid_: Viewer, mobile app
+_Code_: `ClientApple`
+
+**Pairing**:
+The one-time cryptographic binding that exchanges static X25519 keys and a short-lived pre-shared key by QR code or manual details.
+_Avoid_: Login, signup, registration
+_Code_: `PairingPayload`
+
+**Session**:
+An authenticated, encrypted connection between one paired Client and one Host governed by a deterministic state machine.
+_Avoid_: Link, stream session
+_Code_: `SessionStateMachine`
+
+**Transport Route**:
+One ordered network path (`LAN`, `Tailscale`, `Cloudflare Tunnel`, or `Relay`) used during failover to reach a paired Host.
+_Avoid_: Raw endpoint, socket route
+_Code_: `TransportRoute`
+
+**Dual-WSS**:
+Two loopback WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) that isolate input and control traffic from video congestion on TCP tunnels.
+_Avoid_: Single socket, HTTP tunnel stream
+_Code_: `WebSocketLane`
+
+**Predicted Cursor**:
+A local pointer rendered on the Client ahead of decoded video frames so hand motion feels immediate.
+_Avoid_: Remote cursor, echo cursor
+
+**Vetro Display**:
+A software virtual display created on the Host sized for a phone or tablet so headless Macs present a crisp desktop.
+_Avoid_: Dummy screen, fake monitor
+
+**Device Group**:
+A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace and governed by tier limits.
+_Avoid_: Folder, workspace list
+
+**Entitlement Mode**:
+The compile-time or StoreKit 2 policy deciding whether subscription checks run or stay unlocked for self-built binaries.
+_Avoid_: License key, DRM, paywall flag
+_Code_: `EntitlementMode`

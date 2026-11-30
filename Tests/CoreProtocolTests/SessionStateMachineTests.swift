@@ -16,7 +16,7 @@ struct SessionStateMachineTests {
         }
     }
 
-    @Test("View-only kill switch blocks input while allowing video and control")
+    @Test("View-only kill switch blocks input while allowing video and control [control:session-input-guard]")
     func viewOnlyKillSwitchBlocksInput() throws {
         var machine = SessionStateMachine()
         try machine.completeHandshake(peerID: "iphone-1", inputEnabled: false, initialDisplayID: 1)
@@ -71,7 +71,7 @@ struct SessionStateMachineTests {
         }
     }
 
-    @Test("EntitlementMode compiles to expected billing behavior")
+    @Test("EntitlementMode compiles to expected billing behavior [control:entitlement-self-built]")
     func entitlementModeBehavior() {
         #if VETRO_DISABLE_BILLING
             #expect(EntitlementMode.buildDefault == .selfBuilt)

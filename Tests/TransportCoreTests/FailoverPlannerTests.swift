@@ -27,7 +27,9 @@ struct FailoverPlannerTests {
         }
     }
 
-    @Test("Failover orders LAN -> Tailscale -> Cloudflare Named -> Quick with capped backoff")
+    @Test(
+        "Failover orders LAN -> Tailscale -> Cloudflare Named -> Quick [control:failover-priority-order]"
+    )
     func failoverOrderingAndBackoff() throws {
         let routes: [TransportRoute] = [
             .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),

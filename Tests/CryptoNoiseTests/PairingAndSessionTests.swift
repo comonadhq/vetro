@@ -40,7 +40,9 @@ struct PairingAndSessionTests {
         }
     }
 
-    @Test("Tampered ciphertext or replayed packet fails authentication without advancing nonce")
+    @Test(
+        "Tampered or replayed packet fails auth without advancing nonce [control:noise-vectors-and-replay]"
+    )
     func tamperAndReplayProtection() throws {
         let (initiator, responder) = try makeCompletedSessionPair(pattern: .ikPSK2)
         var sender = initiator

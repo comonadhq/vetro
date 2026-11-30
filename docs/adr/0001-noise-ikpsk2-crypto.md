@@ -1,24 +1,39 @@
-# ADR 0001: Use Noise_IKpsk2 on Apple CryptoKit for Application-Layer E2EE
+# 0001. Noise_IKpsk2 on Apple CryptoKit encrypts all application frames
 
-## Status
-
-Accepted
+Status: Accepted
+Date: 2026-11-30
+Supersedes: none
+Amends: none
 
 ## Context
 
-Vetro runs over three transports: Local Network, Tailscale, and Cloudflare Tunnel. Standard Cloudflare Tunnel ingress terminates outer TLS at Cloudflare edge servers. Relying on transport TLS alone exposes screen frames, audio, and keystrokes to the tunnel provider, and forces self-signed certificate trust workarounds on local Wi-Fi.
+Vetro runs over Local Network, Tailscale, and Cloudflare Tunnel. Standard Cloudflare Tunnel ingress terminates outer TLS at Cloudflare edge servers. Relying on transport TLS alone exposes display frames and input to the tunnel provider and forces self-signed certificate trust workarounds on local Wi-Fi.
 
-## Decision
+## Decisions
 
-Implement `Noise_IK_25519_ChaChaPoly_SHA256` and `Noise_IKpsk2_25519_ChaChaPoly_SHA256` directly on Apple `CryptoKit` (`Curve25519`, `ChaChaPoly`, `SHA256`, `HMAC`) inside the `CryptoNoise` package.
+### D1. Every transport wraps application frames in Noise_IK or Noise_IKpsk2 on CryptoKit
 
-- Use `Noise_IKpsk2` with a short-lived 256-bit pre-shared key during QR pairing.
-- Use `Noise_IK` or `Noise_IKpsk2` with the paired static X25519 keys for subsequent sessions.
-- Derive a 6-digit Short Authentication String (SAS) from the final handshake hash `h` for remote pairing verification.
-- Validate the implementation against official Cacophony/Snow JSON test vectors in CI.
+`CryptoNoise` implements `Noise_IK_25519_ChaChaPoly_SHA256` and `Noise_IKpsk2_25519_ChaChaPoly_SHA256` directly on Apple `CryptoKit`. Pairing uses a short-lived 256-bit pre-shared key, derives a 6-digit SAS from the handshake hash, and validates against official Cacophony/Snow JSON vectors.
+
+## Domain and effects
+
+Terms. Pairing, Session, Transport Route
+
+```domain
+context Crypto
+agg  NoiseSession @ Sources/CryptoNoise/TransportSession.swift: TransportSession
+inv  CRY1 NoiseSession: tampered or replayed ciphertext fails authentication without advancing receiveNonce
+step decryptFrame : (TransportSession, string) -> string
+law  L1 CRY1 official vectors and tamper replay checks pass   check: tsc
+rung R2
+```
 
 ## Consequences
 
 - Zero third-party Swift cryptographic dependencies.
-- Cloudflare edge servers and local Wi-Fi observers see only authenticated ciphertext.
-- Future web clients (M4) can interoperate byte-for-byte using `@noble/curves` and `@noble/ciphers` against the same test vectors.
+- Tunnel providers and local Wi-Fi observers see only authenticated ciphertext.
+- Web clients in M4 can interoperate using `@noble/curves` and `@noble/ciphers` against the same vectors.
+
+## Alternatives considered
+
+- Rely on outer TLS or WireGuard alone. Rejected because Cloudflare Tunnel terminates outer TLS at edge servers and LAN TLS requires self-signed trust hacks.

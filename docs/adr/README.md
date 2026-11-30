@@ -1,0 +1,9 @@
+# Architecture Decision Records
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-noise-ikpsk2-crypto.md) | Noise_IKpsk2 on Apple CryptoKit encrypts all application frames | Accepted |
+| [0002](0002-three-transport-and-dual-wss.md) | Three-transport failover uses Direct QUIC on LAN and Tailscale and Dual-WSS on tunnels | Accepted |
+| [0003](0003-pure-core-swift6-modules.md) | Pure Swift 6 core packages isolate parsing and state from OS adapters | Accepted |
+| [0004](0004-storekit-and-self-build.md) | App Store builds use StoreKit 2 while self-builds disable billing with one compile flag | Accepted |
+| [0005](0005-pricing-tiers-and-e2ee-relay.md) | Tier limits scale by Device Groups and managed relay instead of locking controls | Accepted |
