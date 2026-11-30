@@ -140,6 +140,13 @@ struct WorkspaceRootView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color(.systemBackground))
+        .background(
+            PhysicalKeyboardCaptureView(
+                store: store,
+                shouldCaptureFocus: store.isSceneActive && !showingPairingSheet && !showingInputCheck
+            )
+            .frame(width: 0, height: 0)
+        )
     }
 
     private func workspaceUtilityStrip(

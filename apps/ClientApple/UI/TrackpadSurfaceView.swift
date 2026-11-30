@@ -38,35 +38,8 @@ final class TrackpadControlUIView: UIView {
         fatalError("init(coder:) is unavailable for TrackpadControlUIView")
     }
 
-    override var canBecomeFirstResponder: Bool {
-        true
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if window != nil {
-            becomeFirstResponder()
-        }
-    }
-
-    override func resignFirstResponder() -> Bool {
-        let resigned = super.resignFirstResponder()
-        if resigned {
-            Task { @MainActor [weak self] in
-                await self?.store.setWorkspaceFocused(false, reason: .workspaceBlurred)
-            }
-        }
-        return resigned
-    }
-
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        if !isFirstResponder {
-            becomeFirstResponder()
-            Task { @MainActor [weak self] in
-                await self?.store.setWorkspaceFocused(true)
-            }
-        }
         let samples = makeSamples(from: touches)
         guard !samples.isEmpty else {
             return
@@ -123,49 +96,6 @@ final class TrackpadControlUIView: UIView {
         holdTimer = nil
         let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
         handleOutput(output)
-    }
-
-    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var handled = false
-        for press in presses {
-            guard let key = press.key else {
-                continue
-            }
-            handled = true
-            let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            let modifiers = Self.mapModifiers(key.modifierFlags)
-            Task { @MainActor [weak self] in
-                await self?.store.handlePhysicalKeyDown(hidUsageCode: usage, modifiers: modifiers)
-            }
-        }
-        if !handled {
-            super.pressesBegan(presses, with: event)
-        }
-    }
-
-    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var handled = false
-        for press in presses {
-            guard let key = press.key else {
-                continue
-            }
-            handled = true
-            let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            let modifiers = Self.mapModifiers(key.modifierFlags)
-            Task { @MainActor [weak self] in
-                await self?.store.handlePhysicalKeyUp(hidUsageCode: usage, modifiers: modifiers)
-            }
-        }
-        if !handled {
-            super.pressesEnded(presses, with: event)
-        }
-    }
-
-    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        super.pressesCancelled(presses, with: event)
-        Task { @MainActor [weak self] in
-            await self?.store.setWorkspaceFocused(false, reason: .workspaceBlurred)
-        }
     }
 
     private func installIndirectPointerGestures() {
@@ -286,25 +216,5 @@ final class TrackpadControlUIView: UIView {
         for touch in touches {
             touchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }
-    }
-
-    private static func mapModifiers(_ flags: UIKeyModifierFlags) -> KeyModifiers {
-        var result: KeyModifiers = []
-        if flags.contains(.shift) {
-            result.insert(.shift)
-        }
-        if flags.contains(.control) {
-            result.insert(.control)
-        }
-        if flags.contains(.alternate) {
-            result.insert(.option)
-        }
-        if flags.contains(.command) {
-            result.insert(.command)
-        }
-        if flags.contains(.alphaShift) {
-            result.insert(.capsLock)
-        }
-        return result
     }
 }

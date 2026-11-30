@@ -162,6 +162,29 @@ struct WorkspaceStoreTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Physical keyboard responder stays active when switching between trackpad and on-screen keyboard")
+    func physicalKeyboardResponderPersistsAcrossInputModeToggle() async {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let responderView = PhysicalKeyboardResponderView(store: store)
+        #expect(responderView.canBecomeFirstResponder)
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        #expect(trackpadView.canBecomeFirstResponder == false)
+
+        store.inputMode = .macKeyboard
+        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: .command, isDown: true)
+        #expect(store.keyboardForwarder.heldScancodes == [MacKeycodeMap.keyA])
+
+        store.inputMode = .trackpad
+        await responderView.forwardPhysicalKey(hidUsageCode: 0x04, modifierFlags: [], isDown: false)
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+    }
+
     private func startLoopbackHost() async throws -> LoopbackFixture {
         let hostKey = NoisePrivateKey()
         let hostServer = HostQuicServer(
