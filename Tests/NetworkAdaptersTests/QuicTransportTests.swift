@@ -381,12 +381,12 @@ extension QuicTransportTests {
             configuration: HostQuicConfiguration(defaultInputEnabled: false)
         )
         let recorder = ActionRecorder()
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             await recorder.record(action)
             if case let .acceptControl(.ping(timestampMs)) = action,
                let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
         }
         await server.setRejectedInputHandler { error in
@@ -431,11 +431,11 @@ extension QuicTransportTests {
     }
 
     private func installEchoHandler(on server: HostQuicServer) async {
-        await server.setFrameHandler { action, host in
+        await server.setFrameHandler { sessionID, action, host in
             if case let .acceptControl(.ping(timestampMs)) = action,
                let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
         }
     }

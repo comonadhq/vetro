@@ -55,7 +55,9 @@ extension HostQuicServer {
         }
         let wasPreempted = activeConnection != nil && activeConnection?.id != sessionID
         if let sessionEventHandler {
-            await sessionEventHandler(.disconnected(peerPublicKey: active.peerPublicKey, wasPreempted: wasPreempted))
+            await sessionEventHandler(
+                .disconnected(sessionID: sessionID, peerPublicKey: active.peerPublicKey, wasPreempted: wasPreempted)
+            )
         }
     }
 
@@ -396,6 +398,7 @@ extension HostQuicServer {
             liveSessionIDs.remove(sessionID)
         }
         return AuthenticatedPeerSession(
+            sessionID: sessionID,
             peerID: peerID,
             peerPublicKey: remoteKey,
             shortAuthenticationString: transport.shortAuthenticationString,

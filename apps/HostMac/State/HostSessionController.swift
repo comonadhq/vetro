@@ -42,6 +42,7 @@ final class HostSessionController {
     private(set) var isForcedViewOnly = false
     private(set) var accessibilityBannerMessage: String?
     private(set) var screenRecordingBannerMessage: String?
+    private(set) var activeSessionID: UUID?
     private(set) var activePeerPublicKey: NoisePublicKey?
     private(set) var activePeerName: String?
     private(set) var activeShortAuthenticationString: String?
@@ -157,10 +158,10 @@ final class HostSessionController {
             await inputEngine.releaseAllInputs(reason: .viewOnlyEnabled)
         }
         try? await server.setInputEnabled(!enabled)
-        if activePeerPublicKey != nil,
+        if let sessionID = activeSessionID,
            let payload = try? ControlMessage.setInputEnabled(!enabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await server.sendFrame(frame)
+            try? await server.sendFrame(frame, forSession: sessionID)
         }
         notifyBadgeObserver()
     }
@@ -201,8 +202,8 @@ private extension HostSessionController {
         await server.setSessionEventHandler { [weak self] event in
             await self?.handleSessionEvent(event)
         }
-        await server.setFrameHandler { [weak self] action, host in
-            await self?.handleSessionAction(action, on: host)
+        await server.setFrameHandler { [weak self] sessionID, action, host in
+            await self?.handleSessionAction(sessionID: sessionID, action: action, on: host)
         }
     }
 
@@ -260,6 +261,11 @@ private extension HostSessionController {
     func handleSessionEvent(_ event: HostSessionEvent) async {
         switch event {
         case let .connected(session):
+            if activeSessionID != nil, activeSessionID != session.sessionID {
+                await inputEngine.releaseAllInputs(reason: .disconnect)
+                await captureCoordinator.stop()
+            }
+            activeSessionID = session.sessionID
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             isSharingBadgeVisible = true
@@ -268,20 +274,24 @@ private extension HostSessionController {
             activePeerName = pairedPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
                 .peerID
             notifyBadgeObserver()
-            await startCaptureForActiveSession(codec: .hevc)
-        case let .disconnected(peerPublicKey, wasPreempted):
-            await inputEngine.releaseAllInputs(reason: .disconnect)
-            if !wasPreempted, activePeerPublicKey == peerPublicKey {
-                await captureCoordinator.stop()
-                clearActiveSessionState()
+            await startCaptureForActiveSession(for: session.sessionID, codec: .hevc)
+        case let .disconnected(sessionID, _, _):
+            guard activeSessionID == sessionID else {
+                return
             }
+            await inputEngine.releaseAllInputs(reason: .disconnect)
+            await captureCoordinator.stop()
+            clearActiveSessionState()
         }
     }
 
-    func handleSessionAction(_ action: SessionAction, on host: HostQuicServer) async {
+    func handleSessionAction(sessionID: UUID, action: SessionAction, on host: HostQuicServer) async {
+        guard activeSessionID == sessionID else {
+            return
+        }
         switch action {
         case let .acceptInput(event):
-            guard let phase = await host.currentSessionPhase else {
+            guard let phase = await host.sessionPhase(for: sessionID) else {
                 return
             }
             do {
@@ -292,21 +302,30 @@ private extension HostSessionController {
                 lastErrorMessage = "\(error)"
             }
         case let .acceptControl(message):
-            await handleControlMessage(message, on: host)
+            await handleControlMessage(message, sessionID: sessionID, on: host)
         case .acceptMediaFrame:
             break
         case .terminate:
+            guard activeSessionID == sessionID else {
+                return
+            }
             await inputEngine.releaseAllInputs(reason: .disconnect)
             await captureCoordinator.stop()
             clearActiveSessionState()
         }
     }
 
-    func handleControlMessage(_ message: ControlMessage, on host: HostQuicServer) async {
+    func handleControlMessage(_ message: ControlMessage, sessionID: UUID, on host: HostQuicServer) async {
+        guard activeSessionID == sessionID else {
+            return
+        }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             activePeerName = deviceName
             let displays = await (try? captureCoordinator.listDisplays()) ?? []
+            guard activeSessionID == sessionID else {
+                return
+            }
             if let payload = try? ControlMessage.welcome(
                    protocolVersion: ControlMessage.currentProtocolVersion,
                    hostName: hostDisplayName,
@@ -314,13 +333,14 @@ private extension HostSessionController {
                    inputEnabled: !isViewOnly
                ).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
             if !supportsHEVC, isCaptureActive {
-                await startCaptureForActiveSession(codec: .h264)
+                await startCaptureForActiveSession(for: sessionID, codec: .h264)
             }
         case let .selectDisplay(displayID):
-            if let switched = try? await captureCoordinator.selectDisplay(displayID) {
+            if let switched = try? await captureCoordinator.selectDisplay(displayID),
+               activeSessionID == sessionID {
                 await inputEngine.updateDisplayBounds(Self.bounds(for: switched))
             }
         case .requestKeyframe:
@@ -328,16 +348,15 @@ private extension HostSessionController {
         case let .ping(timestampMs):
             if let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame)
+                try? await host.sendFrame(frame, forSession: sessionID)
             }
         case .welcome, .focusWindow, .setInputEnabled, .pong, .clipboardText, .revokeSession:
             break
         }
     }
 
-    func startCaptureForActiveSession(codec: VideoCodec) async {
-        let expectedPeer = activePeerPublicKey
-        guard expectedPeer != nil else {
+    func startCaptureForActiveSession(for sessionID: UUID, codec: VideoCodec) async {
+        guard activeSessionID == sessionID else {
             return
         }
         let hostServer = server
@@ -352,10 +371,10 @@ private extension HostSessionController {
                     else {
                         return
                     }
-                    try? await hostServer.sendFrame(frame)
+                    try? await hostServer.sendFrame(frame, forSession: sessionID)
                 }
             )
-            guard activePeerPublicKey == expectedPeer, isSharingBadgeVisible else {
+            guard activeSessionID == sessionID, isSharingBadgeVisible else {
                 await captureCoordinator.stop()
                 isCaptureActive = false
                 return
@@ -376,6 +395,7 @@ private extension HostSessionController {
     func clearActiveSessionState() {
         isSharingBadgeVisible = false
         isCaptureActive = false
+        activeSessionID = nil
         activePeerPublicKey = nil
         activePeerName = nil
         activeShortAuthenticationString = nil
