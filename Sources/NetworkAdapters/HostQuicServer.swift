@@ -11,6 +11,11 @@ public struct AuthenticatedPeerSession: Sendable {
     public let sessionState: SessionStateMachine
 }
 
+public enum HostSessionEvent: Sendable {
+    case connected(AuthenticatedPeerSession)
+    case disconnected(peerPublicKey: NoisePublicKey, wasPreempted: Bool)
+}
+
 public struct HostQuicConfiguration: Sendable {
     public static let alpn = "vetro-v1"
     public static let protocolPrologue = Data("vetro-quic-v1".utf8)
@@ -35,6 +40,7 @@ public actor HostQuicServer {
     public typealias ManualSASVerifier = @Sendable (String) async -> Bool
     public typealias FrameHandler = @Sendable (SessionAction, HostQuicServer) async -> Void
     public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
+    public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
 
     struct ActiveConnection {
         let id: UUID
@@ -60,7 +66,8 @@ public actor HostQuicServer {
     let peerStore: any PeerStore
     let pairingRegistry: PairingRegistry
     let clock: Clock
-    let manualSASVerifier: ManualSASVerifier
+    var manualSASVerifier: ManualSASVerifier
+    var defaultInputEnabled: Bool
     let queue: DispatchQueue
 
     private var listener: NWListener?
@@ -81,6 +88,7 @@ public actor HostQuicServer {
     var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
+    var sessionEventHandler: SessionEventHandler?
 
     public init(
         hostStaticKey: NoisePrivateKey,
@@ -96,6 +104,7 @@ public actor HostQuicServer {
         self.pairingRegistry = pairingRegistry
         self.clock = clock
         self.manualSASVerifier = manualSASVerifier
+        defaultInputEnabled = configuration.defaultInputEnabled
         queue = DispatchQueue(label: "com.comonadhq.vetro.host.quic")
     }
 
@@ -121,6 +130,18 @@ public actor HostQuicServer {
 
     public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
         rejectedInputHandler = handler
+    }
+
+    public func setSessionEventHandler(_ handler: SessionEventHandler?) {
+        sessionEventHandler = handler
+    }
+
+    public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) {
+        manualSASVerifier = verifier
+    }
+
+    public func setDefaultInputEnabled(_ enabled: Bool) {
+        defaultInputEnabled = enabled
     }
 
     public func beginPairing(

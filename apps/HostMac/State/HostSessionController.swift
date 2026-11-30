@@ -1,0 +1,392 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Observation
+import RateControl
+import TransportCore
+
+struct ActivePairingOffer: Equatable, Sendable {
+    let ticket: PairingTicket
+    let mode: PairingChannelMode
+    let qrURI: String
+    let manualHostAddress: String
+    let manualPort: UInt16
+    let manualPublicKeyFingerprint: String
+    let manualPreSharedKeyBase64: String
+    var pendingManualSAS: String?
+}
+
+@MainActor
+@Observable
+final class HostSessionController {
+    let server: HostQuicServer
+    let captureCoordinator: CaptureSessionCoordinator
+    let inputEngine: InputEngine
+    let hostPublicKey: NoisePublicKey
+
+    private let peerStore: any PeerStore
+    private let accessibilityChecker: any AccessibilityPermissionChecking
+    private let screenRecordingChecker: any ScreenRecordingPermissionChecking
+    private let hostDisplayName: String
+    private var manualSASWaiter: CheckedContinuation<Bool, Never>?
+    private var onSharingBadgeChange: ((Bool, Bool) -> Void)?
+
+    private(set) var isHosting = false
+    private(set) var listeningPort: UInt16?
+    private(set) var isSharingBadgeVisible = false
+    private(set) var isCaptureActive = false
+    private(set) var isViewOnly = false
+    private(set) var isForcedViewOnly = false
+    private(set) var accessibilityBannerMessage: String?
+    private(set) var screenRecordingBannerMessage: String?
+    private(set) var activePeerPublicKey: NoisePublicKey?
+    private(set) var activePeerName: String?
+    private(set) var activeShortAuthenticationString: String?
+    private(set) var pairedPeers: [PairedPeer] = []
+    private(set) var activePairingOffer: ActivePairingOffer?
+    private(set) var lastErrorMessage: String?
+
+    init(
+        hostStaticKey: NoisePrivateKey = NoisePrivateKey(),
+        hostName: String = Host.current().localizedName ?? "Vetro Host",
+        enableBonjour: Bool = true,
+        peerStore: any PeerStore = KeychainPeerStore(),
+        captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
+        inputInjector: any HIDEventInjector = CGEventInjector(),
+        accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
+        screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
+        clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
+    ) {
+        self.peerStore = peerStore
+        self.accessibilityChecker = accessibilityChecker
+        self.screenRecordingChecker = screenRecordingChecker
+        hostDisplayName = hostName
+        hostPublicKey = hostStaticKey.publicKey
+        server = HostQuicServer(
+            hostStaticKey: hostStaticKey,
+            peerStore: peerStore,
+            configuration: HostQuicConfiguration(
+                hostName: hostName,
+                defaultInputEnabled: true,
+                enableBonjour: enableBonjour
+            ),
+            clock: clock
+        )
+        captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource)
+        inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
+    }
+
+    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
+        onSharingBadgeChange = observer
+        observer?(isSharingBadgeVisible, isViewOnly)
+    }
+
+    func startHosting(port: UInt16 = 0) async throws {
+        lastErrorMessage = nil
+        await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: false)
+        await installServerCallbacks()
+        let boundPort = try await server.listen(port: port)
+        listeningPort = boundPort
+        isHosting = true
+        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+    }
+
+    func stopHosting() async {
+        resolvePendingManualSAS(false)
+        await inputEngine.releaseAllInputs(reason: .stopHosting)
+        await captureCoordinator.stop()
+        await server.stop()
+        isHosting = false
+        listeningPort = nil
+        activePairingOffer = nil
+        clearActiveSessionState()
+    }
+
+    @discardableResult
+    func beginPairing(
+        mode: PairingChannelMode,
+        advertisedHost: String = "127.0.0.1"
+    ) async throws -> ActivePairingOffer {
+        guard isHosting, let port = listeningPort else {
+            throw NetworkAdapterError.connectionClosed
+        }
+        resolvePendingManualSAS(false)
+        let ticket = await server.beginPairing(mode: mode)
+        let endpoint = try TransportRoute.parse("lan://\(advertisedHost):\(port)")
+        let payload = try PairingPayload(
+            hostPublicKey: hostPublicKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
+            endpoints: [endpoint.canonicalString],
+            hostName: hostDisplayName
+        )
+        let offer = ActivePairingOffer(
+            ticket: ticket,
+            mode: mode,
+            qrURI: payload.encodeURI(),
+            manualHostAddress: advertisedHost,
+            manualPort: port,
+            manualPublicKeyFingerprint: Self.formattedFingerprint(hostPublicKey),
+            manualPreSharedKeyBase64: ticket.preSharedKey.rawBytes.base64EncodedString(),
+            pendingManualSAS: nil
+        )
+        activePairingOffer = offer
+        return offer
+    }
+
+    func approveManualSAS() {
+        resolvePendingManualSAS(true)
+    }
+
+    func denyManualSAS() {
+        resolvePendingManualSAS(false)
+    }
+
+    func setViewOnly(_ enabled: Bool) async {
+        if !enabled, isForcedViewOnly {
+            isViewOnly = true
+            notifyBadgeObserver()
+            return
+        }
+        isViewOnly = enabled
+        await server.setDefaultInputEnabled(!enabled)
+        if enabled {
+            await inputEngine.releaseAllInputs(reason: .viewOnlyEnabled)
+        }
+        try? await server.setInputEnabled(!enabled)
+        if activePeerPublicKey != nil,
+           let payload = try? ControlMessage.setInputEnabled(!enabled).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await server.sendFrame(frame)
+        }
+        notifyBadgeObserver()
+    }
+
+    func recheckPermissions() async {
+        await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
+    }
+
+    func revokePeer(_ peer: PairedPeer) async throws {
+        let publicKey: NoisePublicKey
+        do {
+            publicKey = try peer.noisePublicKey()
+        } catch {
+            throw NetworkAdapterError.noise(error)
+        }
+        await inputEngine.releaseAllInputs(reason: .revocation)
+        if activePeerPublicKey == publicKey {
+            await captureCoordinator.stop()
+            clearActiveSessionState()
+        }
+        try await server.revokePeer(publicKey: publicKey)
+        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+    }
+
+    func refreshPairedPeers() async {
+        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+    }
+}
+
+private extension HostSessionController {
+    func installServerCallbacks() async {
+        await server.setManualSASVerifier { [weak self] sas in
+            guard let self else {
+                return false
+            }
+            return await self.awaitManualSASConfirmation(sas)
+        }
+        await server.setSessionEventHandler { [weak self] event in
+            await self?.handleSessionEvent(event)
+        }
+        await server.setFrameHandler { [weak self] action, host in
+            await self?.handleSessionAction(action, on: host)
+        }
+    }
+
+    func awaitManualSASConfirmation(_ sas: String) async -> Bool {
+        resolvePendingManualSAS(false)
+        if var offer = activePairingOffer {
+            offer.pendingManualSAS = sas
+            activePairingOffer = offer
+        }
+        return await withCheckedContinuation { continuation in
+            manualSASWaiter = continuation
+        }
+    }
+
+    func resolvePendingManualSAS(_ approved: Bool) {
+        if var offer = activePairingOffer {
+            offer.pendingManualSAS = nil
+            activePairingOffer = offer
+        }
+        if let waiter = manualSASWaiter {
+            manualSASWaiter = nil
+            waiter.resume(returning: approved)
+        }
+    }
+
+    func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
+        let accessibilityTrusted = accessibilityChecker.isAccessibilityTrusted()
+        if accessibilityTrusted {
+            let wasForced = isForcedViewOnly
+            isForcedViewOnly = false
+            accessibilityBannerMessage = nil
+            if wasForced {
+                await server.setDefaultInputEnabled(!isViewOnly)
+            }
+        } else {
+            isForcedViewOnly = true
+            isViewOnly = true
+            accessibilityBannerMessage =
+                "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            await server.setDefaultInputEnabled(false)
+            try? await server.setInputEnabled(false)
+            if releaseHeldInputsOnLoss {
+                await inputEngine.releaseAllInputs(reason: .permissionRevoked)
+            }
+        }
+
+        let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
+        screenRecordingBannerMessage = screenGranted
+            ? nil
+            : "Screen Recording permission is required to stream macOS displays."
+        notifyBadgeObserver()
+    }
+
+    func handleSessionEvent(_ event: HostSessionEvent) async {
+        switch event {
+        case let .connected(session):
+            activePeerPublicKey = session.peerPublicKey
+            activeShortAuthenticationString = session.shortAuthenticationString
+            isSharingBadgeVisible = true
+            activePairingOffer = nil
+            pairedPeers = await (try? peerStore.loadPeers()) ?? []
+            activePeerName = pairedPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
+                .peerID
+            notifyBadgeObserver()
+            await startCaptureForActiveSession(codec: .hevc)
+        case let .disconnected(peerPublicKey, wasPreempted):
+            await inputEngine.releaseAllInputs(reason: .disconnect)
+            if !wasPreempted, activePeerPublicKey == peerPublicKey {
+                await captureCoordinator.stop()
+                clearActiveSessionState()
+            }
+        }
+    }
+
+    func handleSessionAction(_ action: SessionAction, on host: HostQuicServer) async {
+        switch action {
+        case let .acceptInput(event):
+            guard let phase = await host.currentSessionPhase else {
+                return
+            }
+            do {
+                try await inputEngine.handleInput(event, sessionPhase: phase)
+            } catch InputEngineError.accessibilityPermissionMissing {
+                await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
+            } catch {
+                lastErrorMessage = "\(error)"
+            }
+        case let .acceptControl(message):
+            await handleControlMessage(message, on: host)
+        case .acceptMediaFrame:
+            break
+        case .terminate:
+            await inputEngine.releaseAllInputs(reason: .disconnect)
+            await captureCoordinator.stop()
+            clearActiveSessionState()
+        }
+    }
+
+    func handleControlMessage(_ message: ControlMessage, on host: HostQuicServer) async {
+        switch message {
+        case let .hello(_, deviceName, supportsHEVC):
+            activePeerName = deviceName
+            let displays = await (try? captureCoordinator.listDisplays()) ?? []
+            if let payload = try? ControlMessage.welcome(
+                   protocolVersion: ControlMessage.currentProtocolVersion,
+                   hostName: hostDisplayName,
+                   displays: displays,
+                   inputEnabled: !isViewOnly
+               ).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await host.sendFrame(frame)
+            }
+            if !supportsHEVC, isCaptureActive {
+                await startCaptureForActiveSession(codec: .h264)
+            }
+        case let .selectDisplay(displayID):
+            if let switched = try? await captureCoordinator.selectDisplay(displayID) {
+                await inputEngine.updateDisplayBounds(Self.bounds(for: switched))
+            }
+        case .requestKeyframe:
+            await captureCoordinator.requestKeyframe()
+        case let .ping(timestampMs):
+            if let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await host.sendFrame(frame)
+            }
+        case .welcome, .focusWindow, .setInputEnabled, .pong, .clipboardText, .revokeSession:
+            break
+        }
+    }
+
+    func startCaptureForActiveSession(codec: VideoCodec) async {
+        let hostServer = server
+        do {
+            let display = try await captureCoordinator.start(
+                displayID: nil,
+                codec: codec,
+                profile: .localNetwork,
+                onEncodedPacket: { packet in
+                    guard let encoded = try? packet.encode(),
+                          let frame = try? WireFrame(channel: .video, payload: encoded)
+                    else {
+                        return
+                    }
+                    try? await hostServer.sendFrame(frame)
+                }
+            )
+            isCaptureActive = true
+            await inputEngine.updateDisplayBounds(Self.bounds(for: display))
+        } catch CaptureError.screenRecordingPermissionDenied {
+            isCaptureActive = false
+            screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
+        } catch {
+            isCaptureActive = false
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func clearActiveSessionState() {
+        isSharingBadgeVisible = false
+        isCaptureActive = false
+        activePeerPublicKey = nil
+        activePeerName = nil
+        activeShortAuthenticationString = nil
+        notifyBadgeObserver()
+    }
+
+    func notifyBadgeObserver() {
+        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
+    }
+
+    static func bounds(for display: DisplayDescriptor) -> DisplayBounds {
+        DisplayBounds(originX: 0, originY: 0, width: Double(display.width), height: Double(display.height))
+    }
+
+    static func formattedFingerprint(_ publicKey: NoisePublicKey) -> String {
+        let hex = publicKey.hexString.uppercased()
+        var groups: [Substring] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 4, limitedBy: hex.endIndex) ?? hex.endIndex
+            groups.append(hex[index ..< next])
+            index = next
+        }
+        return groups.prefix(8).joined(separator: "-")
+    }
+}

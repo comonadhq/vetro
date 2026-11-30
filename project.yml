@@ -185,10 +185,25 @@ targets:
       - target: VetroHost
       - target: CryptoNoise_macOS
         embed: false
+        link: false
       - target: CoreProtocol_macOS
         embed: false
+        link: false
+      - target: RateControl_macOS
+        embed: false
+        link: false
+      - target: TransportCore_macOS
+        embed: false
+        link: false
       - target: NetworkAdapters_macOS
         embed: false
+        link: false
+      - target: CapturePipeline
+        embed: false
+        link: false
+      - target: InputEngine
+        embed: false
+        link: false
 
   VetroClient:
     type: application

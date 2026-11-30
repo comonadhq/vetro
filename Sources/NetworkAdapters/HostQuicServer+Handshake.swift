@@ -24,8 +24,9 @@ extension HostQuicServer {
             return
         }
         let channel = QuicStreamChannel(connection: connection)
+        let session: AuthenticatedPeerSession
         do {
-            _ = try await authenticatePeer(on: channel, acceptedEpoch: acceptedEpoch)
+            session = try await authenticatePeer(on: channel, acceptedEpoch: acceptedEpoch)
         } catch {
             if isServerEpochValid(acceptedEpoch),
                let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
@@ -38,6 +39,9 @@ extension HostQuicServer {
             return
         }
         let sessionID = active.id
+        if let sessionEventHandler {
+            await sessionEventHandler(.connected(session))
+        }
         do {
             try await exchangeFrames(sessionID: sessionID)
         } catch {
@@ -45,6 +49,10 @@ extension HostQuicServer {
                 activeConnection = nil
                 await channel.close()
             }
+        }
+        let wasPreempted = activeConnection != nil && activeConnection?.id != sessionID
+        if let sessionEventHandler {
+            await sessionEventHandler(.disconnected(peerPublicKey: active.peerPublicKey, wasPreempted: wasPreempted))
         }
     }
 
@@ -338,7 +346,7 @@ extension HostQuicServer {
         let attemptRevocationGeneration = pendingHandshakes[attemptID]?.revocationGeneration ?? 0
         var machine = SessionStateMachine()
         do {
-            try machine.completeHandshake(peerID: peerID, inputEnabled: configuration.defaultInputEnabled)
+            try machine.completeHandshake(peerID: peerID, inputEnabled: defaultInputEnabled)
         } catch {
             throw .protocolViolation(error)
         }

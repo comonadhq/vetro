@@ -1,19 +1,30 @@
 import CoreProtocol
+import CryptoNoise
 import SwiftUI
 
 @main
 struct VetroHostApp: App {
-    var body: some Scene {
-        MenuBarExtra("Vetro Host", systemImage: "desktopcomputer") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Vetro Host")
-                    .font(.headline)
-                Text(HostRuntimeInfo.statusSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(12)
+    @State private var controller: HostSessionController
+    private let badgeWindowController = SharingBadgeWindowController()
+
+    init() {
+        let hostKey = (try? HostIdentityStore().loadOrCreateStaticKey()) ?? NoisePrivateKey()
+        let initialController = HostSessionController(hostStaticKey: hostKey)
+        _controller = State(initialValue: initialController)
+        let badge = badgeWindowController
+        initialController.setSharingBadgeObserver { visible, isViewOnly in
+            badge.update(visible: visible, isViewOnly: isViewOnly)
         }
+    }
+
+    var body: some Scene {
+        MenuBarExtra(
+            "Vetro Host",
+            systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
+        ) {
+            HostMenuBarView(controller: controller)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
