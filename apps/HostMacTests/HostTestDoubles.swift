@@ -46,10 +46,16 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
     private var streams: [UUID: @Sendable (CapturedPixelBuffer, UInt64) -> Void] = [:]
     private var stopGateArmed = false
     private var stopGateWaiter: CheckedContinuation<Void, Never>?
+    private var startFailure: CaptureError?
     private(set) var isWaitingInStopCapture = false
 
-    init(displays: [DisplayDescriptor]) {
+    init(displays: [DisplayDescriptor], startFailure: CaptureError? = nil) {
         self.displays = displays
+        self.startFailure = startFailure
+    }
+
+    func setStartFailure(_ error: CaptureError?) {
+        startFailure = error
     }
 
     func armNextStopCaptureGate() {
@@ -75,6 +81,9 @@ actor StubDisplayCaptureSource: DisplayCaptureSource {
         configuration _: VideoEncoderConfiguration,
         onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
     ) async throws(CaptureError) {
+        if let startFailure {
+            throw startFailure
+        }
         guard displays.contains(where: { $0.id == displayID }) else {
             throw .displayNotFound(displayID)
         }
@@ -245,11 +254,12 @@ final class StubIdentityKeychainBackend: KeychainRecordBackend, @unchecked Senda
     }
 }
 
+@discardableResult
 func sendHelloAndAwaitWelcome(
     on client: ClientQuicTransport,
     deviceName: String,
     supportsHEVC: Bool
-) async throws {
+) async throws -> Bool {
     let payload = try ControlMessage.hello(
         protocolVersion: ControlMessage.currentProtocolVersion,
         deviceName: deviceName,
@@ -259,10 +269,11 @@ func sendHelloAndAwaitWelcome(
     let reply = try await client.receiveFrame()
     #expect(reply.channel == .control)
     let message = try ControlMessage.decode(reply.payload)
-    guard case .welcome = message else {
+    guard case let .welcome(_, _, _, inputEnabled) = message else {
         Issue.record("Expected welcome control reply after hello, got \(message)")
-        return
+        return false
     }
+    return inputEnabled
 }
 
 func makeTestPixelBuffer(width: Int, height: Int) throws -> CapturedPixelBuffer {

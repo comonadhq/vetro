@@ -5,6 +5,28 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import RateControl
+import Synchronization
+
+private final class WelcomeFrameGate: Sendable {
+    private let state = Mutex<(welcomeSent: Bool, droppedPacket: Bool)>((false, false))
+
+    func shouldForwardPacket() -> Bool {
+        state.withLock { current in
+            if current.welcomeSent {
+                return true
+            }
+            current.droppedPacket = true
+            return false
+        }
+    }
+
+    func markWelcomeSent() -> Bool {
+        state.withLock { current in
+            current.welcomeSent = true
+            return current.droppedPacket
+        }
+    }
+}
 
 extension HostSessionController {
     func installServerCallbacks(on activeServer: HostQuicServer) async {
@@ -112,10 +134,11 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch else {
             return
         }
+        let advertisedInputEnabled = enabled && activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
         if notifyClient,
            let targetSessionID,
            activeSessionID == targetSessionID,
-           let payload = try? ControlMessage.setInputEnabled(enabled).encode(),
+           let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
             try? await server?.sendFrame(frame, forSession: targetSessionID)
         }
@@ -127,13 +150,12 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
             return
         }
-        try? await server?.setInputEnabled(true, forSession: targetSessionID)
-        guard inputPolicyEpoch == epoch else {
+        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && activeSessionHasDisplayBounds
+        try? await server?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
+        guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
             return
         }
-        if !isViewOnly, !isForcedViewOnly, activeSessionID == targetSessionID, activeSessionHasDisplayBounds {
-            await inputEngine.setInputEnabled(true, forSession: targetSessionID)
-        }
+        await inputEngine.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
     }
 
     private func disableInteractivePolicy(
@@ -279,21 +301,7 @@ extension HostSessionController {
         }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
-            activePeerName = deviceName
-            let displays = await (try? captureCoordinator.listDisplays()) ?? []
-            guard activeSessionID == sessionID else {
-                return
-            }
-            if let payload = try? ControlMessage.welcome(
-                   protocolVersion: ControlMessage.currentProtocolVersion,
-                   hostName: hostDisplayName,
-                   displays: displays,
-                   inputEnabled: !isViewOnly
-               ).encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame, forSession: sessionID)
-            }
-            await startCaptureForActiveSession(for: sessionID, codec: supportsHEVC ? .hevc : .h264)
+            await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
         case let .selectDisplay(displayID):
             if let switched = try? await captureCoordinator.selectDisplay(displayID, ownerID: sessionID),
                activeSessionID == sessionID {
@@ -311,7 +319,52 @@ extension HostSessionController {
         }
     }
 
-    func startCaptureForActiveSession(for sessionID: UUID, codec: VideoCodec) async {
+    private func handleHello(
+        deviceName: String,
+        supportsHEVC: Bool,
+        sessionID: UUID,
+        on host: HostQuicServer
+    ) async {
+        activePeerName = deviceName
+        let displays = await (try? captureCoordinator.listDisplays()) ?? []
+        guard activeSessionID == sessionID else {
+            return
+        }
+        let welcomeGate = WelcomeFrameGate()
+        await startCaptureForActiveSession(
+            for: sessionID,
+            codec: supportsHEVC ? .hevc : .h264,
+            welcomeGate: welcomeGate
+        )
+        guard activeSessionID == sessionID else {
+            return
+        }
+        let effectiveInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+        if !effectiveInputEnabled {
+            await syncSessionInputDisabled(for: sessionID)
+        }
+        guard activeSessionID == sessionID else {
+            return
+        }
+        if let payload = try? ControlMessage.welcome(
+               protocolVersion: ControlMessage.currentProtocolVersion,
+               hostName: hostDisplayName,
+               displays: displays,
+               inputEnabled: effectiveInputEnabled
+           ).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await host.sendFrame(frame, forSession: sessionID)
+        }
+        if welcomeGate.markWelcomeSent(), activeSessionID == sessionID {
+            await captureCoordinator.requestKeyframe()
+        }
+    }
+
+    private func startCaptureForActiveSession(
+        for sessionID: UUID,
+        codec: VideoCodec,
+        welcomeGate: WelcomeFrameGate
+    ) async {
         guard activeSessionID == sessionID, let hostServer = server else {
             return
         }
@@ -322,7 +375,8 @@ extension HostSessionController {
                 codec: codec,
                 profile: .localNetwork,
                 onEncodedPacket: { packet in
-                    guard let encoded = try? packet.encode(),
+                    guard welcomeGate.shouldForwardPacket(),
+                          let encoded = try? packet.encode(),
                           let frame = try? WireFrame(channel: .video, payload: encoded)
                     else {
                         return
@@ -344,10 +398,12 @@ extension HostSessionController {
             await enableInputAfterCaptureBoundsReady(for: sessionID)
         } catch CaptureError.encoderInvalidated {
             if activeSessionID == sessionID {
+                activeSessionHasDisplayBounds = false
                 isCaptureActive = false
             }
         } catch CaptureError.screenRecordingPermissionDenied {
             if activeSessionID == sessionID {
+                activeSessionHasDisplayBounds = false
                 isCaptureActive = false
                 screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
             }
@@ -356,9 +412,10 @@ extension HostSessionController {
                 return
             }
             if codec == .hevc, isSharingBadgeVisible {
-                await startCaptureForActiveSession(for: sessionID, codec: .h264)
+                await startCaptureForActiveSession(for: sessionID, codec: .h264, welcomeGate: welcomeGate)
                 return
             }
+            activeSessionHasDisplayBounds = false
             isCaptureActive = false
             lastErrorMessage = "\(error)"
         }
@@ -389,7 +446,28 @@ extension HostSessionController {
             else {
                 return
             }
+            try? await self.server?.setInputEnabled(true, forSession: sessionID)
+            guard self.inputPolicyEpoch == epoch, self.activeSessionID == sessionID else {
+                return
+            }
             await self.inputEngine.setInputEnabled(true, forSession: sessionID)
+        }
+    }
+
+    private func syncSessionInputDisabled(for sessionID: UUID) async {
+        await enqueueInputPolicyUpdate(supersedesPrevious: false) { [weak self] epoch in
+            guard let self,
+                  self.inputPolicyEpoch == epoch,
+                  self.activeSessionID == sessionID,
+                  !self.activeSessionHasDisplayBounds || self.isViewOnly || self.isForcedViewOnly
+            else {
+                return
+            }
+            await self.inputEngine.setInputEnabled(false, forSession: sessionID)
+            guard self.inputPolicyEpoch == epoch, self.activeSessionID == sessionID else {
+                return
+            }
+            try? await self.server?.setInputEnabled(false, forSession: sessionID)
         }
     }
 
