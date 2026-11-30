@@ -57,9 +57,9 @@ public actor HostQuicServer {
     private var listener: NWListener?
     private var listeningPort: UInt16?
     private var activeConnection: ActiveConnection?
+    private var pendingHandshakePeerKey: NoisePublicKey?
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
-    private var lastHandshakeError: NetworkAdapterError?
 
     public init(
         hostStaticKey: NoisePrivateKey,
@@ -92,10 +92,6 @@ public actor HostQuicServer {
 
     public var currentSessionPhase: SessionPhase? {
         activeConnection?.stateMachine.phase
-    }
-
-    public var latestHandshakeError: NetworkAdapterError? {
-        lastHandshakeError
     }
 
     public func setFrameHandler(_ handler: FrameHandler?) {
@@ -260,7 +256,6 @@ private extension HostQuicServer {
         do {
             _ = try await authenticatePeer(on: channel)
         } catch {
-            lastHandshakeError = error
             if let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
@@ -293,25 +288,31 @@ private extension HostQuicServer {
             noiseMessage1: noiseMessage1
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
-        try await enforceSessionContention(for: remoteKey)
+        let staleChannel = try reserveHandshakeSlot(for: remoteKey)
+        defer { releaseHandshakeSlot(for: remoteKey) }
+        await staleChannel?.close()
+
         if ticket.mode.requiresManualSASConfirmation {
             let confirmed = await manualSASVerifier(responderResult.transport.shortAuthenticationString)
             guard confirmed else {
                 throw .manualVerificationDenied
             }
         }
+        let responseBytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        let wasAlreadyPaired = await (try? peerStore.containsPeer(publicKey: remoteKey)) ?? false
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
         let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
         try await peerStore.savePeer(peer)
-        do {
-            let responseBytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        do throws(NetworkAdapterError) {
             try await channel.sendRaw(responseBytes)
         } catch {
-            try? await peerStore.revokePeer(publicKey: remoteKey)
+            if !wasAlreadyPaired {
+                try? await peerStore.revokePeer(publicKey: remoteKey)
+            }
             throw error
         }
-        return try installActiveSession(
+        return try await installActiveSession(
             peerID: peerID,
             transport: responderResult.transport,
             wasNewlyPaired: true,
@@ -335,11 +336,14 @@ private extension HostQuicServer {
         guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
             throw .unauthorizedPeer
         }
-        try await enforceSessionContention(for: remoteKey)
+        let staleChannel = try reserveHandshakeSlot(for: remoteKey)
+        defer { releaseHandshakeSlot(for: remoteKey) }
+        await staleChannel?.close()
+
         let responseBytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         try await channel.sendRaw(responseBytes)
         let peerID = String(remoteKey.hexString.prefix(16))
-        return try installActiveSession(
+        return try await installActiveSession(
             peerID: peerID,
             transport: responderResult.transport,
             wasNewlyPaired: false,
@@ -347,15 +351,26 @@ private extension HostQuicServer {
         )
     }
 
-    func enforceSessionContention(for remoteKey: NoisePublicKey) async throws(NetworkAdapterError) {
-        guard let existing = activeConnection else {
-            return
-        }
-        guard existing.peerPublicKey == remoteKey else {
+    func reserveHandshakeSlot(for remoteKey: NoisePublicKey) throws(NetworkAdapterError) -> QuicStreamChannel? {
+        if let pending = pendingHandshakePeerKey, pending != remoteKey {
             throw .hostBusy
         }
-        activeConnection = nil
-        await existing.channel.close()
+        if let existing = activeConnection {
+            guard existing.peerPublicKey == remoteKey else {
+                throw .hostBusy
+            }
+            activeConnection = nil
+            pendingHandshakePeerKey = remoteKey
+            return existing.channel
+        }
+        pendingHandshakePeerKey = remoteKey
+        return nil
+    }
+
+    func releaseHandshakeSlot(for remoteKey: NoisePublicKey) {
+        if pendingHandshakePeerKey == remoteKey {
+            pendingHandshakePeerKey = nil
+        }
     }
 
     func installActiveSession(
@@ -363,12 +378,19 @@ private extension HostQuicServer {
         transport: TransportSession,
         wasNewlyPaired: Bool,
         on channel: QuicStreamChannel
-    ) throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         var machine = SessionStateMachine()
         do {
             try machine.completeHandshake(peerID: peerID, inputEnabled: configuration.defaultInputEnabled)
         } catch {
             throw .protocolViolation(error)
+        }
+        var staleChannel: QuicStreamChannel?
+        if let existing = activeConnection {
+            guard existing.peerPublicKey == transport.remoteStaticPublicKey else {
+                throw .hostBusy
+            }
+            staleChannel = existing.channel
         }
         activeConnection = ActiveConnection(
             id: UUID(),
@@ -378,6 +400,7 @@ private extension HostQuicServer {
             stateMachine: machine,
             shortAuthenticationString: transport.shortAuthenticationString
         )
+        await staleChannel?.close()
         return AuthenticatedPeerSession(
             peerID: peerID,
             peerPublicKey: transport.remoteStaticPublicKey,

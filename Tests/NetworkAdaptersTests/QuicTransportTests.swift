@@ -262,7 +262,9 @@ struct QuicTransportTests {
         }
         await server.stop()
     }
+}
 
+extension QuicTransportTests {
     @Test("Second distinct Client receives hostBusy while same-key reconnect preempts [control:quic-contention]")
     func secondClientBusyAndSameKeyPreempts() async throws {
         let hostKey = NoisePrivateKey()
@@ -299,6 +301,70 @@ struct QuicTransportTests {
 
         await clientOne.close()
         await clientOneReconnect.close()
+        await server.stop()
+    }
+
+    @Test("Concurrent distinct Clients racing handshake allow exactly one winner and reject the other with hostBusy")
+    func concurrentDistinctClientsRaceDeterministically() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientOneKey = NoisePrivateKey()
+        let clientTwoKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientOneKey.publicKey, pairedAtUnixSeconds: 100),
+            PairedPeer(id: "c2", name: "iPad", publicKey: clientTwoKey.publicKey, pairedAtUnixSeconds: 101)
+        ])
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        await installEchoHandler(on: server)
+        let port = try await server.listen(port: 0)
+
+        let clientOne = ClientQuicTransport(clientStaticKey: clientOneKey)
+        let clientTwo = ClientQuicTransport(clientStaticKey: clientTwoKey)
+
+        async let outcomeOne: Result<String, NetworkAdapterError> = {
+            do throws(NetworkAdapterError) {
+                return try await .success(clientOne.connect(
+                    host: "127.0.0.1",
+                    port: port,
+                    hostPublicKey: hostKey.publicKey
+                ))
+            } catch {
+                return .failure(error)
+            }
+        }()
+        async let outcomeTwo: Result<String, NetworkAdapterError> = {
+            do throws(NetworkAdapterError) {
+                return try await .success(clientTwo.connect(
+                    host: "127.0.0.1",
+                    port: port,
+                    hostPublicKey: hostKey.publicKey
+                ))
+            } catch {
+                return .failure(error)
+            }
+        }()
+
+        let (resultOne, resultTwo) = await (outcomeOne, outcomeTwo)
+        let winner: ClientQuicTransport
+        switch (resultOne, resultTwo) {
+        case (.success, .failure(.hostBusy)):
+            winner = clientOne
+        case (.failure(.hostBusy), .success):
+            winner = clientTwo
+        default:
+            Issue.record("Expected one success and one hostBusy, got \(resultOne) and \(resultTwo)")
+            await clientOne.close()
+            await clientTwo.close()
+            await server.stop()
+            return
+        }
+
+        let pingPayload = try ControlMessage.ping(timestampMs: 555).encode()
+        try await winner.sendFrame(WireFrame(channel: .control, payload: pingPayload))
+        let pong = try await winner.receiveFrame()
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 555))
+
+        await clientOne.close()
+        await clientTwo.close()
         await server.stop()
     }
 
