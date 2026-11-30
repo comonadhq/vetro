@@ -70,10 +70,6 @@ enum PairingRequest: Equatable, Sendable {
     case manual(ParsedManualPairing)
 }
 
-protocol CameraScanPort: Sendable {
-    func scanPayload() async throws(ClientPairingError) -> String
-}
-
 struct PairingExecutionContext: Sendable {
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
