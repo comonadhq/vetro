@@ -336,19 +336,17 @@ struct HostWelcomeGateTests {
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await captureSource.emit(buffer, timestampUs: 100)
         try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 1 }
-        try await Task.sleep(for: .milliseconds(20))
         await captureSource.emit(buffer, timestampUs: 200)
         try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 2 }
-        try await Task.sleep(for: .milliseconds(20))
         await captureSource.emit(buffer, timestampUs: 300)
         try await waitUntilMain { await controller.captureCoordinator.encodedFrameCount == 3 }
 
-        let firstVideo = try await client.receiveFrame()
+        let firstVideo = try #require(await receiveFrameWithTimeout(on: client, timeout: .seconds(2)))
         let firstPacket = try VideoFramePacket.decode(firstVideo.payload)
         #expect(firstPacket.isKeyframe)
         #expect(firstPacket.timestampUs == 200)
 
-        let secondVideo = try await client.receiveFrame()
+        let secondVideo = try #require(await receiveFrameWithTimeout(on: client, timeout: .seconds(2)))
         let secondPacket = try VideoFramePacket.decode(secondVideo.payload)
         #expect(secondPacket.isKeyframe == false)
         #expect(secondPacket.timestampUs == 300)

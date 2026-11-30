@@ -250,8 +250,11 @@
             guard isCapturing, captureEpoch == epoch else {
                 return
             }
-            encodedFrameCount &+= 1
             await handler(packet)
+            guard isCapturing, captureEpoch == epoch else {
+                return
+            }
+            encodedFrameCount &+= 1
         }
     }
 #endif
