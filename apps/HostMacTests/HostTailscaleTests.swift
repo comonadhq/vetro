@@ -1,0 +1,231 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import RateControl
+import Synchronization
+import Testing
+import TransportCore
+@testable import VetroHost
+
+@Suite("HostMac Tailscale Discovery, Multi-Route Offers, and Capture Profile Tests")
+@MainActor
+struct HostTailscaleTests {
+    @Test("HostNetworkAddressResolver excludes Tailscale CGNAT addresses from LAN IPv4 selection")
+    func lanResolverExcludesTailscaleCGNATAddresses() {
+        let onlyTailscaleAndLinkLocal = [
+            InterfaceAddress(interfaceName: "utun4", ipv4Address: "100.80.12.5", isLoopback: false),
+            InterfaceAddress(interfaceName: "en0", ipv4Address: "169.254.10.20", isLoopback: false)
+        ]
+        #expect(HostNetworkAddressResolver.selectPreferredIPv4(from: onlyTailscaleAndLinkLocal) == "169.254.10.20")
+
+        let tailscaleOnly = [
+            InterfaceAddress(interfaceName: "utun4", ipv4Address: "100.64.0.10", isLoopback: false),
+            InterfaceAddress(interfaceName: "lo0", ipv4Address: "127.0.0.1", isLoopback: true)
+        ]
+        #expect(HostNetworkAddressResolver.selectPreferredIPv4(from: tailscaleOnly) == nil)
+    }
+
+    @Test("Host discovers Tailscale route via LocalAPI and advertises LAN plus ts:// in QR [control:ts-host-discovery]")
+    func hostDiscoversTailscaleRouteAndAdvertisesMultiRouteQR() async throws {
+        let localAPI = StubHostTailscaleLocalAPI(
+            statusResult: .success(
+                TailscaleSelfStatus(
+                    backendState: "Running",
+                    tailscaleIPs: ["100.80.12.5"],
+                    dnsName: "studio.ts.net.",
+                    isOnline: true
+                )
+            ),
+            whoisByAddress: [:]
+        )
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.42" },
+            tailscaleLocalAPIClient: localAPI
+        )
+
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        #expect(controller.tailscaleRoute == .tailscaleDirect(host: "100.80.12.5", port: port))
+
+        let offer = try await controller.beginPairing(mode: .qrCode)
+        let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
+        #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://100.80.12.5:\(port)"])
+        await controller.stopHosting()
+    }
+
+    @Test("Host keeps LAN active when Tailscale fails and supports ts://-only pairing when LAN is absent")
+    func hostFallsBackCleanlyBetweenLANOnlyAndTailscaleOnly() async throws {
+        let offlineAPI = StubHostTailscaleLocalAPI(
+            statusResult: .failure(.tailscaleLocalAPIUnavailable("not running")),
+            whoisByAddress: [:]
+        )
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let lanOnlyController = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "LAN Only Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.42" },
+            tailscaleLocalAPIClient: offlineAPI
+        )
+        try await lanOnlyController.startHosting(port: 0)
+        #expect(lanOnlyController.isHosting)
+        #expect(lanOnlyController.tailscaleRoute == nil)
+        let lanOffer = try await lanOnlyController.beginPairing(mode: .qrCode)
+        #expect(lanOffer.advertisedRoutes.count == 1)
+        await lanOnlyController.stopHosting()
+
+        let activeAPI = StubHostTailscaleLocalAPI(
+            statusResult: .success(
+                TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.9"], isOnline: true)
+            ),
+            whoisByAddress: [:]
+        )
+        let tsOnlyController = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Remote Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { nil },
+            tailscaleLocalAPIClient: activeAPI
+        )
+        try await tsOnlyController.startHosting(port: 0)
+        let tsPort = try #require(tsOnlyController.listeningPort)
+        let tsOffer = try await tsOnlyController.beginPairing(mode: .qrCode)
+        #expect(tsOffer.advertisedRoutes == [.tailscaleDirect(host: "100.80.12.9", port: tsPort)])
+        #expect(tsOffer.manualHostAddress == "100.80.12.9")
+        await tsOnlyController.stopHosting()
+    }
+
+    @Test("Tailscale peer uses .tailscaleDirect capture profile, probe leaves badge off, and policy tightens live")
+    func tailscaleSessionUsesTailscaleProfileAndRespectsPolicyTightening() async throws {
+        let hostKey = NoisePrivateKey()
+        let recordedConfigs = Mutex<[VideoEncoderConfiguration]>([])
+        let controller = makeTailscaleCaptureController(hostKey: hostKey) { config in
+            recordedConfigs.withLock { $0.append(config) }
+        }
+
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+
+        let clientKey = NoisePrivateKey()
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Alex iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        #expect(controller.activeTransportKind == .tailscaleDirect)
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+        try await waitUntilMain { controller.isCaptureActive }
+        #expect(recordedConfigs.withLock { $0.last?.targetBitrateBps } == TransportProfile.tailscaleDirect
+            .initialBitrateBps)
+
+        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: [.command]).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        await controller.setTailscalePeerPolicy(.allowedLogins(["other@example.com"]))
+        try await waitUntilMain { !controller.isSharingBadgeVisible }
+        #expect(await controller.inputEngine.hasHeldInputs == false)
+        await client.close()
+
+        await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
+        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
+        let probeResult = await engine.diagnoseRoute(
+            .tailscaleDirect(host: "127.0.0.1", port: port),
+            hostPublicKey: hostKey.publicKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 2.0
+        )
+        #expect(probeResult.status.isReachable)
+        #expect(controller.isSharingBadgeVisible == false)
+        #expect(controller.isCaptureActive == false)
+        await controller.stopHosting()
+    }
+}
+
+@MainActor
+private func makeTailscaleCaptureController(
+    hostKey: NoisePrivateKey,
+    onEncoderConfig: @escaping @Sendable (VideoEncoderConfiguration) -> Void
+) -> HostSessionController {
+    let localAPI = StubHostTailscaleLocalAPI(
+        statusResult: .success(
+            TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
+        ),
+        whoisByAddress: [
+            "100.80.12.10": .success(
+                TailscalePeerIdentity(nodeID: "n-1", loginName: "alex@example.com", isOnline: true)
+            )
+        ]
+    )
+    let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+    return HostSessionController(
+        hostStaticKey: hostKey,
+        hostName: "Studio Mac",
+        enableBonjour: false,
+        peerStore: InMemoryPeerStore(),
+        captureSource: StubDisplayCaptureSource(displays: [display]),
+        encoderFactory: { config in
+            onEncoderConfig(config)
+            return ScriptedKeyframeEncoder(keyframeFlags: [true])
+        },
+        inputInjector: StubHIDInjector(),
+        accessibilityChecker: StubAccessibilityChecker(trusted: true),
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        lanAddressResolver: { "127.0.0.1" },
+        tailscaleLocalAPIClient: localAPI,
+        tailscalePeerPolicy: .anyOnlineTailnetPeer,
+        remoteAddressExtractor: { _ in "100.80.12.10" }
+    )
+}
+
+private actor StubHostTailscaleLocalAPI: TailscaleLocalAPIClient {
+    private let statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>
+    private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
+
+    init(
+        statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>,
+        whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
+    ) {
+        self.statusResult = statusResult
+        self.whoisByAddress = whoisByAddress
+    }
+
+    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
+        try statusResult.get()
+    }
+
+    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        let normalized = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
+        if let result = whoisByAddress[normalized] {
+            return try result.get()
+        }
+        throw .tailscalePeerDenied("unknown peer \(normalized)")
+    }
+}

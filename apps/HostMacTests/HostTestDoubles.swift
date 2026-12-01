@@ -31,7 +31,8 @@ func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
         captureSource: captureSource,
         inputInjector: injector,
         accessibilityChecker: accessChecker,
-        screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        tailscaleLocalAPIClient: nil
     )
     return HostTestFixture(
         hostKey: hostKey,

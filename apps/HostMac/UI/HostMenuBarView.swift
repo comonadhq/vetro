@@ -21,6 +21,7 @@ struct HostMenuBarView: View {
             }
             controlsSection
             if controller.isHosting {
+                remoteRoutesSection
                 pairingSection
             }
             pairedPeersSection
@@ -51,12 +52,33 @@ struct HostMenuBarView: View {
 
     private var statusLine: String {
         if let peerName = controller.activePeerName {
-            return "Connected: \(peerName)"
+            let routeTag = controller.activeTransportKind == .tailscaleDirect ? "Tailscale" : "LAN"
+            return "Connected (\(routeTag)): \(peerName)"
         }
         if controller.isHosting, let port = controller.listeningPort {
+            if controller.tailscaleRoute != nil {
+                return "Listening on LAN + Tailscale port \(port)"
+            }
             return "Listening on LAN port \(port)"
         }
         return HostRuntimeInfo.statusSummary
+    }
+
+    private var remoteRoutesSection: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tailscale Route")
+                    .font(.caption.weight(.semibold))
+                Text(controller.tailscaleStatusSummary)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
+            }
+            Spacer()
+            Button("Refresh") {
+                Task { await controller.refreshTailscaleRoute() }
+            }
+            .controlSize(.mini)
+        }
     }
 
     private func accessibilityBanner(_ message: String) -> some View {
