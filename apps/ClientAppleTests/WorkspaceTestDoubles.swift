@@ -6,6 +6,7 @@ import Network
 import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 import UIKit
 @testable import VetroClient
 
@@ -321,5 +322,59 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
     ) -> Task<Void, Never> {
         state.withLock { $0.callCount += 1 }
         return Task {}
+    }
+}
+
+final class LoopbackLANHostFixture: Sendable {
+    let server: HostQuicServer
+    let pairingURI: String
+    let receivedInputs = Mutex<[InputEvent]>([])
+
+    private init(server: HostQuicServer, pairingURI: String) {
+        self.server = server
+        self.pairingURI = pairingURI
+    }
+
+    static func start(hostName: String = "MacBook Pro") async throws -> LoopbackLANHostFixture {
+        let hostKey = NoisePrivateKey()
+        let hostServer = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            configuration: HostQuicConfiguration(hostName: hostName, defaultInputEnabled: true)
+        )
+        let port = try await hostServer.listen()
+        let ticket = await hostServer.beginPairing(mode: .qrCode)
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
+            endpoints: [TransportRoute.localNetwork(host: "127.0.0.1", port: port).canonicalString],
+            hostName: hostName
+        ).encodeURI()
+        let fixture = LoopbackLANHostFixture(server: hostServer, pairingURI: uri)
+        await hostServer.setFrameHandler { sessionID, action, server in
+            switch action {
+            case .acceptControl(.hello):
+                let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+                if let payload = try? ControlMessage.welcome(
+                       protocolVersion: ControlMessage.currentProtocolVersion,
+                       hostName: hostName,
+                       displays: [display],
+                       inputEnabled: true
+                   ).encode(),
+                   let frame = try? WireFrame(channel: .control, payload: payload) {
+                    try? await server.sendFrame(frame, forSession: sessionID)
+                }
+            case let .acceptInput(event):
+                fixture.receivedInputs.withLock { $0.append(event) }
+            default:
+                break
+            }
+        }
+        return fixture
+    }
+
+    func inputEvents() -> [InputEvent] {
+        receivedInputs.withLock { $0 }
     }
 }

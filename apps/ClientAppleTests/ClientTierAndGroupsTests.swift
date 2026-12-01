@@ -349,20 +349,31 @@ private extension ClientTierAndGroupsTests {
             try await liveClient.syncAppStore()
         }
 
-        let transport = GatedOrderTransport(pauseFirstInput: false)
-        let (offlineStore, _) = try await makeConnectedTwoHostPersonalStore(
-            billingClient: liveClient,
-            transport: transport
-        )
+        let fixture = try await LoopbackLANHostFixture.start(hostName: "Offline LAN Mac")
+        defer { Task { await fixture.server.stop() } }
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: liveClient)
+        let offlineStore = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
+        let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
+        try await hostStore.saveHost(firstHost)
+        await offlineStore.loadPairedHosts()
+        await offlineStore.refreshEntitlement()
         #expect(offlineStore.entitlementSnapshot.tier == .personalYearly)
+
+        let secondHost = try await offlineStore.pairWithQRURI(fixture.pairingURI)
+        try await offlineStore.connect(to: secondHost)
+        try await waitUntilMainActor { offlineStore.connectionState.isConnected }
+        #expect(offlineStore.activeHostAccessLevel == .fullControl)
+
         await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
         await offlineStore.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
-        #expect(
-            await transport.sentInputEvents == [
-                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
-                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
-            ]
-        )
+        let expected: [InputEvent] = [
+            .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+            .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+        ]
+        try await waitUntilMainActor { fixture.inputEvents() == expected }
+        #expect(fixture.inputEvents() == expected)
         await offlineStore.disconnect(reason: "offline test complete")
     }
 
