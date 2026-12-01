@@ -210,7 +210,11 @@ struct ConnectionCheckEngineTests {
         let hostKey = NoisePrivateKey().publicKey
         let denialFirstStarted = Mutex(false)
         let authEnteredGate = ProbeCheckGate()
-        let releaseAuthGate = ProbeCheckGate()
+        let authCompletedGate = ProbeCheckGate()
+        let secondProbeGate = ProbeCheckGate()
+        let releaseAuthLatch = UncancellableReleaseLatch()
+        defer { releaseAuthLatch.release() }
+        let authReturnedBeforeSettle = Mutex(false)
         let probedHosts = Mutex<[String]>([])
         let denialEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
@@ -222,6 +226,7 @@ struct ConnectionCheckEngineTests {
                     #expect(entered == true)
                     throw .tailscalePeerDenied("policy denied")
                 }
+                secondProbeGate.markEntered()
                 return 3
             }
         )
@@ -231,18 +236,24 @@ struct ConnectionCheckEngineTests {
             canUseBYORemote: {
                 if denialFirstStarted.withLock({ $0 }) {
                     authEnteredGate.markEntered()
-                    await releaseAuthGate.waitUntilEntered(timeoutSeconds: 2.0)
+                    await releaseAuthLatch.waitUntilReleased()
+                    authReturnedBeforeSettle.withLock { $0 = true }
+                    authCompletedGate.markEntered()
                 }
                 return true
             },
-            timeoutSeconds: 1.5
+            timeoutSeconds: 0.6
         )
+        #expect(authReturnedBeforeSettle.withLock { $0 } == false)
         if case .authFailed = denialResult.status {
         } else {
             Issue.record("Expected .authFailed while fallback authorization was still held")
         }
-        releaseAuthGate.markEntered()
-        try? await Task.sleep(for: .milliseconds(50))
+        releaseAuthLatch.release()
+        let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.0)
+        #expect(authCompleted == true)
+        let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.15)
+        #expect(startedSecond == false)
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
     }
 
@@ -303,6 +314,7 @@ private final class ProbeCheckGate: Sendable {
     private struct State: Sendable {
         var entered = false
         var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
+        var expired: Set<UUID> = []
     }
 
     private let state = Mutex(State())
@@ -312,6 +324,7 @@ private final class ProbeCheckGate: Sendable {
             box.entered = true
             let values = Array(box.waiters.values)
             box.waiters.removeAll()
+            box.expired.removeAll()
             return values
         }
         for waiter in pending {
@@ -333,14 +346,17 @@ private final class ProbeCheckGate: Sendable {
             try? await Task.sleep(until: deadline, clock: .continuous)
             self.finishWaiter(id: waiterID)
         }
-        defer { timerTask.cancel() }
+        defer {
+            timerTask.cancel()
+            state.withLock { _ = $0.expired.remove(waiterID) }
+        }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let immediateResult = state.withLock { box -> Bool? in
                     if box.entered {
                         return true
                     }
-                    if Task.isCancelled {
+                    if Task.isCancelled || box.expired.remove(waiterID) != nil {
                         return false
                     }
                     box.waiters[waiterID] = continuation
@@ -357,13 +373,52 @@ private final class ProbeCheckGate: Sendable {
 
     private func finishWaiter(id: UUID) {
         let result = state.withLock { box -> (CheckedContinuation<Bool, Never>, Bool)? in
-            guard let waiter = box.waiters.removeValue(forKey: id) else {
-                return nil
+            if let waiter = box.waiters.removeValue(forKey: id) {
+                return (waiter, box.entered)
             }
-            return (waiter, box.entered)
+            if !box.entered {
+                box.expired.insert(id)
+            }
+            return nil
         }
         if let result {
             result.0.resume(returning: result.1)
+        }
+    }
+}
+
+private final class UncancellableReleaseLatch: Sendable {
+    private struct State: Sendable {
+        var released = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func release() {
+        let pending = state.withLock { box -> [CheckedContinuation<Void, Never>] in
+            box.released = true
+            let values = box.waiters
+            box.waiters.removeAll()
+            return values
+        }
+        for waiter in pending {
+            waiter.resume()
+        }
+    }
+
+    func waitUntilReleased() async {
+        await withCheckedContinuation { continuation in
+            let shouldResume = state.withLock { box -> Bool in
+                if box.released {
+                    return true
+                }
+                box.waiters.append(continuation)
+                return false
+            }
+            if shouldResume {
+                continuation.resume()
+            }
         }
     }
 }
