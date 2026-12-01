@@ -5,6 +5,7 @@
     "docs/reference/b01-s2-host-contract.md",
     "docs/reference/b02-s1-client-contract.md",
     "docs/reference/b02-s2-client-contract.md",
+    "docs/reference/b03-s1-tailscale-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -12,12 +13,15 @@
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
+    "apps/HostMacTests/HostTailscaleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
+    "apps/ClientAppleTests/ClientTailscaleTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests.swift",
@@ -154,6 +158,32 @@
       "controls": [
         "host-release-metadata",
         "host-dmg-packaging"
+      ]
+    },
+    {
+      "criterion": "TS-HOST-1",
+      "controls": [
+        "ts-whois-policy-gate",
+        "ts-host-discovery"
+      ]
+    },
+    {
+      "criterion": "TS-QUIC-1",
+      "controls": [
+        "client-tailscale-quic"
+      ]
+    },
+    {
+      "criterion": "TS-DIAG-1",
+      "controls": [
+        "client-connection-check",
+        "client-connection-check-ui"
+      ]
+    },
+    {
+      "criterion": "TS-TIER-1",
+      "controls": [
+        "client-tailscale-tier-gate"
       ]
     }
   ],
