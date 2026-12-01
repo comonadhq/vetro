@@ -292,24 +292,22 @@ enum FoldGeometryAdapter {
         in size: CGSize,
         clearance: CGFloat
     ) -> CGRect {
-        switch crease.orientation {
-        case .vertical:
-            let leadingWidth = max(0, clearance > 0 ? floor(crease.frame.minX - clearance) : crease.frame.minX)
-            let trailingX = clearance > 0 ? ceil(crease.frame.maxX + clearance) : crease.frame.maxX
-            let trailingWidth = max(0, size.width - trailingX)
-            if leadingWidth >= trailingWidth {
-                return CGRect(x: 0, y: 0, width: leadingWidth, height: size.height)
-            }
-            return CGRect(x: trailingX, y: 0, width: trailingWidth, height: size.height)
-        case .horizontal:
-            let upperHeight = max(0, clearance > 0 ? floor(crease.frame.minY - clearance) : crease.frame.minY)
-            let lowerY = clearance > 0 ? ceil(crease.frame.maxY + clearance) : crease.frame.maxY
-            let lowerHeight = max(0, size.height - lowerY)
-            if upperHeight >= lowerHeight {
-                return CGRect(x: 0, y: 0, width: size.width, height: upperHeight)
-            }
-            return CGRect(x: 0, y: lowerY, width: size.width, height: lowerHeight)
-        }
+        let leadingWidth = max(0, clearance > 0 ? floor(crease.frame.minX - clearance) : crease.frame.minX)
+        let trailingX = clearance > 0 ? ceil(crease.frame.maxX + clearance) : crease.frame.maxX
+        let trailingWidth = max(0, size.width - trailingX)
+        let upperHeight = max(0, clearance > 0 ? floor(crease.frame.minY - clearance) : crease.frame.minY)
+        let lowerY = clearance > 0 ? ceil(crease.frame.maxY + clearance) : crease.frame.maxY
+        let lowerHeight = max(0, size.height - lowerY)
+
+        let candidates = [
+            CGRect(x: 0, y: 0, width: leadingWidth, height: size.height),
+            CGRect(x: trailingX, y: 0, width: trailingWidth, height: size.height),
+            CGRect(x: 0, y: 0, width: size.width, height: upperHeight),
+            CGRect(x: 0, y: lowerY, width: size.width, height: lowerHeight)
+        ]
+        return candidates.max { lhs, rhs in
+            (lhs.width * lhs.height) < (rhs.width * rhs.height)
+        } ?? .zero
     }
 
     private static func computeStackedLayout(

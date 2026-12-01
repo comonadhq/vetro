@@ -115,7 +115,9 @@ struct FoldablePoseLayoutTests {
         let tightCases: [(CGSize, CGRect)] = [
             (CGSize(width: 340, height: 20), CGRect(x: 0, y: 5, width: 340, height: 10)),
             (CGSize(width: 340, height: 14), CGRect(x: 0, y: 2, width: 340, height: 10)),
-            (CGSize(width: 20, height: 340), CGRect(x: 5, y: 0, width: 10, height: 340))
+            (CGSize(width: 20, height: 340), CGRect(x: 5, y: 0, width: 10, height: 340)),
+            (CGSize(width: 20, height: 8), CGRect(x: 5, y: 0, width: 10, height: 8)),
+            (CGSize(width: 8, height: 20), CGRect(x: 0, y: 5, width: 8, height: 10))
         ]
         for (size, crease) in tightCases {
             let snapshot = FoldGeometrySnapshot(
