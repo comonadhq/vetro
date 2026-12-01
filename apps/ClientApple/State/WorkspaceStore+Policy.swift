@@ -168,6 +168,7 @@ extension WorkspaceStore {
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
             allowRemoteRoutes: allowRemote,
+            hostAddressResolver: hostAddressResolver,
             transportFactory: transportFactory
         )
         do {

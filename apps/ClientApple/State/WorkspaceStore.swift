@@ -118,6 +118,7 @@ final class WorkspaceStore {
     let pairingAdapter = QRScannerAdapter()
     let transportFactory: QRScannerAdapter.TransportFactory
     let connectionCheckProber: ConnectionCheckEngine.QUICRouteProber?
+    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
@@ -135,7 +136,10 @@ final class WorkspaceStore {
         clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) },
-        connectionCheckProber: ConnectionCheckEngine.QUICRouteProber? = nil
+        connectionCheckProber: ConnectionCheckEngine.QUICRouteProber? = nil,
+        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
+            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
+        }
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -148,6 +152,7 @@ final class WorkspaceStore {
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
+        self.hostAddressResolver = hostAddressResolver
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in

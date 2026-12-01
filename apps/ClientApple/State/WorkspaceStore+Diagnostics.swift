@@ -21,11 +21,17 @@ extension WorkspaceStore {
         let canUseRemote = effectiveEntitlement().canUseBYORemote
         let engine: ConnectionCheckEngine
         if let customProber = connectionCheckProber {
-            engine = ConnectionCheckEngine(probeQUIC: customProber)
+            engine = ConnectionCheckEngine(
+                hostAddressResolver: hostAddressResolver,
+                probeQUIC: customProber
+            )
         } else {
             do {
                 let identity = try identityStore.loadOrCreateStaticKey()
-                engine = ConnectionCheckEngine(clientStaticKey: identity.key)
+                engine = ConnectionCheckEngine(
+                    clientStaticKey: identity.key,
+                    hostAddressResolver: hostAddressResolver
+                )
             } catch {
                 if connectionCheckGeneration == generation {
                     isRunningConnectionCheck = false
@@ -76,14 +82,15 @@ extension WorkspaceStore {
         record: PairedHostRecord,
         preferredRoute: TransportRoute?,
         canUseRemote: Bool
-    ) throws {
+    ) async throws {
         if let preferredRoute {
-            if !preferredRoute.isLocalNetwork, !canUseRemote {
+            let effectiveRoute = await resolveEffectiveRoute(preferredRoute)
+            if !effectiveRoute.isLocalNetwork, !canUseRemote {
                 upgradePromptReason = .remoteTransport
                 lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
                 throw ClientPairingError.remoteTransportRequiresPersonal
             }
-            if preferredRoute.quicHostPort == nil {
+            if effectiveRoute.quicHostPort == nil {
                 throw ClientPairingError.transportFailed(
                     "Cloudflare Tunnel routes are not enabled in this release yet."
                 )
@@ -95,8 +102,16 @@ extension WorkspaceStore {
         }
         let fingerprint = String(record.publicKeyHex.prefix(16))
         let hasBonjourMatch = discoveredHosts.contains { $0.hostPublicKeyFingerprint == fingerprint }
-        let hasLocalRoute = record.localNetworkRoute != nil
-        let hasRemoteRoute = record.parsedRoutes.contains { !$0.isLocalNetwork }
+        var hasLocalRoute = false
+        var hasRemoteRoute = false
+        for route in record.parsedRoutes {
+            let effective = await resolveEffectiveRoute(route)
+            if effective.isLocalNetwork {
+                hasLocalRoute = true
+            } else {
+                hasRemoteRoute = true
+            }
+        }
         if !hasBonjourMatch, !hasLocalRoute, hasRemoteRoute {
             upgradePromptReason = .remoteTransport
             lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
@@ -160,10 +175,11 @@ extension WorkspaceStore {
         hostKey: NoisePublicKey,
         canUseRemote: Bool
     ) async throws -> (sas: String, route: TransportRoute) {
-        if !route.isLocalNetwork, !canUseRemote {
+        let effectiveRoute = await resolveEffectiveRoute(route)
+        if !effectiveRoute.isLocalNetwork, !canUseRemote {
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
-        guard let hostPort = route.quicHostPort else {
+        guard let hostPort = effectiveRoute.quicHostPort else {
             throw ClientPairingError.transportFailed(
                 "Cloudflare Tunnel routes are not enabled in this release yet."
             )
@@ -173,7 +189,7 @@ extension WorkspaceStore {
             port: hostPort.port,
             hostPublicKey: hostKey
         )
-        return (sas, route)
+        return (sas, effectiveRoute)
     }
 
     private func dialRecordedRoutes(
@@ -189,11 +205,12 @@ extension WorkspaceStore {
             if Task.isCancelled {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
-            if !route.isLocalNetwork, !canUseRemote {
+            let effectiveRoute = await resolveEffectiveRoute(route)
+            if !effectiveRoute.isLocalNetwork, !canUseRemote {
                 skippedRemoteForTier = true
                 continue
             }
-            guard let hostPort = route.quicHostPort else {
+            guard let hostPort = effectiveRoute.quicHostPort else {
                 continue
             }
             attemptedAnyRoute = true
@@ -203,7 +220,7 @@ extension WorkspaceStore {
                     port: hostPort.port,
                     hostPublicKey: hostKey
                 )
-                return (sas, route)
+                return (sas, effectiveRoute)
             } catch {
                 lastError = error
                 if Self.isDefinitiveReconnectRejection(error) {
@@ -215,6 +232,14 @@ extension WorkspaceStore {
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+    }
+
+    private func resolveEffectiveRoute(_ route: TransportRoute) async -> TransportRoute {
+        guard case let .localNetwork(host, _) = route else {
+            return route
+        }
+        let resolvedIPs = await hostAddressResolver(host)
+        return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
     }
 
     private static func isDefinitiveReconnectRejection(_ error: NetworkAdapterError) -> Bool {

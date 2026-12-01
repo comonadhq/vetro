@@ -1,0 +1,186 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+import TransportCore
+@testable import VetroClient
+
+@MainActor
+@Suite(
+    "Client Tailscale Destination Classification, Live Tier Checks, and Fallback",
+    .serialized,
+    .timeLimit(.minutes(1))
+)
+struct ClientTailscaleEdgeTests {
+    @Test("Tailscale destinations labeled lan:// or resolved via DNS are gated on Free and disconnect on expiry")
+    func lanLabeledAndResolvedHostnameTailscaleDestinationsAreGated() async throws {
+        let lanCGNAT = try QRScannerAdapter.parseTransportRoute("lan://100.80.12.5:54321")
+        #expect(lanCGNAT == .tailscaleDirect(host: "100.80.12.5", port: 54321))
+        let lanULA = try QRScannerAdapter.parseTransportRoute("lan://[fd7a:115c:a1e0::7]:54321")
+        #expect(lanULA == .tailscaleDirect(host: "fd7a:115c:a1e0::7", port: 54321))
+        let magicDNS = try QRScannerAdapter.parseTransportRoute("lan://studio.tailnet.ts.net:54321")
+        #expect(magicDNS == .tailscaleDirect(host: "studio.tailnet.ts.net", port: 54321))
+
+        let billingClient = CountingStoreKitClient()
+        let transport = try RecordingRouteTransport(
+            incomingFrames: [makeEdgeWelcomeFrame(hostName: "Aliased Mac")]
+        )
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient
+        )
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport }
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let psk = NoisePreSharedKey.generate()
+        let spoofedQR = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: psk,
+            expiresAtUnixSeconds: 2000,
+            endpoints: ["lan://100.80.12.5:54321"],
+            hostName: "Spoofed LAN Mac"
+        ).encodeURI()
+        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+            _ = try await store.pairWithQRURI(spoofedQR)
+        }
+        #expect(await transport.pairAttempts.isEmpty)
+        #expect(store.upgradePromptReason == .remoteTransport)
+
+        try await verifyResolvedHostnameTailscaleGateAndExpiry()
+    }
+}
+
+private extension ClientTailscaleEdgeTests {
+    func verifyResolvedHostnameTailscaleGateAndExpiry() async throws {
+        let nowState = Mutex(Date(timeIntervalSince1970: 1_700_000_000))
+        let billingClient = CountingStoreKitClient()
+        let probedHosts = Mutex<[String]>([])
+        let transport = try RecordingRouteTransport(
+            incomingFrames: [makeEdgeWelcomeFrame(hostName: "Aliased Host")]
+        )
+        let store = makeAliasStore(
+            billingClient: billingClient,
+            now: { nowState.withLock { $0 } },
+            transport: transport,
+            onProbe: { host in probedHosts.withLock { $0.append(host) } }
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let psk = NoisePreSharedKey.generate()
+        let aliasInput = ManualPairingInput(
+            hostAddress: "mac.corp.internal",
+            portString: "54321",
+            hostPublicKeyBase64URL: hostKey.base64URLString,
+            preSharedKeyBase64URL: psk.base64URLString,
+            hostName: "Aliased Host"
+        )
+        let legacyAliasRecord = PairedHostRecord(
+            hostName: "Aliased Host",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://mac.corp.internal:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await assertFreeBlocksResolvedAlias(
+            store: store,
+            aliasInput: aliasInput,
+            record: legacyAliasRecord,
+            transport: transport,
+            probedHosts: { probedHosts.withLock { $0 } }
+        )
+
+        let expiry = Date(timeIntervalSince1970: 1_700_000_060)
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: expiry)
+        ])
+        await store.refreshEntitlement()
+        let pairedAlias = try await store.pairWithManualInput(aliasInput)
+        #expect(pairedAlias.endpoints == ["ts://mac.corp.internal:54321"])
+
+        try await store.connect(to: legacyAliasRecord)
+        #expect(store.activeTransportRoute == .tailscaleDirect(host: "mac.corp.internal", port: 54321))
+        nowState.withLock { $0 = expiry.addingTimeInterval(1) }
+        billingClient.setVerifiedEntitlements([])
+        await store.refreshEntitlement()
+        #expect(store.connectionState == .disconnected)
+        #expect(store.upgradePromptReason == .remoteTransport)
+    }
+
+    func makeAliasStore(
+        billingClient: CountingStoreKitClient,
+        now: @escaping @Sendable () -> Date,
+        transport: RecordingRouteTransport,
+        onProbe: @escaping @Sendable (String) -> Void
+    ) -> WorkspaceStore {
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            currentDate: now
+        )
+        return WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                onProbe(host)
+                return 5
+            },
+            hostAddressResolver: { host in
+                host == "mac.corp.internal" ? ["100.80.12.5"] : []
+            }
+        )
+    }
+
+    func assertFreeBlocksResolvedAlias(
+        store: WorkspaceStore,
+        aliasInput: ManualPairingInput,
+        record: PairedHostRecord,
+        transport: RecordingRouteTransport,
+        probedHosts: () -> [String]
+    ) async throws {
+        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+            _ = try await store.pairWithManualInput(aliasInput)
+        }
+        #expect(await transport.pairAttempts.isEmpty)
+
+        await store.runConnectionCheck(for: record, timeoutSeconds: 1.0)
+        #expect(probedHosts().isEmpty)
+        if case .tierRestricted = store.diagnosticResults.first?.status {
+        } else {
+            Issue.record("Expected tierRestricted for hostname resolving to Tailscale IP")
+        }
+
+        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+            try await store.connect(to: record)
+        }
+        #expect(await transport.connectAttempts.isEmpty)
+    }
+}
+
+private func makeEdgeWelcomeFrame(hostName: String) throws -> WireFrame {
+    let payload = try ControlMessage.welcome(
+        protocolVersion: ControlMessage.currentProtocolVersion,
+        hostName: hostName,
+        displays: [DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)],
+        inputEnabled: true
+    ).encode()
+    return try WireFrame(channel: .control, payload: payload)
+}

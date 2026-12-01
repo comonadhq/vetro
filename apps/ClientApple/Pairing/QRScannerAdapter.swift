@@ -3,38 +3,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-enum ClientPairingError: Error, Equatable, Sendable {
-    case cameraPermissionDenied
-    case invalidQRCode(String)
-    case invalidManualInput(String)
-    case expiredPayload
-    case persistenceFailed(String)
-    case transportFailed(String)
-    case tierLimitReached
-    case remoteTransportRequiresPersonal
-
-    var userMessage: String {
-        switch self {
-        case .cameraPermissionDenied:
-            "Camera access is required to scan a Mac pairing QR code."
-        case let .invalidQRCode(reason):
-            "Invalid pairing QR code: \(reason)"
-        case let .invalidManualInput(reason):
-            reason
-        case .expiredPayload:
-            "This pairing code has expired. Generate a fresh offer on your Mac."
-        case let .persistenceFailed(reason):
-            "Could not save pairing credentials in Keychain: \(reason)"
-        case let .transportFailed(reason):
-            "Could not complete pairing handshake: \(reason)"
-        case .tierLimitReached:
-            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
-        case .remoteTransportRequiresPersonal:
-            "Tailscale remote access requires Vetro Personal. Your local network pairings stay active."
-        }
-    }
-}
-
 struct ManualPairingInput: Equatable, Sendable {
     var hostAddress: String
     var portString: String
@@ -81,6 +49,7 @@ struct PairingExecutionContext: Sendable {
     let clientName: String
     let nowUnixSeconds: Int64
     let allowRemoteRoutes: Bool
+    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let transportFactory: QRScannerAdapter.TransportFactory
 
     init(
@@ -89,6 +58,9 @@ struct PairingExecutionContext: Sendable {
         clientName: String,
         nowUnixSeconds: Int64,
         allowRemoteRoutes: Bool = true,
+        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
+            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
+        },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
     ) {
         self.hostStore = hostStore
@@ -96,6 +68,7 @@ struct PairingExecutionContext: Sendable {
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
         self.allowRemoteRoutes = allowRemoteRoutes
+        self.hostAddressResolver = hostAddressResolver
         self.transportFactory = transportFactory
     }
 }
@@ -148,7 +121,7 @@ struct QRScannerAdapter: Sendable {
             }
             normalizedHost = strippedHost
             port = parsedPort
-            if TailscaleAddressClassifier.isTailscaleIPAddress(strippedHost) {
+            if TailscaleAddressClassifier.isTailscaleHost(strippedHost) {
                 route = .tailscaleDirect(
                     host: TailscaleAddressClassifier.normalizeIPAddress(strippedHost),
                     port: parsedPort
@@ -181,18 +154,13 @@ struct QRScannerAdapter: Sendable {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.contains("://") {
             if let route = try? TransportRoute.parse(trimmed) {
-                return route
+                return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
             }
             throw .invalidQRCode("invalid route endpoint")
         }
         let parsed = try parseHostPortEndpoint(trimmed)
-        if TailscaleAddressClassifier.isTailscaleIPAddress(parsed.host) {
-            return .tailscaleDirect(
-                host: TailscaleAddressClassifier.normalizeIPAddress(parsed.host),
-                port: parsed.port
-            )
-        }
-        return .localNetwork(host: parsed.host, port: parsed.port)
+        let candidate = TransportRoute.localNetwork(host: parsed.host, port: parsed.port)
+        return TailscaleAddressClassifier.classifyRoute(candidate, resolvedIPs: [])
     }
 
     static func parseEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
@@ -213,12 +181,13 @@ struct QRScannerAdapter: Sendable {
         let plan = try makePairingAttemptPlan(from: request, allowRemoteRoutes: context.allowRemoteRoutes)
         let identity = try loadIdentity(from: context.identityStore)
 
-        let transport = try await executePairingHandshake(
+        let handshakeOutcome = try await executePairingHandshake(
             plan: plan,
             identity: identity,
             context: context,
             onProvisionalSAS: onProvisionalSAS
         )
+        let transport = handshakeOutcome.transport
 
         let existingGroupID = await (try? context.hostStore.loadHosts())?
             .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })?
@@ -226,7 +195,7 @@ struct QRScannerAdapter: Sendable {
         let record = PairedHostRecord(
             hostName: plan.hostName,
             publicKeyHex: plan.hostPublicKey.hexString,
-            endpoints: plan.preservedEndpoints,
+            endpoints: handshakeOutcome.persistedEndpoints,
             pairedAtUnixSeconds: context.nowUnixSeconds,
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
             groupID: existingGroupID
@@ -299,8 +268,10 @@ private extension QRScannerAdapter {
                 throw .invalidQRCode("no endpoints in payload")
             }
             var parsedRoutes: [TransportRoute] = []
+            var canonicalPreserved: [String] = []
             for raw in payload.endpoints {
                 let route = try Self.parseTransportRoute(raw)
+                canonicalPreserved.append(route.canonicalString)
                 if !parsedRoutes.contains(route) {
                     parsedRoutes.append(route)
                 }
@@ -324,7 +295,7 @@ private extension QRScannerAdapter {
             }
             return PairingAttemptPlan(
                 dialRoutes: dialable,
-                preservedEndpoints: payload.endpoints,
+                preservedEndpoints: canonicalPreserved,
                 hostPublicKey: payload.hostPublicKey,
                 preSharedKey: payload.preSharedKey,
                 hostName: payload.hostName
@@ -356,14 +327,24 @@ private extension QRScannerAdapter {
         identity: ClientIdentityLoadResult,
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(ClientPairingError) -> any ClientTransportSession {
-        var lastError: NetworkAdapterError = .connectionClosed
+    ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, persistedEndpoints: [String]) {
+        var lastError: NetworkAdapterError?
+        var blockedRemoteByTier = false
+        var reclassifiedByCanonical: [String: String] = [:]
         for route in plan.dialRoutes {
             if Task.isCancelled {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                 throw .transportFailed("Pairing cancelled.")
             }
-            guard let hostPort = route.quicHostPort else {
+            let effectiveRoute = await resolveEffectiveRoute(route, resolver: context.hostAddressResolver)
+            if effectiveRoute != route {
+                reclassifiedByCanonical[route.canonicalString] = effectiveRoute.canonicalString
+            }
+            if !effectiveRoute.isLocalNetwork, !context.allowRemoteRoutes {
+                blockedRemoteByTier = true
+                continue
+            }
+            guard let hostPort = effectiveRoute.quicHostPort else {
                 continue
             }
             let parameters = TransportPairingParameters(
@@ -381,7 +362,11 @@ private extension QRScannerAdapter {
             )
             switch result {
             case let .success(transport):
-                return transport
+                let updatedEndpoints = applyReclassifiedEndpoints(
+                    plan.preservedEndpoints,
+                    replacements: reclassifiedByCanonical
+                )
+                return (transport, updatedEndpoints)
             case let .failure(error):
                 lastError = error
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
@@ -391,7 +376,34 @@ private extension QRScannerAdapter {
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-        throw .transportFailed("\(lastError)")
+        if lastError == nil, blockedRemoteByTier {
+            throw .remoteTransportRequiresPersonal
+        }
+        throw .transportFailed("\(lastError ?? .connectionClosed)")
+    }
+
+    func resolveEffectiveRoute(
+        _ route: TransportRoute,
+        resolver: ConnectionCheckEngine.HostAddressResolver
+    ) async -> TransportRoute {
+        guard case let .localNetwork(host, _) = route else {
+            return route
+        }
+        let resolvedIPs = await resolver(host)
+        return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+    }
+
+    func applyReclassifiedEndpoints(_ endpoints: [String], replacements: [String: String]) -> [String] {
+        guard !replacements.isEmpty else {
+            return endpoints
+        }
+        return endpoints.map { raw in
+            if let parsed = try? Self.parseTransportRoute(raw),
+               let replacement = replacements[parsed.canonicalString] {
+                return replacement
+            }
+            return raw
+        }
     }
 
     func attemptSinglePair(

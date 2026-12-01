@@ -1,4 +1,5 @@
 import CryptoNoise
+import Darwin
 import Foundation
 import TransportCore
 
@@ -34,6 +35,7 @@ public struct RouteDiagnosticResult: Equatable, Identifiable, Sendable {
 }
 
 public struct ConnectionCheckEngine: Sendable {
+    public typealias HostAddressResolver = @Sendable (String) async -> [String]
     public typealias QUICRouteProber = @Sendable (
         String,
         UInt16,
@@ -42,8 +44,15 @@ public struct ConnectionCheckEngine: Sendable {
     ) async throws(NetworkAdapterError) -> Int
 
     private let probeQUIC: QUICRouteProber
+    private let hostAddressResolver: HostAddressResolver
 
-    public init(clientStaticKey: NoisePrivateKey) {
+    public init(
+        clientStaticKey: NoisePrivateKey,
+        hostAddressResolver: @escaping HostAddressResolver = {
+            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
+        }
+    ) {
+        self.hostAddressResolver = hostAddressResolver
         probeQUIC = { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             let result = try await transport.probe(
@@ -56,7 +65,13 @@ public struct ConnectionCheckEngine: Sendable {
         }
     }
 
-    public init(probeQUIC: @escaping QUICRouteProber) {
+    public init(
+        hostAddressResolver: @escaping HostAddressResolver = {
+            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
+        },
+        probeQUIC: @escaping QUICRouteProber
+    ) {
+        self.hostAddressResolver = hostAddressResolver
         self.probeQUIC = probeQUIC
     }
 
@@ -89,8 +104,15 @@ public struct ConnectionCheckEngine: Sendable {
         canUseBYORemote: Bool,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
-        let label = Self.label(for: route)
-        switch route {
+        let effectiveRoute: TransportRoute
+        if case let .localNetwork(host, _) = route {
+            let resolvedIPs = await hostAddressResolver(host)
+            effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+        } else {
+            effectiveRoute = route
+        }
+        let label = Self.label(for: effectiveRoute)
+        switch effectiveRoute {
         case let .localNetwork(host, port):
             let status = await runQUICProbe(
                 host: host,
@@ -98,11 +120,11 @@ public struct ConnectionCheckEngine: Sendable {
                 hostPublicKey: hostPublicKey,
                 timeoutSeconds: timeoutSeconds
             )
-            return RouteDiagnosticResult(route: route, label: label, status: status)
+            return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case let .tailscaleDirect(host, port):
             guard canUseBYORemote else {
                 return RouteDiagnosticResult(
-                    route: route,
+                    route: effectiveRoute,
                     label: label,
                     status: .tierRestricted(
                         reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
@@ -115,11 +137,11 @@ public struct ConnectionCheckEngine: Sendable {
                 hostPublicKey: hostPublicKey,
                 timeoutSeconds: timeoutSeconds
             )
-            return RouteDiagnosticResult(route: route, label: label, status: status)
+            return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             guard canUseBYORemote else {
                 return RouteDiagnosticResult(
-                    route: route,
+                    route: effectiveRoute,
                     label: label,
                     status: .tierRestricted(
                         reason: "Vetro Personal unlocks remote access. Local network stays available."
@@ -127,7 +149,7 @@ public struct ConnectionCheckEngine: Sendable {
                 )
             }
             return RouteDiagnosticResult(
-                route: route,
+                route: effectiveRoute,
                 label: label,
                 status: .unsupportedInRelease(
                     reason: "Cloudflare Tunnel Dual-WSS diagnostics are not enabled in this build yet."
@@ -220,5 +242,102 @@ func runWithTimeout<T: Sendable>(
         throw .connectionClosed
     } catch {
         throw .connectionFailed(error.localizedDescription)
+    }
+}
+
+public extension TailscaleAddressClassifier {
+    static func isTailscaleHost(_ host: String) -> Bool {
+        let normalized = normalizeIPAddress(host).lowercased()
+        if isTailscaleIPAddress(normalized) {
+            return true
+        }
+        let trimmedDot = normalized.hasSuffix(".") ? String(normalized.dropLast()) : normalized
+        return trimmedDot.hasSuffix(".ts.net")
+    }
+
+    static func classifyRoute(_ route: TransportRoute, resolvedIPs: [String]) -> TransportRoute {
+        guard case let .localNetwork(host, port) = route else {
+            return route
+        }
+        let normalized = normalizeIPAddress(host)
+        if isTailscaleHost(normalized) || resolvedIPs.contains(where: { isTailscaleIPAddress($0) }) {
+            return .tailscaleDirect(host: normalized, port: port)
+        }
+        return route
+    }
+
+    static func isIPLiteral(_ host: String) -> Bool {
+        let normalized = normalizeIPAddress(host)
+        var addr4 = in_addr()
+        if inet_pton(AF_INET, normalized, &addr4) == 1 {
+            return true
+        }
+        var addr6 = in6_addr()
+        return inet_pton(AF_INET6, normalized, &addr6) == 1
+    }
+
+    static func resolveIPAddresses(forHost host: String) async -> [String] {
+        let normalized = normalizeIPAddress(host)
+        guard !normalized.isEmpty else {
+            return []
+        }
+        if isIPLiteral(normalized) {
+            return [normalized]
+        }
+        return await Task.detached(priority: .utility) {
+            resolveHostAddressesBlocking(normalized)
+        }.value
+    }
+
+    private static func resolveHostAddressesBlocking(_ host: String) -> [String] {
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_DGRAM
+        var resultPointer: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &resultPointer) == 0, let head = resultPointer else {
+            return []
+        }
+        defer { freeaddrinfo(head) }
+        var addresses: [String] = []
+        var cursor: UnsafeMutablePointer<addrinfo>? = head
+        while let current = cursor {
+            if let formatted = formatSockaddr(current.pointee.ai_addr) {
+                let normalized = normalizeIPAddress(formatted)
+                if !addresses.contains(normalized) {
+                    addresses.append(normalized)
+                }
+            }
+            cursor = current.pointee.ai_next
+        }
+        return addresses
+    }
+
+    private static func formatSockaddr(_ pointer: UnsafePointer<sockaddr>?) -> String? {
+        guard let pointer else {
+            return nil
+        }
+        let family = Int32(pointer.pointee.sa_family)
+        var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        if family == AF_INET {
+            return pointer.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
+                var addr = sin.pointee.sin_addr
+                guard inet_ntop(AF_INET, &addr, &buffer, socklen_t(buffer.count)) != nil else {
+                    return nil
+                }
+                let utf8 = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+                return String(bytes: utf8, encoding: .utf8)
+            }
+        }
+        if family == AF_INET6 {
+            return pointer.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { sin6 in
+                var addr = sin6.pointee.sin6_addr
+                guard inet_ntop(AF_INET6, &addr, &buffer, socklen_t(buffer.count)) != nil else {
+                    return nil
+                }
+                let utf8 = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+                return String(bytes: utf8, encoding: .utf8)
+            }
+        }
+        return nil
     }
 }
