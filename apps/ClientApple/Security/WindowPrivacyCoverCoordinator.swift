@@ -20,30 +20,32 @@ final class WindowPrivacyCoverCoordinator {
     private var observers: [LifecycleObserverToken] = []
 
     func observeSceneDeactivation(
-        onDeactivate: @escaping @MainActor () -> Void,
-        onBackground: @escaping @MainActor () -> Void
+        onDeactivate: @escaping @MainActor (UIWindowScene?) -> Void,
+        onBackground: @escaping @MainActor (UIWindowScene?) -> Void
     ) {
         let center = NotificationCenter.default
-        let resignObserver = center.addObserver(
-            forName: UIApplication.willResignActiveNotification,
+        let deactivateObserver = center.addObserver(
+            forName: UIScene.willDeactivateNotification,
             object: nil,
             queue: nil
-        ) { _ in
+        ) { notification in
+            let scene = notification.object as? UIWindowScene
             MainActor.assumeIsolated {
-                onDeactivate()
+                onDeactivate(scene)
             }
         }
         let backgroundObserver = center.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification,
+            forName: UIScene.didEnterBackgroundNotification,
             object: nil,
             queue: nil
-        ) { _ in
+        ) { notification in
+            let scene = notification.object as? UIWindowScene
             MainActor.assumeIsolated {
-                onBackground()
+                onBackground(scene)
             }
         }
         observers = [
-            LifecycleObserverToken(resignObserver),
+            LifecycleObserverToken(deactivateObserver),
             LifecycleObserverToken(backgroundObserver)
         ]
     }

@@ -5,6 +5,7 @@ import Foundation
 import NetworkAdapters
 import Observation
 import SwiftUI
+import UIKit
 
 enum ClientConnectionState: Equatable, Sendable {
     case disconnected
@@ -144,11 +145,11 @@ final class WorkspaceStore {
             }
         }
         privacyCoverCoordinator.observeSceneDeactivation(
-            onDeactivate: { [weak self] in
-                _ = self?.applyScenePhaseChangeSynchronously(.inactive)
+            onDeactivate: { [weak self] scene in
+                _ = self?.applyScenePhaseChangeSynchronously(.inactive, targetWindows: scene?.windows)
             },
-            onBackground: { [weak self] in
-                _ = self?.applyScenePhaseChangeSynchronously(.background)
+            onBackground: { [weak self] scene in
+                _ = self?.applyScenePhaseChangeSynchronously(.background, targetWindows: scene?.windows)
             }
         )
     }
@@ -325,7 +326,10 @@ final class WorkspaceStore {
 
 extension WorkspaceStore {
     @discardableResult
-    func applyScenePhaseChangeSynchronously(_ phase: ScenePhase) -> Task<Void, Never>? {
+    func applyScenePhaseChangeSynchronously(
+        _ phase: ScenePhase,
+        targetWindows: [UIWindow]? = nil
+    ) -> Task<Void, Never>? {
         switch phase {
         case .active:
             isSceneActive = true
@@ -361,19 +365,22 @@ extension WorkspaceStore {
                 }
             }
         case .inactive:
-            return applyDeactivationPrivacy(didEnterBackground: false)
+            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
         case .background:
-            return applyDeactivationPrivacy(didEnterBackground: true)
+            return applyDeactivationPrivacy(didEnterBackground: true, targetWindows: targetWindows)
         @unknown default:
-            return applyDeactivationPrivacy(didEnterBackground: false)
+            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
         }
     }
 
-    private func applyDeactivationPrivacy(didEnterBackground: Bool) -> Task<Void, Never>? {
+    private func applyDeactivationPrivacy(
+        didEnterBackground: Bool,
+        targetWindows: [UIWindow]?
+    ) -> Task<Void, Never>? {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if faceIDLockController.shouldBlockVideoFrames {
             videoRenderer.blankForPrivacy()
-            privacyCoverCoordinator.installCoversSynchronously()
+            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }
         isSceneActive = false
         if didEnterBackground, connectionState.isConnected {

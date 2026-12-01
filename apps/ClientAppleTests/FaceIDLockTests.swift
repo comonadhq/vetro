@@ -243,7 +243,8 @@ struct FaceIDLockTests {
             store.renderVideoPacket(keyframe)
             try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
 
-            NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+            let scene = try #require(window.windowScene)
+            NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
 
             let topView = window.subviews.last
             #expect(lockController.isPrivacyBlanked)
@@ -251,6 +252,13 @@ struct FaceIDLockTests {
             #expect(topView?.accessibilityIdentifier == "vetro.windowPrivacyCover")
             #expect(topView?.isOpaque == true)
             #expect(topView?.frame == window.bounds)
+
+            NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+            #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
+            let snapshot = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
+                window.layer.render(in: context.cgContext)
+            }
+            #expect(snapshot.size == window.bounds.size)
 
             let flushedDisplayedImage = await pollUntil {
                 sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
