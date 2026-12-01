@@ -99,14 +99,10 @@ struct QRScannerAdapter: Sendable {
             }
             normalizedHost = strippedHost
             port = parsedPort
-            if TailscaleAddressClassifier.isTailscaleHost(strippedHost) {
-                route = .tailscaleDirect(
-                    host: TailscaleAddressClassifier.normalizeIPAddress(strippedHost),
-                    port: parsedPort
-                )
-            } else {
-                route = .localNetwork(host: strippedHost, port: parsedPort)
-            }
+            route = TailscaleAddressClassifier.classifyRoute(
+                .localNetwork(host: strippedHost, port: parsedPort),
+                resolvedIPs: []
+            )
         }
 
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -257,14 +253,7 @@ private extension QRScannerAdapter {
             }
             let ordered = parsedRoutes.sorted { $0.priorityRank < $1.priorityRank }
             let dialable = ordered.filter { route in
-                switch route {
-                case .localNetwork:
-                    true
-                case .tailscaleDirect:
-                    allowRemoteRoutes
-                case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                    false
-                }
+                route.isLocalNetwork || (route.quicHostPort != nil && allowRemoteRoutes)
             }
             if dialable.isEmpty {
                 if !allowRemoteRoutes, ordered.contains(where: { !$0.isLocalNetwork }) {
@@ -301,6 +290,19 @@ private extension QRScannerAdapter {
         }
     }
 
+    enum PairingDialResolution {
+        case ready(ResolvedDialTarget)
+        case blockedByTier(TransportRoute)
+        case unresolvable(TransportRoute)
+
+        var effectiveRoute: TransportRoute {
+            switch self {
+            case let .ready(target): target.effectiveRoute
+            case let .blockedByTier(route), let .unresolvable(route): route
+            }
+        }
+    }
+
     func executePairingHandshake(
         plan: PairingAttemptPlan,
         identity: ClientIdentityLoadResult,
@@ -315,20 +317,24 @@ private extension QRScannerAdapter {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                 throw .transportFailed("Pairing cancelled.")
             }
-            let effectiveRoute = await resolveEffectiveRoute(route, resolver: context.hostAddressResolver)
-            if effectiveRoute != route {
-                reclassifiedByCanonical[route.canonicalString] = effectiveRoute.canonicalString
+            let resolution = await resolveDialTarget(route, context: context)
+            if resolution.effectiveRoute != route {
+                reclassifiedByCanonical[route.canonicalString] = resolution.effectiveRoute.canonicalString
             }
-            if !effectiveRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
+            let target: ResolvedDialTarget
+            switch resolution {
+            case let .ready(resolvedTarget):
+                target = resolvedTarget
+            case .blockedByTier:
                 blockedRemoteByTier = true
                 continue
-            }
-            guard let hostPort = effectiveRoute.quicHostPort else {
+            case let .unresolvable(effectiveRoute):
+                lastError = .connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)")
                 continue
             }
             let parameters = TransportPairingParameters(
-                host: hostPort.host,
-                port: hostPort.port,
+                host: target.dialHost,
+                port: target.port,
                 hostPublicKey: plan.hostPublicKey,
                 preSharedKey: plan.preSharedKey,
                 clientName: context.clientName
@@ -361,19 +367,30 @@ private extension QRScannerAdapter {
         throw .transportFailed("\(lastError ?? .connectionClosed)")
     }
 
-    func resolveEffectiveRoute(
+    func resolveDialTarget(
         _ route: TransportRoute,
-        resolver: ConnectionCheckEngine.HostAddressResolver
-    ) async -> TransportRoute {
-        guard case let .localNetwork(host, _) = route else {
-            return route
+        context: PairingExecutionContext
+    ) async -> PairingDialResolution {
+        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+        if !staticRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
+            return .blockedByTier(staticRoute)
+        }
+        guard let hostPort = route.quicHostPort else {
+            return .unresolvable(staticRoute)
         }
         let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
-            forHost: host,
+            forHost: hostPort.host,
             timeoutSeconds: 2.0,
-            using: resolver
+            using: context.hostAddressResolver
         )) ?? []
-        return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+        let effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+        if !effectiveRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
+            return .blockedByTier(effectiveRoute)
+        }
+        guard let target = TailscaleAddressClassifier.resolveDialTarget(for: route, resolvedIPs: resolvedIPs) else {
+            return .unresolvable(effectiveRoute)
+        }
+        return .ready(target)
     }
 
     func applyReclassifiedEndpoints(_ endpoints: [String], replacements: [String: String]) -> [String] {

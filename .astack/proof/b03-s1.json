@@ -7,6 +7,7 @@
     { "path": "Package.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/TransportCore/EndpointProfile.swift", "obligation": "TS-QUIC-1" },
     { "path": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/TailscaleAddressResolver.swift", "obligation": "TS-TIER-1" },
     { "path": "Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer+Handshake.swift", "obligation": "TS-HOST-1" },

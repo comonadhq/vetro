@@ -168,21 +168,30 @@ extension WorkspaceStore {
         transport: any ClientTransportSession,
         hostKey: NoisePublicKey
     ) async throws -> (sas: String, route: TransportRoute) {
-        let effectiveRoute = await resolveEffectiveRoute(route)
-        if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+        if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
-        guard let hostPort = effectiveRoute.quicHostPort else {
+        let resolved = await resolveDialTarget(route)
+        if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            throw ClientPairingError.remoteTransportRequiresPersonal
+        }
+        guard resolved.effectiveRoute.quicHostPort != nil else {
             throw ClientPairingError.transportFailed(
                 "Cloudflare Tunnel routes are not enabled in this release yet."
             )
         }
+        guard let target = resolved.target else {
+            throw ClientPairingError.transportFailed(
+                "Could not resolve route \(resolved.effectiveRoute.canonicalString)."
+            )
+        }
         let sas = try await transport.connect(
-            host: hostPort.host,
-            port: hostPort.port,
+            host: target.dialHost,
+            port: target.port,
             hostPublicKey: hostKey
         )
-        return (sas, effectiveRoute)
+        return (sas, target.effectiveRoute)
     }
 
     private func dialRecordedRoutes(
@@ -197,22 +206,33 @@ extension WorkspaceStore {
             if Task.isCancelled {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
-            let effectiveRoute = await resolveEffectiveRoute(route)
-            if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+            if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
                 skippedRemoteForTier = true
                 continue
             }
-            guard let hostPort = effectiveRoute.quicHostPort else {
+            let resolved = await resolveDialTarget(route)
+            if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+                skippedRemoteForTier = true
+                continue
+            }
+            guard resolved.effectiveRoute.quicHostPort != nil else {
+                continue
+            }
+            guard let target = resolved.target else {
+                lastError = ClientPairingError.transportFailed(
+                    "Could not resolve route \(resolved.effectiveRoute.canonicalString)."
+                )
                 continue
             }
             attemptedAnyRoute = true
             do {
                 let sas = try await transport.connect(
-                    host: hostPort.host,
-                    port: hostPort.port,
+                    host: target.dialHost,
+                    port: target.port,
                     hostPublicKey: hostKey
                 )
-                return (sas, effectiveRoute)
+                return (sas, target.effectiveRoute)
             } catch {
                 lastError = error
                 if Self.isDefinitiveReconnectRejection(error) {
@@ -227,15 +247,27 @@ extension WorkspaceStore {
     }
 
     private func resolveEffectiveRoute(_ route: TransportRoute) async -> TransportRoute {
-        guard case let .localNetwork(host, _) = route else {
-            return route
+        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+        if !staticRoute.isLocalNetwork {
+            return staticRoute
+        }
+        return await resolveDialTarget(route).effectiveRoute
+    }
+
+    private func resolveDialTarget(
+        _ route: TransportRoute
+    ) async -> (effectiveRoute: TransportRoute, target: ResolvedDialTarget?) {
+        guard let hostPort = route.quicHostPort else {
+            return (route, nil)
         }
         let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
-            forHost: host,
+            forHost: hostPort.host,
             timeoutSeconds: 2.0,
             using: hostAddressResolver
         )) ?? []
-        return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+        let effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+        let target = TailscaleAddressClassifier.resolveDialTarget(for: route, resolvedIPs: resolvedIPs)
+        return (effectiveRoute, target)
     }
 
     private static func isDefinitiveReconnectRejection(_ error: NetworkAdapterError) -> Bool {

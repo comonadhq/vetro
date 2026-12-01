@@ -236,6 +236,63 @@ struct ClientTailscaleEdgeTests {
         }
         #expect(store.operationState == .idle)
     }
+
+    @Test("Pairing, reconnect, and Connection Check dial verified resolved IP instead of raw hostname")
+    func hostnameDialsUseVerifiedResolvedIPWithoutSecondDNSLookup() async throws {
+        let billingClient = CountingStoreKitClient()
+        let probedHosts = Mutex<[String]>([])
+        let transport = try RecordingRouteTransport(
+            incomingFrames: [makeEdgeWelcomeFrame(hostName: "LAN Hostname Mac")]
+        )
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: billingClient)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                probedHosts.withLock { $0.append(host) }
+                return 3
+            },
+            hostAddressResolver: { host in
+                host == "lan-mac.local" ? ["192.168.1.44"] : []
+            }
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let psk = NoisePreSharedKey.generate()
+        let input = ManualPairingInput(
+            hostAddress: "lan-mac.local",
+            portString: "54321",
+            hostPublicKeyBase64URL: hostKey.base64URLString,
+            preSharedKeyBase64URL: psk.base64URLString,
+            hostName: "LAN Hostname Mac"
+        )
+        let paired = try await store.pairWithManualInput(input)
+        #expect(await transport.pairAttempts == [.init(host: "192.168.1.44", port: 54321)])
+
+        try await store.connect(to: paired)
+        #expect(await transport.connectAttempts == [.init(host: "192.168.1.44", port: 54321)])
+        await store.disconnect(reason: "done")
+
+        await store.runConnectionCheck(for: paired, timeoutSeconds: 1.0)
+        #expect(probedHosts.withLock { $0 } == ["192.168.1.44"])
+
+        let unresolvable = PairedHostRecord(
+            hostName: "Missing DNS Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://missing.local:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        await #expect(throws: (any Error).self) { try await store.connect(to: unresolvable) }
+        #expect(await transport.connectAttempts == [.init(host: "192.168.1.44", port: 54321)])
+    }
 }
 
 private actor AsyncTestGate {
