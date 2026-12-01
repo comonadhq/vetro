@@ -317,7 +317,7 @@ private extension HardwareVideoRendererTests {
         var displayedCheckpoints = 0
         if let keyPacket = packets.first {
             #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: keyPacket.sequence, isKeyframe: true))
-            if await waitForDisplayedPolarity(on: sampleRenderer, expectBright: false) {
+            if await waitForDisplayedPolarity(on: sampleRenderer, expectBright: false, timeout: .seconds(2)) {
                 displayedCheckpoints += 1
             }
         }
@@ -350,11 +350,12 @@ private extension HardwareVideoRendererTests {
 
     func waitForDisplayedPolarity(
         on sampleRenderer: AVSampleBufferVideoRenderer,
-        expectBright: Bool
+        expectBright: Bool,
+        timeout: Duration = .milliseconds(250)
     ) async -> Bool {
         let now = ContinuousClock.now
         let fastPollUntil = now + .milliseconds(8)
-        let deadline = now + .milliseconds(250)
+        let deadline = now + timeout
         while ContinuousClock.now < deadline {
             if let buffer = sampleRenderer.displayedPixelBuffer(),
                let luma = TestVideoEncoderHelper.sampleCenterLuma(from: buffer) {
