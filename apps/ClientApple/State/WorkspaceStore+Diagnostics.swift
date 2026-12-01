@@ -293,7 +293,9 @@ extension WorkspaceStore {
                 return (sas, target.effectiveRoute)
             } catch {
                 lastError = error
-                if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(error) {
+                if !isActiveConnectToken(token)
+                    || Self.isDefinitiveReconnectRejection(error)
+                    || !error.isAddressReachabilityFailure {
                     throw error
                 }
             }

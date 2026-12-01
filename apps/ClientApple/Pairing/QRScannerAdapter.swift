@@ -353,6 +353,9 @@ private extension QRScannerAdapter {
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
                     return .definitiveFailure(error)
                 }
+                if !error.isAddressReachabilityFailure {
+                    return .retryableFailure(error)
+                }
             }
         }
         return .retryableFailure(lastError)

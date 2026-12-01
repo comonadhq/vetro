@@ -65,6 +65,31 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
         }
     }
 
+    public var isAddressReachabilityFailure: Bool {
+        switch self {
+        case .connectionFailed,
+             .connectionClosed,
+             .requestTimedOut:
+            true
+        case .identityGenerationFailed,
+             .listenerFailed,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .pairingNotActive,
+             .pairingTokenExpired,
+             .pairingTokenReplayed,
+             .manualVerificationDenied,
+             .unauthorizedPeer,
+             .hostBusy,
+             .peerPersistenceFailed,
+             .tailscaleLocalAPIUnavailable,
+             .tailscalePeerDenied,
+             .noise,
+             .protocolViolation:
+            false
+        }
+    }
+
     public static func from(rejectionCode: HandshakeRejectionCode) -> Self {
         switch rejectionCode {
         case .unauthorizedPeer:

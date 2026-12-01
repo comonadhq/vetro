@@ -260,12 +260,15 @@ private extension ConnectionCheckEngine {
         port: UInt16,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval
-    ) async -> RouteDiagnosticStatus {
+    ) async -> ProbeAttemptOutcome {
         do {
             let latencyMs = try await prober(host, port, hostPublicKey, timeoutSeconds)
-            return .reachable(latencyMs: max(0, latencyMs))
+            return ProbeAttemptOutcome(status: .reachable(latencyMs: max(0, latencyMs)), settlesRoute: true)
         } catch {
-            return mapProbeError(error)
+            return ProbeAttemptOutcome(
+                status: mapProbeError(error),
+                settlesRoute: !error.isAddressReachabilityFailure
+            )
         }
     }
 
@@ -342,8 +345,13 @@ private extension ConnectionCheckEngine {
     }
 }
 
+private struct ProbeAttemptOutcome: Sendable {
+    let status: RouteDiagnosticStatus
+    let settlesRoute: Bool
+}
+
 private enum StaggeredProbeEvent: Sendable {
-    case probeFinished(RouteDiagnosticStatus)
+    case probeFinished(ProbeAttemptOutcome)
     case launchNext(Int)
 }
 
@@ -352,7 +360,7 @@ private struct StaggeredProbeRunner {
     let hostPublicKey: NoisePublicKey
     let canUseBYORemote: @Sendable () async -> Bool
     let deadline: ContinuousClock.Instant
-    let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> RouteDiagnosticStatus
+    let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
 
     private let stream: AsyncStream<StaggeredProbeEvent>
     private let continuation: AsyncStream<StaggeredProbeEvent>.Continuation
@@ -367,7 +375,7 @@ private struct StaggeredProbeRunner {
         hostPublicKey: NoisePublicKey,
         canUseBYORemote: @escaping @Sendable () async -> Bool,
         deadline: ContinuousClock.Instant,
-        probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> RouteDiagnosticStatus
+        probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
     ) {
         self.target = target
         self.hostPublicKey = hostPublicKey
@@ -399,21 +407,19 @@ private struct StaggeredProbeRunner {
                 return nil
             }
             return await launchNextHost()
-        case let .probeFinished(status):
+        case let .probeFinished(outcome):
             inFlightCount -= 1
-            switch status {
-            case .reachable, .authFailed, .tierRestricted, .unsupportedInRelease:
-                return status
-            case .unreachable:
-                lastUnreachable = status
-                guard inFlightCount == 0 else {
-                    return nil
-                }
-                if nextIndex < target.dialHosts.count {
-                    return await launchNextHost()
-                }
-                return status
+            if outcome.settlesRoute {
+                return outcome.status
             }
+            lastUnreachable = outcome.status
+            guard inFlightCount == 0 else {
+                return nil
+            }
+            if nextIndex < target.dialHosts.count {
+                return await launchNextHost()
+            }
+            return outcome.status
         }
     }
 

@@ -23,7 +23,7 @@ struct ClientTailscaleDialTests {
             failHosts: ["192.168.1.99": .connectionFailed("first IP unreachable")],
             incomingFrames: [makeDialTestWelcomeFrame(hostName: "Dual IP Mac")]
         )
-        let store = makeDialTestStore(
+        let store = try await makeDialTestStore(
             billingClient: billingClient,
             transport: transport,
             onProbe: { host in probedHosts.withLock { $0.append(host) } },
@@ -70,13 +70,13 @@ struct ClientTailscaleDialTests {
     }
 
     @Test("Disconnect during Tailscale hostname DNS prevents stale socket open on single and recorded dial paths")
-    func disconnectDuringTailscaleDNSPreventsSocketOpen() async {
+    func disconnectDuringTailscaleDNSPreventsSocketOpen() async throws {
         let singleGate = DialDNSGate()
         let recordedGate = DialDNSGate()
         let billingClient = CountingStoreKitClient()
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
         let transport = RecordingRouteTransport()
-        let store = makeDialTestStore(
+        let store = try await makeDialTestStore(
             billingClient: billingClient,
             transport: transport,
             onProbe: { _ in },
@@ -134,19 +134,108 @@ struct ClientTailscaleDialTests {
         #expect(store.operationState == .idle)
     }
 
+    @Test("Policy denial stops same-route IP retries while keeping fallback between saved routes")
+    func policyDenialStopsSameRouteRetriesWhilePreservingSavedRouteFallback() async throws {
+        let hostKey = NoisePrivateKey().publicKey
+        let deniedError = NetworkAdapterError.tailscalePeerDenied("login not allowed")
+        let fallbackRecord = PairedHostRecord(
+            hostName: "Real Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://stale.local:54321", "ts://real.ts.net:54321"],
+            pairedAtUnixSeconds: 1001,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let (store, transport) = try await makePolicyDenialFixture(
+            deniedError: deniedError,
+            fallbackRecord: fallbackRecord
+        )
+
+        let deniedInput = ManualPairingInput(
+            hostAddress: "ts://denied.ts.net:54321",
+            portString: "54321",
+            hostPublicKeyBase64URL: hostKey.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString,
+            hostName: "Denied Mac"
+        )
+        do {
+            _ = try await store.pairWithManualInput(deniedInput)
+            Issue.record("Expected pairing to fail with tailscalePeerDenied")
+        } catch let ClientPairingError.transportFailed(detail) {
+            #expect(detail.contains("tailscalePeerDenied"))
+        }
+        #expect(await transport.pairAttempts == [.init(host: "100.80.12.5", port: 54321)])
+
+        let deniedRecord = PairedHostRecord(
+            hostName: "Denied Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["ts://denied.ts.net:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        await #expect(throws: deniedError) { try await store.connect(to: deniedRecord) }
+        #expect(await transport.connectAttempts == [.init(host: "100.80.12.5", port: 54321)])
+
+        try await store.connect(to: fallbackRecord)
+        #expect(await transport.connectAttempts == [
+            .init(host: "100.80.12.5", port: 54321),
+            .init(host: "192.168.1.99", port: 54321),
+            .init(host: "100.80.12.9", port: 54321)
+        ])
+        #expect(store.activeTransportRoute == .tailscaleDirect(host: "real.ts.net", port: 54321))
+        await store.disconnect(reason: "done")
+    }
+
+    private func makePolicyDenialFixture(
+        deniedError: NetworkAdapterError,
+        fallbackRecord: PairedHostRecord
+    ) async throws -> (WorkspaceStore, RecordingRouteTransport) {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let transport = try RecordingRouteTransport(
+            failHosts: [
+                "100.80.12.5": deniedError,
+                "fd7a:115c:a1e0::5": .connectionFailed("IPv6 unreachable"),
+                "192.168.1.99": .unauthorizedPeer,
+                "192.168.1.100": .connectionFailed("secondary LAN unreachable")
+            ],
+            incomingFrames: [makeDialTestWelcomeFrame(hostName: "Real Mac")]
+        )
+        let store = try await makeDialTestStore(
+            billingClient: billingClient,
+            transport: transport,
+            initialHosts: [fallbackRecord],
+            onProbe: { _ in },
+            dnsResolver: { host in
+                switch host {
+                case "denied.ts.net": ["100.80.12.5", "fd7a:115c:a1e0::5"]
+                case "stale.local": ["192.168.1.99", "192.168.1.100"]
+                case "real.ts.net": ["100.80.12.9"]
+                default: []
+                }
+            }
+        )
+        await store.refreshEntitlement()
+        return (store, transport)
+    }
+
     private func makeDialTestStore(
         billingClient: CountingStoreKitClient,
         transport: RecordingRouteTransport,
+        initialHosts: [PairedHostRecord] = [],
         onProbe: @escaping @Sendable (String) -> Void,
         dnsResolver: @escaping ConnectionCheckEngine.HostAddressResolver
-    ) -> WorkspaceStore {
+    ) async throws -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        for host in initialHosts {
+            try await hostStore.saveHost(host)
+        }
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
             billingClient: billingClient
         )
         return WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
+            hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: adapter,
