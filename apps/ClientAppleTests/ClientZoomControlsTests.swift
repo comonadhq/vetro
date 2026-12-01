@@ -158,7 +158,8 @@ struct ClientZoomControlsTests {
         captureView.handlePinch(state: .changed, scale: 2.5, location: CGPoint(x: 310, y: 175), touchCount: 1)
         #expect(store.cursorState.viewportOffset == offsetBeforeSingleFingerLift)
 
-        captureView.handlePinch(state: .ended, scale: 2.5, location: anchorScreenPoint, touchCount: 2)
+        captureView.handlePinch(state: .ended, scale: 2.5, location: .zero, touchCount: 0)
+        #expect(store.cursorState.viewportOffset == offsetBeforeSingleFingerLift)
         #expect(captureView.pinchPhase == .idle)
 
         captureView.handlePinch(state: .began, scale: 1.0, location: anchorScreenPoint, touchCount: 2)

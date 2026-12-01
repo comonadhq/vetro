@@ -16,7 +16,12 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
 
 enum PinchZoomPhase: Equatable, Sendable {
     case idle
-    case active(startScale: CGFloat, anchorHostPoint: CGPoint, lastValidLocation: CGPoint)
+    case active(
+        startScale: CGFloat,
+        anchorHostPoint: CGPoint,
+        lastValidLocation: CGPoint,
+        hasMultiTouchContacts: Bool
+    )
 }
 
 @MainActor
@@ -140,20 +145,24 @@ final class IndirectPointerCaptureUIView: UIView {
             pinchPhase = .active(
                 startScale: store.cursorState.zoomScale,
                 anchorHostPoint: anchorHostPoint,
-                lastValidLocation: location
+                lastValidLocation: location,
+                hasMultiTouchContacts: touchCount >= 2
             )
         case .changed:
             guard canZoom,
-                  case let .active(startScale, anchorHostPoint, lastValidLocation) = pinchPhase
+                  case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
             else {
                 pinchPhase = .idle
                 return
             }
-            let effectiveLocation = touchCount == 1 ? lastValidLocation : location
+            let hasMultiTouch = hadMultiTouch || touchCount >= 2
+            let shouldUseLocation = touchCount >= 2 || (!hasMultiTouch && touchCount == 0)
+            let effectiveLocation = shouldUseLocation ? location : lastValidLocation
             pinchPhase = .active(
                 startScale: startScale,
                 anchorHostPoint: anchorHostPoint,
-                lastValidLocation: effectiveLocation
+                lastValidLocation: effectiveLocation,
+                hasMultiTouchContacts: hasMultiTouch
             )
             let nextScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: scale)
             store.setZoomScale(
@@ -164,8 +173,8 @@ final class IndirectPointerCaptureUIView: UIView {
             )
         case .ended:
             if canZoom,
-               case let .active(startScale, anchorHostPoint, lastValidLocation) = pinchPhase {
-                let effectiveLocation = touchCount == 1 ? lastValidLocation : location
+               case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase {
+                let effectiveLocation = touchCount >= 2 ? location : lastValidLocation
                 let rawScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: scale)
                 let settledScale = ClientZoomPolicy.settledPinchZoomScale(rawScale)
                 store.setZoomScale(
