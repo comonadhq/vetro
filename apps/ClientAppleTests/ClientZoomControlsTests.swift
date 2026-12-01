@@ -201,6 +201,46 @@ struct ClientZoomControlsTests {
         #expect(abs(centerY - 0.2) < 0.001)
     }
 
+    @Test("Off-center pinch hides predicted cursor overlay when pointer lies outside visible viewport")
+    func offCenterPinchHidesCursorOverlayWhenCroppedOut() async throws {
+        let store = makeConnectedStore()
+        store.cursorState.applyAbsolutePosition(normalizedX: 0.9, normalizedY: 0.9)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 180)) { window in
+            let host = UIHostingController(
+                rootView: VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+            )
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return firstSubview(ofType: PredictedCursorIndicatorUIView.self, in: window) != nil
+            }
+
+            store.setZoomScale(
+                2.5,
+                anchoringHostPoint: CGPoint(x: 0.1, y: 0.1),
+                at: CGPoint(x: 80, y: 45),
+                in: CGSize(width: 320, height: 180)
+            )
+            host.rootView = VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+            try await waitUntilMainActor(timeout: .milliseconds(400)) {
+                window.layoutIfNeeded()
+                return firstSubview(ofType: PredictedCursorIndicatorUIView.self, in: window) == nil
+            }
+
+            store.setZoomScale(1.0)
+            host.rootView = VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return firstSubview(ofType: PredictedCursorIndicatorUIView.self, in: window) != nil
+            }
+        }
+    }
+
     @Test("Screen pinch is ignored while Face ID privacy lock is active")
     func screenPinchBlockedWhileFaceIDLocked() async {
         let lockController = FaceIDLockController(

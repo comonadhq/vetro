@@ -115,6 +115,18 @@ struct PredictedCursorState: Equatable, Sendable {
         return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)
     }
 
+    var isCursorVisibleInViewport: Bool {
+        guard zoomScale > Self.minZoomScale else {
+            return true
+        }
+        let visibleSpan = 1.0 / zoomScale
+        let tolerance: CGFloat = 1e-4
+        return normalizedPosition.x >= viewportOffset.x - tolerance
+            && normalizedPosition.x <= viewportOffset.x + visibleSpan + tolerance
+            && normalizedPosition.y >= viewportOffset.y - tolerance
+            && normalizedPosition.y <= viewportOffset.y + visibleSpan + tolerance
+    }
+
     func cursorPoint(in viewportSize: CGSize) -> CGPoint {
         let visibleSpan = 1.0 / zoomScale
         let localX = (normalizedPosition.x - viewportOffset.x) / visibleSpan

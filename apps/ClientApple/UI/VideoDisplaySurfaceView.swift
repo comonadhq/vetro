@@ -36,11 +36,13 @@ struct VideoDisplaySurfaceView: View {
                     .foregroundStyle(.white.opacity(0.8))
                     .frame(width: containerSize.width, height: containerSize.height)
                 }
-                PredictedCursorOverlayView(
-                    position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
-                    isHoldCueActive: cursorState.isHoldCueActive,
-                    isDragging: cursorState.isDragging
-                )
+                if cursorState.isCursorVisibleInViewport {
+                    PredictedCursorOverlayView(
+                        position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
+                        isHoldCueActive: cursorState.isHoldCueActive,
+                        isDragging: cursorState.isDragging
+                    )
+                }
             }
             .clipped()
         }
