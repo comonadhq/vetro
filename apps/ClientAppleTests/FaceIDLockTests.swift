@@ -243,6 +243,17 @@ struct FaceIDLockTests {
             store.renderVideoPacket(keyframe)
             try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
 
+            let sentinel = UIView(frame: host.view.bounds)
+            sentinel.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+            sentinel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            host.view.addSubview(sentinel)
+            window.layoutIfNeeded()
+
+            let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
+            #expect(beforeRGBA.red > 220)
+            #expect(beforeRGBA.green < 30)
+            #expect(beforeRGBA.blue < 30)
+
             let scene = try #require(window.windowScene)
             NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
 
@@ -255,10 +266,13 @@ struct FaceIDLockTests {
 
             NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: scene)
             #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
-            let snapshot = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
-                window.layer.render(in: context.cgContext)
-            }
-            #expect(snapshot.size == window.bounds.size)
+            let afterRGBA = try #require(Self.renderedCenterRGBA(of: window))
+            let expectedBackground = Self.resolvedRGBA(
+                for: UIColor.systemBackground.resolvedColor(with: window.traitCollection)
+            )
+            #expect(abs(Int(afterRGBA.red) - Int(expectedBackground.red)) <= 4)
+            #expect(abs(Int(afterRGBA.green) - Int(expectedBackground.green)) <= 4)
+            #expect(abs(Int(afterRGBA.blue) - Int(expectedBackground.blue)) <= 4)
 
             let flushedDisplayedImage = await pollUntil {
                 sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
@@ -340,8 +354,49 @@ struct FaceIDLockTests {
         #expect(controller.setLockEnabled(false) == true)
         #expect(controller.isLockEnabled == false)
     }
+}
 
-    private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
+private struct PixelRGBA: Equatable {
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+}
+
+private extension FaceIDLockTests {
+    static func renderedCenterRGBA(of window: UIWindow) -> PixelRGBA? {
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: &pixel,
+                  width: 1,
+                  height: 1,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 4,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else {
+            return nil
+        }
+        context.translateBy(x: -window.bounds.midX, y: -window.bounds.midY)
+        window.layer.render(in: context)
+        return PixelRGBA(red: pixel[0], green: pixel[1], blue: pixel[2])
+    }
+
+    static func resolvedRGBA(for color: UIColor) -> PixelRGBA {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return PixelRGBA(
+            red: UInt8(clamping: Int((red * 255).rounded())),
+            green: UInt8(clamping: Int((green * 255).rounded())),
+            blue: UInt8(clamping: Int((blue * 255).rounded()))
+        )
+    }
+
+    func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
         let deadline = ContinuousClock.now + timeout
         while !condition() {
             if ContinuousClock.now >= deadline {
@@ -352,7 +407,7 @@ struct FaceIDLockTests {
         }
     }
 
-    private func pollUntil(timeout: Duration = .milliseconds(500), condition: @MainActor () -> Bool) async -> Bool {
+    func pollUntil(timeout: Duration = .milliseconds(500), condition: @MainActor () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + timeout
         while !condition() {
             if ContinuousClock.now >= deadline {
