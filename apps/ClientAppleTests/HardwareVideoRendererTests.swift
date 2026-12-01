@@ -24,6 +24,11 @@ private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
         layerStatus = .unknown
     }
 
+    func flushAndRemoveDisplayedImage() {
+        flushAndResetCount += 1
+        layerStatus = .unknown
+    }
+
     func simulateFailure() {
         layerStatus = .failed
         onStatusDidFail?()

@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import CoreMedia
 import CoreProtocol
@@ -49,6 +50,10 @@ private final class TrackingDisplaySink: VideoSampleDisplaySink {
     }
 
     func flushAndReset() {
+        flushCount += 1
+    }
+
+    func flushAndRemoveDisplayedImage() {
         flushCount += 1
     }
 }
@@ -175,5 +180,65 @@ struct FaceIDLockTests {
         let keyframe = try makeSampleKeyframe()
         store.renderVideoPacket(keyframe)
         #expect(renderer.renderedFrameCount == 1)
+    }
+
+    @Test("Deactivation installs opaque window cover synchronously and clears displayed video frame")
+    func synchronousDeactivationInstallsWindowCoverAndRemovesDisplayedFrame() async throws {
+        let sink = AVSampleBufferDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let lockController = FaceIDLockController(
+            authPort: StubBiometricAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
+        lockController.setLockEnabled(true)
+
+        let keyframe = try makeSampleKeyframe()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntil { sink.displayLayer.superlayer != nil }
+            store.renderVideoPacket(keyframe)
+            try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
+
+            NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+
+            let topView = window.subviews.last
+            #expect(lockController.isPrivacyBlanked)
+            #expect(lockController.isLocked)
+            #expect(topView?.accessibilityIdentifier == "vetro.windowPrivacyCover")
+            #expect(topView?.isOpaque == true)
+            #expect(topView?.frame == window.bounds)
+
+            let flushedDisplayedImage = await pollUntil {
+                sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
+            }
+            #expect(flushedDisplayedImage)
+        }
+    }
+
+    private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for display layer state")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func pollUntil(timeout: Duration = .milliseconds(500), condition: @MainActor () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
     }
 }

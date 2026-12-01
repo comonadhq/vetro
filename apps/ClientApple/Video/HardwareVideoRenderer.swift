@@ -29,6 +29,7 @@ protocol VideoSampleDisplaySink: AnyObject {
     var onStatusDidFail: (() -> Void)? { get set }
     func enqueue(_ sampleBuffer: CMSampleBuffer)
     func flushAndReset()
+    func flushAndRemoveDisplayedImage()
 }
 
 private final class NotificationObserverToken: @unchecked Sendable {
@@ -85,6 +86,10 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     func flushAndReset() {
         displayLayer.sampleBufferRenderer.flush()
     }
+
+    func flushAndRemoveDisplayedImage() {
+        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+    }
 }
 
 @MainActor
@@ -120,7 +125,7 @@ final class HardwareVideoRenderer {
     }
 
     func resetForNewSession() {
-        sink.flushAndReset()
+        sink.flushAndRemoveDisplayedImage()
         converter.reset()
         recoveryState = .awaitingKeyframe
         renderedFrameCount = 0
@@ -141,13 +146,13 @@ final class HardwareVideoRenderer {
     }
 
     func handleSceneDidEnterBackground() {
-        sink.flushAndReset()
+        sink.flushAndRemoveDisplayedImage()
         converter.reset()
         recoveryState = .awaitingKeyframe
     }
 
     func blankForPrivacy() {
-        sink.flushAndReset()
+        sink.flushAndRemoveDisplayedImage()
         converter.reset()
         recoveryState = .awaitingKeyframe
     }

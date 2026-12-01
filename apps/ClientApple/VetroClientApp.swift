@@ -41,9 +41,7 @@ struct VetroClientApp: App {
         WindowGroup {
             WorkspaceRootView(store: store)
                 .onChange(of: scenePhase) { _, nextPhase in
-                    Task {
-                        await store.handleScenePhaseChange(nextPhase)
-                    }
+                    _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                 }
         }
     }

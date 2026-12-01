@@ -105,6 +105,7 @@ extension WorkspaceStore {
         guard unlocked else {
             return false
         }
+        privacyCoverCoordinator.removeCovers()
         if connectionState.isConnected, isSceneActive {
             videoRenderer.handleSceneDidBecomeActive()
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)

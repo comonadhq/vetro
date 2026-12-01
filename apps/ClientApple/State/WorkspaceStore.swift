@@ -80,6 +80,7 @@ final class WorkspaceStore {
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer
     let faceIDLockController: FaceIDLockController
+    let privacyCoverCoordinator = WindowPrivacyCoverCoordinator()
 
     var sessionStateMachine = SessionStateMachine()
     var activeTransport: (any ClientTransportSession)?
@@ -132,6 +133,14 @@ final class WorkspaceStore {
                 await self.sendControlMessage(.requestKeyframe)
             }
         }
+        privacyCoverCoordinator.observeSceneDeactivation(
+            onDeactivate: { [weak self] in
+                _ = self?.applyScenePhaseChangeSynchronously(.inactive)
+            },
+            onBackground: { [weak self] in
+                _ = self?.applyScenePhaseChangeSynchronously(.background)
+            }
+        )
     }
 
     func startDiscoveryAndLoad() async {
@@ -263,68 +272,6 @@ final class WorkspaceStore {
         await reconcileWorkspaceFocus(pauseReason: .modalPresented)
     }
 
-    func handleScenePhaseChange(_ phase: ScenePhase) async {
-        switch phase {
-        case .active:
-            isSceneActive = true
-            faceIDLockController.handleSceneDidBecomeActive()
-            guard connectionState.isConnected else {
-                return
-            }
-            if !faceIDLockController.shouldBlockVideoFrames {
-                videoRenderer.handleSceneDidBecomeActive()
-                await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
-            }
-        case .inactive:
-            faceIDLockController.handleSceneWillDeactivateOrBackground()
-            if faceIDLockController.shouldBlockVideoFrames {
-                videoRenderer.blankForPrivacy()
-            }
-            isSceneActive = false
-            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
-        case .background:
-            faceIDLockController.handleSceneWillDeactivateOrBackground()
-            if faceIDLockController.shouldBlockVideoFrames {
-                videoRenderer.blankForPrivacy()
-            }
-            isSceneActive = false
-            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
-            if connectionState.isConnected {
-                videoRenderer.handleSceneDidEnterBackground()
-            }
-        @unknown default:
-            faceIDLockController.handleSceneWillDeactivateOrBackground()
-            if faceIDLockController.shouldBlockVideoFrames {
-                videoRenderer.blankForPrivacy()
-            }
-            isSceneActive = false
-            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
-        }
-    }
-
-    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
-        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
-    }
-
-    @discardableResult
-    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
-        if !isWorkspaceFocused {
-            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
-        }
-        if connectionState.isConnected {
-            keyboardForwarder.resumeForwarding()
-        }
-        return nil
-    }
-
-    func renderVideoPacket(_ packet: VideoFramePacket) {
-        if faceIDLockController.shouldBlockVideoFrames {
-            faceIDLockController.recordBlockedVideoFrame()
-            return
-        }
-        try? videoRenderer.renderStream(packet)
-    }
-
     private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
         guard operationState == .idle else {
             throw .transportFailed("Another pairing or connection attempt is already in progress.")
@@ -362,6 +309,76 @@ final class WorkspaceStore {
 }
 
 extension WorkspaceStore {
+    @discardableResult
+    func applyScenePhaseChangeSynchronously(_ phase: ScenePhase) -> Task<Void, Never>? {
+        switch phase {
+        case .active:
+            isSceneActive = true
+            faceIDLockController.handleSceneDidBecomeActive()
+            if !faceIDLockController.shouldBlockVideoFrames {
+                privacyCoverCoordinator.removeCovers()
+                guard connectionState.isConnected else {
+                    return nil
+                }
+                videoRenderer.handleSceneDidBecomeActive()
+                return enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            }
+            return Task { @MainActor [weak self] in
+                await Task.yield()
+                guard let self, self.isSceneActive else {
+                    return
+                }
+                self.privacyCoverCoordinator.removeCovers()
+            }
+        case .inactive:
+            return applyDeactivationPrivacy(didEnterBackground: false)
+        case .background:
+            return applyDeactivationPrivacy(didEnterBackground: true)
+        @unknown default:
+            return applyDeactivationPrivacy(didEnterBackground: false)
+        }
+    }
+
+    private func applyDeactivationPrivacy(didEnterBackground: Bool) -> Task<Void, Never>? {
+        faceIDLockController.handleSceneWillDeactivateOrBackground()
+        if faceIDLockController.shouldBlockVideoFrames {
+            videoRenderer.blankForPrivacy()
+            privacyCoverCoordinator.installCoversSynchronously()
+        }
+        isSceneActive = false
+        if didEnterBackground, connectionState.isConnected {
+            videoRenderer.handleSceneDidEnterBackground()
+        }
+        return enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+    }
+
+    func handleScenePhaseChange(_ phase: ScenePhase) async {
+        await applyScenePhaseChangeSynchronously(phase)?.value
+    }
+
+    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
+    }
+
+    @discardableResult
+    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
+        if !isWorkspaceFocused {
+            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
+        }
+        if connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
+        }
+        return nil
+    }
+
+    func renderVideoPacket(_ packet: VideoFramePacket) {
+        if faceIDLockController.shouldBlockVideoFrames {
+            faceIDLockController.recordBlockedVideoFrame()
+            return
+        }
+        try? videoRenderer.renderStream(packet)
+    }
+
     func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
         await enqueueTrackpadOutput(output)?.value
     }
