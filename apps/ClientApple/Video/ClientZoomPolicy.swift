@@ -46,15 +46,6 @@ enum ClientZoomPolicy {
         return clamped
     }
 
-    static func normalizedProgress(for scale: CGFloat) -> CGFloat {
-        let clamped = PredictedCursorState.clampedZoomScale(scale)
-        let span = log2(PredictedCursorState.maxZoomScale / PredictedCursorState.minZoomScale)
-        guard span > 0 else {
-            return 0
-        }
-        return max(0, min(1, log2(clamped / PredictedCursorState.minZoomScale) / span))
-    }
-
     static func formatZoomLabel(_ scale: CGFloat) -> String {
         let clamped = PredictedCursorState.clampedZoomScale(scale)
         let roundedTenths = (clamped * 10.0).rounded() / 10.0
@@ -96,7 +87,10 @@ enum ZoomScaleGesturePhase: Equatable, Sendable {
                 ? copysign(ClientZoomPolicy.scrubActivationDistancePoints, dx)
                 : dx
             self = .scrubbing(startScale: clampedCurrent, originX: originX)
-            let nextScale = ClientZoomPolicy.scrubbedZoomScale(startScale: clampedCurrent, horizontalDelta: dx - originX)
+            let nextScale = ClientZoomPolicy.scrubbedZoomScale(
+                startScale: clampedCurrent,
+                horizontalDelta: dx - originX
+            )
             return abs(nextScale - clampedCurrent) >= 0.001 ? nextScale : nil
         case let .scrubbing(startScale, originX):
             let dx = translation.width.isFinite ? translation.width : originX

@@ -72,15 +72,6 @@ struct ZoomScaleControlView: View {
                     gesturePhase.cancel()
                 }
             }
-            .overlay(alignment: .top) {
-                if gesturePhase.isScrubbing {
-                    ZoomScrubHUDView(zoomScale: zoomScale, isCompact: isCompact)
-                        .fixedSize()
-                        .offset(y: isCompact ? 34 : 40)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("workspace.zoomButton")
             .accessibilityLabel("Zoom")
@@ -100,54 +91,5 @@ struct ZoomScaleControlView: View {
                     break
                 }
             }
-    }
-}
-
-private struct ZoomScrubHUDView: View {
-    let zoomScale: CGFloat
-    let isCompact: Bool
-
-    private var trackWidth: CGFloat {
-        isCompact ? 116 : 140
-    }
-
-    var body: some View {
-        let progress = ClientZoomPolicy.normalizedProgress(for: zoomScale)
-        VStack(spacing: 4) {
-            Text(ClientZoomPolicy.formatZoomLabel(zoomScale))
-                .font(.caption.monospacedDigit().weight(.bold))
-                .foregroundStyle(.primary)
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.primary.opacity(0.18))
-                    .frame(width: trackWidth, height: 4)
-                Capsule()
-                    .fill(Color.accentColor)
-                    .frame(width: max(4, trackWidth * progress), height: 4)
-                Circle()
-                    .fill(Color.accentColor)
-                    .frame(width: 10, height: 10)
-                    .offset(x: (trackWidth - 10) * progress)
-            }
-            HStack {
-                ForEach(ClientZoomPolicy.tapStops, id: \.self) { stop in
-                    Text(ClientZoomPolicy.formatZoomLabel(stop))
-                        .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    if stop != ClientZoomPolicy.tapStops.last {
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
-            .frame(width: trackWidth)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.18), radius: 6, y: 2)
     }
 }

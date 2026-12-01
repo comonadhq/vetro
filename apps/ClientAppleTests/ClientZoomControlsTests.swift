@@ -31,10 +31,11 @@ struct ClientZoomControlsTests {
                 return measured.utilityStripFrame.width > 50 && measured.videoFrame.height > 100
             }
 
-            let utilityHitPoint = CGPoint(
-                x: measured.utilityStripFrame.midX,
-                y: measured.utilityStripFrame.midY
-            )
+            let utilityHitPoints = [
+                CGPoint(x: measured.utilityStripFrame.midX, y: measured.utilityStripFrame.midY),
+                CGPoint(x: measured.utilityStripFrame.maxX - 160, y: measured.utilityStripFrame.midY),
+                CGPoint(x: measured.utilityStripFrame.maxX - 24, y: measured.utilityStripFrame.midY)
+            ]
             let displayLayer = try #require(store.videoRenderer.displayLayer)
             let displayContainer = try #require(findViewHosting(layer: displayLayer, in: window))
             let captureView = try #require(firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window))
@@ -55,7 +56,9 @@ struct ClientZoomControlsTests {
                 #expect(containerFrameInWindow.intersects(measured.utilityStripFrame) == false)
                 #expect(abs(containerFrameInWindow.width - measured.videoFrame.width) <= 2)
                 #expect(abs(containerFrameInWindow.height - measured.videoFrame.height) <= 2)
-                #expect(window.hitTest(utilityHitPoint, with: nil) !== displayContainer)
+                for hitPoint in utilityHitPoints {
+                    #expect(window.hitTest(hitPoint, with: nil) !== displayContainer)
+                }
             }
             #expect(store.cursorState.zoomScale == 1.0)
             #expect(store.cursorState.viewportOffset == .zero)

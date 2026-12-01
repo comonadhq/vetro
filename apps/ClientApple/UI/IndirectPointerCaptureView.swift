@@ -133,21 +133,7 @@ final class IndirectPointerCaptureUIView: UIView {
             && !store.faceIDLockController.shouldBlockVideoFrames
         switch state {
         case .began:
-            guard canZoom, bounds.width > 0, bounds.height > 0 else {
-                pinchPhase = .idle
-                return
-            }
-            let anchorHostPoint = store.cursorState.normalizedPoint(
-                for: location,
-                in: bounds.size,
-                videoSize: store.videoRenderer.videoSize
-            )
-            pinchPhase = .active(
-                startScale: store.cursorState.zoomScale,
-                anchorHostPoint: anchorHostPoint,
-                lastValidLocation: location,
-                hasMultiTouchContacts: touchCount >= 2
-            )
+            beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
         case .changed:
             guard canZoom,
                   case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
@@ -156,32 +142,31 @@ final class IndirectPointerCaptureUIView: UIView {
                 return
             }
             let hasMultiTouch = hadMultiTouch || touchCount >= 2
-            let shouldUseLocation = touchCount >= 2 || (!hasMultiTouch && touchCount == 0)
-            let effectiveLocation = shouldUseLocation ? location : lastValidLocation
+            let effectiveLocation = (touchCount >= 2 || (!hasMultiTouch && touchCount == 0))
+                ? location
+                : lastValidLocation
             pinchPhase = .active(
                 startScale: startScale,
                 anchorHostPoint: anchorHostPoint,
                 lastValidLocation: effectiveLocation,
                 hasMultiTouchContacts: hasMultiTouch
             )
-            let nextScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: scale)
-            store.setZoomScale(
-                nextScale,
-                anchoringHostPoint: anchorHostPoint,
-                at: effectiveLocation,
-                in: bounds.size
+            applyPinchZoom(
+                startScale: startScale,
+                gestureScale: scale,
+                anchorHostPoint: anchorHostPoint,
+                location: effectiveLocation,
+                settle: false
             )
         case .ended:
             if canZoom,
                case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase {
-                let effectiveLocation = touchCount >= 2 ? location : lastValidLocation
-                let rawScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: scale)
-                let settledScale = ClientZoomPolicy.settledPinchZoomScale(rawScale)
-                store.setZoomScale(
-                    settledScale,
-                    anchoringHostPoint: anchorHostPoint,
-                    at: effectiveLocation,
-                    in: bounds.size
+                applyPinchZoom(
+                    startScale: startScale,
+                    gestureScale: scale,
+                    anchorHostPoint: anchorHostPoint,
+                    location: touchCount >= 2 ? location : lastValidLocation,
+                    settle: true
                 )
             }
             pinchPhase = .idle
@@ -190,6 +175,41 @@ final class IndirectPointerCaptureUIView: UIView {
         @unknown default:
             pinchPhase = .idle
         }
+    }
+
+    private func beginPinch(at location: CGPoint, touchCount: Int, canZoom: Bool) {
+        guard canZoom, bounds.width > 0, bounds.height > 0 else {
+            pinchPhase = .idle
+            return
+        }
+        let anchorHostPoint = store.cursorState.normalizedPoint(
+            for: location,
+            in: bounds.size,
+            videoSize: store.videoRenderer.videoSize
+        )
+        pinchPhase = .active(
+            startScale: store.cursorState.zoomScale,
+            anchorHostPoint: anchorHostPoint,
+            lastValidLocation: location,
+            hasMultiTouchContacts: touchCount >= 2
+        )
+    }
+
+    private func applyPinchZoom(
+        startScale: CGFloat,
+        gestureScale: CGFloat,
+        anchorHostPoint: CGPoint,
+        location: CGPoint,
+        settle: Bool
+    ) {
+        let rawScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: gestureScale)
+        let targetScale = settle ? ClientZoomPolicy.settledPinchZoomScale(rawScale) : rawScale
+        store.setZoomScale(
+            targetScale,
+            anchoringHostPoint: anchorHostPoint,
+            at: location,
+            in: bounds.size
+        )
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
