@@ -87,6 +87,7 @@ final class WorkspaceStore {
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
+    @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore
@@ -215,11 +216,17 @@ final class WorkspaceStore {
     }
 
     func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
+        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+            return
+        }
         let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
-        await dispatchInputEvents(events)
+        await dispatchInputEvents(events, allowKeyUpCleanup: true)
     }
 
     func triggerSystemAction(_ action: SystemAction) async {
+        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+            return
+        }
         let events: [InputEvent] = [.systemAction(action)]
         keyboardForwarder.recordEmittedEvents(events)
         await dispatchInputEvents(events)
@@ -231,7 +238,7 @@ final class WorkspaceStore {
 
     @discardableResult
     func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
-        guard isWorkspaceFocused else {
+        guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
         let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
@@ -388,7 +395,7 @@ extension WorkspaceStore {
         _ output: TrackpadGestureOutput,
         allowWhileUnfocused: Bool = false
     ) -> Task<Void, Never>? {
-        guard !output.events.isEmpty, isWorkspaceFocused || allowWhileUnfocused else {
+        guard !output.events.isEmpty, (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused else {
             return nil
         }
         keyboardForwarder.recordEmittedEvents(output.events)
@@ -409,7 +416,7 @@ extension WorkspaceStore {
         in bounds: CGSize,
         buttons: Set<MouseButton>
     ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused else {
+        guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
         let events = physicalPointerTracker.handleIndirectPointerBegan(
@@ -428,7 +435,7 @@ extension WorkspaceStore {
         in bounds: CGSize,
         activeButtons: Set<MouseButton>?
     ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused else {
+        guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
         let events = physicalPointerTracker.handleIndirectPointerMoved(

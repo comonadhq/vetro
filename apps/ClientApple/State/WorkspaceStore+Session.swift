@@ -3,6 +3,12 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 
+private enum OutboundFrameEntry {
+    case control(WireFrame)
+    case ordinaryInput(InputEvent, WireFrame)
+    case releaseInput(InputEvent, WireFrame)
+}
+
 extension WorkspaceStore {
     func connect(to record: PairedHostRecord) async throws {
         guard operationState == .idle else {
@@ -67,6 +73,7 @@ extension WorkspaceStore {
         var nextMachine = SessionStateMachine()
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
+        dispatchedHeldScancodes.removeAll()
         activeShortAuthenticationString = sas
         isResponderFocused = true
         if isWorkspaceFocused {
@@ -114,6 +121,7 @@ extension WorkspaceStore {
         activeSessionToken = UUID()
         sendQueueTail?.cancel()
         sendQueueTail = nil
+        dispatchedHeldScancodes.removeAll()
         receiveLoopTask?.cancel()
         receiveLoopTask = nil
         let transportToClose = activeTransport
@@ -147,18 +155,20 @@ extension WorkspaceStore {
         else {
             return
         }
-        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)?.value
+        await enqueueOrderedFrames([.control(frame)], transport: transport, token: activeSessionToken)?.value
     }
 
     func dispatchInputEvents(
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        allowKeyUpCleanup: Bool = false
     ) async {
         await enqueueInputEvents(
             events,
             allowWhileViewOnly: allowWhileViewOnly,
-            allowWhileUnfocused: allowWhileUnfocused
+            allowWhileUnfocused: allowWhileUnfocused,
+            allowKeyUpCleanup: allowKeyUpCleanup
         )?.value
     }
 
@@ -166,33 +176,41 @@ extension WorkspaceStore {
     func enqueueInputEvents(
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        allowKeyUpCleanup: Bool = false
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
-              (connectionState.isHostInputEnabled && activeHostAccessLevel == .fullControl) || allowWhileViewOnly,
+              isEffectiveInputEnabled || allowWhileViewOnly,
               isWorkspaceFocused || allowWhileUnfocused
         else {
             return nil
         }
-        let frames: [WireFrame] = events.compactMap { event in
+        let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
+        let entries: [OutboundFrameEntry] = events.compactMap { event in
             guard let payload = try? event.encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
             }
-            return frame
+            if isCleanupBatch {
+                return .releaseInput(event, frame)
+            }
+            if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
+                return .releaseInput(event, frame)
+            }
+            return .ordinaryInput(event, frame)
         }
-        return enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
+        return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
 
     @discardableResult
     private func enqueueOrderedFrames(
-        _ frames: [WireFrame],
+        _ entries: [OutboundFrameEntry],
         transport: any ClientTransportSession,
         token: UUID
     ) -> Task<Void, Never>? {
-        guard !frames.isEmpty else {
+        guard !entries.isEmpty else {
             return nil
         }
         let previous = sendQueueTail
@@ -203,11 +221,11 @@ extension WorkspaceStore {
             guard let self, self.activeSessionToken == token else {
                 return
             }
-            for frame in frames {
+            for entry in entries {
                 guard !Task.isCancelled, self.activeSessionToken == token else {
                     return
                 }
-                try? await transport.sendFrame(frame)
+                await self.sendQueuedEntry(entry, over: transport)
             }
             if self.sendQueueGeneration == generation {
                 self.sendQueueTail = nil
@@ -215,6 +233,35 @@ extension WorkspaceStore {
         }
         sendQueueTail = next
         return next
+    }
+
+    private func sendQueuedEntry(
+        _ entry: OutboundFrameEntry,
+        over transport: any ClientTransportSession
+    ) async {
+        switch entry {
+        case let .control(frame):
+            try? await transport.sendFrame(frame)
+        case let .ordinaryInput(event, frame):
+            guard isEffectiveInputEnabled, isWorkspaceFocused else {
+                return
+            }
+            if case let .key(scancode, isDown, _) = event {
+                if isDown {
+                    dispatchedHeldScancodes.insert(scancode)
+                } else {
+                    dispatchedHeldScancodes.remove(scancode)
+                }
+            }
+            try? await transport.sendFrame(frame)
+        case let .releaseInput(event, frame):
+            if case let .key(scancode, isDown, _) = event, !isDown {
+                guard dispatchedHeldScancodes.remove(scancode) != nil else {
+                    return
+                }
+            }
+            try? await transport.sendFrame(frame)
+        }
     }
 
     private func openTransportConnection(
@@ -341,6 +388,7 @@ extension WorkspaceStore {
         }
         sendQueueTail?.cancel()
         sendQueueTail = nil
+        dispatchedHeldScancodes.removeAll()
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil

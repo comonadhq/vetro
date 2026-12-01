@@ -38,7 +38,12 @@ final class PhysicalKeyboardResponderView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        syncFirstResponder(shouldCaptureFocus: window != nil && store.isSceneActive && !store.isModalPresented)
+        syncFirstResponder(
+            shouldCaptureFocus: window != nil
+                && store.isSceneActive
+                && !store.isModalPresented
+                && !store.faceIDLockController.shouldBlockVideoFrames
+        )
     }
 
     func syncFirstResponder(shouldCaptureFocus: Bool) {

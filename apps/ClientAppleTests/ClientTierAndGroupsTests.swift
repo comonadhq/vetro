@@ -139,18 +139,6 @@ struct ClientTierAndGroupsTests {
         #expect(restored.canUseManagedRelay == false)
     }
 
-    private func makeCleanStoreKitSession() throws -> SKTestSession {
-        let storeKitURL = try #require(
-            Bundle(for: StoreKitTestBundleLocator.self).url(forResource: "Vetro", withExtension: "storekit")
-        )
-        let session = try SKTestSession(contentsOf: storeKitURL)
-        session.resetToDefaultState()
-        session.clearTransactions()
-        session.disableDialogs = true
-        session.askToBuyEnabled = false
-        return session
-    }
-
     @Test("Free user gets full control on 1 LAN host, upgrade prompt on 2nd host, and read-only on lapse")
     func freeTierLimitAndNonDestructiveReadOnlyDowngrade() async throws {
         let keychain = InMemoryClientKeychainBackend()
@@ -203,38 +191,66 @@ struct ClientTierAndGroupsTests {
         #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
         #expect(store.isEffectiveInputEnabled == false)
         await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await store.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
         #expect(await transport1.sentInputEvents.isEmpty)
         #expect(await transport2.sentInputEvents.isEmpty)
         await store.disconnect(reason: "test complete")
     }
 
-    private func makeClockedTierStore(
-        keychain: InMemoryClientKeychainBackend,
-        adapter: StoreKitEntitlementAdapter,
-        transports: [GatedOrderTransport]
-    ) -> WorkspaceStore {
-        let transportIndex = Mutex<Int>(0)
-        let nowSeconds = Mutex<Int64>(1000)
-        return WorkspaceStore(
+    @Test("Mid-session tier downgrade drops queued ordinary input while releasing already-sent keys")
+    func midSessionDowngradeDropsQueuedOrdinaryInputAndReleasesInFlightKey() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            cacheBackend: keychain
+        )
+        let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
+        let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: adapter,
             enableBonjour: false,
-            clock: {
-                nowSeconds.withLock { current -> Int64 in
-                    current += 10
-                    return current
-                }
-            },
-            transportFactory: { _ in
-                let idx = transportIndex.withLock { current -> Int in
-                    current += 1
-                    return current
-                }
-                return idx == 1 ? transports[0] : transports[1]
-            }
+            transportFactory: { _ in gatedTransport }
         )
+        let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
+        let secondHost = makePairedHost(name: "MacBook Pro", endpoint: "lan://127.0.0.1:54322", pairedAt: 200)
+        try await store.hostStore.saveHost(firstHost)
+        try await store.hostStore.saveHost(secondHost)
+        await store.loadPairedHosts()
+        await store.refreshEntitlement()
+
+        try await store.connect(to: secondHost)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+        #expect(store.activeHostAccessLevel == .fullControl)
+
+        let firstKeyTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await gatedTransport.waitUntilFirstInputPaused()
+
+        let queuedKeyTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0x05, modifiers: [])
+
+        billingClient.setVerifiedProductIDs([])
+        let downgradeTask = Task { @MainActor in
+            await store.refreshEntitlement()
+        }
+        try await waitUntilMainActor { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+
+        await gatedTransport.resumeFirstInput()
+        await firstKeyTask?.value
+        await queuedKeyTask?.value
+        await downgradeTask.value
+
+        let sent = await gatedTransport.sentInputEvents
+        #expect(
+            sent == [
+                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+            ]
+        )
+        await store.disconnect(reason: "test complete")
     }
 
     @Test("Device Groups persist across restarts and obey Personal and self-built tier gating")
@@ -329,8 +345,51 @@ struct ClientTierAndGroupsTests {
             #expect(!lower.contains("github"))
         }
     }
+}
 
-    private func makePolicyStore(
+private extension ClientTierAndGroupsTests {
+    func makeCleanStoreKitSession() throws -> SKTestSession {
+        let storeKitURL = try #require(
+            Bundle(for: StoreKitTestBundleLocator.self).url(forResource: "Vetro", withExtension: "storekit")
+        )
+        let session = try SKTestSession(contentsOf: storeKitURL)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        session.askToBuyEnabled = false
+        return session
+    }
+
+    func makeClockedTierStore(
+        keychain: InMemoryClientKeychainBackend,
+        adapter: StoreKitEntitlementAdapter,
+        transports: [GatedOrderTransport]
+    ) -> WorkspaceStore {
+        let transportIndex = Mutex<Int>(0)
+        let nowSeconds = Mutex<Int64>(1000)
+        return WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: {
+                nowSeconds.withLock { current -> Int64 in
+                    current += 10
+                    return current
+                }
+            },
+            transportFactory: { _ in
+                let idx = transportIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return idx == 1 ? transports[0] : transports[1]
+            }
+        )
+    }
+
+    func makePolicyStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,
         adapter: StoreKitEntitlementAdapter
@@ -344,7 +403,7 @@ struct ClientTierAndGroupsTests {
         )
     }
 
-    private func makePairedHost(name: String, endpoint: String, pairedAt: Int64) -> PairedHostRecord {
+    func makePairedHost(name: String, endpoint: String, pairedAt: Int64) -> PairedHostRecord {
         PairedHostRecord(
             hostName: name,
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
@@ -354,7 +413,7 @@ struct ClientTierAndGroupsTests {
         )
     }
 
-    private func makePairingURI(hostKey: NoisePublicKey, name: String) throws -> String {
+    func makePairingURI(hostKey: NoisePublicKey, name: String) throws -> String {
         try PairingPayload(
             hostPublicKey: hostKey,
             preSharedKey: NoisePreSharedKey.generate(),
@@ -364,7 +423,7 @@ struct ClientTierAndGroupsTests {
         ).encodeURI()
     }
 
-    private func waitUntilMainActor(
+    func waitUntilMainActor(
         timeout: Duration = .seconds(5),
         condition: @MainActor () -> Bool
     ) async throws {
