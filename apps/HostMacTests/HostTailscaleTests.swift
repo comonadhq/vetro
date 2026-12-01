@@ -206,6 +206,15 @@ struct HostTailscaleTests {
         await controller.selectTailscalePolicyMode(.allowedTags)
         #expect(controller.tailscalePolicyMode == .allowedTags)
         #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+
+        controller.tailscalePolicyFilterText = " , , "
+        #expect(controller.canApplyTailscalePeerPolicyDraft == false)
+        await controller.applyTailscalePeerPolicyDraft(mode: .allowedLogins, filterText: " , , ")
+        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        await controller.applyTailscalePeerPolicyDraft(mode: .allowedTags, filterText: ",,,")
+        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        controller.tailscalePolicyFilterText = " , tag:personal , "
+        #expect(controller.canApplyTailscalePeerPolicyDraft == true)
         await controller.stopHosting()
     }
 }

@@ -114,11 +114,7 @@ struct HostMenuBarView: View {
                         }
                     }
                     .controlSize(.mini)
-                    .disabled(
-                        controller.tailscalePolicyFilterText
-                            .trimmingCharacters(in: .whitespacesAndNewlines)
-                            .isEmpty
-                    )
+                    .disabled(!controller.canApplyTailscalePeerPolicyDraft)
                 }
             }
         }

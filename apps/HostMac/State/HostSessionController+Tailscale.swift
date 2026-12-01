@@ -53,20 +53,40 @@ extension HostSessionController {
         }
     }
 
-    func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
-        let entries = Set(
+    static func parseTailscalePolicyFilterEntries(_ filterText: String) -> Set<String> {
+        Set(
             filterText
                 .split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
         )
-        let policy: TailscalePeerPolicy = switch mode {
+    }
+
+    var canApplyTailscalePeerPolicyDraft: Bool {
+        switch tailscalePolicyMode {
         case .anyPeer:
-            .anyOnlineTailnetPeer
+            true
+        case .allowedLogins, .allowedTags:
+            !Self.parseTailscalePolicyFilterEntries(tailscalePolicyFilterText).isEmpty
+        }
+    }
+
+    func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
+        let entries = Self.parseTailscalePolicyFilterEntries(filterText)
+        let policy: TailscalePeerPolicy
+        switch mode {
+        case .anyPeer:
+            policy = .anyOnlineTailnetPeer
         case .allowedLogins:
-            .allowedLogins(entries)
+            guard !entries.isEmpty else {
+                return
+            }
+            policy = .allowedLogins(entries)
         case .allowedTags:
-            .allowedTags(entries)
+            guard !entries.isEmpty else {
+                return
+            }
+            policy = .allowedTags(entries)
         }
         await setTailscalePeerPolicy(policy)
     }
