@@ -180,6 +180,86 @@ struct ClientTailscaleEdgeTests {
         #expect(store.activeTransportRoute == .tailscaleDirect(host: "127.0.0.1", port: realHostFixture.port))
         await store.disconnect(reason: "done")
     }
+
+    @Test("Reconnect claims operationState before awaiting DNS so concurrent connect is rejected")
+    func reconnectClaimsOperationStateBeforeDNSLookup() async throws {
+        let dnsGate = AsyncTestGate()
+        let billingClient = CountingStoreKitClient()
+        let transport = try RecordingRouteTransport(
+            incomingFrames: [makeEdgeWelcomeFrame(hostName: "Slow DNS Mac")]
+        )
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: billingClient)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport },
+            hostAddressResolver: { host in
+                if host == "slow.local" {
+                    await dnsGate.enterAndWait()
+                    return ["100.80.12.5"]
+                }
+                return []
+            }
+        )
+        await store.refreshEntitlement()
+
+        let slowHost = PairedHostRecord(
+            hostName: "Slow DNS Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://slow.local:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let otherHost = PairedHostRecord(
+            hostName: "Other Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1001,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        let firstTask = Task { @MainActor in
+            try await store.connect(to: slowHost)
+        }
+        await dnsGate.waitUntilEntered()
+        await #expect(throws: ClientPairingError.self) {
+            try await store.connect(to: otherHost)
+        }
+        await dnsGate.release()
+        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+            try await firstTask.value
+        }
+        #expect(store.operationState == .idle)
+    }
+}
+
+private actor AsyncTestGate {
+    private var entered = false
+    private var enteredWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func enterAndWait() async {
+        entered = true
+        enteredWaiter?.resume()
+        enteredWaiter = nil
+        await withCheckedContinuation { releaseWaiter = $0 }
+    }
+
+    func waitUntilEntered() async {
+        if !entered {
+            await withCheckedContinuation { enteredWaiter = $0 }
+        }
+    }
+
+    func release() {
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
 }
 
 private extension ClientTailscaleEdgeTests {

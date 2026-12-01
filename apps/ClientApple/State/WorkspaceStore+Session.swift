@@ -23,8 +23,6 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
-
         let token = UUID()
         operationState = .connecting
         activeConnectToken = token
@@ -36,6 +34,10 @@ extension WorkspaceStore {
                     operationState = .idle
                 }
             }
+        }
+        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
+        guard activeConnectToken == token else {
+            return
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
         guard activeConnectToken == token else {
