@@ -35,6 +35,28 @@ enum ClientPairingError: Error, Equatable, Sendable {
     }
 }
 
+struct ManualPairingInput: Equatable, Sendable {
+    var hostAddress: String
+    var portString: String
+    var hostPublicKeyBase64URL: String
+    var preSharedKeyBase64URL: String
+    var hostName: String
+
+    init(
+        hostAddress: String = "",
+        portString: String = "",
+        hostPublicKeyBase64URL: String = "",
+        preSharedKeyBase64URL: String = "",
+        hostName: String = ""
+    ) {
+        self.hostAddress = hostAddress
+        self.portString = portString
+        self.hostPublicKeyBase64URL = hostPublicKeyBase64URL
+        self.preSharedKeyBase64URL = preSharedKeyBase64URL
+        self.hostName = hostName
+    }
+}
+
 enum ClientKeychainError: Error, Equatable, Sendable {
     case readFailed(String)
     case writeFailed(String)

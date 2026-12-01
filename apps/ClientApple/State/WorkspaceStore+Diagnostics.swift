@@ -230,7 +230,11 @@ extension WorkspaceStore {
         guard case let .localNetwork(host, _) = route else {
             return route
         }
-        let resolvedIPs = await hostAddressResolver(host)
+        let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
+            forHost: host,
+            timeoutSeconds: 2.0,
+            using: hostAddressResolver
+        )) ?? []
         return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
     }
 

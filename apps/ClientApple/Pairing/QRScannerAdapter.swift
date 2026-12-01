@@ -3,28 +3,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-struct ManualPairingInput: Equatable, Sendable {
-    var hostAddress: String
-    var portString: String
-    var hostPublicKeyBase64URL: String
-    var preSharedKeyBase64URL: String
-    var hostName: String
-
-    init(
-        hostAddress: String = "",
-        portString: String = "",
-        hostPublicKeyBase64URL: String = "",
-        preSharedKeyBase64URL: String = "",
-        hostName: String = ""
-    ) {
-        self.hostAddress = hostAddress
-        self.portString = portString
-        self.hostPublicKeyBase64URL = hostPublicKeyBase64URL
-        self.preSharedKeyBase64URL = preSharedKeyBase64URL
-        self.hostName = hostName
-    }
-}
-
 struct ParsedManualPairing: Equatable, Sendable {
     let host: String
     let port: UInt16
@@ -390,7 +368,11 @@ private extension QRScannerAdapter {
         guard case let .localNetwork(host, _) = route else {
             return route
         }
-        let resolvedIPs = await resolver(host)
+        let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
+            forHost: host,
+            timeoutSeconds: 2.0,
+            using: resolver
+        )) ?? []
         return TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
     }
 

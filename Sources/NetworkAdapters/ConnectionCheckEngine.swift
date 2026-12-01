@@ -1,6 +1,7 @@
 import CryptoNoise
 import Darwin
 import Foundation
+import Synchronization
 import TransportCore
 
 public enum RouteDiagnosticStatus: Equatable, Sendable {
@@ -132,21 +133,50 @@ public struct ConnectionCheckEngine: Sendable {
         canUseBYORemote: @escaping @Sendable () async -> Bool,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
+        let clampedTimeout = max(0.05, timeoutSeconds)
+        let deadline = ContinuousClock.now + .seconds(clampedTimeout)
         let effectiveRoute: TransportRoute
         if case let .localNetwork(host, _) = route {
-            let resolvedIPs = await hostAddressResolver(host)
-            effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+            do {
+                let resolvedIPs = try await TailscaleAddressClassifier.resolveIPAddresses(
+                    forHost: host,
+                    timeoutSeconds: clampedTimeout,
+                    using: hostAddressResolver
+                )
+                effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
+            } catch {
+                return RouteDiagnosticResult(
+                    route: route,
+                    label: Self.label(for: route),
+                    status: mapProbeError(error)
+                )
+            }
         } else {
             effectiveRoute = route
         }
+        return await evaluateClassifiedRoute(
+            effectiveRoute,
+            hostPublicKey: hostPublicKey,
+            canUseBYORemote: canUseBYORemote,
+            deadline: deadline
+        )
+    }
+
+    private func evaluateClassifiedRoute(
+        _ effectiveRoute: TransportRoute,
+        hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        deadline: ContinuousClock.Instant
+    ) async -> RouteDiagnosticResult {
+        let remaining = Self.remainingSeconds(until: deadline)
         let label = Self.label(for: effectiveRoute)
         switch effectiveRoute {
         case let .localNetwork(host, port):
-            let status = await runQUICProbe(
+            let status = await runBoundedQUICProbe(
                 host: host,
                 port: port,
                 hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                remainingSeconds: remaining
             )
             return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case let .tailscaleDirect(host, port):
@@ -159,11 +189,11 @@ public struct ConnectionCheckEngine: Sendable {
                     )
                 )
             }
-            let status = await runQUICProbe(
+            let status = await runBoundedQUICProbe(
                 host: host,
                 port: port,
                 hostPublicKey: hostPublicKey,
-                timeoutSeconds: timeoutSeconds
+                remainingSeconds: remaining
             )
             return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
@@ -184,6 +214,29 @@ public struct ConnectionCheckEngine: Sendable {
                 )
             )
         }
+    }
+
+    private func runBoundedQUICProbe(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        remainingSeconds: TimeInterval
+    ) async -> RouteDiagnosticStatus {
+        guard remainingSeconds > 0 else {
+            return .unreachable(reason: "Connection timed out.")
+        }
+        return await runQUICProbe(
+            host: host,
+            port: port,
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: remainingSeconds
+        )
+    }
+
+    private static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
+        let diff = deadline - ContinuousClock.now
+        return Double(diff.components.seconds)
+            + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 
     public static func label(for route: TransportRoute) -> String {
@@ -304,6 +357,23 @@ public extension TailscaleAddressClassifier {
         return inet_pton(AF_INET6, normalized, &addr6) == 1
     }
 
+    static func resolveIPAddresses(
+        forHost host: String,
+        timeoutSeconds: TimeInterval,
+        using resolver: @escaping ConnectionCheckEngine.HostAddressResolver
+    ) async throws(NetworkAdapterError) -> [String] {
+        let normalized = normalizeIPAddress(host)
+        guard !normalized.isEmpty else {
+            return []
+        }
+        if isIPLiteral(normalized) {
+            return [normalized]
+        }
+        return try await runWithTimeout(seconds: timeoutSeconds) {
+            await resolver(normalized)
+        }
+    }
+
     static func resolveIPAddresses(forHost host: String) async -> [String] {
         let normalized = normalizeIPAddress(host)
         guard !normalized.isEmpty else {
@@ -312,9 +382,49 @@ public extension TailscaleAddressClassifier {
         if isIPLiteral(normalized) {
             return [normalized]
         }
-        return await Task.detached(priority: .utility) {
-            resolveHostAddressesBlocking(normalized)
-        }.value
+        if Task.isCancelled {
+            return []
+        }
+        let box = Mutex<(done: Bool, continuation: CheckedContinuation<[String], Never>?)>((false, nil))
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let shouldDispatch = box.withLock { current -> Bool in
+                    guard !current.done else {
+                        return false
+                    }
+                    current.continuation = continuation
+                    return true
+                }
+                guard shouldDispatch else {
+                    continuation.resume(returning: [])
+                    return
+                }
+                DispatchQueue.global(qos: .utility).async {
+                    let resolved = resolveHostAddressesBlocking(normalized)
+                    let pending = box.withLock { current -> CheckedContinuation<[String], Never>? in
+                        guard !current.done else {
+                            return nil
+                        }
+                        current.done = true
+                        let saved = current.continuation
+                        current.continuation = nil
+                        return saved
+                    }
+                    pending?.resume(returning: resolved)
+                }
+            }
+        } onCancel: {
+            let pending = box.withLock { current -> CheckedContinuation<[String], Never>? in
+                guard !current.done else {
+                    return nil
+                }
+                current.done = true
+                let saved = current.continuation
+                current.continuation = nil
+                return saved
+            }
+            pending?.resume(returning: [])
+        }
     }
 
     private static func resolveHostAddressesBlocking(_ host: String) -> [String] {

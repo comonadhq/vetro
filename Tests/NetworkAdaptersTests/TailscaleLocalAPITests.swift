@@ -1,3 +1,4 @@
+import CryptoNoise
 import Foundation
 import Network
 import Testing
@@ -169,6 +170,30 @@ struct TailscaleLocalAPITests {
         )
         let route = try await client.discoverTailscaleRoute(port: 7443)
         #expect(route == .tailscaleDirect(host: "100.88.1.2", port: 7443))
+    }
+
+    @Test("ConnectionCheckEngine bounds stalled DNS resolution to route timeout and honors cancellation")
+    func stalledDNSResolutionRespectsRouteTimeout() async {
+        let hostKey = NoisePrivateKey().publicKey
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { _ in
+                try? await Task.sleep(for: .seconds(5))
+                return ["192.168.1.20"]
+            },
+            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in
+                5
+            }
+        )
+        let start = ContinuousClock.now
+        let result = await engine.diagnoseRoute(
+            .localNetwork(host: "stalled.local", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 0.1
+        )
+        let elapsed = ContinuousClock.now - start
+        #expect(elapsed < .seconds(1))
+        #expect(result.status == .unreachable(reason: "Connection timed out."))
     }
 }
 
