@@ -46,6 +46,13 @@ extension HostSessionController {
         await server?.setTailscalePeerPolicy(policy)
     }
 
+    func selectTailscalePolicyMode(_ nextMode: TailscalePeerPolicyMode) async {
+        tailscalePolicyMode = nextMode
+        if nextMode == .anyPeer {
+            await setTailscalePeerPolicy(.anyOnlineTailnetPeer)
+        }
+    }
+
     func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
         let entries = Set(
             filterText

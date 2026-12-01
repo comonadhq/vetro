@@ -198,6 +198,14 @@ struct HostTailscaleTests {
         await controller.applyTailscalePeerPolicyDraft(mode: .anyPeer, filterText: "")
         #expect(controller.tailscalePolicyMode == .anyPeer)
         #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+
+        await controller.selectTailscalePolicyMode(.allowedLogins)
+        #expect(controller.tailscalePolicyMode == .allowedLogins)
+        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+
+        await controller.selectTailscalePolicyMode(.allowedTags)
+        #expect(controller.tailscalePolicyMode == .allowedTags)
+        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
         await controller.stopHosting()
     }
 }

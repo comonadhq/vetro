@@ -85,13 +85,7 @@ struct HostMenuBarView: View {
                 selection: Binding(
                     get: { controller.tailscalePolicyMode },
                     set: { nextMode in
-                        controller.tailscalePolicyMode = nextMode
-                        Task {
-                            await controller.applyTailscalePeerPolicyDraft(
-                                mode: nextMode,
-                                filterText: controller.tailscalePolicyFilterText
-                            )
-                        }
+                        Task { await controller.selectTailscalePolicyMode(nextMode) }
                     }
                 )
             ) {
@@ -120,6 +114,11 @@ struct HostMenuBarView: View {
                         }
                     }
                     .controlSize(.mini)
+                    .disabled(
+                        controller.tailscalePolicyFilterText
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                            .isEmpty
+                    )
                 }
             }
         }
