@@ -40,6 +40,7 @@ struct PeerRouteContext: Sendable {
     let transportKind: PeerTransportKind
     let remoteAddress: String?
     let acceptedEpoch: UInt64
+    let tailscalePeerIdentity: TailscalePeerIdentity?
 }
 
 public extension HostQuicServer {
@@ -90,7 +91,8 @@ extension HostQuicServer {
             return PeerRouteContext(
                 transportKind: .localNetwork,
                 remoteAddress: remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) },
-                acceptedEpoch: acceptedEpoch
+                acceptedEpoch: acceptedEpoch,
+                tailscalePeerIdentity: nil
             )
         }
         let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
@@ -135,13 +137,28 @@ extension HostQuicServer {
         return PeerRouteContext(
             transportKind: .tailscaleDirect,
             remoteAddress: normalizedIP,
-            acceptedEpoch: acceptedEpoch
+            acceptedEpoch: acceptedEpoch,
+            tailscalePeerIdentity: identity
         )
+    }
+
+    func ensureTailscalePolicyAllows(_ routeContext: PeerRouteContext) throws(NetworkAdapterError) {
+        guard routeContext.transportKind == .tailscaleDirect else {
+            return
+        }
+        guard let identity = routeContext.tailscalePeerIdentity else {
+            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        }
+        do {
+            try tailscalePeerPolicy.authorize(identity)
+        } catch {
+            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        }
     }
 
     func authenticateProbePeer(
         noiseMessage1: Data,
-        acceptedEpoch: UInt64,
+        routeContext: PeerRouteContext,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) {
         let responderResult = try runResponderNoiseHandshake(
@@ -158,7 +175,8 @@ extension HostQuicServer {
         guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
             throw .unauthorizedPeer
         }
-        try ensureServerEpochValid(acceptedEpoch)
+        try ensureServerEpochValid(routeContext.acceptedEpoch)
+        try ensureTailscalePolicyAllows(routeContext)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             throw .unauthorizedPeer
         }
@@ -168,7 +186,8 @@ extension HostQuicServer {
 
         var transport = responderResult.transport
         try await verifyClientHandshakeConfirmation(on: channel, transport: &transport)
-        try ensureServerEpochValid(acceptedEpoch)
+        try ensureServerEpochValid(routeContext.acceptedEpoch)
+        try ensureTailscalePolicyAllows(routeContext)
         guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
             throw .unauthorizedPeer
         }
@@ -184,6 +203,7 @@ extension HostQuicServer {
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         try ensurePendingAttemptValid(attemptID)
+        try ensureTailscalePolicyAllows(routeContext)
         guard let attempt = pendingHandshakes[attemptID] else {
             throw .unauthorizedPeer
         }

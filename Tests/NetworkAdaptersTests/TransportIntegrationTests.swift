@@ -269,6 +269,53 @@ struct TransportIntegrationTests {
             Issue.record("Expected unreachable for LocalAPI unavailability, got \(result.status)")
         }
     }
+
+    @Test("Tightening TailscalePeerPolicy during manual SAS wait rejects activation before session install")
+    func tighteningPolicyDuringManualSASWaitRejectsActivation() async throws {
+        let hostKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let fakeLocalAPI = StubTailscaleLocalAPIClient(
+            whoisByAddress: [
+                "100.80.12.10": .success(
+                    TailscalePeerIdentity(nodeID: "n-1", loginName: "guest@example.com", isOnline: true)
+                )
+            ]
+        )
+        let approvalGate = ManualApprovalGate()
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
+            manualSASVerifier: { _ in await approvalGate.waitForDecision() },
+            tailscaleLocalAPIClient: fakeLocalAPI,
+            tailscalePeerPolicy: .anyOnlineTailnetPeer,
+            remoteAddressExtractor: { _ in "100.80.12.10" }
+        )
+        let port = try await server.listen()
+        defer { Task { await server.stop() } }
+
+        let ticket = await server.beginPairing(mode: .manualDetails)
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        let pairTask = Task {
+            try await client.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostKey.publicKey,
+                preSharedKey: ticket.preSharedKey,
+                clientName: "Guest Phone"
+            )
+        }
+        await approvalGate.waitUntilEntered()
+        await server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+        await approvalGate.resolve(approved: true)
+
+        await #expect(throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")) {
+            _ = try await pairTask.value
+        }
+        #expect(await server.activeSessionID == nil)
+        #expect(try await peerStore.loadPeers().isEmpty)
+    }
 }
 
 private func expectTailscaleDeniedPairing(
@@ -417,5 +464,29 @@ private actor GatedWhoisLocalAPIClient: TailscaleLocalAPIClient {
             }
         }
         return TailscalePeerIdentity(nodeID: "n-gated", loginName: "alex@example.com", isOnline: true)
+    }
+}
+
+private actor ManualApprovalGate {
+    private var entered = false
+    private var enteredWaiter: CheckedContinuation<Void, Never>?
+    private var decisionWaiter: CheckedContinuation<Bool, Never>?
+
+    func waitForDecision() async -> Bool {
+        entered = true
+        enteredWaiter?.resume()
+        enteredWaiter = nil
+        return await withCheckedContinuation { decisionWaiter = $0 }
+    }
+
+    func waitUntilEntered() async {
+        if !entered {
+            await withCheckedContinuation { enteredWaiter = $0 }
+        }
+    }
+
+    func resolve(approved: Bool) {
+        decisionWaiter?.resume(returning: approved)
+        decisionWaiter = nil
     }
 }

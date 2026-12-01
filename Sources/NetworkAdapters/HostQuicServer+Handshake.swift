@@ -134,7 +134,7 @@ extension HostQuicServer {
         case let .probe(noiseMessage1):
             try await authenticateProbePeer(
                 noiseMessage1: noiseMessage1,
-                acceptedEpoch: acceptedEpoch,
+                routeContext: routeContext,
                 on: channel
             )
             return nil
@@ -205,6 +205,7 @@ extension HostQuicServer {
         }
         let wasAlreadyPaired = try await peerStore.containsPeer(publicKey: remoteKey)
         try ensurePendingAttemptValid(attemptID)
+        try ensureTailscalePolicyAllows(routeContext)
 
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
