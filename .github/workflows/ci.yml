@@ -77,10 +77,10 @@ jobs:
             exit 1
           fi
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          (xcrun simctl boot "$SIM_UDID" || true) &
-          BOOT_PID=$!
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
+          (xcrun simctl boot "$SIM_UDID" || true) &
+          BOOT_PID=$!
           xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
           xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
           wait "$BOOT_PID" || true
