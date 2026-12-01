@@ -6,6 +6,7 @@
     { "path": ".astack/**", "obligation": "REL-TF-1" },
     { "path": "project.yml", "obligation": "REL-TF-1" },
     { "path": "apps/ClientApple/Info.plist", "obligation": "REL-TF-1" },
+    { "path": "apps/ClientAppleTests/HardwareVideoRendererTests.swift", "obligation": "REL-TF-1" },
     { "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift", "obligation": "REL-TF-1" },
     { "path": "docs/reference/testflight-xcode-cloud.md", "obligation": "REL-TF-1" }
   ],
