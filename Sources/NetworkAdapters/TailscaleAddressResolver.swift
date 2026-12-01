@@ -228,3 +228,127 @@ public extension TailscaleAddressClassifier {
         return nil
     }
 }
+
+private final class DeadlineRaceBox<T: Sendable>: Sendable {
+    private struct State: Sendable {
+        var done = false
+        var continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>?
+        var operationTask: Task<Void, Never>?
+        var timerTask: Task<Void, Never>?
+    }
+
+    private struct Handles: Sendable {
+        let continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>?
+        let operationTask: Task<Void, Never>?
+        let timerTask: Task<Void, Never>?
+    }
+
+    private let state = Mutex(State())
+
+    func register(_ continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>) -> Bool {
+        state.withLock { box in
+            guard !box.done else {
+                return false
+            }
+            box.continuation = continuation
+            return true
+        }
+    }
+
+    func attach(operationTask: Task<Void, Never>, timerTask: Task<Void, Never>) {
+        let alreadyDone = state.withLock { box -> Bool in
+            if box.done {
+                return true
+            }
+            box.operationTask = operationTask
+            box.timerTask = timerTask
+            return false
+        }
+        if alreadyDone {
+            DispatchQueue.global(qos: .utility).async {
+                operationTask.cancel()
+                timerTask.cancel()
+            }
+        }
+    }
+
+    func finish(_ result: Result<T, NetworkAdapterError>) {
+        let handles = state.withLock { box -> Handles in
+            guard !box.done else {
+                return Handles(continuation: nil, operationTask: nil, timerTask: nil)
+            }
+            box.done = true
+            let captured = Handles(
+                continuation: box.continuation,
+                operationTask: box.operationTask,
+                timerTask: box.timerTask
+            )
+            box.continuation = nil
+            box.operationTask = nil
+            box.timerTask = nil
+            return captured
+        }
+        handles.continuation?.resume(returning: result)
+        let operationTask = handles.operationTask
+        let timerTask = handles.timerTask
+        if operationTask != nil || timerTask != nil {
+            DispatchQueue.global(qos: .utility).async {
+                operationTask?.cancel()
+                timerTask?.cancel()
+            }
+        }
+    }
+}
+
+func runWithTimeout<T: Sendable>(
+    seconds: TimeInterval,
+    operation: @escaping @Sendable () async throws -> T
+) async throws(NetworkAdapterError) -> T {
+    let clampedSeconds = max(0.001, seconds)
+    return try await runWithDeadline(
+        ContinuousClock.now + .seconds(clampedSeconds),
+        operation: operation
+    )
+}
+
+func runWithDeadline<T: Sendable>(
+    _ deadline: ContinuousClock.Instant,
+    operation: @escaping @Sendable () async throws -> T
+) async throws(NetworkAdapterError) -> T {
+    if Task.isCancelled {
+        throw .connectionClosed
+    }
+    if ContinuousClock.now >= deadline {
+        throw .requestTimedOut
+    }
+    let race = DeadlineRaceBox<T>()
+    let result: Result<T, NetworkAdapterError> = await withTaskCancellationHandler {
+        await withCheckedContinuation { continuation in
+            guard race.register(continuation) else {
+                continuation.resume(returning: .failure(.connectionClosed))
+                return
+            }
+            let opTask = Task {
+                do {
+                    try await race.finish(.success(operation()))
+                } catch let adapterError as NetworkAdapterError {
+                    race.finish(.failure(adapterError))
+                } catch is CancellationError {
+                    race.finish(.failure(.connectionClosed))
+                } catch {
+                    race.finish(.failure(.connectionFailed(error.localizedDescription)))
+                }
+            }
+            let timerTask = Task {
+                do {
+                    try await Task.sleep(until: deadline, clock: .continuous)
+                    race.finish(.failure(.requestTimedOut))
+                } catch {}
+            }
+            race.attach(operationTask: opTask, timerTask: timerTask)
+        }
+    } onCancel: {
+        race.finish(.failure(.connectionClosed))
+    }
+    return try result.get()
+}

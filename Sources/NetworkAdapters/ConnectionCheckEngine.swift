@@ -1,6 +1,5 @@
 import CryptoNoise
 import Foundation
-import Synchronization
 import TransportCore
 
 public enum RouteDiagnosticStatus: Equatable, Sendable {
@@ -226,43 +225,48 @@ private extension ConnectionCheckEngine {
         canUseBYORemote: @escaping @Sendable () async -> Bool,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticStatus {
-        var lastStatus: RouteDiagnosticStatus?
-        let requiresRemoteEntitlement = if case .tailscaleDirect = target.effectiveRoute {
-            true
-        } else {
-            false
+        guard Self.remainingSeconds(until: deadline) > 0 else {
+            return .unreachable(reason: "Connection timed out.")
         }
-        for (index, dialHost) in target.dialHosts.enumerated() {
-            if Task.isCancelled {
-                return .unreachable(reason: "Connection closed before handshake completed.")
+        let prober = probeQUIC
+        let engine = self
+        do {
+            return try await runWithDeadline(deadline) {
+                var runner = StaggeredProbeRunner(
+                    target: target,
+                    hostPublicKey: hostPublicKey,
+                    canUseBYORemote: canUseBYORemote,
+                    deadline: deadline,
+                    probeAttempt: { host, port, key, timeout in
+                        await engine.runSingleProbeAttempt(
+                            prober: prober,
+                            host: host,
+                            port: port,
+                            hostPublicKey: key,
+                            timeoutSeconds: timeout
+                        )
+                    }
+                )
+                return await runner.run()
             }
-            if requiresRemoteEntitlement, await !canUseBYORemote() {
-                return tierRestrictedStatus()
-            }
-            let remaining = Self.remainingSeconds(until: deadline)
-            guard remaining > 0 else {
-                break
-            }
-            let remainingCount = target.dialHosts.count - index
-            let attemptDeadline: ContinuousClock.Instant = if remainingCount > 1 {
-                min(deadline, ContinuousClock.now + .seconds(remaining / Double(remainingCount)))
-            } else {
-                deadline
-            }
-            let status = await runBoundedQUICProbe(
-                host: dialHost,
-                port: target.port,
-                hostPublicKey: hostPublicKey,
-                deadline: attemptDeadline
-            )
-            switch status {
-            case .reachable, .authFailed, .tierRestricted, .unsupportedInRelease:
-                return status
-            case .unreachable:
-                lastStatus = status
-            }
+        } catch {
+            return mapProbeError(error)
         }
-        return lastStatus ?? .unreachable(reason: "Connection timed out.")
+    }
+
+    func runSingleProbeAttempt(
+        prober: QUICRouteProber,
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async -> RouteDiagnosticStatus {
+        do {
+            let latencyMs = try await prober(host, port, hostPublicKey, timeoutSeconds)
+            return .reachable(latencyMs: max(0, latencyMs))
+        } catch {
+            return mapProbeError(error)
+        }
     }
 
     func evaluateCloudflareRoute(
@@ -299,27 +303,6 @@ private extension ConnectionCheckEngine {
         .tierRestricted(
             reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
         )
-    }
-
-    func runBoundedQUICProbe(
-        host: String,
-        port: UInt16,
-        hostPublicKey: NoisePublicKey,
-        deadline: ContinuousClock.Instant
-    ) async -> RouteDiagnosticStatus {
-        let remainingSeconds = Self.remainingSeconds(until: deadline)
-        guard remainingSeconds > 0 else {
-            return .unreachable(reason: "Connection timed out.")
-        }
-        let prober = probeQUIC
-        do {
-            let latencyMs = try await runWithDeadline(deadline) {
-                try await prober(host, port, hostPublicKey, remainingSeconds)
-            }
-            return .reachable(latencyMs: max(0, latencyMs))
-        } catch {
-            return mapProbeError(error)
-        }
     }
 
     static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
@@ -359,126 +342,150 @@ private extension ConnectionCheckEngine {
     }
 }
 
-private final class DeadlineRaceBox<T: Sendable>: Sendable {
-    private struct State: Sendable {
-        var done = false
-        var continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>?
-        var operationTask: Task<Void, Never>?
-        var timerTask: Task<Void, Never>?
-    }
-
-    private struct Handles: Sendable {
-        let continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>?
-        let operationTask: Task<Void, Never>?
-        let timerTask: Task<Void, Never>?
-    }
-
-    private let state = Mutex(State())
-
-    func register(_ continuation: CheckedContinuation<Result<T, NetworkAdapterError>, Never>) -> Bool {
-        state.withLock { box in
-            guard !box.done else {
-                return false
-            }
-            box.continuation = continuation
-            return true
-        }
-    }
-
-    func attach(operationTask: Task<Void, Never>, timerTask: Task<Void, Never>) {
-        let alreadyDone = state.withLock { box -> Bool in
-            if box.done {
-                return true
-            }
-            box.operationTask = operationTask
-            box.timerTask = timerTask
-            return false
-        }
-        if alreadyDone {
-            DispatchQueue.global(qos: .utility).async {
-                operationTask.cancel()
-                timerTask.cancel()
-            }
-        }
-    }
-
-    func finish(_ result: Result<T, NetworkAdapterError>) {
-        let handles = state.withLock { box -> Handles in
-            guard !box.done else {
-                return Handles(continuation: nil, operationTask: nil, timerTask: nil)
-            }
-            box.done = true
-            let captured = Handles(
-                continuation: box.continuation,
-                operationTask: box.operationTask,
-                timerTask: box.timerTask
-            )
-            box.continuation = nil
-            box.operationTask = nil
-            box.timerTask = nil
-            return captured
-        }
-        handles.continuation?.resume(returning: result)
-        let operationTask = handles.operationTask
-        let timerTask = handles.timerTask
-        if operationTask != nil || timerTask != nil {
-            DispatchQueue.global(qos: .utility).async {
-                operationTask?.cancel()
-                timerTask?.cancel()
-            }
-        }
-    }
+private enum StaggeredProbeEvent: Sendable {
+    case probeFinished(RouteDiagnosticStatus)
+    case launchNext(Int)
 }
 
-func runWithTimeout<T: Sendable>(
-    seconds: TimeInterval,
-    operation: @escaping @Sendable () async throws -> T
-) async throws(NetworkAdapterError) -> T {
-    let clampedSeconds = max(0.001, seconds)
-    return try await runWithDeadline(
-        ContinuousClock.now + .seconds(clampedSeconds),
-        operation: operation
-    )
-}
+private struct StaggeredProbeRunner {
+    let target: ResolvedDialTarget
+    let hostPublicKey: NoisePublicKey
+    let canUseBYORemote: @Sendable () async -> Bool
+    let deadline: ContinuousClock.Instant
+    let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> RouteDiagnosticStatus
 
-func runWithDeadline<T: Sendable>(
-    _ deadline: ContinuousClock.Instant,
-    operation: @escaping @Sendable () async throws -> T
-) async throws(NetworkAdapterError) -> T {
-    if Task.isCancelled {
-        throw .connectionClosed
+    private let stream: AsyncStream<StaggeredProbeEvent>
+    private let continuation: AsyncStream<StaggeredProbeEvent>.Continuation
+    private var nextIndex = 0
+    private var inFlightCount = 0
+    private var lastUnreachable: RouteDiagnosticStatus?
+    private var activeTasks: [Task<Void, Never>] = []
+    private var staggerTask: Task<Void, Never>?
+
+    init(
+        target: ResolvedDialTarget,
+        hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        deadline: ContinuousClock.Instant,
+        probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> RouteDiagnosticStatus
+    ) {
+        self.target = target
+        self.hostPublicKey = hostPublicKey
+        self.canUseBYORemote = canUseBYORemote
+        self.deadline = deadline
+        self.probeAttempt = probeAttempt
+        let pair = AsyncStream<StaggeredProbeEvent>.makeStream()
+        stream = pair.stream
+        continuation = pair.continuation
     }
-    if ContinuousClock.now >= deadline {
-        throw .requestTimedOut
-    }
-    let race = DeadlineRaceBox<T>()
-    let result: Result<T, NetworkAdapterError> = await withTaskCancellationHandler {
-        await withCheckedContinuation { continuation in
-            guard race.register(continuation) else {
-                continuation.resume(returning: .failure(.connectionClosed))
-                return
+
+    mutating func run() async -> RouteDiagnosticStatus {
+        defer { cancelPendingAsync() }
+        if let immediate = await launchNextHost() {
+            return immediate
+        }
+        for await event in stream {
+            if let settled = await handle(event) {
+                return settled
             }
-            let opTask = Task {
-                do {
-                    try await race.finish(.success(operation()))
-                } catch let adapterError as NetworkAdapterError {
-                    race.finish(.failure(adapterError))
-                } catch is CancellationError {
-                    race.finish(.failure(.connectionClosed))
-                } catch {
-                    race.finish(.failure(.connectionFailed(error.localizedDescription)))
+        }
+        return lastUnreachable ?? .unreachable(reason: "Connection timed out.")
+    }
+
+    private mutating func handle(_ event: StaggeredProbeEvent) async -> RouteDiagnosticStatus? {
+        switch event {
+        case let .launchNext(expectedIndex):
+            guard expectedIndex == nextIndex else {
+                return nil
+            }
+            return await launchNextHost()
+        case let .probeFinished(status):
+            inFlightCount -= 1
+            switch status {
+            case .reachable, .authFailed, .tierRestricted, .unsupportedInRelease:
+                return status
+            case .unreachable:
+                lastUnreachable = status
+                guard inFlightCount == 0 else {
+                    return nil
                 }
+                if nextIndex < target.dialHosts.count {
+                    return await launchNextHost()
+                }
+                return status
             }
-            let timerTask = Task {
-                do {
-                    try await Task.sleep(until: deadline, clock: .continuous)
-                    race.finish(.failure(.requestTimedOut))
-                } catch {}
-            }
-            race.attach(operationTask: opTask, timerTask: timerTask)
         }
-    } onCancel: {
-        race.finish(.failure(.connectionClosed))
     }
-    return try result.get()
+
+    private mutating func launchNextHost() async -> RouteDiagnosticStatus? {
+        guard nextIndex < target.dialHosts.count else {
+            return nil
+        }
+        if Task.isCancelled {
+            return .unreachable(reason: "Connection closed before handshake completed.")
+        }
+        if case .tailscaleDirect = target.effectiveRoute, await !canUseBYORemote() {
+            return .tierRestricted(
+                reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
+            )
+        }
+        if Task.isCancelled {
+            return .unreachable(reason: "Connection closed before handshake completed.")
+        }
+        let remaining = remainingSeconds()
+        guard remaining > 0 else {
+            return lastUnreachable ?? .unreachable(reason: "Connection timed out.")
+        }
+        let host = target.dialHosts[nextIndex]
+        nextIndex += 1
+        inFlightCount += 1
+        let probe = probeAttempt
+        let port = target.port
+        let key = hostPublicKey
+        let eventSink = continuation
+        activeTasks.append(Task {
+            let status = await probe(host, port, key, remaining)
+            eventSink.yield(.probeFinished(status))
+        })
+        scheduleStagger(remaining: remaining)
+        return nil
+    }
+
+    private mutating func scheduleStagger(remaining: TimeInterval) {
+        if let previous = staggerTask {
+            DispatchQueue.global(qos: .utility).async { previous.cancel() }
+            staggerTask = nil
+        }
+        guard nextIndex < target.dialHosts.count else {
+            return
+        }
+        let expectedIndex = nextIndex
+        let remainingSlices = Double(target.dialHosts.count - nextIndex + 1)
+        let staggerSeconds = min(0.25, max(0.01, remaining / remainingSlices))
+        let eventSink = continuation
+        staggerTask = Task {
+            do {
+                try await Task.sleep(for: .seconds(staggerSeconds))
+                eventSink.yield(.launchNext(expectedIndex))
+            } catch {}
+        }
+    }
+
+    private func remainingSeconds() -> TimeInterval {
+        let diff = deadline - ContinuousClock.now
+        return Double(diff.components.seconds)
+            + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
+    }
+
+    private func cancelPendingAsync() {
+        continuation.finish()
+        let tasksToCancel = activeTasks
+        let pendingStagger = staggerTask
+        DispatchQueue.global(qos: .utility).async {
+            pendingStagger?.cancel()
+            for task in tasksToCancel {
+                task.cancel()
+            }
+        }
+    }
 }

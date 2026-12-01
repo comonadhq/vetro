@@ -172,7 +172,10 @@ struct TailscaleLocalAPITests {
         let route = try await client.discoverTailscaleRoute(port: 7443)
         #expect(route == .tailscaleDirect(host: "100.88.1.2", port: 7443))
     }
+}
 
+@Suite("ConnectionCheckEngine Deadlines, Entitlement, and Staggered Probes")
+struct ConnectionCheckEngineTests {
     @Test("ConnectionCheckEngine bounds stalled DNS resolution to route timeout and honors cancellation")
     func stalledDNSResolutionRespectsRouteTimeout() async {
         let hostKey = NoisePrivateKey().publicKey
@@ -283,6 +286,63 @@ struct TailscaleLocalAPITests {
         } else {
             Issue.record("Expected .tierRestricted after entitlement lapsed before second Tailscale IP")
         }
+    }
+
+    @Test(
+        "ConnectionCheckEngine staggers multi-address probes under shared deadline without cancelling slow first probe"
+    )
+    func staggeredProbesAllowSlowFirstAddressToSucceedWithinSharedDeadline() async {
+        let hostKey = NoisePrivateKey().publicKey
+        let slowPrimaryEngine = ConnectionCheckEngine(
+            hostAddressResolver: { host in
+                host == "slow-primary.local" ? ["192.168.1.99", "192.168.1.44"] : []
+            },
+            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
+                if host == "192.168.1.99" {
+                    do {
+                        try await Task.sleep(for: .milliseconds(260))
+                    } catch {
+                        throw .connectionClosed
+                    }
+                    return 7
+                }
+                throw .connectionFailed("secondary down")
+            }
+        )
+        let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
+            .localNetwork(host: "slow-primary.local", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 0.40
+        )
+        #expect(slowPrimaryResult.status == .reachable(latencyMs: 7))
+
+        let blackholedPrimaryEngine = ConnectionCheckEngine(
+            hostAddressResolver: { host in
+                host == "blackhole.local" ? ["192.168.1.99", "192.168.1.44"] : []
+            },
+            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
+                if host == "192.168.1.99" {
+                    do {
+                        try await Task.sleep(for: .seconds(5))
+                    } catch {
+                        throw .connectionClosed
+                    }
+                    return 99
+                }
+                return 3
+            }
+        )
+        let start = ContinuousClock.now
+        let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
+            .localNetwork(host: "blackhole.local", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 2.0
+        )
+        let elapsed = ContinuousClock.now - start
+        #expect(fallbackResult.status == .reachable(latencyMs: 3))
+        #expect(elapsed < .seconds(1))
     }
 }
 
