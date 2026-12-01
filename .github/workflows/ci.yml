@@ -67,7 +67,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Pre-boot iOS Simulator and install XcodeGen
+      - name: Build VetroClient schemes while booting iOS Simulator
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
@@ -77,11 +77,15 @@ jobs:
             exit 1
           fi
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM_UDID" || true
+          (xcrun simctl boot "$SIM_UDID" || true) &
+          BOOT_PID=$!
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
+          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
+          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
+          wait "$BOOT_PID" || true
 
       - name: Run VetroClient tests
         run: |
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
+          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO

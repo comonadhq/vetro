@@ -4,6 +4,7 @@
   "base": "31dd33a99fd9e30b70faed2c48d34d08777480c9",
   "scope": [
     { "path": ".astack/**", "obligation": "REL-TF-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "REL-TF-1" },
     { "path": "project.yml", "obligation": "REL-TF-1" },
     { "path": "apps/ClientApple/Info.plist", "obligation": "REL-TF-1" },
     { "path": "apps/ClientAppleTests/HardwareVideoRendererTests.swift", "obligation": "REL-TF-1" },
