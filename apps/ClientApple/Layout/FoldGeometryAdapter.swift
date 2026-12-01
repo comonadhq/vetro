@@ -146,23 +146,17 @@ enum FoldGeometryAdapter {
     private static let minimumVerticalPaneWidth: CGFloat = 170
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
-        let bounds = CGRect(origin: .zero, size: snapshot.containerSize)
-        if let division = snapshot.divisionRegion,
-           division.isActive,
-           !division.frame.isEmpty {
-            let clippedCrease = division.frame.intersection(bounds)
-            if !clippedCrease.isNull, !clippedCrease.isEmpty {
-                switch division.orientation {
-                case .horizontal:
-                    if isTabletopPosture(snapshot),
-                       canFitTabletop(crease: clippedCrease, in: snapshot.containerSize) {
-                        return .tabletop(creaseFrame: clippedCrease)
-                    }
-                case .vertical:
-                    if isVerticalSplitPosture(snapshot),
-                       canFitVertical(crease: clippedCrease, in: snapshot.containerSize) {
-                        return .vertical(creaseFrame: clippedCrease)
-                    }
+        if let active = activeClippedCrease(from: snapshot) {
+            switch active.orientation {
+            case .horizontal:
+                if isTabletopPosture(snapshot),
+                   canFitTabletop(crease: active.frame, in: snapshot.containerSize) {
+                    return .tabletop(creaseFrame: active.frame)
+                }
+            case .vertical:
+                if isVerticalSplitPosture(snapshot),
+                   canFitVertical(crease: active.frame, in: snapshot.containerSize) {
+                    return .vertical(creaseFrame: active.frame)
                 }
             }
         }
@@ -177,16 +171,16 @@ enum FoldGeometryAdapter {
         let pose = resolvePose(from: snapshot)
         switch pose {
         case .standard:
-            return computeStackedLayout(
+            return computeStackedFallback(
                 pose: .standard,
-                size: snapshot.containerSize,
-                metrics: standardMetrics
+                snapshot: snapshot,
+                defaultMetrics: standardMetrics
             )
         case .compact:
-            return computeStackedLayout(
+            return computeStackedFallback(
                 pose: .compact,
-                size: snapshot.containerSize,
-                metrics: compactMetrics
+                snapshot: snapshot,
+                defaultMetrics: compactMetrics
             )
         case let .tabletop(creaseFrame):
             return computeTabletopLayout(creaseFrame: creaseFrame, size: snapshot.containerSize)
@@ -238,45 +232,108 @@ enum FoldGeometryAdapter {
             && size.height >= 240
     }
 
+    private static func activeClippedCrease(from snapshot: FoldGeometrySnapshot) -> FoldDivisionRegion? {
+        let bounds = CGRect(origin: .zero, size: snapshot.containerSize)
+        guard let division = snapshot.divisionRegion,
+              division.isActive,
+              !division.frame.isEmpty
+        else {
+            return nil
+        }
+        let clipped = division.frame.intersection(bounds)
+        guard !clipped.isNull, !clipped.isEmpty else {
+            return nil
+        }
+        return FoldDivisionRegion(frame: clipped, isActive: true)
+    }
+
+    private static func computeStackedFallback(
+        pose: WorkspacePose,
+        snapshot: FoldGeometrySnapshot,
+        defaultMetrics: StackedLayoutMetrics
+    ) -> WorkspaceLayoutRects {
+        let fullBounds = CGRect(origin: .zero, size: snapshot.containerSize)
+        if let active = activeClippedCrease(from: snapshot) {
+            let safeRegion = largestCreaseFreeRegion(for: active, in: snapshot.containerSize)
+            if safeRegion.width >= 100, safeRegion.height >= 140 {
+                return computeStackedLayout(
+                    pose: pose,
+                    bounds: safeRegion,
+                    metrics: compactMetrics,
+                    creaseFrame: active.frame
+                )
+            }
+        }
+        return computeStackedLayout(
+            pose: pose,
+            bounds: fullBounds,
+            metrics: defaultMetrics,
+            creaseFrame: nil
+        )
+    }
+
+    private static func largestCreaseFreeRegion(for crease: FoldDivisionRegion, in size: CGSize) -> CGRect {
+        switch crease.orientation {
+        case .vertical:
+            let leadingWidth = max(0, floor(crease.frame.minX - creaseClearance))
+            let trailingX = ceil(crease.frame.maxX + creaseClearance)
+            let trailingWidth = max(0, size.width - trailingX)
+            if leadingWidth >= trailingWidth {
+                return CGRect(x: 0, y: 0, width: leadingWidth, height: size.height)
+            }
+            return CGRect(x: trailingX, y: 0, width: trailingWidth, height: size.height)
+        case .horizontal:
+            let upperHeight = max(0, floor(crease.frame.minY - creaseClearance))
+            let lowerY = ceil(crease.frame.maxY + creaseClearance)
+            let lowerHeight = max(0, size.height - lowerY)
+            if upperHeight >= lowerHeight {
+                return CGRect(x: 0, y: 0, width: size.width, height: upperHeight)
+            }
+            return CGRect(x: 0, y: lowerY, width: size.width, height: lowerHeight)
+        }
+    }
+
     private static func computeStackedLayout(
         pose: WorkspacePose,
-        size: CGSize,
-        metrics: StackedLayoutMetrics
+        bounds: CGRect,
+        metrics: StackedLayoutMetrics,
+        creaseFrame: CGRect?
     ) -> WorkspaceLayoutRects {
-        let contentWidth = max(1, size.width - metrics.horizontalPadding * 2)
-        let effectiveStripHeight = min(metrics.stripHeight, max(1, (size.height - metrics.verticalPadding * 2) * 0.2))
+        let contentX = bounds.minX + metrics.horizontalPadding
+        let contentWidth = max(1, bounds.width - metrics.horizontalPadding * 2)
+        let effectiveStripHeight = min(metrics.stripHeight, max(1, (bounds.height - metrics.verticalPadding * 2) * 0.2))
         let remainingHeight = max(
             2,
-            size.height - metrics.verticalPadding * 2 - effectiveStripHeight - metrics.spacing * 2
+            bounds.height - metrics.verticalPadding * 2 - effectiveStripHeight - metrics.spacing * 2
         )
         let videoHeight = floor(remainingHeight * 0.5)
         let controlsHeight = max(1, remainingHeight - videoHeight)
 
-        let stripY = metrics.verticalPadding
+        let stripY = bounds.minY + metrics.verticalPadding
         let videoY = stripY + effectiveStripHeight + metrics.spacing
         let controlsY = videoY + videoHeight + metrics.spacing
 
         return WorkspaceLayoutRects(
             pose: pose,
             utilityStripFrame: CGRect(
-                x: metrics.horizontalPadding,
+                x: contentX,
                 y: stripY,
                 width: contentWidth,
                 height: effectiveStripHeight
             ),
             videoFrame: CGRect(
-                x: metrics.horizontalPadding,
+                x: contentX,
                 y: videoY,
                 width: contentWidth,
                 height: videoHeight
             ),
             controlsFrame: CGRect(
-                x: metrics.horizontalPadding,
+                x: contentX,
                 y: controlsY,
                 width: contentWidth,
                 height: controlsHeight
             ),
-            creaseFrame: nil
+            creaseFrame: creaseFrame
         )
     }
 

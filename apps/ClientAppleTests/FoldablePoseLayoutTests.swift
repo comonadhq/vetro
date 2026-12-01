@@ -82,17 +82,69 @@ struct FoldablePoseLayoutTests {
         )
         #expect(FoldGeometryAdapter.resolvePose(from: inactiveSnapshot) == .standard)
 
+        let narrowCrease = CGRect(x: 165, y: 0, width: 10, height: 640)
         let narrowVerticalSnapshot = FoldGeometrySnapshot(
             containerSize: CGSize(width: 340, height: 640),
             hingePosture: .fullyOpen,
             hingeAngleDegrees: 180,
-            divisionRegion: FoldDivisionRegion(frame: CGRect(x: 165, y: 0, width: 10, height: 640), isActive: true),
+            divisionRegion: FoldDivisionRegion(frame: narrowCrease, isActive: true),
             isCompactWidth: true
         )
         let layout = FoldGeometryAdapter.computeLayout(for: narrowVerticalSnapshot)
         #expect(layout.pose == .compact)
+        #expect(layout.creaseFrame == narrowCrease)
         #expect(layout.hasZeroOverlap)
         #expect(layout.fitsInside(narrowVerticalSnapshot.containerSize))
+        #expect(layout.utilityStripFrame.intersects(narrowCrease) == false)
+        #expect(layout.videoFrame.intersects(narrowCrease) == false)
+        #expect(layout.controlsFrame.intersects(narrowCrease) == false)
+    }
+
+    @Test("Mounted keyboard and trackpad fit inside narrow vertical and crease-reserved fallback panes")
+    func mountedKeyboardAndTrackpadFitNarrowFoldablePanes() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
+
+        let narrowSplitCrease = CGRect(x: 190, y: 0, width: 10, height: 640)
+        let narrowSplitObservation = FoldObservation(
+            hingePosture: .fullyOpen,
+            hingeAngleDegrees: 180,
+            divisionRegion: FoldDivisionRegion(frame: narrowSplitCrease, isActive: true)
+        )
+        store.inputMode = .macKeyboard
+        try await assertMountedKeyboardFitsPane(
+            store: store,
+            observation: narrowSplitObservation,
+            windowFrame: CGRect(x: 0, y: 0, width: 390, height: 640),
+            activeCrease: narrowSplitCrease
+        )
+
+        let narrowFallbackCrease = CGRect(x: 165, y: 0, width: 10, height: 640)
+        let narrowFallbackObservation = FoldObservation(
+            hingePosture: .fullyOpen,
+            hingeAngleDegrees: 180,
+            divisionRegion: FoldDivisionRegion(frame: narrowFallbackCrease, isActive: true)
+        )
+        try await assertMountedKeyboardFitsPane(
+            store: store,
+            observation: narrowFallbackObservation,
+            windowFrame: CGRect(x: 0, y: 0, width: 340, height: 640),
+            activeCrease: narrowFallbackCrease
+        )
+
+        store.inputMode = .trackpad
+        try await assertMountedWorkspaceHasNoOverlap(
+            store: store,
+            observation: narrowFallbackObservation,
+            windowFrame: CGRect(x: 0, y: 0, width: 340, height: 640),
+            expectedDisjointCrease: narrowFallbackCrease
+        )
     }
 
     @Test(
@@ -151,13 +203,16 @@ struct FoldablePoseLayoutTests {
             windowFrame: CGRect(x: 0, y: 0, width: 390, height: 844)
         )
     }
+}
 
-    private func assertMountedWorkspaceHasNoOverlap(
+private extension FoldablePoseLayoutTests {
+    func assertMountedWorkspaceHasNoOverlap(
         store: WorkspaceStore,
         observation: FoldObservation,
         windowFrame: CGRect,
         expectedVideoAboveCrease: CGRect? = nil,
-        expectedVideoLeadingCrease: CGRect? = nil
+        expectedVideoLeadingCrease: CGRect? = nil,
+        expectedDisjointCrease: CGRect? = nil
     ) async throws {
         try await TestWindowLease.withWindow(frame: windowFrame) { window in
             var measured = WorkspaceMeasuredFrames()
@@ -192,40 +247,128 @@ struct FoldablePoseLayoutTests {
                 .offsetBy(dx: -safeOrigin.x, dy: -safeOrigin.y)
             let trackpadRect = trackpadView.convert(trackpadView.bounds, to: window)
                 .offsetBy(dx: -safeOrigin.x, dy: -safeOrigin.y)
-            let stripRect = measured.utilityStripFrame
-            let safeSize = CGSize(
-                width: windowFrame.width - safeInsets.left - safeInsets.right,
-                height: windowFrame.height - safeInsets.top - safeInsets.bottom
+            let safeBounds = CGRect(
+                origin: .zero,
+                size: CGSize(
+                    width: windowFrame.width - safeInsets.left - safeInsets.right,
+                    height: windowFrame.height - safeInsets.top - safeInsets.bottom
+                )
             )
-            let safeBounds = CGRect(origin: .zero, size: safeSize)
-
-            #expect(stripRect.width > 100)
-            #expect(stripRect.height >= 24)
-            #expect(videoRect.width > 100)
-            #expect(videoRect.height > 80)
-            #expect(trackpadRect.width > 100)
-            #expect(trackpadRect.height > 80)
-            #expect(videoRect.intersects(trackpadRect) == false)
-            #expect(stripRect.intersects(videoRect) == false)
-            #expect(stripRect.intersects(trackpadRect) == false)
-            #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(stripRect))
-            #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(videoRect))
-            #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(trackpadRect))
-
-            if let horizontalCrease = expectedVideoAboveCrease {
-                #expect(videoRect.maxY <= horizontalCrease.minY + 1)
-                #expect(stripRect.minY >= horizontalCrease.maxY - 1)
-                #expect(trackpadRect.minY >= horizontalCrease.maxY - 1)
+            let creaseExpectation: CreaseExpectation? = if let horizontalCrease = expectedVideoAboveCrease {
+                .above(horizontalCrease)
+            } else if let verticalCrease = expectedVideoLeadingCrease {
+                .leading(verticalCrease)
+            } else if let disjointCrease = expectedDisjointCrease {
+                .disjoint(disjointCrease)
+            } else {
+                nil
             }
-            if let verticalCrease = expectedVideoLeadingCrease {
-                #expect(videoRect.maxX <= verticalCrease.minX + 1)
-                #expect(stripRect.minX >= verticalCrease.maxX - 1)
-                #expect(trackpadRect.minX >= verticalCrease.maxX - 1)
+            assertRegionFramesSeparate(
+                stripRect: measured.utilityStripFrame,
+                videoRect: videoRect,
+                trackpadRect: trackpadRect,
+                safeBounds: safeBounds,
+                creaseExpectation: creaseExpectation
+            )
+        }
+    }
+
+    enum CreaseExpectation {
+        case above(CGRect)
+        case leading(CGRect)
+        case disjoint(CGRect)
+    }
+
+    func assertRegionFramesSeparate(
+        stripRect: CGRect,
+        videoRect: CGRect,
+        trackpadRect: CGRect,
+        safeBounds: CGRect,
+        creaseExpectation: CreaseExpectation?
+    ) {
+        #expect(stripRect.width > 100)
+        #expect(stripRect.height >= 24)
+        #expect(videoRect.width > 100)
+        #expect(videoRect.height > 80)
+        #expect(trackpadRect.width > 100)
+        #expect(trackpadRect.height > 80)
+        #expect(videoRect.intersects(trackpadRect) == false)
+        #expect(stripRect.intersects(videoRect) == false)
+        #expect(stripRect.intersects(trackpadRect) == false)
+        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(stripRect))
+        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(videoRect))
+        #expect(safeBounds.insetBy(dx: -1, dy: -1).contains(trackpadRect))
+
+        switch creaseExpectation {
+        case let .above(horizontalCrease):
+            #expect(videoRect.maxY <= horizontalCrease.minY + 1)
+            #expect(stripRect.minY >= horizontalCrease.maxY - 1)
+            #expect(trackpadRect.minY >= horizontalCrease.maxY - 1)
+        case let .leading(verticalCrease):
+            #expect(videoRect.maxX <= verticalCrease.minX + 1)
+            #expect(stripRect.minX >= verticalCrease.maxX - 1)
+            #expect(trackpadRect.minX >= verticalCrease.maxX - 1)
+        case let .disjoint(disjointCrease):
+            #expect(videoRect.intersects(disjointCrease) == false)
+            #expect(stripRect.intersects(disjointCrease) == false)
+            #expect(trackpadRect.intersects(disjointCrease) == false)
+        case .none:
+            break
+        }
+    }
+
+    func assertMountedKeyboardFitsPane(
+        store: WorkspaceStore,
+        observation: FoldObservation,
+        windowFrame: CGRect,
+        activeCrease: CGRect
+    ) async throws {
+        let requiredKeys = ["123", "Space", "⏎", "←", "↓", "↑", "→"]
+        try await TestWindowLease.withWindow(frame: windowFrame) { window in
+            var measured = WorkspaceMeasuredFrames()
+            var keyFrames: [String: CGRect] = [:]
+            let root = WorkspaceRootView(
+                store: store,
+                foldObservationOverride: observation,
+                onMeasuredFramesChange: { measured = $0 }
+            )
+            .onPreferenceChange(MacKeyboardKeyFramesKey.self) { keyFrames = $0 }
+            let host = UIHostingController(rootView: root)
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return measured.controlsFrame.width > 10
+                    && requiredKeys.allSatisfy { keyFrames[$0] != nil }
+            }
+
+            #expect(measured.utilityStripFrame.intersects(activeCrease) == false)
+            #expect(measured.videoFrame.intersects(activeCrease) == false)
+            #expect(measured.controlsFrame.intersects(activeCrease) == false)
+
+            let frames = try requiredKeys.map { try #require(keyFrames[$0]) }
+            for frame in frames {
+                #expect(frame.width >= 20)
+                #expect(frame.height >= 24)
+                #expect(frame.minX >= -1)
+                #expect(frame.maxX <= measured.controlsFrame.width + 1)
+                #expect(frame.minY >= -1)
+                #expect(frame.maxY <= measured.controlsFrame.height + 1)
+            }
+            for index in frames.indices {
+                for other in frames.indices where other > index {
+                    let lhs = frames[index].insetBy(dx: 0.5, dy: 0.5)
+                    let rhs = frames[other].insetBy(dx: 0.5, dy: 0.5)
+                    #expect(lhs.intersects(rhs) == false)
+                }
             }
         }
     }
 
-    private static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
+    static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
         if let match = root as? T {
             return match
         }
@@ -237,7 +380,7 @@ struct FoldablePoseLayoutTests {
         return nil
     }
 
-    private func waitUntilMainActor(
+    func waitUntilMainActor(
         timeout: Duration = .seconds(5),
         condition: @MainActor () -> Bool
     ) async throws {
