@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "change": "testflight-xcode-cloud-icons",
+  "base": "96eefc08b00a0c7ba72f5ccc0e7c1460b8563ee5",
+  "scope": [
+    { "path": ".astack/**", "obligation": "REL-TF-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "REL-XC-1" },
+    { "path": ".gitignore", "obligation": "REL-XC-1" },
+    { "path": "Config/**", "obligation": "REL-XC-1" },
+    { "path": "project.yml", "obligation": "REL-TF-1" },
+    { "path": "apps/ClientApple/Assets.xcassets/**", "obligation": "REL-TF-1" },
+    { "path": "apps/ClientApple/Info.plist", "obligation": "REL-TF-1" },
+    { "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift", "obligation": "REL-TF-1" },
+    { "path": "apps/HostMac/Assets.xcassets/**", "obligation": "REL-TF-1" },
+    { "path": "apps/ci_scripts/ci_post_clone.sh", "obligation": "REL-XC-1" },
+    { "path": "docs/reference/testflight-xcode-cloud.md", "obligation": "REL-XC-1" },
+    { "path": "formal/*", "obligation": "REL-TF-1" },
+    { "path": "scripts/verify-xcode-cloud-setup.sh", "obligation": "REL-XC-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "symbol": "ClientRuntimeInfo"
+    },
+    "terms": ["Host", "Client", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Release archive never uses ad-hoc signing identity and carries Comonad Limited team 2NXKTJVY86",
+        "modelRef": "NoAdHocIdentityInRelease"
+      },
+      {
+        "name": "Xcode Cloud post-clone script requires a positive numeric CI_BUILD_NUMBER and keeps tracked files clean",
+        "modelRef": "ValidBuildNumberRequired"
+      },
+      {
+        "name": "Archived TestFlight bundle includes compiled AppIcon and all four iPad orientations",
+        "modelRef": "TestFlightMetadataComplete"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["REL-TF-1", "REL-XC-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Generated Xcode project and archived iOS VetroClient.app preserve TestFlight icon, orientation, version, and Automatic signing invariants"
+    },
+    "objects": [
+      {
+        "name": "BaseBuildConfig",
+        "link": {
+          "path": "Config/Base.xcconfig",
+          "symbol": "CURRENT_PROJECT_VERSION"
+        }
+      },
+      {
+        "name": "ProjectSpec",
+        "link": {
+          "path": "project.yml",
+          "symbol": "VetroClient"
+        }
+      },
+      {
+        "name": "ClientInfoPlist",
+        "link": {
+          "path": "apps/ClientApple/Info.plist",
+          "symbol": "UISupportedInterfaceOrientations"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "postCloneGenerate",
+        "from": "BaseBuildConfig",
+        "to": "ProjectSpec",
+        "link": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "CI_BUILD_NUMBER"
+        },
+        "effects": ["fs-write"]
+      },
+      {
+        "name": "verifyReleaseMetadata",
+        "from": "ProjectSpec",
+        "to": "ClientInfoPlist",
+        "link": {
+          "path": "scripts/verify-xcode-cloud-setup.sh",
+          "symbol": "verify_release_metadata"
+        },
+        "effects": ["fs-read"]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["verifyReleaseMetadata", "postCloneGenerate"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of xcodebuild Release build settings, generated Info.plist keys, and compiled Assets.car icon entries",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:xcode-cloud-post-clone" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:client-testflight-metadata" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:xcode-cloud-post-clone" }
+    ],
+    "typedWitness": "scripts/verify-xcode-cloud-setup.sh"
+  },
+  "abstraction": {
+    "hides": "XcodeGen project generation, gitignored Xcode Cloud build-number injection, Debug versus Release signing separation, and iOS/macOS AppIcon asset catalog compilation",
+    "callersKnow": [
+      "Debug and SelfHostedDebug stay ad-hoc signed with no team so contributors and GitHub Actions CI run without Apple credentials",
+      "Release and SelfHostedRelease use Automatic signing for team 2NXKTJVY86 so Xcode Cloud archives and distributes VetroClient to TestFlight",
+      "apps/ci_scripts/ci_post_clone.sh applies numeric CI_BUILD_NUMBER into gitignored Config/XcodeCloud.xcconfig and regenerates apps/Vetro.xcodeproj"
+    ],
+    "deletionTest": "Removing Config/Base.xcconfig and apps/ci_scripts/ci_post_clone.sh would force committing generated apps/Vetro.xcodeproj or manually bumping Info.plist before each TestFlight build.",
+    "alternatives": [
+      {
+        "name": "Commit generated apps/Vetro.xcodeproj directly to Git",
+        "rejectedBecause": "Creates merge conflicts against project.yml and diverges from the repository XcodeGen single-source-of-truth decision"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "CI_BUILD_NUMBER"
+        },
+        "modelAction": "GenerateProject"
+      },
+      {
+        "concrete": {
+          "path": "project.yml",
+          "symbol": "DEVELOPMENT_TEAM"
+        },
+        "modelAction": "ArchiveRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+          "symbol": "clientBundleMeetsTestFlightMetadataRequirements"
+        },
+        "modelAction": "BuildDebug"
+      }
+    ],
+    "omitted": ["App Store Connect account app-record creation, GitHub Xcode Cloud app authorization, and first-build export compliance submission owned by the account holder"]
+  },
+  "model": {
+    "module": "formal/XcodeCloudReleaseConfig.tla",
+    "config": "formal/XcodeCloudReleaseConfig.cfg",
+    "dependencies": [],
+    "bounds": ["Single clone-generate-archive lifecycle covering invalid build-number rejection, Release Automatic signing with team 2NXKTJVY86, and Debug ad-hoc builds"],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoAdHocIdentityInRelease",
+      "ValidBuildNumberRequired",
+      "TestFlightMetadataComplete"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/XcodeCloudReleaseConfig.tla",
+    "action": "ArchiveRelease",
+    "original": "    /\\ LET releaseIdentity == \"apple_dev\"\n",
+    "replacement": "    /\\ LET releaseIdentity == \"adhoc\"\n",
+    "defect": "ArchiveRelease permits ad-hoc signing identity in Release, violating NoAdHocIdentityInRelease",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoAdHocIdentityInRelease"
+    }
+  },
+  "limits": [
+    "Finite model proves Release builds reject ad-hoc signing, post-clone rejects invalid build numbers without dirtying tracked files, and archived TestFlight bundles require AppIcon and all four iPad orientations.",
+    "Local and CI scripts verify ci_post_clone.sh, Release build settings, iOS arm64 Release archive compilation (Assets.car and Info.plist), and VetroClient bundle metadata tests.",
+    "App Store Connect app-record setup, Xcode Cloud GitHub authorization, Apple-managed distribution signing, and TestFlight upload require the owner's Apple Developer session."
+  ]
+}
