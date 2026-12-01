@@ -98,6 +98,19 @@ struct FoldablePoseLayoutTests {
         #expect(layout.utilityStripFrame.intersects(narrowCrease) == false)
         #expect(layout.videoFrame.intersects(narrowCrease) == false)
         #expect(layout.controlsFrame.intersects(narrowCrease) == false)
+
+        let shortHorizontalCrease = CGRect(x: 0, y: 135, width: 340, height: 10)
+        let shortHorizontalSnapshot = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 340, height: 280),
+            hingePosture: .partiallyOpen,
+            hingeAngleDegrees: 100,
+            divisionRegion: FoldDivisionRegion(frame: shortHorizontalCrease, isActive: true),
+            isCompactWidth: true
+        )
+        let shortLayout = FoldGeometryAdapter.computeLayout(for: shortHorizontalSnapshot)
+        #expect(shortLayout.creaseFrame == shortHorizontalCrease)
+        #expect(shortLayout.hasZeroOverlap)
+        #expect(shortLayout.fitsInside(shortHorizontalSnapshot.containerSize))
     }
 
     @Test("Mounted keyboard and trackpad fit inside narrow vertical and crease-reserved fallback panes")
@@ -144,6 +157,20 @@ struct FoldablePoseLayoutTests {
             observation: narrowFallbackObservation,
             windowFrame: CGRect(x: 0, y: 0, width: 340, height: 640),
             expectedDisjointCrease: narrowFallbackCrease
+        )
+
+        let shortCrease = CGRect(x: 0, y: 135, width: 340, height: 10)
+        let shortObservation = FoldObservation(
+            hingePosture: .partiallyOpen,
+            hingeAngleDegrees: 100,
+            divisionRegion: FoldDivisionRegion(frame: shortCrease, isActive: true)
+        )
+        store.inputMode = .macKeyboard
+        try await assertMountedShortKeyboardScrollsWithinPane(
+            store: store,
+            observation: shortObservation,
+            windowFrame: CGRect(x: 0, y: 0, width: 340, height: 280),
+            activeCrease: shortCrease
         )
     }
 
@@ -365,6 +392,41 @@ private extension FoldablePoseLayoutTests {
                     #expect(lhs.intersects(rhs) == false)
                 }
             }
+        }
+    }
+
+    func assertMountedShortKeyboardScrollsWithinPane(
+        store: WorkspaceStore,
+        observation: FoldObservation,
+        windowFrame: CGRect,
+        activeCrease: CGRect
+    ) async throws {
+        try await TestWindowLease.withWindow(frame: windowFrame) { window in
+            var measured = WorkspaceMeasuredFrames()
+            let root = WorkspaceRootView(
+                store: store,
+                foldObservationOverride: observation,
+                onMeasuredFramesChange: { measured = $0 }
+            )
+            let host = UIHostingController(rootView: root)
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return measured.controlsFrame.width > 10
+                    && Self.firstSubview(ofType: UIScrollView.self, in: window) != nil
+            }
+
+            #expect(measured.utilityStripFrame.intersects(activeCrease) == false)
+            #expect(measured.videoFrame.intersects(activeCrease) == false)
+            #expect(measured.controlsFrame.intersects(activeCrease) == false)
+            let scrollView = try #require(Self.firstSubview(ofType: UIScrollView.self, in: window))
+            let scrollRect = scrollView.convert(scrollView.bounds, to: window)
+            #expect(scrollRect.intersects(activeCrease) == false)
+            #expect(scrollRect.height <= measured.controlsFrame.height + 1)
         }
     }
 

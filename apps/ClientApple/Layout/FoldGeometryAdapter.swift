@@ -255,7 +255,7 @@ enum FoldGeometryAdapter {
         let fullBounds = CGRect(origin: .zero, size: snapshot.containerSize)
         if let active = activeClippedCrease(from: snapshot) {
             let safeRegion = largestCreaseFreeRegion(for: active, in: snapshot.containerSize)
-            if safeRegion.width >= 100, safeRegion.height >= 140 {
+            if safeRegion.width > 0, safeRegion.height > 0 {
                 return computeStackedLayout(
                     pose: pose,
                     bounds: safeRegion,
@@ -299,19 +299,20 @@ enum FoldGeometryAdapter {
         metrics: StackedLayoutMetrics,
         creaseFrame: CGRect?
     ) -> WorkspaceLayoutRects {
-        let contentX = bounds.minX + metrics.horizontalPadding
-        let contentWidth = max(1, bounds.width - metrics.horizontalPadding * 2)
-        let effectiveStripHeight = min(metrics.stripHeight, max(1, (bounds.height - metrics.verticalPadding * 2) * 0.2))
-        let remainingHeight = max(
-            2,
-            bounds.height - metrics.verticalPadding * 2 - effectiveStripHeight - metrics.spacing * 2
-        )
-        let videoHeight = floor(remainingHeight * 0.5)
+        let padX = min(metrics.horizontalPadding, floor(max(0, bounds.width - 1) / 2))
+        let padY = min(metrics.verticalPadding, floor(max(0, bounds.height - 3) / 4))
+        let innerHeight = max(3, bounds.height - padY * 2)
+        let spacing = min(metrics.spacing, floor(max(0, innerHeight - 3) / 4))
+        let contentX = bounds.minX + padX
+        let contentWidth = max(1, bounds.width - padX * 2)
+        let effectiveStripHeight = min(metrics.stripHeight, max(1, floor(innerHeight * 0.2)))
+        let remainingHeight = max(2, innerHeight - effectiveStripHeight - spacing * 2)
+        let videoHeight = max(1, floor(remainingHeight * 0.5))
         let controlsHeight = max(1, remainingHeight - videoHeight)
 
-        let stripY = bounds.minY + metrics.verticalPadding
-        let videoY = stripY + effectiveStripHeight + metrics.spacing
-        let controlsY = videoY + videoHeight + metrics.spacing
+        let stripY = bounds.minY + padY
+        let videoY = stripY + effectiveStripHeight + spacing
+        let controlsY = videoY + videoHeight + spacing
 
         return WorkspaceLayoutRects(
             pose: pose,

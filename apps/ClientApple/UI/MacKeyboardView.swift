@@ -35,6 +35,7 @@ struct MacKeyboardView: View {
         let keySpacing: CGFloat
         let keyHeight: CGFloat
         let innerWidth: CGFloat
+        let needsVerticalScroll: Bool
 
         init(size: CGSize) {
             let width = size.width > 0 ? size.width : 320
@@ -46,6 +47,8 @@ struct MacKeyboardView: View {
             innerWidth = max(1, width - padding * 2)
             let rows: CGFloat = isNarrow ? 6 : 5
             let usableHeight = height - padding * 2 - rowSpacing * (rows - 1)
+            let minimumHeight = padding * 2 + rowSpacing * (rows - 1) + rows * 24
+            needsVerticalScroll = height < minimumHeight
             keyHeight = min(36, max(24, floor(usableHeight / rows)))
         }
     }
@@ -53,31 +56,44 @@ struct MacKeyboardView: View {
     var body: some View {
         GeometryReader { proxy in
             let metrics = KeyboardMetrics(size: proxy.size)
-            VStack(spacing: metrics.rowSpacing) {
-                modifierStrip(metrics: metrics)
-                keyRow(showingSymbols ? Self.digitRow : Self.letterRow1, metrics: metrics)
-                keyRow(showingSymbols ? Self.symbolRow2 : Self.letterRow2, metrics: metrics)
-                HStack(spacing: metrics.keySpacing) {
-                    keyRow(showingSymbols ? Self.symbolRow3 : Self.letterRow3, metrics: metrics)
-                    flexibleActionKey(
-                        "⌫",
-                        scancode: MacKeycodeMap.deleteBackward,
-                        minWidth: metrics.isNarrow ? 20 : 36,
-                        maxWidth: metrics.isNarrow ? 28 : 48,
-                        height: metrics.keyHeight
-                    )
-                }
-                if metrics.isNarrow {
-                    narrowBottomRows(metrics: metrics)
+            Group {
+                if metrics.needsVerticalScroll {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        keyboardRows(metrics: metrics)
+                    }
                 } else {
-                    bottomRow(metrics: metrics)
+                    keyboardRows(metrics: metrics)
                 }
             }
-            .padding(metrics.padding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
             .coordinateSpace(name: Self.coordinateSpaceName)
         }
+    }
+
+    private func keyboardRows(metrics: KeyboardMetrics) -> some View {
+        VStack(spacing: metrics.rowSpacing) {
+            modifierStrip(metrics: metrics)
+            keyRow(showingSymbols ? Self.digitRow : Self.letterRow1, metrics: metrics)
+            keyRow(showingSymbols ? Self.symbolRow2 : Self.letterRow2, metrics: metrics)
+            HStack(spacing: metrics.keySpacing) {
+                keyRow(showingSymbols ? Self.symbolRow3 : Self.letterRow3, metrics: metrics)
+                flexibleActionKey(
+                    "⌫",
+                    scancode: MacKeycodeMap.deleteBackward,
+                    minWidth: metrics.isNarrow ? 20 : 36,
+                    maxWidth: metrics.isNarrow ? 28 : 48,
+                    height: metrics.keyHeight
+                )
+            }
+            if metrics.isNarrow {
+                narrowBottomRows(metrics: metrics)
+            } else {
+                bottomRow(metrics: metrics)
+            }
+        }
+        .padding(metrics.padding)
     }
 
     private func modifierStrip(metrics: KeyboardMetrics) -> some View {
