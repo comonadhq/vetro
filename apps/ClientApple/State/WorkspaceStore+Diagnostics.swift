@@ -140,14 +140,19 @@ extension WorkspaceStore {
         transport: any ClientTransportSession,
         record: PairedHostRecord,
         hostKey: NoisePublicKey,
-        preferredRoute: TransportRoute?
+        preferredRoute: TransportRoute?,
+        token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
         if let preferredRoute {
             return try await dialSingleRoute(
                 preferredRoute,
                 transport: transport,
-                hostKey: hostKey
+                hostKey: hostKey,
+                token: token
             )
+        }
+        guard isActiveConnectToken(token) else {
+            throw ClientPairingError.transportFailed("Connection cancelled.")
         }
         let fingerprint = String(record.publicKeyHex.prefix(16))
         if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
@@ -159,80 +164,77 @@ extension WorkspaceStore {
         return try await dialRecordedRoutes(
             record.parsedRoutes,
             transport: transport,
-            hostKey: hostKey
+            hostKey: hostKey,
+            token: token
         )
+    }
+
+    private enum ReconnectDialResolution {
+        case ready(ResolvedDialTarget)
+        case blockedByTier
+        case unsupported
+        case unresolvable(TransportRoute)
     }
 
     private func dialSingleRoute(
         _ route: TransportRoute,
         transport: any ClientTransportSession,
-        hostKey: NoisePublicKey
+        hostKey: NoisePublicKey,
+        token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+        switch try await resolveAuthorizedDialTarget(route, token: token) {
+        case .blockedByTier:
             throw ClientPairingError.remoteTransportRequiresPersonal
-        }
-        let resolved = await resolveDialTarget(route)
-        if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-            throw ClientPairingError.remoteTransportRequiresPersonal
-        }
-        guard resolved.effectiveRoute.quicHostPort != nil else {
+        case .unsupported:
             throw ClientPairingError.transportFailed(
                 "Cloudflare Tunnel routes are not enabled in this release yet."
             )
-        }
-        guard let target = resolved.target else {
+        case let .unresolvable(effectiveRoute):
             throw ClientPairingError.transportFailed(
-                "Could not resolve route \(resolved.effectiveRoute.canonicalString)."
+                "Could not resolve route \(effectiveRoute.canonicalString)."
             )
+        case let .ready(target):
+            try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
         }
-        return try await dialTargetHosts(target, transport: transport, hostKey: hostKey)
     }
 
     private func dialRecordedRoutes(
         _ routes: [TransportRoute],
         transport: any ClientTransportSession,
-        hostKey: NoisePublicKey
+        hostKey: NoisePublicKey,
+        token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
         var lastError: Error?
         var attemptedAnyRoute = false
         var skippedRemoteForTier = false
         for route in routes {
-            if Task.isCancelled {
-                throw ClientPairingError.transportFailed("Connection cancelled.")
-            }
-            let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-            if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            switch try await resolveAuthorizedDialTarget(route, token: token) {
+            case .blockedByTier:
                 skippedRemoteForTier = true
+            case .unsupported:
                 continue
-            }
-            let resolved = await resolveDialTarget(route)
-            if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-                skippedRemoteForTier = true
-                continue
-            }
-            guard resolved.effectiveRoute.quicHostPort != nil else {
-                continue
-            }
-            guard let target = resolved.target else {
+            case let .unresolvable(effectiveRoute):
                 lastError = ClientPairingError.transportFailed(
-                    "Could not resolve route \(resolved.effectiveRoute.canonicalString)."
+                    "Could not resolve route \(effectiveRoute.canonicalString)."
                 )
-                continue
-            }
-            attemptedAnyRoute = true
-            do {
-                return try await dialTargetHosts(target, transport: transport, hostKey: hostKey)
-            } catch let pairingError as ClientPairingError where pairingError == .remoteTransportRequiresPersonal {
-                skippedRemoteForTier = true
-                continue
-            } catch let adapterError as NetworkAdapterError {
-                lastError = adapterError
-                if Self.isDefinitiveReconnectRejection(adapterError) {
-                    throw adapterError
+            case let .ready(target):
+                attemptedAnyRoute = true
+                do {
+                    return try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
+                } catch let pairingError as ClientPairingError
+                    where pairingError == .remoteTransportRequiresPersonal {
+                    skippedRemoteForTier = true
+                } catch let adapterError as NetworkAdapterError {
+                    lastError = adapterError
+                    if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(adapterError) {
+                        throw adapterError
+                    }
+                } catch {
+                    if !isActiveConnectToken(token) {
+                        throw error
+                    }
+                    lastError = error
                 }
-            } catch {
-                lastError = error
             }
         }
         if !attemptedAnyRoute, skippedRemoteForTier {
@@ -241,14 +243,42 @@ extension WorkspaceStore {
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
     }
 
+    private func resolveAuthorizedDialTarget(
+        _ route: TransportRoute,
+        token: UUID
+    ) async throws -> ReconnectDialResolution {
+        if Task.isCancelled || !isActiveConnectToken(token) {
+            throw ClientPairingError.transportFailed("Connection cancelled.")
+        }
+        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+        if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            return .blockedByTier
+        }
+        let resolved = await resolveDialTarget(route)
+        if Task.isCancelled || !isActiveConnectToken(token) {
+            throw ClientPairingError.transportFailed("Connection cancelled.")
+        }
+        if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            return .blockedByTier
+        }
+        guard resolved.effectiveRoute.quicHostPort != nil else {
+            return .unsupported
+        }
+        guard let target = resolved.target else {
+            return .unresolvable(resolved.effectiveRoute)
+        }
+        return .ready(target)
+    }
+
     private func dialTargetHosts(
         _ target: ResolvedDialTarget,
         transport: any ClientTransportSession,
-        hostKey: NoisePublicKey
+        hostKey: NoisePublicKey,
+        token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
         var lastError: Error?
         for dialHost in target.dialHosts {
-            if Task.isCancelled {
+            if Task.isCancelled || !isActiveConnectToken(token) {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
             if !target.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
@@ -263,12 +293,16 @@ extension WorkspaceStore {
                 return (sas, target.effectiveRoute)
             } catch {
                 lastError = error
-                if Self.isDefinitiveReconnectRejection(error) {
+                if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(error) {
                     throw error
                 }
             }
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+    }
+
+    private func isActiveConnectToken(_ token: UUID) -> Bool {
+        activeSessionToken == token && activeConnectToken == token
     }
 
     private func resolveEffectiveRoute(_ route: TransportRoute) async -> TransportRoute {

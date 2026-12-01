@@ -50,14 +50,18 @@ extension WorkspaceStore {
                 transport: prepared.transport,
                 record: record,
                 hostKey: prepared.hostKey,
-                preferredRoute: preferredRoute
+                preferredRoute: preferredRoute,
+                token: token
             )
         } catch {
             await handleConnectFailure(error, transport: prepared.transport, token: token)
+            guard activeSessionToken == token, activeConnectToken == token else {
+                return
+            }
             throw error
         }
 
-        guard activeSessionToken == token else {
+        guard activeSessionToken == token, activeConnectToken == token else {
             await prepared.transport.close()
             return
         }

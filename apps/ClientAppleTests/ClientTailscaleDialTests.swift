@@ -69,6 +69,71 @@ struct ClientTailscaleDialTests {
         #expect(dnsCalls.withLock { $0 } == 3)
     }
 
+    @Test("Disconnect during Tailscale hostname DNS prevents stale socket open on single and recorded dial paths")
+    func disconnectDuringTailscaleDNSPreventsSocketOpen() async {
+        let singleGate = DialDNSGate()
+        let recordedGate = DialDNSGate()
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let transport = RecordingRouteTransport()
+        let store = makeDialTestStore(
+            billingClient: billingClient,
+            transport: transport,
+            onProbe: { _ in },
+            dnsResolver: { host in
+                if host == "single.ts.net" {
+                    await singleGate.enterAndWait()
+                    return ["100.80.12.5"]
+                }
+                if host == "recorded.ts.net" {
+                    await recordedGate.enterAndWait()
+                    return ["100.80.12.6"]
+                }
+                return []
+            }
+        )
+        await store.refreshEntitlement()
+
+        let singleHost = PairedHostRecord(
+            hostName: "Single TS Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["ts://single.ts.net:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let singleTask = Task { @MainActor in
+            try await store.connect(
+                to: singleHost,
+                preferredRoute: .tailscaleDirect(host: "single.ts.net", port: 54321)
+            )
+        }
+        await singleGate.waitUntilEntered()
+        await store.disconnect(reason: "user cancelled")
+        await singleGate.release()
+        _ = try? await singleTask.value
+        #expect(await transport.connectAttempts.isEmpty)
+        #expect(store.connectionState == .disconnected)
+        #expect(store.operationState == .idle)
+
+        let recordedHost = PairedHostRecord(
+            hostName: "Recorded TS Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["ts://recorded.ts.net:54321"],
+            pairedAtUnixSeconds: 1001,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let recordedTask = Task { @MainActor in
+            try await store.connect(to: recordedHost)
+        }
+        await recordedGate.waitUntilEntered()
+        await store.disconnect(reason: "user cancelled")
+        await recordedGate.release()
+        _ = try? await recordedTask.value
+        #expect(await transport.connectAttempts.isEmpty)
+        #expect(store.connectionState == .disconnected)
+        #expect(store.operationState == .idle)
+    }
+
     private func makeDialTestStore(
         billingClient: CountingStoreKitClient,
         transport: RecordingRouteTransport,
@@ -97,6 +162,30 @@ struct ClientTailscaleDialTests {
             },
             hostAddressResolver: dnsResolver
         )
+    }
+}
+
+private actor DialDNSGate {
+    private var entered = false
+    private var enteredWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func enterAndWait() async {
+        entered = true
+        enteredWaiter?.resume()
+        enteredWaiter = nil
+        await withCheckedContinuation { releaseWaiter = $0 }
+    }
+
+    func waitUntilEntered() async {
+        if !entered {
+            await withCheckedContinuation { enteredWaiter = $0 }
+        }
+    }
+
+    func release() {
+        releaseWaiter?.resume()
+        releaseWaiter = nil
     }
 }
 
