@@ -176,8 +176,8 @@ struct ConnectionCheckEngineTests {
         #expect(elapsed < .seconds(1))
     }
 
-    @Test("Pending fallback entitlement check does not block first probe success or start second probe after denial")
-    func pendingFallbackEntitlementDoesNotBlockResultsOrStartFallbackAfterDenial() async {
+    @Test("Pending fallback entitlement check does not block first probe success")
+    func pendingFallbackEntitlementDoesNotBlockFirstProbeSuccess() async {
         let hostKey = NoisePrivateKey().publicKey
         let successFirstStarted = Mutex(false)
         let successEngine = ConnectionCheckEngine(
@@ -203,9 +203,14 @@ struct ConnectionCheckEngineTests {
             timeoutSeconds: 0.5
         )
         #expect(successResult.status == .reachable(latencyMs: 6))
+    }
 
+    @Test("Host denial settles while fallback entitlement is held and never starts second probe")
+    func hostDenialSettlesWhileFallbackEntitlementIsPending() async {
+        let hostKey = NoisePrivateKey().publicKey
         let denialFirstStarted = Mutex(false)
-        let denialGate = ProbeCheckGate()
+        let authEnteredGate = ProbeCheckGate()
+        let releaseAuthGate = ProbeCheckGate()
         let probedHosts = Mutex<[String]>([])
         let denialEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
@@ -213,7 +218,8 @@ struct ConnectionCheckEngineTests {
                 probedHosts.withLock { $0.append(host) }
                 if host == "100.80.12.5" {
                     denialFirstStarted.withLock { $0 = true }
-                    await denialGate.waitUntilEntered()
+                    let entered = await authEnteredGate.waitUntilEntered(timeoutSeconds: 1.0)
+                    #expect(entered == true)
                     throw .tailscalePeerDenied("policy denied")
                 }
                 return 3
@@ -224,18 +230,20 @@ struct ConnectionCheckEngineTests {
             hostPublicKey: hostKey,
             canUseBYORemote: {
                 if denialFirstStarted.withLock({ $0 }) {
-                    denialGate.markEntered()
-                    try? await Task.sleep(for: .milliseconds(80))
+                    authEnteredGate.markEntered()
+                    await releaseAuthGate.waitUntilEntered(timeoutSeconds: 2.0)
                 }
                 return true
             },
             timeoutSeconds: 1.5
         )
-        #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
         if case .authFailed = denialResult.status {
         } else {
-            Issue.record("Expected .authFailed without starting second probe")
+            Issue.record("Expected .authFailed while fallback authorization was still held")
         }
+        releaseAuthGate.markEntered()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
     }
 
     @Test("Slow synchronous cancellation on first probe does not delay cancellation of second probe")
