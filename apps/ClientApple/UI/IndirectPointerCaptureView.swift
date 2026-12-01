@@ -14,16 +14,32 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
     }
 }
 
+enum PinchZoomPhase: Equatable, Sendable {
+    case idle
+    case active(
+        startScale: CGFloat,
+        anchorHostPoint: CGPoint,
+        lastValidLocation: CGPoint,
+        hasMultiTouchContacts: Bool
+    )
+}
+
 @MainActor
 final class IndirectPointerCaptureUIView: UIView {
     var store: WorkspaceStore
+    private(set) var pinchPhase: PinchZoomPhase = .idle
+    private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
+        target: self,
+        action: #selector(handleScreenPinch(_:))
+    )
 
     init(store: WorkspaceStore) {
         self.store = store
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
+        clipsToBounds = true
         backgroundColor = .clear
-        installIndirectPointerGestures()
+        installSurfaceGestures()
     }
 
     @available(*, unavailable)
@@ -86,13 +102,114 @@ final class IndirectPointerCaptureUIView: UIView {
         store.enqueueCancelIndirectPointerButtons()
     }
 
-    private func installIndirectPointerGestures() {
+    private func installSurfaceGestures() {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
         addGestureRecognizer(hover)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
         addGestureRecognizer(scrollPan)
+        pinchGestureRecognizer.cancelsTouchesInView = false
+        addGestureRecognizer(pinchGestureRecognizer)
+    }
+
+    @objc private func handleScreenPinch(_ recognizer: UIPinchGestureRecognizer) {
+        handlePinch(
+            state: recognizer.state,
+            scale: recognizer.scale,
+            location: recognizer.location(in: self),
+            touchCount: recognizer.numberOfTouches
+        )
+    }
+
+    func handlePinch(
+        state: UIGestureRecognizer.State,
+        scale: CGFloat,
+        location: CGPoint,
+        touchCount: Int
+    ) {
+        let canZoom = store.isSceneActive
+            && !store.isModalPresented
+            && !store.faceIDLockController.shouldBlockVideoFrames
+        switch state {
+        case .began:
+            beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
+        case .changed:
+            guard canZoom,
+                  case let .active(startScale, anchorHostPoint, lastValidLocation, hadMultiTouch) = pinchPhase
+            else {
+                pinchPhase = .idle
+                return
+            }
+            let hasMultiTouch = hadMultiTouch || touchCount >= 2
+            let effectiveLocation = (touchCount >= 2 || (!hasMultiTouch && touchCount == 0))
+                ? location
+                : lastValidLocation
+            pinchPhase = .active(
+                startScale: startScale,
+                anchorHostPoint: anchorHostPoint,
+                lastValidLocation: effectiveLocation,
+                hasMultiTouchContacts: hasMultiTouch
+            )
+            applyPinchZoom(
+                startScale: startScale,
+                gestureScale: scale,
+                anchorHostPoint: anchorHostPoint,
+                location: effectiveLocation,
+                settle: false
+            )
+        case .ended:
+            if canZoom,
+               case let .active(startScale, anchorHostPoint, lastValidLocation, _) = pinchPhase {
+                applyPinchZoom(
+                    startScale: startScale,
+                    gestureScale: scale,
+                    anchorHostPoint: anchorHostPoint,
+                    location: touchCount >= 2 ? location : lastValidLocation,
+                    settle: true
+                )
+            }
+            pinchPhase = .idle
+        case .cancelled, .failed, .possible:
+            pinchPhase = .idle
+        @unknown default:
+            pinchPhase = .idle
+        }
+    }
+
+    private func beginPinch(at location: CGPoint, touchCount: Int, canZoom: Bool) {
+        guard canZoom, bounds.width > 0, bounds.height > 0 else {
+            pinchPhase = .idle
+            return
+        }
+        let anchorHostPoint = store.cursorState.normalizedPoint(
+            for: location,
+            in: bounds.size,
+            videoSize: store.videoRenderer.videoSize
+        )
+        pinchPhase = .active(
+            startScale: store.cursorState.zoomScale,
+            anchorHostPoint: anchorHostPoint,
+            lastValidLocation: location,
+            hasMultiTouchContacts: touchCount >= 2
+        )
+    }
+
+    private func applyPinchZoom(
+        startScale: CGFloat,
+        gestureScale: CGFloat,
+        anchorHostPoint: CGPoint,
+        location: CGPoint,
+        settle: Bool
+    ) {
+        let rawScale = ClientZoomPolicy.pinchZoomScale(startScale: startScale, gestureScale: gestureScale)
+        let targetScale = settle ? ClientZoomPolicy.settledPinchZoomScale(rawScale) : rawScale
+        store.setZoomScale(
+            targetScale,
+            anchoringHostPoint: anchorHostPoint,
+            at: location,
+            in: bounds.size
+        )
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {

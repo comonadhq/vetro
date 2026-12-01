@@ -17,8 +17,6 @@ struct WorkspaceRootView: View {
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
-    private let zoomStops: [CGFloat] = [1.0, 1.5, 2.0, 3.0]
-
     private var isAnyModalPresented: Bool {
         showingPairingSheet || showingInputCheck || showingGroupManager || store.upgradePromptReason != nil
     }
@@ -151,15 +149,18 @@ struct WorkspaceRootView: View {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
             .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
             .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
+            .zIndex(2)
 
             VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
                 .overlay {
                     IndirectPointerCaptureView(store: store)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
                 .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
+                .zIndex(0)
 
             Group {
                 if store.inputMode == .trackpad {
@@ -171,6 +172,7 @@ struct WorkspaceRootView: View {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
             .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
             .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
+            .zIndex(1)
         }
     }
 
@@ -211,12 +213,12 @@ struct WorkspaceRootView: View {
                     Image(systemName: "display.2")
                 }
             }
-            Button(zoomLabel) {
-                cycleZoom()
-            }
-            .font(.caption.monospacedDigit().weight(.semibold))
-            .buttonStyle(.bordered)
-            .controlSize(isCompact ? .small : .regular)
+            ZoomScaleControlView(
+                zoomScale: store.cursorState.zoomScale,
+                viewportCenter: store.cursorState.activeViewportCenter,
+                isCompact: isCompact,
+                onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
+            )
             Button {
                 store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
             } label: {
@@ -250,19 +252,5 @@ struct WorkspaceRootView: View {
                 value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
             )
         }
-    }
-
-    private var zoomLabel: String {
-        let scale = store.cursorState.zoomScale
-        if scale == floor(scale) {
-            return "\(Int(scale))x"
-        }
-        return String(format: "%.1fx", scale)
-    }
-
-    private func cycleZoom() {
-        let current = store.cursorState.zoomScale
-        let nextIndex = zoomStops.firstIndex { abs($0 - current) < 0.05 }.map { ($0 + 1) % zoomStops.count } ?? 0
-        store.setZoomScale(zoomStops[nextIndex])
     }
 }
