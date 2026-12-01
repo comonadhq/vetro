@@ -214,7 +214,7 @@ final class WorkspaceStore {
         do {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
             pairedHosts = try await hostStore.loadHosts()
-            if activeConnectedHostPublicKeyHex == record.publicKeyHex, connectionState.isConnected {
+            if activeConnectedHostPublicKeyHex == record.publicKeyHex {
                 await disconnect(reason: "host removed")
             }
         } catch {

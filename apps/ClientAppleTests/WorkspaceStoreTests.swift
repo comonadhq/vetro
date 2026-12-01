@@ -354,7 +354,7 @@ extension WorkspaceStoreTests {
         }
         await gatedTransport.waitUntilPairingPaused()
 
-        await store.removeHost(record)
+        try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
         await gatedTransport.resumePairing()
         await connectTask.value
 
@@ -363,6 +363,24 @@ extension WorkspaceStoreTests {
         #expect(store.activeConnectedHostPublicKeyHex == nil)
         #expect(store.operationState == .idle)
         #expect(await gatedTransport.closed)
+
+        let pendingWelcomeTransport = GatedPairingTransport(pairError: nil, pauseConnect: false, pauseWelcome: true)
+        let pendingStore = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in pendingWelcomeTransport }
+        )
+        try await hostStore.saveHost(record)
+        await pendingStore.loadPairedHosts()
+        try await pendingStore.connect(to: record)
+        #expect(pendingStore.connectionState == .connecting(hostName: "Studio Mac"))
+        await pendingStore.removeHost(record)
+        #expect(pendingStore.connectionState == .disconnected)
+        #expect(pendingStore.activeTransport == nil)
+        #expect(pendingStore.activeConnectedHostPublicKeyHex == nil)
+        #expect(pendingStore.operationState == .idle)
+        #expect(await pendingWelcomeTransport.closed)
 
         let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
         store.activeConnectedHostPublicKeyHex = record.publicKeyHex

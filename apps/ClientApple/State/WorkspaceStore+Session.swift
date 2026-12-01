@@ -106,6 +106,10 @@ extension WorkspaceStore {
                 supportsHEVC: true
             )
         )
+        guard activeSessionToken == token else {
+            await transport.close()
+            return false
+        }
 
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
