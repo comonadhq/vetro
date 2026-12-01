@@ -305,6 +305,7 @@ struct FaceIDLockTests {
         _ = await liveUnlockTask.value
         #expect(lockController.shouldBlockVideoFrames)
 
+        await store.handleScenePhaseChange(.inactive)
         await store.handleScenePhaseChange(.active)
         #expect(lockController.isLocked == false)
         #expect(lockController.shouldBlockVideoFrames == false)

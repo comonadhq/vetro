@@ -138,13 +138,17 @@ final class FaceIDLockController {
     }
 
     func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
+        let previousState = sceneState
         sceneState = isBackground ? .background : .inactive
         guard isLockEnabled else {
             return
         }
         isPrivacyBlanked = true
         isLocked = true
-        if isBackground || !isAuthenticating {
+        if isBackground {
+            lockGeneration &+= 1
+            pendingAuthenticatedGeneration = nil
+        } else if previousState == .active, !isAuthenticating {
             lockGeneration &+= 1
             pendingAuthenticatedGeneration = nil
         }
