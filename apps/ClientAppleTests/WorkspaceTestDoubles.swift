@@ -357,7 +357,7 @@ final class LoopbackLANHostFixture: Sendable {
             hostName: hostName
         ).encodeURI()
         let fixture = LoopbackLANHostFixture(server: hostServer, pairingURI: uri)
-        await hostServer.setFrameHandler { sessionID, action, server in
+        await hostServer.setFrameHandler { [weak fixture] sessionID, action, server in
             switch action {
             case .acceptControl(.hello):
                 let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
@@ -371,7 +371,7 @@ final class LoopbackLANHostFixture: Sendable {
                     try? await server.sendFrame(frame, forSession: sessionID)
                 }
             case let .acceptInput(event):
-                fixture.receivedInputs.withLock { $0.append(event) }
+                fixture?.receivedInputs.withLock { $0.append(event) }
             default:
                 break
             }

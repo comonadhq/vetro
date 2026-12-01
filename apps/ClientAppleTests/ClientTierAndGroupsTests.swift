@@ -350,7 +350,8 @@ private extension ClientTierAndGroupsTests {
         }
 
         let fixture = try await LoopbackLANHostFixture.start(hostName: "Offline LAN Mac")
-        defer { Task { await fixture.server.stop() } }
+        let server = fixture.server
+        defer { Task { await server.stop() } }
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: liveClient)

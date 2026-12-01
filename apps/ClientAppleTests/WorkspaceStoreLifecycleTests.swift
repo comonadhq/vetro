@@ -177,6 +177,20 @@ struct WorkspaceStoreLifecycleTests {
         await store.disconnect(reason: "test cleanup")
     }
 
+    @Test("LoopbackLANHostFixture releases fixture and server after stop without retain cycles")
+    func loopbackLANHostFixtureDeallocatesAfterStop() async throws {
+        weak var weakFixture: LoopbackLANHostFixture?
+        weak var weakServer: AnyObject?
+        do {
+            let fixture = try await LoopbackLANHostFixture.start(hostName: "Dealloc Check")
+            weakFixture = fixture
+            weakServer = fixture.server
+            await fixture.server.stop()
+        }
+        #expect(weakFixture == nil)
+        #expect(weakServer == nil)
+    }
+
     private func waitUntilMainActor(
         timeout: Duration = .seconds(3),
         condition: @MainActor () -> Bool
