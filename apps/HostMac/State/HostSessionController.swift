@@ -94,6 +94,8 @@ final class HostSessionController {
     var tailscaleRoute: TransportRoute?
     var tailscaleStatusSummary = "Unavailable"
     var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
+    var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
+    var tailscalePolicyFilterText = ""
     var activeTransportKind: PeerTransportKind = .localNetwork
     var isSharingBadgeVisible = false
     var isCaptureActive = false
@@ -146,6 +148,7 @@ final class HostSessionController {
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
+        syncTailscalePolicyDraft(from: tailscalePeerPolicy)
 
         if let hostStaticKey {
             installServer(with: hostStaticKey)

@@ -167,6 +167,32 @@ struct HostTailscaleTests {
         #expect(controller.isCaptureActive == false)
         await controller.stopHosting()
     }
+
+    @Test("Host menu Tailscale peer policy selection parses logins and tags and updates live server")
+    func hostTailscalePolicyDraftUpdatesLivePolicy() async throws {
+        let controller = makeTailscaleCaptureController(hostKey: NoisePrivateKey()) { _ in }
+        try await controller.startHosting(port: 0)
+        #expect(controller.tailscalePolicyMode == .anyPeer)
+
+        await controller.applyTailscalePeerPolicyDraft(
+            mode: .allowedLogins,
+            filterText: "alex@example.com,  sam@example.com  "
+        )
+        #expect(controller.tailscalePolicyMode == .allowedLogins)
+        #expect(controller.tailscalePeerPolicy == .allowedLogins(["alex@example.com", "sam@example.com"]))
+
+        await controller.applyTailscalePeerPolicyDraft(
+            mode: .allowedTags,
+            filterText: "tag:personal, tag:ipad"
+        )
+        #expect(controller.tailscalePolicyMode == .allowedTags)
+        #expect(controller.tailscalePeerPolicy == .allowedTags(["tag:personal", "tag:ipad"]))
+
+        await controller.applyTailscalePeerPolicyDraft(mode: .anyPeer, filterText: "")
+        #expect(controller.tailscalePolicyMode == .anyPeer)
+        #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
+        await controller.stopHosting()
+    }
 }
 
 @MainActor

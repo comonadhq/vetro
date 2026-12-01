@@ -2,6 +2,12 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+enum TailscalePeerPolicyMode: String, CaseIterable, Equatable, Sendable {
+    case anyPeer = "Any Tailnet Peer"
+    case allowedLogins = "Allowed Logins"
+    case allowedTags = "Allowed Tags"
+}
+
 extension HostSessionController {
     func refreshTailscaleRoute(expectedEpoch: UInt64? = nil) async {
         let epoch = expectedEpoch ?? hostingEpoch
@@ -36,7 +42,40 @@ extension HostSessionController {
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
         tailscalePeerPolicy = policy
+        syncTailscalePolicyDraft(from: policy)
         await server?.setTailscalePeerPolicy(policy)
+    }
+
+    func applyTailscalePeerPolicyDraft(mode: TailscalePeerPolicyMode, filterText: String) async {
+        let entries = Set(
+            filterText
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
+        let policy: TailscalePeerPolicy = switch mode {
+        case .anyPeer:
+            .anyOnlineTailnetPeer
+        case .allowedLogins:
+            .allowedLogins(entries)
+        case .allowedTags:
+            .allowedTags(entries)
+        }
+        await setTailscalePeerPolicy(policy)
+    }
+
+    func syncTailscalePolicyDraft(from policy: TailscalePeerPolicy) {
+        switch policy {
+        case .anyOnlineTailnetPeer:
+            tailscalePolicyMode = .anyPeer
+            tailscalePolicyFilterText = ""
+        case let .allowedLogins(logins):
+            tailscalePolicyMode = .allowedLogins
+            tailscalePolicyFilterText = logins.sorted().joined(separator: ", ")
+        case let .allowedTags(tags):
+            tailscalePolicyMode = .allowedTags
+            tailscalePolicyFilterText = tags.sorted().joined(separator: ", ")
+        }
     }
 
     func buildPairingRoutes(advertisedHost: String?, port: UInt16) throws -> [TransportRoute] {

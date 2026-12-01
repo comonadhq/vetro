@@ -65,19 +65,63 @@ struct HostMenuBarView: View {
     }
 
     private var remoteRoutesSection: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Tailscale Route")
-                    .font(.caption.weight(.semibold))
-                Text(controller.tailscaleStatusSummary)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tailscale Route")
+                        .font(.caption.weight(.semibold))
+                    Text(controller.tailscaleStatusSummary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
+                }
+                Spacer()
+                Button("Refresh") {
+                    Task { await controller.refreshTailscaleRoute() }
+                }
+                .controlSize(.mini)
             }
-            Spacer()
-            Button("Refresh") {
-                Task { await controller.refreshTailscaleRoute() }
+            Picker(
+                "Peer Policy",
+                selection: Binding(
+                    get: { controller.tailscalePolicyMode },
+                    set: { nextMode in
+                        controller.tailscalePolicyMode = nextMode
+                        Task {
+                            await controller.applyTailscalePeerPolicyDraft(
+                                mode: nextMode,
+                                filterText: controller.tailscalePolicyFilterText
+                            )
+                        }
+                    }
+                )
+            ) {
+                ForEach(TailscalePeerPolicyMode.allCases, id: \.self) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
             }
+            .font(.caption)
             .controlSize(.mini)
+            if controller.tailscalePolicyMode != .anyPeer {
+                HStack(spacing: 6) {
+                    TextField(
+                        controller.tailscalePolicyMode == .allowedLogins
+                            ? "user@example.com, ..."
+                            : "tag:personal, ...",
+                        text: $controller.tailscalePolicyFilterText
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption2)
+                    Button("Apply") {
+                        Task {
+                            await controller.applyTailscalePeerPolicyDraft(
+                                mode: controller.tailscalePolicyMode,
+                                filterText: controller.tailscalePolicyFilterText
+                            )
+                        }
+                    }
+                    .controlSize(.mini)
+                }
+            }
         }
     }
 
