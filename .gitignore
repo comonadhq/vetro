@@ -12,7 +12,9 @@ DerivedData/
 *.dSYM
 *.ipa
 *.dmg
+*.dmg.sha256
 *.pkg
+/dist
 .env
 .env.*
 Config/XcodeCloud.xcconfig

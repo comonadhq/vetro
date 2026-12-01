@@ -64,3 +64,20 @@ jobs:
 
       - name: Check SwiftLint
         run: swiftlint lint --strict
+
+  verify-host-dmg:
+    name: Verify VetroHost Release DMG Packaging (macOS 26)
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+
+      - name: Verify VetroHost Release settings and unsigned DMG packaging
+        run: ./scripts/verify-host-dmg-packaging.sh
