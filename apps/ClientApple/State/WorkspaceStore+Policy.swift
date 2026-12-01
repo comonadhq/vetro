@@ -11,8 +11,37 @@ extension WorkspaceStore {
     }
 
     func refreshEntitlement() async {
-        entitlementSnapshot = await entitlementAdapter.checkTier()
+        let updated = await entitlementAdapter.checkTier()
+        await applyEntitlementSnapshot(updated)
+    }
+
+    func applyEntitlementSnapshot(_ snapshot: ClientEntitlementSnapshot) async {
+        let effective = snapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
+        entitlementSnapshot = effective
+        scheduleEntitlementExpiryCheck(for: effective)
         await reconcileActiveHostAccessPolicy()
+    }
+
+    private func scheduleEntitlementExpiryCheck(for snapshot: ClientEntitlementSnapshot) {
+        entitlementExpiryTask?.cancel()
+        entitlementExpiryTask = nil
+        guard entitlementAdapter.entitlementMode.requiresSubscriptionCheck,
+              let expiresAt = snapshot.expiresAt
+        else {
+            return
+        }
+        let currentDate = entitlementAdapter.currentDate
+        entitlementExpiryTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let remaining = expiresAt.timeIntervalSince(currentDate())
+                if remaining <= 0 {
+                    await self?.refreshEntitlement()
+                    return
+                }
+                let waitSeconds = min(remaining, 3600)
+                try? await Task.sleep(for: .seconds(waitSeconds))
+            }
+        }
     }
 
     func loadStoreProducts() async {
@@ -22,8 +51,7 @@ extension WorkspaceStore {
     @discardableResult
     func purchasePersonal(_ productID: StoreKitProductID) async -> PurchaseOutcome {
         let outcome = await entitlementAdapter.purchase(productID: productID)
-        entitlementSnapshot = await entitlementAdapter.checkTier()
-        await reconcileActiveHostAccessPolicy()
+        await applyEntitlementSnapshot(entitlementAdapter.checkTier())
         if case .unlocked = outcome {
             upgradePromptReason = nil
         }
@@ -31,15 +59,16 @@ extension WorkspaceStore {
     }
 
     func restorePurchases() async {
-        entitlementSnapshot = await entitlementAdapter.restorePurchases()
-        await reconcileActiveHostAccessPolicy()
+        await applyEntitlementSnapshot(entitlementAdapter.restorePurchases())
         if entitlementSnapshot.hasUnlimitedHosts {
             upgradePromptReason = nil
         }
     }
 
     func accessLevel(for host: PairedHostRecord) -> HostAccessLevel {
-        entitlementSnapshot.accessLevel(for: host, in: pairedHosts)
+        entitlementSnapshot
+            .effectiveSnapshot(at: entitlementAdapter.currentDate())
+            .accessLevel(for: host, in: pairedHosts)
     }
 
     func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {
@@ -122,6 +151,10 @@ extension WorkspaceStore {
     }
 
     func reconcileActiveHostAccessPolicy() async {
+        let effective = entitlementSnapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
+        if effective != entitlementSnapshot {
+            entitlementSnapshot = effective
+        }
         guard let activeHostKey = activeConnectedHostPublicKeyHex,
               let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey })
         else {
@@ -131,6 +164,31 @@ extension WorkspaceStore {
         activeHostAccessLevel = nextLevel
         if nextLevel == .readOnlyDueToTierLimit {
             await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
+        } else if isWorkspaceFocused, connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
         }
+    }
+
+    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
+    }
+
+    @discardableResult
+    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
+        if !isWorkspaceFocused {
+            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
+        }
+        if connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
+        }
+        return nil
+    }
+
+    func renderVideoPacket(_ packet: VideoFramePacket) {
+        if faceIDLockController.shouldBlockVideoFrames {
+            faceIDLockController.recordBlockedVideoFrame()
+            return
+        }
+        try? videoRenderer.renderStream(packet)
     }
 }

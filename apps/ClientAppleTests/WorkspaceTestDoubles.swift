@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import Synchronization
 import Testing
 import UIKit
 @testable import VetroClient
@@ -254,5 +255,78 @@ actor GatedPairingTransport: ClientTransportSession {
         releaseWelcome()
         closeContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         closeContinuation = nil
+    }
+}
+
+final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
+    private struct State {
+        var callCount = 0
+        var verifiedEntitlements: [VerifiedEntitlement] = []
+        var fetchError: (any Error)?
+        var nextPurchaseResult: StoreKitPurchaseResult = .userCancelled
+    }
+
+    private let state = Mutex(State())
+
+    var callCount: Int {
+        state.withLock { $0.callCount }
+    }
+
+    func setVerifiedProductIDs(_ ids: Set<String>) {
+        state.withLock {
+            $0.verifiedEntitlements = ids.map { VerifiedEntitlement(productID: $0, expirationDate: nil) }
+        }
+    }
+
+    func setVerifiedEntitlements(_ entitlements: [VerifiedEntitlement]) {
+        state.withLock { $0.verifiedEntitlements = entitlements }
+    }
+
+    func setFetchError(_ error: (any Error)?) {
+        state.withLock { $0.fetchError = error }
+    }
+
+    func setNextPurchaseResult(_ result: StoreKitPurchaseResult) {
+        state.withLock { $0.nextPurchaseResult = result }
+    }
+
+    func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
+        state.withLock { $0.callCount += 1 }
+        return ids.map { id in
+            StoreKitProductInfo(
+                id: id,
+                displayName: id,
+                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$24.99" : "$49.99"
+            )
+        }
+    }
+
+    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement] {
+        let snapshot = state.withLock { current -> ([VerifiedEntitlement], (any Error)?) in
+            current.callCount += 1
+            return (current.verifiedEntitlements, current.fetchError)
+        }
+        if let error = snapshot.1 {
+            throw error
+        }
+        return snapshot.0
+    }
+
+    func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
+        state.withLock { current in
+            current.callCount += 1
+            return current.nextPurchaseResult
+        }
+    }
+
+    func syncAppStore() async throws {
+        state.withLock { $0.callCount += 1 }
+    }
+
+    func observeTransactionUpdates(
+        onVerifiedChange _: @escaping @Sendable () async -> Void
+    ) -> Task<Void, Never> {
+        state.withLock { $0.callCount += 1 }
+        return Task {}
     }
 }

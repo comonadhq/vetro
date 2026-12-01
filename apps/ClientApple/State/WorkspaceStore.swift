@@ -67,9 +67,17 @@ final class WorkspaceStore {
     }
 
     var isEffectiveInputEnabled: Bool {
-        connectionState.isHostInputEnabled
-            && activeHostAccessLevel == .fullControl
-            && !faceIDLockController.shouldBlockVideoFrames
+        guard connectionState.isHostInputEnabled,
+              activeHostAccessLevel == .fullControl,
+              !faceIDLockController.shouldBlockVideoFrames
+        else {
+            return false
+        }
+        if let activeHostKey = activeConnectedHostPublicKeyHex,
+           let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey }) {
+            return accessLevel(for: host) == .fullControl
+        }
+        return true
     }
 
     var activeShortAuthenticationString: String?
@@ -88,6 +96,7 @@ final class WorkspaceStore {
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
+    @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore
@@ -154,9 +163,8 @@ final class WorkspaceStore {
                     guard let self else {
                         return
                     }
-                    self.entitlementSnapshot = updated
                     Task { @MainActor in
-                        await self.reconcileActiveHostAccessPolicy()
+                        await self.applyEntitlementSnapshot(updated)
                     }
                 }
             }
@@ -322,20 +330,35 @@ extension WorkspaceStore {
         case .active:
             isSceneActive = true
             faceIDLockController.handleSceneDidBecomeActive()
+            let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
             if !faceIDLockController.shouldBlockVideoFrames {
                 privacyCoverCoordinator.removeCovers()
-                guard connectionState.isConnected else {
-                    return nil
+                let focusTask: Task<Void, Never>?
+                if connectionState.isConnected {
+                    videoRenderer.handleSceneDidBecomeActive()
+                    focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+                } else {
+                    focusTask = nil
                 }
-                videoRenderer.handleSceneDidBecomeActive()
-                return enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+                guard requiresSubscriptionCheck else {
+                    return focusTask
+                }
+                return Task { @MainActor [weak self] in
+                    await focusTask?.value
+                    await self?.refreshEntitlement()
+                }
             }
             return Task { @MainActor [weak self] in
                 await Task.yield()
-                guard let self, self.isSceneActive else {
+                guard let self else {
                     return
                 }
-                self.privacyCoverCoordinator.removeCovers()
+                if self.isSceneActive {
+                    self.privacyCoverCoordinator.removeCovers()
+                }
+                if requiresSubscriptionCheck {
+                    await self.refreshEntitlement()
+                }
             }
         case .inactive:
             return applyDeactivationPrivacy(didEnterBackground: false)
@@ -361,29 +384,6 @@ extension WorkspaceStore {
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
         await applyScenePhaseChangeSynchronously(phase)?.value
-    }
-
-    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
-        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
-    }
-
-    @discardableResult
-    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
-        if !isWorkspaceFocused {
-            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
-        }
-        if connectionState.isConnected {
-            keyboardForwarder.resumeForwarding()
-        }
-        return nil
-    }
-
-    func renderVideoPacket(_ packet: VideoFramePacket) {
-        if faceIDLockController.shouldBlockVideoFrames {
-            faceIDLockController.recordBlockedVideoFrame()
-            return
-        }
-        try? videoRenderer.renderStream(packet)
     }
 
     func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {

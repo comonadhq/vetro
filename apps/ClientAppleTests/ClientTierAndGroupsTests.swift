@@ -9,73 +9,6 @@ import Testing
 
 private final class StoreKitTestBundleLocator {}
 
-private final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
-    private struct State {
-        var callCount = 0
-        var verifiedProductIDs: Set<String> = []
-        var fetchError: (any Error)?
-        var nextPurchaseResult: StoreKitPurchaseResult = .userCancelled
-    }
-
-    private let state = Mutex(State())
-
-    var callCount: Int {
-        state.withLock { $0.callCount }
-    }
-
-    func setVerifiedProductIDs(_ ids: Set<String>) {
-        state.withLock { $0.verifiedProductIDs = ids }
-    }
-
-    func setFetchError(_ error: (any Error)?) {
-        state.withLock { $0.fetchError = error }
-    }
-
-    func setNextPurchaseResult(_ result: StoreKitPurchaseResult) {
-        state.withLock { $0.nextPurchaseResult = result }
-    }
-
-    func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
-        state.withLock { $0.callCount += 1 }
-        return ids.map { id in
-            StoreKitProductInfo(
-                id: id,
-                displayName: id,
-                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$24.99" : "$49.99"
-            )
-        }
-    }
-
-    func currentVerifiedProductIDs() async throws -> Set<String> {
-        let snapshot = state.withLock { current -> (Set<String>, (any Error)?) in
-            current.callCount += 1
-            return (current.verifiedProductIDs, current.fetchError)
-        }
-        if let error = snapshot.1 {
-            throw error
-        }
-        return snapshot.0
-    }
-
-    func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
-        state.withLock { current in
-            current.callCount += 1
-            return current.nextPurchaseResult
-        }
-    }
-
-    func syncAppStore() async throws {
-        state.withLock { $0.callCount += 1 }
-    }
-
-    func observeTransactionUpdates(
-        onVerifiedChange _: @escaping @Sendable () async -> Void
-    ) -> Task<Void, Never> {
-        state.withLock { $0.callCount += 1 }
-        return Task {}
-    }
-}
-
 @MainActor
 @Suite("StoreKit 2 Tiers, Self-Build Seam, and Device Groups", .serialized, .timeLimit(.minutes(1)))
 struct ClientTierAndGroupsTests {
@@ -199,37 +132,16 @@ struct ClientTierAndGroupsTests {
 
     @Test("Mid-session tier downgrade drops queued ordinary input while releasing already-sent keys")
     func midSessionDowngradeDropsQueuedOrdinaryInputAndReleasesInFlightKey() async throws {
-        let keychain = InMemoryClientKeychainBackend()
         let billingClient = CountingStoreKitClient()
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
-        let adapter = StoreKitEntitlementAdapter(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            cacheBackend: keychain
-        )
         let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
-        let store = WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: adapter,
-            enableBonjour: false,
-            transportFactory: { _ in gatedTransport }
+        let (store, secondHost) = try await makeConnectedTwoHostPersonalStore(
+            billingClient: billingClient,
+            transport: gatedTransport
         )
-        let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
-        let secondHost = makePairedHost(name: "MacBook Pro", endpoint: "lan://127.0.0.1:54322", pairedAt: 200)
-        try await store.hostStore.saveHost(firstHost)
-        try await store.hostStore.saveHost(secondHost)
-        await store.loadPairedHosts()
-        await store.refreshEntitlement()
-
-        try await store.connect(to: secondHost)
-        try await waitUntilMainActor { store.connectionState.isConnected }
-        #expect(store.activeHostAccessLevel == .fullControl)
 
         let firstKeyTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
         await gatedTransport.waitUntilFirstInputPaused()
-
         let queuedKeyTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0x05, modifiers: [])
 
         billingClient.setVerifiedProductIDs([])
@@ -243,9 +155,61 @@ struct ClientTierAndGroupsTests {
         await queuedKeyTask?.value
         await downgradeTask.value
 
-        let sent = await gatedTransport.sentInputEvents
         #expect(
-            sent == [
+            await gatedTransport.sentInputEvents == [
+                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+            ]
+        )
+        #expect(store.pairedHosts.contains { $0.publicKeyHex == secondHost.publicKeyHex })
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Returning to foreground and mid-session expiry downgrade an active extra Mac to read-only")
+    func foregroundReturnAndMidSessionExpiryDowngradeExtraMac() async throws {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let transport = GatedOrderTransport(pauseFirstInput: false)
+        let (store, _) = try await makeConnectedTwoHostPersonalStore(
+            billingClient: billingClient,
+            transport: transport
+        )
+
+        await store.handleScenePhaseChange(.background)
+        billingClient.setVerifiedProductIDs([])
+        await store.handleScenePhaseChange(.active)
+
+        #expect(store.entitlementSnapshot.tier == .free)
+        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
+        #expect(store.isEffectiveInputEnabled == false)
+        #expect(store.pairedHosts.count == 2)
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await store.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
+        #expect(await transport.sentInputEvents.isEmpty)
+
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(
+                productID: StoreKitProductID.personalYearly.rawValue,
+                expirationDate: Date().addingTimeInterval(0.06)
+            )
+        ])
+        await store.refreshEntitlement()
+        #expect(store.entitlementSnapshot.tier == .personalYearly)
+        #expect(store.activeHostAccessLevel == .fullControl)
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        try await waitUntilMainActor {
+            store.activeHostAccessLevel == .readOnlyDueToTierLimit && store.sendQueueTail == nil
+        }
+        #expect(store.entitlementSnapshot.tier == .free)
+        #expect(store.isEffectiveInputEnabled == false)
+        #expect(store.pairedHosts.count == 2)
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x05, modifiers: [])
+        await store.handlePhysicalKeyUp(hidUsageCode: 0x05, modifiers: [])
+        #expect(
+            await transport.sentInputEvents == [
                 .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
                 .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
             ]
@@ -348,6 +312,36 @@ struct ClientTierAndGroupsTests {
 }
 
 private extension ClientTierAndGroupsTests {
+    func makeConnectedTwoHostPersonalStore(
+        billingClient: CountingStoreKitClient,
+        transport: GatedOrderTransport
+    ) async throws -> (WorkspaceStore, PairedHostRecord) {
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            cacheBackend: keychain
+        )
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
+        let secondHost = makePairedHost(name: "MacBook Pro", endpoint: "lan://127.0.0.1:54322", pairedAt: 200)
+        try await store.hostStore.saveHost(firstHost)
+        try await store.hostStore.saveHost(secondHost)
+        await store.loadPairedHosts()
+        await store.refreshEntitlement()
+        try await store.connect(to: secondHost)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+        #expect(store.activeHostAccessLevel == .fullControl)
+        return (store, secondHost)
+    }
+
     func makeCleanStoreKitSession() throws -> SKTestSession {
         let storeKitURL = try #require(
             Bundle(for: StoreKitTestBundleLocator.self).url(forResource: "Vetro", withExtension: "storekit")

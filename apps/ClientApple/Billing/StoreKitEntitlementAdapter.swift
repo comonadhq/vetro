@@ -112,11 +112,31 @@ enum PersonalUpgradeCopy {
     }
 }
 
+struct VerifiedEntitlement: Equatable, Sendable {
+    let productID: String
+    let expirationDate: Date?
+}
+
 struct ClientEntitlementSnapshot: Equatable, Sendable {
     let mode: EntitlementMode
     let tier: ClientSubscriptionTier
     let hasPendingPurchase: Bool
     let isOfflineFallback: Bool
+    let expiresAt: Date?
+
+    init(
+        mode: EntitlementMode,
+        tier: ClientSubscriptionTier,
+        hasPendingPurchase: Bool,
+        isOfflineFallback: Bool,
+        expiresAt: Date? = nil
+    ) {
+        self.mode = mode
+        self.tier = tier
+        self.hasPendingPurchase = hasPendingPurchase
+        self.isOfflineFallback = isOfflineFallback
+        self.expiresAt = expiresAt
+    }
 
     static func initial(for mode: EntitlementMode = EntitlementMode.buildDefault) -> Self {
         switch mode {
@@ -125,6 +145,26 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         case .storeKitManaged:
             Self(mode: .storeKitManaged, tier: .free, hasPendingPurchase: false, isOfflineFallback: false)
         }
+    }
+
+    func isExpired(at now: Date) -> Bool {
+        guard tier == .personalYearly, let expiresAt else {
+            return false
+        }
+        return expiresAt <= now
+    }
+
+    func effectiveSnapshot(at now: Date) -> Self {
+        guard isExpired(at: now) else {
+            return self
+        }
+        return Self(
+            mode: mode,
+            tier: .free,
+            hasPendingPurchase: hasPendingPurchase,
+            isOfflineFallback: isOfflineFallback,
+            expiresAt: nil
+        )
     }
 
     var hasUnlimitedHosts: Bool {
@@ -172,7 +212,7 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
 
 protocol StoreKitBillingClient: Sendable {
     func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo]
-    func currentVerifiedProductIDs() async throws -> Set<String>
+    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement]
     func purchase(productID: String) async throws -> StoreKitPurchaseResult
     func syncAppStore() async throws
     func observeTransactionUpdates(
@@ -181,6 +221,12 @@ protocol StoreKitBillingClient: Sendable {
 }
 
 struct LiveStoreKitBillingClient: StoreKitBillingClient {
+    private let currentDate: @Sendable () -> Date
+
+    init(currentDate: @escaping @Sendable () -> Date = { Date() }) {
+        self.currentDate = currentDate
+    }
+
     func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
         let products = try await Product.products(for: ids)
         return products.map { product in
@@ -192,9 +238,9 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         }
     }
 
-    func currentVerifiedProductIDs() async throws -> Set<String> {
-        var verifiedIDs: Set<String> = []
-        let now = Date()
+    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement] {
+        var entitlements: [VerifiedEntitlement] = []
+        let now = currentDate()
         for await result in Transaction.currentEntitlements {
             guard case let .verified(transaction) = result else {
                 continue
@@ -205,9 +251,14 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
             if let expirationDate = transaction.expirationDate, expirationDate <= now {
                 continue
             }
-            verifiedIDs.insert(transaction.productID)
+            entitlements.append(
+                VerifiedEntitlement(
+                    productID: transaction.productID,
+                    expirationDate: transaction.expirationDate
+                )
+            )
         }
-        return verifiedIDs
+        return entitlements
     }
 
     func purchase(productID: String) async throws -> StoreKitPurchaseResult {
@@ -261,6 +312,7 @@ actor StoreKitEntitlementAdapter {
     static let cacheAccount = "verified-tier-v1"
 
     let entitlementMode: EntitlementMode
+    nonisolated let currentDate: @Sendable () -> Date
     private let billingClient: any StoreKitBillingClient
     private let cacheBackend: any ClientKeychainBackend
     private(set) var storeKitCallCount = 0
@@ -270,11 +322,13 @@ actor StoreKitEntitlementAdapter {
     init(
         entitlementMode: EntitlementMode = EntitlementMode.buildDefault,
         billingClient: any StoreKitBillingClient = LiveStoreKitBillingClient(),
-        cacheBackend: any ClientKeychainBackend = SystemClientKeychainBackend()
+        cacheBackend: any ClientKeychainBackend = SystemClientKeychainBackend(),
+        currentDate: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.entitlementMode = entitlementMode
         self.billingClient = billingClient
         self.cacheBackend = cacheBackend
+        self.currentDate = currentDate
     }
 
     func startObservingUpdates(onChange: @escaping @Sendable (ClientEntitlementSnapshot) async -> Void) {
@@ -305,8 +359,8 @@ actor StoreKitEntitlementAdapter {
         }
         storeKitCallCount += 1
         do {
-            let verifiedIDs = try await billingClient.currentVerifiedProductIDs()
-            let resolvedTier = Self.resolveTier(from: verifiedIDs)
+            let entitlements = try await billingClient.currentVerifiedEntitlements()
+            let (resolvedTier, expiresAt) = Self.resolveEntitlement(from: entitlements, now: currentDate())
             if resolvedTier != .free {
                 hasPendingPurchase = false
             }
@@ -315,7 +369,8 @@ actor StoreKitEntitlementAdapter {
                 mode: .storeKitManaged,
                 tier: resolvedTier,
                 hasPendingPurchase: hasPendingPurchase,
-                isOfflineFallback: false
+                isOfflineFallback: false,
+                expiresAt: expiresAt
             )
         } catch {
             let cachedTier = loadCachedTier() ?? .free
@@ -379,6 +434,27 @@ actor StoreKitEntitlementAdapter {
         storeKitCallCount += 1
         try? await billingClient.syncAppStore()
         return await verifyEntitlement()
+    }
+
+    private static func resolveEntitlement(
+        from entitlements: [VerifiedEntitlement],
+        now: Date
+    ) -> (tier: ClientSubscriptionTier, expiresAt: Date?) {
+        let active = entitlements.filter { entitlement in
+            guard let expirationDate = entitlement.expirationDate else {
+                return true
+            }
+            return expirationDate > now
+        }
+        if active.contains(where: { $0.productID == StoreKitProductID.personalLifetime.rawValue }) {
+            return (.personalLifetime, nil)
+        }
+        let yearlyEntries = active.filter { $0.productID == StoreKitProductID.personalYearly.rawValue }
+        if !yearlyEntries.isEmpty {
+            let latestExpiry = yearlyEntries.compactMap(\.expirationDate).max()
+            return (.personalYearly, latestExpiry)
+        }
+        return (.free, nil)
     }
 
     private static func resolveTier(from verifiedProductIDs: Set<String>) -> ClientSubscriptionTier {
