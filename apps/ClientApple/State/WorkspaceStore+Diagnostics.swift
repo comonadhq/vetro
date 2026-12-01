@@ -236,9 +236,12 @@ extension WorkspaceStore {
 
     private static func isDefinitiveReconnectRejection(_ error: NetworkAdapterError) -> Bool {
         switch error {
-        case .unauthorizedPeer, .tailscalePeerDenied, .hostBusy, .noise:
+        case .hostBusy:
             true
-        case .identityGenerationFailed,
+        case .unauthorizedPeer,
+             .tailscalePeerDenied,
+             .noise,
+             .identityGenerationFailed,
              .listenerFailed,
              .connectionFailed,
              .connectionClosed,

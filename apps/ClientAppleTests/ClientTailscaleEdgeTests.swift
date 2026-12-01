@@ -127,6 +127,59 @@ struct ClientTailscaleEdgeTests {
             return
         }
     }
+
+    @Test("Stale LAN pointing to another Vetro Host falls back to Tailscale on pair and reconnect")
+    func staleLANDifferentHostFallsBackToRealTailscaleHost() async throws {
+        let wrongHostFixture = try await LoopbackLANHostFixture.start(hostName: "Other Mac on Coffee Wi-Fi")
+        let realHostFixture = try await LoopbackLANHostFixture.start(hostName: "My Real Mac")
+        let wrongServer = wrongHostFixture.server
+        let realServer = realHostFixture.server
+        defer {
+            Task {
+                await wrongServer.stop()
+                await realServer.stop()
+            }
+        }
+        let realKey = await realServer.hostStaticKey.publicKey
+        let ticket = await realServer.beginPairing(mode: .qrCode)
+        let uri = try PairingPayload(
+            hostPublicKey: realKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
+            endpoints: [
+                "lan://127.0.0.1:\(wrongHostFixture.port)",
+                "ts://127.0.0.1:\(realHostFixture.port)"
+            ],
+            hostName: "My Real Mac"
+        ).encodeURI()
+
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: billingClient)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: { Int64(Date().timeIntervalSince1970) },
+            transportFactory: { ClientQuicTransport(clientStaticKey: $0) }
+        )
+        await store.refreshEntitlement()
+
+        let paired = try await store.pairWithQRURI(uri)
+        #expect(paired.publicKeyHex == realKey.hexString)
+
+        try await store.connect(to: paired)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !store.connectionState.isConnected, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(store.connectionState.isConnected)
+        #expect(store.activeTransportRoute == .tailscaleDirect(host: "127.0.0.1", port: realHostFixture.port))
+        await store.disconnect(reason: "done")
+    }
 }
 
 private extension ClientTailscaleEdgeTests {

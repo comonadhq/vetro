@@ -334,7 +334,7 @@ private extension ClientTailscaleTests {
         let hostKey = NoisePrivateKey().publicKey
         let psk = NoisePreSharedKey.generate()
         let transport = RecordingRouteTransport(
-            failHosts: ["192.168.1.10": .tailscalePeerDenied("not allowed")]
+            failHosts: ["192.168.1.10": .manualVerificationDenied]
         )
         let billingClient = CountingStoreKitClient()
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])

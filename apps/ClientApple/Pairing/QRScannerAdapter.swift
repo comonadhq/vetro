@@ -432,17 +432,17 @@ private extension QRScannerAdapter {
 
     func isDefinitiveHostRejection(_ error: NetworkAdapterError) -> Bool {
         switch error {
+        case .manualVerificationDenied,
+             .hostBusy,
+             .peerPersistenceFailed:
+            true
         case .pairingNotActive,
              .pairingTokenExpired,
              .pairingTokenReplayed,
-             .manualVerificationDenied,
              .unauthorizedPeer,
-             .hostBusy,
              .tailscalePeerDenied,
-             .peerPersistenceFailed,
-             .noise:
-            true
-        case .identityGenerationFailed,
+             .noise,
+             .identityGenerationFailed,
              .listenerFailed,
              .connectionFailed,
              .connectionClosed,
