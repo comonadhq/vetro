@@ -51,7 +51,7 @@ enum ClientAppBootstrap {
                     hostStore: PairedHostStore(backend: memoryBackend),
                     identityStore: ClientIdentityStore(backend: memoryBackend),
                     groupStore: DeviceGroupStore(backend: memoryBackend),
-                    entitlementAdapter: StoreKitEntitlementAdapter(),
+                    entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                     faceIDLockController: lockController,
                     enableBonjour: false
                 )
@@ -70,7 +70,7 @@ enum ClientAppBootstrap {
                 hostStore: PairedHostStore(backend: memoryBackend),
                 identityStore: ClientIdentityStore(backend: memoryBackend),
                 groupStore: DeviceGroupStore(backend: memoryBackend),
-                entitlementAdapter: StoreKitEntitlementAdapter(),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false
             )
