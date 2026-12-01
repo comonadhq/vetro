@@ -4,6 +4,7 @@
   "base": "ec9d8d63be868c77c77b0f0264383d99403206f4",
   "scope": [
     { "path": ".astack/**", "obligation": "CLI-TIER-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "CLI-FACE-1" },
     { "path": "project.yml", "obligation": "CLI-TIER-1" },
     { "path": "docs/plans/vetro-v1/**", "obligation": "CLI-POSE-1" },
     { "path": "docs/reference/b02-s2-client-contract.md", "obligation": "CLI-POSE-1" },

@@ -62,7 +62,7 @@ jobs:
   ios-client:
     name: VetroClient iOS Tests (macOS 26)
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,8 +81,8 @@ jobs:
           xcodegen generate --project apps
           (xcrun simctl boot "$SIM_UDID" || true) &
           BOOT_PID=$!
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
-          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -derivedDataPath "$RUNNER_TEMP/ios-dd"
+          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
+          xcodebuild build-for-testing -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/ios-dd"
           wait "$BOOT_PID" || true
 
       - name: Run VetroClient tests
