@@ -8,7 +8,7 @@ delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-11-30
+reviewed: 2026-12-01
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Device Group, Entitlement Mode]
 ---
 
@@ -58,22 +58,17 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 
 ### M1 Local Network Native MVP
 
-State. now
+State. exited
 Demo. An iPhone or iPad pairs with the macOS Host on Wi-Fi and controls macOS at 60 fps under 25 ms with a Predicted Cursor.
-Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
-Depends on. None.
-Blocks.
-- B01 Build macOS 26 Host engine, XcodeGen scaffold, Bonjour QUIC, capture, and input injection. Lane. b. Brief. done.
-- B02 Build iOS/iPadOS 26 Client workspace, Predicted Cursor, trackpad/keyboard/mouse, foldable poses, Device Groups, and StoreKit seam. Lane. c. Depends on. B01. Brief. B02.md.
 
 ### M2 Tailscale and BYO Cloudflare Tunnel Engine
 
-State. next
+State. now
 Demo. An iPhone switches from Wi-Fi to cellular and reconnects over Tailscale QUIC or BYO Cloudflare Tunnel Dual-WSS without stalling clicks.
 Proof. `swift test -Xswiftc -warnings-as-errors --filter TransportIntegration`
 Depends on. M1.
 Blocks.
-- B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. stub.
+- B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. B03.md.
 - B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. stub.
 
 ### M3 Power Features, Headless Mode, and v1.0 Public Release
