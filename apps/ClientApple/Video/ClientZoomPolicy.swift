@@ -27,6 +27,12 @@ enum ClientZoomPolicy {
         }
         let rawScale = clampedStart * pow(2.0, horizontalDelta / scrubPointsPerDoubling)
         let quantized = (rawScale * 10.0).rounded() / 10.0
+        if horizontalDelta > 0, quantized < clampedStart {
+            return clampedStart
+        }
+        if horizontalDelta < 0, quantized > clampedStart {
+            return clampedStart
+        }
         return PredictedCursorState.clampedZoomScale(quantized)
     }
 

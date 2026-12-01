@@ -65,99 +65,6 @@ struct ClientZoomControlsTests {
         }
     }
 
-    @Test("Scale button tap cycles 1 -> 2 -> 4 -> 8 -> 1 and advances from granular values")
-    func scaleButtonTapCyclesThroughExpectedStops() {
-        var scale: CGFloat = 1.0
-        var visited: [CGFloat] = [scale]
-        for _ in 0 ..< 4 {
-            scale = ClientZoomPolicy.nextTapZoomScale(from: scale)
-            visited.append(scale)
-        }
-        #expect(visited == [1.0, 2.0, 4.0, 8.0, 1.0])
-
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.3) == 2.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.97) == 4.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 3.1) == 4.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 5.4) == 8.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: 7.96) == 1.0)
-        #expect(ClientZoomPolicy.nextTapZoomScale(from: .nan) == 2.0)
-
-        #expect(ClientZoomPolicy.formatZoomLabel(1.0) == "1x")
-        #expect(ClientZoomPolicy.formatZoomLabel(1.3) == "1.3x")
-        #expect(ClientZoomPolicy.formatZoomLabel(1.99) == "2x")
-        #expect(ClientZoomPolicy.formatZoomLabel(4.0) == "4x")
-        #expect(ClientZoomPolicy.formatZoomLabel(8.0) == "8x")
-    }
-
-    @Test("Scale button press-and-drag scrubs granular zoom levels including 1.3x and zooms back out")
-    func scaleButtonDragScrubsGranularLevelsAndPreservesTapBehavior() {
-        let center = CGPoint(x: 0.5, y: 0.5)
-        var tapPhase: ZoomScaleGesturePhase = .idle
-        #expect(tapPhase
-            .update(currentScale: 1.0, viewportCenter: center, translation: CGSize(width: 3, height: 2)) == nil)
-        #expect(tapPhase.isScrubbing == false)
-        #expect(tapPhase.finish(currentScale: 1.0) == 2.0)
-        #expect(tapPhase == .idle)
-
-        var scrubPhase: ZoomScaleGesturePhase = .idle
-        let atActivation = scrubPhase.update(
-            currentScale: 1.0,
-            viewportCenter: center,
-            translation: CGSize(width: 8, height: 0)
-        )
-        #expect(atActivation == nil)
-        #expect(scrubPhase.isScrubbing)
-
-        let granular = scrubPhase.update(
-            currentScale: 1.0,
-            viewportCenter: center,
-            translation: CGSize(width: 24, height: 0)
-        )
-        #expect(granular?.scale == 1.3)
-        #expect(ClientZoomPolicy.formatZoomLabel(granular?.scale ?? 1.0) == "1.3x")
-
-        let doubled = scrubPhase.update(
-            currentScale: 1.3,
-            viewportCenter: center,
-            translation: CGSize(width: 50, height: 0)
-        )
-        #expect(doubled?.scale == 2.0)
-
-        let maxZoom = scrubPhase.update(
-            currentScale: 2.0,
-            viewportCenter: center,
-            translation: CGSize(width: 180, height: 0)
-        )
-        #expect(maxZoom?.scale == 8.0)
-
-        let zoomedBackOut = scrubPhase.update(
-            currentScale: 8.0,
-            viewportCenter: center,
-            translation: CGSize(width: -40, height: 0)
-        )
-        #expect(zoomedBackOut?.scale == 1.0)
-
-        #expect(scrubPhase.finish(currentScale: 1.0) == nil)
-        #expect(scrubPhase == .idle)
-
-        var pullDownScrub: ZoomScaleGesturePhase = .idle
-        let pulledDown = pullDownScrub.update(
-            currentScale: 2.0,
-            viewportCenter: center,
-            translation: CGSize(width: 0, height: 10)
-        )
-        #expect(pulledDown == nil)
-        #expect(pullDownScrub.isScrubbing)
-        let slidLeft = pullDownScrub.update(
-            currentScale: 2.0,
-            viewportCenter: center,
-            translation: CGSize(width: -42, height: 10)
-        )
-        #expect(slidLeft?.scale == 1.0)
-        pullDownScrub.cancel()
-        #expect(pullDownScrub == .idle)
-    }
-
     @Test("Screen pinch zooms in around anchor, avoids single-finger release jump, and pinches out to 1x")
     func screenPinchZoomsInAnchoredAndPinchesOutCleanly() throws {
         let store = makeConnectedStore()
@@ -225,6 +132,16 @@ struct ClientZoomControlsTests {
         )
         #expect(scrubPhase.isScrubbing)
         #expect(atActivation == nil)
+
+        #expect(ClientZoomPolicy.scrubbedZoomScale(startScale: 2.54, horizontalDelta: 0.1) == 2.54)
+        #expect(ClientZoomPolicy.scrubbedZoomScale(startScale: 2.56, horizontalDelta: -0.1) == 2.56)
+        #expect(
+            scrubPhase.update(
+                currentScale: cursor.zoomScale,
+                viewportCenter: cursor.activeViewportCenter,
+                translation: CGSize(width: 8.1, height: 0)
+            ) == nil
+        )
 
         let nextUpdate = scrubPhase.update(
             currentScale: cursor.zoomScale,
@@ -341,6 +258,73 @@ struct ClientZoomControlsTests {
         captureView.handlePinch(state: .changed, scale: 3.0, location: CGPoint(x: 160, y: 90), touchCount: 2)
         captureView.handlePinch(state: .ended, scale: 3.0, location: CGPoint(x: 160, y: 90), touchCount: 2)
         #expect(store.cursorState.zoomScale == 1.0)
+    }
+}
+
+@MainActor
+@Suite("Client Zoom Policy", .serialized, .timeLimit(.minutes(1)))
+struct ClientZoomPolicyTests {
+    @Test("Scale button tap cycles 1 -> 2 -> 4 -> 8 -> 1 and advances from granular values")
+    func scaleButtonTapCyclesThroughExpectedStops() {
+        var scale: CGFloat = 1.0
+        var visited: [CGFloat] = [scale]
+        for _ in 0 ..< 4 {
+            scale = ClientZoomPolicy.nextTapZoomScale(from: scale)
+            visited.append(scale)
+        }
+        #expect(visited == [1.0, 2.0, 4.0, 8.0, 1.0])
+
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.3) == 2.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 1.97) == 4.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 3.1) == 4.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 5.4) == 8.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: 7.96) == 1.0)
+        #expect(ClientZoomPolicy.nextTapZoomScale(from: .nan) == 2.0)
+
+        #expect(ClientZoomPolicy.formatZoomLabel(1.0) == "1x")
+        #expect(ClientZoomPolicy.formatZoomLabel(1.3) == "1.3x")
+        #expect(ClientZoomPolicy.formatZoomLabel(1.99) == "2x")
+        #expect(ClientZoomPolicy.formatZoomLabel(4.0) == "4x")
+        #expect(ClientZoomPolicy.formatZoomLabel(8.0) == "8x")
+    }
+
+    @Test("Scale button press-and-drag scrubs granular zoom levels including 1.3x and zooms back out")
+    func scaleButtonDragScrubsGranularLevelsAndPreservesTapBehavior() {
+        let center = CGPoint(x: 0.5, y: 0.5)
+        func step(
+            _ phase: inout ZoomScaleGesturePhase,
+            _ scale: CGFloat,
+            _ dx: CGFloat,
+            _ dy: CGFloat = 0
+        ) -> CGFloat? {
+            phase.update(currentScale: scale, viewportCenter: center, translation: CGSize(width: dx, height: dy))?.scale
+        }
+
+        var tapPhase: ZoomScaleGesturePhase = .idle
+        #expect(step(&tapPhase, 1.0, 3, 2) == nil)
+        #expect(tapPhase.isScrubbing == false)
+        #expect(tapPhase.finish(currentScale: 1.0) == 2.0)
+        #expect(tapPhase == .idle)
+
+        var scrubPhase: ZoomScaleGesturePhase = .idle
+        #expect(step(&scrubPhase, 1.0, 8) == nil)
+        #expect(scrubPhase.isScrubbing)
+
+        let granular = step(&scrubPhase, 1.0, 24)
+        #expect(granular == 1.3)
+        #expect(ClientZoomPolicy.formatZoomLabel(granular ?? 1.0) == "1.3x")
+        #expect(step(&scrubPhase, 1.3, 50) == 2.0)
+        #expect(step(&scrubPhase, 2.0, 180) == 8.0)
+        #expect(step(&scrubPhase, 8.0, -40) == 1.0)
+        #expect(scrubPhase.finish(currentScale: 1.0) == nil)
+        #expect(scrubPhase == .idle)
+
+        var pullDownScrub: ZoomScaleGesturePhase = .idle
+        #expect(step(&pullDownScrub, 2.0, 0, 10) == nil)
+        #expect(pullDownScrub.isScrubbing)
+        #expect(step(&pullDownScrub, 2.0, -42, 10) == 1.0)
+        pullDownScrub.cancel()
+        #expect(pullDownScrub == .idle)
     }
 }
 
