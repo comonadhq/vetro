@@ -4,11 +4,13 @@ import Foundation
 public enum HandshakeWireMode: UInt8, Equatable, Sendable {
     case pairing = 0x01
     case reconnect = 0x02
+    case probe = 0x03
 }
 
 public enum HandshakeClientMessage: Equatable, Sendable {
     case pairing(ticketID: Data, noiseMessage1: Data)
     case reconnect(noiseMessage1: Data)
+    case probe(noiseMessage1: Data)
 
     public func encode() throws(NetworkAdapterError) -> Data {
         switch self {
@@ -26,15 +28,24 @@ public enum HandshakeClientMessage: Equatable, Sendable {
             data.append(message1)
             return data
         case let .reconnect(message1):
-            guard message1.count <= HandshakeState.maxHandshakeMessageBytes else {
-                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: message1.count)
-            }
-            var data = Data(capacity: 1 + 2 + message1.count)
-            data.append(HandshakeWireMode.reconnect.rawValue)
-            data.append(contentsOf: bigEndianUInt16(UInt16(message1.count)))
-            data.append(message1)
-            return data
+            return try encodeModeWithMessage(.reconnect, message1: message1)
+        case let .probe(message1):
+            return try encodeModeWithMessage(.probe, message1: message1)
         }
+    }
+
+    private func encodeModeWithMessage(
+        _ mode: HandshakeWireMode,
+        message1: Data
+    ) throws(NetworkAdapterError) -> Data {
+        guard message1.count <= HandshakeState.maxHandshakeMessageBytes else {
+            throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: message1.count)
+        }
+        var data = Data(capacity: 1 + 2 + message1.count)
+        data.append(mode.rawValue)
+        data.append(contentsOf: bigEndianUInt16(UInt16(message1.count)))
+        data.append(message1)
+        return data
     }
 }
 

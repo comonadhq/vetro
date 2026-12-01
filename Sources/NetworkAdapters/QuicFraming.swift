@@ -87,6 +87,14 @@ public actor QuicStreamChannel {
             }
             let message1 = try await readExact(count: messageLength)
             return .reconnect(noiseMessage1: message1)
+        case .probe:
+            let lengthBytes = try await readExact(count: 2)
+            let messageLength = decodeBigEndianUInt16(lengthBytes)
+            guard messageLength <= HandshakeState.maxHandshakeMessageBytes else {
+                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: messageLength)
+            }
+            let message1 = try await readExact(count: messageLength)
+            return .probe(noiseMessage1: message1)
         }
     }
 

@@ -105,7 +105,7 @@ let package = Package(
         ),
         .testTarget(
             name: "NetworkAdaptersTests",
-            dependencies: ["NetworkAdapters", "CryptoNoise", "CoreProtocol"],
+            dependencies: ["NetworkAdapters", "CryptoNoise", "CoreProtocol", "TransportCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

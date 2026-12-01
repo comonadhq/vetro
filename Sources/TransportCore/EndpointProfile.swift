@@ -37,9 +37,9 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
     public var canonicalString: String {
         switch self {
         case let .localNetwork(host, port):
-            "lan://\(host):\(port)"
+            "lan://\(Self.formatHostForURI(host)):\(port)"
         case let .tailscaleDirect(host, port):
-            "ts://\(host):\(port)"
+            "ts://\(Self.formatHostForURI(host)):\(port)"
         case let .cloudflareNamedTunnel(hostname):
             "cf://\(hostname)"
         case let .cloudflareQuickTunnel(hostname):
@@ -54,9 +54,12 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
         }
         guard let components = URLComponents(string: trimmed),
               let scheme = components.scheme?.lowercased(),
-              let host = components.host,
-              isSafeHost(host)
+              let rawHost = components.host
         else {
+            throw .invalidEndpoint("malformed endpoint")
+        }
+        let host = stripBrackets(rawHost)
+        guard isSafeHost(host) else {
             throw .invalidEndpoint("malformed endpoint")
         }
 
@@ -68,19 +71,33 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
             let port = try validatedPort(components.port)
             return .tailscaleDirect(host: host, port: port)
         case "cf":
-            guard components.port == nil else {
+            guard components.port == nil, !host.contains(":") else {
                 throw .invalidEndpoint("cloudflare tunnel endpoints must not include custom ports")
             }
             return .cloudflareNamedTunnel(hostname: host.lowercased())
         case "cfq":
             let lower = host.lowercased()
-            guard components.port == nil, lower.hasSuffix(".trycloudflare.com") else {
+            guard components.port == nil, !lower.contains(":"), lower.hasSuffix(".trycloudflare.com") else {
                 throw .invalidEndpoint("quick tunnel host must end with .trycloudflare.com")
             }
             return .cloudflareQuickTunnel(hostname: lower)
         default:
             throw .invalidEndpoint("unsupported endpoint scheme \(scheme)")
         }
+    }
+
+    private static func formatHostForURI(_ host: String) -> String {
+        if host.contains(":"), !host.hasPrefix("[") {
+            return "[\(host)]"
+        }
+        return host
+    }
+
+    private static func stripBrackets(_ host: String) -> String {
+        if host.hasPrefix("["), host.hasSuffix("]"), host.count > 2 {
+            return String(host.dropFirst().dropLast())
+        }
+        return host
     }
 
     private static func validatedPort(_ rawPort: Int?) throws(TransportError) -> UInt16 {
