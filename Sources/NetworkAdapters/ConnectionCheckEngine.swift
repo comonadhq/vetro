@@ -159,7 +159,22 @@ public struct ConnectionCheckEngine: Sendable {
         }
     }
 
-    private func resolveAndProbeRoute(
+    public static func label(for route: TransportRoute) -> String {
+        switch route {
+        case .localNetwork:
+            "Local Network"
+        case .tailscaleDirect:
+            "Tailscale"
+        case .cloudflareNamedTunnel:
+            "Cloudflare Tunnel"
+        case .cloudflareQuickTunnel:
+            "Quick Tunnel"
+        }
+    }
+}
+
+private extension ConnectionCheckEngine {
+    func resolveAndProbeRoute(
         _ route: TransportRoute,
         host: String,
         hostPublicKey: NoisePublicKey,
@@ -199,20 +214,30 @@ public struct ConnectionCheckEngine: Sendable {
         let status = await probeResolvedTarget(
             target,
             hostPublicKey: hostPublicKey,
+            canUseBYORemote: canUseBYORemote,
             deadline: deadline
         )
         return RouteDiagnosticResult(route: target.effectiveRoute, label: label, status: status)
     }
 
-    private func probeResolvedTarget(
+    func probeResolvedTarget(
         _ target: ResolvedDialTarget,
         hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticStatus {
         var lastStatus: RouteDiagnosticStatus?
+        let requiresRemoteEntitlement = if case .tailscaleDirect = target.effectiveRoute {
+            true
+        } else {
+            false
+        }
         for (index, dialHost) in target.dialHosts.enumerated() {
             if Task.isCancelled {
                 return .unreachable(reason: "Connection closed before handshake completed.")
+            }
+            if requiresRemoteEntitlement, await !canUseBYORemote() {
+                return tierRestrictedStatus()
             }
             let remaining = Self.remainingSeconds(until: deadline)
             guard remaining > 0 else {
@@ -240,7 +265,7 @@ public struct ConnectionCheckEngine: Sendable {
         return lastStatus ?? .unreachable(reason: "Connection timed out.")
     }
 
-    private func evaluateCloudflareRoute(
+    func evaluateCloudflareRoute(
         _ route: TransportRoute,
         canUseBYORemote: @escaping @Sendable () async -> Bool
     ) async -> RouteDiagnosticResult {
@@ -262,17 +287,21 @@ public struct ConnectionCheckEngine: Sendable {
         )
     }
 
-    private func tierRestrictedResult(for route: TransportRoute) -> RouteDiagnosticResult {
+    func tierRestrictedResult(for route: TransportRoute) -> RouteDiagnosticResult {
         RouteDiagnosticResult(
             route: route,
             label: Self.label(for: route),
-            status: .tierRestricted(
-                reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
-            )
+            status: tierRestrictedStatus()
         )
     }
 
-    private func runBoundedQUICProbe(
+    func tierRestrictedStatus() -> RouteDiagnosticStatus {
+        .tierRestricted(
+            reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
+        )
+    }
+
+    func runBoundedQUICProbe(
         host: String,
         port: UInt16,
         hostPublicKey: NoisePublicKey,
@@ -293,26 +322,13 @@ public struct ConnectionCheckEngine: Sendable {
         }
     }
 
-    private static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
+    static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
         let diff = deadline - ContinuousClock.now
         return Double(diff.components.seconds)
             + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 
-    public static func label(for route: TransportRoute) -> String {
-        switch route {
-        case .localNetwork:
-            "Local Network"
-        case .tailscaleDirect:
-            "Tailscale"
-        case .cloudflareNamedTunnel:
-            "Cloudflare Tunnel"
-        case .cloudflareQuickTunnel:
-            "Quick Tunnel"
-        }
-    }
-
-    private func mapProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus {
+    func mapProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus {
         switch error {
         case let .tailscalePeerDenied(reason):
             .authFailed(reason: "Tailscale access denied: \(reason)")

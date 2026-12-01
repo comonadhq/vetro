@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -251,6 +252,37 @@ struct TailscaleLocalAPITests {
         let elapsed = ContinuousClock.now - start
         #expect(elapsed < .milliseconds(180))
         #expect(result.status == .unreachable(reason: "Connection timed out."))
+    }
+
+    @Test("ConnectionCheckEngine rechecks Personal entitlement before each Tailscale address probe")
+    func rechecksPersonalEntitlementBeforeEachTailscaleAddressProbe() async {
+        let hostKey = NoisePrivateKey().publicKey
+        let hasPersonal = Mutex(true)
+        let probedHosts = Mutex<[String]>([])
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { host in
+                host == "dual-ts.ts.net" ? ["100.80.12.5", "100.80.12.6"] : []
+            },
+            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
+                probedHosts.withLock { $0.append(host) }
+                if host == "100.80.12.5" {
+                    hasPersonal.withLock { $0 = false }
+                    throw .connectionFailed("first IP unreachable")
+                }
+                return 4
+            }
+        )
+        let result = await engine.diagnoseRoute(
+            .tailscaleDirect(host: "dual-ts.ts.net", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: { hasPersonal.withLock { $0 } },
+            timeoutSeconds: 2.0
+        )
+        #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
+        if case .tierRestricted = result.status {
+        } else {
+            Issue.record("Expected .tierRestricted after entitlement lapsed before second Tailscale IP")
+        }
     }
 }
 
