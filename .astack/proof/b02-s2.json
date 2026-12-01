@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "change": "b02-s2-client-foldable-groups-faceid-storekit",
+  "base": "ec9d8d63be868c77c77b0f0264383d99403206f4",
+  "scope": [
+    { "path": ".astack/**", "obligation": "CLI-TIER-1" },
+    { "path": "project.yml", "obligation": "CLI-TIER-1" },
+    { "path": "docs/plans/vetro-v1/**", "obligation": "CLI-POSE-1" },
+    { "path": "docs/reference/b02-s2-client-contract.md", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientApple/Layout/**", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientApple/Billing/**", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientApple/Security/**", "obligation": "CLI-FACE-1" },
+    { "path": "apps/ClientApple/State/**", "obligation": "CLI-FACE-1" },
+    { "path": "apps/ClientApple/UI/**", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientApple/Pairing/**", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientApple/Video/**", "obligation": "CLI-FACE-1" },
+    { "path": "apps/ClientApple/Info.plist", "obligation": "CLI-FACE-1" },
+    { "path": "apps/ClientApple/VetroClientApp.swift", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "CLI-TIER-1" },
+    { "path": "formal/*", "obligation": "CLI-FACE-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "symbol": "WorkspaceStore"
+    },
+    "terms": ["Host", "Client", "Session", "Device Group", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Self-built builds compiled with VETRO_DISABLE_BILLING unlock local and BYO features with zero StoreKit calls",
+        "modelRef": "SelfBuiltNeverCallsStoreKit"
+      },
+      {
+        "name": "Free, Personal, and self-built entitlement modes never authorize Comonad-paid managed relay slots",
+        "modelRef": "NeverAuthorizesManagedRelay"
+      },
+      {
+        "name": "When Face ID lock is enabled, scene deactivation or backgrounding blanks video and engages lock synchronously before snapshot capture",
+        "modelRef": "FaceIDBlanksBeforeSnapshot"
+      },
+      {
+        "name": "Cancelled Face ID keeps lock active and blocks incoming video frames from reaching the display sink",
+        "modelRef": "NoVideoRenderedWhileLockedOrBlanked"
+      },
+      {
+        "name": "Lapsed Personal subscriptions preserve extra paired Hosts in read-only mode without forwarding client input",
+        "modelRef": "NonDestructiveDowngradePreservesReadOnly"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0005-pricing-tiers-and-e2ee-relay.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0005-pricing-tiers-and-e2ee-relay.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["CLI-POSE-1", "CLI-TIER-1", "CLI-FACE-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "result",
+      "error": "ClientPairingError"
+    },
+    "objects": [
+      {
+        "name": "FoldGeometryAdapter",
+        "link": {
+          "path": "apps/ClientApple/Layout/FoldGeometryAdapter.swift",
+          "symbol": "FoldGeometryAdapter"
+        }
+      },
+      {
+        "name": "StoreKitEntitlementAdapter",
+        "link": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "StoreKitEntitlementAdapter"
+        }
+      },
+      {
+        "name": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "FaceIDLockController"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "checkTier",
+        "from": "StoreKitEntitlementAdapter",
+        "to": "FaceIDLockController",
+        "link": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "checkTier"
+        },
+        "effects": ["fs-read", "network"]
+      },
+      {
+        "name": "unlockSession",
+        "from": "FaceIDLockController",
+        "to": "FoldGeometryAdapter",
+        "link": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "unlockSession"
+        },
+        "effects": ["clock"]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["checkTier", "unlockSession"],
+        "op": ">=>"
+      }
+    ],
+    "equality": "observational equality of computed WorkspaceLayoutRects frames, ClientEntitlementSnapshot access levels, persisted DeviceGroup records, and Face ID blanking state",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:client-foldable-poses" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:client-storekit-tiers" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:client-self-build-billing" },
+      { "law": "monad-left", "status": "witnessed", "witness": "control:client-faceid-blanking" },
+      { "law": "monad-right", "status": "witnessed", "witness": "control:client-storekit-tiers" },
+      { "law": "monad-assoc", "status": "witnessed", "witness": "control:client-self-build-billing" }
+    ],
+    "typedWitness": "apps/ClientApple/State/WorkspaceStore+Policy.swift"
+  },
+  "abstraction": {
+    "hides": "iOS 27.1 DeviceHinge and ReservedRegion SDK bridging behind an iOS 26 adapter, StoreKit 2 Transaction verification and offline Keychain cache, Device Group persistence, and LocalAuthentication biometric evaluation with synchronous display-layer flushing",
+    "callersKnow": [
+      "FoldGeometryAdapter computes non-overlapping utility strip, video, and control frames across standard, tabletop, compact, and vertical poses",
+      "StoreKitEntitlementAdapter verifies Free vs Personal entitlements with zero StoreKit calls under VETRO_DISABLE_BILLING and preserves extra paired Hosts as read-only on lapse",
+      "FaceIDLockController blanks video synchronously on scene deactivation and blocks incoming video frames until biometric authentication succeeds"
+    ],
+    "deletionTest": "Removing FoldGeometryAdapter, StoreKitEntitlementAdapter, and FaceIDLockController would mix iOS 27.1 compiler guards, StoreKit 2 transaction loops, and LAContext snapshot privacy directly into SwiftUI views.",
+    "alternatives": [
+      {
+        "name": "Ship a separate iOS 27.1 foldable binary or delete extra paired Hosts on subscription lapse",
+        "rejectedBecause": "ADR 0005 D3 requires one binary from iOS 26 upward and ADR 0005 D1 forbids destructive pairing deletion on downgrade"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "verifyEntitlement"
+        },
+        "modelAction": "VerifyEntitlementStoreKit"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+          "symbol": "checkTier"
+        },
+        "modelAction": "VerifyEntitlementSelfBuilt"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "handleSceneWillDeactivateOrBackground"
+        },
+        "modelAction": "EnterScenePhase"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+          "symbol": "unlockSession"
+        },
+        "modelAction": "SucceedFaceIDUnlock"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "renderVideoPacket"
+        },
+        "modelAction": "ReceiveVideoFrame"
+      }
+    ],
+    "omitted": ["Live App Store Connect server renewals, physical hinge hardware sensors, and Secure Enclave Face ID biometrics exercised via SKTestSession, iPhone Duo simulator, and BiometricAuthPort doubles"]
+  },
+  "model": {
+    "module": "formal/ClientSecurityAndBillingSafety.tla",
+    "config": "formal/ClientSecurityAndBillingSafety.cfg",
+    "dependencies": [],
+    "bounds": ["Two entitlement modes, up to two paired Hosts, bounded StoreKit verification calls, Face ID toggle, three scene phases, privacy blanking, lock state, and read-only enforcement"],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "SelfBuiltNeverCallsStoreKit",
+      "NeverAuthorizesManagedRelay",
+      "FaceIDBlanksBeforeSnapshot",
+      "NoVideoRenderedWhileLockedOrBlanked",
+      "NoInputWhileReadOnlyOrLocked",
+      "NonDestructiveDowngradePreservesReadOnly"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/ClientSecurityAndBillingSafety.tla",
+    "action": "ReceiveVideoFrame",
+    "original": "    /\\ LET allowRender == (~privacyBlanked /\\ ~sessionLocked)\n",
+    "replacement": "    /\\ LET allowRender == TRUE\n",
+    "defect": "ReceiveVideoFrame renders incoming video frames while the session is blanked or locked after Face ID cancel, violating NoVideoRenderedWhileLockedOrBlanked",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoVideoRenderedWhileLockedOrBlanked"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model proves zero StoreKit calls in selfBuilt mode, never authorizing managed relay slots, synchronous Face ID blanking before snapshot, frame blocking on cancel, and non-destructive read-only downgrade.",
+    "iOS Simulator Swift Testing suites verify real SKTestSession transactions, Device Group Keychain persistence, Face ID blanking and frame blocking, and mounted foldable layouts on iPhone 17 Pro (iOS 26.0) and iPhone Duo (iOS 27.2).",
+    "Physical foldable hinge kinematics and hardware Face ID Secure Enclave latency require on-device verification outside iOS Simulator."
+  ]
+}
