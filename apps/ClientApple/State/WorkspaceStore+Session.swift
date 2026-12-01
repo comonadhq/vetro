@@ -55,13 +55,12 @@ extension WorkspaceStore {
             return
         }
 
-        try await activateConnectedSession(
+        handedOffToReceiveLoop = try await activateConnectedSession(
             record: record,
             transport: transport,
             token: token,
             sas: sas
         )
-        handedOffToReceiveLoop = true
     }
 
     private func activateConnectedSession(
@@ -69,7 +68,24 @@ extension WorkspaceStore {
         transport: any ClientTransportSession,
         token: UUID,
         sas: String
-    ) async throws {
+    ) async throws -> Bool {
+        let persisted = await (try? hostStore.updateLastConnected(
+            publicKeyHex: record.publicKeyHex,
+            unixSeconds: clock()
+        )) ?? false
+        await loadPairedHosts()
+        guard persisted, activeSessionToken == token else {
+            await transport.close()
+            if activeSessionToken == token {
+                activeSessionToken = UUID()
+                activeTransport = nil
+                activeConnectedHostPublicKeyHex = nil
+                activeHostAccessLevel = .fullControl
+                connectionState = .disconnected
+            }
+            return false
+        }
+
         var nextMachine = SessionStateMachine()
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
@@ -83,9 +99,6 @@ extension WorkspaceStore {
             _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
         }
 
-        try? await hostStore.updateLastConnected(publicKeyHex: record.publicKeyHex, unixSeconds: clock())
-        await loadPairedHosts()
-
         await sendControlMessage(
             .hello(
                 protocolVersion: ControlMessage.currentProtocolVersion,
@@ -97,6 +110,7 @@ extension WorkspaceStore {
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
         }
+        return true
     }
 
     func selectDisplay(_ displayID: UInt32) async {

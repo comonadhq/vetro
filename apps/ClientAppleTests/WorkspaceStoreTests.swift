@@ -223,18 +223,6 @@ struct WorkspaceStoreTests {
         }
     }
 
-    private static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
-        if let match = root as? T {
-            return match
-        }
-        for child in root.subviews {
-            if let match = firstSubview(ofType: type, in: child) {
-                return match
-            }
-        }
-        return nil
-    }
-
     @Test("WorkspaceStore forwards indirect mouse button transitions and releases held buttons on blur")
     func indirectMouseButtonsForwardAndReleaseOnBlur() async throws {
         let fixture = try await startLoopbackHost()
@@ -339,7 +327,63 @@ struct WorkspaceStoreTests {
     }
 }
 
+extension WorkspaceStoreTests {
+    @Test("Removing a Mac while connecting aborts activation and missing paired records deny input")
+    func removingHostWhileConnectingAbortsAndMissingPairingDeniesInput() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let gatedTransport = GatedPairingTransport(pairError: nil, pauseConnect: true, pauseWelcome: true)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in gatedTransport }
+        )
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        await store.loadPairedHosts()
+
+        let connectTask = Task { @MainActor in
+            try? await store.connect(to: record)
+        }
+        await gatedTransport.waitUntilPairingPaused()
+
+        await store.removeHost(record)
+        await gatedTransport.resumePairing()
+        await connectTask.value
+
+        #expect(store.connectionState == .disconnected)
+        #expect(store.activeTransport == nil)
+        #expect(store.activeConnectedHostPublicKeyHex == nil)
+        #expect(store.operationState == .idle)
+        #expect(await gatedTransport.closed)
+
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.activeConnectedHostPublicKeyHex = record.publicKeyHex
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+        #expect(store.isEffectiveInputEnabled == false)
+    }
+}
+
 private extension WorkspaceStoreTests {
+    static func firstSubview<T: UIView>(ofType type: T.Type, in root: UIView) -> T? {
+        if let match = root as? T {
+            return match
+        }
+        for child in root.subviews {
+            if let match = firstSubview(ofType: type, in: child) {
+                return match
+            }
+        }
+        return nil
+    }
+
     func makeTwoHostPersonalWorkspace(
         billingClient: CountingStoreKitClient,
         transport: any ClientTransportSession

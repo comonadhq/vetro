@@ -122,6 +122,8 @@ struct WorkspaceStoreResponderTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        try await store.hostStore.saveHost(record)
+        await store.loadPairedHosts()
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
@@ -183,6 +185,8 @@ struct WorkspaceStoreResponderTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        try await store.hostStore.saveHost(record)
+        await store.loadPairedHosts()
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
@@ -251,6 +255,8 @@ struct WorkspaceStoreConcurrencyTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        try await store.hostStore.saveHost(record)
+        await store.loadPairedHosts()
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
@@ -376,6 +382,8 @@ struct WorkspaceStoreConcurrencyTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        try await store.hostStore.saveHost(savedRecord)
+        await store.loadPairedHosts()
 
         let pairTask = Task { @MainActor in
             _ = try? await store.pairWithQRURI(uri)
@@ -428,6 +436,8 @@ struct WorkspaceStoreConcurrencyTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        try await store.hostStore.saveHost(savedRecord)
+        await store.loadPairedHosts()
 
         try await store.connect(to: savedRecord)
         #expect(store.operationState == .connecting)

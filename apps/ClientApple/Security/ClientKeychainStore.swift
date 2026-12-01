@@ -225,13 +225,15 @@ actor PairedHostStore {
         try persist(hosts)
     }
 
-    func updateLastConnected(publicKeyHex: String, unixSeconds: Int64) throws(ClientKeychainError) {
+    @discardableResult
+    func updateLastConnected(publicKeyHex: String, unixSeconds: Int64) throws(ClientKeychainError) -> Bool {
         var hosts = try loadHosts()
         guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
-            return
+            return false
         }
         hosts[index] = hosts[index].updatingLastConnected(unixSeconds)
         try persist(hosts)
+        return true
     }
 
     func updateGroupID(publicKeyHex: String, groupID: String?) throws(ClientKeychainError) {

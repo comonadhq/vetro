@@ -140,6 +140,7 @@ actor GatedOrderTransport: ClientTransportSession {
 actor GatedPairingTransport: ClientTransportSession {
     private(set) var pairCallCount = 0
     private(set) var connectCallCount = 0
+    private(set) var closed = false
     private let pairError: NetworkAdapterError?
     private let pauseConnect: Bool
     private let pauseWelcome: Bool
@@ -252,6 +253,7 @@ actor GatedPairingTransport: ClientTransportSession {
     }
 
     func close() async {
+        closed = true
         releaseWelcome()
         closeContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         closeContinuation = nil

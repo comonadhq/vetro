@@ -74,8 +74,10 @@ final class WorkspaceStore {
         else {
             return false
         }
-        if let activeHostKey = activeConnectedHostPublicKeyHex,
-           let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey }) {
+        if let activeHostKey = activeConnectedHostPublicKeyHex {
+            guard let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey }) else {
+                return false
+            }
             return accessLevel(for: host) == .fullControl
         }
         return true
@@ -212,6 +214,9 @@ final class WorkspaceStore {
         do {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
             pairedHosts = try await hostStore.loadHosts()
+            if activeConnectedHostPublicKeyHex == record.publicKeyHex, connectionState.isConnected {
+                await disconnect(reason: "host removed")
+            }
         } catch {
             lastErrorMessage = "\(error)"
         }
