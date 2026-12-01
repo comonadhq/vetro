@@ -11,6 +11,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case persistenceFailed(String)
     case transportFailed(String)
     case tierLimitReached
+    case remoteTransportRequiresPersonal
 
     var userMessage: String {
         switch self {
@@ -28,6 +29,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "Could not complete pairing handshake: \(reason)"
         case .tierLimitReached:
             "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
+        case .remoteTransportRequiresPersonal:
+            "Tailscale remote access requires Vetro Personal. Your local network pairings stay active."
         }
     }
 }
@@ -57,15 +60,13 @@ struct ManualPairingInput: Equatable, Sendable {
 struct ParsedManualPairing: Equatable, Sendable {
     let host: String
     let port: UInt16
+    let route: TransportRoute
     let hostPublicKey: NoisePublicKey
     let preSharedKey: NoisePreSharedKey
     let hostName: String
 
     var formattedEndpoint: String {
-        if host.contains(":") {
-            return "[\(host)]:\(port)"
-        }
-        return "\(host):\(port)"
+        route.canonicalString
     }
 }
 
@@ -79,6 +80,7 @@ struct PairingExecutionContext: Sendable {
     let identityStore: ClientIdentityStore
     let clientName: String
     let nowUnixSeconds: Int64
+    let allowRemoteRoutes: Bool
     let transportFactory: QRScannerAdapter.TransportFactory
 
     init(
@@ -86,12 +88,14 @@ struct PairingExecutionContext: Sendable {
         identityStore: ClientIdentityStore,
         clientName: String,
         nowUnixSeconds: Int64,
+        allowRemoteRoutes: Bool = true,
         transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
+        self.allowRemoteRoutes = allowRemoteRoutes
         self.transportFactory = transportFactory
     }
 }
@@ -115,14 +119,43 @@ struct QRScannerAdapter: Sendable {
         guard !rawHost.isEmpty else {
             throw .invalidManualInput("Host address is required.")
         }
-        let normalizedHost = stripIPv6Brackets(rawHost)
-        guard !normalizedHost.isEmpty, !normalizedHost.contains(",") else {
-            throw .invalidManualInput("Host address is invalid.")
-        }
-
-        let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let port = UInt16(trimmedPort), port > 0 else {
-            throw .invalidManualInput("Port must be between 1 and 65535.")
+        let route: TransportRoute
+        let normalizedHost: String
+        let port: UInt16
+        if rawHost.contains("://") {
+            let parsedRoute: TransportRoute
+            do {
+                parsedRoute = try parseTransportRoute(rawHost)
+            } catch {
+                throw .invalidManualInput("Host address is invalid.")
+            }
+            switch parsedRoute {
+            case let .localNetwork(host, routePort), let .tailscaleDirect(host, routePort):
+                route = parsedRoute
+                normalizedHost = host
+                port = routePort
+            case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                throw .invalidManualInput("Cloudflare Tunnel routes are not enabled in this release yet.")
+            }
+        } else {
+            let strippedHost = stripIPv6Brackets(rawHost)
+            guard !strippedHost.isEmpty, !strippedHost.contains(",") else {
+                throw .invalidManualInput("Host address is invalid.")
+            }
+            let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let parsedPort = UInt16(trimmedPort), parsedPort > 0 else {
+                throw .invalidManualInput("Port must be between 1 and 65535.")
+            }
+            normalizedHost = strippedHost
+            port = parsedPort
+            if TailscaleAddressClassifier.isTailscaleIPAddress(strippedHost) {
+                route = .tailscaleDirect(
+                    host: TailscaleAddressClassifier.normalizeIPAddress(strippedHost),
+                    port: parsedPort
+                )
+            } else {
+                route = .localNetwork(host: strippedHost, port: parsedPort)
+            }
         }
 
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -137,40 +170,93 @@ struct QRScannerAdapter: Sendable {
         return ParsedManualPairing(
             host: normalizedHost,
             port: port,
+            route: route,
             hostPublicKey: hostKey,
             preSharedKey: psk,
             hostName: resolvedName
         )
     }
 
-    static func parseEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
+    static func parseTransportRoute(_ raw: String) throws(ClientPairingError) -> TransportRoute {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.contains("://") {
-            return try parseRouteEndpoint(trimmed)
+            if let route = try? TransportRoute.parse(trimmed) {
+                return route
+            }
+            throw .invalidQRCode("invalid route endpoint")
         }
-        return try parseHostPortEndpoint(trimmed)
+        let parsed = try parseHostPortEndpoint(trimmed)
+        if TailscaleAddressClassifier.isTailscaleIPAddress(parsed.host) {
+            return .tailscaleDirect(
+                host: TailscaleAddressClassifier.normalizeIPAddress(parsed.host),
+                port: parsed.port
+            )
+        }
+        return .localNetwork(host: parsed.host, port: parsed.port)
     }
 
-    private static func parseRouteEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
-        if let route = try? TransportRoute.parse(raw) {
-            switch route {
-            case let .localNetwork(host, port):
-                return (host, port)
-            case .tailscaleDirect, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                throw .invalidQRCode("only LAN routes are supported in this release")
-            }
+    static func parseEndpoint(_ raw: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
+        let route = try parseTransportRoute(raw)
+        switch route {
+        case let .localNetwork(host, port), let .tailscaleDirect(host, port):
+            return (host, port)
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            throw .invalidQRCode("Cloudflare Tunnel routes are not enabled in this release yet")
         }
-        if raw.lowercased().hasPrefix("lan://") {
-            let remainder = String(raw.dropFirst(6))
-            if remainder.hasPrefix("[") {
-                return try parseBracketedIPv6Endpoint(remainder)
-            }
-        }
-        throw .invalidQRCode("invalid route endpoint")
     }
 
-    private static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError)
-        -> (host: String, port: UInt16) {
+    func pairHost(
+        request: PairingRequest,
+        context: PairingExecutionContext,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
+    ) async throws(ClientPairingError) -> PairedHostRecord {
+        let plan = try makePairingAttemptPlan(from: request, allowRemoteRoutes: context.allowRemoteRoutes)
+        let identity = try loadIdentity(from: context.identityStore)
+
+        let transport = try await executePairingHandshake(
+            plan: plan,
+            identity: identity,
+            context: context,
+            onProvisionalSAS: onProvisionalSAS
+        )
+
+        let existingGroupID = await (try? context.hostStore.loadHosts())?
+            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })?
+            .groupID
+        let record = PairedHostRecord(
+            hostName: plan.hostName,
+            publicKeyHex: plan.hostPublicKey.hexString,
+            endpoints: plan.preservedEndpoints,
+            pairedAtUnixSeconds: context.nowUnixSeconds,
+            lastConnectedAtUnixSeconds: context.nowUnixSeconds,
+            groupID: existingGroupID
+        )
+
+        do {
+            try await context.hostStore.saveHost(record)
+        } catch {
+            await transport.close()
+            if identity.didCreateNewKey {
+                try? context.identityStore.deleteStaticKey()
+            }
+            throw .persistenceFailed(describeKeychainError(error))
+        }
+
+        await transport.close()
+        return record
+    }
+}
+
+private extension QRScannerAdapter {
+    struct PairingAttemptPlan {
+        let dialRoutes: [TransportRoute]
+        let preservedEndpoints: [String]
+        let hostPublicKey: NoisePublicKey
+        let preSharedKey: NoisePreSharedKey
+        let hostName: String
+    }
+
+    static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         if trimmed.hasPrefix("[") {
             return try parseBracketedIPv6Endpoint(trimmed)
         }
@@ -185,7 +271,7 @@ struct QRScannerAdapter: Sendable {
         return (host, port)
     }
 
-    private static func parseBracketedIPv6Endpoint(
+    static func parseBracketedIPv6Endpoint(
         _ trimmed: String
     ) throws(ClientPairingError) -> (host: String, port: UInt16) {
         guard let closeIndex = trimmed.firstIndex(of: "]") else {
@@ -203,77 +289,53 @@ struct QRScannerAdapter: Sendable {
         return (host, port)
     }
 
-    func pairHost(
-        request: PairingRequest,
-        context: PairingExecutionContext,
-        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
-    ) async throws(ClientPairingError) -> PairedHostRecord {
-        let plan = try makePairingAttemptPlan(from: request)
-        let identity = try loadIdentity(from: context.identityStore)
-        let transport = context.transportFactory(identity.key)
-
-        try await executePairingHandshake(
-            plan: plan,
-            transport: transport,
-            identity: identity,
-            context: context,
-            onProvisionalSAS: onProvisionalSAS
-        )
-
-        let existingGroupID = await (try? context.hostStore.loadHosts())?
-            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })?
-            .groupID
-        let record = PairedHostRecord(
-            hostName: plan.hostName,
-            publicKeyHex: plan.hostPublicKey.hexString,
-            endpoints: plan.endpoints,
-            pairedAtUnixSeconds: context.nowUnixSeconds,
-            lastConnectedAtUnixSeconds: context.nowUnixSeconds,
-            groupID: existingGroupID
-        )
-
-        do {
-            try await context.hostStore.saveHost(record)
-        } catch {
-            await transport.close()
-            if identity.didCreateNewKey {
-                try? context.identityStore.deleteStaticKey()
-            }
-            throw .persistenceFailed(describeKeychainError(error))
-        }
-
-        return record
-    }
-
-    private struct PairingAttemptPlan {
-        let primaryHost: String
-        let primaryPort: UInt16
-        let endpoints: [String]
-        let hostPublicKey: NoisePublicKey
-        let preSharedKey: NoisePreSharedKey
-        let hostName: String
-    }
-
-    private func makePairingAttemptPlan(from request: PairingRequest) throws(ClientPairingError) -> PairingAttemptPlan {
+    func makePairingAttemptPlan(
+        from request: PairingRequest,
+        allowRemoteRoutes: Bool
+    ) throws(ClientPairingError) -> PairingAttemptPlan {
         switch request {
         case let .qr(payload):
-            guard let firstEndpoint = payload.endpoints.first else {
+            guard !payload.endpoints.isEmpty else {
                 throw .invalidQRCode("no endpoints in payload")
             }
-            let parsed = try Self.parseEndpoint(firstEndpoint)
+            var parsedRoutes: [TransportRoute] = []
+            for raw in payload.endpoints {
+                let route = try Self.parseTransportRoute(raw)
+                if !parsedRoutes.contains(route) {
+                    parsedRoutes.append(route)
+                }
+            }
+            let ordered = parsedRoutes.sorted { $0.priorityRank < $1.priorityRank }
+            let dialable = ordered.filter { route in
+                switch route {
+                case .localNetwork:
+                    true
+                case .tailscaleDirect:
+                    allowRemoteRoutes
+                case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                    false
+                }
+            }
+            if dialable.isEmpty {
+                if !allowRemoteRoutes, ordered.contains(where: { !$0.isLocalNetwork }) {
+                    throw .remoteTransportRequiresPersonal
+                }
+                throw .invalidQRCode("no supported routes in payload")
+            }
             return PairingAttemptPlan(
-                primaryHost: parsed.host,
-                primaryPort: parsed.port,
-                endpoints: payload.endpoints,
+                dialRoutes: dialable,
+                preservedEndpoints: payload.endpoints,
                 hostPublicKey: payload.hostPublicKey,
                 preSharedKey: payload.preSharedKey,
                 hostName: payload.hostName
             )
         case let .manual(parsed):
+            if !parsed.route.isLocalNetwork, !allowRemoteRoutes {
+                throw .remoteTransportRequiresPersonal
+            }
             return PairingAttemptPlan(
-                primaryHost: parsed.host,
-                primaryPort: parsed.port,
-                endpoints: [parsed.formattedEndpoint],
+                dialRoutes: [parsed.route],
+                preservedEndpoints: [parsed.formattedEndpoint],
                 hostPublicKey: parsed.hostPublicKey,
                 preSharedKey: parsed.preSharedKey,
                 hostName: parsed.hostName
@@ -281,7 +343,7 @@ struct QRScannerAdapter: Sendable {
         }
     }
 
-    private func loadIdentity(from store: ClientIdentityStore) throws(ClientPairingError) -> ClientIdentityLoadResult {
+    func loadIdentity(from store: ClientIdentityStore) throws(ClientPairingError) -> ClientIdentityLoadResult {
         do {
             return try store.loadOrCreateStaticKey()
         } catch {
@@ -289,39 +351,111 @@ struct QRScannerAdapter: Sendable {
         }
     }
 
-    private func executePairingHandshake(
+    func executePairingHandshake(
         plan: PairingAttemptPlan,
-        transport: any ClientTransportSession,
         identity: ClientIdentityLoadResult,
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(ClientPairingError) {
-        let parameters = TransportPairingParameters(
-            host: plan.primaryHost,
-            port: plan.primaryPort,
-            hostPublicKey: plan.hostPublicKey,
-            preSharedKey: plan.preSharedKey,
-            clientName: context.clientName
-        )
+    ) async throws(ClientPairingError) -> any ClientTransportSession {
+        var lastError: NetworkAdapterError = .connectionClosed
+        for route in plan.dialRoutes {
+            if Task.isCancelled {
+                rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+                throw .transportFailed("Pairing cancelled.")
+            }
+            guard let hostPort = route.quicHostPort else {
+                continue
+            }
+            let parameters = TransportPairingParameters(
+                host: hostPort.host,
+                port: hostPort.port,
+                hostPublicKey: plan.hostPublicKey,
+                preSharedKey: plan.preSharedKey,
+                clientName: context.clientName
+            )
+            let result = await attemptSinglePair(
+                parameters: parameters,
+                identityKey: identity.key,
+                transportFactory: context.transportFactory,
+                onProvisionalSAS: onProvisionalSAS
+            )
+            switch result {
+            case let .success(transport):
+                return transport
+            case let .failure(error):
+                lastError = error
+                if Task.isCancelled || isDefinitiveHostRejection(error) {
+                    rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+                    throw .transportFailed("\(error)")
+                }
+            }
+        }
+        rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+        throw .transportFailed("\(lastError)")
+    }
+
+    func attemptSinglePair(
+        parameters: TransportPairingParameters,
+        identityKey: NoisePrivateKey,
+        transportFactory: QRScannerAdapter.TransportFactory,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async -> Result<any ClientTransportSession, NetworkAdapterError> {
+        let transport = transportFactory(identityKey)
         do {
-            _ = try await transport.pair(parameters: parameters, onProvisionalSAS: onProvisionalSAS)
+            _ = try await withTaskCancellationHandler {
+                try await transport.pair(parameters: parameters, onProvisionalSAS: onProvisionalSAS)
+            } onCancel: {
+                Task { await transport.close() }
+            }
+            return .success(transport)
+        } catch let error as NetworkAdapterError {
+            await transport.close()
+            return .failure(error)
         } catch {
             await transport.close()
-            if identity.didCreateNewKey {
-                try? context.identityStore.deleteStaticKey()
-            }
-            throw .transportFailed("\(error)")
+            return .failure(.connectionFailed("\(error)"))
         }
     }
 
-    private static func stripIPv6Brackets(_ value: String) -> String {
+    func isDefinitiveHostRejection(_ error: NetworkAdapterError) -> Bool {
+        switch error {
+        case .pairingNotActive,
+             .pairingTokenExpired,
+             .pairingTokenReplayed,
+             .manualVerificationDenied,
+             .unauthorizedPeer,
+             .hostBusy,
+             .tailscalePeerDenied,
+             .peerPersistenceFailed,
+             .noise:
+            true
+        case .identityGenerationFailed,
+             .listenerFailed,
+             .connectionFailed,
+             .connectionClosed,
+             .requestTimedOut,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .tailscaleLocalAPIUnavailable,
+             .protocolViolation:
+            false
+        }
+    }
+
+    func rollbackNewIdentityIfNeeded(_ identity: ClientIdentityLoadResult, store: ClientIdentityStore) {
+        if identity.didCreateNewKey {
+            try? store.deleteStaticKey()
+        }
+    }
+
+    static func stripIPv6Brackets(_ value: String) -> String {
         if value.hasPrefix("["), value.hasSuffix("]"), value.count > 2 {
             return String(value.dropFirst().dropLast())
         }
         return value
     }
 
-    private static func decodePublicKey(_ raw: String) throws(ClientPairingError) -> NoisePublicKey {
+    static func decodePublicKey(_ raw: String) throws(ClientPairingError) -> NoisePublicKey {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             return try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
@@ -330,7 +464,7 @@ struct QRScannerAdapter: Sendable {
         }
     }
 
-    private static func decodePreSharedKey(_ raw: String) throws(ClientPairingError) -> NoisePreSharedKey {
+    static func decodePreSharedKey(_ raw: String) throws(ClientPairingError) -> NoisePreSharedKey {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             return try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
@@ -339,7 +473,7 @@ struct QRScannerAdapter: Sendable {
         }
     }
 
-    private func describeKeychainError(_ error: ClientKeychainError) -> String {
+    func describeKeychainError(_ error: ClientKeychainError) -> String {
         switch error {
         case let .readFailed(message),
              let .writeFailed(message),

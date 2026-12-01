@@ -333,11 +333,13 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
 final class LoopbackLANHostFixture: Sendable {
     let server: HostQuicServer
     let pairingURI: String
+    let port: UInt16
     let receivedInputs = Mutex<[InputEvent]>([])
 
-    private init(server: HostQuicServer, pairingURI: String) {
+    private init(server: HostQuicServer, pairingURI: String, port: UInt16) {
         self.server = server
         self.pairingURI = pairingURI
+        self.port = port
     }
 
     static func start(hostName: String = "MacBook Pro") async throws -> LoopbackLANHostFixture {
@@ -356,7 +358,7 @@ final class LoopbackLANHostFixture: Sendable {
             endpoints: [TransportRoute.localNetwork(host: "127.0.0.1", port: port).canonicalString],
             hostName: hostName
         ).encodeURI()
-        let fixture = LoopbackLANHostFixture(server: hostServer, pairingURI: uri)
+        let fixture = LoopbackLANHostFixture(server: hostServer, pairingURI: uri, port: port)
         await hostServer.setFrameHandler { [weak fixture] sessionID, action, server in
             switch action {
             case .acceptControl(.hello):

@@ -65,10 +65,16 @@ extension WorkspaceStore {
         }
     }
 
+    func effectiveEntitlement() -> ClientEntitlementSnapshot {
+        let effective = entitlementSnapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
+        if effective != entitlementSnapshot {
+            entitlementSnapshot = effective
+        }
+        return effective
+    }
+
     func accessLevel(for host: PairedHostRecord) -> HostAccessLevel {
-        entitlementSnapshot
-            .effectiveSnapshot(at: entitlementAdapter.currentDate())
-            .accessLevel(for: host, in: pairedHosts)
+        effectiveEntitlement().accessLevel(for: host, in: pairedHosts)
     }
 
     func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {
@@ -141,16 +147,63 @@ extension WorkspaceStore {
 
     func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
         let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
-        guard entitlementSnapshot.canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
+        guard effectiveEntitlement().canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
             upgradePromptReason = .additionalHost
             throw .tierLimitReached
         }
     }
 
+    func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
+        guard operationState == .idle else {
+            throw .transportFailed("Another pairing or connection attempt is already in progress.")
+        }
+        let allowRemote = effectiveEntitlement().canUseBYORemote
+        operationState = .pairing
+        defer { operationState = .idle }
+        lastErrorMessage = nil
+        connectionState = .pairing(provisionalSAS: nil)
+        let context = PairingExecutionContext(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            clientName: clientDeviceName,
+            nowUnixSeconds: clock(),
+            allowRemoteRoutes: allowRemote,
+            transportFactory: transportFactory
+        )
+        do {
+            let record = try await pairingAdapter.pairHost(
+                request: request,
+                context: context,
+                onProvisionalSAS: { [weak self] sas in
+                    Task { @MainActor in
+                        self?.connectionState = .pairing(provisionalSAS: sas)
+                    }
+                }
+            )
+            await loadPairedHosts()
+            connectionState = .disconnected
+            return record
+        } catch {
+            if Task.isCancelled {
+                connectionState = .disconnected
+                throw error
+            }
+            if error == .remoteTransportRequiresPersonal {
+                upgradePromptReason = .remoteTransport
+            }
+            connectionState = .failed(error.userMessage)
+            lastErrorMessage = error.userMessage
+            throw error
+        }
+    }
+
     func reconcileActiveHostAccessPolicy() async {
-        let effective = entitlementSnapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
-        if effective != entitlementSnapshot {
-            entitlementSnapshot = effective
+        let effective = effectiveEntitlement()
+        if let route = activeTransportRoute, !route.isLocalNetwork, !effective.canUseBYORemote {
+            upgradePromptReason = .remoteTransport
+            lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
+            await disconnect(reason: "Tailscale remote access requires Vetro Personal.")
+            return
         }
         guard let activeHostKey = activeConnectedHostPublicKeyHex,
               let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey })

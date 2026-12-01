@@ -53,6 +53,7 @@ enum HostAccessLevel: Equatable, Sendable {
 enum UpgradePromptReason: Equatable, Sendable {
     case additionalHost
     case deviceGroups
+    case remoteTransport
     case readOnlyHost(hostName: String)
     case manual
 
@@ -62,10 +63,12 @@ enum UpgradePromptReason: Equatable, Sendable {
             "Free includes 1 paired Mac on local network."
         case .deviceGroups:
             "Organize Macs with Device Groups in Vetro Personal."
+        case .remoteTransport:
+            "Tailscale remote access requires Vetro Personal. Your local network pairings stay active."
         case let .readOnlyHost(hostName):
             "\(hostName) is currently in read-only mode."
         case .manual:
-            "Unlock unlimited Macs and Device Groups."
+            "Unlock unlimited Macs, Tailscale remote access, and Device Groups."
         }
     }
 }
@@ -92,7 +95,8 @@ enum StoreKitPurchaseResult: Equatable, Sendable {
 
 enum PersonalUpgradeCopy {
     static let title = "Vetro Personal"
-    static let subtitle = "Control unlimited Macs on your local network and organize them into Device Groups."
+    static let subtitle =
+        "Control unlimited Macs on your local network or Tailscale and organize them into Device Groups."
     static let readOnlyNote = "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel = "Restore Purchases"
     static let pendingLabel = "Purchase is pending approval. Your tier will update once approved."

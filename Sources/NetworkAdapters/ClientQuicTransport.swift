@@ -263,13 +263,18 @@ public actor ClientQuicTransport {
         }
     }
 
-    private func openReadyStreamChannel(to endpoint: NWEndpoint) async throws(NetworkAdapterError)
-        -> QuicStreamChannel {
+    private func openReadyStreamChannel(
+        to endpoint: NWEndpoint,
+        connectTimeoutSeconds: TimeInterval = 5.0
+    ) async throws(NetworkAdapterError) -> QuicStreamChannel {
         let parameters = makeClientQuicParameters(queue: queue)
         let connection = NWConnection(to: endpoint, using: parameters)
+        let targetQueue = queue
         pendingConnection = connection
         do throws(NetworkAdapterError) {
-            try await waitUntilConnectionReady(connection, queue: queue)
+            try await runWithTimeout(seconds: connectTimeoutSeconds) {
+                try await waitUntilConnectionReady(connection, queue: targetQueue)
+            }
         } catch {
             if pendingConnection === connection {
                 pendingConnection = nil

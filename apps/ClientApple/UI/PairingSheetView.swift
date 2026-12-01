@@ -15,6 +15,7 @@ struct PairingSheetView: View {
     @State private var errorMessage: String?
     @State private var isPairing = false
     @State private var scanResetToken = 0
+    @State private var pairingTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -49,9 +50,13 @@ struct PairingSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") {
+                        cancelPairing()
                         dismiss()
                     }
                 }
+            }
+            .onDisappear {
+                cancelPairing()
             }
         }
     }
@@ -132,25 +137,39 @@ struct PairingSheetView: View {
         }
     }
 
+    private func cancelPairing() {
+        pairingTask?.cancel()
+        pairingTask = nil
+    }
+
     private func submitQRURI(_ rawURI: String) {
         guard !isPairing else {
             return
         }
         errorMessage = nil
         isPairing = true
-        Task {
-            defer { isPairing = false }
+        pairingTask = Task {
+            defer {
+                isPairing = false
+                pairingTask = nil
+            }
             do {
                 _ = try await store.pairWithQRURI(rawURI)
                 dismiss()
             } catch let error as ClientPairingError {
-                if error == .tierLimitReached {
+                if Task.isCancelled {
+                    return
+                }
+                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
                     dismiss()
                     return
                 }
                 errorMessage = error.userMessage
                 scanResetToken &+= 1
             } catch {
+                if Task.isCancelled {
+                    return
+                }
                 errorMessage = "\(error)"
                 scanResetToken &+= 1
             }
@@ -163,19 +182,28 @@ struct PairingSheetView: View {
         }
         errorMessage = nil
         isPairing = true
-        Task {
-            defer { isPairing = false }
+        pairingTask = Task {
+            defer {
+                isPairing = false
+                pairingTask = nil
+            }
             do {
                 _ = try await store.pairWithManualInput(manualInput)
                 dismiss()
             } catch let error as ClientPairingError {
-                if error == .tierLimitReached {
+                if Task.isCancelled {
+                    return
+                }
+                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
                     dismiss()
                     return
                 }
                 errorMessage = error.userMessage
                 scanResetToken &+= 1
             } catch {
+                if Task.isCancelled {
+                    return
+                }
                 errorMessage = "\(error)"
                 scanResetToken &+= 1
             }

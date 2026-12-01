@@ -5,6 +5,7 @@ import Foundation
 import NetworkAdapters
 import Observation
 import SwiftUI
+import TransportCore
 import UIKit
 
 enum ClientConnectionState: Equatable, Sendable {
@@ -52,6 +53,10 @@ final class WorkspaceStore {
     var upgradePromptReason: UpgradePromptReason?
     var activeHostAccessLevel: HostAccessLevel = .fullControl
     var activeConnectedHostPublicKeyHex: String?
+    var activeTransportRoute: TransportRoute?
+    var diagnosticHost: PairedHostRecord?
+    var diagnosticResults: [RouteDiagnosticResult] = []
+    var isRunningConnectionCheck = false
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
@@ -102,6 +107,8 @@ final class WorkspaceStore {
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     @ObservationIgnored var activeConnectToken: UUID?
+    @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
+    @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore
@@ -110,6 +117,7 @@ final class WorkspaceStore {
     let entitlementAdapter: StoreKitEntitlementAdapter
     let pairingAdapter = QRScannerAdapter()
     let transportFactory: QRScannerAdapter.TransportFactory
+    let connectionCheckProber: ConnectionCheckEngine.QUICRouteProber?
     let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
@@ -126,7 +134,8 @@ final class WorkspaceStore {
         enableBonjour: Bool = true,
         clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
-        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
+        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) },
+        connectionCheckProber: ConnectionCheckEngine.QUICRouteProber? = nil
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -138,6 +147,7 @@ final class WorkspaceStore {
         self.clientDeviceName = clientDeviceName
         self.clock = clock
         self.transportFactory = transportFactory
+        self.connectionCheckProber = connectionCheckProber
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in
@@ -291,41 +301,6 @@ final class WorkspaceStore {
     func setModalPresented(_ presented: Bool) async {
         isModalPresented = presented
         await reconcileWorkspaceFocus(pauseReason: .modalPresented)
-    }
-
-    private func performPairing(request: PairingRequest) async throws(ClientPairingError) -> PairedHostRecord {
-        guard operationState == .idle else {
-            throw .transportFailed("Another pairing or connection attempt is already in progress.")
-        }
-        operationState = .pairing
-        defer { operationState = .idle }
-        lastErrorMessage = nil
-        connectionState = .pairing(provisionalSAS: nil)
-        let context = PairingExecutionContext(
-            hostStore: hostStore,
-            identityStore: identityStore,
-            clientName: clientDeviceName,
-            nowUnixSeconds: clock(),
-            transportFactory: transportFactory
-        )
-        do {
-            let record = try await pairingAdapter.pairHost(
-                request: request,
-                context: context,
-                onProvisionalSAS: { [weak self] sas in
-                    Task { @MainActor in
-                        self?.connectionState = .pairing(provisionalSAS: sas)
-                    }
-                }
-            )
-            await loadPairedHosts()
-            connectionState = .disconnected
-            return record
-        } catch {
-            connectionState = .failed(error.userMessage)
-            lastErrorMessage = error.userMessage
-            throw error
-        }
     }
 }
 

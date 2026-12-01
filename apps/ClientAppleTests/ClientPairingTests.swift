@@ -173,9 +173,9 @@ struct ClientPairingTests {
         let ipv6Route = try QRScannerAdapter.parseEndpoint("lan://[fe80::1]:54321")
         #expect(ipv6Route.host == "fe80::1")
         #expect(ipv6Route.port == 54321)
-        #expect(throws: ClientPairingError.self) {
-            _ = try QRScannerAdapter.parseEndpoint("ts://100.64.0.10:54321")
-        }
+        let tailscaleRoute = try QRScannerAdapter.parseEndpoint("ts://100.64.0.10:54321")
+        #expect(tailscaleRoute.host == "100.64.0.10")
+        #expect(tailscaleRoute.port == 54321)
         #expect(throws: ClientPairingError.self) {
             _ = try QRScannerAdapter.parseEndpoint("cf://relay.example.com")
         }
@@ -220,7 +220,7 @@ struct ClientPairingTests {
         )
 
         #expect(seenSAS.withLock { $0 } == "654-321")
-        #expect(record.endpoints == ["[fe80::24]:55100"])
+        #expect(record.endpoints == ["lan://[fe80::24]:55100"])
         #expect(try await hostStore.loadHosts() == [record])
         #expect(await transport.pairCalls.first?.host == "fe80::24")
         #expect(await transport.pairCalls.first?.port == 55100)

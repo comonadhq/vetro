@@ -339,22 +339,24 @@ public enum TailscaleLocalAPIDiscovery {
         return results
     }
 
-    public static func defaultMacOSSearchDirectories(fileManager: FileManager = .default) -> [URL] {
-        var directories: [URL] = [URL(fileURLWithPath: "/Library/Tailscale", isDirectory: true)]
-        let groupContainers = fileManager.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Group Containers", isDirectory: true)
-        if let entries = try? fileManager.contentsOfDirectory(
-            at: groupContainers,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            let tailscaleDirs = entries
-                .filter { $0.lastPathComponent.lowercased().contains("tailscale") }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            directories.append(contentsOf: tailscaleDirs)
+    #if os(macOS)
+        public static func defaultMacOSSearchDirectories(fileManager: FileManager = .default) -> [URL] {
+            var directories: [URL] = [URL(fileURLWithPath: "/Library/Tailscale", isDirectory: true)]
+            let groupContainers = fileManager.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Group Containers", isDirectory: true)
+            if let entries = try? fileManager.contentsOfDirectory(
+                at: groupContainers,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            ) {
+                let tailscaleDirs = entries
+                    .filter { $0.lastPathComponent.lowercased().contains("tailscale") }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                directories.append(contentsOf: tailscaleDirs)
+            }
+            return directories
         }
-        return directories
-    }
+    #endif
 
     public static func defaultUnixSocketPaths() -> [String] {
         [

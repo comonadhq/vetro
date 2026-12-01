@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import Security
+import TransportCore
 
 enum ClientKeychainError: Error, Equatable, Sendable {
     case readFailed(String)
@@ -186,6 +187,48 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
             groupID: nextGroupID
         )
     }
+
+    func updatingEndpoints(_ nextEndpoints: [String]) -> Self {
+        Self(
+            hostName: hostName,
+            publicKeyHex: publicKeyHex,
+            endpoints: nextEndpoints,
+            pairedAtUnixSeconds: pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: lastConnectedAtUnixSeconds,
+            groupID: groupID
+        )
+    }
+
+    var parsedRoutes: [TransportRoute] {
+        var unique: [TransportRoute] = []
+        for raw in endpoints {
+            guard let route = try? QRScannerAdapter.parseTransportRoute(raw) else {
+                continue
+            }
+            if !unique.contains(route) {
+                unique.append(route)
+            }
+        }
+        return unique.sorted { lhs, rhs in
+            if lhs.priorityRank != rhs.priorityRank {
+                return lhs.priorityRank < rhs.priorityRank
+            }
+            return lhs.canonicalString < rhs.canonicalString
+        }
+    }
+
+    var tailscaleRoute: TransportRoute? {
+        parsedRoutes.first { route in
+            if case .tailscaleDirect = route {
+                return true
+            }
+            return false
+        }
+    }
+
+    var localNetworkRoute: TransportRoute? {
+        parsedRoutes.first { $0.isLocalNetwork }
+    }
 }
 
 actor PairedHostStore {
@@ -245,6 +288,15 @@ actor PairedHostStore {
         try persist(hosts)
     }
 
+    func updateEndpoints(publicKeyHex: String, endpoints: [String]) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
+            return
+        }
+        hosts[index] = hosts[index].updatingEndpoints(endpoints)
+        try persist(hosts)
+    }
+
     func clearGroupID(_ groupID: String) throws(ClientKeychainError) {
         var hosts = try loadHosts()
         var didChange = false
@@ -279,5 +331,23 @@ actor PairedHostStore {
             throw .writeFailed("Failed to encode paired hosts")
         }
         try backend.writeData(encoded, service: service, account: account)
+    }
+}
+
+extension TransportRoute {
+    var isLocalNetwork: Bool {
+        if case .localNetwork = self {
+            return true
+        }
+        return false
+    }
+
+    var quicHostPort: (host: String, port: UInt16)? {
+        switch self {
+        case let .localNetwork(host, port), let .tailscaleDirect(host, port):
+            (host, port)
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            nil
+        }
     }
 }

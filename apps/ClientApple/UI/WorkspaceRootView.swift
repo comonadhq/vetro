@@ -14,11 +14,16 @@ struct WorkspaceRootView: View {
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
     @State private var showingGroupManager = false
+    @State private var connectionCheckHost: PairedHostRecord?
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
     private var isAnyModalPresented: Bool {
-        showingPairingSheet || showingInputCheck || showingGroupManager || store.upgradePromptReason != nil
+        showingPairingSheet
+            || showingInputCheck
+            || showingGroupManager
+            || connectionCheckHost != nil
+            || store.upgradePromptReason != nil
     }
 
     var body: some View {
@@ -36,6 +41,7 @@ struct WorkspaceRootView: View {
                         onOpenInputCheck: { showingInputCheck = true },
                         onOpenPairing: { showingPairingSheet = true },
                         onOpenGroupManager: { showingGroupManager = true },
+                        onOpenConnectionCheck: { connectionCheckHost = $0 },
                         onOpenUpgrade: { store.upgradePromptReason = $0 }
                     )
                 }
@@ -61,6 +67,13 @@ struct WorkspaceRootView: View {
         }
         .sheet(isPresented: $showingGroupManager) {
             DeviceGroupManagerSheetView(store: store)
+        }
+        .sheet(item: $connectionCheckHost) { host in
+            ConnectionCheckSheetView(
+                store: store,
+                host: host,
+                onUpgrade: { store.upgradePromptReason = $0 }
+            )
         }
         .sheet(
             isPresented: Binding(
@@ -183,24 +196,7 @@ struct WorkspaceRootView: View {
         isCompact: Bool
     ) -> some View {
         HStack(spacing: isCompact ? 4 : 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(hostName)
-                    .font(isCompact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
-                    Button("Read-Only") {
-                        store.upgradePromptReason = .readOnlyHost(hostName: hostName)
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .buttonStyle(.plain)
-                } else if !hostInputEnabled {
-                    Text("View-Only")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.orange)
-                }
-            }
+            hostStatusHeader(hostName: hostName, hostInputEnabled: hostInputEnabled, isCompact: isCompact)
             Spacer(minLength: 4)
             if displays.count > 1 {
                 Menu {
@@ -241,6 +237,43 @@ struct WorkspaceRootView: View {
             .controlSize(isCompact ? .small : .regular)
         }
         .accessibilityIdentifier("workspace.utilityStrip")
+    }
+
+    private func hostStatusHeader(
+        hostName: String,
+        hostInputEnabled: Bool,
+        isCompact: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Button {
+                if let activeKey = store.activeConnectedHostPublicKeyHex,
+                   let activeHost = store.pairedHosts.first(where: { $0.publicKeyHex == activeKey }) {
+                    connectionCheckHost = activeHost
+                }
+            } label: {
+                Text(hostName)
+                    .font(isCompact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .buttonStyle(.plain)
+            if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
+                Button("Read-Only") {
+                    store.upgradePromptReason = .readOnlyHost(hostName: hostName)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.orange)
+                .buttonStyle(.plain)
+            } else if !hostInputEnabled {
+                Text("View-Only")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+            } else if case .tailscaleDirect = store.activeTransportRoute {
+                Text("Tailscale")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private func measureRegionFrame(

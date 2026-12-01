@@ -240,11 +240,11 @@ func waitUntilConnectionReady(
                     let outcome: Result<Void, NetworkAdapterError>? = switch state {
                     case .ready:
                         .success(())
-                    case let .failed(error):
+                    case let .failed(error), let .waiting(error):
                         .failure(.connectionFailed(error.localizedDescription))
                     case .cancelled:
                         .failure(.connectionClosed)
-                    case .setup, .waiting, .preparing:
+                    case .setup, .preparing:
                         nil
                     @unknown default:
                         nil
