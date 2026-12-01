@@ -340,7 +340,7 @@ extension WorkspaceStore {
     }
 
     private func applyDeactivationPrivacy(didEnterBackground: Bool) -> Task<Void, Never>? {
-        faceIDLockController.handleSceneWillDeactivateOrBackground()
+        faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if faceIDLockController.shouldBlockVideoFrames {
             videoRenderer.blankForPrivacy()
             privacyCoverCoordinator.installCoversSynchronously()

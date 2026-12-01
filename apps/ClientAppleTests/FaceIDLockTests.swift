@@ -38,6 +38,41 @@ private final class StubBiometricAuthPort: BiometricAuthPort, Sendable {
     }
 }
 
+private actor GatedBiometricAuthPort: BiometricAuthPort {
+    private var promptStarted = false
+    private var promptStartedWaiter: CheckedContinuation<Void, Never>?
+    private var pendingAuthContinuation: CheckedContinuation<BiometricAuthOutcome, Never>?
+
+    nonisolated func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        promptStarted = true
+        promptStartedWaiter?.resume()
+        promptStartedWaiter = nil
+        return await withCheckedContinuation { continuation in
+            pendingAuthContinuation = continuation
+        }
+    }
+
+    func waitUntilPromptStarted() async {
+        if promptStarted {
+            promptStarted = false
+            return
+        }
+        await withCheckedContinuation { continuation in
+            promptStartedWaiter = continuation
+        }
+        promptStarted = false
+    }
+
+    func resolvePrompt(with outcome: BiometricAuthOutcome) {
+        pendingAuthContinuation?.resume(returning: outcome)
+        pendingAuthContinuation = nil
+    }
+}
+
 @MainActor
 private final class TrackingDisplaySink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
@@ -218,6 +253,49 @@ struct FaceIDLockTests {
             }
             #expect(flushedDisplayedImage)
         }
+    }
+
+    @Test("Backgrounding invalidates in-flight Face ID unlock while transient prompt inactivity completes on active")
+    func backgroundingInvalidatesInFlightUnlockWhilePromptInactivitySucceedsOnActive() async throws {
+        let sink = TrackingDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let gatedPort = GatedBiometricAuthPort()
+        let lockController = FaceIDLockController(
+            authPort: gatedPort,
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
+        lockController.setLockEnabled(true)
+
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+        #expect(lockController.isLocked)
+
+        let staleUnlockTask = Task { @MainActor in
+            await store.unlockWithFaceID()
+        }
+        await gatedPort.waitUntilPromptStarted()
+        await store.handleScenePhaseChange(.inactive)
+        await store.handleScenePhaseChange(.background)
+        await gatedPort.resolvePrompt(with: .authenticated)
+        #expect(await staleUnlockTask.value == false)
+
+        await store.handleScenePhaseChange(.active)
+        try #require(lockController.isLocked)
+        #expect(lockController.shouldBlockVideoFrames)
+
+        let liveUnlockTask = Task { @MainActor in
+            await store.unlockWithFaceID()
+        }
+        await gatedPort.waitUntilPromptStarted()
+        await store.handleScenePhaseChange(.inactive)
+        await gatedPort.resolvePrompt(with: .authenticated)
+        _ = await liveUnlockTask.value
+        #expect(lockController.shouldBlockVideoFrames)
+
+        await store.handleScenePhaseChange(.active)
+        #expect(lockController.isLocked == false)
+        #expect(lockController.shouldBlockVideoFrames == false)
     }
 
     private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {

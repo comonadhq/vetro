@@ -76,6 +76,12 @@ final class InMemoryClientPreferenceBackend: ClientPreferenceBackend, @unchecked
     }
 }
 
+enum PrivacySceneState: Equatable, Sendable {
+    case active
+    case inactive
+    case background
+}
+
 @MainActor
 @Observable
 final class FaceIDLockController {
@@ -84,11 +90,15 @@ final class FaceIDLockController {
     private(set) var isLockEnabled: Bool
     private(set) var isPrivacyBlanked = false
     private(set) var isLocked = false
+    private(set) var sceneState: PrivacySceneState = .active
+    private(set) var isAuthenticating = false
     private(set) var lastAuthOutcome: BiometricAuthOutcome?
     private(set) var blockedFrameCount = 0
 
     private let authPort: any BiometricAuthPort
     private let preferences: any ClientPreferenceBackend
+    private var lockGeneration: UInt64 = 0
+    private var pendingAuthenticatedGeneration: UInt64?
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
@@ -113,22 +123,37 @@ final class FaceIDLockController {
         if !enabled {
             isPrivacyBlanked = false
             isLocked = false
+            pendingAuthenticatedGeneration = nil
             lastAuthOutcome = nil
         }
     }
 
-    func handleSceneWillDeactivateOrBackground() {
+    func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
+        sceneState = isBackground ? .background : .inactive
         guard isLockEnabled else {
             return
         }
         isPrivacyBlanked = true
         isLocked = true
+        if isBackground || !isAuthenticating {
+            lockGeneration &+= 1
+            pendingAuthenticatedGeneration = nil
+        }
     }
 
     func handleSceneDidBecomeActive() {
+        sceneState = .active
         if !isLockEnabled {
             isPrivacyBlanked = false
             isLocked = false
+            pendingAuthenticatedGeneration = nil
+            return
+        }
+        if let verifiedGeneration = pendingAuthenticatedGeneration,
+           verifiedGeneration == lockGeneration {
+            pendingAuthenticatedGeneration = nil
+            isLocked = false
+            isPrivacyBlanked = false
         }
     }
 
@@ -139,13 +164,31 @@ final class FaceIDLockController {
             isLocked = false
             return true
         }
+        guard !isAuthenticating, sceneState == .active else {
+            return false
+        }
+        let attemptGeneration = lockGeneration
+        isAuthenticating = true
+        defer { isAuthenticating = false }
         let outcome = await authPort.authenticate(reason: "Unlock Vetro session")
+        guard attemptGeneration == lockGeneration, sceneState != .background else {
+            isLocked = true
+            isPrivacyBlanked = true
+            return false
+        }
         lastAuthOutcome = outcome
-        if outcome == .authenticated {
+        guard outcome == .authenticated else {
+            isLocked = true
+            isPrivacyBlanked = true
+            return false
+        }
+        if sceneState == .active {
+            pendingAuthenticatedGeneration = nil
             isLocked = false
             isPrivacyBlanked = false
             return true
         }
+        pendingAuthenticatedGeneration = attemptGeneration
         isLocked = true
         isPrivacyBlanked = true
         return false
