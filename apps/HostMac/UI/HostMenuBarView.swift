@@ -232,7 +232,9 @@ struct HostMenuBarView: View {
                     .resizable()
                     .frame(width: 148, height: 148)
             }
-            copyableField(title: "Address", value: "\(offer.manualHostAddress):\(offer.manualPort)")
+            ForEach(offer.manualCopyableEndpoints) { endpoint in
+                copyableField(title: endpoint.title, value: endpoint.value)
+            }
             copyableField(title: "Public Key", value: offer.manualPublicKey)
             if offer.mode == .manualDetails {
                 copyableField(title: "One-time PSK", value: offer.manualPreSharedKey)

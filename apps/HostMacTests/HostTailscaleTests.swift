@@ -62,6 +62,13 @@ struct HostTailscaleTests {
         let offer = try await controller.beginPairing(mode: .qrCode)
         let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
         #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://100.80.12.5:\(port)"])
+        let manualOffer = try await controller.beginPairing(mode: .manualDetails)
+        #expect(
+            manualOffer.manualCopyableEndpoints == [
+                ManualOfferEndpoint(title: "LAN Address", value: "lan://192.168.1.42:\(port)"),
+                ManualOfferEndpoint(title: "Tailscale Address", value: "ts://100.80.12.5:\(port)")
+            ]
+        )
         await controller.stopHosting()
     }
 

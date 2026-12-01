@@ -43,6 +43,15 @@ final class WelcomeFrameGate: Sendable {
     }
 }
 
+struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
+    var id: String {
+        value
+    }
+
+    let title: String
+    let value: String
+}
+
 struct ActivePairingOffer: Equatable, Sendable {
     let ticket: PairingTicket
     let mode: PairingChannelMode
@@ -53,6 +62,25 @@ struct ActivePairingOffer: Equatable, Sendable {
     let manualPublicKey: String
     let manualPreSharedKey: String
     var pendingManualSAS: String?
+
+    var manualCopyableEndpoints: [ManualOfferEndpoint] {
+        guard !advertisedRoutes.isEmpty else {
+            return [ManualOfferEndpoint(title: "Address", value: "\(manualHostAddress):\(manualPort)")]
+        }
+        return advertisedRoutes.map { route in
+            let title = switch route {
+            case .localNetwork:
+                "LAN Address"
+            case .tailscaleDirect:
+                "Tailscale Address"
+            case .cloudflareNamedTunnel:
+                "Cloudflare Tunnel"
+            case .cloudflareQuickTunnel:
+                "Quick Tunnel"
+            }
+            return ManualOfferEndpoint(title: title, value: route.canonicalString)
+        }
+    }
 }
 
 struct PendingManualSASWaiter {
