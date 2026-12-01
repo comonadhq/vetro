@@ -10,82 +10,86 @@ struct ConnectionCheckEngineTests {
     @Test("ConnectionCheckEngine bounds stalled DNS resolution to route timeout and honors cancellation")
     func stalledDNSResolutionRespectsRouteTimeout() async {
         let hostKey = NoisePrivateKey().publicKey
+        let dnsLatch = UncancellableReleaseLatch()
+        defer { dnsLatch.release() }
+        let dnsReturned = Mutex(false)
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in
-                await withCheckedContinuation { continuation in
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) {
-                        continuation.resume(returning: ["192.168.1.20"])
-                    }
-                }
+                await dnsLatch.waitUntilReleased()
+                dnsReturned.withLock { $0 = true }
+                return ["192.168.1.20"]
             },
-            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in
-                5
-            }
+            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in 5 }
         )
-        let start = ContinuousClock.now
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "stalled.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
             timeoutSeconds: 0.1
         )
-        let elapsed = ContinuousClock.now - start
-        #expect(elapsed < .milliseconds(500))
+        #expect(dnsReturned.withLock { $0 } == false)
         #expect(result.status == .unreachable(reason: "Connection timed out."))
 
+        let probeLatch = UncancellableReleaseLatch()
+        defer { probeLatch.release() }
+        let probeReturned = Mutex(false)
+        let observedProbeTimeout = Mutex<TimeInterval?>(nil)
         let combinedEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in
-                try? await Task.sleep(for: .milliseconds(80))
+                try? await Task.sleep(for: .milliseconds(60))
                 return ["192.168.1.20"]
             },
             probeQUIC: { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
-                #expect(timeoutSeconds <= 0.04)
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) {
-                        continuation.resume()
-                    }
-                }
+                observedProbeTimeout.withLock { $0 = timeoutSeconds }
+                await probeLatch.waitUntilReleased()
+                probeReturned.withLock { $0 = true }
                 return 5
             }
         )
-        let combinedStart = ContinuousClock.now
         let combinedResult = await combinedEngine.diagnoseRoute(
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
-            timeoutSeconds: 0.1
+            timeoutSeconds: 0.35
         )
-        let combinedElapsed = ContinuousClock.now - combinedStart
-        #expect(combinedElapsed < .milliseconds(500))
+        #expect(probeReturned.withLock { $0 } == false)
+        if let timeout = observedProbeTimeout.withLock({ $0 }) {
+            #expect(timeout < 0.32)
+        }
         #expect(combinedResult.status == .unreachable(reason: "Connection timed out."))
     }
 
     @Test("ConnectionCheckEngine resumes caller at deadline before slow synchronous cancellation handler finishes")
     func deadlineReturnsBeforeSlowSynchronousCancellationHandler() async {
         let hostKey = NoisePrivateKey().publicKey
+        let cancelRelease = DispatchSemaphore(value: 0)
+        defer { cancelRelease.signal() }
+        let cancelEnteredGate = ProbeCheckGate()
+        let cancelFinished = Mutex(false)
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in
                 await withTaskCancellationHandler {
                     try? await Task.sleep(for: .seconds(5))
                     return ["192.168.1.20"]
                 } onCancel: {
-                    Thread.sleep(forTimeInterval: 0.25)
+                    cancelEnteredGate.markEntered()
+                    _ = cancelRelease.wait(timeout: .now() + 2.0)
+                    cancelFinished.withLock { $0 = true }
                 }
             },
-            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in
-                5
-            }
+            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in 5 }
         )
-        let start = ContinuousClock.now
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "slow-cancel.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
             timeoutSeconds: 0.05
         )
-        let elapsed = ContinuousClock.now - start
-        #expect(elapsed < .milliseconds(180))
         #expect(result.status == .unreachable(reason: "Connection timed out."))
+        #expect(cancelFinished.withLock { $0 } == false)
+        let enteredCancel = await cancelEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
+        #expect(enteredCancel == true)
+        #expect(cancelFinished.withLock { $0 } == false)
     }
 
     @Test("ConnectionCheckEngine rechecks Personal entitlement before each Tailscale address probe")
@@ -113,9 +117,9 @@ struct ConnectionCheckEngineTests {
             timeoutSeconds: 2.0
         )
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
-        if case .tierRestricted = result.status {
-        } else {
+        guard case .tierRestricted = result.status else {
             Issue.record("Expected .tierRestricted after entitlement lapsed before second Tailscale IP")
+            return
         }
     }
 
@@ -124,19 +128,21 @@ struct ConnectionCheckEngineTests {
     )
     func staggeredProbesAllowSlowFirstAddressToSucceedWithinSharedDeadline() async {
         let hostKey = NoisePrivateKey().publicKey
+        let secondaryFailedGate = ProbeCheckGate()
         let slowPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "slow-primary.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "192.168.1.99" {
-                    do {
-                        try await Task.sleep(for: .milliseconds(260))
-                    } catch {
+                    let sawSecondaryFail = await secondaryFailedGate.waitUntilEntered(timeoutSeconds: 1.5)
+                    #expect(sawSecondaryFail == true)
+                    guard !Task.isCancelled else {
                         throw .connectionClosed
                     }
                     return 7
                 }
+                secondaryFailedGate.markEntered()
                 throw .connectionFailed("secondary down")
             }
         )
@@ -144,48 +150,54 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "slow-primary.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
-            timeoutSeconds: 0.40
+            timeoutSeconds: 2.0
         )
         #expect(slowPrimaryResult.status == .reachable(latencyMs: 7))
 
+        let blackholeLatch = UncancellableReleaseLatch()
+        defer { blackholeLatch.release() }
+        let primaryFinished = Mutex(false)
         let blackholedPrimaryEngine = ConnectionCheckEngine(
             hostAddressResolver: { host in
                 host == "blackhole.local" ? ["192.168.1.99", "192.168.1.44"] : []
             },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "192.168.1.99" {
-                    do {
-                        try await Task.sleep(for: .seconds(5))
-                    } catch {
-                        throw .connectionClosed
-                    }
+                    await blackholeLatch.waitUntilReleased()
+                    primaryFinished.withLock { $0 = true }
                     return 99
                 }
                 return 3
             }
         )
-        let start = ContinuousClock.now
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
             timeoutSeconds: 2.0
         )
-        let elapsed = ContinuousClock.now - start
+        #expect(primaryFinished.withLock { $0 } == false)
         #expect(fallbackResult.status == .reachable(latencyMs: 3))
-        #expect(elapsed < .seconds(1))
     }
+}
 
+@Suite("ConnectionCheckEngine Entitlement and Parallel Cancellation")
+struct ConnectionCheckConcurrencyTests {
     @Test("Pending fallback entitlement check does not block first probe success")
     func pendingFallbackEntitlementDoesNotBlockFirstProbeSuccess() async {
         let hostKey = NoisePrivateKey().publicKey
         let successFirstStarted = Mutex(false)
+        let fallbackAuthEnteredGate = ProbeCheckGate()
+        let authReleaseLatch = UncancellableReleaseLatch()
+        defer { authReleaseLatch.release() }
+        let authReturnedBeforeSuccess = Mutex(false)
         let successEngine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 if host == "100.80.12.5" {
                     successFirstStarted.withLock { $0 = true }
-                    try? await Task.sleep(for: .milliseconds(320))
+                    let entered = await fallbackAuthEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
+                    #expect(entered == true)
                     return 6
                 }
                 throw .connectionFailed("down")
@@ -196,12 +208,15 @@ struct ConnectionCheckEngineTests {
             hostPublicKey: hostKey,
             canUseBYORemote: {
                 if successFirstStarted.withLock({ $0 }) {
-                    try? await Task.sleep(for: .seconds(2))
+                    fallbackAuthEnteredGate.markEntered()
+                    await authReleaseLatch.waitUntilReleased()
+                    authReturnedBeforeSuccess.withLock { $0 = true }
                 }
                 return true
             },
-            timeoutSeconds: 0.5
+            timeoutSeconds: 2.0
         )
+        #expect(authReturnedBeforeSuccess.withLock { $0 } == false)
         #expect(successResult.status == .reachable(latencyMs: 6))
     }
 
@@ -222,7 +237,7 @@ struct ConnectionCheckEngineTests {
                 probedHosts.withLock { $0.append(host) }
                 if host == "100.80.12.5" {
                     denialFirstStarted.withLock { $0 = true }
-                    let entered = await authEnteredGate.waitUntilEntered(timeoutSeconds: 1.0)
+                    let entered = await authEnteredGate.waitUntilEntered(timeoutSeconds: 1.5)
                     #expect(entered == true)
                     throw .tailscalePeerDenied("policy denied")
                 }
@@ -242,7 +257,7 @@ struct ConnectionCheckEngineTests {
                 }
                 return true
             },
-            timeoutSeconds: 0.6
+            timeoutSeconds: 2.0
         )
         #expect(authReturnedBeforeSettle.withLock { $0 } == false)
         if case .authFailed = denialResult.status {
@@ -250,7 +265,7 @@ struct ConnectionCheckEngineTests {
             Issue.record("Expected .authFailed while fallback authorization was still held")
         }
         releaseAuthLatch.release()
-        let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.0)
+        let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(authCompleted == true)
         let startedSecond = await secondProbeGate.waitUntilEntered(timeoutSeconds: 0.15)
         #expect(startedSecond == false)
@@ -261,8 +276,10 @@ struct ConnectionCheckEngineTests {
     func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async {
         let hostKey = NoisePrivateKey().publicKey
         let secondStarted = Mutex(false)
+        let firstCancelRelease = DispatchSemaphore(value: 0)
+        defer { firstCancelRelease.signal() }
+        let firstCancelFinished = Mutex(false)
         let secondCancelledGate = ProbeCheckGate()
-        let secondCancelledAt = Mutex<ContinuousClock.Instant?>(nil)
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6", "100.80.12.7"] },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
@@ -270,7 +287,8 @@ struct ConnectionCheckEngineTests {
                     await withTaskCancellationHandler {
                         try? await Task.sleep(for: .seconds(5))
                     } onCancel: {
-                        Thread.sleep(forTimeInterval: 0.35)
+                        _ = firstCancelRelease.wait(timeout: .now() + 2.0)
+                        firstCancelFinished.withLock { $0 = true }
                     }
                     throw .connectionClosed
                 }
@@ -279,7 +297,6 @@ struct ConnectionCheckEngineTests {
                     await withTaskCancellationHandler {
                         try? await Task.sleep(for: .seconds(5))
                     } onCancel: {
-                        secondCancelledAt.withLock { $0 = ContinuousClock.now }
                         secondCancelledGate.markEntered()
                     }
                     throw .connectionClosed
@@ -291,21 +308,52 @@ struct ConnectionCheckEngineTests {
             .tailscaleDirect(host: "parallel-cancel.ts.net", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: { !secondStarted.withLock { $0 } },
-            timeoutSeconds: 1.0
+            timeoutSeconds: 2.0
         )
-        let settledAt = ContinuousClock.now
         if case .tierRestricted = result.status {
         } else {
             Issue.record("Expected .tierRestricted when third address entitlement returned false")
         }
         #expect(secondStarted.withLock { $0 } == true)
-        let didCancelSecond = await secondCancelledGate.waitUntilEntered(timeoutSeconds: 1.0)
+        let didCancelSecond = await secondCancelledGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(didCancelSecond == true)
-        let cancelInstant = secondCancelledAt.withLock { $0 }
-        #expect(cancelInstant != nil)
-        if let cancelInstant {
-            let cancelDelay = cancelInstant - settledAt
-            #expect(cancelDelay < .milliseconds(150))
+        #expect(firstCancelFinished.withLock { $0 } == false)
+    }
+}
+
+private final class ProbeGateWaiterBox: Sendable {
+    private struct Slot: Sendable {
+        var settled = false
+        var result: Bool?
+        var continuation: CheckedContinuation<Bool, Never>?
+    }
+
+    private let slot = Mutex(Slot())
+
+    func settle(_ value: Bool) {
+        let continuation = slot.withLock { current -> CheckedContinuation<Bool, Never>? in
+            guard !current.settled else {
+                return nil
+            }
+            current.settled = true
+            current.result = value
+            let saved = current.continuation
+            current.continuation = nil
+            return saved
+        }
+        continuation?.resume(returning: value)
+    }
+
+    func register(_ continuation: CheckedContinuation<Bool, Never>) {
+        let earlyResult = slot.withLock { current -> Bool? in
+            if current.settled {
+                return current.result ?? false
+            }
+            current.continuation = continuation
+            return nil
+        }
+        if let earlyResult {
+            continuation.resume(returning: earlyResult)
         }
     }
 }
@@ -313,77 +361,63 @@ struct ConnectionCheckEngineTests {
 private final class ProbeCheckGate: Sendable {
     private struct State: Sendable {
         var entered = false
-        var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
-        var expired: Set<UUID> = []
+        var waiters: [UUID: ProbeGateWaiterBox] = [:]
     }
 
     private let state = Mutex(State())
 
     func markEntered() {
-        let pending = state.withLock { box -> [CheckedContinuation<Bool, Never>] in
+        let pending = state.withLock { box -> [ProbeGateWaiterBox] in
             box.entered = true
             let values = Array(box.waiters.values)
             box.waiters.removeAll()
-            box.expired.removeAll()
             return values
         }
         for waiter in pending {
-            waiter.resume(returning: true)
+            waiter.settle(true)
         }
     }
 
     @discardableResult
     func waitUntilEntered(timeoutSeconds: TimeInterval = 1.0) async -> Bool {
-        if state.withLock({ $0.entered }) {
-            return true
-        }
-        if Task.isCancelled {
+        let waiterID = UUID()
+        let waiterBox = ProbeGateWaiterBox()
+        let alreadyEntered = state.withLock { box -> Bool in
+            if box.entered {
+                return true
+            }
+            box.waiters[waiterID] = waiterBox
             return false
         }
-        let waiterID = UUID()
+        if alreadyEntered {
+            return true
+        }
         let deadline = ContinuousClock.now + .seconds(max(0.01, timeoutSeconds))
         let timerTask = Task {
-            try? await Task.sleep(until: deadline, clock: .continuous)
-            self.finishWaiter(id: waiterID)
+            do {
+                try await Task.sleep(until: deadline, clock: .continuous)
+                self.expire(id: waiterID, box: waiterBox)
+            } catch {}
         }
         defer {
             timerTask.cancel()
-            state.withLock { _ = $0.expired.remove(waiterID) }
+            state.withLock { _ = $0.waiters.removeValue(forKey: waiterID) }
         }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let immediateResult = state.withLock { box -> Bool? in
-                    if box.entered {
-                        return true
-                    }
-                    if Task.isCancelled || box.expired.remove(waiterID) != nil {
-                        return false
-                    }
-                    box.waiters[waiterID] = continuation
-                    return nil
+                if Task.isCancelled {
+                    self.expire(id: waiterID, box: waiterBox)
                 }
-                if let immediateResult {
-                    continuation.resume(returning: immediateResult)
-                }
+                waiterBox.register(continuation)
             }
         } onCancel: {
-            self.finishWaiter(id: waiterID)
+            self.expire(id: waiterID, box: waiterBox)
         }
     }
 
-    private func finishWaiter(id: UUID) {
-        let result = state.withLock { box -> (CheckedContinuation<Bool, Never>, Bool)? in
-            if let waiter = box.waiters.removeValue(forKey: id) {
-                return (waiter, box.entered)
-            }
-            if !box.entered {
-                box.expired.insert(id)
-            }
-            return nil
-        }
-        if let result {
-            result.0.resume(returning: result.1)
-        }
+    private func expire(id: UUID, box: ProbeGateWaiterBox) {
+        state.withLock { _ = $0.waiters.removeValue(forKey: id) }
+        box.settle(false)
     }
 }
 
