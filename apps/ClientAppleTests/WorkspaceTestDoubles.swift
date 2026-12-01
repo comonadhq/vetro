@@ -107,6 +107,11 @@ actor GatedOrderTransport: ClientTransportSession {
         firstInputResumeGate = nil
     }
 
+    func simulateTransportDrop() {
+        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        receiveContinuation = nil
+    }
+
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if !welcomeDelivered {
             welcomeDelivered = true

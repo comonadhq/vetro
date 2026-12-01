@@ -14,12 +14,12 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        let connectToken = UUID()
+        let token = UUID()
         operationState = .connecting
-        activeConnectToken = connectToken
+        activeConnectToken = token
         var handedOffToReceiveLoop = false
         defer {
-            if !handedOffToReceiveLoop, activeConnectToken == connectToken {
+            if !handedOffToReceiveLoop, activeConnectToken == token {
                 activeConnectToken = nil
                 if operationState == .connecting {
                     operationState = .idle
@@ -27,7 +27,7 @@ extension WorkspaceStore {
             }
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
-        guard activeConnectToken == connectToken else {
+        guard activeConnectToken == token else {
             return
         }
         lastErrorMessage = nil
@@ -38,7 +38,6 @@ extension WorkspaceStore {
         let identity = try identityStore.loadOrCreateStaticKey()
         let hostKey = try record.noisePublicKey()
         let transport = transportFactory(identity.key)
-        let token = UUID()
         activeSessionToken = token
         activeTransport = transport
         videoRenderer.resetForNewSession()
@@ -372,7 +371,7 @@ extension WorkspaceStore {
         }
         switch action {
         case let .acceptControl(message):
-            await applyIncomingControl(message, fallbackHostName: fallbackHostName)
+            await applyIncomingControl(message, fallbackHostName: fallbackHostName, token: token)
         case .acceptMediaFrame(.video):
             if let packet = try? VideoFramePacket.decode(frame.payload) {
                 renderVideoPacket(packet)
@@ -384,14 +383,20 @@ extension WorkspaceStore {
         }
     }
 
-    private func applyIncomingControl(_ message: ControlMessage, fallbackHostName: String) async {
+    private func applyIncomingControl(
+        _ message: ControlMessage,
+        fallbackHostName: String,
+        token: UUID
+    ) async {
         switch message {
         case let .welcome(_, hostName, displays, inputEnabled):
             try? sessionStateMachine.setInputEnabled(inputEnabled)
             activeDisplayID = displays.first?.id
-            if operationState == .connecting {
+            if activeConnectToken == token {
                 activeConnectToken = nil
-                operationState = .idle
+                if operationState == .connecting {
+                    operationState = .idle
+                }
             }
             connectionState = .connected(
                 hostName: hostName.isEmpty ? fallbackHostName : hostName,
@@ -438,9 +443,11 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
-        if operationState == .connecting {
+        if activeConnectToken == token {
             activeConnectToken = nil
-            operationState = .idle
+            if operationState == .connecting {
+                operationState = .idle
+            }
         }
         sendQueueTail?.cancel()
         sendQueueTail = nil

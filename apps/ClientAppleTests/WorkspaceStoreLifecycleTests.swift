@@ -110,6 +110,86 @@ struct WorkspaceStoreLifecycleTests {
         #expect(store.isEffectiveInputEnabled == false)
         #expect(store.lastErrorMessage?.contains("simulated keychain reload error") == true)
     }
+
+    @Test("Old transport drop while draining disconnect does not abort a new Mac connection")
+    func oldTransportDropWhileDrainingDisconnectDoesNotAbortNewConnect() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let firstTransport = GatedOrderTransport(pauseFirstInput: true)
+        let secondTransport = GatedOrderTransport(pauseFirstInput: false)
+        let transports = [firstTransport, secondTransport]
+        let nextIndex = Mutex(0)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = nextIndex.withLock { current in
+                    let selected = min(current, transports.count - 1)
+                    current += 1
+                    return selected
+                }
+                return transports[index]
+            }
+        )
+        let firstHost = PairedHostRecord(
+            hostName: "First Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let secondHost = PairedHostRecord(
+            hostName: "Second Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54322"],
+            pairedAtUnixSeconds: 200,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(firstHost)
+        try await hostStore.saveHost(secondHost)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: firstHost)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        _ = store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await firstTransport.waitUntilFirstInputPaused()
+
+        let disconnectTask = Task { @MainActor in
+            await store.disconnect(reason: "user tapped done")
+        }
+        try await waitUntilMainActor { store.connectionState == .disconnected }
+
+        let secondConnect = Task { @MainActor in
+            try? await store.connect(to: secondHost)
+        }
+        try await waitUntilMainActor { store.operationState == .connecting }
+
+        await firstTransport.simulateTransportDrop()
+        await firstTransport.resumeFirstInput()
+        await disconnectTask.value
+        await secondConnect.value
+
+        try await waitUntilMainActor { store.connectionState.isConnected }
+        #expect(store.activeConnectedHostPublicKeyHex == secondHost.publicKeyHex)
+        #expect(store.operationState == .idle)
+        await store.disconnect(reason: "test cleanup")
+    }
+
+    private func waitUntilMainActor(
+        timeout: Duration = .seconds(3),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for lifecycle condition")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
 }
 
 private final class ReloadFailingKeychainBackend: ClientKeychainBackend, Sendable {
