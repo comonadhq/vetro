@@ -97,6 +97,7 @@ final class WorkspaceStore {
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
+    @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var activeSessionToken = UUID()
 

@@ -286,6 +286,98 @@ struct WorkspaceStoreTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Queued trackpad mouse-up releases a dispatched drag across downgrade while unsent presses drop")
+    func queuedTrackpadMouseUpReleasesDispatchedDragAcrossDowngrade() async throws {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let gatedTransport = GatedOrderTransport(pauseFirstInput: true)
+        let (store, secondHost) = try await makeTwoHostPersonalWorkspace(
+            billingClient: billingClient,
+            transport: gatedTransport
+        )
+        try await store.connect(to: secondHost)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        let dragDown = TrackpadGestureOutput(
+            events: [.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)],
+            haptic: nil
+        )
+        let dragUp = TrackpadGestureOutput(
+            events: [.pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)],
+            haptic: .dragEnded
+        )
+        let extraRight = TrackpadGestureOutput(
+            events: [
+                .pointerButton(button: .right, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            ],
+            haptic: nil
+        )
+
+        let downTask = store.enqueueTrackpadOutput(dragDown)
+        await gatedTransport.waitUntilFirstInputPaused()
+        let upTask = store.enqueueTrackpadOutput(dragUp)
+        let extraTask = store.enqueueTrackpadOutput(extraRight)
+
+        billingClient.setVerifiedProductIDs([])
+        let downgradeTask = Task { @MainActor in await store.refreshEntitlement() }
+        try await waitUntilMainActor { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+
+        await gatedTransport.resumeFirstInput()
+        await downTask?.value
+        await upTask?.value
+        await extraTask?.value
+        await downgradeTask.value
+
+        #expect(
+            await gatedTransport.sentInputEvents == [
+                .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+                .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            ]
+        )
+        await store.disconnect(reason: "test complete")
+    }
+}
+
+private extension WorkspaceStoreTests {
+    func makeTwoHostPersonalWorkspace(
+        billingClient: CountingStoreKitClient,
+        transport: any ClientTransportSession
+    ) async throws -> (WorkspaceStore, PairedHostRecord) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: billingClient
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let firstHost = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let secondHost = PairedHostRecord(
+            hostName: "MacBook Pro",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54322"],
+            pairedAtUnixSeconds: 200,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(firstHost)
+        try await hostStore.saveHost(secondHost)
+        await store.loadPairedHosts()
+        await store.refreshEntitlement()
+        return (store, secondHost)
+    }
+
     private func startLoopbackHost() async throws -> LoopbackFixture {
         let hostKey = NoisePrivateKey()
         let hostServer = HostQuicServer(
@@ -323,7 +415,7 @@ struct WorkspaceStoreTests {
         return fixture
     }
 
-    private func waitUntilMainActor(
+    func waitUntilMainActor(
         timeout: Duration = .seconds(5),
         condition: @MainActor () -> Bool
     ) async throws {

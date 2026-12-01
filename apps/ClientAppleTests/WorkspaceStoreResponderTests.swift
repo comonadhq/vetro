@@ -225,7 +225,7 @@ struct WorkspaceStoreResponderTests {
             }
             return nil
         }
-        #expect(sentButtons == [false])
+        #expect(sentButtons.isEmpty)
         await store.disconnect(reason: "test complete")
     }
 }

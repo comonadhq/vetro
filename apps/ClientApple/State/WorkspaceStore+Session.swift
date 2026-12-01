@@ -74,6 +74,7 @@ extension WorkspaceStore {
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
         dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         activeShortAuthenticationString = sas
         isResponderFocused = true
         if isWorkspaceFocused {
@@ -122,6 +123,7 @@ extension WorkspaceStore {
         sendQueueTail?.cancel()
         sendQueueTail = nil
         dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         receiveLoopTask?.cancel()
         receiveLoopTask = nil
         let transportToClose = activeTransport
@@ -196,6 +198,9 @@ extension WorkspaceStore {
             if isCleanupBatch {
                 return .releaseInput(event, frame)
             }
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                return .releaseInput(event, frame)
+            }
             if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
                 return .releaseInput(event, frame)
             }
@@ -246,21 +251,43 @@ extension WorkspaceStore {
             guard isEffectiveInputEnabled, isWorkspaceFocused else {
                 return
             }
-            if case let .key(scancode, isDown, _) = event {
-                if isDown {
-                    dispatchedHeldScancodes.insert(scancode)
-                } else {
-                    dispatchedHeldScancodes.remove(scancode)
-                }
-            }
+            recordDispatchedInput(event)
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, frame):
-            if case let .key(scancode, isDown, _) = event, !isDown {
-                guard dispatchedHeldScancodes.remove(scancode) != nil else {
-                    return
-                }
+            guard shouldForwardRelease(event) else {
+                return
             }
             try? await transport.sendFrame(frame)
+        }
+    }
+
+    private func recordDispatchedInput(_ event: InputEvent) {
+        switch event {
+        case let .key(scancode, isDown, _):
+            if isDown {
+                dispatchedHeldScancodes.insert(scancode)
+            } else {
+                dispatchedHeldScancodes.remove(scancode)
+            }
+        case let .pointerButton(button, isDown, _, _):
+            if isDown {
+                dispatchedHeldButtons.insert(button)
+            } else {
+                dispatchedHeldButtons.remove(button)
+            }
+        case .pointerMove, .scroll, .dictatedText, .systemAction:
+            break
+        }
+    }
+
+    private func shouldForwardRelease(_ event: InputEvent) -> Bool {
+        switch event {
+        case let .key(scancode, isDown, _) where !isDown:
+            dispatchedHeldScancodes.remove(scancode) != nil
+        case let .pointerButton(button, isDown, _, _) where !isDown:
+            dispatchedHeldButtons.remove(button) != nil
+        default:
+            true
         }
     }
 
@@ -389,6 +416,7 @@ extension WorkspaceStore {
         sendQueueTail?.cancel()
         sendQueueTail = nil
         dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil
