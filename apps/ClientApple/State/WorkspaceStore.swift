@@ -214,13 +214,15 @@ final class WorkspaceStore {
     func removeHost(_ record: PairedHostRecord) async {
         do {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
-            pairedHosts = try await hostStore.loadHosts()
-            if activeConnectedHostPublicKeyHex == record.publicKeyHex {
-                await disconnect(reason: "host removed")
-            }
         } catch {
             lastErrorMessage = "\(error)"
+            return
         }
+        pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
+        if activeConnectedHostPublicKeyHex == record.publicKeyHex {
+            await disconnect(reason: "host removed")
+        }
+        await loadPairedHosts()
     }
 
     func setZoomScale(_ scale: CGFloat) {

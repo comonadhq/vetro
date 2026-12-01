@@ -74,4 +74,82 @@ struct WorkspaceStoreLifecycleTests {
         await secondTransport.resumePairing()
         await secondConnect.value
     }
+
+    @Test("removeHost disconnects pending session and clears in-memory record even when Keychain reload fails")
+    func removeHostDisconnectsAndClearsInMemoryPairingWhenReloadFails() async throws {
+        let keychain = ReloadFailingKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let transport = GatedPairingTransport(pairError: nil, pauseConnect: false, pauseWelcome: true)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        await store.loadPairedHosts()
+        try await store.connect(to: record)
+        #expect(store.connectionState == .connecting(hostName: "Studio Mac"))
+
+        keychain.failReadsAfterNextWrite()
+        await store.removeHost(record)
+
+        #expect(store.pairedHosts.isEmpty)
+        #expect(store.connectionState == .disconnected)
+        #expect(store.activeTransport == nil)
+        #expect(store.activeConnectedHostPublicKeyHex == nil)
+        #expect(store.operationState == .idle)
+        #expect(await transport.closed)
+        #expect(store.isEffectiveInputEnabled == false)
+        #expect(store.lastErrorMessage?.contains("simulated keychain reload error") == true)
+    }
+}
+
+private final class ReloadFailingKeychainBackend: ClientKeychainBackend, Sendable {
+    private struct State {
+        var armOnNextWrite = false
+        var shouldFailReads = false
+    }
+
+    private let inner = InMemoryClientKeychainBackend()
+    private let state = Mutex(State())
+
+    func failReadsAfterNextWrite() {
+        state.withLock { $0.armOnNextWrite = true }
+    }
+
+    func readData(service: String, account: String) throws(ClientKeychainError) -> Data? {
+        let fail = state.withLock { $0.shouldFailReads }
+        if fail {
+            throw .readFailed("simulated keychain reload error")
+        }
+        return try inner.readData(service: service, account: account)
+    }
+
+    func writeData(_ data: Data, service: String, account: String) throws(ClientKeychainError) {
+        try inner.writeData(data, service: service, account: account)
+        state.withLock { current in
+            if current.armOnNextWrite {
+                current.armOnNextWrite = false
+                current.shouldFailReads = true
+            }
+        }
+    }
+
+    func deleteData(service: String, account: String) throws(ClientKeychainError) {
+        try inner.deleteData(service: service, account: account)
+        state.withLock { current in
+            if current.armOnNextWrite {
+                current.armOnNextWrite = false
+                current.shouldFailReads = true
+            }
+        }
+    }
 }
