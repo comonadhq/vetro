@@ -111,6 +111,28 @@ struct FoldablePoseLayoutTests {
         #expect(shortLayout.creaseFrame == shortHorizontalCrease)
         #expect(shortLayout.hasZeroOverlap)
         #expect(shortLayout.fitsInside(shortHorizontalSnapshot.containerSize))
+
+        let tightCases: [(CGSize, CGRect)] = [
+            (CGSize(width: 340, height: 20), CGRect(x: 0, y: 5, width: 340, height: 10)),
+            (CGSize(width: 340, height: 14), CGRect(x: 0, y: 2, width: 340, height: 10)),
+            (CGSize(width: 20, height: 340), CGRect(x: 5, y: 0, width: 10, height: 340))
+        ]
+        for (size, crease) in tightCases {
+            let snapshot = FoldGeometrySnapshot(
+                containerSize: size,
+                hingePosture: .partiallyOpen,
+                hingeAngleDegrees: 100,
+                divisionRegion: FoldDivisionRegion(frame: crease, isActive: true),
+                isCompactWidth: true
+            )
+            let tightLayout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            #expect(tightLayout.creaseFrame == crease)
+            #expect(tightLayout.hasZeroOverlap)
+            #expect(tightLayout.fitsInside(size))
+            #expect(tightLayout.utilityStripFrame.intersects(crease) == false)
+            #expect(tightLayout.videoFrame.intersects(crease) == false)
+            #expect(tightLayout.controlsFrame.intersects(crease) == false)
+        }
     }
 
     @Test("Mounted keyboard and trackpad fit inside narrow vertical and crease-reserved fallback panes")

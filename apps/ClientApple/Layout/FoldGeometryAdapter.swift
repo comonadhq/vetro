@@ -263,6 +263,13 @@ enum FoldGeometryAdapter {
                     creaseFrame: active.frame
                 )
             }
+            return WorkspaceLayoutRects(
+                pose: pose,
+                utilityStripFrame: .zero,
+                videoFrame: .zero,
+                controlsFrame: .zero,
+                creaseFrame: active.frame
+            )
         }
         return computeStackedLayout(
             pose: pose,
@@ -273,18 +280,30 @@ enum FoldGeometryAdapter {
     }
 
     private static func largestCreaseFreeRegion(for crease: FoldDivisionRegion, in size: CGSize) -> CGRect {
+        let padded = creaseFreeRegion(for: crease, in: size, clearance: creaseClearance)
+        if padded.width > 0, padded.height > 0 {
+            return padded
+        }
+        return creaseFreeRegion(for: crease, in: size, clearance: 0)
+    }
+
+    private static func creaseFreeRegion(
+        for crease: FoldDivisionRegion,
+        in size: CGSize,
+        clearance: CGFloat
+    ) -> CGRect {
         switch crease.orientation {
         case .vertical:
-            let leadingWidth = max(0, floor(crease.frame.minX - creaseClearance))
-            let trailingX = ceil(crease.frame.maxX + creaseClearance)
+            let leadingWidth = max(0, clearance > 0 ? floor(crease.frame.minX - clearance) : crease.frame.minX)
+            let trailingX = clearance > 0 ? ceil(crease.frame.maxX + clearance) : crease.frame.maxX
             let trailingWidth = max(0, size.width - trailingX)
             if leadingWidth >= trailingWidth {
                 return CGRect(x: 0, y: 0, width: leadingWidth, height: size.height)
             }
             return CGRect(x: trailingX, y: 0, width: trailingWidth, height: size.height)
         case .horizontal:
-            let upperHeight = max(0, floor(crease.frame.minY - creaseClearance))
-            let lowerY = ceil(crease.frame.maxY + creaseClearance)
+            let upperHeight = max(0, clearance > 0 ? floor(crease.frame.minY - clearance) : crease.frame.minY)
+            let lowerY = clearance > 0 ? ceil(crease.frame.maxY + clearance) : crease.frame.maxY
             let lowerHeight = max(0, size.height - lowerY)
             if upperHeight >= lowerHeight {
                 return CGRect(x: 0, y: 0, width: size.width, height: upperHeight)
@@ -300,11 +319,23 @@ enum FoldGeometryAdapter {
         creaseFrame: CGRect?
     ) -> WorkspaceLayoutRects {
         let padX = min(metrics.horizontalPadding, floor(max(0, bounds.width - 1) / 2))
-        let padY = min(metrics.verticalPadding, floor(max(0, bounds.height - 3) / 4))
-        let innerHeight = max(3, bounds.height - padY * 2)
-        let spacing = min(metrics.spacing, floor(max(0, innerHeight - 3) / 4))
         let contentX = bounds.minX + padX
-        let contentWidth = max(1, bounds.width - padX * 2)
+        let contentWidth = max(0, bounds.width - padX * 2)
+
+        if bounds.height < 3 {
+            let slice = bounds.height / 3
+            return WorkspaceLayoutRects(
+                pose: pose,
+                utilityStripFrame: CGRect(x: contentX, y: bounds.minY, width: contentWidth, height: slice),
+                videoFrame: CGRect(x: contentX, y: bounds.minY + slice, width: contentWidth, height: slice),
+                controlsFrame: CGRect(x: contentX, y: bounds.minY + slice * 2, width: contentWidth, height: slice),
+                creaseFrame: creaseFrame
+            )
+        }
+
+        let padY = min(metrics.verticalPadding, floor(max(0, bounds.height - 3) / 4))
+        let innerHeight = bounds.height - padY * 2
+        let spacing = min(metrics.spacing, floor(max(0, innerHeight - 3) / 4))
         let effectiveStripHeight = min(metrics.stripHeight, max(1, floor(innerHeight * 0.2)))
         let remainingHeight = max(2, innerHeight - effectiveStripHeight - spacing * 2)
         let videoHeight = max(1, floor(remainingHeight * 0.5))
