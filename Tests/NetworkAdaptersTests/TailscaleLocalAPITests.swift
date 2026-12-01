@@ -224,6 +224,34 @@ struct TailscaleLocalAPITests {
         #expect(combinedElapsed < .milliseconds(500))
         #expect(combinedResult.status == .unreachable(reason: "Connection timed out."))
     }
+
+    @Test("ConnectionCheckEngine resumes caller at deadline before slow synchronous cancellation handler finishes")
+    func deadlineReturnsBeforeSlowSynchronousCancellationHandler() async {
+        let hostKey = NoisePrivateKey().publicKey
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { _ in
+                await withTaskCancellationHandler {
+                    try? await Task.sleep(for: .seconds(5))
+                    return ["192.168.1.20"]
+                } onCancel: {
+                    Thread.sleep(forTimeInterval: 0.25)
+                }
+            },
+            probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in
+                5
+            }
+        )
+        let start = ContinuousClock.now
+        let result = await engine.diagnoseRoute(
+            .localNetwork(host: "slow-cancel.local", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 0.05
+        )
+        let elapsed = ContinuousClock.now - start
+        #expect(elapsed < .milliseconds(180))
+        #expect(result.status == .unreachable(reason: "Connection timed out."))
+    }
 }
 
 private actor FakeLocalAPIHTTPServer {
