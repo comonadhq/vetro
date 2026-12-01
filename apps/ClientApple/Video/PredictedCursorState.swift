@@ -53,8 +53,18 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     mutating func setZoomScale(_ scale: CGFloat) {
+        let center: CGPoint
+        if zoomScale > Self.minZoomScale {
+            let oldVisibleSpan = 1.0 / zoomScale
+            center = CGPoint(
+                x: viewportOffset.x + oldVisibleSpan * 0.5,
+                y: viewportOffset.y + oldVisibleSpan * 0.5
+            )
+        } else {
+            center = normalizedPosition
+        }
         zoomScale = Self.clampedZoomScale(scale)
-        recenterViewportForPointer()
+        recenterViewport(around: center)
     }
 
     mutating func setZoomScale(
@@ -138,15 +148,20 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     private mutating func recenterViewportForPointer() {
-        guard zoomScale > 1.0 else {
+        recenterViewport(around: normalizedPosition)
+    }
+
+    private mutating func recenterViewport(around center: CGPoint) {
+        guard zoomScale > Self.minZoomScale else {
             viewportOffset = .zero
             return
         }
+        let clampedCenter = Self.clampedUnitPoint(center)
         let visibleSpan = 1.0 / zoomScale
         let maxOffset = 1.0 - visibleSpan
         viewportOffset = CGPoint(
-            x: Self.clamp(normalizedPosition.x - visibleSpan * 0.5, min: 0, max: maxOffset),
-            y: Self.clamp(normalizedPosition.y - visibleSpan * 0.5, min: 0, max: maxOffset)
+            x: Self.clamp(clampedCenter.x - visibleSpan * 0.5, min: 0, max: maxOffset),
+            y: Self.clamp(clampedCenter.y - visibleSpan * 0.5, min: 0, max: maxOffset)
         )
     }
 

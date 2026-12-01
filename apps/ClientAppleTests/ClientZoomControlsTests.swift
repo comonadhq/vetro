@@ -96,7 +96,7 @@ struct ClientZoomControlsTests {
 
         var scrubPhase: ZoomScaleGesturePhase = .idle
         let atActivation = scrubPhase.update(currentScale: 1.0, translation: CGSize(width: 8, height: 0))
-        #expect(atActivation == 1.0)
+        #expect(atActivation == nil)
         #expect(scrubPhase.isScrubbing)
 
         let granular = scrubPhase.update(currentScale: 1.0, translation: CGSize(width: 24, height: 0))
@@ -117,7 +117,8 @@ struct ClientZoomControlsTests {
 
         var pullDownScrub: ZoomScaleGesturePhase = .idle
         let pulledDown = pullDownScrub.update(currentScale: 2.0, translation: CGSize(width: 0, height: 10))
-        #expect(pulledDown == 2.0)
+        #expect(pulledDown == nil)
+        #expect(pullDownScrub.isScrubbing)
         let slidLeft = pullDownScrub.update(currentScale: 2.0, translation: CGSize(width: -42, height: 10))
         #expect(slidLeft == 1.0)
         pullDownScrub.cancel()
@@ -168,6 +169,36 @@ struct ClientZoomControlsTests {
         captureView.handlePinch(state: .ended, scale: 0.408, location: anchorScreenPoint, touchCount: 2)
         #expect(store.cursorState.zoomScale == 1.0)
         #expect(store.cursorState.viewportOffset == .zero)
+    }
+
+    @Test("Scrubbing after an off-center pinch skips unchanged activation and scales around viewport center")
+    func scrubbingAfterOffCenterPinchPreservesViewportCenter() {
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.85, y: 0.85))
+        cursor.setZoomScale(
+            2.5,
+            anchoringHostPoint: CGPoint(x: 0.2, y: 0.2),
+            at: CGPoint(x: 160, y: 90),
+            in: CGSize(width: 320, height: 180),
+            videoSize: CGSize(width: 320, height: 180)
+        )
+        #expect(abs(cursor.viewportOffset.x - 0.0) < 0.001)
+        #expect(abs(cursor.viewportOffset.y - 0.0) < 0.001)
+
+        var scrubPhase: ZoomScaleGesturePhase = .idle
+        let atActivation = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 8, height: 0))
+        #expect(scrubPhase.isScrubbing)
+        #expect(atActivation == nil)
+
+        let nextScale = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 50, height: 0))
+        #expect(nextScale == 5.0)
+        if let nextScale {
+            cursor.setZoomScale(nextScale)
+        }
+        let visibleSpan = 1.0 / cursor.zoomScale
+        let centerX = cursor.viewportOffset.x + visibleSpan * 0.5
+        let centerY = cursor.viewportOffset.y + visibleSpan * 0.5
+        #expect(abs(centerX - 0.2) < 0.001)
+        #expect(abs(centerY - 0.2) < 0.001)
     }
 
     @Test("Screen pinch is ignored while Face ID privacy lock is active")
