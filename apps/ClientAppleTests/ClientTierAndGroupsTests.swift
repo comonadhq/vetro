@@ -34,6 +34,7 @@ struct ClientTierAndGroupsTests {
         #expect(initial.canUseManagedRelay == false)
 
         #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
+        try await AppStore.sync()
         let afterYearly = await adapter.checkTier()
         #expect(afterYearly.tier == .personalYearly)
         #expect(afterYearly.hasUnlimitedHosts)

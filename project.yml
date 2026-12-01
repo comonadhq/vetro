@@ -239,6 +239,7 @@ targets:
       - path: apps/ClientApple
         excludes:
           - Info.plist
+          - VetroClientDebug.entitlements
     info:
       path: apps/ClientApple/Info.plist
       properties:
@@ -276,8 +277,10 @@ targets:
       configs:
         Debug:
           CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_ENTITLEMENTS: ClientApple/VetroClientDebug.entitlements
         SelfHostedDebug:
           CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_ENTITLEMENTS: ClientApple/VetroClientDebug.entitlements
         Release:
           CODE_SIGN_IDENTITY: "Apple Development"
           DEVELOPMENT_TEAM: 2NXKTJVY86

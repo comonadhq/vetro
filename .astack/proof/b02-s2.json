@@ -16,6 +16,7 @@
     { "path": "apps/ClientApple/Pairing/**", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientApple/Video/**", "obligation": "CLI-FACE-1" },
     { "path": "apps/ClientApple/Info.plist", "obligation": "CLI-FACE-1" },
+    { "path": "apps/ClientApple/VetroClientDebug.entitlements", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientApple/VetroClientApp.swift", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientAppleTests/**", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientAppleUITests/**", "obligation": "CLI-FACE-1" },
