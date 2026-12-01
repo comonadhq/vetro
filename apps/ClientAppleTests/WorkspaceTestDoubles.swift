@@ -262,7 +262,6 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
     private struct State {
         var callCount = 0
         var verifiedEntitlements: [VerifiedEntitlement] = []
-        var fetchError: (any Error)?
         var nextPurchaseResult: StoreKitPurchaseResult = .userCancelled
     }
 
@@ -282,10 +281,6 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
         state.withLock { $0.verifiedEntitlements = entitlements }
     }
 
-    func setFetchError(_ error: (any Error)?) {
-        state.withLock { $0.fetchError = error }
-    }
-
     func setNextPurchaseResult(_ result: StoreKitPurchaseResult) {
         state.withLock { $0.nextPurchaseResult = result }
     }
@@ -301,15 +296,11 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
         }
     }
 
-    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement] {
-        let snapshot = state.withLock { current -> ([VerifiedEntitlement], (any Error)?) in
+    func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
+        state.withLock { current in
             current.callCount += 1
-            return (current.verifiedEntitlements, current.fetchError)
+            return current.verifiedEntitlements
         }
-        if let error = snapshot.1 {
-            throw error
-        }
-        return snapshot.0
     }
 
     func purchase(productID _: String) async throws -> StoreKitPurchaseResult {

@@ -19,7 +19,7 @@ enum ClientAppBootstrap {
                 hostStore: PairedHostStore(backend: memoryBackend),
                 identityStore: ClientIdentityStore(backend: memoryBackend),
                 groupStore: DeviceGroupStore(backend: memoryBackend),
-                entitlementAdapter: StoreKitEntitlementAdapter(cacheBackend: memoryBackend),
+                entitlementAdapter: StoreKitEntitlementAdapter(),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false
             )

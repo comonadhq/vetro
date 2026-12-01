@@ -140,7 +140,7 @@
     "typedWitness": "apps/ClientApple/State/WorkspaceStore+Policy.swift"
   },
   "abstraction": {
-    "hides": "iOS 27.1 DeviceHinge and ReservedRegion SDK bridging behind an iOS 26 adapter, StoreKit 2 Transaction verification and offline Keychain cache, Device Group persistence, and LocalAuthentication biometric evaluation with synchronous display-layer flushing",
+    "hides": "iOS 27.1 DeviceHinge and ReservedRegion SDK bridging behind an iOS 26 adapter, StoreKit 2 Transaction verification, Device Group persistence, and LocalAuthentication biometric evaluation with synchronous display-layer flushing",
     "callersKnow": [
       "FoldGeometryAdapter computes non-overlapping utility strip, video, and control frames across standard, tabletop, compact, and vertical poses",
       "StoreKitEntitlementAdapter verifies Free vs Personal entitlements with zero StoreKit calls under VETRO_DISABLE_BILLING and preserves extra paired Hosts as read-only on lapse",

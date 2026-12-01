@@ -22,11 +22,9 @@ struct ClientTierAndGroupsTests {
             session.resetToDefaultState()
         }
 
-        let keychain = InMemoryClientKeychainBackend()
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: LiveStoreKitBillingClient(),
-            cacheBackend: keychain
+            billingClient: LiveStoreKitBillingClient()
         )
 
         let initial = await adapter.checkTier()
@@ -43,16 +41,19 @@ struct ClientTierAndGroupsTests {
         #expect(afterYearly.canUseBYORemote)
         #expect(afterYearly.canUseManagedRelay == false)
 
-        let offlineClient = CountingStoreKitClient()
-        offlineClient.setFetchError(URLError(.notConnectedToInternet))
+        let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
+        try await session.setSimulatedError(.generic(offlineError), forAPI: .loadProducts)
+        try await session.setSimulatedError(.generic(offlineError), forAPI: .appStoreSync)
         let offlineAdapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: offlineClient,
-            cacheBackend: keychain
+            billingClient: LiveStoreKitBillingClient()
         )
         let offlineSnapshot = await offlineAdapter.checkTier()
         #expect(offlineSnapshot.tier == .personalYearly)
-        #expect(offlineSnapshot.isOfflineFallback)
+        #expect(offlineSnapshot.hasUnlimitedHosts)
+        #expect(await offlineAdapter.loadProducts().count == StoreKitProductID.allCases.count)
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        try await session.setSimulatedError(nil, forAPI: .appStoreSync)
 
         session.clearTransactions()
         #expect(await adapter.checkTier().tier == .free)
@@ -78,8 +79,7 @@ struct ClientTierAndGroupsTests {
         let billingClient = CountingStoreKitClient()
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            cacheBackend: keychain
+            billingClient: billingClient
         )
         let transport1 = GatedOrderTransport(pauseFirstInput: false)
         let transport2 = GatedOrderTransport(pauseFirstInput: false)
@@ -223,8 +223,7 @@ struct ClientTierAndGroupsTests {
         let billingClient = CountingStoreKitClient()
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            cacheBackend: keychain
+            billingClient: billingClient
         )
         let hostStore = PairedHostStore(backend: keychain)
         let store = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
@@ -271,12 +270,10 @@ struct ClientTierAndGroupsTests {
         "VETRO_DISABLE_BILLING unlocks features with zero StoreKit calls [control:client-self-build-billing]"
     )
     func selfBuiltModeUnlocksWithoutStoreKitCallsAndOmitsLinksInAppStoreUI() async {
-        let keychain = InMemoryClientKeychainBackend()
         let countingClient = CountingStoreKitClient()
         let selfBuiltAdapter = StoreKitEntitlementAdapter(
             entitlementMode: .selfBuilt,
-            billingClient: countingClient,
-            cacheBackend: keychain
+            billingClient: countingClient
         )
 
         let snapshot = await selfBuiltAdapter.checkTier()
@@ -292,10 +289,7 @@ struct ClientTierAndGroupsTests {
         #expect(await selfBuiltAdapter.storeKitCallCount == 0)
 
         #if VETRO_DISABLE_BILLING
-            let defaultAdapter = StoreKitEntitlementAdapter(
-                billingClient: countingClient,
-                cacheBackend: keychain
-            )
+            let defaultAdapter = StoreKitEntitlementAdapter(billingClient: countingClient)
             let buildSnapshot = await defaultAdapter.checkTier()
             #expect(buildSnapshot.tier == .selfBuilt)
             #expect(countingClient.callCount == 0)
@@ -319,8 +313,7 @@ private extension ClientTierAndGroupsTests {
         let keychain = InMemoryClientKeychainBackend()
         let adapter = StoreKitEntitlementAdapter(
             entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            cacheBackend: keychain
+            billingClient: billingClient
         )
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),

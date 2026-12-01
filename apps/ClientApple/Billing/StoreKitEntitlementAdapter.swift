@@ -121,29 +121,26 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
     let mode: EntitlementMode
     let tier: ClientSubscriptionTier
     let hasPendingPurchase: Bool
-    let isOfflineFallback: Bool
     let expiresAt: Date?
 
     init(
         mode: EntitlementMode,
         tier: ClientSubscriptionTier,
         hasPendingPurchase: Bool,
-        isOfflineFallback: Bool,
         expiresAt: Date? = nil
     ) {
         self.mode = mode
         self.tier = tier
         self.hasPendingPurchase = hasPendingPurchase
-        self.isOfflineFallback = isOfflineFallback
         self.expiresAt = expiresAt
     }
 
     static func initial(for mode: EntitlementMode = EntitlementMode.buildDefault) -> Self {
         switch mode {
         case .selfBuilt:
-            Self(mode: .selfBuilt, tier: .selfBuilt, hasPendingPurchase: false, isOfflineFallback: false)
+            Self(mode: .selfBuilt, tier: .selfBuilt, hasPendingPurchase: false)
         case .storeKitManaged:
-            Self(mode: .storeKitManaged, tier: .free, hasPendingPurchase: false, isOfflineFallback: false)
+            Self(mode: .storeKitManaged, tier: .free, hasPendingPurchase: false)
         }
     }
 
@@ -162,7 +159,6 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
             mode: mode,
             tier: .free,
             hasPendingPurchase: hasPendingPurchase,
-            isOfflineFallback: isOfflineFallback,
             expiresAt: nil
         )
     }
@@ -212,7 +208,7 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
 
 protocol StoreKitBillingClient: Sendable {
     func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo]
-    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement]
+    func currentVerifiedEntitlements() async -> [VerifiedEntitlement]
     func purchase(productID: String) async throws -> StoreKitPurchaseResult
     func syncAppStore() async throws
     func observeTransactionUpdates(
@@ -238,7 +234,7 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         }
     }
 
-    func currentVerifiedEntitlements() async throws -> [VerifiedEntitlement] {
+    func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
         var entitlements: [VerifiedEntitlement] = []
         let now = currentDate()
         for await result in Transaction.currentEntitlements {
@@ -303,18 +299,10 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
     }
 }
 
-private struct CachedEntitlementRecord: Codable, Sendable {
-    let tier: ClientSubscriptionTier
-}
-
 actor StoreKitEntitlementAdapter {
-    static let cacheService = "uk.co.comonad.vetro.client.entitlement"
-    static let cacheAccount = "verified-tier-v1"
-
     let entitlementMode: EntitlementMode
     nonisolated let currentDate: @Sendable () -> Date
     private let billingClient: any StoreKitBillingClient
-    private let cacheBackend: any ClientKeychainBackend
     private(set) var storeKitCallCount = 0
     private var hasPendingPurchase = false
     private var updatesTask: Task<Void, Never>?
@@ -322,12 +310,10 @@ actor StoreKitEntitlementAdapter {
     init(
         entitlementMode: EntitlementMode = EntitlementMode.buildDefault,
         billingClient: any StoreKitBillingClient = LiveStoreKitBillingClient(),
-        cacheBackend: any ClientKeychainBackend = SystemClientKeychainBackend(),
         currentDate: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.entitlementMode = entitlementMode
         self.billingClient = billingClient
-        self.cacheBackend = cacheBackend
         self.currentDate = currentDate
     }
 
@@ -358,29 +344,17 @@ actor StoreKitEntitlementAdapter {
             return ClientEntitlementSnapshot.initial(for: .selfBuilt)
         }
         storeKitCallCount += 1
-        do {
-            let entitlements = try await billingClient.currentVerifiedEntitlements()
-            let (resolvedTier, expiresAt) = Self.resolveEntitlement(from: entitlements, now: currentDate())
-            if resolvedTier != .free {
-                hasPendingPurchase = false
-            }
-            saveCachedTier(resolvedTier)
-            return ClientEntitlementSnapshot(
-                mode: .storeKitManaged,
-                tier: resolvedTier,
-                hasPendingPurchase: hasPendingPurchase,
-                isOfflineFallback: false,
-                expiresAt: expiresAt
-            )
-        } catch {
-            let cachedTier = loadCachedTier() ?? .free
-            return ClientEntitlementSnapshot(
-                mode: .storeKitManaged,
-                tier: cachedTier,
-                hasPendingPurchase: hasPendingPurchase,
-                isOfflineFallback: true
-            )
+        let entitlements = await billingClient.currentVerifiedEntitlements()
+        let (resolvedTier, expiresAt) = Self.resolveEntitlement(from: entitlements, now: currentDate())
+        if resolvedTier != .free {
+            hasPendingPurchase = false
         }
+        return ClientEntitlementSnapshot(
+            mode: .storeKitManaged,
+            tier: resolvedTier,
+            hasPendingPurchase: hasPendingPurchase,
+            expiresAt: expiresAt
+        )
     }
 
     func loadProducts() async -> [StoreKitProductInfo] {
@@ -412,7 +386,6 @@ actor StoreKitEntitlementAdapter {
             case let .verified(verifiedProductID):
                 hasPendingPurchase = false
                 let unlockedTier = Self.resolveTier(from: [verifiedProductID])
-                saveCachedTier(unlockedTier)
                 return .unlocked(unlockedTier)
             case .pending:
                 hasPendingPurchase = true
@@ -465,21 +438,5 @@ actor StoreKitEntitlementAdapter {
             return .personalYearly
         }
         return .free
-    }
-
-    private func loadCachedTier() -> ClientSubscriptionTier? {
-        guard let data = try? cacheBackend.readData(service: Self.cacheService, account: Self.cacheAccount),
-              let record = try? JSONDecoder().decode(CachedEntitlementRecord.self, from: data)
-        else {
-            return nil
-        }
-        return record.tier
-    }
-
-    private func saveCachedTier(_ tier: ClientSubscriptionTier) {
-        guard let encoded = try? JSONEncoder().encode(CachedEntitlementRecord(tier: tier)) else {
-            return
-        }
-        try? cacheBackend.writeData(encoded, service: Self.cacheService, account: Self.cacheAccount)
     }
 }
