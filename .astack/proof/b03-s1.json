@@ -168,7 +168,14 @@
           "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
           "symbol": "authorizeTailscalePeer"
         },
-        "modelAction": "CompleteTailscaleHandshake"
+        "modelAction": "VerifyTailscaleWhois"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "ActivateTailscaleSession"
       },
       {
         "concrete": {
@@ -201,7 +208,7 @@
     "config": "formal/TailscaleTransportSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite two-tier Client model (free, personal), three route states (none, lan, tailscale), binary Tailscale peer policy allow/deny, pending Tailscale handshake, non-preempting Connection Check probes, and non-destructive paired Host preservation"
+      "Finite two-tier Client model (free, personal), three route states (none, lan, tailscale), binary Tailscale peer policy allow/deny, three-phase Tailscale handshake (idle, dialed, whois_passed) allowing policy changes between whois and activation, non-preempting Connection Check probes, and non-destructive paired Host preservation"
     ],
     "fairness": [],
     "invariants": [
@@ -216,10 +223,10 @@
   },
   "negative": {
     "file": "formal/TailscaleTransportSafety.tla",
-    "action": "CompleteTailscaleHandshake",
+    "action": "ActivateTailscaleSession",
     "original": "    /\\ IF clientTier = \"personal\" /\\ policyAllowsPeer\n",
     "replacement": "    /\\ IF clientTier = \"personal\"\n",
-    "defect": "Skipping the LocalAPI whois policy guard during Tailscale handshake admits a denied peer onto an active Tailscale session, violating ActiveTailscaleMatchesPolicy",
+    "defect": "Skipping the current policy check at Tailscale session activation lets a peer that passed whois earlier activate after TightenTailscalePolicy, violating ActiveTailscaleMatchesPolicy",
     "expect": {
       "kind": "invariant",
       "name": "ActiveTailscaleMatchesPolicy"
