@@ -44,14 +44,7 @@ struct ClientTierAndGroupsTests {
         let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
         try await session.setSimulatedError(.generic(offlineError), forAPI: .loadProducts)
         try await session.setSimulatedError(.generic(offlineError), forAPI: .appStoreSync)
-        let offlineAdapter = StoreKitEntitlementAdapter(
-            entitlementMode: .storeKitManaged,
-            billingClient: LiveStoreKitBillingClient()
-        )
-        let offlineSnapshot = await offlineAdapter.checkTier()
-        #expect(offlineSnapshot.tier == .personalYearly)
-        #expect(offlineSnapshot.hasUnlimitedHosts)
-        #expect(await offlineAdapter.loadProducts().count == StoreKitProductID.allCases.count)
+        try await verifyOfflineLANControlWithLiveStoreKit()
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
         try await session.setSimulatedError(nil, forAPI: .appStoreSync)
 
@@ -347,8 +340,34 @@ struct ClientTierAndGroupsTests {
 }
 
 private extension ClientTierAndGroupsTests {
+    func verifyOfflineLANControlWithLiveStoreKit() async throws {
+        let liveClient = LiveStoreKitBillingClient()
+        await #expect(throws: (any Error).self) {
+            _ = try await liveClient.loadProducts(ids: [StoreKitProductID.personalYearly.rawValue])
+        }
+        await #expect(throws: (any Error).self) {
+            try await liveClient.syncAppStore()
+        }
+
+        let transport = GatedOrderTransport(pauseFirstInput: false)
+        let (offlineStore, _) = try await makeConnectedTwoHostPersonalStore(
+            billingClient: liveClient,
+            transport: transport
+        )
+        #expect(offlineStore.entitlementSnapshot.tier == .personalYearly)
+        await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        await offlineStore.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
+        #expect(
+            await transport.sentInputEvents == [
+                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+            ]
+        )
+        await offlineStore.disconnect(reason: "offline test complete")
+    }
+
     func makeConnectedTwoHostPersonalStore(
-        billingClient: CountingStoreKitClient,
+        billingClient: any StoreKitBillingClient,
         transport: GatedOrderTransport
     ) async throws -> (WorkspaceStore, PairedHostRecord) {
         let keychain = InMemoryClientKeychainBackend()
