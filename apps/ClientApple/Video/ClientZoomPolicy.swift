@@ -56,10 +56,15 @@ enum ClientZoomPolicy {
     }
 }
 
+struct ZoomScaleScrubUpdate: Equatable, Sendable {
+    let scale: CGFloat
+    let anchorCenter: CGPoint
+}
+
 enum ZoomScaleGesturePhase: Equatable, Sendable {
     case idle
     case pressing
-    case scrubbing(startScale: CGFloat, originX: CGFloat)
+    case scrubbing(startScale: CGFloat, originX: CGFloat, anchorCenter: CGPoint)
 
     var isPressed: Bool {
         self != .idle
@@ -72,12 +77,16 @@ enum ZoomScaleGesturePhase: Equatable, Sendable {
         return false
     }
 
-    mutating func update(currentScale: CGFloat, translation: CGSize) -> CGFloat? {
+    mutating func update(
+        currentScale: CGFloat,
+        viewportCenter: CGPoint,
+        translation: CGSize
+    ) -> ZoomScaleScrubUpdate? {
         let clampedCurrent = PredictedCursorState.clampedZoomScale(currentScale)
         switch self {
         case .idle:
             self = .pressing
-            return update(currentScale: clampedCurrent, translation: translation)
+            return update(currentScale: clampedCurrent, viewportCenter: viewportCenter, translation: translation)
         case .pressing:
             guard ClientZoomPolicy.shouldActivateScrub(translation: translation) else {
                 return nil
@@ -86,16 +95,25 @@ enum ZoomScaleGesturePhase: Equatable, Sendable {
             let originX = abs(dx) >= ClientZoomPolicy.scrubActivationDistancePoints
                 ? copysign(ClientZoomPolicy.scrubActivationDistancePoints, dx)
                 : dx
-            self = .scrubbing(startScale: clampedCurrent, originX: originX)
+            self = .scrubbing(startScale: clampedCurrent, originX: originX, anchorCenter: viewportCenter)
             let nextScale = ClientZoomPolicy.scrubbedZoomScale(
                 startScale: clampedCurrent,
                 horizontalDelta: dx - originX
             )
-            return abs(nextScale - clampedCurrent) >= 0.001 ? nextScale : nil
-        case let .scrubbing(startScale, originX):
+            guard abs(nextScale - clampedCurrent) >= 0.001 else {
+                return nil
+            }
+            return ZoomScaleScrubUpdate(scale: nextScale, anchorCenter: viewportCenter)
+        case let .scrubbing(startScale, originX, anchorCenter):
             let dx = translation.width.isFinite ? translation.width : originX
-            let nextScale = ClientZoomPolicy.scrubbedZoomScale(startScale: startScale, horizontalDelta: dx - originX)
-            return abs(nextScale - clampedCurrent) >= 0.001 ? nextScale : nil
+            let nextScale = ClientZoomPolicy.scrubbedZoomScale(
+                startScale: startScale,
+                horizontalDelta: dx - originX
+            )
+            guard abs(nextScale - clampedCurrent) >= 0.001 else {
+                return nil
+            }
+            return ZoomScaleScrubUpdate(scale: nextScale, anchorCenter: anchorCenter)
         }
     }
 

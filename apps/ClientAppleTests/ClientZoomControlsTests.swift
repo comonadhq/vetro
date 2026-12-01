@@ -91,39 +91,69 @@ struct ClientZoomControlsTests {
 
     @Test("Scale button press-and-drag scrubs granular zoom levels including 1.3x and zooms back out")
     func scaleButtonDragScrubsGranularLevelsAndPreservesTapBehavior() {
+        let center = CGPoint(x: 0.5, y: 0.5)
         var tapPhase: ZoomScaleGesturePhase = .idle
-        #expect(tapPhase.update(currentScale: 1.0, translation: CGSize(width: 3, height: 2)) == nil)
+        #expect(tapPhase
+            .update(currentScale: 1.0, viewportCenter: center, translation: CGSize(width: 3, height: 2)) == nil)
         #expect(tapPhase.isScrubbing == false)
         #expect(tapPhase.finish(currentScale: 1.0) == 2.0)
         #expect(tapPhase == .idle)
 
         var scrubPhase: ZoomScaleGesturePhase = .idle
-        let atActivation = scrubPhase.update(currentScale: 1.0, translation: CGSize(width: 8, height: 0))
+        let atActivation = scrubPhase.update(
+            currentScale: 1.0,
+            viewportCenter: center,
+            translation: CGSize(width: 8, height: 0)
+        )
         #expect(atActivation == nil)
         #expect(scrubPhase.isScrubbing)
 
-        let granular = scrubPhase.update(currentScale: 1.0, translation: CGSize(width: 24, height: 0))
-        #expect(granular == 1.3)
-        #expect(ClientZoomPolicy.formatZoomLabel(granular ?? 1.0) == "1.3x")
+        let granular = scrubPhase.update(
+            currentScale: 1.0,
+            viewportCenter: center,
+            translation: CGSize(width: 24, height: 0)
+        )
+        #expect(granular?.scale == 1.3)
+        #expect(ClientZoomPolicy.formatZoomLabel(granular?.scale ?? 1.0) == "1.3x")
 
-        let doubled = scrubPhase.update(currentScale: 1.3, translation: CGSize(width: 50, height: 0))
-        #expect(doubled == 2.0)
+        let doubled = scrubPhase.update(
+            currentScale: 1.3,
+            viewportCenter: center,
+            translation: CGSize(width: 50, height: 0)
+        )
+        #expect(doubled?.scale == 2.0)
 
-        let maxZoom = scrubPhase.update(currentScale: 2.0, translation: CGSize(width: 180, height: 0))
-        #expect(maxZoom == 8.0)
+        let maxZoom = scrubPhase.update(
+            currentScale: 2.0,
+            viewportCenter: center,
+            translation: CGSize(width: 180, height: 0)
+        )
+        #expect(maxZoom?.scale == 8.0)
 
-        let zoomedBackOut = scrubPhase.update(currentScale: 8.0, translation: CGSize(width: -40, height: 0))
-        #expect(zoomedBackOut == 1.0)
+        let zoomedBackOut = scrubPhase.update(
+            currentScale: 8.0,
+            viewportCenter: center,
+            translation: CGSize(width: -40, height: 0)
+        )
+        #expect(zoomedBackOut?.scale == 1.0)
 
         #expect(scrubPhase.finish(currentScale: 1.0) == nil)
         #expect(scrubPhase == .idle)
 
         var pullDownScrub: ZoomScaleGesturePhase = .idle
-        let pulledDown = pullDownScrub.update(currentScale: 2.0, translation: CGSize(width: 0, height: 10))
+        let pulledDown = pullDownScrub.update(
+            currentScale: 2.0,
+            viewportCenter: center,
+            translation: CGSize(width: 0, height: 10)
+        )
         #expect(pulledDown == nil)
         #expect(pullDownScrub.isScrubbing)
-        let slidLeft = pullDownScrub.update(currentScale: 2.0, translation: CGSize(width: -42, height: 10))
-        #expect(slidLeft == 1.0)
+        let slidLeft = pullDownScrub.update(
+            currentScale: 2.0,
+            viewportCenter: center,
+            translation: CGSize(width: -42, height: 10)
+        )
+        #expect(slidLeft?.scale == 1.0)
         pullDownScrub.cancel()
         #expect(pullDownScrub == .idle)
     }
@@ -188,20 +218,70 @@ struct ClientZoomControlsTests {
         #expect(abs(cursor.viewportOffset.y - 0.0031496) < 0.001)
 
         var scrubPhase: ZoomScaleGesturePhase = .idle
-        let atActivation = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 8, height: 0))
+        let atActivation = scrubPhase.update(
+            currentScale: cursor.zoomScale,
+            viewportCenter: cursor.activeViewportCenter,
+            translation: CGSize(width: 8, height: 0)
+        )
         #expect(scrubPhase.isScrubbing)
         #expect(atActivation == nil)
 
-        let nextScale = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 50, height: 0))
-        #expect(nextScale == 5.1)
-        if let nextScale {
-            cursor.setZoomScale(nextScale)
+        let nextUpdate = scrubPhase.update(
+            currentScale: cursor.zoomScale,
+            viewportCenter: cursor.activeViewportCenter,
+            translation: CGSize(width: 50, height: 0)
+        )
+        #expect(nextUpdate?.scale == 5.1)
+        if let nextUpdate {
+            cursor.setZoomScale(nextUpdate.scale, centeredAt: nextUpdate.anchorCenter)
         }
         let visibleSpan = 1.0 / cursor.zoomScale
         let centerX = cursor.viewportOffset.x + visibleSpan * 0.5
         let centerY = cursor.viewportOffset.y + visibleSpan * 0.5
         #expect(abs(centerX - 0.2) < 0.001)
         #expect(abs(centerY - 0.2) < 0.001)
+    }
+
+    @Test("Reversing an off-center scale drag through 1x restores the original zoomed crop")
+    func reversingOffCenterScaleDragThroughOneXPreservesOriginalCrop() {
+        var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.85, y: 0.85))
+        cursor.setZoomScale(
+            2.5,
+            anchoringHostPoint: CGPoint(x: 0.2, y: 0.2),
+            at: CGPoint(x: 160, y: 90),
+            in: CGSize(width: 320, height: 180),
+            videoSize: CGSize(width: 320, height: 180)
+        )
+        let originalOffset = cursor.viewportOffset
+        #expect(abs(originalOffset.x - 0.0) < 0.001)
+        #expect(abs(originalOffset.y - 0.0) < 0.001)
+
+        var scrubPhase: ZoomScaleGesturePhase = .idle
+        _ = scrubPhase.update(
+            currentScale: cursor.zoomScale,
+            viewportCenter: cursor.activeViewportCenter,
+            translation: CGSize(width: -8, height: 0)
+        )
+        if let down = scrubPhase.update(
+            currentScale: cursor.zoomScale,
+            viewportCenter: cursor.activeViewportCenter,
+            translation: CGSize(width: -120, height: 0)
+        ) {
+            cursor.setZoomScale(down.scale, centeredAt: down.anchorCenter)
+        }
+        #expect(cursor.zoomScale == 1.0)
+        #expect(cursor.viewportOffset == .zero)
+
+        if let backUp = scrubPhase.update(
+            currentScale: cursor.zoomScale,
+            viewportCenter: cursor.activeViewportCenter,
+            translation: CGSize(width: -7, height: 0)
+        ) {
+            cursor.setZoomScale(backUp.scale, centeredAt: backUp.anchorCenter)
+        }
+        #expect(abs(cursor.zoomScale - 2.5) < 0.001)
+        #expect(abs(cursor.viewportOffset.x - originalOffset.x) < 0.001)
+        #expect(abs(cursor.viewportOffset.y - originalOffset.y) < 0.001)
     }
 
     @Test("Off-center pinch hides predicted cursor overlay when pointer lies outside visible viewport")

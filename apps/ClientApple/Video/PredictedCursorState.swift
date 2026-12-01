@@ -52,17 +52,22 @@ struct PredictedCursorState: Equatable, Sendable {
         return normalizedPosition
     }
 
-    mutating func setZoomScale(_ scale: CGFloat) {
-        let center: CGPoint
-        if zoomScale > Self.minZoomScale {
-            let oldVisibleSpan = 1.0 / zoomScale
-            center = CGPoint(
-                x: viewportOffset.x + oldVisibleSpan * 0.5,
-                y: viewportOffset.y + oldVisibleSpan * 0.5
-            )
-        } else {
-            center = normalizedPosition
+    var activeViewportCenter: CGPoint {
+        guard zoomScale > Self.minZoomScale else {
+            return normalizedPosition
         }
+        let visibleSpan = 1.0 / zoomScale
+        return CGPoint(
+            x: viewportOffset.x + visibleSpan * 0.5,
+            y: viewportOffset.y + visibleSpan * 0.5
+        )
+    }
+
+    mutating func setZoomScale(_ scale: CGFloat) {
+        setZoomScale(scale, centeredAt: activeViewportCenter)
+    }
+
+    mutating func setZoomScale(_ scale: CGFloat, centeredAt center: CGPoint) {
         zoomScale = Self.clampedZoomScale(scale)
         recenterViewport(around: center)
     }

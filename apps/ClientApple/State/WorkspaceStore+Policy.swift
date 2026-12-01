@@ -193,6 +193,14 @@ extension WorkspaceStore {
         cursorState.setZoomScale(scale)
     }
 
+    func setZoomScale(_ scale: CGFloat, centeredAt center: CGPoint?) {
+        if let center {
+            cursorState.setZoomScale(scale, centeredAt: center)
+        } else {
+            cursorState.setZoomScale(scale)
+        }
+    }
+
     func setZoomScale(
         _ scale: CGFloat,
         anchoringHostPoint hostPoint: CGPoint,

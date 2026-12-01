@@ -215,8 +215,9 @@ struct WorkspaceRootView: View {
             }
             ZoomScaleControlView(
                 zoomScale: store.cursorState.zoomScale,
+                viewportCenter: store.cursorState.activeViewportCenter,
                 isCompact: isCompact,
-                onZoomScaleChange: { store.setZoomScale($0) }
+                onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
             )
             Button {
                 store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad

@@ -3,8 +3,9 @@ import UIKit
 
 struct ZoomScaleControlView: View {
     let zoomScale: CGFloat
+    let viewportCenter: CGPoint
     let isCompact: Bool
-    let onZoomScaleChange: @MainActor (CGFloat) -> Void
+    let onZoomScaleChange: @MainActor (CGFloat, CGPoint?) -> Void
 
     @State private var gesturePhase: ZoomScaleGesturePhase = .idle
     @GestureState private var isTouchTracking = false
@@ -41,29 +42,31 @@ struct ZoomScaleControlView: View {
                             selectionFeedback.prepare()
                             lastFeedbackLabel = label
                         }
-                        if let nextScale = gesturePhase.update(
+                        if let update = gesturePhase.update(
                             currentScale: zoomScale,
+                            viewportCenter: viewportCenter,
                             translation: value.translation
                         ) {
-                            let nextLabel = ClientZoomPolicy.formatZoomLabel(nextScale)
+                            let nextLabel = ClientZoomPolicy.formatZoomLabel(update.scale)
                             if nextLabel != lastFeedbackLabel {
                                 selectionFeedback.selectionChanged()
                                 lastFeedbackLabel = nextLabel
                             }
-                            onZoomScaleChange(nextScale)
+                            onZoomScaleChange(update.scale, update.anchorCenter)
                         }
                     }
                     .onEnded { value in
                         var activeScale = zoomScale
-                        if let finalScrubScale = gesturePhase.update(
+                        if let finalUpdate = gesturePhase.update(
                             currentScale: activeScale,
+                            viewportCenter: viewportCenter,
                             translation: value.translation
                         ) {
-                            activeScale = finalScrubScale
-                            onZoomScaleChange(finalScrubScale)
+                            activeScale = finalUpdate.scale
+                            onZoomScaleChange(finalUpdate.scale, finalUpdate.anchorCenter)
                         }
                         if let tappedScale = gesturePhase.finish(currentScale: activeScale) {
-                            onZoomScaleChange(tappedScale)
+                            onZoomScaleChange(tappedScale, nil)
                         }
                     }
             )
@@ -79,14 +82,16 @@ struct ZoomScaleControlView: View {
             .accessibilityHint("Tap to cycle 1x, 2x, 4x, 8x, or drag sideways for fine zoom")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
-                onZoomScaleChange(ClientZoomPolicy.nextTapZoomScale(from: zoomScale))
+                onZoomScaleChange(ClientZoomPolicy.nextTapZoomScale(from: zoomScale), nil)
             }
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment:
-                    onZoomScaleChange(PredictedCursorState.clampedZoomScale(((zoomScale * 10).rounded() + 1) / 10))
+                    let next = PredictedCursorState.clampedZoomScale(((zoomScale * 10).rounded() + 1) / 10)
+                    onZoomScaleChange(next, nil)
                 case .decrement:
-                    onZoomScaleChange(PredictedCursorState.clampedZoomScale(((zoomScale * 10).rounded() - 1) / 10))
+                    let next = PredictedCursorState.clampedZoomScale(((zoomScale * 10).rounded() - 1) / 10)
+                    onZoomScaleChange(next, nil)
                 @unknown default:
                     break
                 }
