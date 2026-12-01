@@ -56,5 +56,6 @@ struct VetroClientSmokeTests {
         #expect(plist["ITSAppUsesNonExemptEncryption"] as? Bool == false)
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSCameraUsageDescription"] as? String)?.isEmpty == false)
+        #expect((plist["NSFaceIDUsageDescription"] as? String)?.isEmpty == false)
     }
 }

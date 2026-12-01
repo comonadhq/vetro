@@ -144,6 +144,10 @@ struct PairingSheetView: View {
                 _ = try await store.pairWithQRURI(rawURI)
                 dismiss()
             } catch let error as ClientPairingError {
+                if error == .tierLimitReached {
+                    dismiss()
+                    return
+                }
                 errorMessage = error.userMessage
                 scanResetToken &+= 1
             } catch {
@@ -165,6 +169,10 @@ struct PairingSheetView: View {
                 _ = try await store.pairWithManualInput(manualInput)
                 dismiss()
             } catch let error as ClientPairingError {
+                if error == .tierLimitReached {
+                    dismiss()
+                    return
+                }
                 errorMessage = error.userMessage
                 scanResetToken &+= 1
             } catch {

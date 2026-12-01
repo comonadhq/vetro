@@ -3,26 +3,41 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 
+private enum OutboundFrameEntry {
+    case control(WireFrame)
+    case ordinaryInput(InputEvent, WireFrame)
+    case releaseInput(InputEvent, WireFrame)
+}
+
 extension WorkspaceStore {
     func connect(to record: PairedHostRecord) async throws {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        let token = UUID()
         operationState = .connecting
+        activeConnectToken = token
         var handedOffToReceiveLoop = false
         defer {
-            if !handedOffToReceiveLoop {
-                operationState = .idle
+            if !handedOffToReceiveLoop, activeConnectToken == token {
+                activeConnectToken = nil
+                if operationState == .connecting {
+                    operationState = .idle
+                }
             }
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
+        guard activeConnectToken == token else {
+            return
+        }
         lastErrorMessage = nil
+        activeConnectedHostPublicKeyHex = record.publicKeyHex
+        activeHostAccessLevel = accessLevel(for: record)
         connectionState = .connecting(hostName: record.hostName)
 
         let identity = try identityStore.loadOrCreateStaticKey()
         let hostKey = try record.noisePublicKey()
         let transport = transportFactory(identity.key)
-        let token = UUID()
         activeSessionToken = token
         activeTransport = transport
         videoRenderer.resetForNewSession()
@@ -34,6 +49,8 @@ extension WorkspaceStore {
             await transport.close()
             if activeSessionToken == token {
                 activeTransport = nil
+                activeConnectedHostPublicKeyHex = nil
+                activeHostAccessLevel = .fullControl
                 connectionState = .failed("\(error)")
                 lastErrorMessage = "\(error)"
             }
@@ -45,9 +62,42 @@ extension WorkspaceStore {
             return
         }
 
+        handedOffToReceiveLoop = try await activateConnectedSession(
+            record: record,
+            transport: transport,
+            token: token,
+            sas: sas
+        )
+    }
+
+    private func activateConnectedSession(
+        record: PairedHostRecord,
+        transport: any ClientTransportSession,
+        token: UUID,
+        sas: String
+    ) async throws -> Bool {
+        let persisted = await (try? hostStore.updateLastConnected(
+            publicKeyHex: record.publicKeyHex,
+            unixSeconds: clock()
+        )) ?? false
+        await loadPairedHosts()
+        guard persisted, activeSessionToken == token else {
+            await transport.close()
+            if activeSessionToken == token {
+                activeSessionToken = UUID()
+                activeTransport = nil
+                activeConnectedHostPublicKeyHex = nil
+                activeHostAccessLevel = .fullControl
+                connectionState = .disconnected
+            }
+            return false
+        }
+
         var nextMachine = SessionStateMachine()
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
+        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         activeShortAuthenticationString = sas
         isResponderFocused = true
         if isWorkspaceFocused {
@@ -56,9 +106,6 @@ extension WorkspaceStore {
             _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
         }
 
-        try? await hostStore.saveHost(record.updatingLastConnected(clock()))
-        await loadPairedHosts()
-
         await sendControlMessage(
             .hello(
                 protocolVersion: ControlMessage.currentProtocolVersion,
@@ -66,11 +113,15 @@ extension WorkspaceStore {
                 supportsHEVC: true
             )
         )
+        guard activeSessionToken == token else {
+            await transport.close()
+            return false
+        }
 
-        handedOffToReceiveLoop = true
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
         }
+        return true
     }
 
     func selectDisplay(_ displayID: UInt32) async {
@@ -87,6 +138,7 @@ extension WorkspaceStore {
         let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
         connectionState = .disconnected
         if clearConnectingOperation, operationState == .connecting {
+            activeConnectToken = nil
             operationState = .idle
         }
         await drainTask?.value
@@ -96,6 +148,8 @@ extension WorkspaceStore {
         activeSessionToken = UUID()
         sendQueueTail?.cancel()
         sendQueueTail = nil
+        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         receiveLoopTask?.cancel()
         receiveLoopTask = nil
         let transportToClose = activeTransport
@@ -105,6 +159,8 @@ extension WorkspaceStore {
         cursorState.resetCueAndDrag()
         activeDisplayID = nil
         activeShortAuthenticationString = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeHostAccessLevel = .fullControl
         await transportToClose?.close()
     }
 
@@ -127,18 +183,20 @@ extension WorkspaceStore {
         else {
             return
         }
-        await enqueueOrderedFrames([frame], transport: transport, token: activeSessionToken)?.value
+        await enqueueOrderedFrames([.control(frame)], transport: transport, token: activeSessionToken)?.value
     }
 
     func dispatchInputEvents(
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        allowKeyUpCleanup: Bool = false
     ) async {
         await enqueueInputEvents(
             events,
             allowWhileViewOnly: allowWhileViewOnly,
-            allowWhileUnfocused: allowWhileUnfocused
+            allowWhileUnfocused: allowWhileUnfocused,
+            allowKeyUpCleanup: allowKeyUpCleanup
         )?.value
     }
 
@@ -146,33 +204,44 @@ extension WorkspaceStore {
     func enqueueInputEvents(
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        allowKeyUpCleanup: Bool = false
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
-              connectionState.isHostInputEnabled || allowWhileViewOnly,
+              isEffectiveInputEnabled || allowWhileViewOnly,
               isWorkspaceFocused || allowWhileUnfocused
         else {
             return nil
         }
-        let frames: [WireFrame] = events.compactMap { event in
+        let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
+        let entries: [OutboundFrameEntry] = events.compactMap { event in
             guard let payload = try? event.encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
             }
-            return frame
+            if isCleanupBatch {
+                return .releaseInput(event, frame)
+            }
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                return .releaseInput(event, frame)
+            }
+            if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
+                return .releaseInput(event, frame)
+            }
+            return .ordinaryInput(event, frame)
         }
-        return enqueueOrderedFrames(frames, transport: transport, token: activeSessionToken)
+        return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
 
     @discardableResult
     private func enqueueOrderedFrames(
-        _ frames: [WireFrame],
+        _ entries: [OutboundFrameEntry],
         transport: any ClientTransportSession,
         token: UUID
     ) -> Task<Void, Never>? {
-        guard !frames.isEmpty else {
+        guard !entries.isEmpty else {
             return nil
         }
         let previous = sendQueueTail
@@ -183,11 +252,11 @@ extension WorkspaceStore {
             guard let self, self.activeSessionToken == token else {
                 return
             }
-            for frame in frames {
+            for entry in entries {
                 guard !Task.isCancelled, self.activeSessionToken == token else {
                     return
                 }
-                try? await transport.sendFrame(frame)
+                await self.sendQueuedEntry(entry, over: transport)
             }
             if self.sendQueueGeneration == generation {
                 self.sendQueueTail = nil
@@ -195,6 +264,57 @@ extension WorkspaceStore {
         }
         sendQueueTail = next
         return next
+    }
+
+    private func sendQueuedEntry(
+        _ entry: OutboundFrameEntry,
+        over transport: any ClientTransportSession
+    ) async {
+        switch entry {
+        case let .control(frame):
+            try? await transport.sendFrame(frame)
+        case let .ordinaryInput(event, frame):
+            guard isEffectiveInputEnabled, isWorkspaceFocused else {
+                return
+            }
+            recordDispatchedInput(event)
+            try? await transport.sendFrame(frame)
+        case let .releaseInput(event, frame):
+            guard shouldForwardRelease(event) else {
+                return
+            }
+            try? await transport.sendFrame(frame)
+        }
+    }
+
+    private func recordDispatchedInput(_ event: InputEvent) {
+        switch event {
+        case let .key(scancode, isDown, _):
+            if isDown {
+                dispatchedHeldScancodes.insert(scancode)
+            } else {
+                dispatchedHeldScancodes.remove(scancode)
+            }
+        case let .pointerButton(button, isDown, _, _):
+            if isDown {
+                dispatchedHeldButtons.insert(button)
+            } else {
+                dispatchedHeldButtons.remove(button)
+            }
+        case .pointerMove, .scroll, .dictatedText, .systemAction:
+            break
+        }
+    }
+
+    private func shouldForwardRelease(_ event: InputEvent) -> Bool {
+        switch event {
+        case let .key(scancode, isDown, _) where !isDown:
+            dispatchedHeldScancodes.remove(scancode) != nil
+        case let .pointerButton(button, isDown, _, _) where !isDown:
+            dispatchedHeldButtons.remove(button) != nil
+        default:
+            true
+        }
     }
 
     private func openTransportConnection(
@@ -251,7 +371,7 @@ extension WorkspaceStore {
         }
         switch action {
         case let .acceptControl(message):
-            await applyIncomingControl(message, fallbackHostName: fallbackHostName)
+            await applyIncomingControl(message, fallbackHostName: fallbackHostName, token: token)
         case .acceptMediaFrame(.video):
             if let packet = try? VideoFramePacket.decode(frame.payload) {
                 renderVideoPacket(packet)
@@ -263,13 +383,20 @@ extension WorkspaceStore {
         }
     }
 
-    private func applyIncomingControl(_ message: ControlMessage, fallbackHostName: String) async {
+    private func applyIncomingControl(
+        _ message: ControlMessage,
+        fallbackHostName: String,
+        token: UUID
+    ) async {
         switch message {
         case let .welcome(_, hostName, displays, inputEnabled):
             try? sessionStateMachine.setInputEnabled(inputEnabled)
             activeDisplayID = displays.first?.id
-            if operationState == .connecting {
-                operationState = .idle
+            if activeConnectToken == token {
+                activeConnectToken = nil
+                if operationState == .connecting {
+                    operationState = .idle
+                }
             }
             connectionState = .connected(
                 hostName: hostName.isEmpty ? fallbackHostName : hostName,
@@ -316,17 +443,24 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
-        if operationState == .connecting {
-            operationState = .idle
+        if activeConnectToken == token {
+            activeConnectToken = nil
+            if operationState == .connecting {
+                operationState = .idle
+            }
         }
         sendQueueTail?.cancel()
         sendQueueTail = nil
+        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
+        activeConnectedHostPublicKeyHex = nil
+        activeHostAccessLevel = .fullControl
         lastErrorMessage = reason
         await existing?.close()
     }

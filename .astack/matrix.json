@@ -4,6 +4,7 @@
     "docs/reference/b01-s1-quic-contract.md",
     "docs/reference/b01-s2-host-contract.md",
     "docs/reference/b02-s1-client-contract.md",
+    "docs/reference/b02-s2-client-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -19,6 +20,9 @@
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
+    "apps/ClientAppleTests/FoldablePoseLayoutTests.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests.swift",
+    "apps/ClientAppleTests/FaceIDLockTests.swift",
     "apps/ClientAppleTests/VetroClientSmokeTests.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh"
@@ -112,6 +116,25 @@
       "criterion": "CLI-PAIR-1",
       "controls": [
         "client-pairing-keychain-rollback"
+      ]
+    },
+    {
+      "criterion": "CLI-POSE-1",
+      "controls": [
+        "client-foldable-poses"
+      ]
+    },
+    {
+      "criterion": "CLI-TIER-1",
+      "controls": [
+        "client-storekit-tiers",
+        "client-self-build-billing"
+      ]
+    },
+    {
+      "criterion": "CLI-FACE-1",
+      "controls": [
+        "client-faceid-blanking"
       ]
     },
     {

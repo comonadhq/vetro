@@ -1,0 +1,191 @@
+import CoreProtocol
+import Foundation
+
+extension WorkspaceStore {
+    func loadDeviceGroups() async {
+        do {
+            deviceGroups = try await groupStore.loadGroups()
+        } catch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func refreshEntitlement() async {
+        let updated = await entitlementAdapter.checkTier()
+        await applyEntitlementSnapshot(updated)
+    }
+
+    func applyEntitlementSnapshot(_ snapshot: ClientEntitlementSnapshot) async {
+        let effective = snapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
+        entitlementSnapshot = effective
+        scheduleEntitlementExpiryCheck(for: effective)
+        await reconcileActiveHostAccessPolicy()
+    }
+
+    private func scheduleEntitlementExpiryCheck(for snapshot: ClientEntitlementSnapshot) {
+        entitlementExpiryTask?.cancel()
+        entitlementExpiryTask = nil
+        guard entitlementAdapter.entitlementMode.requiresSubscriptionCheck,
+              let expiresAt = snapshot.expiresAt
+        else {
+            return
+        }
+        let currentDate = entitlementAdapter.currentDate
+        entitlementExpiryTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let remaining = expiresAt.timeIntervalSince(currentDate())
+                if remaining <= 0 {
+                    await self?.refreshEntitlement()
+                    return
+                }
+                let waitSeconds = min(remaining, 3600)
+                try? await Task.sleep(for: .seconds(waitSeconds))
+            }
+        }
+    }
+
+    func loadStoreProducts() async {
+        availableProducts = await entitlementAdapter.loadProducts()
+    }
+
+    @discardableResult
+    func purchasePersonal(_ productID: StoreKitProductID) async -> PurchaseOutcome {
+        let outcome = await entitlementAdapter.purchase(productID: productID)
+        await applyEntitlementSnapshot(entitlementAdapter.checkTier())
+        if case .unlocked = outcome {
+            upgradePromptReason = nil
+        }
+        return outcome
+    }
+
+    func restorePurchases() async {
+        await applyEntitlementSnapshot(entitlementAdapter.restorePurchases())
+        if entitlementSnapshot.hasUnlimitedHosts {
+            upgradePromptReason = nil
+        }
+    }
+
+    func accessLevel(for host: PairedHostRecord) -> HostAccessLevel {
+        entitlementSnapshot
+            .effectiveSnapshot(at: entitlementAdapter.currentDate())
+            .accessLevel(for: host, in: pairedHosts)
+    }
+
+    func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {
+        guard let groupID else {
+            return pairedHosts
+        }
+        return pairedHosts.filter { $0.groupID == groupID }
+    }
+
+    @discardableResult
+    func createDeviceGroup(named name: String) async -> DeviceGroup? {
+        guard entitlementSnapshot.canManageDeviceGroups else {
+            upgradePromptReason = .deviceGroups
+            return nil
+        }
+        do {
+            let group = try await groupStore.createGroup(name: name, nowUnixSeconds: clock())
+            deviceGroups = try await groupStore.loadGroups()
+            return group
+        } catch {
+            lastErrorMessage = "\(error)"
+            return nil
+        }
+    }
+
+    func deleteDeviceGroup(_ group: DeviceGroup) async {
+        guard entitlementSnapshot.canManageDeviceGroups else {
+            upgradePromptReason = .deviceGroups
+            return
+        }
+        do {
+            try await groupStore.deleteGroup(id: group.id)
+            try await hostStore.clearGroupID(group.id)
+            if selectedGroupID == group.id {
+                selectedGroupID = nil
+            }
+            deviceGroups = try await groupStore.loadGroups()
+            await loadPairedHosts()
+        } catch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func assignHost(_ host: PairedHostRecord, toGroupID groupID: String?) async {
+        guard entitlementSnapshot.canManageDeviceGroups else {
+            upgradePromptReason = .deviceGroups
+            return
+        }
+        do {
+            try await hostStore.updateGroupID(publicKeyHex: host.publicKeyHex, groupID: groupID)
+            await loadPairedHosts()
+        } catch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    @discardableResult
+    func unlockWithFaceID() async -> Bool {
+        let unlocked = await faceIDLockController.unlockSession()
+        guard unlocked else {
+            return false
+        }
+        privacyCoverCoordinator.removeCovers()
+        if connectionState.isConnected, isSceneActive {
+            videoRenderer.handleSceneDidBecomeActive()
+            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        }
+        return true
+    }
+
+    func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
+        let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
+        guard entitlementSnapshot.canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
+            upgradePromptReason = .additionalHost
+            throw .tierLimitReached
+        }
+    }
+
+    func reconcileActiveHostAccessPolicy() async {
+        let effective = entitlementSnapshot.effectiveSnapshot(at: entitlementAdapter.currentDate())
+        if effective != entitlementSnapshot {
+            entitlementSnapshot = effective
+        }
+        guard let activeHostKey = activeConnectedHostPublicKeyHex,
+              let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey })
+        else {
+            return
+        }
+        let nextLevel = accessLevel(for: host)
+        activeHostAccessLevel = nextLevel
+        if nextLevel == .readOnlyDueToTierLimit {
+            await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
+        } else if isWorkspaceFocused, connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
+        }
+    }
+
+    func reconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) async {
+        await enqueueReconcileWorkspaceFocus(pauseReason: pauseReason)?.value
+    }
+
+    @discardableResult
+    func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
+        if !isWorkspaceFocused {
+            return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
+        }
+        if connectionState.isConnected {
+            keyboardForwarder.resumeForwarding()
+        }
+        return nil
+    }
+
+    func renderVideoPacket(_ packet: VideoFramePacket) {
+        if faceIDLockController.shouldBlockVideoFrames {
+            faceIDLockController.recordBlockedVideoFrame()
+            return
+        }
+        try? videoRenderer.renderStream(packet)
+    }
+}

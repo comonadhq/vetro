@@ -46,7 +46,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
         let wasHeld = heldScancodes.remove(scancode) != nil
         activeModifiers = modifiers
-        guard !isForwardingPaused || wasHeld else {
+        guard wasHeld else {
             return []
         }
         let event = InputEvent.key(scancode: scancode, isDown: false, modifiers: modifiers)

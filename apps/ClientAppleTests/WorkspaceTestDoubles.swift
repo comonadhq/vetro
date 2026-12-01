@@ -4,7 +4,9 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import Synchronization
 import Testing
+import TransportCore
 import UIKit
 @testable import VetroClient
 
@@ -105,6 +107,11 @@ actor GatedOrderTransport: ClientTransportSession {
         firstInputResumeGate = nil
     }
 
+    func simulateTransportDrop() {
+        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        receiveContinuation = nil
+    }
+
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if !welcomeDelivered {
             welcomeDelivered = true
@@ -139,6 +146,7 @@ actor GatedOrderTransport: ClientTransportSession {
 actor GatedPairingTransport: ClientTransportSession {
     private(set) var pairCallCount = 0
     private(set) var connectCallCount = 0
+    private(set) var closed = false
     private let pairError: NetworkAdapterError?
     private let pauseConnect: Bool
     private let pauseWelcome: Bool
@@ -251,8 +259,127 @@ actor GatedPairingTransport: ClientTransportSession {
     }
 
     func close() async {
+        closed = true
         releaseWelcome()
         closeContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         closeContinuation = nil
+    }
+}
+
+final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
+    private struct State {
+        var callCount = 0
+        var verifiedEntitlements: [VerifiedEntitlement] = []
+        var nextPurchaseResult: StoreKitPurchaseResult = .userCancelled
+    }
+
+    private let state = Mutex(State())
+
+    var callCount: Int {
+        state.withLock { $0.callCount }
+    }
+
+    func setVerifiedProductIDs(_ ids: Set<String>) {
+        state.withLock {
+            $0.verifiedEntitlements = ids.map { VerifiedEntitlement(productID: $0, expirationDate: nil) }
+        }
+    }
+
+    func setVerifiedEntitlements(_ entitlements: [VerifiedEntitlement]) {
+        state.withLock { $0.verifiedEntitlements = entitlements }
+    }
+
+    func setNextPurchaseResult(_ result: StoreKitPurchaseResult) {
+        state.withLock { $0.nextPurchaseResult = result }
+    }
+
+    func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
+        state.withLock { $0.callCount += 1 }
+        return ids.map { id in
+            StoreKitProductInfo(
+                id: id,
+                displayName: id,
+                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$24.99" : "$49.99"
+            )
+        }
+    }
+
+    func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
+        state.withLock { current in
+            current.callCount += 1
+            return current.verifiedEntitlements
+        }
+    }
+
+    func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
+        state.withLock { current in
+            current.callCount += 1
+            return current.nextPurchaseResult
+        }
+    }
+
+    func syncAppStore() async throws {
+        state.withLock { $0.callCount += 1 }
+    }
+
+    func observeTransactionUpdates(
+        onVerifiedChange _: @escaping @Sendable () async -> Void
+    ) -> Task<Void, Never> {
+        state.withLock { $0.callCount += 1 }
+        return Task {}
+    }
+}
+
+final class LoopbackLANHostFixture: Sendable {
+    let server: HostQuicServer
+    let pairingURI: String
+    let receivedInputs = Mutex<[InputEvent]>([])
+
+    private init(server: HostQuicServer, pairingURI: String) {
+        self.server = server
+        self.pairingURI = pairingURI
+    }
+
+    static func start(hostName: String = "MacBook Pro") async throws -> LoopbackLANHostFixture {
+        let hostKey = NoisePrivateKey()
+        let hostServer = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            configuration: HostQuicConfiguration(hostName: hostName, defaultInputEnabled: true)
+        )
+        let port = try await hostServer.listen()
+        let ticket = await hostServer.beginPairing(mode: .qrCode)
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
+            endpoints: [TransportRoute.localNetwork(host: "127.0.0.1", port: port).canonicalString],
+            hostName: hostName
+        ).encodeURI()
+        let fixture = LoopbackLANHostFixture(server: hostServer, pairingURI: uri)
+        await hostServer.setFrameHandler { [weak fixture] sessionID, action, server in
+            switch action {
+            case .acceptControl(.hello):
+                let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+                if let payload = try? ControlMessage.welcome(
+                       protocolVersion: ControlMessage.currentProtocolVersion,
+                       hostName: hostName,
+                       displays: [display],
+                       inputEnabled: true
+                   ).encode(),
+                   let frame = try? WireFrame(channel: .control, payload: payload) {
+                    try? await server.sendFrame(frame, forSession: sessionID)
+                }
+            case let .acceptInput(event):
+                fixture?.receivedInputs.withLock { $0.append(event) }
+            default:
+                break
+            }
+        }
+        return fixture
+    }
+
+    func inputEvents() -> [InputEvent] {
+        receivedInputs.withLock { $0 }
     }
 }
