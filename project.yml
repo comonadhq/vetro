@@ -152,6 +152,8 @@ targets:
         CFBundleDisplayName: Vetro Host
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
         NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
@@ -161,6 +163,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host
         INFOPLIST_FILE: HostMac/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        SelfHostedDebug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+        SelfHostedRelease:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
     dependencies:
       - target: CryptoNoise_macOS
         embed: false

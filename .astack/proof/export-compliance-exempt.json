@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "export-compliance-exempt",
-  "base": "12eeaacc63b1ec857efeff1f22f84ce6d8dd0a4a",
+  "base": "31dd33a99fd9e30b70faed2c48d34d08777480c9",
   "scope": [
     { "path": ".astack/**", "obligation": "REL-TF-1" },
     { "path": "project.yml", "obligation": "REL-TF-1" },
