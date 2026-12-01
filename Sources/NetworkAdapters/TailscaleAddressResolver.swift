@@ -5,12 +5,12 @@ import TransportCore
 
 public struct ResolvedDialTarget: Equatable, Sendable {
     public let effectiveRoute: TransportRoute
-    public let dialHost: String
+    public let dialHosts: [String]
     public let port: UInt16
 
-    public init(effectiveRoute: TransportRoute, dialHost: String, port: UInt16) {
+    public init(effectiveRoute: TransportRoute, dialHosts: [String], port: UInt16) {
         self.effectiveRoute = effectiveRoute
-        self.dialHost = dialHost
+        self.dialHosts = dialHosts
         self.port = port
     }
 }
@@ -40,35 +40,44 @@ public extension TailscaleAddressClassifier {
         for route: TransportRoute,
         resolvedIPs: [String]
     ) -> ResolvedDialTarget? {
-        let normalizedIPs = resolvedIPs
-            .map { normalizeIPAddress($0) }
-            .filter { isIPLiteral($0) }
+        var uniqueIPs: [String] = []
+        for rawIP in resolvedIPs {
+            let normalized = normalizeIPAddress(rawIP)
+            if isIPLiteral(normalized), !uniqueIPs.contains(normalized) {
+                uniqueIPs.append(normalized)
+            }
+        }
         switch route {
         case let .localNetwork(host, port):
-            let effectiveRoute = classifyRoute(route, resolvedIPs: normalizedIPs)
+            let effectiveRoute = classifyRoute(route, resolvedIPs: uniqueIPs)
             let normalized = normalizeIPAddress(host)
             if isIPLiteral(normalized) {
-                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHost: normalized, port: port)
+                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: [normalized], port: port)
             }
             if case .tailscaleDirect = effectiveRoute {
-                guard let ip = normalizedIPs.first(where: { isTailscaleIPAddress($0) }) ?? normalizedIPs.first else {
+                let ordered = uniqueIPs.filter { isTailscaleIPAddress($0) }
+                    + uniqueIPs.filter { !isTailscaleIPAddress($0) }
+                guard !ordered.isEmpty else {
                     return nil
                 }
-                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHost: ip, port: port)
+                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: ordered, port: port)
             }
-            guard let ip = normalizedIPs.first(where: { !isTailscaleIPAddress($0) }) else {
+            let eligible = uniqueIPs.filter { !isTailscaleIPAddress($0) }
+            guard !eligible.isEmpty else {
                 return nil
             }
-            return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHost: ip, port: port)
+            return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: eligible, port: port)
         case let .tailscaleDirect(host, port):
             let normalized = normalizeIPAddress(host)
             if isIPLiteral(normalized) {
-                return ResolvedDialTarget(effectiveRoute: route, dialHost: normalized, port: port)
+                return ResolvedDialTarget(effectiveRoute: route, dialHosts: [normalized], port: port)
             }
-            guard let ip = normalizedIPs.first(where: { isTailscaleIPAddress($0) }) ?? normalizedIPs.first else {
+            let ordered = uniqueIPs.filter { isTailscaleIPAddress($0) }
+                + uniqueIPs.filter { !isTailscaleIPAddress($0) }
+            guard !ordered.isEmpty else {
                 return nil
             }
-            return ResolvedDialTarget(effectiveRoute: route, dialHost: ip, port: port)
+            return ResolvedDialTarget(effectiveRoute: route, dialHosts: ordered, port: port)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             return nil
         }

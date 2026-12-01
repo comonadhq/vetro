@@ -3,54 +3,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-struct ParsedManualPairing: Equatable, Sendable {
-    let host: String
-    let port: UInt16
-    let route: TransportRoute
-    let hostPublicKey: NoisePublicKey
-    let preSharedKey: NoisePreSharedKey
-    let hostName: String
-
-    var formattedEndpoint: String {
-        route.canonicalString
-    }
-}
-
-enum PairingRequest: Equatable, Sendable {
-    case qr(PairingPayload)
-    case manual(ParsedManualPairing)
-}
-
-struct PairingExecutionContext: Sendable {
-    let hostStore: PairedHostStore
-    let identityStore: ClientIdentityStore
-    let clientName: String
-    let nowUnixSeconds: Int64
-    let canUseRemoteRoutes: @Sendable () async -> Bool
-    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
-    let transportFactory: QRScannerAdapter.TransportFactory
-
-    init(
-        hostStore: PairedHostStore,
-        identityStore: ClientIdentityStore,
-        clientName: String,
-        nowUnixSeconds: Int64,
-        canUseRemoteRoutes: @escaping @Sendable () async -> Bool = { true },
-        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
-            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
-        },
-        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
-    ) {
-        self.hostStore = hostStore
-        self.identityStore = identityStore
-        self.clientName = clientName
-        self.nowUnixSeconds = nowUnixSeconds
-        self.canUseRemoteRoutes = canUseRemoteRoutes
-        self.hostAddressResolver = hostAddressResolver
-        self.transportFactory = transportFactory
-    }
-}
-
 struct QRScannerAdapter: Sendable {
     typealias TransportFactory = @Sendable (NoisePrivateKey) -> any ClientTransportSession
 
@@ -303,6 +255,13 @@ private extension QRScannerAdapter {
         }
     }
 
+    enum DialTargetAttemptOutcome {
+        case connected(any ClientTransportSession)
+        case blockedByTier
+        case definitiveFailure(NetworkAdapterError)
+        case retryableFailure(NetworkAdapterError?)
+    }
+
     func executePairingHandshake(
         plan: PairingAttemptPlan,
         identity: ClientIdentityLoadResult,
@@ -321,42 +280,33 @@ private extension QRScannerAdapter {
             if resolution.effectiveRoute != route {
                 reclassifiedByCanonical[route.canonicalString] = resolution.effectiveRoute.canonicalString
             }
-            let target: ResolvedDialTarget
             switch resolution {
-            case let .ready(resolvedTarget):
-                target = resolvedTarget
             case .blockedByTier:
                 blockedRemoteByTier = true
-                continue
             case let .unresolvable(effectiveRoute):
                 lastError = .connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)")
-                continue
-            }
-            let parameters = TransportPairingParameters(
-                host: target.dialHost,
-                port: target.port,
-                hostPublicKey: plan.hostPublicKey,
-                preSharedKey: plan.preSharedKey,
-                clientName: context.clientName
-            )
-            let result = await attemptSinglePair(
-                parameters: parameters,
-                identityKey: identity.key,
-                transportFactory: context.transportFactory,
-                onProvisionalSAS: onProvisionalSAS
-            )
-            switch result {
-            case let .success(transport):
-                let updatedEndpoints = applyReclassifiedEndpoints(
-                    plan.preservedEndpoints,
-                    replacements: reclassifiedByCanonical
+            case let .ready(target):
+                let outcome = await attemptDialTarget(
+                    target,
+                    plan: plan,
+                    identityKey: identity.key,
+                    context: context,
+                    onProvisionalSAS: onProvisionalSAS
                 )
-                return (transport, updatedEndpoints)
-            case let .failure(error):
-                lastError = error
-                if Task.isCancelled || isDefinitiveHostRejection(error) {
+                switch outcome {
+                case let .connected(transport):
+                    let updatedEndpoints = applyReclassifiedEndpoints(
+                        plan.preservedEndpoints,
+                        replacements: reclassifiedByCanonical
+                    )
+                    return (transport, updatedEndpoints)
+                case .blockedByTier:
+                    blockedRemoteByTier = true
+                case let .definitiveFailure(error):
                     rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                     throw .transportFailed("\(error)")
+                case let .retryableFailure(error):
+                    lastError = error ?? lastError
                 }
             }
         }
@@ -365,6 +315,47 @@ private extension QRScannerAdapter {
             throw .remoteTransportRequiresPersonal
         }
         throw .transportFailed("\(lastError ?? .connectionClosed)")
+    }
+
+    func attemptDialTarget(
+        _ target: ResolvedDialTarget,
+        plan: PairingAttemptPlan,
+        identityKey: NoisePrivateKey,
+        context: PairingExecutionContext,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async -> DialTargetAttemptOutcome {
+        var lastError: NetworkAdapterError?
+        for dialHost in target.dialHosts {
+            if Task.isCancelled {
+                return .definitiveFailure(.connectionClosed)
+            }
+            if !target.effectiveRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
+                return lastError == nil ? .blockedByTier : .retryableFailure(lastError)
+            }
+            let parameters = TransportPairingParameters(
+                host: dialHost,
+                port: target.port,
+                hostPublicKey: plan.hostPublicKey,
+                preSharedKey: plan.preSharedKey,
+                clientName: context.clientName
+            )
+            let result = await attemptSinglePair(
+                parameters: parameters,
+                identityKey: identityKey,
+                transportFactory: context.transportFactory,
+                onProvisionalSAS: onProvisionalSAS
+            )
+            switch result {
+            case let .success(transport):
+                return .connected(transport)
+            case let .failure(error):
+                lastError = error
+                if Task.isCancelled || isDefinitiveHostRejection(error) {
+                    return .definitiveFailure(error)
+                }
+            }
+        }
+        return .retryableFailure(lastError)
     }
 
     func resolveDialTarget(

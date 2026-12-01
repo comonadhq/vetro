@@ -186,12 +186,7 @@ extension WorkspaceStore {
                 "Could not resolve route \(resolved.effectiveRoute.canonicalString)."
             )
         }
-        let sas = try await transport.connect(
-            host: target.dialHost,
-            port: target.port,
-            hostPublicKey: hostKey
-        )
-        return (sas, target.effectiveRoute)
+        return try await dialTargetHosts(target, transport: transport, hostKey: hostKey)
     }
 
     private func dialRecordedRoutes(
@@ -227,8 +222,41 @@ extension WorkspaceStore {
             }
             attemptedAnyRoute = true
             do {
+                return try await dialTargetHosts(target, transport: transport, hostKey: hostKey)
+            } catch let pairingError as ClientPairingError where pairingError == .remoteTransportRequiresPersonal {
+                skippedRemoteForTier = true
+                continue
+            } catch let adapterError as NetworkAdapterError {
+                lastError = adapterError
+                if Self.isDefinitiveReconnectRejection(adapterError) {
+                    throw adapterError
+                }
+            } catch {
+                lastError = error
+            }
+        }
+        if !attemptedAnyRoute, skippedRemoteForTier {
+            throw ClientPairingError.remoteTransportRequiresPersonal
+        }
+        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+    }
+
+    private func dialTargetHosts(
+        _ target: ResolvedDialTarget,
+        transport: any ClientTransportSession,
+        hostKey: NoisePublicKey
+    ) async throws -> (sas: String, route: TransportRoute) {
+        var lastError: Error?
+        for dialHost in target.dialHosts {
+            if Task.isCancelled {
+                throw ClientPairingError.transportFailed("Connection cancelled.")
+            }
+            if !target.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+                throw lastError ?? ClientPairingError.remoteTransportRequiresPersonal
+            }
+            do {
                 let sas = try await transport.connect(
-                    host: target.dialHost,
+                    host: dialHost,
                     port: target.port,
                     hostPublicKey: hostKey
                 )
@@ -239,9 +267,6 @@ extension WorkspaceStore {
                     throw error
                 }
             }
-        }
-        if !attemptedAnyRoute, skippedRemoteForTier {
-            throw ClientPairingError.remoteTransportRequiresPersonal
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
     }

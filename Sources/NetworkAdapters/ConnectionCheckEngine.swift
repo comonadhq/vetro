@@ -196,13 +196,48 @@ public struct ConnectionCheckEngine: Sendable {
                 status: .unreachable(reason: "Could not resolve host \(host).")
             )
         }
-        let status = await runBoundedQUICProbe(
-            host: target.dialHost,
-            port: target.port,
+        let status = await probeResolvedTarget(
+            target,
             hostPublicKey: hostPublicKey,
             deadline: deadline
         )
         return RouteDiagnosticResult(route: target.effectiveRoute, label: label, status: status)
+    }
+
+    private func probeResolvedTarget(
+        _ target: ResolvedDialTarget,
+        hostPublicKey: NoisePublicKey,
+        deadline: ContinuousClock.Instant
+    ) async -> RouteDiagnosticStatus {
+        var lastStatus: RouteDiagnosticStatus?
+        for (index, dialHost) in target.dialHosts.enumerated() {
+            if Task.isCancelled {
+                return .unreachable(reason: "Connection closed before handshake completed.")
+            }
+            let remaining = Self.remainingSeconds(until: deadline)
+            guard remaining > 0 else {
+                break
+            }
+            let remainingCount = target.dialHosts.count - index
+            let attemptDeadline: ContinuousClock.Instant = if remainingCount > 1 {
+                min(deadline, ContinuousClock.now + .seconds(remaining / Double(remainingCount)))
+            } else {
+                deadline
+            }
+            let status = await runBoundedQUICProbe(
+                host: dialHost,
+                port: target.port,
+                hostPublicKey: hostPublicKey,
+                deadline: attemptDeadline
+            )
+            switch status {
+            case .reachable, .authFailed, .tierRestricted, .unsupportedInRelease:
+                return status
+            case .unreachable:
+                lastStatus = status
+            }
+        }
+        return lastStatus ?? .unreachable(reason: "Connection timed out.")
     }
 
     private func evaluateCloudflareRoute(

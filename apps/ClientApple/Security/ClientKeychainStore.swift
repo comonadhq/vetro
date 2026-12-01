@@ -1,5 +1,6 @@
 import CryptoNoise
 import Foundation
+import NetworkAdapters
 import Security
 import TransportCore
 
@@ -383,5 +384,53 @@ extension TransportRoute {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             nil
         }
+    }
+}
+
+struct ParsedManualPairing: Equatable, Sendable {
+    let host: String
+    let port: UInt16
+    let route: TransportRoute
+    let hostPublicKey: NoisePublicKey
+    let preSharedKey: NoisePreSharedKey
+    let hostName: String
+
+    var formattedEndpoint: String {
+        route.canonicalString
+    }
+}
+
+enum PairingRequest: Equatable, Sendable {
+    case qr(PairingPayload)
+    case manual(ParsedManualPairing)
+}
+
+struct PairingExecutionContext: Sendable {
+    let hostStore: PairedHostStore
+    let identityStore: ClientIdentityStore
+    let clientName: String
+    let nowUnixSeconds: Int64
+    let canUseRemoteRoutes: @Sendable () async -> Bool
+    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let transportFactory: QRScannerAdapter.TransportFactory
+
+    init(
+        hostStore: PairedHostStore,
+        identityStore: ClientIdentityStore,
+        clientName: String,
+        nowUnixSeconds: Int64,
+        canUseRemoteRoutes: @escaping @Sendable () async -> Bool = { true },
+        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
+            await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
+        },
+        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
+    ) {
+        self.hostStore = hostStore
+        self.identityStore = identityStore
+        self.clientName = clientName
+        self.nowUnixSeconds = nowUnixSeconds
+        self.canUseRemoteRoutes = canUseRemoteRoutes
+        self.hostAddressResolver = hostAddressResolver
+        self.transportFactory = transportFactory
     }
 }
