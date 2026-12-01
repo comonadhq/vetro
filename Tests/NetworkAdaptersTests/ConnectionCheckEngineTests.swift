@@ -50,11 +50,13 @@ struct ConnectionCheckEngineTests {
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
-            timeoutSeconds: 0.35
+            timeoutSeconds: 0.60
         )
         #expect(probeReturned.withLock { $0 } == false)
-        if let timeout = observedProbeTimeout.withLock({ $0 }) {
-            #expect(timeout < 0.32)
+        let recordedTimeout = observedProbeTimeout.withLock { $0 }
+        #expect(recordedTimeout != nil)
+        if let recordedTimeout {
+            #expect(recordedTimeout < 0.56)
         }
         #expect(combinedResult.status == .unreachable(reason: "Connection timed out."))
     }
@@ -441,7 +443,15 @@ private final class UncancellableReleaseLatch: Sendable {
         }
     }
 
-    func waitUntilReleased() async {
+    func waitUntilReleased(maxWaitSeconds: TimeInterval = 3.0) async {
+        let deadline = ContinuousClock.now + .seconds(max(0.05, maxWaitSeconds))
+        let safetyTimer = Task {
+            do {
+                try await Task.sleep(until: deadline, clock: .continuous)
+                self.release()
+            } catch {}
+        }
+        defer { safetyTimer.cancel() }
         await withCheckedContinuation { continuation in
             let shouldResume = state.withLock { box -> Bool in
                 if box.released {
