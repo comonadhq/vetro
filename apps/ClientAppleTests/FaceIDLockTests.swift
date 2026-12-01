@@ -223,62 +223,17 @@ struct FaceIDLockTests {
 
     @Test("Deactivation installs opaque window cover synchronously and clears displayed video frame")
     func synchronousDeactivationInstallsWindowCoverAndRemovesDisplayedFrame() async throws {
-        let sink = AVSampleBufferDisplaySink()
-        let renderer = HardwareVideoRenderer(sink: sink)
-        let lockController = FaceIDLockController(
-            authPort: StubBiometricAuthPort(),
-            preferences: InMemoryClientPreferenceBackend()
+        try await assertSceneNotificationInstallsCoverAndOccludesWindow(
+            notificationName: UIScene.willDeactivateNotification
         )
-        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
-        lockController.setLockEnabled(true)
+    }
 
-        let keyframe = try makeSampleKeyframe()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
-            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            try await waitUntil { sink.displayLayer.superlayer != nil }
-            store.renderVideoPacket(keyframe)
-            try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
-
-            let sentinel = UIView(frame: host.view.bounds)
-            sentinel.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
-            sentinel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            host.view.addSubview(sentinel)
-            window.layoutIfNeeded()
-
-            let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
-            #expect(beforeRGBA.red > 220)
-            #expect(beforeRGBA.green < 30)
-            #expect(beforeRGBA.blue < 30)
-
-            let scene = try #require(window.windowScene)
-            NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
-
-            let topView = window.subviews.last
-            #expect(lockController.isPrivacyBlanked)
-            #expect(lockController.isLocked)
-            #expect(topView?.accessibilityIdentifier == "vetro.windowPrivacyCover")
-            #expect(topView?.isOpaque == true)
-            #expect(topView?.frame == window.bounds)
-
-            NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: scene)
-            #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
-            let afterRGBA = try #require(Self.renderedCenterRGBA(of: window))
-            let expectedBackground = Self.resolvedRGBA(
-                for: UIColor.systemBackground.resolvedColor(with: window.traitCollection)
-            )
-            #expect(abs(Int(afterRGBA.red) - Int(expectedBackground.red)) <= 4)
-            #expect(abs(Int(afterRGBA.green) - Int(expectedBackground.green)) <= 4)
-            #expect(abs(Int(afterRGBA.blue) - Int(expectedBackground.blue)) <= 4)
-
-            let flushedDisplayedImage = await pollUntil {
-                sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
-            }
-            #expect(flushedDisplayedImage)
-        }
+    @Test("Scene background notification alone installs and raises opaque window cover synchronously")
+    func sceneDidEnterBackgroundAloneInstallsWindowCoverAndOccludesWindow() async throws {
+        try await assertSceneNotificationInstallsCoverAndOccludesWindow(
+            notificationName: UIScene.didEnterBackgroundNotification,
+            verifyReassertsCoverAboveNewSubview: true
+        )
     }
 
     @Test("Backgrounding invalidates in-flight Face ID unlock while transient prompt inactivity completes on active")
@@ -363,6 +318,81 @@ private struct PixelRGBA: Equatable {
 }
 
 private extension FaceIDLockTests {
+    func assertSceneNotificationInstallsCoverAndOccludesWindow(
+        notificationName: Notification.Name,
+        verifyReassertsCoverAboveNewSubview: Bool = false
+    ) async throws {
+        let sink = AVSampleBufferDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let lockController = FaceIDLockController(
+            authPort: StubBiometricAuthPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
+        lockController.setLockEnabled(true)
+
+        let keyframe = try makeSampleKeyframe()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntil { sink.displayLayer.superlayer != nil }
+            store.renderVideoPacket(keyframe)
+            try await waitUntil { sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil }
+
+            let sentinel = UIView(frame: host.view.bounds)
+            sentinel.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+            sentinel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            host.view.addSubview(sentinel)
+            window.layoutIfNeeded()
+
+            let beforeRGBA = try #require(Self.renderedCenterRGBA(of: window))
+            #expect(beforeRGBA.red > 220)
+            #expect(beforeRGBA.green < 30)
+            #expect(beforeRGBA.blue < 30)
+
+            let scene = try #require(window.windowScene)
+            NotificationCenter.default.post(name: notificationName, object: scene)
+
+            let expectedBackground = Self.resolvedRGBA(
+                for: UIColor.systemBackground.resolvedColor(with: window.traitCollection)
+            )
+            let topView = window.subviews.last
+            #expect(lockController.isPrivacyBlanked)
+            #expect(lockController.isLocked)
+            #expect(topView?.accessibilityIdentifier == "vetro.windowPrivacyCover")
+            #expect(topView?.isOpaque == true)
+            #expect(topView?.frame == window.bounds)
+            let afterRGBA = try #require(Self.renderedCenterRGBA(of: window))
+            #expect(abs(Int(afterRGBA.red) - Int(expectedBackground.red)) <= 4)
+            #expect(abs(Int(afterRGBA.green) - Int(expectedBackground.green)) <= 4)
+            #expect(abs(Int(afterRGBA.blue) - Int(expectedBackground.blue)) <= 4)
+
+            if verifyReassertsCoverAboveNewSubview {
+                let lateOverlay = UIView(frame: window.bounds)
+                lateOverlay.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+                window.addSubview(lateOverlay)
+                window.layoutIfNeeded()
+                let exposedRGBA = try #require(Self.renderedCenterRGBA(of: window))
+                #expect(exposedRGBA.red > 220)
+
+                NotificationCenter.default.post(name: notificationName, object: scene)
+                #expect(window.subviews.last?.accessibilityIdentifier == "vetro.windowPrivacyCover")
+                let reoccludedRGBA = try #require(Self.renderedCenterRGBA(of: window))
+                #expect(abs(Int(reoccludedRGBA.red) - Int(expectedBackground.red)) <= 4)
+                #expect(abs(Int(reoccludedRGBA.green) - Int(expectedBackground.green)) <= 4)
+                #expect(abs(Int(reoccludedRGBA.blue) - Int(expectedBackground.blue)) <= 4)
+            }
+
+            let flushedDisplayedImage = await pollUntil {
+                sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil
+            }
+            #expect(flushedDisplayedImage)
+        }
+    }
+
     static func renderedCenterRGBA(of window: UIWindow) -> PixelRGBA? {
         var pixel: [UInt8] = [0, 0, 0, 0]
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),

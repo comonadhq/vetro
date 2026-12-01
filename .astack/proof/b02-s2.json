@@ -18,6 +18,7 @@
     { "path": "apps/ClientApple/Info.plist", "obligation": "CLI-FACE-1" },
     { "path": "apps/ClientApple/VetroClientApp.swift", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientAppleTests/**", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleUITests/**", "obligation": "CLI-FACE-1" },
     { "path": "formal/*", "obligation": "CLI-FACE-1" }
   ],
   "domain": {

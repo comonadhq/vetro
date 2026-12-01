@@ -331,6 +331,19 @@ targets:
         embed: false
         link: false
 
+  VetroClientUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: apps/ClientAppleUITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VetroClient
+    dependencies:
+      - target: VetroClient
+
 schemes:
   VetroHost:
     build:
@@ -365,12 +378,14 @@ schemes:
       targets:
         VetroClient: all
         VetroClientTests: [test]
+        VetroClientUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - VetroClientTests
+        - VetroClientUITests
     archive:
       config: Release
 

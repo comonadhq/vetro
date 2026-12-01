@@ -7,6 +7,9 @@ struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
+    #if DEBUG
+        var showPrivacySnapshotSentinel = false
+    #endif
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
@@ -39,6 +42,14 @@ struct WorkspaceRootView: View {
                     )
                 }
             }
+
+            #if DEBUG
+                if showPrivacySnapshotSentinel {
+                    Color(red: 1, green: 0, blue: 0)
+                        .ignoresSafeArea()
+                        .accessibilityIdentifier("vetro.privacySnapshotSentinel")
+                }
+            #endif
 
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
