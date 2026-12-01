@@ -160,8 +160,12 @@ struct ClientTailscaleDialTests {
         do {
             _ = try await store.pairWithManualInput(deniedInput)
             Issue.record("Expected pairing to fail with tailscalePeerDenied")
-        } catch let ClientPairingError.transportFailed(detail) {
-            #expect(detail.contains("tailscalePeerDenied"))
+        } catch {
+            if case let .transportFailed(detail) = error {
+                #expect(detail.contains("tailscalePeerDenied"))
+            } else {
+                Issue.record("Unexpected pairing error: \(error)")
+            }
         }
         #expect(await transport.pairAttempts == [.init(host: "100.80.12.5", port: 54321)])
 
@@ -172,7 +176,12 @@ struct ClientTailscaleDialTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
-        await #expect(throws: deniedError) { try await store.connect(to: deniedRecord) }
+        do {
+            try await store.connect(to: deniedRecord)
+            Issue.record("Expected connect to fail with tailscalePeerDenied")
+        } catch {
+            #expect(error as? NetworkAdapterError == deniedError)
+        }
         #expect(await transport.connectAttempts == [.init(host: "100.80.12.5", port: 54321)])
 
         try await store.connect(to: fallbackRecord)
