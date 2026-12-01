@@ -157,7 +157,6 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw .transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        let allowRemote = effectiveEntitlement().canUseBYORemote
         operationState = .pairing
         defer { operationState = .idle }
         lastErrorMessage = nil
@@ -167,7 +166,11 @@ extension WorkspaceStore {
             identityStore: identityStore,
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
-            allowRemoteRoutes: allowRemote,
+            canUseRemoteRoutes: { [weak self] in
+                await MainActor.run {
+                    self?.effectiveEntitlement().canUseBYORemote ?? false
+                }
+            },
             hostAddressResolver: hostAddressResolver,
             transportFactory: transportFactory
         )

@@ -60,6 +60,73 @@ struct ClientTailscaleEdgeTests {
 
         try await verifyResolvedHostnameTailscaleGateAndExpiry()
     }
+
+    @Test("Personal expiry during LAN attempt blocks subsequent Tailscale dial in reconnect, pairing, and check")
+    func personalExpiryDuringLANBlocksSubsequentTailscaleAttempt() async throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let expiry = Date(timeIntervalSince1970: 1_700_000_060)
+        let nowState = Mutex(start)
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: expiry)
+        ])
+        let transport = RecordingRouteTransport(
+            failHosts: ["192.168.1.20": .connectionFailed("LAN unreachable")],
+            onAttemptHost: { host in
+                if host == "192.168.1.20" {
+                    nowState.withLock { $0 = expiry.addingTimeInterval(1) }
+                }
+            }
+        )
+        let probedHosts = Mutex<[String]>([])
+        let store = makeAliasStore(
+            billingClient: billingClient,
+            now: { nowState.withLock { $0 } },
+            transport: transport,
+            onProbe: { host in
+                probedHosts.withLock { $0.append(host) }
+                if host == "192.168.1.20" {
+                    nowState.withLock { $0 = expiry.addingTimeInterval(1) }
+                }
+            }
+        )
+
+        let hostKey = NoisePrivateKey().publicKey
+        let psk = NoisePreSharedKey.generate()
+        let mixedEndpoints = ["lan://192.168.1.20:54321", "ts://100.80.12.5:54321"]
+        let mixedHost = PairedHostRecord(
+            hostName: "Expiry Race Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: mixedEndpoints,
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        await store.refreshEntitlement()
+        await #expect(throws: (any Error).self) { try await store.connect(to: mixedHost) }
+        #expect(await transport.connectAttempts == [.init(host: "192.168.1.20", port: 54321)])
+
+        nowState.withLock { $0 = start }
+        await store.refreshEntitlement()
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: psk,
+            expiresAtUnixSeconds: 2000,
+            endpoints: mixedEndpoints,
+            hostName: "Expiry Race Mac"
+        ).encodeURI()
+        await #expect(throws: ClientPairingError.self) { _ = try await store.pairWithQRURI(uri) }
+        #expect(await transport.pairAttempts == [.init(host: "192.168.1.20", port: 54321)])
+
+        nowState.withLock { $0 = start }
+        await store.refreshEntitlement()
+        await store.runConnectionCheck(for: mixedHost, timeoutSeconds: 1.0)
+        #expect(probedHosts.withLock { $0 } == ["192.168.1.20"])
+        guard case .tierRestricted = store.diagnosticResults.last?.status else {
+            Issue.record("Expected Tailscale check result tierRestricted after expiry during LAN probe")
+            return
+        }
+    }
 }
 
 private extension ClientTailscaleEdgeTests {

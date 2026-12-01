@@ -18,30 +18,10 @@ extension WorkspaceStore {
         isRunningConnectionCheck = true
 
         let routes = host.parsedRoutes
-        let canUseRemote = effectiveEntitlement().canUseBYORemote
         let engine: ConnectionCheckEngine
-        if let customProber = connectionCheckProber {
-            engine = ConnectionCheckEngine(
-                hostAddressResolver: hostAddressResolver,
-                probeQUIC: customProber
-            )
-        } else {
-            do {
-                let identity = try identityStore.loadOrCreateStaticKey()
-                engine = ConnectionCheckEngine(
-                    clientStaticKey: identity.key,
-                    hostAddressResolver: hostAddressResolver
-                )
-            } catch {
-                if connectionCheckGeneration == generation {
-                    isRunningConnectionCheck = false
-                    lastErrorMessage = "\(error)"
-                }
-                return
-            }
-        }
         let hostKey: NoisePublicKey
         do {
+            engine = try makeConnectionCheckEngine()
             hostKey = try host.noisePublicKey()
         } catch {
             if connectionCheckGeneration == generation {
@@ -55,7 +35,11 @@ extension WorkspaceStore {
             let results = await engine.diagnoseRoutes(
                 routes,
                 hostPublicKey: hostKey,
-                canUseBYORemote: canUseRemote,
+                canUseBYORemote: { [weak self] in
+                    await MainActor.run {
+                        self?.effectiveEntitlement().canUseBYORemote ?? false
+                    }
+                },
                 timeoutSeconds: timeoutSeconds
             )
             guard let self,
@@ -78,14 +62,27 @@ extension WorkspaceStore {
         isRunningConnectionCheck = false
     }
 
+    private func makeConnectionCheckEngine() throws -> ConnectionCheckEngine {
+        if let customProber = connectionCheckProber {
+            return ConnectionCheckEngine(
+                hostAddressResolver: hostAddressResolver,
+                probeQUIC: customProber
+            )
+        }
+        let identity = try identityStore.loadOrCreateStaticKey()
+        return ConnectionCheckEngine(
+            clientStaticKey: identity.key,
+            hostAddressResolver: hostAddressResolver
+        )
+    }
+
     func validatePreDialTierAccess(
         record: PairedHostRecord,
-        preferredRoute: TransportRoute?,
-        canUseRemote: Bool
+        preferredRoute: TransportRoute?
     ) async throws {
         if let preferredRoute {
             let effectiveRoute = await resolveEffectiveRoute(preferredRoute)
-            if !effectiveRoute.isLocalNetwork, !canUseRemote {
+            if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
                 upgradePromptReason = .remoteTransport
                 lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
                 throw ClientPairingError.remoteTransportRequiresPersonal
@@ -97,7 +94,7 @@ extension WorkspaceStore {
             }
             return
         }
-        guard !canUseRemote else {
+        guard !effectiveEntitlement().canUseBYORemote else {
             return
         }
         let fingerprint = String(record.publicKeyHex.prefix(16))
@@ -143,15 +140,13 @@ extension WorkspaceStore {
         transport: any ClientTransportSession,
         record: PairedHostRecord,
         hostKey: NoisePublicKey,
-        preferredRoute: TransportRoute?,
-        canUseRemote: Bool
+        preferredRoute: TransportRoute?
     ) async throws -> (sas: String, route: TransportRoute) {
         if let preferredRoute {
             return try await dialSingleRoute(
                 preferredRoute,
                 transport: transport,
-                hostKey: hostKey,
-                canUseRemote: canUseRemote
+                hostKey: hostKey
             )
         }
         let fingerprint = String(record.publicKeyHex.prefix(16))
@@ -164,19 +159,17 @@ extension WorkspaceStore {
         return try await dialRecordedRoutes(
             record.parsedRoutes,
             transport: transport,
-            hostKey: hostKey,
-            canUseRemote: canUseRemote
+            hostKey: hostKey
         )
     }
 
     private func dialSingleRoute(
         _ route: TransportRoute,
         transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        canUseRemote: Bool
+        hostKey: NoisePublicKey
     ) async throws -> (sas: String, route: TransportRoute) {
         let effectiveRoute = await resolveEffectiveRoute(route)
-        if !effectiveRoute.isLocalNetwork, !canUseRemote {
+        if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
         guard let hostPort = effectiveRoute.quicHostPort else {
@@ -195,8 +188,7 @@ extension WorkspaceStore {
     private func dialRecordedRoutes(
         _ routes: [TransportRoute],
         transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        canUseRemote: Bool
+        hostKey: NoisePublicKey
     ) async throws -> (sas: String, route: TransportRoute) {
         var lastError: Error?
         var attemptedAnyRoute = false
@@ -206,7 +198,7 @@ extension WorkspaceStore {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
             let effectiveRoute = await resolveEffectiveRoute(route)
-            if !effectiveRoute.isLocalNetwork, !canUseRemote {
+            if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
                 skippedRemoteForTier = true
                 continue
             }

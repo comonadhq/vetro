@@ -81,6 +81,20 @@ public struct ConnectionCheckEngine: Sendable {
         canUseBYORemote: Bool,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> [RouteDiagnosticResult] {
+        await diagnoseRoutes(
+            routes,
+            hostPublicKey: hostPublicKey,
+            canUseBYORemote: { canUseBYORemote },
+            timeoutSeconds: timeoutSeconds
+        )
+    }
+
+    public func diagnoseRoutes(
+        _ routes: [TransportRoute],
+        hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        timeoutSeconds: TimeInterval = 5.0
+    ) async -> [RouteDiagnosticResult] {
         var results: [RouteDiagnosticResult] = []
         results.reserveCapacity(routes.count)
         for route in routes {
@@ -104,6 +118,20 @@ public struct ConnectionCheckEngine: Sendable {
         canUseBYORemote: Bool,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
+        await diagnoseRoute(
+            route,
+            hostPublicKey: hostPublicKey,
+            canUseBYORemote: { canUseBYORemote },
+            timeoutSeconds: timeoutSeconds
+        )
+    }
+
+    public func diagnoseRoute(
+        _ route: TransportRoute,
+        hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        timeoutSeconds: TimeInterval = 5.0
+    ) async -> RouteDiagnosticResult {
         let effectiveRoute: TransportRoute
         if case let .localNetwork(host, _) = route {
             let resolvedIPs = await hostAddressResolver(host)
@@ -122,7 +150,7 @@ public struct ConnectionCheckEngine: Sendable {
             )
             return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case let .tailscaleDirect(host, port):
-            guard canUseBYORemote else {
+            guard await canUseBYORemote() else {
                 return RouteDiagnosticResult(
                     route: effectiveRoute,
                     label: label,
@@ -139,7 +167,7 @@ public struct ConnectionCheckEngine: Sendable {
             )
             return RouteDiagnosticResult(route: effectiveRoute, label: label, status: status)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            guard canUseBYORemote else {
+            guard await canUseBYORemote() else {
                 return RouteDiagnosticResult(
                     route: effectiveRoute,
                     label: label,

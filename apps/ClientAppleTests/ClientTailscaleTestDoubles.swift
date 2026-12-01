@@ -17,6 +17,7 @@ actor RecordingRouteTransport: ClientTransportSession {
     private(set) var closeCount = 0
 
     private let failHosts: [String: NetworkAdapterError]
+    private let onAttemptHost: (@Sendable (String) -> Void)?
     private var incomingFrames: [WireFrame]
     private var holdNextConnect: Bool
     private var connectEnteredContinuation: CheckedContinuation<Void, Never>?
@@ -26,9 +27,11 @@ actor RecordingRouteTransport: ClientTransportSession {
     init(
         failHosts: [String: NetworkAdapterError] = [:],
         incomingFrames: [WireFrame] = [],
-        holdNextConnect: Bool = false
+        holdNextConnect: Bool = false,
+        onAttemptHost: (@Sendable (String) -> Void)? = nil
     ) {
         self.failHosts = failHosts
+        self.onAttemptHost = onAttemptHost
         self.incomingFrames = incomingFrames
         self.holdNextConnect = holdNextConnect
     }
@@ -53,6 +56,7 @@ actor RecordingRouteTransport: ClientTransportSession {
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
         pairAttempts.append(DialAttempt(host: parameters.host, port: parameters.port))
+        onAttemptHost?(parameters.host)
         if let onProvisionalSAS {
             await onProvisionalSAS("123-456")
         }
@@ -76,6 +80,7 @@ actor RecordingRouteTransport: ClientTransportSession {
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
         connectAttempts.append(DialAttempt(host: host, port: port))
+        onAttemptHost?(host)
         connectEnteredContinuation?.resume()
         connectEnteredContinuation = nil
         if holdNextConnect {

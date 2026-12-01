@@ -48,7 +48,7 @@ struct PairingExecutionContext: Sendable {
     let identityStore: ClientIdentityStore
     let clientName: String
     let nowUnixSeconds: Int64
-    let allowRemoteRoutes: Bool
+    let canUseRemoteRoutes: @Sendable () async -> Bool
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let transportFactory: QRScannerAdapter.TransportFactory
 
@@ -57,7 +57,7 @@ struct PairingExecutionContext: Sendable {
         identityStore: ClientIdentityStore,
         clientName: String,
         nowUnixSeconds: Int64,
-        allowRemoteRoutes: Bool = true,
+        canUseRemoteRoutes: @escaping @Sendable () async -> Bool = { true },
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
@@ -67,7 +67,7 @@ struct PairingExecutionContext: Sendable {
         self.identityStore = identityStore
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
-        self.allowRemoteRoutes = allowRemoteRoutes
+        self.canUseRemoteRoutes = canUseRemoteRoutes
         self.hostAddressResolver = hostAddressResolver
         self.transportFactory = transportFactory
     }
@@ -178,7 +178,8 @@ struct QRScannerAdapter: Sendable {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(ClientPairingError) -> PairedHostRecord {
-        let plan = try makePairingAttemptPlan(from: request, allowRemoteRoutes: context.allowRemoteRoutes)
+        let initialRemoteAllowed = await context.canUseRemoteRoutes()
+        let plan = try makePairingAttemptPlan(from: request, allowRemoteRoutes: initialRemoteAllowed)
         let identity = try loadIdentity(from: context.identityStore)
 
         let handshakeOutcome = try await executePairingHandshake(
@@ -340,7 +341,7 @@ private extension QRScannerAdapter {
             if effectiveRoute != route {
                 reclassifiedByCanonical[route.canonicalString] = effectiveRoute.canonicalString
             }
-            if !effectiveRoute.isLocalNetwork, !context.allowRemoteRoutes {
+            if !effectiveRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
                 blockedRemoteByTier = true
                 continue
             }

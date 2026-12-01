@@ -23,8 +23,7 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        let canUseRemote = effectiveEntitlement().canUseBYORemote
-        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute, canUseRemote: canUseRemote)
+        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
 
         let token = UUID()
         operationState = .connecting
@@ -49,8 +48,7 @@ extension WorkspaceStore {
                 transport: prepared.transport,
                 record: record,
                 hostKey: prepared.hostKey,
-                preferredRoute: preferredRoute,
-                canUseRemote: canUseRemote
+                preferredRoute: preferredRoute
             )
         } catch {
             await handleConnectFailure(error, transport: prepared.transport, token: token)
