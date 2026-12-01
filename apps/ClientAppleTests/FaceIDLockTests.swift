@@ -1,0 +1,179 @@
+import CoreGraphics
+import CoreMedia
+import CoreProtocol
+import Foundation
+import SwiftUI
+import Synchronization
+import Testing
+import UIKit
+@testable import VetroClient
+
+private final class StubBiometricAuthPort: BiometricAuthPort, Sendable {
+    private struct State {
+        var available = true
+        var nextOutcome: BiometricAuthOutcome = .authenticated
+        var promptCount = 0
+    }
+
+    private let state = Mutex(State())
+
+    var promptCount: Int {
+        state.withLock { $0.promptCount }
+    }
+
+    func setNextOutcome(_ outcome: BiometricAuthOutcome) {
+        state.withLock { $0.nextOutcome = outcome }
+    }
+
+    func canEvaluateBiometrics() -> Bool {
+        state.withLock { $0.available }
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        state.withLock { current in
+            current.promptCount += 1
+            return current.nextOutcome
+        }
+    }
+}
+
+@MainActor
+private final class TrackingDisplaySink: VideoSampleDisplaySink {
+    var layerStatus: DisplayLayerStatus = .rendering
+    var onStatusDidFail: (() -> Void)?
+    private(set) var enqueuedCount = 0
+    private(set) var flushCount = 0
+
+    func enqueue(_: CMSampleBuffer) {
+        enqueuedCount += 1
+    }
+
+    func flushAndReset() {
+        flushCount += 1
+    }
+}
+
+@MainActor
+@Suite("Face ID Snapshot Blanking and Cancelled Unlock Frame Gate", .timeLimit(.minutes(1)))
+struct FaceIDLockTests {
+    @Test(
+        "Face ID lock blanks video before snapshot and blocks frames on cancel [control:client-faceid-blanking]"
+    )
+    func faceIDLockBlanksBeforeSnapshotAndBlocksFramesOnCancel() async throws {
+        let sink = TrackingDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let biometricPort = StubBiometricAuthPort()
+        biometricPort.setNextOutcome(.cancelled)
+        let lockController = FaceIDLockController(
+            authPort: biometricPort,
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
+        lockController.setLockEnabled(true)
+
+        let keyframe = try makeSampleKeyframe()
+        store.renderVideoPacket(keyframe)
+        #expect(renderer.renderedFrameCount == 1)
+        #expect(sink.enqueuedCount == 1)
+
+        let flushesBeforeInactive = sink.flushCount
+        await store.handleScenePhaseChange(.inactive)
+        #expect(lockController.isPrivacyBlanked)
+        #expect(lockController.isLocked)
+        #expect(lockController.shouldBlockVideoFrames)
+        #expect(sink.flushCount > flushesBeforeInactive)
+        #expect(store.isWorkspaceFocused == false)
+
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+        #expect(lockController.isLocked)
+        #expect(lockController.isPrivacyBlanked)
+
+        #expect(await store.unlockWithFaceID() == false)
+        #expect(biometricPort.promptCount == 1)
+        #expect(lockController.lastAuthOutcome == .cancelled)
+        #expect(lockController.shouldBlockVideoFrames)
+
+        store.renderVideoPacket(keyframe)
+        #expect(renderer.renderedFrameCount == 1)
+        #expect(sink.enqueuedCount == 1)
+        #expect(lockController.blockedFrameCount == 1)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            #expect(store.faceIDLockController.shouldBlockVideoFrames)
+        }
+
+        biometricPort.setNextOutcome(.authenticated)
+        #expect(await store.unlockWithFaceID() == true)
+        #expect(lockController.shouldBlockVideoFrames == false)
+
+        store.renderVideoPacket(keyframe)
+        #expect(renderer.renderedFrameCount == 2)
+        #expect(sink.enqueuedCount == 2)
+    }
+
+    private func makeConnectedStore(
+        renderer: HardwareVideoRenderer,
+        lockController: FaceIDLockController
+    ) -> WorkspaceStore {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            videoRenderer: renderer,
+            faceIDLockController: lockController,
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
+        return store
+    }
+
+    private func makeSampleKeyframe() throws -> VideoFramePacket {
+        try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264).keyframe
+    }
+
+    @Test("Face ID preference persists across restarts and disabled lock does not block return to active")
+    func faceIDPreferencePersistsAndDisabledLockAllowsResume() async throws {
+        let preferences = InMemoryClientPreferenceBackend()
+        let firstController = FaceIDLockController(
+            authPort: StubBiometricAuthPort(),
+            preferences: preferences
+        )
+        #expect(firstController.isLockEnabled == false)
+        firstController.setLockEnabled(true)
+
+        let reloadedController = FaceIDLockController(
+            authPort: StubBiometricAuthPort(),
+            preferences: preferences
+        )
+        #expect(reloadedController.isLockEnabled == true)
+
+        reloadedController.setLockEnabled(false)
+        let keychain = InMemoryClientKeychainBackend()
+        let sink = TrackingDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            videoRenderer: renderer,
+            faceIDLockController: reloadedController,
+            enableBonjour: false
+        )
+        let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Alex Mac", displays: [display], hostInputEnabled: true)
+
+        await store.handleScenePhaseChange(.inactive)
+        #expect(reloadedController.isPrivacyBlanked == false)
+        #expect(reloadedController.isLocked == false)
+
+        await store.handleScenePhaseChange(.active)
+        let keyframe = try makeSampleKeyframe()
+        store.renderVideoPacket(keyframe)
+        #expect(renderer.renderedFrameCount == 1)
+    }
+}

@@ -10,17 +10,38 @@ struct WorkspaceRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
+    @State private var showingGroupManager = false
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
     private let zoomStops: [CGFloat] = [1.0, 1.5, 2.0, 3.0]
 
+    private var isAnyModalPresented: Bool {
+        showingPairingSheet || showingInputCheck || showingGroupManager || store.upgradePromptReason != nil
+    }
+
     var body: some View {
-        Group {
-            if case let .connected(hostName, displays, hostInputEnabled) = store.connectionState {
-                connectedWorkspace(hostName: hostName, displays: displays, hostInputEnabled: hostInputEnabled)
-            } else {
-                lobbyView
+        ZStack {
+            Group {
+                if case let .connected(hostName, displays, hostInputEnabled) = store.connectionState {
+                    connectedWorkspace(
+                        hostName: hostName,
+                        displays: displays,
+                        hostInputEnabled: hostInputEnabled
+                    )
+                } else {
+                    WorkspaceLobbyView(
+                        store: store,
+                        onOpenInputCheck: { showingInputCheck = true },
+                        onOpenPairing: { showingPairingSheet = true },
+                        onOpenGroupManager: { showingGroupManager = true },
+                        onOpenUpgrade: { store.upgradePromptReason = $0 }
+                    )
+                }
+            }
+
+            if store.faceIDLockController.shouldBlockVideoFrames {
+                PrivacyLockOverlayView(store: store)
             }
         }
         .sheet(isPresented: $showingPairingSheet) {
@@ -29,99 +50,30 @@ struct WorkspaceRootView: View {
         .sheet(isPresented: $showingInputCheck) {
             InputCheckSheetView(store: store)
         }
-        .onChange(of: showingPairingSheet || showingInputCheck) { _, modalPresented in
+        .sheet(isPresented: $showingGroupManager) {
+            DeviceGroupManagerSheetView(store: store)
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { store.upgradePromptReason != nil },
+                set: { presented in
+                    if !presented {
+                        store.upgradePromptReason = nil
+                    }
+                }
+            )
+        ) {
+            if let reason = store.upgradePromptReason {
+                PersonalUpgradeSheetView(store: store, reason: reason)
+            }
+        }
+        .onChange(of: isAnyModalPresented) { _, modalPresented in
             Task {
                 await store.setModalPresented(modalPresented)
             }
         }
         .task {
             await store.startDiscoveryAndLoad()
-        }
-    }
-
-    private var lobbyView: some View {
-        NavigationStack {
-            List {
-                if let errorMessage = store.lastErrorMessage {
-                    Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                }
-
-                Section("Paired Macs") {
-                    if store.pairedHosts.isEmpty {
-                        ContentUnavailableView(
-                            "No Paired Macs",
-                            systemImage: "desktopcomputer",
-                            description: Text("Pair a Mac on your local network using QR code or manual details.")
-                        )
-                    } else {
-                        ForEach(store.pairedHosts) { host in
-                            Button {
-                                Task { try? await store.connect(to: host) }
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(host.hostName)
-                                            .font(.headline)
-                                        Text(host.endpoints.first ?? "Local Network")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button("Remove", role: .destructive) {
-                                    Task { await store.removeHost(host) }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if !store.discoveredHosts.isEmpty {
-                    Section("Discovered on LAN") {
-                        ForEach(store.discoveredHosts, id: \.self) { host in
-                            HStack {
-                                Label(host.serviceName, systemImage: "bonjour")
-                                Spacer()
-                                Text("Port \(host.port)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                Section {
-                    LabeledContent("Mode", value: ClientRuntimeInfo.statusSummary)
-                        .font(.caption)
-                }
-            }
-            .navigationTitle("Vetro")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showingInputCheck = true
-                    } label: {
-                        Image(systemName: "keyboard")
-                    }
-                    .accessibilityLabel("Input Check")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingPairingSheet = true
-                    } label: {
-                        Label("Pair Mac", systemImage: "qrcode.viewfinder")
-                    }
-                }
-            }
         }
     }
 
@@ -164,7 +116,9 @@ struct WorkspaceRootView: View {
         .background(
             PhysicalKeyboardCaptureView(
                 store: store,
-                shouldCaptureFocus: store.isSceneActive && !showingPairingSheet && !showingInputCheck
+                shouldCaptureFocus: store.isSceneActive
+                    && !isAnyModalPresented
+                    && !store.faceIDLockController.shouldBlockVideoFrames
             )
             .frame(width: 0, height: 0)
         )
@@ -221,7 +175,14 @@ struct WorkspaceRootView: View {
                     .font(isCompact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                if !hostInputEnabled {
+                if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
+                    Button("Read-Only") {
+                        store.upgradePromptReason = .readOnlyHost(hostName: hostName)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .buttonStyle(.plain)
+                } else if !hostInputEnabled {
                     Text("View-Only")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.orange)

@@ -18,6 +18,9 @@ enum ClientAppBootstrap {
             return WorkspaceStore(
                 hostStore: PairedHostStore(backend: memoryBackend),
                 identityStore: ClientIdentityStore(backend: memoryBackend),
+                groupStore: DeviceGroupStore(backend: memoryBackend),
+                entitlementAdapter: StoreKitEntitlementAdapter(cacheBackend: memoryBackend),
+                faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false
             )
         }

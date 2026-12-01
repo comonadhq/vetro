@@ -10,6 +10,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case expiredPayload
     case persistenceFailed(String)
     case transportFailed(String)
+    case tierLimitReached
 
     var userMessage: String {
         switch self {
@@ -25,6 +26,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "Could not save pairing credentials in Keychain: \(reason)"
         case let .transportFailed(reason):
             "Could not complete pairing handshake: \(reason)"
+        case .tierLimitReached:
+            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
         }
     }
 }
@@ -217,12 +220,16 @@ struct QRScannerAdapter: Sendable {
             onProvisionalSAS: onProvisionalSAS
         )
 
+        let existingGroupID = await (try? context.hostStore.loadHosts())?
+            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })?
+            .groupID
         let record = PairedHostRecord(
             hostName: plan.hostName,
             publicKeyHex: plan.hostPublicKey.hexString,
             endpoints: plan.endpoints,
             pairedAtUnixSeconds: context.nowUnixSeconds,
-            lastConnectedAtUnixSeconds: context.nowUnixSeconds
+            lastConnectedAtUnixSeconds: context.nowUnixSeconds,
+            groupID: existingGroupID
         )
 
         do {

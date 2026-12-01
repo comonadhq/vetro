@@ -44,6 +44,13 @@ enum StoreOperationState: Equatable, Sendable {
 final class WorkspaceStore {
     private(set) var pairedHosts: [PairedHostRecord] = []
     private(set) var discoveredHosts: [DiscoveredLocalHost] = []
+    var deviceGroups: [DeviceGroup] = []
+    var selectedGroupID: String?
+    var entitlementSnapshot = ClientEntitlementSnapshot.initial()
+    var availableProducts: [StoreKitProductInfo] = []
+    var upgradePromptReason: UpgradePromptReason?
+    var activeHostAccessLevel: HostAccessLevel = .fullControl
+    var activeConnectedHostPublicKeyHex: String?
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
@@ -53,7 +60,16 @@ final class WorkspaceStore {
     var lastErrorMessage: String?
 
     var isWorkspaceFocused: Bool {
-        isSceneActive && !isModalPresented && isResponderFocused
+        isSceneActive
+            && !isModalPresented
+            && isResponderFocused
+            && !faceIDLockController.shouldBlockVideoFrames
+    }
+
+    var isEffectiveInputEnabled: Bool {
+        connectionState.isHostInputEnabled
+            && activeHostAccessLevel == .fullControl
+            && !faceIDLockController.shouldBlockVideoFrames
     }
 
     var activeShortAuthenticationString: String?
@@ -63,6 +79,7 @@ final class WorkspaceStore {
     var physicalPointerTracker = PhysicalPointerButtonTracker()
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer
+    let faceIDLockController: FaceIDLockController
 
     var sessionStateMachine = SessionStateMachine()
     var activeTransport: (any ClientTransportSession)?
@@ -73,6 +90,8 @@ final class WorkspaceStore {
 
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
+    let groupStore: DeviceGroupStore
+    let entitlementAdapter: StoreKitEntitlementAdapter
     let pairingAdapter = QRScannerAdapter()
     let transportFactory: QRScannerAdapter.TransportFactory
     let clientDeviceName: String
@@ -84,7 +103,10 @@ final class WorkspaceStore {
     init(
         hostStore: PairedHostStore = PairedHostStore(),
         identityStore: ClientIdentityStore = ClientIdentityStore(),
+        groupStore: DeviceGroupStore = DeviceGroupStore(),
+        entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(),
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
+        faceIDLockController: FaceIDLockController = FaceIDLockController(),
         enableBonjour: Bool = true,
         clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
@@ -92,11 +114,15 @@ final class WorkspaceStore {
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
+        self.groupStore = groupStore
+        self.entitlementAdapter = entitlementAdapter
         self.videoRenderer = videoRenderer
+        self.faceIDLockController = faceIDLockController
         self.enableBonjour = enableBonjour
         self.clientDeviceName = clientDeviceName
         self.clock = clock
         self.transportFactory = transportFactory
+        entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in
             guard let self else {
@@ -110,6 +136,21 @@ final class WorkspaceStore {
 
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
+        await loadDeviceGroups()
+        await refreshEntitlement()
+        if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
+            await entitlementAdapter.startObservingUpdates { [weak self] updated in
+                await MainActor.run {
+                    guard let self else {
+                        return
+                    }
+                    self.entitlementSnapshot = updated
+                    Task { @MainActor in
+                        await self.reconcileActiveHostAccessPolicy()
+                    }
+                }
+            }
+        }
         guard enableBonjour, bonjourBrowser == nil else {
             return
         }
@@ -137,11 +178,13 @@ final class WorkspaceStore {
 
     func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
+        try await ensurePairingAllowed(forHostPublicKeyHex: payload.hostPublicKey.hexString)
         return try await performPairing(request: .qr(payload))
     }
 
     func pairWithManualInput(_ input: ManualPairingInput) async throws(ClientPairingError) -> PairedHostRecord {
         let parsed = try QRScannerAdapter.parseManualInput(input)
+        try await ensurePairingAllowed(forHostPublicKeyHex: parsed.hostPublicKey.hexString)
         return try await performPairing(request: .manual(parsed))
     }
 
@@ -224,21 +267,36 @@ final class WorkspaceStore {
         switch phase {
         case .active:
             isSceneActive = true
+            faceIDLockController.handleSceneDidBecomeActive()
             guard connectionState.isConnected else {
                 return
             }
-            videoRenderer.handleSceneDidBecomeActive()
-            await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            if !faceIDLockController.shouldBlockVideoFrames {
+                videoRenderer.handleSceneDidBecomeActive()
+                await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            }
         case .inactive:
+            faceIDLockController.handleSceneWillDeactivateOrBackground()
+            if faceIDLockController.shouldBlockVideoFrames {
+                videoRenderer.blankForPrivacy()
+            }
             isSceneActive = false
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
         case .background:
+            faceIDLockController.handleSceneWillDeactivateOrBackground()
+            if faceIDLockController.shouldBlockVideoFrames {
+                videoRenderer.blankForPrivacy()
+            }
             isSceneActive = false
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
             if connectionState.isConnected {
                 videoRenderer.handleSceneDidEnterBackground()
             }
         @unknown default:
+            faceIDLockController.handleSceneWillDeactivateOrBackground()
+            if faceIDLockController.shouldBlockVideoFrames {
+                videoRenderer.blankForPrivacy()
+            }
             isSceneActive = false
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
         }
@@ -260,6 +318,10 @@ final class WorkspaceStore {
     }
 
     func renderVideoPacket(_ packet: VideoFramePacket) {
+        if faceIDLockController.shouldBlockVideoFrames {
+            faceIDLockController.recordBlockedVideoFrame()
+            return
+        }
         try? videoRenderer.renderStream(packet)
     }
 

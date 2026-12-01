@@ -262,6 +262,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
+        NSFaceIDUsageDescription: "Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded."
         NSBonjourServices:
           - _vetro._udp
     settings:
@@ -301,9 +302,17 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: apps/ClientAppleTests
+        excludes:
+          - Resources/Vetro.storekit
+      - path: apps/ClientAppleTests/Resources/Vetro.storekit
+        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        OTHER_SWIFT_FLAGS:
+          - "$(inherited)"
+          - "-Xcc"
+          - "-Wno-error=deprecated-declarations"
     dependencies:
       - target: VetroClient
       - target: CryptoNoise_iOS

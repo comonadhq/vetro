@@ -146,6 +146,12 @@ final class HardwareVideoRenderer {
         recoveryState = .awaitingKeyframe
     }
 
+    func blankForPrivacy() {
+        sink.flushAndReset()
+        converter.reset()
+        recoveryState = .awaitingKeyframe
+    }
+
     func handleSceneDidBecomeActive() {
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()

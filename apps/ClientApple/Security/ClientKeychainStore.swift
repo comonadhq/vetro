@@ -143,6 +143,23 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
     let endpoints: [String]
     let pairedAtUnixSeconds: Int64
     let lastConnectedAtUnixSeconds: Int64?
+    let groupID: String?
+
+    init(
+        hostName: String,
+        publicKeyHex: String,
+        endpoints: [String],
+        pairedAtUnixSeconds: Int64,
+        lastConnectedAtUnixSeconds: Int64?,
+        groupID: String? = nil
+    ) {
+        self.hostName = hostName
+        self.publicKeyHex = publicKeyHex
+        self.endpoints = endpoints
+        self.pairedAtUnixSeconds = pairedAtUnixSeconds
+        self.lastConnectedAtUnixSeconds = lastConnectedAtUnixSeconds
+        self.groupID = groupID
+    }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
         try NoisePublicKey(rawBytes: NoiseEncoding.decodeHex(publicKeyHex))
@@ -154,7 +171,19 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
             publicKeyHex: publicKeyHex,
             endpoints: endpoints,
             pairedAtUnixSeconds: pairedAtUnixSeconds,
-            lastConnectedAtUnixSeconds: unixSeconds
+            lastConnectedAtUnixSeconds: unixSeconds,
+            groupID: groupID
+        )
+    }
+
+    func updatingGroupID(_ nextGroupID: String?) -> Self {
+        Self(
+            hostName: hostName,
+            publicKeyHex: publicKeyHex,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: lastConnectedAtUnixSeconds,
+            groupID: nextGroupID
         )
     }
 }

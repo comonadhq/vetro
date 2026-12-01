@@ -17,6 +17,8 @@ extension WorkspaceStore {
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
         lastErrorMessage = nil
+        activeConnectedHostPublicKeyHex = record.publicKeyHex
+        activeHostAccessLevel = accessLevel(for: record)
         connectionState = .connecting(hostName: record.hostName)
 
         let identity = try identityStore.loadOrCreateStaticKey()
@@ -34,6 +36,8 @@ extension WorkspaceStore {
             await transport.close()
             if activeSessionToken == token {
                 activeTransport = nil
+                activeConnectedHostPublicKeyHex = nil
+                activeHostAccessLevel = .fullControl
                 connectionState = .failed("\(error)")
                 lastErrorMessage = "\(error)"
             }
@@ -45,6 +49,21 @@ extension WorkspaceStore {
             return
         }
 
+        try await activateConnectedSession(
+            record: record,
+            transport: transport,
+            token: token,
+            sas: sas
+        )
+        handedOffToReceiveLoop = true
+    }
+
+    private func activateConnectedSession(
+        record: PairedHostRecord,
+        transport: any ClientTransportSession,
+        token: UUID,
+        sas: String
+    ) async throws {
         var nextMachine = SessionStateMachine()
         try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
@@ -67,7 +86,6 @@ extension WorkspaceStore {
             )
         )
 
-        handedOffToReceiveLoop = true
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
         }
@@ -105,6 +123,8 @@ extension WorkspaceStore {
         cursorState.resetCueAndDrag()
         activeDisplayID = nil
         activeShortAuthenticationString = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeHostAccessLevel = .fullControl
         await transportToClose?.close()
     }
 
@@ -150,7 +170,7 @@ extension WorkspaceStore {
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
-              connectionState.isHostInputEnabled || allowWhileViewOnly,
+              (connectionState.isHostInputEnabled && activeHostAccessLevel == .fullControl) || allowWhileViewOnly,
               isWorkspaceFocused || allowWhileUnfocused
         else {
             return nil
@@ -327,6 +347,8 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
+        activeConnectedHostPublicKeyHex = nil
+        activeHostAccessLevel = .fullControl
         lastErrorMessage = reason
         await existing?.close()
     }

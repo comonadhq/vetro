@@ -1,0 +1,380 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import StoreKit
+import StoreKitTest
+import Synchronization
+import Testing
+@testable import VetroClient
+
+private final class StoreKitTestBundleLocator {}
+
+private final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
+    private struct State {
+        var callCount = 0
+        var verifiedProductIDs: Set<String> = []
+        var fetchError: (any Error)?
+        var nextPurchaseResult: StoreKitPurchaseResult = .userCancelled
+    }
+
+    private let state = Mutex(State())
+
+    var callCount: Int {
+        state.withLock { $0.callCount }
+    }
+
+    func setVerifiedProductIDs(_ ids: Set<String>) {
+        state.withLock { $0.verifiedProductIDs = ids }
+    }
+
+    func setFetchError(_ error: (any Error)?) {
+        state.withLock { $0.fetchError = error }
+    }
+
+    func setNextPurchaseResult(_ result: StoreKitPurchaseResult) {
+        state.withLock { $0.nextPurchaseResult = result }
+    }
+
+    func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
+        state.withLock { $0.callCount += 1 }
+        return ids.map { id in
+            StoreKitProductInfo(
+                id: id,
+                displayName: id,
+                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$24.99" : "$49.99"
+            )
+        }
+    }
+
+    func currentVerifiedProductIDs() async throws -> Set<String> {
+        let snapshot = state.withLock { current -> (Set<String>, (any Error)?) in
+            current.callCount += 1
+            return (current.verifiedProductIDs, current.fetchError)
+        }
+        if let error = snapshot.1 {
+            throw error
+        }
+        return snapshot.0
+    }
+
+    func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
+        state.withLock { current in
+            current.callCount += 1
+            return current.nextPurchaseResult
+        }
+    }
+
+    func syncAppStore() async throws {
+        state.withLock { $0.callCount += 1 }
+    }
+
+    func observeTransactionUpdates(
+        onVerifiedChange _: @escaping @Sendable () async -> Void
+    ) -> Task<Void, Never> {
+        state.withLock { $0.callCount += 1 }
+        return Task {}
+    }
+}
+
+@MainActor
+@Suite("StoreKit 2 Tiers, Self-Build Seam, and Device Groups", .serialized, .timeLimit(.minutes(1)))
+struct ClientTierAndGroupsTests {
+    @Test(
+        "StoreKit 2 verifies purchase, offline, downgrade, pending, restore [control:client-storekit-tiers]"
+    )
+    func storeKitTestSessionCoversAllTierLifecycleScenarios() async throws {
+        let session = try makeCleanStoreKitSession()
+        defer {
+            session.clearTransactions()
+            session.resetToDefaultState()
+        }
+
+        let keychain = InMemoryClientKeychainBackend()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: LiveStoreKitBillingClient(),
+            cacheBackend: keychain
+        )
+
+        let initial = await adapter.checkTier()
+        #expect(initial.tier == .free)
+        #expect(initial.hasUnlimitedHosts == false)
+        #expect(initial.canManageDeviceGroups == false)
+        #expect(initial.canUseManagedRelay == false)
+
+        #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
+        let afterYearly = await adapter.checkTier()
+        #expect(afterYearly.tier == .personalYearly)
+        #expect(afterYearly.hasUnlimitedHosts)
+        #expect(afterYearly.canManageDeviceGroups)
+        #expect(afterYearly.canUseBYORemote)
+        #expect(afterYearly.canUseManagedRelay == false)
+
+        let offlineClient = CountingStoreKitClient()
+        offlineClient.setFetchError(URLError(.notConnectedToInternet))
+        let offlineAdapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: offlineClient,
+            cacheBackend: keychain
+        )
+        let offlineSnapshot = await offlineAdapter.checkTier()
+        #expect(offlineSnapshot.tier == .personalYearly)
+        #expect(offlineSnapshot.isOfflineFallback)
+
+        session.clearTransactions()
+        #expect(await adapter.checkTier().tier == .free)
+
+        session.askToBuyEnabled = true
+        #expect(await adapter.purchase(productID: .personalLifetime) == .pending)
+        let whilePending = await adapter.checkTier()
+        #expect(whilePending.tier == .free)
+        #expect(whilePending.hasPendingPurchase)
+
+        let pendingCandidate = session.allTransactions().first { $0.pendingAskToBuyConfirmation }
+        let pendingTx = try #require(pendingCandidate)
+        try session.approveAskToBuyTransaction(identifier: pendingTx.identifier)
+        let restored = await adapter.restorePurchases()
+        #expect(restored.tier == .personalLifetime)
+        #expect(restored.hasPendingPurchase == false)
+        #expect(restored.canUseManagedRelay == false)
+    }
+
+    private func makeCleanStoreKitSession() throws -> SKTestSession {
+        let storeKitURL = try #require(
+            Bundle(for: StoreKitTestBundleLocator.self).url(forResource: "Vetro", withExtension: "storekit")
+        )
+        let session = try SKTestSession(contentsOf: storeKitURL)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        session.askToBuyEnabled = false
+        return session
+    }
+
+    @Test("Free user gets full control on 1 LAN host, upgrade prompt on 2nd host, and read-only on lapse")
+    func freeTierLimitAndNonDestructiveReadOnlyDowngrade() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let billingClient = CountingStoreKitClient()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            cacheBackend: keychain
+        )
+        let transport1 = GatedOrderTransport(pauseFirstInput: false)
+        let transport2 = GatedOrderTransport(pauseFirstInput: false)
+        let store = makeClockedTierStore(
+            keychain: keychain,
+            adapter: adapter,
+            transports: [transport1, transport2]
+        )
+        await store.refreshEntitlement()
+        #expect(store.entitlementSnapshot.tier == .free)
+
+        let host1URI = try makePairingURI(hostKey: NoisePrivateKey().publicKey, name: "Studio Mac")
+        let host2URI = try makePairingURI(hostKey: NoisePrivateKey().publicKey, name: "MacBook Pro")
+
+        let first = try await store.pairWithQRURI(host1URI)
+        #expect(store.pairedHosts.count == 1)
+        #expect(store.accessLevel(for: first) == .fullControl)
+
+        await #expect(throws: ClientPairingError.tierLimitReached) {
+            _ = try await store.pairWithQRURI(host2URI)
+        }
+        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.pairedHosts == [first])
+
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        await store.refreshEntitlement()
+        #expect(store.entitlementSnapshot.tier == .personalYearly)
+
+        let second = try await store.pairWithQRURI(host2URI)
+        #expect(store.pairedHosts.count == 2)
+        #expect(store.accessLevel(for: second) == .fullControl)
+
+        billingClient.setVerifiedProductIDs([])
+        await store.refreshEntitlement()
+        #expect(store.entitlementSnapshot.tier == .free)
+        #expect(store.pairedHosts.count == 2)
+        #expect(store.accessLevel(for: first) == .fullControl)
+        #expect(store.accessLevel(for: second) == .readOnlyDueToTierLimit)
+
+        try await store.connect(to: second)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+        #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
+        #expect(store.isEffectiveInputEnabled == false)
+        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        #expect(await transport1.sentInputEvents.isEmpty)
+        #expect(await transport2.sentInputEvents.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func makeClockedTierStore(
+        keychain: InMemoryClientKeychainBackend,
+        adapter: StoreKitEntitlementAdapter,
+        transports: [GatedOrderTransport]
+    ) -> WorkspaceStore {
+        let transportIndex = Mutex<Int>(0)
+        let nowSeconds = Mutex<Int64>(1000)
+        return WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            clock: {
+                nowSeconds.withLock { current -> Int64 in
+                    current += 10
+                    return current
+                }
+            },
+            transportFactory: { _ in
+                let idx = transportIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return idx == 1 ? transports[0] : transports[1]
+            }
+        )
+    }
+
+    @Test("Device Groups persist across restarts and obey Personal and self-built tier gating")
+    func deviceGroupsPersistAndRespectTierGating() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let billingClient = CountingStoreKitClient()
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            cacheBackend: keychain
+        )
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
+        await store.refreshEntitlement()
+
+        #expect(await store.createDeviceGroup(named: "Home") == nil)
+        #expect(store.upgradePromptReason == .deviceGroups)
+        #expect(store.deviceGroups.isEmpty)
+
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        await store.refreshEntitlement()
+
+        let home = try #require(await store.createDeviceGroup(named: "Home"))
+        let work = try #require(await store.createDeviceGroup(named: "Work"))
+        let servers = try #require(await store.createDeviceGroup(named: "Servers"))
+        #expect(store.deviceGroups.map(\.name) == ["Home", "Servers", "Work"])
+
+        let hostA = makePairedHost(name: "Mac Studio", endpoint: "lan://192.168.1.10:54321", pairedAt: 100)
+        let hostB = makePairedHost(name: "Mac mini", endpoint: "lan://192.168.1.11:54321", pairedAt: 200)
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+        await store.loadPairedHosts()
+        await store.assignHost(hostA, toGroupID: home.id)
+        await store.assignHost(hostB, toGroupID: servers.id)
+
+        let restarted = makePolicyStore(
+            keychain: keychain,
+            hostStore: PairedHostStore(backend: keychain),
+            adapter: adapter
+        )
+        await restarted.loadPairedHosts()
+        await restarted.loadDeviceGroups()
+        await restarted.refreshEntitlement()
+        #expect(restarted.deviceGroups.map(\.id) == [home.id, servers.id, work.id])
+        #expect(restarted.hosts(inGroupID: home.id).map(\.publicKeyHex) == [hostA.publicKeyHex])
+        #expect(restarted.hosts(inGroupID: servers.id).map(\.publicKeyHex) == [hostB.publicKeyHex])
+
+        await restarted.deleteDeviceGroup(home)
+        #expect(restarted.pairedHosts.count == 2)
+        #expect(restarted.hosts(inGroupID: home.id).isEmpty)
+    }
+
+    @Test(
+        "VETRO_DISABLE_BILLING unlocks features with zero StoreKit calls [control:client-self-build-billing]"
+    )
+    func selfBuiltModeUnlocksWithoutStoreKitCallsAndOmitsLinksInAppStoreUI() async {
+        let keychain = InMemoryClientKeychainBackend()
+        let countingClient = CountingStoreKitClient()
+        let selfBuiltAdapter = StoreKitEntitlementAdapter(
+            entitlementMode: .selfBuilt,
+            billingClient: countingClient,
+            cacheBackend: keychain
+        )
+
+        let snapshot = await selfBuiltAdapter.checkTier()
+        #expect(snapshot.mode == .selfBuilt)
+        #expect(snapshot.tier == .selfBuilt)
+        #expect(snapshot.hasUnlimitedHosts)
+        #expect(snapshot.canManageDeviceGroups)
+        #expect(snapshot.canUseBYORemote)
+        #expect(snapshot.canUseManagedRelay == false)
+        _ = await selfBuiltAdapter.purchase(productID: .personalYearly)
+        _ = await selfBuiltAdapter.restorePurchases()
+        #expect(countingClient.callCount == 0)
+        #expect(await selfBuiltAdapter.storeKitCallCount == 0)
+
+        #if VETRO_DISABLE_BILLING
+            let defaultAdapter = StoreKitEntitlementAdapter(
+                billingClient: countingClient,
+                cacheBackend: keychain
+            )
+            let buildSnapshot = await defaultAdapter.checkTier()
+            #expect(buildSnapshot.tier == .selfBuilt)
+            #expect(countingClient.callCount == 0)
+        #endif
+
+        for copy in PersonalUpgradeCopy.appStoreVisibleStrings {
+            let lower = copy.lowercased()
+            #expect(!lower.contains("self-build"))
+            #expect(!lower.contains("self-built"))
+            #expect(!lower.contains("vetro_disable_billing"))
+            #expect(!lower.contains("github"))
+        }
+    }
+
+    private func makePolicyStore(
+        keychain: InMemoryClientKeychainBackend,
+        hostStore: PairedHostStore,
+        adapter: StoreKitEntitlementAdapter
+    ) -> WorkspaceStore {
+        WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false
+        )
+    }
+
+    private func makePairedHost(name: String, endpoint: String, pairedAt: Int64) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: name,
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: [endpoint],
+            pairedAtUnixSeconds: pairedAt,
+            lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    private func makePairingURI(hostKey: NoisePublicKey, name: String) throws -> String {
+        try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://127.0.0.1:54321"],
+            hostName: name
+        ).encodeURI()
+    }
+
+    private func waitUntilMainActor(
+        timeout: Duration = .seconds(5),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for tier condition")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}
