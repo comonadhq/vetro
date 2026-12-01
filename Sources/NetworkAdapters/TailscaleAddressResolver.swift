@@ -89,6 +89,19 @@ public extension TailscaleAddressClassifier {
         timeoutSeconds: TimeInterval,
         using resolver: @escaping ConnectionCheckEngine.HostAddressResolver
     ) async throws(NetworkAdapterError) -> [String] {
+        let clampedSeconds = max(0.001, timeoutSeconds)
+        return try await resolveIPAddresses(
+            forHost: host,
+            deadline: ContinuousClock.now + .seconds(clampedSeconds),
+            using: resolver
+        )
+    }
+
+    static func resolveIPAddresses(
+        forHost host: String,
+        deadline: ContinuousClock.Instant,
+        using resolver: @escaping ConnectionCheckEngine.HostAddressResolver
+    ) async throws(NetworkAdapterError) -> [String] {
         let normalized = normalizeIPAddress(host)
         guard !normalized.isEmpty else {
             return []
@@ -96,7 +109,7 @@ public extension TailscaleAddressClassifier {
         if isIPLiteral(normalized) {
             return [normalized]
         }
-        return try await runWithTimeout(seconds: timeoutSeconds) {
+        return try await runWithDeadline(deadline) {
             await resolver(normalized)
         }
     }

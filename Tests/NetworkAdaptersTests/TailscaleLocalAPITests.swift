@@ -177,8 +177,11 @@ struct TailscaleLocalAPITests {
         let hostKey = NoisePrivateKey().publicKey
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { _ in
-                try? await Task.sleep(for: .seconds(5))
-                return ["192.168.1.20"]
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) {
+                        continuation.resume(returning: ["192.168.1.20"])
+                    }
+                }
             },
             probeQUIC: { _, _, _, _ throws(NetworkAdapterError) in
                 5
@@ -192,8 +195,34 @@ struct TailscaleLocalAPITests {
             timeoutSeconds: 0.1
         )
         let elapsed = ContinuousClock.now - start
-        #expect(elapsed < .seconds(1))
+        #expect(elapsed < .milliseconds(500))
         #expect(result.status == .unreachable(reason: "Connection timed out."))
+
+        let combinedEngine = ConnectionCheckEngine(
+            hostAddressResolver: { _ in
+                try? await Task.sleep(for: .milliseconds(80))
+                return ["192.168.1.20"]
+            },
+            probeQUIC: { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
+                #expect(timeoutSeconds <= 0.04)
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) {
+                        continuation.resume()
+                    }
+                }
+                return 5
+            }
+        )
+        let combinedStart = ContinuousClock.now
+        let combinedResult = await combinedEngine.diagnoseRoute(
+            .localNetwork(host: "slow-then-stall.local", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 0.1
+        )
+        let combinedElapsed = ContinuousClock.now - combinedStart
+        #expect(combinedElapsed < .milliseconds(500))
+        #expect(combinedResult.status == .unreachable(reason: "Connection timed out."))
     }
 }
 
