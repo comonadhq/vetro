@@ -161,8 +161,12 @@ struct WorkspaceLobbyView: View {
                 "Face ID Lock",
                 isOn: Binding(
                     get: { store.faceIDLockController.isLockEnabled },
-                    set: { store.faceIDLockController.setLockEnabled($0) }
+                    set: { _ = store.faceIDLockController.setLockEnabled($0) }
                 )
+            )
+            .disabled(
+                store.faceIDLockController.isLocked
+                    || (!store.faceIDLockController.isLockEnabled && !store.faceIDLockController.canUseBiometrics)
             )
 
             LabeledContent("Plan", value: store.entitlementSnapshot.tier.displayName)

@@ -26,6 +26,10 @@ private final class StubBiometricAuthPort: BiometricAuthPort, Sendable {
         state.withLock { $0.nextOutcome = outcome }
     }
 
+    func setAvailable(_ available: Bool) {
+        state.withLock { $0.available = available }
+    }
+
     func canEvaluateBiometrics() -> Bool {
         state.withLock { $0.available }
     }
@@ -296,6 +300,36 @@ struct FaceIDLockTests {
         await store.handleScenePhaseChange(.active)
         #expect(lockController.isLocked == false)
         #expect(lockController.shouldBlockVideoFrames == false)
+    }
+
+    @Test("Face ID preference rejects enabling without biometrics and rejects changes while locked")
+    func faceIDPreferenceRequiresBiometricsAndRejectsLockedChanges() async {
+        let port = StubBiometricAuthPort()
+        port.setAvailable(false)
+        let preferences = InMemoryClientPreferenceBackend()
+        let controller = FaceIDLockController(authPort: port, preferences: preferences)
+
+        #expect(controller.setLockEnabled(true) == false)
+        #expect(controller.isLockEnabled == false)
+        #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == false)
+
+        port.setAvailable(true)
+        #expect(controller.setLockEnabled(true) == true)
+        #expect(controller.isLockEnabled == true)
+
+        controller.handleSceneWillDeactivateOrBackground(isBackground: true)
+        controller.handleSceneDidBecomeActive()
+        #expect(controller.isLocked)
+
+        #expect(controller.setLockEnabled(false) == false)
+        #expect(controller.isLockEnabled == true)
+        #expect(controller.isLocked == true)
+        #expect(controller.isPrivacyBlanked == true)
+        #expect(preferences.bool(forKey: FaceIDLockController.preferenceKey) == true)
+
+        #expect(await controller.unlockSession() == true)
+        #expect(controller.setLockEnabled(false) == true)
+        #expect(controller.isLockEnabled == false)
     }
 
     private func waitUntil(timeout: Duration = .seconds(2), condition: @MainActor () -> Bool) async throws {

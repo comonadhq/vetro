@@ -117,7 +117,15 @@ final class FaceIDLockController {
         authPort.canEvaluateBiometrics()
     }
 
-    func setLockEnabled(_ enabled: Bool) {
+    @discardableResult
+    func setLockEnabled(_ enabled: Bool) -> Bool {
+        guard !isLocked, sceneState == .active else {
+            return false
+        }
+        if enabled, !authPort.canEvaluateBiometrics() {
+            lastAuthOutcome = .unavailable("Face ID is unavailable on this device.")
+            return false
+        }
         isLockEnabled = enabled
         preferences.set(enabled, forKey: Self.preferenceKey)
         if !enabled {
@@ -126,6 +134,7 @@ final class FaceIDLockController {
             pendingAuthenticatedGeneration = nil
             lastAuthOutcome = nil
         }
+        return true
     }
 
     func handleSceneWillDeactivateOrBackground(isBackground: Bool = false) {
