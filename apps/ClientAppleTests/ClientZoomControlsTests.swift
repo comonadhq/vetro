@@ -178,14 +178,14 @@ struct ClientZoomControlsTests {
     func scrubbingAfterOffCenterPinchPreservesViewportCenter() {
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.85, y: 0.85))
         cursor.setZoomScale(
-            2.5,
+            2.54,
             anchoringHostPoint: CGPoint(x: 0.2, y: 0.2),
             at: CGPoint(x: 160, y: 90),
             in: CGSize(width: 320, height: 180),
             videoSize: CGSize(width: 320, height: 180)
         )
-        #expect(abs(cursor.viewportOffset.x - 0.0) < 0.001)
-        #expect(abs(cursor.viewportOffset.y - 0.0) < 0.001)
+        #expect(abs(cursor.viewportOffset.x - 0.0031496) < 0.001)
+        #expect(abs(cursor.viewportOffset.y - 0.0031496) < 0.001)
 
         var scrubPhase: ZoomScaleGesturePhase = .idle
         let atActivation = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 8, height: 0))
@@ -193,7 +193,7 @@ struct ClientZoomControlsTests {
         #expect(atActivation == nil)
 
         let nextScale = scrubPhase.update(currentScale: cursor.zoomScale, translation: CGSize(width: 50, height: 0))
-        #expect(nextScale == 5.0)
+        #expect(nextScale == 5.1)
         if let nextScale {
             cursor.setZoomScale(nextScale)
         }

@@ -22,7 +22,7 @@ enum ClientZoomPolicy {
 
     static func scrubbedZoomScale(startScale: CGFloat, horizontalDelta: CGFloat) -> CGFloat {
         let clampedStart = PredictedCursorState.clampedZoomScale(startScale)
-        guard horizontalDelta.isFinite else {
+        guard horizontalDelta.isFinite, abs(horizontalDelta) > 0.001 else {
             return clampedStart
         }
         let rawScale = clampedStart * pow(2.0, horizontalDelta / scrubPointsPerDoubling)
