@@ -16,6 +16,7 @@ VARIABLES
     privacyBlanked,
     sessionLocked,
     displayedFrameVisible,
+    flushPending,
     windowCoverActive,
     snapshotLeakedFrame,
     videoRenderedWhileBlocked,
@@ -33,6 +34,7 @@ vars == <<
     privacyBlanked,
     sessionLocked,
     displayedFrameVisible,
+    flushPending,
     windowCoverActive,
     snapshotLeakedFrame,
     videoRenderedWhileBlocked,
@@ -51,6 +53,7 @@ Init ==
     /\ privacyBlanked = FALSE
     /\ sessionLocked = FALSE
     /\ displayedFrameVisible = FALSE
+    /\ flushPending = FALSE
     /\ windowCoverActive = FALSE
     /\ snapshotLeakedFrame = FALSE
     /\ videoRenderedWhileBlocked = FALSE
@@ -73,6 +76,7 @@ VerifyEntitlementStoreKit(nextTier) ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -93,6 +97,7 @@ VerifyEntitlementSelfBuilt ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -114,6 +119,7 @@ PairHost ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -135,6 +141,7 @@ LapsePersonalSubscription ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -156,6 +163,7 @@ EnableFaceID ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -179,6 +187,7 @@ DisableFaceID ==
         scenePhase,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
         activeHostReadOnly,
@@ -191,7 +200,7 @@ EnterScenePhase(nextPhase) ==
     /\ privacyBlanked' = IF faceIDEnabled THEN TRUE ELSE privacyBlanked
     /\ sessionLocked' = IF faceIDEnabled THEN TRUE ELSE sessionLocked
     /\ windowCoverActive' = IF faceIDEnabled THEN TRUE ELSE windowCoverActive
-    /\ displayedFrameVisible' = IF faceIDEnabled THEN FALSE ELSE displayedFrameVisible
+    /\ flushPending' = IF faceIDEnabled THEN TRUE ELSE flushPending
     /\ UNCHANGED <<
         entitlementMode,
         tier,
@@ -199,6 +208,28 @@ EnterScenePhase(nextPhase) ==
         storeKitCalls,
         managedRelayAuthorized,
         faceIDEnabled,
+        displayedFrameVisible,
+        snapshotLeakedFrame,
+        videoRenderedWhileBlocked,
+        activeHostReadOnly,
+        inputForwardedWhileBlocked
+       >>
+
+CompleteVideoFlush ==
+    /\ flushPending
+    /\ displayedFrameVisible' = FALSE
+    /\ flushPending' = FALSE
+    /\ UNCHANGED <<
+        entitlementMode,
+        tier,
+        pairedHostCount,
+        storeKitCalls,
+        managedRelayAuthorized,
+        faceIDEnabled,
+        scenePhase,
+        privacyBlanked,
+        sessionLocked,
+        windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
         activeHostReadOnly,
@@ -208,7 +239,7 @@ EnterScenePhase(nextPhase) ==
 CaptureAppSwitcherSnapshot ==
     /\ scenePhase # "active"
     /\ snapshotLeakedFrame' =
-         (snapshotLeakedFrame \/ (faceIDEnabled /\ (displayedFrameVisible \/ ~windowCoverActive)))
+         (snapshotLeakedFrame \/ (faceIDEnabled /\ displayedFrameVisible /\ ~windowCoverActive))
     /\ UNCHANGED <<
         entitlementMode,
         tier,
@@ -220,6 +251,7 @@ CaptureAppSwitcherSnapshot ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         videoRenderedWhileBlocked,
         activeHostReadOnly,
@@ -240,6 +272,7 @@ ReturnActive ==
         faceIDEnabled,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
         activeHostReadOnly,
@@ -260,6 +293,7 @@ CancelFaceIDUnlock ==
         faceIDEnabled,
         scenePhase,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -282,6 +316,7 @@ SucceedFaceIDUnlock ==
         faceIDEnabled,
         scenePhase,
         displayedFrameVisible,
+        flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
         activeHostReadOnly,
@@ -293,6 +328,7 @@ ReceiveVideoFrame ==
        IN /\ videoRenderedWhileBlocked' =
                (videoRenderedWhileBlocked \/ (allowRender /\ (privacyBlanked \/ sessionLocked)))
           /\ displayedFrameVisible' = IF allowRender THEN TRUE ELSE displayedFrameVisible
+          /\ flushPending' = IF allowRender THEN FALSE ELSE flushPending
     /\ UNCHANGED <<
         entitlementMode,
         tier,
@@ -324,6 +360,7 @@ SendClientInput ==
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
+        flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
@@ -340,6 +377,7 @@ Next ==
     \/ DisableFaceID
     \/ EnterScenePhase("inactive")
     \/ EnterScenePhase("background")
+    \/ CompleteVideoFlush
     \/ CaptureAppSwitcherSnapshot
     \/ ReturnActive
     \/ CancelFaceIDUnlock
@@ -360,6 +398,7 @@ TypeOK ==
     /\ privacyBlanked \in BOOLEAN
     /\ sessionLocked \in BOOLEAN
     /\ displayedFrameVisible \in BOOLEAN
+    /\ flushPending \in BOOLEAN
     /\ windowCoverActive \in BOOLEAN
     /\ snapshotLeakedFrame \in BOOLEAN
     /\ videoRenderedWhileBlocked \in BOOLEAN

@@ -204,7 +204,7 @@
     "module": "formal/ClientSecurityAndBillingSafety.tla",
     "config": "formal/ClientSecurityAndBillingSafety.cfg",
     "dependencies": [],
-    "bounds": ["Two entitlement modes, up to two paired Hosts, bounded StoreKit verification calls, Face ID toggle, three scene phases, displayed frame visibility, synchronous window cover, app-switcher snapshot capture, lock state, and read-only enforcement"],
+    "bounds": ["Two entitlement modes, up to two paired Hosts, bounded StoreKit verification calls, Face ID toggle, three scene phases, displayed frame visibility, asynchronous flush completion, synchronous window cover, app-switcher snapshot capture, lock state, and read-only enforcement"],
     "fairness": [],
     "invariants": [
       "TypeOK",
@@ -220,9 +220,9 @@
   "negative": {
     "file": "formal/ClientSecurityAndBillingSafety.tla",
     "action": "EnterScenePhase",
-    "original": "    /\\ displayedFrameVisible' = IF faceIDEnabled THEN FALSE ELSE displayedFrameVisible\n",
-    "replacement": "    /\\ displayedFrameVisible' = displayedFrameVisible\n",
-    "defect": "EnterScenePhase leaves the displayed desktop frame intact when Face ID lock is enabled, so CaptureAppSwitcherSnapshot captures a leaked frame and violates FaceIDBlanksBeforeSnapshot",
+    "original": "    /\\ windowCoverActive' = IF faceIDEnabled THEN TRUE ELSE windowCoverActive\n",
+    "replacement": "    /\\ windowCoverActive' = windowCoverActive\n",
+    "defect": "EnterScenePhase delays opaque window cover installation while the asynchronous display-layer flush is pending, so CaptureAppSwitcherSnapshot captures the uncovered displayed frame and violates FaceIDBlanksBeforeSnapshot",
     "expect": {
       "kind": "invariant",
       "name": "FaceIDBlanksBeforeSnapshot"
