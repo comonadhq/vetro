@@ -265,10 +265,9 @@ private final class DeadlineRaceBox<T: Sendable>: Sendable {
             return false
         }
         if alreadyDone {
-            DispatchQueue.global(qos: .utility).async {
-                operationTask.cancel()
-                timerTask.cancel()
-            }
+            let queue = DispatchQueue.global(qos: .utility)
+            queue.async { operationTask.cancel() }
+            queue.async { timerTask.cancel() }
         }
     }
 
@@ -289,13 +288,12 @@ private final class DeadlineRaceBox<T: Sendable>: Sendable {
             return captured
         }
         handles.continuation?.resume(returning: result)
-        let operationTask = handles.operationTask
-        let timerTask = handles.timerTask
-        if operationTask != nil || timerTask != nil {
-            DispatchQueue.global(qos: .utility).async {
-                operationTask?.cancel()
-                timerTask?.cancel()
-            }
+        let queue = DispatchQueue.global(qos: .utility)
+        if let operationTask = handles.operationTask {
+            queue.async { operationTask.cancel() }
+        }
+        if let timerTask = handles.timerTask {
+            queue.async { timerTask.cancel() }
         }
     }
 }

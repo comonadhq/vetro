@@ -172,15 +172,15 @@ struct StaggeredProbeRunner {
 
     private func cancelPendingAsync() {
         continuation.finish()
-        let tasksToCancel = activeTasks
-        let pendingAuth = authTask
-        let pendingStagger = staggerTask
-        DispatchQueue.global(qos: .utility).async {
-            pendingAuth?.cancel()
-            pendingStagger?.cancel()
-            for task in tasksToCancel {
-                task.cancel()
-            }
+        let queue = DispatchQueue.global(qos: .utility)
+        if let pendingAuth = authTask {
+            queue.async { pendingAuth.cancel() }
+        }
+        if let pendingStagger = staggerTask {
+            queue.async { pendingStagger.cancel() }
+        }
+        for task in activeTasks {
+            queue.async { task.cancel() }
         }
     }
 }

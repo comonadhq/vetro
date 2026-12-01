@@ -237,6 +237,56 @@ struct ConnectionCheckEngineTests {
             Issue.record("Expected .authFailed without starting second probe")
         }
     }
+
+    @Test("Slow synchronous cancellation on first probe does not delay cancellation of second probe")
+    func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async {
+        let hostKey = NoisePrivateKey().publicKey
+        let secondStarted = Mutex(false)
+        let secondCancelledGate = ProbeCheckGate()
+        let secondCancelledAt = Mutex<ContinuousClock.Instant?>(nil)
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { _ in ["100.80.12.5", "100.80.12.6", "100.80.12.7"] },
+            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
+                if host == "100.80.12.5" {
+                    await withTaskCancellationHandler {
+                        try? await Task.sleep(for: .seconds(5))
+                    } onCancel: {
+                        Thread.sleep(forTimeInterval: 0.35)
+                    }
+                    throw .connectionClosed
+                }
+                if host == "100.80.12.6" {
+                    secondStarted.withLock { $0 = true }
+                    await withTaskCancellationHandler {
+                        try? await Task.sleep(for: .seconds(5))
+                    } onCancel: {
+                        secondCancelledAt.withLock { $0 = ContinuousClock.now }
+                        Task { await secondCancelledGate.markEntered() }
+                    }
+                    throw .connectionClosed
+                }
+                return 3
+            }
+        )
+        let result = await engine.diagnoseRoute(
+            .tailscaleDirect(host: "parallel-cancel.ts.net", port: 54321),
+            hostPublicKey: hostKey,
+            canUseBYORemote: { !secondStarted.withLock { $0 } },
+            timeoutSeconds: 1.0
+        )
+        let settledAt = ContinuousClock.now
+        if case .tierRestricted = result.status {
+        } else {
+            Issue.record("Expected .tierRestricted when third address entitlement returned false")
+        }
+        await secondCancelledGate.waitUntilEntered()
+        let cancelInstant = secondCancelledAt.withLock { $0 }
+        #expect(cancelInstant != nil)
+        if let cancelInstant {
+            let cancelDelay = cancelInstant - settledAt
+            #expect(cancelDelay < .milliseconds(150))
+        }
+    }
 }
 
 private actor ProbeCheckGate {
