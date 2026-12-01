@@ -92,7 +92,7 @@ enum StoreKitPurchaseResult: Equatable, Sendable {
 
 enum PersonalUpgradeCopy {
     static let title = "Vetro Personal"
-    static let subtitle = "Control unlimited Macs on your network, organize Device Groups, and use remote tunnels."
+    static let subtitle = "Control unlimited Macs on your local network and organize them into Device Groups."
     static let readOnlyNote = "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel = "Restore Purchases"
     static let pendingLabel = "Purchase is pending approval. Your tier will update once approved."
