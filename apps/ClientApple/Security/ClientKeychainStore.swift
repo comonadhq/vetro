@@ -188,17 +188,6 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
         )
     }
 
-    func updatingEndpoints(_ nextEndpoints: [String]) -> Self {
-        Self(
-            hostName: hostName,
-            publicKeyHex: publicKeyHex,
-            endpoints: nextEndpoints,
-            pairedAtUnixSeconds: pairedAtUnixSeconds,
-            lastConnectedAtUnixSeconds: lastConnectedAtUnixSeconds,
-            groupID: groupID
-        )
-    }
-
     var parsedRoutes: [TransportRoute] {
         var unique: [TransportRoute] = []
         for raw in endpoints {
@@ -285,15 +274,6 @@ actor PairedHostStore {
             return
         }
         hosts[index] = hosts[index].updatingGroupID(groupID)
-        try persist(hosts)
-    }
-
-    func updateEndpoints(publicKeyHex: String, endpoints: [String]) throws(ClientKeychainError) {
-        var hosts = try loadHosts()
-        guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
-            return
-        }
-        hosts[index] = hosts[index].updatingEndpoints(endpoints)
         try persist(hosts)
     }
 

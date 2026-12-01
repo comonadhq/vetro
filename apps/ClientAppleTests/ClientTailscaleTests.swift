@@ -169,10 +169,17 @@ struct ClientTailscaleTests {
         await store.refreshEntitlement()
         let paired = try await store.pairWithQRURI(fixture.pairingURI)
         let clientKey = try store.identityStore.loadOrCreateStaticKey().key
-        let mixedHost = paired.updatingEndpoints([
-            "lan://127.0.0.1:\(port)",
-            "ts://100.88.2.9:54321"
-        ])
+        let mixedHost = PairedHostRecord(
+            hostName: paired.hostName,
+            publicKeyHex: paired.publicKeyHex,
+            endpoints: [
+                "lan://127.0.0.1:\(port)",
+                "ts://100.88.2.9:54321"
+            ],
+            pairedAtUnixSeconds: paired.pairedAtUnixSeconds,
+            lastConnectedAtUnixSeconds: paired.lastConnectedAtUnixSeconds,
+            groupID: paired.groupID
+        )
 
         let freeProbeStore = makeStore(
             entitlementMode: .storeKitManaged,

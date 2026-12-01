@@ -72,25 +72,6 @@ extension WorkspaceStore {
         isRunningConnectionCheck = false
     }
 
-    func addOrUpdateRoute(
-        _ route: TransportRoute,
-        for host: PairedHostRecord
-    ) async {
-        var routes = host.parsedRoutes
-        if !routes.contains(route) {
-            routes.append(route)
-        }
-        let canonical = routes
-            .sorted { $0.priorityRank < $1.priorityRank }
-            .map(\.canonicalString)
-        do {
-            try await hostStore.updateEndpoints(publicKeyHex: host.publicKeyHex, endpoints: canonical)
-            await loadPairedHosts()
-        } catch {
-            lastErrorMessage = "\(error)"
-        }
-    }
-
     func validatePreDialTierAccess(
         record: PairedHostRecord,
         preferredRoute: TransportRoute?,
