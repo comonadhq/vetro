@@ -224,7 +224,7 @@ struct ConnectionCheckEngineTests {
             hostPublicKey: hostKey,
             canUseBYORemote: {
                 if denialFirstStarted.withLock({ $0 }) {
-                    await denialGate.markEntered()
+                    denialGate.markEntered()
                     try? await Task.sleep(for: .milliseconds(80))
                 }
                 return true
@@ -261,7 +261,7 @@ struct ConnectionCheckEngineTests {
                         try? await Task.sleep(for: .seconds(5))
                     } onCancel: {
                         secondCancelledAt.withLock { $0 = ContinuousClock.now }
-                        Task { await secondCancelledGate.markEntered() }
+                        secondCancelledGate.markEntered()
                     }
                     throw .connectionClosed
                 }
@@ -279,7 +279,9 @@ struct ConnectionCheckEngineTests {
         } else {
             Issue.record("Expected .tierRestricted when third address entitlement returned false")
         }
-        await secondCancelledGate.waitUntilEntered()
+        #expect(secondStarted.withLock { $0 } == true)
+        let didCancelSecond = await secondCancelledGate.waitUntilEntered(timeoutSeconds: 1.0)
+        #expect(didCancelSecond == true)
         let cancelInstant = secondCancelledAt.withLock { $0 }
         #expect(cancelInstant != nil)
         if let cancelInstant {
@@ -289,19 +291,71 @@ struct ConnectionCheckEngineTests {
     }
 }
 
-private actor ProbeCheckGate {
-    private var entered = false
-    private var waiter: CheckedContinuation<Void, Never>?
-
-    func markEntered() {
-        entered = true
-        waiter?.resume()
-        waiter = nil
+private final class ProbeCheckGate: Sendable {
+    private struct State: Sendable {
+        var entered = false
+        var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
     }
 
-    func waitUntilEntered() async {
-        if !entered {
-            await withCheckedContinuation { waiter = $0 }
+    private let state = Mutex(State())
+
+    func markEntered() {
+        let pending = state.withLock { box -> [CheckedContinuation<Bool, Never>] in
+            box.entered = true
+            let values = Array(box.waiters.values)
+            box.waiters.removeAll()
+            return values
+        }
+        for waiter in pending {
+            waiter.resume(returning: true)
+        }
+    }
+
+    @discardableResult
+    func waitUntilEntered(timeoutSeconds: TimeInterval = 1.0) async -> Bool {
+        if state.withLock({ $0.entered }) {
+            return true
+        }
+        if Task.isCancelled {
+            return false
+        }
+        let waiterID = UUID()
+        let deadline = ContinuousClock.now + .seconds(max(0.01, timeoutSeconds))
+        let timerTask = Task {
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            self.finishWaiter(id: waiterID)
+        }
+        defer { timerTask.cancel() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let immediateResult = state.withLock { box -> Bool? in
+                    if box.entered {
+                        return true
+                    }
+                    if Task.isCancelled {
+                        return false
+                    }
+                    box.waiters[waiterID] = continuation
+                    return nil
+                }
+                if let immediateResult {
+                    continuation.resume(returning: immediateResult)
+                }
+            }
+        } onCancel: {
+            self.finishWaiter(id: waiterID)
+        }
+    }
+
+    private func finishWaiter(id: UUID) {
+        let result = state.withLock { box -> (CheckedContinuation<Bool, Never>, Bool)? in
+            guard let waiter = box.waiters.removeValue(forKey: id) else {
+                return nil
+            }
+            return (waiter, box.entered)
+        }
+        if let result {
+            result.0.resume(returning: result.1)
         }
     }
 }
