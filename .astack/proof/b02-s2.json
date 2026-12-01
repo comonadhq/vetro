@@ -9,6 +9,7 @@
     { "path": "docs/reference/b02-s2-client-contract.md", "obligation": "CLI-POSE-1" },
     { "path": "apps/ClientApple/Layout/**", "obligation": "CLI-POSE-1" },
     { "path": "apps/ClientApple/Billing/**", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientApple/Input/**", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientApple/Security/**", "obligation": "CLI-FACE-1" },
     { "path": "apps/ClientApple/State/**", "obligation": "CLI-FACE-1" },
     { "path": "apps/ClientApple/UI/**", "obligation": "CLI-POSE-1" },
@@ -184,7 +185,14 @@
       },
       {
         "concrete": {
-          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "path": "apps/ClientApple/Security/WindowPrivacyCoverCoordinator.swift",
+          "symbol": "installCoversSynchronously"
+        },
+        "modelAction": "EnterScenePhase"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
           "symbol": "renderVideoPacket"
         },
         "modelAction": "ReceiveVideoFrame"
@@ -196,7 +204,7 @@
     "module": "formal/ClientSecurityAndBillingSafety.tla",
     "config": "formal/ClientSecurityAndBillingSafety.cfg",
     "dependencies": [],
-    "bounds": ["Two entitlement modes, up to two paired Hosts, bounded StoreKit verification calls, Face ID toggle, three scene phases, privacy blanking, lock state, and read-only enforcement"],
+    "bounds": ["Two entitlement modes, up to two paired Hosts, bounded StoreKit verification calls, Face ID toggle, three scene phases, displayed frame visibility, synchronous window cover, app-switcher snapshot capture, lock state, and read-only enforcement"],
     "fairness": [],
     "invariants": [
       "TypeOK",
@@ -211,13 +219,13 @@
   },
   "negative": {
     "file": "formal/ClientSecurityAndBillingSafety.tla",
-    "action": "ReceiveVideoFrame",
-    "original": "    /\\ LET allowRender == (~privacyBlanked /\\ ~sessionLocked)\n",
-    "replacement": "    /\\ LET allowRender == TRUE\n",
-    "defect": "ReceiveVideoFrame renders incoming video frames while the session is blanked or locked after Face ID cancel, violating NoVideoRenderedWhileLockedOrBlanked",
+    "action": "EnterScenePhase",
+    "original": "    /\\ displayedFrameVisible' = IF faceIDEnabled THEN FALSE ELSE displayedFrameVisible\n",
+    "replacement": "    /\\ displayedFrameVisible' = displayedFrameVisible\n",
+    "defect": "EnterScenePhase leaves the displayed desktop frame intact when Face ID lock is enabled, so CaptureAppSwitcherSnapshot captures a leaked frame and violates FaceIDBlanksBeforeSnapshot",
     "expect": {
       "kind": "invariant",
-      "name": "NoVideoRenderedWhileLockedOrBlanked"
+      "name": "FaceIDBlanksBeforeSnapshot"
     }
   },
   "limits": [
