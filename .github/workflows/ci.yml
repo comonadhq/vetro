@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Build, Test, Fuzz, Lint (macOS 26)
+  mac-host-core:
+    name: Core, VetroHost, DMG, and Lint (macOS 26)
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -20,17 +20,10 @@ jobs:
       - name: Swift version
         run: swift --version
 
-      - name: Pre-boot iOS Simulator and install CLI tools
+      - name: Install CLI tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ips=[x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
-          if [ -z "$SIM_UDID" ]; then
-            echo "No available iOS Simulator found for VetroClient tests" >&2
-            exit 1
-          fi
-          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM_UDID" || true
           MISSING=()
           for tool in xcodegen swiftformat swiftlint; do
             if ! command -v "$tool" >/dev/null 2>&1; then MISSING+=("$tool"); fi
@@ -51,16 +44,44 @@ jobs:
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
 
-      - name: Generate Xcode project and run VetroHost and VetroClient tests
+      - name: Verify Xcode Cloud setup and run VetroHost tests
         run: |
           ./scripts/verify-xcode-cloud-setup.sh
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO
           xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHostSelfHosted -destination 'platform=macOS' -parallel-testing-enabled NO
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
-          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
+
+      - name: Verify VetroHost Release settings and unsigned DMG packaging
+        run: ./scripts/verify-host-dmg-packaging.sh
 
       - name: Check SwiftFormat
         run: swiftformat --lint .
 
       - name: Check SwiftLint
         run: swiftlint lint --strict
+
+  ios-client:
+    name: VetroClient iOS Tests (macOS 26)
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pre-boot iOS Simulator and install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ips=[x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
+          if [ -z "$SIM_UDID" ]; then
+            echo "No available iOS Simulator found for VetroClient tests" >&2
+            exit 1
+          fi
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM_UDID" || true
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate --project apps
+
+      - name: Run VetroClient tests
+        run: |
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO
+          xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO

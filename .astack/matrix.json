@@ -4,7 +4,8 @@
     "docs/reference/b01-s1-quic-contract.md",
     "docs/reference/b01-s2-host-contract.md",
     "docs/reference/b02-s1-client-contract.md",
-    "docs/reference/testflight-xcode-cloud.md"
+    "docs/reference/testflight-xcode-cloud.md",
+    "docs/reference/host-dmg-release.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -14,11 +15,13 @@
     "Tests/InputEngineTests/InputEngineTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
+    "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
     "apps/ClientAppleTests/VetroClientSmokeTests.swift",
-    "scripts/verify-xcode-cloud-setup.sh"
+    "scripts/verify-xcode-cloud-setup.sh",
+    "scripts/verify-host-dmg-packaging.sh"
   ],
   "links": [
     {
@@ -121,6 +124,13 @@
       "criterion": "REL-XC-1",
       "controls": [
         "xcode-cloud-post-clone"
+      ]
+    },
+    {
+      "criterion": "REL-HOST-1",
+      "controls": [
+        "host-release-metadata",
+        "host-dmg-packaging"
       ]
     }
   ],

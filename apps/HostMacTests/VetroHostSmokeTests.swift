@@ -23,6 +23,24 @@ struct VetroHostSmokeTests {
         #expect(version == "0.1.0")
     }
 
+    @Test("VetroHost bundle includes macOS release icon and menu-bar metadata [control:host-release-metadata]")
+    func hostBundleMeetsReleaseMetadataRequirements() throws {
+        let infoURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")
+        let rawData = try Data(contentsOf: infoURL)
+        let plist = try #require(
+            PropertyListSerialization.propertyList(from: rawData, format: nil) as? [String: Any]
+        )
+
+        #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.host")
+        #expect(plist["CFBundleDisplayName"] as? String == "Vetro Host")
+        #expect(plist["CFBundleShortVersionString"] as? String == "0.1.0")
+        #expect(plist["CFBundleIconName"] as? String == "AppIcon")
+        #expect(plist["LSUIElement"] as? Bool == true)
+        #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")
+        #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
+        #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
+    }
+
     @Test("Test-host bootstrap skips system Keychain identity store")
     @MainActor
     func hostBootstrapSkipsSystemKeychainIdentityStore() {

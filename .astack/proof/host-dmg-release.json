@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "change": "host-dmg-release",
+  "base": "12eeaacc63b1ec857efeff1f22f84ce6d8dd0a4a",
+  "scope": [
+    { "path": ".astack/**", "obligation": "REL-HOST-1" },
+    { "path": ".github/workflows/**", "obligation": "REL-HOST-1" },
+    { "path": ".gitignore", "obligation": "REL-HOST-1" },
+    { "path": "project.yml", "obligation": "REL-HOST-1" },
+    { "path": "apps/HostMac/Info.plist", "obligation": "REL-HOST-1" },
+    { "path": "apps/HostMacTests/VetroHostSmokeTests.swift", "obligation": "REL-HOST-1" },
+    { "path": "docs/reference/host-dmg-release.md", "obligation": "REL-HOST-1" },
+    { "path": "formal/*", "obligation": "REL-HOST-1" },
+    { "path": "scripts/**", "obligation": "REL-HOST-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "symbol": "HostRuntimeInfo"
+    },
+    "terms": ["Host", "Client", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Notarized VetroHost DMG requires Developer ID signing, Hardened Runtime, and secure timestamps",
+        "modelRef": "NotarizedRequiresSignedHardened"
+      },
+      {
+        "name": "Every packaged VetroHost DMG ships with a verified SHA-256 checksum file",
+        "modelRef": "PackagedHasChecksum"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["REL-HOST-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Packaged macOS VetroHost.app and VetroHost.dmg preserve Hardened Runtime, Developer ID Release settings, AppIcon, and SHA-256 checksums"
+    },
+    "objects": [
+      {
+        "name": "HostProjectSpec",
+        "link": {
+          "path": "project.yml",
+          "symbol": "VetroHost"
+        }
+      },
+      {
+        "name": "HostInfoPlist",
+        "link": {
+          "path": "apps/HostMac/Info.plist",
+          "symbol": "LSUIElement"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "verifyHostReleaseSettings",
+        "from": "HostProjectSpec",
+        "to": "HostInfoPlist",
+        "link": {
+          "path": "scripts/verify-host-dmg-packaging.sh",
+          "symbol": "verify_host_release_settings"
+        },
+        "effects": ["fs-read"]
+      }
+    ],
+    "composites": [],
+    "equality": "observational equality of xcodebuild macOS Release build settings, mounted DMG app layout, and SHA-256 checksum",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:host-dmg-packaging" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:host-release-metadata" }
+    ],
+    "typedWitness": "scripts/verify-host-dmg-packaging.sh"
+  },
+  "abstraction": {
+    "hides": "macOS Release archiving, Hardened Runtime Developer ID signing, UDZO DMG staging with Applications link, optional notarytool submission, and SHA-256 generation",
+    "callersKnow": [
+      "Debug and SelfHostedDebug stay ad-hoc signed with no team for CI and open-source contributors",
+      "Release enables Hardened Runtime and Developer ID Application signing for team 2NXKTJVY86 with --timestamp",
+      "package-host-dmg.sh refuses to notarize unsigned builds and emits a verified .dmg.sha256 checksum"
+    ],
+    "deletionTest": "Removing scripts/package-host-dmg.sh and the Release workflow would require manual xcodebuild, hdiutil, codesign, and notarytool commands for every macOS Host build.",
+    "alternatives": [
+      {
+        "name": "Distribute VetroHost through the Mac App Store sandbox",
+        "rejectedBecause": "Mac App Store sandboxing blocks CGEvent keyboard and mouse injection required to control macOS"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "scripts/package-host-dmg.sh",
+          "symbol": "NOTARY_PROFILE"
+        },
+        "modelAction": "NotarizeDmg"
+      },
+      {
+        "concrete": {
+          "path": "scripts/verify-host-dmg-packaging.sh",
+          "symbol": "verify_host_release_settings"
+        },
+        "modelAction": "PackageDmg"
+      }
+    ],
+    "omitted": ["GitHub repository secret creation for the Developer ID .p12 certificate and App Store Connect notary key owned by the repository admin"]
+  },
+  "model": {
+    "module": "formal/HostDmgRelease.tla",
+    "config": "formal/HostDmgRelease.cfg",
+    "dependencies": [],
+    "bounds": ["Single archive-package-notarize lifecycle for signed and unsigned macOS Host DMG builds"],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NotarizedRequiresSignedHardened",
+      "PackagedHasChecksum"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/HostDmgRelease.tla",
+    "action": "NotarizeDmg",
+    "original": "    /\\ LET canNotarize == (signed /\\ hardenedRuntime /\\ timestamped)\n",
+    "replacement": "    /\\ LET canNotarize == TRUE\n",
+    "defect": "NotarizeDmg permits notarizing an unsigned DMG, violating NotarizedRequiresSignedHardened",
+    "expect": {
+      "kind": "invariant",
+      "name": "NotarizedRequiresSignedHardened"
+    }
+  },
+  "limits": [
+    "Finite model proves notarization requires Developer ID signing, Hardened Runtime, and timestamps, and packaged DMGs always emit checksums.",
+    "CI verifies Release settings, unsigned macOS archive + DMG packaging, mounted AppIcon/Assets.car, checksum, and VetroHostSmokeTests; local run verifies Developer ID signed VetroHost.app and VetroHost-0.1.0.dmg.",
+    "Apple notarization in GitHub Actions requires owner-provisioned certificate and notary API key secrets."
+  ]
+}
