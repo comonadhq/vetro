@@ -1,0 +1,119 @@
+import CoreGraphics
+import Foundation
+
+enum ClientZoomPolicy {
+    static let tapStops: [CGFloat] = [1.0, 2.0, 4.0, 8.0]
+    static let scrubActivationDistancePoints: CGFloat = 8.0
+    static let scrubPointsPerDoubling: CGFloat = 42.0
+    static let pinchSnapToOneThreshold: CGFloat = 1.03
+    private static let tapStopMatchTolerance: CGFloat = 0.05
+
+    static func nextTapZoomScale(from current: CGFloat) -> CGFloat {
+        let clamped = PredictedCursorState.clampedZoomScale(current)
+        return tapStops.first { $0 > clamped + tapStopMatchTolerance } ?? PredictedCursorState.minZoomScale
+    }
+
+    static func shouldActivateScrub(translation: CGSize) -> Bool {
+        guard translation.width.isFinite, translation.height.isFinite else {
+            return false
+        }
+        return hypot(translation.width, translation.height) >= scrubActivationDistancePoints
+    }
+
+    static func scrubbedZoomScale(startScale: CGFloat, horizontalDelta: CGFloat) -> CGFloat {
+        let clampedStart = PredictedCursorState.clampedZoomScale(startScale)
+        guard horizontalDelta.isFinite else {
+            return clampedStart
+        }
+        let rawScale = clampedStart * pow(2.0, horizontalDelta / scrubPointsPerDoubling)
+        let quantized = (rawScale * 10.0).rounded() / 10.0
+        return PredictedCursorState.clampedZoomScale(quantized)
+    }
+
+    static func pinchZoomScale(startScale: CGFloat, gestureScale: CGFloat) -> CGFloat {
+        let clampedStart = PredictedCursorState.clampedZoomScale(startScale)
+        guard gestureScale.isFinite, gestureScale > 0 else {
+            return clampedStart
+        }
+        return PredictedCursorState.clampedZoomScale(clampedStart * gestureScale)
+    }
+
+    static func settledPinchZoomScale(_ scale: CGFloat) -> CGFloat {
+        let clamped = PredictedCursorState.clampedZoomScale(scale)
+        if clamped <= pinchSnapToOneThreshold {
+            return PredictedCursorState.minZoomScale
+        }
+        return clamped
+    }
+
+    static func normalizedProgress(for scale: CGFloat) -> CGFloat {
+        let clamped = PredictedCursorState.clampedZoomScale(scale)
+        let span = log2(PredictedCursorState.maxZoomScale / PredictedCursorState.minZoomScale)
+        guard span > 0 else {
+            return 0
+        }
+        return max(0, min(1, log2(clamped / PredictedCursorState.minZoomScale) / span))
+    }
+
+    static func formatZoomLabel(_ scale: CGFloat) -> String {
+        let clamped = PredictedCursorState.clampedZoomScale(scale)
+        let roundedTenths = (clamped * 10.0).rounded() / 10.0
+        if abs(roundedTenths - roundedTenths.rounded()) < 0.001 {
+            return "\(Int(roundedTenths.rounded()))x"
+        }
+        return String(format: "%.1fx", roundedTenths)
+    }
+}
+
+enum ZoomScaleGesturePhase: Equatable, Sendable {
+    case idle
+    case pressing
+    case scrubbing(startScale: CGFloat, originX: CGFloat)
+
+    var isPressed: Bool {
+        self != .idle
+    }
+
+    var isScrubbing: Bool {
+        if case .scrubbing = self {
+            return true
+        }
+        return false
+    }
+
+    mutating func update(currentScale: CGFloat, translation: CGSize) -> CGFloat? {
+        switch self {
+        case .idle:
+            self = .pressing
+            return update(currentScale: currentScale, translation: translation)
+        case .pressing:
+            guard ClientZoomPolicy.shouldActivateScrub(translation: translation) else {
+                return nil
+            }
+            let clampedStart = PredictedCursorState.clampedZoomScale(currentScale)
+            let dx = translation.width.isFinite ? translation.width : 0
+            let originX = abs(dx) >= ClientZoomPolicy.scrubActivationDistancePoints
+                ? copysign(ClientZoomPolicy.scrubActivationDistancePoints, dx)
+                : dx
+            self = .scrubbing(startScale: clampedStart, originX: originX)
+            return ClientZoomPolicy.scrubbedZoomScale(startScale: clampedStart, horizontalDelta: dx - originX)
+        case let .scrubbing(startScale, originX):
+            let dx = translation.width.isFinite ? translation.width : originX
+            return ClientZoomPolicy.scrubbedZoomScale(startScale: startScale, horizontalDelta: dx - originX)
+        }
+    }
+
+    mutating func finish(currentScale: CGFloat) -> CGFloat? {
+        defer { self = .idle }
+        switch self {
+        case .idle, .pressing:
+            return ClientZoomPolicy.nextTapZoomScale(from: currentScale)
+        case .scrubbing:
+            return nil
+        }
+    }
+
+    mutating func cancel() {
+        self = .idle
+    }
+}

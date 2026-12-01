@@ -188,4 +188,23 @@ extension WorkspaceStore {
         }
         try? videoRenderer.renderStream(packet)
     }
+
+    func setZoomScale(_ scale: CGFloat) {
+        cursorState.setZoomScale(scale)
+    }
+
+    func setZoomScale(
+        _ scale: CGFloat,
+        anchoringHostPoint hostPoint: CGPoint,
+        at containerPoint: CGPoint,
+        in containerSize: CGSize
+    ) {
+        cursorState.setZoomScale(
+            scale,
+            anchoringHostPoint: hostPoint,
+            at: containerPoint,
+            in: containerSize,
+            videoSize: videoRenderer.videoSize
+        )
+    }
 }

@@ -13,18 +13,19 @@ struct VideoDisplaySurfaceView: View {
             let zoomScale = cursorState.zoomScale
             let translateX = -cursorState.viewportOffset.x * fittedRect.width * zoomScale
             let translateY = -cursorState.viewportOffset.y * fittedRect.height * zoomScale
+            let layerFrame = CGRect(
+                x: translateX,
+                y: translateY,
+                width: fittedRect.width * zoomScale,
+                height: fittedRect.height * zoomScale
+            )
 
             ZStack(alignment: .topLeading) {
                 Color.black
                 if let displayLayer = renderer.displayLayer {
-                    ZStack(alignment: .topLeading) {
-                        SampleBufferLayerRepresentable(displayLayer: displayLayer)
-                            .frame(width: fittedRect.width * zoomScale, height: fittedRect.height * zoomScale)
-                            .offset(x: translateX, y: translateY)
-                    }
-                    .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
-                    .clipped()
-                    .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
+                    SampleBufferLayerRepresentable(displayLayer: displayLayer, layerFrame: layerFrame)
+                        .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
+                        .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
                 if renderer.renderedFrameCount == 0 {
                     ContentUnavailableView(
@@ -121,35 +122,57 @@ final class PredictedCursorIndicatorUIView: UIView {
 
 private struct SampleBufferLayerRepresentable: UIViewRepresentable {
     let displayLayer: AVSampleBufferDisplayLayer
+    let layerFrame: CGRect
 
     func makeUIView(context _: Context) -> DisplayLayerContainerView {
         let view = DisplayLayerContainerView()
-        view.attach(displayLayer: displayLayer)
+        view.attach(displayLayer: displayLayer, layerFrame: layerFrame)
         return view
     }
 
     func updateUIView(_ uiView: DisplayLayerContainerView, context _: Context) {
-        uiView.attach(displayLayer: displayLayer)
+        uiView.attach(displayLayer: displayLayer, layerFrame: layerFrame)
     }
 }
 
 @MainActor
 private final class DisplayLayerContainerView: UIView {
     private var attachedLayer: AVSampleBufferDisplayLayer?
+    private var targetLayerFrame: CGRect = .zero
 
-    func attach(displayLayer: AVSampleBufferDisplayLayer) {
-        guard attachedLayer !== displayLayer else {
-            displayLayer.frame = bounds
-            return
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is unavailable for DisplayLayerContainerView")
+    }
+
+    func attach(displayLayer: AVSampleBufferDisplayLayer, layerFrame: CGRect) {
+        targetLayerFrame = layerFrame
+        if attachedLayer !== displayLayer {
+            attachedLayer?.removeFromSuperlayer()
+            layer.addSublayer(displayLayer)
+            attachedLayer = displayLayer
         }
-        attachedLayer?.removeFromSuperlayer()
-        displayLayer.frame = bounds
-        layer.addSublayer(displayLayer)
-        attachedLayer = displayLayer
+        applyLayerFrame()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        attachedLayer?.frame = bounds
+        applyLayerFrame()
+    }
+
+    private func applyLayerFrame() {
+        guard let attachedLayer else {
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        attachedLayer.frame = targetLayerFrame
+        CATransaction.commit()
     }
 }

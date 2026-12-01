@@ -225,10 +225,6 @@ final class WorkspaceStore {
         await loadPairedHosts()
     }
 
-    func setZoomScale(_ scale: CGFloat) {
-        cursorState.setZoomScale(scale)
-    }
-
     func toggleOnScreenModifier(_ modifier: KeyModifiers) {
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }

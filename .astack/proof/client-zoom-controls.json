@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "change": "client-zoom-controls-and-screen-pinch",
+  "base": "240de356bc5f7332372768936db9d32d1668eb03",
+  "scope": [
+    { "path": ".astack/**", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/Video/ClientZoomPolicy.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/Video/PredictedCursorState.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/UI/VideoDisplaySurfaceView.swift", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientApple/UI/IndirectPointerCaptureView.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/ClientApple/UI/ZoomScaleControlView.swift", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientApple/UI/WorkspaceRootView.swift", "obligation": "CLI-POSE-1" },
+    { "path": "apps/ClientAppleTests/ClientZoomControlsTests.swift", "obligation": "CLI-VID-1" },
+    { "path": "formal/ClientZoomSafety.*", "obligation": "CLI-VID-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Video/PredictedCursorState.swift",
+      "symbol": "PredictedCursorState"
+    },
+    "terms": ["Client", "Predicted Cursor"],
+    "invariants": [
+      {
+        "name": "Zooming the video display layer never expands UIKit hit-testing over the utility strip so zoom-out stays reachable",
+        "modelRef": "DisplayNeverBlocksUtilityStrip"
+      },
+      {
+        "name": "Tap, scrub, and screen pinch zoom scales always stay within 1x to 8x",
+        "modelRef": "ZoomScaleWithinBounds"
+      },
+      {
+        "name": "Viewport pan offset resets cleanly to zero whenever zoom scale returns to 1x",
+        "modelRef": "ViewportOffsetZeroAtOneX"
+      },
+      {
+        "name": "Screen pinch gestures are ignored while Face ID privacy lock blocks video frames",
+        "modelRef": "PinchBlockedWhileFaceIDLocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["CLI-VID-1", "CLI-POSE-1", "CLI-FACE-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "ClientZoomPolicy",
+        "link": {
+          "path": "apps/ClientApple/Video/ClientZoomPolicy.swift",
+          "symbol": "ClientZoomPolicy"
+        }
+      },
+      {
+        "name": "PredictedCursorState",
+        "link": {
+          "path": "apps/ClientApple/Video/PredictedCursorState.swift",
+          "symbol": "PredictedCursorState"
+        }
+      },
+      {
+        "name": "ZoomScaleGesturePhase",
+        "link": {
+          "path": "apps/ClientApple/Video/ClientZoomPolicy.swift",
+          "symbol": "ZoomScaleGesturePhase"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "nextTapZoomScale",
+        "from": "ClientZoomPolicy",
+        "to": "PredictedCursorState",
+        "link": {
+          "path": "apps/ClientApple/Video/ClientZoomPolicy.swift",
+          "symbol": "nextTapZoomScale"
+        },
+        "effects": []
+      },
+      {
+        "name": "clampedZoomScale",
+        "from": "PredictedCursorState",
+        "to": "ZoomScaleGesturePhase",
+        "link": {
+          "path": "apps/ClientApple/Video/PredictedCursorState.swift",
+          "symbol": "clampedZoomScale"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["clampedZoomScale", "nextTapZoomScale"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of clamped zoom scale values, viewport offsets, formatted zoom labels, and clipped display container bounds",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:client-video-render-cursor" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:client-foldable-poses" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:client-faceid-blanking" }
+    ],
+    "typedWitness": "apps/ClientApple/Video/ClientZoomPolicy.swift"
+  },
+  "abstraction": {
+    "hides": "CoreAnimation clipped AVSampleBufferDisplayLayer zoom geometry, logarithmic drag scrubbing on the scale control, and anchored UIPinchGestureRecognizer handling behind pure zoom policy and cursor viewport state",
+    "callersKnow": [
+      "DisplayLayerContainerView clips zoomed AVSampleBufferDisplayLayer frames strictly inside fittedRect and disables touch interception so utility strip controls stay reachable",
+      "ZoomScaleControlView cycles 1x -> 2x -> 4x -> 8x -> 1x on tap and scrubs continuous 0.1x increments on drag",
+      "IndirectPointerCaptureUIView supports anchored screen pinch-to-zoom from 1x to 8x while ignoring pinches under Face ID lock"
+    ],
+    "deletionTest": "Removing ClientZoomPolicy and ZoomScaleControlView would duplicate tap-stop cycling, logarithmic scrubbing, and label rounding across SwiftUI views and UIKit gesture handlers.",
+    "alternatives": [
+      {
+        "name": "Scale SampleBufferLayerRepresentable via SwiftUI frame expansion and .clipped()",
+        "rejectedBecause": "SwiftUI .clipped() masks rendering only, allowing the expanded UIView frame to overflow above videoFrame and intercept utility strip hit-testing"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/ClientZoomPolicy.swift",
+          "symbol": "nextTapZoomScale"
+        },
+        "modelAction": "TapScaleButton"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Video/ClientZoomPolicy.swift",
+          "symbol": "scrubbedZoomScale"
+        },
+        "modelAction": "ScrubZoom"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/IndirectPointerCaptureView.swift",
+          "symbol": "handlePinch"
+        },
+        "modelAction": "PinchScreen"
+      }
+    ],
+    "omitted": ["Continuous real-valued drag coordinates and UIKit multi-touch timing are sampled over discrete tenths in the finite model and exercised directly on iOS Simulator in ClientZoomControlsTests"]
+  },
+  "model": {
+    "module": "formal/ClientZoomSafety.tla",
+    "config": "formal/ClientZoomSafety.cfg",
+    "dependencies": [],
+    "bounds": ["Discrete zoom stops 1x, 1.3x, 1.5x, 2x, 2.5x, 4x, 8x represented in tenths 10..80, clipped display container boolean, utility strip reachability, scrub session state, and Face ID lock toggle"],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ZoomScaleWithinBounds",
+      "ViewportOffsetZeroAtOneX",
+      "DisplayNeverBlocksUtilityStrip",
+      "PinchBlockedWhileFaceIDLocked"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/ClientZoomSafety.tla",
+    "action": "TapScaleButton",
+    "original": "        /\\ utilityStripBlocked' = (~displayContainerClipped /\\ nextZoom > 10)\n",
+    "replacement": "        /\\ utilityStripBlocked' = (nextZoom > 10)\n",
+    "defect": "Unclipped display container overflows onto the utility strip whenever zoom scale exceeds 1x, blocking zoom-out taps and violating DisplayNeverBlocksUtilityStrip",
+    "expect": {
+      "kind": "invariant",
+      "name": "DisplayNeverBlocksUtilityStrip"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model verifies clipped utility strip reachability, 1x..8x zoom bounds, 1x viewport reset, and Face ID pinch blocking over representative zoom levels.",
+    "Mounted UIWindow hit-test and gesture tests in ClientZoomControlsTests verify real DisplayLayerContainerView bounds clipping, tap cycling, drag scrubbing, and anchored UIPinchGestureRecognizer behavior on iOS Simulator."
+  ]
+}

@@ -3,7 +3,7 @@ import Foundation
 
 struct PredictedCursorState: Equatable, Sendable {
     static let minZoomScale: CGFloat = 1.0
-    static let maxZoomScale: CGFloat = 4.0
+    static let maxZoomScale: CGFloat = 8.0
 
     private(set) var normalizedPosition: CGPoint
     private(set) var zoomScale: CGFloat
@@ -18,7 +18,7 @@ struct PredictedCursorState: Equatable, Sendable {
         isDragging: Bool = false
     ) {
         self.normalizedPosition = Self.clampedUnitPoint(normalizedPosition)
-        self.zoomScale = Self.clampedZoom(zoomScale)
+        self.zoomScale = Self.clampedZoomScale(zoomScale)
         viewportOffset = .zero
         self.isHoldCueActive = isHoldCueActive
         self.isDragging = isDragging
@@ -53,8 +53,36 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     mutating func setZoomScale(_ scale: CGFloat) {
-        zoomScale = Self.clampedZoom(scale)
+        zoomScale = Self.clampedZoomScale(scale)
         recenterViewportForPointer()
+    }
+
+    mutating func setZoomScale(
+        _ scale: CGFloat,
+        anchoringHostPoint hostPoint: CGPoint,
+        at containerPoint: CGPoint,
+        in containerSize: CGSize,
+        videoSize: CGSize
+    ) {
+        zoomScale = Self.clampedZoomScale(scale)
+        guard zoomScale > Self.minZoomScale else {
+            viewportOffset = .zero
+            return
+        }
+        let fitted = Self.fittedVideoRect(videoSize: videoSize, in: containerSize)
+        guard fitted.width > 0, fitted.height > 0 else {
+            recenterViewportForPointer()
+            return
+        }
+        let localX = Self.clamp((containerPoint.x - fitted.origin.x) / fitted.width, min: 0, max: 1)
+        let localY = Self.clamp((containerPoint.y - fitted.origin.y) / fitted.height, min: 0, max: 1)
+        let clampedAnchor = Self.clampedUnitPoint(hostPoint)
+        let visibleSpan = 1.0 / zoomScale
+        let maxOffset = 1.0 - visibleSpan
+        viewportOffset = CGPoint(
+            x: Self.clamp(clampedAnchor.x - localX * visibleSpan, min: 0, max: maxOffset),
+            y: Self.clamp(clampedAnchor.y - localY * visibleSpan, min: 0, max: maxOffset)
+        )
     }
 
     mutating func resetCueAndDrag() {
@@ -159,7 +187,7 @@ struct PredictedCursorState: Equatable, Sendable {
         )
     }
 
-    private static func clampedZoom(_ scale: CGFloat) -> CGFloat {
+    static func clampedZoomScale(_ scale: CGFloat) -> CGFloat {
         clamp(scale.isFinite ? scale : minZoomScale, min: minZoomScale, max: maxZoomScale)
     }
 
