@@ -167,10 +167,10 @@ struct WorkspaceStoreLifecycleTests {
         try await waitUntilMainActor { store.operationState == .connecting }
 
         await firstTransport.simulateTransportDrop()
-        await firstTransport.resumeFirstInput()
         await disconnectTask.value
         await secondConnect.value
 
+        #expect(await firstTransport.closed)
         try await waitUntilMainActor { store.connectionState.isConnected }
         #expect(store.activeConnectedHostPublicKeyHex == secondHost.publicKeyHex)
         #expect(store.operationState == .idle)
