@@ -225,6 +225,36 @@ actor PairedHostStore {
         try persist(hosts)
     }
 
+    func updateLastConnected(publicKeyHex: String, unixSeconds: Int64) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
+            return
+        }
+        hosts[index] = hosts[index].updatingLastConnected(unixSeconds)
+        try persist(hosts)
+    }
+
+    func updateGroupID(publicKeyHex: String, groupID: String?) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        guard let index = hosts.firstIndex(where: { $0.publicKeyHex == publicKeyHex }) else {
+            return
+        }
+        hosts[index] = hosts[index].updatingGroupID(groupID)
+        try persist(hosts)
+    }
+
+    func clearGroupID(_ groupID: String) throws(ClientKeychainError) {
+        var hosts = try loadHosts()
+        var didChange = false
+        for index in hosts.indices where hosts[index].groupID == groupID {
+            hosts[index] = hosts[index].updatingGroupID(nil)
+            didChange = true
+        }
+        if didChange {
+            try persist(hosts)
+        }
+    }
+
     func removeHost(publicKeyHex: String) throws(ClientKeychainError) {
         var hosts = try loadHosts()
         let beforeCount = hosts.count

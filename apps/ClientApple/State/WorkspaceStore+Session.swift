@@ -82,7 +82,7 @@ extension WorkspaceStore {
             _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
         }
 
-        try? await hostStore.saveHost(record.updatingLastConnected(clock()))
+        try? await hostStore.updateLastConnected(publicKeyHex: record.publicKeyHex, unixSeconds: clock())
         await loadPairedHosts()
 
         await sendControlMessage(

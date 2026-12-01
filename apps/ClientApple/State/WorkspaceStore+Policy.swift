@@ -101,10 +101,7 @@ extension WorkspaceStore {
         }
         do {
             try await groupStore.deleteGroup(id: group.id)
-            let existingHosts = try await hostStore.loadHosts()
-            for host in existingHosts where host.groupID == group.id {
-                try await hostStore.saveHost(host.updatingGroupID(nil))
-            }
+            try await hostStore.clearGroupID(group.id)
             if selectedGroupID == group.id {
                 selectedGroupID = nil
             }
@@ -121,7 +118,7 @@ extension WorkspaceStore {
             return
         }
         do {
-            try await hostStore.saveHost(host.updatingGroupID(groupID))
+            try await hostStore.updateGroupID(publicKeyHex: host.publicKeyHex, groupID: groupID)
             await loadPairedHosts()
         } catch {
             lastErrorMessage = "\(error)"

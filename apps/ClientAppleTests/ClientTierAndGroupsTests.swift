@@ -266,6 +266,46 @@ struct ClientTierAndGroupsTests {
         #expect(restarted.hosts(inGroupID: home.id).isEmpty)
     }
 
+    @Test("Assigning a Mac to a Device Group while connecting preserves group membership and connection time")
+    func assigningGroupWhileConnectingPreservesGroupAndLastConnected() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        let gatedTransport = GatedPairingTransport(pairError: nil, pauseConnect: true, pauseWelcome: false)
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: billingClient
+            ),
+            enableBonjour: false,
+            clock: { 5000 },
+            transportFactory: { _ in gatedTransport }
+        )
+        await store.refreshEntitlement()
+        let workGroup = try #require(await store.createDeviceGroup(named: "Work"))
+        let record = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
+        try await hostStore.saveHost(record)
+        await store.loadPairedHosts()
+
+        let connectTask = Task { @MainActor in
+            try? await store.connect(to: record)
+        }
+        await gatedTransport.waitUntilPairingPaused()
+
+        await store.assignHost(record, toGroupID: workGroup.id)
+        await gatedTransport.resumePairing()
+        await connectTask.value
+
+        let saved = try #require(try await hostStore.loadHosts().first { $0.publicKeyHex == record.publicKeyHex })
+        #expect(saved.groupID == workGroup.id)
+        #expect(saved.lastConnectedAtUnixSeconds == 5000)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test(
         "VETRO_DISABLE_BILLING unlocks features with zero StoreKit calls [control:client-self-build-billing]"
     )
