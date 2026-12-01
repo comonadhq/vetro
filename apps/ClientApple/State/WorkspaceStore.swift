@@ -101,6 +101,7 @@ final class WorkspaceStore {
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
+    @ObservationIgnored var activeConnectToken: UUID?
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore

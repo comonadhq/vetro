@@ -14,14 +14,22 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        let connectToken = UUID()
         operationState = .connecting
+        activeConnectToken = connectToken
         var handedOffToReceiveLoop = false
         defer {
-            if !handedOffToReceiveLoop {
-                operationState = .idle
+            if !handedOffToReceiveLoop, activeConnectToken == connectToken {
+                activeConnectToken = nil
+                if operationState == .connecting {
+                    operationState = .idle
+                }
             }
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
+        guard activeConnectToken == connectToken else {
+            return
+        }
         lastErrorMessage = nil
         activeConnectedHostPublicKeyHex = record.publicKeyHex
         activeHostAccessLevel = accessLevel(for: record)
@@ -131,6 +139,7 @@ extension WorkspaceStore {
         let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
         connectionState = .disconnected
         if clearConnectingOperation, operationState == .connecting {
+            activeConnectToken = nil
             operationState = .idle
         }
         await drainTask?.value
@@ -381,6 +390,7 @@ extension WorkspaceStore {
             try? sessionStateMachine.setInputEnabled(inputEnabled)
             activeDisplayID = displays.first?.id
             if operationState == .connecting {
+                activeConnectToken = nil
                 operationState = .idle
             }
             connectionState = .connected(
@@ -429,6 +439,7 @@ extension WorkspaceStore {
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
         if operationState == .connecting {
+            activeConnectToken = nil
             operationState = .idle
         }
         sendQueueTail?.cancel()
