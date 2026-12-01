@@ -11,6 +11,7 @@ public enum HandshakeRejectionCode: UInt8, Equatable, Sendable {
     case authenticationFailed = 0x86
     case manualVerificationDenied = 0x87
     case tailscalePeerDenied = 0x88
+    case tailscaleLocalAPIUnavailable = 0x89
 }
 
 public enum NetworkAdapterError: Error, Equatable, Sendable {
@@ -47,8 +48,10 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
             .peerPersistenceFailed
         case .manualVerificationDenied:
             .manualVerificationDenied
-        case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable:
+        case .tailscalePeerDenied:
             .tailscalePeerDenied
+        case .tailscaleLocalAPIUnavailable:
+            .tailscaleLocalAPIUnavailable
         case .identityGenerationFailed,
              .listenerFailed,
              .connectionFailed,
@@ -78,6 +81,8 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
             .manualVerificationDenied
         case .tailscalePeerDenied:
             .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        case .tailscaleLocalAPIUnavailable:
+            .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable")
         case .authenticationFailed:
             .noise(.authenticationFailed)
         }

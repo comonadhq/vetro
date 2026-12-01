@@ -179,7 +179,7 @@ struct TransportIntegrationTests {
         let unconfiguredPort = try await unconfiguredServer.listen()
         defer { Task { await unconfiguredServer.stop() } }
         let ticket = await unconfiguredServer.beginPairing(mode: .qrCode)
-        try await expectTailscaleDeniedPairing(
+        try await expectTailscaleLocalAPIUnavailablePairing(
             port: unconfiguredPort,
             hostKey: hostKey.publicKey,
             psk: ticket.preSharedKey
@@ -233,6 +233,42 @@ struct TransportIntegrationTests {
         )
         #expect(result.status == .unreachable(reason: "Connection timed out."))
     }
+
+    @Test("ConnectionCheckEngine reports LocalAPI unavailability as unreachable instead of policy authFailed")
+    func connectionCheckPreservesLocalAPIUnavailableAsUnreachable() async throws {
+        let hostKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let clientKey = NoisePrivateKey()
+        try await peerStore.savePeer(
+            PairedPeer(
+                id: clientKey.publicKey.hexString,
+                name: "Alex iPhone",
+                publicKey: clientKey.publicKey,
+                pairedAtUnixSeconds: 100
+            )
+        )
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
+            tailscaleLocalAPIClient: nil,
+            remoteAddressExtractor: { _ in "100.80.12.77" }
+        )
+        let port = try await server.listen()
+        defer { Task { await server.stop() } }
+
+        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
+        let result = await engine.diagnoseRoute(
+            .tailscaleDirect(host: "127.0.0.1", port: port),
+            hostPublicKey: hostKey.publicKey,
+            canUseBYORemote: true,
+            timeoutSeconds: 2.0
+        )
+        if case .unreachable = result.status {
+        } else {
+            Issue.record("Expected unreachable for LocalAPI unavailability, got \(result.status)")
+        }
+    }
 }
 
 private func expectTailscaleDeniedPairing(
@@ -253,6 +289,27 @@ private func expectTailscaleDeniedPairing(
         Issue.record("Expected unauthorized Tailscale peer to be rejected")
     } catch {
         #expect(error == .tailscalePeerDenied("remote Tailscale peer denied by host policy"))
+    }
+}
+
+private func expectTailscaleLocalAPIUnavailablePairing(
+    port: UInt16,
+    hostKey: NoisePublicKey,
+    psk: NoisePreSharedKey
+) async throws {
+    let client = ClientQuicTransport()
+    defer { Task { await client.close() } }
+    do {
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey,
+            preSharedKey: psk,
+            clientName: "Unconfigured Phone"
+        )
+        Issue.record("Expected LocalAPI unavailability rejection")
+    } catch {
+        #expect(error == .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable"))
     }
 }
 

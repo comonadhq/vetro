@@ -95,7 +95,7 @@ extension HostQuicServer {
         }
         let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
         guard let localAPI = tailscaleLocalAPIClient else {
-            throw .tailscalePeerDenied("Tailscale LocalAPI is not configured on Host")
+            throw .tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host")
         }
         let timeout = whoisTimeoutSeconds
         let whoisTask = Task<TailscalePeerIdentity, any Error> {
@@ -116,14 +116,14 @@ extension HostQuicServer {
         } catch let adapterError as NetworkAdapterError {
             await channel.setDisconnectHandler(nil)
             switch adapterError {
-            case .tailscalePeerDenied:
+            case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable:
                 throw adapterError
             default:
-                throw .tailscalePeerDenied("remote Tailscale peer verification failed")
+                throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
             }
         } catch {
             await channel.setDisconnectHandler(nil)
-            throw .tailscalePeerDenied("remote Tailscale peer verification failed")
+            throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
         }
         await channel.setDisconnectHandler(nil)
         try ensureServerEpochValid(acceptedEpoch)
