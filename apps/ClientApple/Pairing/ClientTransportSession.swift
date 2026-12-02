@@ -80,29 +80,59 @@ extension ClientQuicTransport: ClientTransportSession {
             onProvisionalSAS: onProvisionalSAS
         )
     }
+
+    func connect(
+        endpoint: NWEndpoint,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(endpoint: endpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+    }
 }
 
 actor LiveClientTransportSession: ClientTransportSession {
     private enum ActiveBackend {
         case quic(ClientQuicTransport)
         case dualWSS(ClientDualWebSocketTransport)
+
+        func close() async {
+            switch self {
+            case let .quic(quic):
+                await quic.close()
+            case let .dualWSS(wss):
+                await wss.close()
+            }
+        }
     }
 
     private let clientStaticKey: NoisePrivateKey
+    private let heartbeatPolicy: ControlHeartbeatPolicy
     private var backend: ActiveBackend?
+    private var backendGeneration: UInt64 = 0
 
-    init(clientStaticKey: NoisePrivateKey) {
+    init(
+        clientStaticKey: NoisePrivateKey,
+        heartbeatPolicy: ControlHeartbeatPolicy = .default
+    ) {
         self.clientStaticKey = clientStaticKey
+        self.heartbeatPolicy = heartbeatPolicy
     }
 
     func pair(
         parameters: TransportPairingParameters,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
-        await close()
         let quic = ClientQuicTransport(clientStaticKey: clientStaticKey)
-        backend = .quic(quic)
-        return try await quic.pair(parameters: parameters, onProvisionalSAS: onProvisionalSAS)
+        return try await runFencedBackend(.quic(quic)) { () async throws(NetworkAdapterError) -> String in
+            try await quic.pair(parameters: parameters, onProvisionalSAS: onProvisionalSAS)
+        }
     }
 
     func pair(
@@ -112,29 +142,32 @@ actor LiveClientTransportSession: ClientTransportSession {
         clientName: String,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
-        await close()
-        let wss = ClientDualWebSocketTransport(clientStaticKey: clientStaticKey)
-        backend = .dualWSS(wss)
-        let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
-        let result = try await wss.pair(
-            endpoint: dualWSSEndpoint,
-            hostPublicKey: hostPublicKey,
-            ticketID: ticketID,
-            preSharedKey: preSharedKey,
-            clientName: clientName,
-            onProvisionalSAS: onProvisionalSAS
+        let wss = ClientDualWebSocketTransport(
+            clientStaticKey: clientStaticKey,
+            heartbeatPolicy: heartbeatPolicy
         )
-        return result.shortAuthenticationString
+        let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
+        return try await runFencedBackend(.dualWSS(wss)) { () async throws(NetworkAdapterError) -> String in
+            let result = try await wss.pair(
+                endpoint: dualWSSEndpoint,
+                hostPublicKey: hostPublicKey,
+                ticketID: ticketID,
+                preSharedKey: preSharedKey,
+                clientName: clientName,
+                onProvisionalSAS: onProvisionalSAS
+            )
+            return result.shortAuthenticationString
+        }
     }
 
     func connect(
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        await close()
         let quic = ClientQuicTransport(clientStaticKey: clientStaticKey)
-        backend = .quic(quic)
-        return try await quic.connect(endpoint: endpoint, hostPublicKey: hostPublicKey)
+        return try await runFencedBackend(.quic(quic)) { () async throws(NetworkAdapterError) -> String in
+            try await quic.connect(endpoint: endpoint, hostPublicKey: hostPublicKey)
+        }
     }
 
     func connect(
@@ -142,21 +175,24 @@ actor LiveClientTransportSession: ClientTransportSession {
         port: UInt16,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        await close()
         let quic = ClientQuicTransport(clientStaticKey: clientStaticKey)
-        backend = .quic(quic)
-        return try await quic.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+        return try await runFencedBackend(.quic(quic)) { () async throws(NetworkAdapterError) -> String in
+            try await quic.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+        }
     }
 
     func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        await close()
-        let wss = ClientDualWebSocketTransport(clientStaticKey: clientStaticKey)
-        backend = .dualWSS(wss)
-        let result = try await wss.connect(endpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
-        return result.shortAuthenticationString
+        let wss = ClientDualWebSocketTransport(
+            clientStaticKey: clientStaticKey,
+            heartbeatPolicy: heartbeatPolicy
+        )
+        return try await runFencedBackend(.dualWSS(wss)) { () async throws(NetworkAdapterError) -> String in
+            let result = try await wss.connect(endpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
+            return result.shortAuthenticationString
+        }
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
@@ -182,15 +218,40 @@ actor LiveClientTransportSession: ClientTransportSession {
     }
 
     func close() async {
+        backendGeneration &+= 1
         let previous = backend
         backend = nil
-        switch previous {
-        case let .quic(quic):
-            await quic.close()
-        case let .dualWSS(wss):
-            await wss.close()
-        case nil:
-            break
+        await previous?.close()
+    }
+
+    private func runFencedBackend(
+        _ candidate: ActiveBackend,
+        operation: @Sendable () async throws(NetworkAdapterError) -> String
+    ) async throws(NetworkAdapterError) -> String {
+        await close()
+        guard !Task.isCancelled else {
+            await candidate.close()
+            throw .connectionClosed
+        }
+        backendGeneration &+= 1
+        let generation = backendGeneration
+        backend = candidate
+        do throws(NetworkAdapterError) {
+            let sas = try await operation()
+            guard backendGeneration == generation, !Task.isCancelled else {
+                await candidate.close()
+                if backendGeneration == generation {
+                    backend = nil
+                }
+                throw .connectionClosed
+            }
+            return sas
+        } catch {
+            await candidate.close()
+            if backendGeneration == generation {
+                backend = nil
+            }
+            throw error
         }
     }
 }

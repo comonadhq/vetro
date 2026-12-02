@@ -53,7 +53,8 @@ enum ClientAppBootstrap {
                     groupStore: DeviceGroupStore(backend: memoryBackend),
                     entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                     faceIDLockController: lockController,
-                    enableBonjour: false
+                    enableBonjour: false,
+                    networkPathMonitor: nil
                 )
                 let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
                 store.connectionState = .connected(
@@ -72,7 +73,8 @@ enum ClientAppBootstrap {
                 groupStore: DeviceGroupStore(backend: memoryBackend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
-                enableBonjour: false
+                enableBonjour: false,
+                networkPathMonitor: nil
             )
         }
         return WorkspaceStore()

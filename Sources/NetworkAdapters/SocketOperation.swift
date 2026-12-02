@@ -6,7 +6,7 @@ public protocol SocketLifetime: Sendable {
     func waitForClosure() async
 }
 
-final class CompositeSocketLifetime: SocketLifetime, Sendable {
+public final class CompositeSocketLifetime: SocketLifetime, Sendable {
     private struct State {
         var isAborted = false
         var aborts: [@Sendable () -> Void] = []
@@ -15,11 +15,13 @@ final class CompositeSocketLifetime: SocketLifetime, Sendable {
 
     private let state = Mutex(State())
 
-    var isAborted: Bool {
+    public init() {}
+
+    public var isAborted: Bool {
         state.withLock { $0.isAborted }
     }
 
-    func register(
+    public func register(
         abort: @escaping @Sendable () -> Void,
         waitForClosure: @escaping @Sendable () async -> Void = {}
     ) {
@@ -36,7 +38,7 @@ final class CompositeSocketLifetime: SocketLifetime, Sendable {
         }
     }
 
-    func abort() {
+    public func abort() {
         let handlers: [@Sendable () -> Void] = state.withLock { current in
             current.isAborted = true
             let pending = current.aborts
@@ -48,7 +50,7 @@ final class CompositeSocketLifetime: SocketLifetime, Sendable {
         }
     }
 
-    func waitForClosure() async {
+    public func waitForClosure() async {
         abort()
         let closures: [@Sendable () async -> Void] = state.withLock { current in
             let pending = current.closures
@@ -66,7 +68,7 @@ private enum SocketDeadlineRaceResult<Value: Sendable>: Sendable {
     case timedOut
 }
 
-func withSocketDeadline<Value: Sendable>(
+public func withSocketDeadline<Value: Sendable>(
     _ deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
     operation: @escaping @Sendable () async throws -> Value
@@ -167,7 +169,7 @@ private func resolveDeadlineOutcome<Value: Sendable>(
     }
 }
 
-func deadlineFromNow(seconds: TimeInterval) -> ContinuousClock.Instant {
+public func deadlineFromNow(seconds: TimeInterval) -> ContinuousClock.Instant {
     let clamped = max(0.001, seconds)
     return ContinuousClock.now + .seconds(clamped)
 }

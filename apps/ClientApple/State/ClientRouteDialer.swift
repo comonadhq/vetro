@@ -1,0 +1,239 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+import NetworkAdapters
+import TransportCore
+
+struct ClientRouteDialer: Sendable {
+    typealias BonjourRouteProber = @Sendable (
+        DiscoveredLocalHost,
+        NoisePublicKey,
+        TimeInterval
+    ) async throws(NetworkAdapterError) -> Int
+
+    enum DialTarget: Sendable {
+        case bonjour(DiscoveredLocalHost)
+        case quic(ResolvedDialTarget)
+        case dualWSS(DualWebSocketEndpoint)
+    }
+
+    struct RankedCandidate: Sendable {
+        let route: TransportRoute
+        let isBonjour: Bool
+        let target: DialTarget
+    }
+
+    let clientDeviceName: String
+    let transportFactory: QRScannerAdapter.TransportFactory
+    let connectionCheckProber: ConnectionCheckEngine.QUICRouteProber?
+    let dualWSSCheckProber: ConnectionCheckEngine.DualWSSRouteProber?
+    let bonjourCheckProber: BonjourRouteProber?
+    let dualWSSEndpointResolver: DualWSSEndpointResolver
+    let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
+
+    func runFailoverCycle(context: FailoverCycleContext) async -> FailoverCycleOutcome {
+        guard await context.isValid(), !Task.isCancelled else {
+            return .cancelled
+        }
+        let prepared = await prepareRankedCandidates(context: context)
+        guard await context.isValid(), !Task.isCancelled else {
+            return .cancelled
+        }
+        guard !prepared.candidates.isEmpty else {
+            return .noEligibleRoutes(skippedRemoteForTier: prepared.skippedRemoteForTier)
+        }
+        let now = ContinuousClock.now
+        let timeout = Duration.milliseconds(Int64(context.config.probeTimeoutSeconds * 1000))
+        let schedule = prepared.candidates.enumerated().map { index, candidate in
+            let startAt = now + (context.config.staggerDelay * index)
+            return ScheduledRouteProbe(route: candidate.route, startAt: startAt, deadline: startAt + timeout)
+        }
+        let candidateByRoute = Dictionary(
+            prepared.candidates.map { ($0.route, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let probeOutcome = await OrderedRouteProbe.preferred(
+            schedule,
+            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+        ) { scheduled throws(NetworkAdapterError) -> Int in
+            guard let candidate = candidateByRoute[scheduled.route] else {
+                throw .connectionFailed("Route candidate missing")
+            }
+            return try await probeCandidate(candidate, context: context)
+        }
+        guard await context.isValid(), !Task.isCancelled else {
+            return .cancelled
+        }
+        switch probeOutcome {
+        case let .terminal(error):
+            return .hostWideRejected(error)
+        case let .exhausted(lastError):
+            return .failed(lastError.map { "\($0)" })
+        case .cancelled:
+            return .cancelled
+        case let .selected(winningIndex, _, _):
+            return await dialSuffix(Array(prepared.candidates[winningIndex...]), context: context)
+        }
+    }
+
+    private func prepareRankedCandidates(
+        context: FailoverCycleContext
+    ) async -> (candidates: [RankedCandidate], skippedRemoteForTier: Bool) {
+        var collected: [RankedCandidate] = []
+        var skippedRemote = false
+        let allowRemoteNow = await context.canUseRemote()
+        let fingerprint = String(context.record.publicKeyHex.prefix(16))
+        if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
+            let route = TransportRoute.localNetwork(host: discovered.serviceName, port: discovered.port)
+            collected.append(RankedCandidate(route: route, isBonjour: true, target: .bonjour(discovered)))
+        }
+        for route in context.record.parsedRoutes {
+            guard await context.isValid(), !Task.isCancelled else {
+                return ([], skippedRemote)
+            }
+            let next = await resolveFailoverCandidate(route, allowRemoteNow: allowRemoteNow, context: context)
+            if next.skippedRemote {
+                skippedRemote = true
+            }
+            if let candidate = next.candidate {
+                collected.append(candidate)
+            }
+        }
+        return await rankAndFilterCandidates(collected, skippedRemote: skippedRemote, context: context)
+    }
+
+    private func resolveFailoverCandidate(
+        _ route: TransportRoute,
+        allowRemoteNow: Bool,
+        context: FailoverCycleContext
+    ) async -> (candidate: RankedCandidate?, skippedRemote: Bool) {
+        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
+        if !staticRoute.isLocalNetwork, !allowRemoteNow {
+            return (nil, true)
+        }
+        if staticRoute.isCloudflareTunnel {
+            let auth = await cloudflareAuthProvider(staticRoute)
+            guard await context.isValid(), !Task.isCancelled else {
+                return (nil, false)
+            }
+            guard await context.canUseRemote() else {
+                return (nil, true)
+            }
+            guard let endpoint = try? dualWSSEndpointResolver(staticRoute, auth) else {
+                return (nil, false)
+            }
+            return (RankedCandidate(route: staticRoute, isBonjour: false, target: .dualWSS(endpoint)), false)
+        }
+        let resolved = await resolveDialTarget(route)
+        guard await context.isValid(), !Task.isCancelled else {
+            return (nil, false)
+        }
+        if !resolved.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
+            return (nil, true)
+        }
+        guard let target = resolved.target else {
+            return (nil, false)
+        }
+        return (RankedCandidate(route: resolved.effectiveRoute, isBonjour: false, target: .quic(target)), false)
+    }
+
+    private func rankAndFilterCandidates(
+        _ collected: [RankedCandidate],
+        skippedRemote: Bool,
+        context: FailoverCycleContext
+    ) async -> (candidates: [RankedCandidate], skippedRemoteForTier: Bool) {
+        let allowRemoteFinal = await context.canUseRemote()
+        let allowedRoutes = Set(FailoverPlanner.filterRoutes(collected.map(\.route), allowRemote: allowRemoteFinal))
+        let filtered = collected.filter { allowedRoutes.contains($0.route) }
+        let finalSkipped = skippedRemote || filtered.count < collected.count
+        let sorted = filtered.enumerated().sorted { lhs, rhs in
+            if lhs.element.route.priorityRank != rhs.element.route.priorityRank {
+                return lhs.element.route.priorityRank < rhs.element.route.priorityRank
+            }
+            if lhs.element.isBonjour != rhs.element.isBonjour {
+                return lhs.element.isBonjour
+            }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+        var seen: Set<TransportRoute> = []
+        let deduped = sorted.filter { seen.insert($0.route).inserted }
+        return (deduped, finalSkipped)
+    }
+
+    private func probeCandidate(
+        _ candidate: RankedCandidate,
+        context: FailoverCycleContext
+    ) async throws(NetworkAdapterError) -> Int {
+        guard !Task.isCancelled, await context.isValid() else {
+            throw .connectionClosed
+        }
+        if !candidate.route.isLocalNetwork, await !(context.canUseRemote()) {
+            throw .connectionClosed
+        }
+        switch candidate.target {
+        case let .bonjour(discovered):
+            if let custom = bonjourCheckProber {
+                return try await custom(discovered, context.hostKey, context.config.probeTimeoutSeconds)
+            }
+            let quic = ClientQuicTransport(clientStaticKey: context.identityKey)
+            return try await quic.probe(
+                endpoint: discovered.endpoint,
+                hostPublicKey: context.hostKey,
+                timeoutSeconds: context.config.probeTimeoutSeconds
+            ).latencyMs
+        case let .quic(target):
+            return try await probeQuicTarget(target, context: context)
+        case let .dualWSS(endpoint):
+            if let custom = dualWSSCheckProber {
+                let auth = await cloudflareAuthProvider(candidate.route)
+                return try await custom(candidate.route, auth, context.hostKey, context.config.probeTimeoutSeconds)
+            }
+            let wss = ClientDualWebSocketTransport(clientStaticKey: context.identityKey)
+            return try await wss.probe(
+                endpoint: endpoint,
+                hostPublicKey: context.hostKey,
+                timeoutSeconds: context.config.probeTimeoutSeconds
+            ).latencyMs
+        }
+    }
+
+    private func probeQuicTarget(
+        _ target: ResolvedDialTarget,
+        context: FailoverCycleContext
+    ) async throws(NetworkAdapterError) -> Int {
+        var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
+        for dialHost in target.dialHosts {
+            guard !Task.isCancelled, await context.isValid() else {
+                throw .connectionClosed
+            }
+            if !target.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
+                throw .connectionClosed
+            }
+            do throws(NetworkAdapterError) {
+                if let custom = connectionCheckProber {
+                    return try await custom(
+                        dialHost,
+                        target.port,
+                        context.hostKey,
+                        context.config.probeTimeoutSeconds
+                    )
+                }
+                let quic = ClientQuicTransport(clientStaticKey: context.identityKey)
+                return try await quic.probe(
+                    host: dialHost,
+                    port: target.port,
+                    hostPublicKey: context.hostKey,
+                    timeoutSeconds: context.config.probeTimeoutSeconds
+                ).latencyMs
+            } catch {
+                lastError = error
+                if OrderedRouteProbe.defaultHostWideTerminal(error) || !error.isAddressReachabilityFailure {
+                    throw error
+                }
+            }
+        }
+        throw lastError
+    }
+}

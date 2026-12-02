@@ -23,6 +23,7 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        cancelFailover()
         let token = UUID()
         operationState = .connecting
         activeConnectToken = token
@@ -65,15 +66,11 @@ extension WorkspaceStore {
             await prepared.transport.close()
             return
         }
-        if !handshakeResult.route.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-            await handleConnectFailure(
-                ClientPairingError.remoteTransportRequiresPersonal,
-                transport: prepared.transport,
-                token: token
-            )
-            throw ClientPairingError.remoteTransportRequiresPersonal
-        }
-
+        try await enforcePostDialEntitlement(
+            route: handshakeResult.route,
+            transport: prepared.transport,
+            token: token
+        )
         let draft = ConnectedSessionDraft(
             record: record,
             transport: prepared.transport,
@@ -171,6 +168,7 @@ extension WorkspaceStore {
     }
 
     func disconnect(reason: String) async {
+        cancelFailover()
         await performDisconnect(reason: reason, clearConnectingOperation: true)
     }
 
@@ -359,7 +357,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func runReceiveLoop(
+    func runReceiveLoop(
         transport: any ClientTransportSession,
         token: UUID,
         hostName: String
@@ -370,7 +368,7 @@ extension WorkspaceStore {
                 frame = try await transport.receiveFrame()
             } catch {
                 if activeSessionToken == token {
-                    await handleTransportDrop(reason: "\(error)", token: token)
+                    await tearDownDroppedSession(reason: "\(error)", token: token, allowAutoFailover: true)
                 }
                 return
             }
@@ -397,7 +395,8 @@ extension WorkspaceStore {
                 renderVideoPacket(packet)
             }
         case let .terminate(reason):
-            await handleTransportDrop(reason: reason, token: token)
+            cancelFailover()
+            await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
         case .acceptInput, .acceptMediaFrame:
             break
         }
@@ -455,9 +454,13 @@ extension WorkspaceStore {
         await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    private func handleTransportDrop(reason: String, token: UUID) async {
+    func tearDownDroppedSession(reason: String, token: UUID, allowAutoFailover: Bool) async {
         guard activeSessionToken == token else {
             return
+        }
+        let wasConnected = connectionState.isConnected
+        let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
+            pairedHosts.first { $0.publicKeyHex == key }
         }
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
@@ -484,5 +487,8 @@ extension WorkspaceStore {
         activeHostAccessLevel = .fullControl
         lastErrorMessage = reason
         await existing?.close()
+        if allowAutoFailover, wasConnected, let droppedHostRecord {
+            beginAutomaticFailover(for: droppedHostRecord, reason: reason)
+        }
     }
 }

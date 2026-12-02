@@ -58,6 +58,14 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
+            if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
+                VStack {
+                    FailoverStatusBannerView(store: store)
+                    Spacer()
+                }
+                .zIndex(5)
+            }
+
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
             }
@@ -300,8 +308,10 @@ struct WorkspaceRootView: View {
             }
         }
     }
+}
 
-    private func measureRegionFrame(
+private extension WorkspaceRootView {
+    func measureRegionFrame(
         _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
     ) -> some View {
         GeometryReader { regionProxy in
