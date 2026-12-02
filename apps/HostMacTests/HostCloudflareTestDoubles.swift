@@ -337,12 +337,59 @@ actor HostTestPauseGate {
 
 func makeStubCloudflaredSupervisor(
     runner: StubHostCloudflaredRunner,
-    clock: @escaping CloudflaredSupervisor.Clock = { 1_800_000_000 }
+    clock: @escaping CloudflaredSupervisor.Clock = { 1_800_000_000 },
+    pollIntervalSeconds: TimeInterval = 0.02
 ) -> CloudflaredSupervisor {
     CloudflaredSupervisor(
         binaryProvider: StaticBinaryProvider(),
         processRunner: runner,
         clock: clock,
-        quickTunnelPollIntervalSeconds: 0.02
+        quickTunnelPollIntervalSeconds: pollIntervalSeconds
     )
+}
+
+final class HostSyncClockGate: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var armed = false
+    private var entered = false
+    private var released = false
+
+    func armOnce() {
+        condition.lock()
+        armed = true
+        entered = false
+        released = false
+        condition.unlock()
+    }
+
+    func tick() -> Int64 {
+        condition.lock()
+        if armed {
+            armed = false
+            entered = true
+            condition.broadcast()
+            let deadline = Date().addingTimeInterval(2.0)
+            while !released, Date() < deadline {
+                condition.wait(until: deadline)
+            }
+        }
+        condition.unlock()
+        return 1_800_000_000
+    }
+
+    func waitUntilEntered(timeout: Date) -> Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        while !entered, Date() < timeout {
+            condition.wait(until: timeout)
+        }
+        return entered
+    }
+
+    func release() {
+        condition.lock()
+        released = true
+        condition.broadcast()
+        condition.unlock()
+    }
 }

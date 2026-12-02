@@ -233,22 +233,27 @@ extension HostSessionController {
             let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
             activeTransportKind = session.transportKind
-            if session.transportKind == .cloudflareQuickTunnel {
-                await recordQuickTunnelSessionActivity()
-            }
             activeSessionHasDisplayBounds = false
             activeSessionWelcomeSent = false
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
-            await inputEngine.activateSession(session.sessionID, inputEnabled: false)
-            if let previousSessionID, previousSessionID != session.sessionID {
+            if session.transportKind == .cloudflareQuickTunnel {
+                await recordQuickTunnelSessionActivity()
+                guard activeSessionID == session.sessionID else { return }
+            }
+            await serializeOnInputPolicyQueue { [weak self] in
+                guard let self, self.activeSessionID == session.sessionID else { return }
+                await self.inputEngine.activateSession(session.sessionID, inputEnabled: false)
+            }
+            if let previousSessionID,
+               previousSessionID != session.sessionID,
+               previousSessionID != activeSessionID {
                 await captureCoordinator.stop(ownerID: previousSessionID)
             }
+            guard activeSessionID == session.sessionID else { return }
             let latestPeers = await (try? peerStore.loadPeers()) ?? []
-            guard activeSessionID == session.sessionID else {
-                return
-            }
+            guard activeSessionID == session.sessionID else { return }
             pairedPeers = latestPeers
             activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
                 .peerID
@@ -261,10 +266,10 @@ extension HostSessionController {
             }
             let wasQuickTunnel = activeTransportKind == .cloudflareQuickTunnel
             clearActiveSessionState()
+            await captureCoordinator.stop(ownerID: sessionID)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
-            await captureCoordinator.stop(ownerID: sessionID)
         }
     }
 

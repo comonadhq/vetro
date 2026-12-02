@@ -400,4 +400,79 @@ extension HostCloudflareTests {
         #expect(controller.cloudflareState.statusSummary == "Named: new.example.com")
         #expect(controller.lastErrorMessage == nil)
     }
+
+    @Test("Displaced Quick Tunnel connected handler never overwrites replacement metadata or input")
+    func displacedQuickTunnelConnectedHandlerDoesNotOverwriteReplacementSession() async throws {
+        let clockGate = HostSyncClockGate()
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://race-fox.trycloudflare.com"])
+        let supervisor = makeStubCloudflaredSupervisor(
+            runner: runner,
+            clock: { clockGate.tick() },
+            pollIntervalSeconds: 60.0
+        )
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            cloudflaredSupervisor: supervisor,
+            clock: { 1_800_000_000 }
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+
+        let oldKey = NoisePrivateKey()
+        let newKey = NoisePrivateKey()
+        let oldSession = makeAuthenticatedPeerSession(
+            peerID: "old-quick-peer", key: oldKey, sas: "111-222", transport: .cloudflareQuickTunnel
+        )
+        let newSession = makeAuthenticatedPeerSession(
+            peerID: "new-lan-peer", key: newKey, sas: "999-888", transport: .localNetwork
+        )
+
+        clockGate.armOnce()
+        let oldTask = Task { @MainActor in await controller.handleSessionEvent(.connected(oldSession)) }
+        let entered = await Task.detached { clockGate.waitUntilEntered(timeout: Date().addingTimeInterval(2)) }.value
+        #expect(entered)
+
+        await controller.handleSessionEvent(.connected(newSession))
+        await controller.inputEngine.setInputEnabled(true, forSession: newSession.sessionID)
+        clockGate.release()
+        await oldTask.value
+
+        #expect(controller.activeSessionID == newSession.sessionID)
+        #expect(controller.activePeerPublicKey == newKey.publicKey)
+        #expect(controller.activeShortAuthenticationString == "999-888")
+        try await controller.inputEngine.handleInput(
+            .pointerMove(normalizedX: 0.5, normalizedY: 0.5),
+            sessionID: newSession.sessionID,
+            sessionPhase: .active(peerID: "new-lan-peer", inputEnabled: true, activeDisplayID: 1)
+        )
+        let injectedCount = await controller.inputEngine.injectedActionCount
+        #expect(injectedCount == 1)
+    }
+
+    private func makeAuthenticatedPeerSession(
+        peerID: String,
+        key: NoisePrivateKey,
+        sas: String,
+        transport: PeerTransportKind
+    ) -> AuthenticatedPeerSession {
+        AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: peerID,
+            peerPublicKey: key.publicKey,
+            shortAuthenticationString: sas,
+            wasNewlyPaired: false,
+            sessionState: SessionStateMachine(),
+            transportKind: transport
+        )
+    }
 }
