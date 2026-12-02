@@ -11,6 +11,8 @@ VARIABLES
     activeSessionRoute,
     activeTailscaleAuthorized,
     activeWhoisVerified,
+    displacedRoute,
+    displacedTailscaleAuthorized,
     policyAllowsPeer,
     pendingWhoisVerified,
     freeDialedTailscale,
@@ -23,6 +25,8 @@ vars == <<
     activeSessionRoute,
     activeTailscaleAuthorized,
     activeWhoisVerified,
+    displacedRoute,
+    displacedTailscaleAuthorized,
     policyAllowsPeer,
     pendingWhoisVerified,
     freeDialedTailscale,
@@ -36,6 +40,8 @@ Init ==
     /\ activeSessionRoute = "none"
     /\ activeTailscaleAuthorized = FALSE
     /\ activeWhoisVerified = FALSE
+    /\ displacedRoute = "none"
+    /\ displacedTailscaleAuthorized = FALSE
     /\ policyAllowsPeer = TRUE
     /\ pendingWhoisVerified = FALSE
     /\ freeDialedTailscale = FALSE
@@ -45,7 +51,7 @@ Init ==
 UpgradeToPersonal ==
     /\ clientTier = "free"
     /\ clientTier' = "personal"
-    /\ UNCHANGED <<pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+    /\ UNCHANGED <<pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 DowngradeToFree ==
     /\ clientTier = "personal"
@@ -55,6 +61,8 @@ DowngradeToFree ==
             /\ activeTailscaleAuthorized' = FALSE
             /\ activeWhoisVerified' = FALSE
        ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
+    /\ displacedRoute' = "none"
+    /\ displacedTailscaleAuthorized' = FALSE
     /\ UNCHANGED <<pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 TightenTailscalePolicy ==
@@ -65,19 +73,53 @@ TightenTailscalePolicy ==
             /\ activeTailscaleAuthorized' = FALSE
             /\ activeWhoisVerified' = FALSE
        ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
+    /\ displacedRoute' = "none"
+    /\ displacedTailscaleAuthorized' = FALSE
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 RelaxTailscalePolicy ==
     /\ policyAllowsPeer = FALSE
     /\ policyAllowsPeer' = TRUE
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 ConnectLAN ==
     /\ activeSessionRoute = "none"
+    /\ displacedRoute = "none"
     /\ handshakePhase = "idle"
     /\ activeSessionRoute' = "lan"
     /\ activeTailscaleAuthorized' = FALSE
     /\ activeWhoisVerified' = FALSE
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+
+BeginSameKeyLANReconnect ==
+    /\ activeSessionRoute = "tailscale"
+    /\ displacedRoute = "none"
+    /\ activeSessionRoute' = "lan"
+    /\ activeTailscaleAuthorized' = FALSE
+    /\ activeWhoisVerified' = FALSE
+    /\ displacedRoute' = "tailscale"
+    /\ displacedTailscaleAuthorized' = activeTailscaleAuthorized
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+
+CompleteSameKeyLANReconnect ==
+    /\ activeSessionRoute = "lan"
+    /\ displacedRoute = "tailscale"
+    /\ displacedRoute' = "none"
+    /\ displacedTailscaleAuthorized' = FALSE
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+
+RollbackFailedLANReconnect ==
+    /\ activeSessionRoute = "lan"
+    /\ displacedRoute = "tailscale"
+    /\ displacedRoute' = "none"
+    /\ displacedTailscaleAuthorized' = FALSE
+    /\ IF displacedTailscaleAuthorized /\ policyAllowsPeer /\ clientTier = "personal"
+       THEN /\ activeSessionRoute' = "tailscale"
+            /\ activeTailscaleAuthorized' = TRUE
+            /\ activeWhoisVerified' = TRUE
+       ELSE /\ activeSessionRoute' = "none"
+            /\ activeTailscaleAuthorized' = FALSE
+            /\ activeWhoisVerified' = FALSE
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 BeginTailscaleDial ==
@@ -85,7 +127,7 @@ BeginTailscaleDial ==
     /\ clientTier = "personal"
     /\ handshakePhase' = "dialed"
     /\ pendingWhoisVerified' = FALSE
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
 
 VerifyTailscaleWhois ==
     /\ handshakePhase = "dialed"
@@ -94,7 +136,7 @@ VerifyTailscaleWhois ==
             /\ pendingWhoisVerified' = TRUE
        ELSE /\ handshakePhase' = "idle"
             /\ pendingWhoisVerified' = FALSE
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
 
 ActivateTailscaleSession ==
     /\ handshakePhase = "whois_passed"
@@ -104,24 +146,28 @@ ActivateTailscaleSession ==
        THEN /\ activeSessionRoute' = "tailscale"
             /\ activeTailscaleAuthorized' = TRUE
             /\ activeWhoisVerified' = pendingWhoisVerified
-       ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
+            /\ displacedRoute' = "none"
+            /\ displacedTailscaleAuthorized' = FALSE
+       ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized>>
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
 
 FreeBlockTailscaleDial ==
     /\ clientTier = "free"
     /\ freeDialedTailscale' = FALSE
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, pendingWhoisVerified, probePreemptedSession, handshakePhase>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, pendingWhoisVerified, probePreemptedSession, handshakePhase>>
 
 RunConnectionCheckProbe ==
     /\ probePreemptedSession' = FALSE
     /\ freeDialedTailscale' = freeDialedTailscale
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, policyAllowsPeer, pendingWhoisVerified, handshakePhase>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, pendingWhoisVerified, handshakePhase>>
 
 DisconnectSession ==
     /\ activeSessionRoute # "none"
     /\ activeSessionRoute' = "none"
     /\ activeTailscaleAuthorized' = FALSE
     /\ activeWhoisVerified' = FALSE
+    /\ displacedRoute' = "none"
+    /\ displacedTailscaleAuthorized' = FALSE
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 Next ==
@@ -130,6 +176,9 @@ Next ==
     \/ TightenTailscalePolicy
     \/ RelaxTailscalePolicy
     \/ ConnectLAN
+    \/ BeginSameKeyLANReconnect
+    \/ CompleteSameKeyLANReconnect
+    \/ RollbackFailedLANReconnect
     \/ BeginTailscaleDial
     \/ VerifyTailscaleWhois
     \/ ActivateTailscaleSession
@@ -145,6 +194,8 @@ TypeOK ==
     /\ activeSessionRoute \in Routes
     /\ activeTailscaleAuthorized \in BOOLEAN
     /\ activeWhoisVerified \in BOOLEAN
+    /\ displacedRoute \in {"none", "tailscale"}
+    /\ displacedTailscaleAuthorized \in BOOLEAN
     /\ policyAllowsPeer \in BOOLEAN
     /\ pendingWhoisVerified \in BOOLEAN
     /\ freeDialedTailscale \in BOOLEAN

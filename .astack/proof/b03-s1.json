@@ -189,6 +189,13 @@
       },
       {
         "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "symbol": "restorePreviousConnectionIfStillValid"
+        },
+        "modelAction": "RollbackFailedLANReconnect"
+      },
+      {
+        "concrete": {
           "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
           "symbol": "diagnoseRoute"
         },
@@ -211,7 +218,7 @@
     "config": "formal/TailscaleTransportSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite two-tier Client model (free, personal), three route states (none, lan, tailscale), binary Tailscale peer policy allow/deny, three-phase Tailscale handshake (idle, dialed, whois_passed) allowing policy changes between whois and activation, non-preempting Connection Check probes, and non-destructive paired Host preservation"
+      "Finite two-tier Client model (free, personal), three route states (none, lan, tailscale), displaced Tailscale session tracking across same-key LAN reconnect and rollback, binary Tailscale peer policy allow/deny, three-phase Tailscale handshake (idle, dialed, whois_passed) allowing policy changes between whois and activation, non-preempting Connection Check probes, and non-destructive paired Host preservation"
     ],
     "fairness": [],
     "invariants": [

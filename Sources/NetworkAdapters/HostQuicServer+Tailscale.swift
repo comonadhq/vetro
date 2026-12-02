@@ -46,18 +46,99 @@ struct PeerRouteContext: Sendable {
 public extension HostQuicServer {
     func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) {
         tailscaleLocalAPIClient = client
+        if client == nil {
+            tailscalePolicyGeneration &+= 1
+        }
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
         tailscalePeerPolicy = policy
-        guard let active = activeConnection, active.transportKind == .tailscaleDirect else {
-            return
+        tailscalePolicyGeneration &+= 1
+        let policyGeneration = tailscalePolicyGeneration
+        var pendingWhois: [ActiveConnection] = []
+        var channelsToClose: [QuicStreamChannel] = []
+        for connection in trackedTailscaleConnections() {
+            if connection.remoteAddress != nil,
+               tailscaleLocalAPIClient != nil,
+               isTailscaleConnectionAllowedSynchronously(connection) {
+                pendingWhois.append(connection)
+            } else {
+                channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+            }
         }
-        let sessionID = active.id
-        guard let remoteAddress = active.remoteAddress,
-              let localAPI = tailscaleLocalAPIClient
+        for channel in channelsToClose {
+            await channel.close()
+        }
+        for connection in pendingWhois {
+            await revalidateTailscaleConnection(connection, forPolicyGeneration: policyGeneration)
+        }
+    }
+}
+
+extension HostQuicServer {
+    func setReadyDeliverySender(
+        _ sender: @escaping @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void
+    ) {
+        readyDeliverySender = sender
+    }
+
+    func disconnectDisplacedSessions(for publicKey: NoisePublicKey) async {
+        let matchingIDs = displacedConnections.values
+            .filter { $0.peerPublicKey == publicKey }
+            .map(\.id)
+        var channelsToClose: [QuicStreamChannel] = []
+        for sessionID in matchingIDs {
+            channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(sessionID))
+        }
+        for channel in channelsToClose {
+            await channel.close()
+        }
+    }
+
+    func disconnectSessionIfTracked(_ sessionID: UUID) async {
+        let channelsToClose = evictTrackedSessionSynchronously(sessionID)
+        for channel in channelsToClose {
+            await channel.close()
+        }
+    }
+
+    private func evictTrackedSessionSynchronously(_ sessionID: UUID) -> [QuicStreamChannel] {
+        liveSessionIDs.remove(sessionID)
+        var channelsToClose: [QuicStreamChannel] = []
+        if let active = activeConnection, active.id == sessionID {
+            activeConnection = nil
+            channelsToClose.append(active.channel)
+        }
+        if let displaced = displacedConnections.removeValue(forKey: sessionID) {
+            channelsToClose.append(displaced.channel)
+        }
+        return channelsToClose
+    }
+
+    private func trackedTailscaleConnections() -> [ActiveConnection] {
+        var result: [ActiveConnection] = []
+        var seenIDs: Set<UUID> = []
+        if let active = activeConnection, active.transportKind == .tailscaleDirect {
+            result.append(active)
+            seenIDs.insert(active.id)
+        }
+        for displaced in displacedConnections.values where displaced.transportKind == .tailscaleDirect {
+            if seenIDs.insert(displaced.id).inserted {
+                result.append(displaced)
+            }
+        }
+        return result
+    }
+
+    private func revalidateTailscaleConnection(
+        _ connection: ActiveConnection,
+        forPolicyGeneration policyGeneration: UInt64
+    ) async {
+        guard let remoteAddress = connection.remoteAddress,
+              let localAPI = tailscaleLocalAPIClient,
+              isTailscaleConnectionAllowedSynchronously(connection)
         else {
-            await disconnectActiveSessionIfMatching(sessionID)
+            await disconnectSessionIfTracked(connection.id)
             return
         }
         do {
@@ -65,20 +146,66 @@ public extension HostQuicServer {
             let peer = try await runWithTimeout(seconds: timeout) {
                 try await localAPI.whois(remoteAddress: remoteAddress)
             }
+            guard tailscaleLocalAPIClient != nil else {
+                await disconnectSessionIfTracked(connection.id)
+                return
+            }
             try tailscalePeerPolicy.authorize(peer)
+            if tailscalePolicyGeneration == policyGeneration {
+                updateAuthorizedTailscaleIdentity(peer, policyGeneration: policyGeneration, for: connection.id)
+            }
         } catch {
-            await disconnectActiveSessionIfMatching(sessionID)
+            if !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) {
+                await disconnectSessionIfTracked(connection.id)
+            }
         }
     }
-}
 
-extension HostQuicServer {
-    func disconnectActiveSessionIfMatching(_ sessionID: UUID) async {
-        guard let active = activeConnection, active.id == sessionID else {
-            return
+    private func updateAuthorizedTailscaleIdentity(
+        _ identity: TailscalePeerIdentity,
+        policyGeneration: UInt64,
+        for sessionID: UUID
+    ) {
+        if var active = activeConnection, active.id == sessionID {
+            active.tailscalePeerIdentity = identity
+            active.tailscalePolicyGeneration = policyGeneration
+            activeConnection = active
         }
-        activeConnection = nil
-        await active.channel.close()
+        if var displaced = displacedConnections[sessionID] {
+            displaced.tailscalePeerIdentity = identity
+            displaced.tailscalePolicyGeneration = policyGeneration
+            displacedConnections[sessionID] = displaced
+        }
+    }
+
+    private func connectionHasPolicyGenerationAtLeast(_ minimumGeneration: UInt64, sessionID: UUID) -> Bool {
+        if let active = activeConnection, active.id == sessionID {
+            return active.tailscalePolicyGeneration >= minimumGeneration
+        }
+        if let displaced = displacedConnections[sessionID] {
+            return displaced.tailscalePolicyGeneration >= minimumGeneration
+        }
+        return false
+    }
+
+    private func isTailscaleConnectionAllowedSynchronously(_ connection: ActiveConnection) -> Bool {
+        guard connection.transportKind == .tailscaleDirect else {
+            return true
+        }
+        guard tailscaleLocalAPIClient != nil, let identity = connection.tailscalePeerIdentity else {
+            return false
+        }
+        return (try? tailscalePeerPolicy.authorize(identity)) != nil
+    }
+
+    private func isTailscaleConnectionStillAuthorized(_ connection: ActiveConnection) -> Bool {
+        guard connection.transportKind == .tailscaleDirect else {
+            return true
+        }
+        guard connection.tailscalePolicyGeneration == tailscalePolicyGeneration else {
+            return false
+        }
+        return isTailscaleConnectionAllowedSynchronously(connection)
     }
 
     func authorizeTailscalePeer(
@@ -146,7 +273,7 @@ extension HostQuicServer {
         guard routeContext.transportKind == .tailscaleDirect else {
             return
         }
-        guard let identity = routeContext.tailscalePeerIdentity else {
+        guard tailscaleLocalAPIClient != nil, let identity = routeContext.tailscalePeerIdentity else {
             throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
         }
         do {
@@ -231,7 +358,9 @@ extension HostQuicServer {
             stateMachine: machine,
             shortAuthenticationString: transport.shortAuthenticationString,
             transportKind: routeContext.transportKind,
-            remoteAddress: routeContext.remoteAddress
+            remoteAddress: routeContext.remoteAddress,
+            tailscalePeerIdentity: routeContext.tailscalePeerIdentity,
+            tailscalePolicyGeneration: tailscalePolicyGeneration
         )
         liveSessionIDs.insert(sessionID)
         try await deliverReadyAndFinalize(
@@ -263,26 +392,44 @@ extension HostQuicServer {
             liveSessionIDs.remove(sessionID)
             throw .unauthorizedPeer
         }
+        if let previous {
+            displacedConnections[previous.id] = previous
+        }
+        defer {
+            if let previous {
+                displacedConnections.removeValue(forKey: previous.id)
+            }
+        }
         do throws(NetworkAdapterError) {
-            try await channel.sendRaw(readyBytes)
+            try await readyDeliverySender(channel, readyBytes)
         } catch {
             liveSessionIDs.remove(sessionID)
-            restorePreviousConnectionIfStillValid(
+            await restorePreviousConnectionIfStillValid(
                 previous,
                 replacing: sessionID,
                 acceptedEpoch: attempt.serverEpoch
             )
             throw error
         }
-        guard activeConnection?.id == sessionID else {
-            liveSessionIDs.remove(sessionID)
+        guard let active = activeConnection,
+              active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            await disconnectSessionIfTracked(sessionID)
+            if let previous {
+                await disconnectSessionIfTracked(previous.id)
+            }
             throw .connectionClosed
         }
         if attempt.isPersistingPeer {
             committedPairingRevocationGenerations[attempt.peerPublicKey] = attempt.revocationGeneration
             removeSavedPairingAttempt(attemptID, for: attempt.peerPublicKey)
         }
-        await previous?.channel.close()
+        if let previous {
+            displacedConnections.removeValue(forKey: previous.id)
+            liveSessionIDs.remove(previous.id)
+            await previous.channel.close()
+        }
         if activeConnection?.id != sessionID {
             liveSessionIDs.remove(sessionID)
         }
@@ -292,17 +439,29 @@ extension HostQuicServer {
         _ previous: ActiveConnection?,
         replacing candidateSessionID: UUID,
         acceptedEpoch: UInt64
-    ) {
+    ) async {
         guard activeConnection?.id == candidateSessionID else {
+            if let previous, displacedConnections.removeValue(forKey: previous.id) != nil {
+                liveSessionIDs.remove(previous.id)
+                await previous.channel.close()
+            }
             return
         }
-        if let previous,
-           liveSessionIDs.contains(previous.id),
-           isServerEpochValid(acceptedEpoch),
-           !isPeerRevoked(previous.peerPublicKey, since: previous.revocationGeneration) {
-            activeConnection = previous
-        } else {
+        guard let previous else {
             activeConnection = nil
+            return
+        }
+        let latestPrevious = displacedConnections.removeValue(forKey: previous.id)
+        if let latestPrevious,
+           liveSessionIDs.contains(latestPrevious.id),
+           isServerEpochValid(acceptedEpoch),
+           !isPeerRevoked(latestPrevious.peerPublicKey, since: latestPrevious.revocationGeneration),
+           isTailscaleConnectionStillAuthorized(latestPrevious) {
+            activeConnection = latestPrevious
+        } else {
+            liveSessionIDs.remove(previous.id)
+            activeConnection = nil
+            await previous.channel.close()
         }
     }
 }

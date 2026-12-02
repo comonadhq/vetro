@@ -51,6 +51,8 @@ public actor HostQuicServer {
         let shortAuthenticationString: String
         let transportKind: PeerTransportKind
         let remoteAddress: String?
+        var tailscalePeerIdentity: TailscalePeerIdentity?
+        var tailscalePolicyGeneration: UInt64
     }
 
     struct PendingHandshake {
@@ -72,6 +74,7 @@ public actor HostQuicServer {
     var defaultInputEnabled: Bool
     var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
     var tailscalePeerPolicy: TailscalePeerPolicy
+    var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval
     let remoteAddressExtractor: @Sendable (NWConnection) -> String?
     let queue: DispatchQueue
@@ -85,6 +88,7 @@ public actor HostQuicServer {
     private var startingListeners: [UInt64: NWListener] = [:]
     private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
     var activeConnection: ActiveConnection?
+    var displacedConnections: [UUID: ActiveConnection] = [:]
     var liveSessionIDs: Set<UUID> = []
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
@@ -97,6 +101,10 @@ public actor HostQuicServer {
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
+    var readyDeliverySender: @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void = {
+        try await $0.sendRaw($1)
+    }
+
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
     var sessionEventHandler: SessionEventHandler?
@@ -273,6 +281,8 @@ public actor HostQuicServer {
         cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil
+        let displacedChannels = displacedConnections.values.map(\.channel)
+        displacedConnections.removeAll()
         liveSessionIDs.removeAll()
 
         for whoisTask in inFlightWhoisTasks {
@@ -293,6 +303,9 @@ public actor HostQuicServer {
         }
         for pendingChannel in pendingChannels {
             await pendingChannel.close()
+        }
+        for displacedChannel in displacedChannels {
+            await displacedChannel.close()
         }
         await activeChannel?.close()
     }
@@ -328,6 +341,7 @@ public actor HostQuicServer {
         for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
             await pendingChannel.close()
         }
+        await disconnectDisplacedSessions(for: publicKey)
         guard let active = activeConnection, active.peerPublicKey == publicKey else {
             return
         }
