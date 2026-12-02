@@ -68,6 +68,18 @@ private enum SocketDeadlineRaceResult<Value: Sendable>: Sendable {
     case timedOut
 }
 
+private final class DeadlineTimeoutFlag: Sendable {
+    private let flag = Mutex(false)
+
+    func markTimedOut() {
+        flag.withLock { $0 = true }
+    }
+
+    var isTimedOut: Bool {
+        flag.withLock { $0 }
+    }
+}
+
 public func withSocketDeadline<Value: Sendable>(
     _ deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
@@ -111,7 +123,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
     lifetime: any SocketLifetime,
     operation: @escaping @Sendable () async throws -> Value
 ) async -> Result<Value, NetworkAdapterError> {
-    let didTimeOut = Mutex(false)
+    let didTimeOut = DeadlineTimeoutFlag()
     return await withTaskCancellationHandler {
         await withTaskGroup(of: SocketDeadlineRaceResult<Value>.self) { group in
             group.addTask {
@@ -120,7 +132,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
             group.addTask {
                 do {
                     try await Task.sleep(for: remaining)
-                    didTimeOut.withLock { $0 = true }
+                    didTimeOut.markTimedOut()
                     lifetime.abort()
                 } catch {}
                 return .timedOut
@@ -128,7 +140,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
             let first = await group.next()
             group.cancelAll()
             while await group.next() != nil {}
-            return resolveDeadlineOutcome(first, didTimeOut: didTimeOut.withLock { $0 })
+            return resolveDeadlineOutcome(first, didTimeOut: didTimeOut.isTimedOut)
         }
     } onCancel: {
         lifetime.abort()
