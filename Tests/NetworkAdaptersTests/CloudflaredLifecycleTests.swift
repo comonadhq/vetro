@@ -1,3 +1,4 @@
+import CoreProtocol
 import CryptoNoise
 import Foundation
 import Synchronization
@@ -163,6 +164,30 @@ import TransportCore
             await #expect(throws: NetworkAdapterError.quickTunnelExpired) {
                 _ = try await server.authorizeUpgrade(headers: [:], acceptedEpoch: 1)
             }
+        }
+
+        @Test("Client Dual-WSS accepts max-size video WireFrame including 6-byte wire header")
+        func clientDualWSSAcceptsMaxSizeVideoWireFrame() async throws {
+            let hostKey = NoisePrivateKey()
+            let clientKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            try await peerStore.savePeer(
+                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+            )
+            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await client.close() } }
+            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+
+            let maxVideoPayload = Data(repeating: 0xAB, count: ChannelKind.video.maxPayloadBytes)
+            let frame = try WireFrame(channel: .video, payload: maxVideoPayload)
+            try await server.arbiter.sendFrame(frame)
+            let received = try await client.receiveFrame()
+            #expect(received.channel == .video)
+            #expect(received.payload.count == ChannelKind.video.maxPayloadBytes)
         }
     }
 

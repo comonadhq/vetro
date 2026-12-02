@@ -189,7 +189,7 @@ extension ClientDualWebSocketTransport {
     ) throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         do {
             _ = try handshake.readMessage(message2)
-            return try handshake.finalizeDualWebSocket()
+            return try handshake.finalizeDualWebSocket(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
         } catch {
             throw .noise(error)
         }
