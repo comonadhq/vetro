@@ -44,10 +44,23 @@ struct PeerRouteContext: Sendable {
 }
 
 public extension HostQuicServer {
-    func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) {
+    func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
         tailscaleLocalAPIClient = client
-        if client == nil {
-            tailscalePolicyGeneration &+= 1
+        guard client == nil else {
+            return
+        }
+        tailscalePolicyGeneration &+= 1
+        let inFlightWhois = Array(activeWhoisTasks.values)
+        activeWhoisTasks.removeAll()
+        var channelsToClose: [QuicStreamChannel] = []
+        for connection in trackedTailscaleConnections() {
+            channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+        }
+        for whoisTask in inFlightWhois {
+            whoisTask.cancel()
+        }
+        for channel in channelsToClose {
+            await channel.close()
         }
     }
 
@@ -141,13 +154,16 @@ extension HostQuicServer {
         _ connection: ActiveConnection,
         forPolicyGeneration policyGeneration: UInt64
     ) async {
+        guard let localAPI = tailscaleLocalAPIClient else {
+            await disconnectSessionIfTracked(connection.id)
+            return
+        }
         guard !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id),
               let currentConnection = trackedConnection(for: connection.id)
         else {
             return
         }
         guard let remoteAddress = currentConnection.remoteAddress,
-              let localAPI = tailscaleLocalAPIClient,
               isTailscaleConnectionAllowedSynchronously(currentConnection)
         else {
             await disconnectSessionIfTracked(connection.id)
@@ -158,11 +174,11 @@ extension HostQuicServer {
             let peer = try await runWithTimeout(seconds: timeout) {
                 try await localAPI.whois(remoteAddress: remoteAddress)
             }
-            guard !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) else {
-                return
-            }
             guard tailscaleLocalAPIClient != nil else {
                 await disconnectSessionIfTracked(connection.id)
+                return
+            }
+            guard !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) else {
                 return
             }
             try tailscalePeerPolicy.authorize(peer)
@@ -170,7 +186,8 @@ extension HostQuicServer {
                 updateAuthorizedTailscaleIdentity(peer, policyGeneration: policyGeneration, for: connection.id)
             }
         } catch {
-            if !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) {
+            if tailscaleLocalAPIClient == nil
+                || !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) {
                 await disconnectSessionIfTracked(connection.id)
             }
         }

@@ -144,6 +144,31 @@ struct HostTailscalePolicyRollbackTests {
         #expect(await fixture.server.activeConnection?.transportKind == .tailscaleDirect)
     }
 
+    @Test("Removing LocalAPI disconnects active Tailscale sessions and prevents displaced rollback")
+    func removingLocalAPIDisconnectsActiveAndDisplacedTailscaleSessions() async throws {
+        let activeFixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        defer { Task { await activeFixture.tearDown() } }
+        await activeFixture.server.setTailscaleLocalAPIClient(nil)
+        #expect(await activeFixture.server.activeSessionID == nil)
+        #expect(await activeFixture.server.activePeerPublicKey == nil)
+
+        let displacedFixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        defer { Task { await displacedFixture.tearDown() } }
+        let lanReconnect = Task {
+            try await displacedFixture.lanClient.connect(
+                host: "127.0.0.1",
+                port: displacedFixture.port,
+                hostPublicKey: displacedFixture.hostKey.publicKey
+            )
+        }
+        #expect(await displacedFixture.readyGate.waitUntilEntered())
+        await displacedFixture.server.setTailscaleLocalAPIClient(nil)
+        await displacedFixture.readyGate.release()
+        _ = await lanReconnect.result
+        #expect(await displacedFixture.server.activeSessionID == nil)
+        #expect(await displacedFixture.server.activePeerPublicKey == nil)
+    }
+
     private func makeDisplacedTailscaleFixture(
         loginName: String,
         secondRemoteAddress: String = "192.168.1.50",
