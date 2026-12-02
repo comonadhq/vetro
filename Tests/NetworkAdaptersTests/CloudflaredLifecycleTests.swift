@@ -1,8 +1,9 @@
+import CryptoNoise
 import Foundation
-import NetworkAdapters
 import Synchronization
 import Testing
 import TransportCore
+@testable import NetworkAdapters
 
 #if os(macOS)
     @Suite("CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit", .serialized, .timeLimit(.minutes(1)))
@@ -141,6 +142,27 @@ import TransportCore
             #expect(recorded.first?.0 == 2)
             #expect(recorded.first?.1 == 13)
             #expect(await supervisor.activeRoute == nil)
+        }
+
+        @Test("Quick Tunnel upgrade reads clock after awaiting expiry provider")
+        func quickTunnelUpgradeReadsClockAfterExpiryProvider() async throws {
+            let nowBox = Mutex<Int64>(1_800_000_059)
+            let server = HostDualWebSocketServer(
+                hostStaticKey: NoisePrivateKey(),
+                peerStore: InMemoryPeerStore(),
+                routeMode: .quickTunnel(
+                    guard: QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60),
+                    startedAtUnixSeconds: 1_800_000_000
+                ),
+                clock: { nowBox.withLock { $0 } }
+            )
+            await server.setQuickTunnelExpiryProvider {
+                nowBox.withLock { $0 = 1_800_000_065 }
+                return 1_800_000_060
+            }
+            await #expect(throws: NetworkAdapterError.quickTunnelExpired) {
+                _ = try await server.authorizeUpgrade(headers: [:], acceptedEpoch: 1)
+            }
         }
     }
 

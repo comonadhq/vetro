@@ -42,18 +42,20 @@ extension HostDualWebSocketServer {
         guard policyGuard.isEnabled else {
             throw .quickTunnelDisabled
         }
-        let now = clock()
         let hasActiveSession = await arbiter.activeSessionID != nil
         let activeKind = await arbiter.activeTransportKind
         let isActiveQuickSession = hasActiveSession && activeKind == .cloudflareQuickTunnel
         if let quickTunnelExpiryProvider {
-            guard let authoritativeExpiresAt = await quickTunnelExpiryProvider(),
-                  isActiveQuickSession || now < authoritativeExpiresAt
-            else {
+            guard let authoritativeExpiresAt = await quickTunnelExpiryProvider() else {
+                throw .quickTunnelExpired
+            }
+            let now = clock()
+            guard isActiveQuickSession || now < authoritativeExpiresAt else {
                 throw .quickTunnelExpired
             }
             return
         }
+        let now = clock()
         if isActiveQuickSession {
             quickTunnelLastActivityUnixSeconds = max(quickTunnelLastActivityUnixSeconds ?? startedAt, now)
         }
