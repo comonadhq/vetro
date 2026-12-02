@@ -70,8 +70,8 @@ Proof. `swift test -Xswiftc -warnings-as-errors --filter TransportIntegration`
 Depends on. M1.
 Blocks.
 - B09 Add VetroHost Sparkle 2 updates, SemVer tag DMG and ZIP releases, SLSA provenance, Homebrew Cask automation, version footer, and startup toggle. Lane. d. Brief. done.
-- B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. B03.md.
-- B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. stub.
+- B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. done.
+- B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. B04.md.
 
 ### M3 Power Features, Headless Mode, and v1.0 Public Release
 
@@ -103,7 +103,7 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 ## Premises
 
 - P1. `Network.framework` QUIC (`NWProtocolQUIC`) works reliably across local Wi-Fi and Tailscale WireGuard (`100.x.y.z`) on macOS 26 and iOS 26. Falsifier. QUIC handshake fails or stalls over Tailscale DERP in B03 testing, requiring Dual-WSS fallback on Tailscale.
-- P2. Dual-WSS (`/v1/ws/control` and `/v1/ws/media`) with a single-frame drop queue keeps click latency under 80 ms over `cloudflared`. Falsifier. p95 click-to-ack latency exceeds 120 ms under 2 percent simulated loss in B04 testing.
+- P2. Dual-WSS (`/v1/ws/control` and `/v1/ws/media`) with a single-frame drop queue keeps click latency under 80 ms over `cloudflared`. Falsifier. p95 click-to-ack latency exceeds 120 ms under 2 percent simulated loss in B04 testing or in the live `cloudflared` walkthrough tracked in `#27`.
 - P3. GitHub Actions provides a macOS 26 runner image before `HostMac` and `ClientApple` app tests run in CI. Falsifier. `runs-on: macos-26` fails on GitHub Actions, requiring a self-hosted Apple Silicon runner for app builds.
 - P4. App Store Review approves the iOS Client under Guideline 4.2.7 and Guideline 3.1.1 when LAN pairing leads onboarding and self-build links stay outside the binary. Falsifier. App Review rejects the binary on 4.2.7 or 3.1.1 despite the two-device demo video.
 - P5. Real-hardware LAN verification (Xcode 27.2, macOS 27.2.1, iOS 27.2) confirms 60 fps and sub-25ms p95 input latency for M1 exit. Falsifier. Recorded two-device LAN trace shows p95 input-to-photon latency above 25 ms.
