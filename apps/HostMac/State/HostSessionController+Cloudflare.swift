@@ -265,7 +265,9 @@ extension HostSessionController {
             guard cloudflareEpoch == targetEpoch else {
                 return
             }
-            clearActiveSessionState()
+            if activeSessionID == sessionID {
+                clearActiveSessionState()
+            }
         }
         cloudflareState.activeRoute = nil
         cloudflareState.loopbackPort = nil

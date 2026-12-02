@@ -393,3 +393,28 @@ final class HostSyncClockGate: @unchecked Sendable {
         condition.unlock()
     }
 }
+
+actor GatedPairingTailscaleClient: TailscaleLocalAPIClient {
+    private let gate: HostTestPauseGate
+    private var shouldPause = false
+
+    init(gate: HostTestPauseGate) {
+        self.gate = gate
+    }
+
+    func armPause() {
+        shouldPause = true
+    }
+
+    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
+        if shouldPause {
+            shouldPause = false
+            await gate.pauseOnce()
+        }
+        throw .connectionClosed
+    }
+
+    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        throw .connectionClosed
+    }
+}
