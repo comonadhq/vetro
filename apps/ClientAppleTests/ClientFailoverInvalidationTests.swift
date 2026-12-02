@@ -19,7 +19,7 @@ struct ClientFailoverInvalidationTests {
         case pathReset
     }
 
-    @Test("Invalidation during pre-dial and pre-activation closes stale candidates without installing backend")
+    @Test("Invalidation closes stale candidates without installing backend [control:fo-invalidation-and-precedence]")
     func invalidationAtPreDialAndPreActivationClosesStaleCandidates() async throws {
         for trigger in InvalidationTrigger.allCases {
             try await assertInvalidation(trigger: trigger, pauseAtWelcome: false)

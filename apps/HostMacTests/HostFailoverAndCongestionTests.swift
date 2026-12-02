@@ -150,7 +150,7 @@ struct HostFailoverAndCongestionTests {
         #expect(controller.isCaptureActive == false)
     }
 
-    @Test("Disconnect racing replacement session releases old inputs once and fences late callbacks")
+    @Test("Disconnect racing replacement releases once and fences late callbacks [control:fo-host-teardown-races]")
     func disconnectRacingReplacementFencesLateCallbacks() async throws {
         let fixture = makeHostFixture(accessibilityTrusted: true)
         let controller = fixture.controller

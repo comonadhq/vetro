@@ -77,6 +77,7 @@ struct VetroFuzzCLI {
             acceptedDecodings += fuzzParsers(randomData)
             fuzzNoise(randomData, hostStatic: hostStatic, psk: psk, session: &session, iteration: iteration)
             fuzzRateControl(rng: &rng)
+            fuzzFailoverPlanner(rng: &rng)
         }
 
         print(
@@ -153,6 +154,53 @@ struct VetroFuzzCLI {
                 && decision.targetBitrateBps <= controller.profile.maxBitrateBps,
             "Bitrate escaped profile bounds."
         )
+    }
+
+    private static func fuzzFailoverPlanner(rng: inout SplitMix64) {
+        let pool: [TransportRoute] = [
+            .localNetwork(host: "192.168.1.10", port: 54321),
+            .tailscaleDirect(host: "100.80.12.5", port: 54321),
+            .cloudflareNamedTunnel(hostname: "studio.example.com"),
+            .cloudflareQuickTunnel(hostname: "quick-fox.trycloudflare.com")
+        ]
+        let mask = rng.next() & 0xF
+        var selected: [TransportRoute] = []
+        for (idx, route) in pool.enumerated() where (mask & (UInt64(1) << idx)) != 0 {
+            selected.append(route)
+        }
+        let allowRemote = (rng.next() & 1) == 1
+        let filtered = FailoverPlanner.filterRoutes(selected, allowRemote: allowRemote)
+        if !allowRemote {
+            for route in filtered {
+                if case .localNetwork = route {} else {
+                    preconditionFailure("Free failover filter emitted remote route \(route).")
+                }
+            }
+        }
+        if var planner = try? FailoverPlanner(
+            routes: selected,
+            allowRemote: allowRemote,
+            baseBackoffMs: 100,
+            maxBackoffMs: 400,
+            maxCycles: 3
+        ) {
+            if let first = try? planner.nextCycle() {
+                precondition(first.cycleDelayMs == 0, "First failover cycle must have zero backoff.")
+                for pair in zip(first.attempts, first.attempts.dropFirst()) {
+                    precondition(
+                        pair.0.route.priorityRank <= pair.1.route.priorityRank,
+                        "FailoverPlanner violated priority ordering."
+                    )
+                }
+            }
+            if let second = try? planner.nextCycle() {
+                precondition(second.cycleDelayMs <= 400, "Failover backoff exceeded maxBackoffMs.")
+            }
+            planner.resetForNetworkChange()
+            if let resetFirst = try? planner.nextCycle() {
+                precondition(resetFirst.cycleDelayMs == 0, "Reset failover cycle must restart at zero backoff.")
+            }
+        }
     }
 
     private static func makeSession(

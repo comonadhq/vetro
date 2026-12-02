@@ -11,7 +11,7 @@ import TransportCore
 @MainActor
 @Suite("Client Automatic Failover Ordering, Suffix Fallback, and Exhaustion", .serialized, .timeLimit(.minutes(1)))
 struct ClientFailoverTests {
-    @Test("Wi-Fi drop fails over LAN to Tailscale and survives Wi-Fi return [control:failover-priority-order]")
+    @Test("Wi-Fi drop fails over LAN to Tailscale and survives Wi-Fi return [control:fo-client-lan-failover]")
     func lanLossWithSatisfiedCellularFailsOverToTailscaleAndSurvivesWiFiReturn() async throws {
         let fixture = try await makeLiveLANAndTailscaleFixture()
         defer { Task { await fixture.stop() } }
@@ -136,7 +136,7 @@ struct ClientFailoverTests {
         await store.disconnect(reason: "done")
     }
 
-    @Test("Post-probe reconnect timeout, media bind failure, and missing welcome fall back in same cycle")
+    @Test("Post-probe failures try suffix routes and exhaustion waits for path [control:fo-suffix-and-exhaustion]")
     func postProbeFailuresFallBackAcrossSuffixInSameCycle() async throws {
         let cases: [(String, ScriptedFailoverTransport.ConnectBehavior)] = [
             ("timeout", .hangConnect),
