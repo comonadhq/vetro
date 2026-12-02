@@ -3,7 +3,9 @@
     import CoreVideo
     import Foundation
     import RateControl
+    import Synchronization
     import Testing
+    import VideoToolbox
     @testable import CapturePipeline
 
     @Suite("CaptureSessionCoordinator Congestion Fencing and Keyframe Latch")
@@ -101,6 +103,53 @@
             let packets = await emitted.packets
             #expect(packets.count == 1)
             #expect(packets.first?.isKeyframe == true)
+        }
+
+        @Test("VideoToolboxEncoder rolls back earlier properties when a later updateRate write fails")
+        func videoToolboxEncoderRollsBackPartialRateUpdates() async throws {
+            let config = try VideoEncoderConfiguration(
+                codec: .hevc,
+                width: 640,
+                height: 360,
+                targetBitrateBps: 3_000_000,
+                targetFPS: 45
+            )
+            let writes = Mutex<[(String, Int)]>([])
+            let failKey = Mutex<CFString?>(kVTCompressionPropertyKey_ExpectedFrameRate)
+            let encoder = try VideoToolboxEncoder(configuration: config) { session, key, value in
+                let num = (value as? NSNumber)?.intValue ?? -1
+                if let target = failKey.withLock({ $0 }), CFEqual(key, target) {
+                    return kVTPropertyNotSupportedErr
+                }
+                writes.withLock { $0.append((key as String, num)) }
+                return VTSessionSetProperty(session, key: key, value: value)
+            }
+            defer { Task { await encoder.invalidate() } }
+
+            do {
+                try await encoder.updateRate(bitrateBps: 1_800_000, fps: 30)
+                Issue.record("Expected updateRate to fail on ExpectedFrameRate")
+            } catch {
+                #expect(error == CaptureError.encoderSetupFailed(kVTPropertyNotSupportedErr))
+            }
+            let afterSecondFail = writes.withLock { $0 }
+            #expect(afterSecondFail.last?.0 == (kVTCompressionPropertyKey_AverageBitRate as String))
+            #expect(afterSecondFail.last?.1 == 3_000_000)
+
+            writes.withLock { $0.removeAll() }
+            failKey.withLock { $0 = kVTCompressionPropertyKey_MaxKeyFrameInterval }
+            do {
+                try await encoder.updateRate(bitrateBps: 1_500_000, fps: 25)
+                Issue.record("Expected updateRate to fail on MaxKeyFrameInterval")
+            } catch {
+                #expect(error == CaptureError.encoderSetupFailed(kVTPropertyNotSupportedErr))
+            }
+            let afterThirdFail = writes.withLock { $0 }
+            let restoredBitrate = afterThirdFail.last { $0.0 == (kVTCompressionPropertyKey_AverageBitRate as String) }?
+                .1
+            let restoredFPS = afterThirdFail.last { $0.0 == (kVTCompressionPropertyKey_ExpectedFrameRate as String) }?.1
+            #expect(restoredBitrate == 3_000_000)
+            #expect(restoredFPS == 45)
         }
     }
 

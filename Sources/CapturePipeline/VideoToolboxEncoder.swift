@@ -48,15 +48,32 @@
     }
 
     public actor VideoToolboxEncoder: VideoFrameEncoder {
+        typealias PropertyWriter = @Sendable (VTCompressionSession, CFString, CFTypeRef) -> OSStatus
+
         public let configuration: VideoEncoderConfiguration
 
         private let managedSession: ManagedCompressionSession
+        private let propertyWriter: PropertyWriter
+        private var appliedBitrateBps: Int
+        private var appliedFPS: Int
         private var nextSequence: UInt64 = 0
         private var pendingForceKeyframe = true
         private var isInvalidated = false
 
         public init(configuration: VideoEncoderConfiguration) throws(CaptureError) {
+            try self.init(configuration: configuration) { session, key, value in
+                VTSessionSetProperty(session, key: key, value: value)
+            }
+        }
+
+        init(
+            configuration: VideoEncoderConfiguration,
+            propertyWriter: @escaping PropertyWriter
+        ) throws(CaptureError) {
             self.configuration = configuration
+            self.propertyWriter = propertyWriter
+            appliedBitrateBps = configuration.targetBitrateBps
+            appliedFPS = configuration.targetFPS
             let session = try Self.makeCompressionSession(configuration: configuration)
             managedSession = ManagedCompressionSession(session)
         }
@@ -97,18 +114,60 @@
             guard fps >= VideoEncoderConfiguration.minFPS, fps <= VideoEncoderConfiguration.maxFPS else {
                 throw .invalidFrameRate(fps)
             }
-            try Self.setProperty(
+            let previousBitrate = appliedBitrateBps
+            let previousFPS = appliedFPS
+            try writeProperty(
                 session,
                 key: kVTCompressionPropertyKey_AverageBitRate,
                 value: NSNumber(value: bitrateBps)
             )
-            try Self.setProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: NSNumber(value: fps))
+            do throws(CaptureError) {
+                try writeProperty(
+                    session,
+                    key: kVTCompressionPropertyKey_ExpectedFrameRate,
+                    value: NSNumber(value: fps)
+                )
+            } catch {
+                _ = propertyWriter(
+                    session,
+                    kVTCompressionPropertyKey_AverageBitRate,
+                    NSNumber(value: previousBitrate)
+                )
+                throw error
+            }
             let maxInterval = max(1, Int(Double(fps) * configuration.maxKeyFrameIntervalSeconds))
-            try Self.setProperty(
-                session,
-                key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
-                value: NSNumber(value: maxInterval)
-            )
+            do throws(CaptureError) {
+                try writeProperty(
+                    session,
+                    key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
+                    value: NSNumber(value: maxInterval)
+                )
+            } catch {
+                _ = propertyWriter(
+                    session,
+                    kVTCompressionPropertyKey_ExpectedFrameRate,
+                    NSNumber(value: previousFPS)
+                )
+                _ = propertyWriter(
+                    session,
+                    kVTCompressionPropertyKey_AverageBitRate,
+                    NSNumber(value: previousBitrate)
+                )
+                throw error
+            }
+            appliedBitrateBps = bitrateBps
+            appliedFPS = fps
+        }
+
+        private func writeProperty(
+            _ session: VTCompressionSession,
+            key: CFString,
+            value: CFTypeRef
+        ) throws(CaptureError) {
+            let status = propertyWriter(session, key, value)
+            guard status == noErr else {
+                throw .encoderSetupFailed(status)
+            }
         }
 
         public func encodeFrame(
@@ -239,8 +298,10 @@
                 return .failure(error)
             }
         }
+    }
 
-        private static func makeCompressionSession(
+    private extension VideoToolboxEncoder {
+        static func makeCompressionSession(
             configuration: VideoEncoderConfiguration
         ) throws(CaptureError) -> VTCompressionSession {
             let codecType: CMVideoCodecType = switch configuration.codec {
@@ -277,7 +338,7 @@
             return session
         }
 
-        private static func configureSession(
+        static func configureSession(
             _ session: VTCompressionSession,
             configuration: VideoEncoderConfiguration
         ) throws(CaptureError) {
@@ -317,7 +378,7 @@
             }
         }
 
-        private static func setProperty(
+        static func setProperty(
             _ session: VTCompressionSession,
             key: CFString,
             value: CFTypeRef
