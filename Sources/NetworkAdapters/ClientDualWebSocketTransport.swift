@@ -134,6 +134,14 @@ public actor ClientDualWebSocketTransport {
         controlTask != nil || mediaTask != nil || urlSession != nil
     }
 
+    var queuedMediaFrameCount: Int {
+        mediaQueue.count
+    }
+
+    var queuedControlFrameCount: Int {
+        controlQueue.count
+    }
+
     public init(
         clientStaticKey: NoisePrivateKey,
         maxPendingMediaFrames: Int = defaultMaxPendingMediaFrames,

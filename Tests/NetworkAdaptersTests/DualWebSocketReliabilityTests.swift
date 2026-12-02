@@ -56,7 +56,10 @@ struct DualWebSocketReliabilityTests {
                 clientReceivedPongs.insert(tag)
             }
         }
-        try await Task.sleep(for: .milliseconds(80))
+        let allHostPingsReceived = await waitForCondition(timeout: .seconds(2)) {
+            Set(receivedHostPings.withLock { $0 }) == Set(1 ... 6)
+        }
+        #expect(allHostPingsReceived)
         #expect(clientReceivedPongs == Set(1 ... 6))
         #expect(Set(receivedHostPings.withLock { $0 }) == Set(1 ... 6))
         #expect(await arbiter.activeSessionID == sessionID)
@@ -85,10 +88,16 @@ struct DualWebSocketReliabilityTests {
 
         let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
         try await arbiter.sendFrame(WireFrame(channel: .control, payload: revokePayload), forSession: sessionID)
-        try await Task.sleep(for: .milliseconds(50))
+        let revokeQueued = await waitForCondition(timeout: .seconds(2)) {
+            await client.queuedControlFrameCount == 1
+        }
+        #expect(revokeQueued)
 
         await client.cancelMediaLaneForTesting()
-        try await Task.sleep(for: .milliseconds(50))
+        let lanesClosed = await waitForCondition(timeout: .seconds(2)) {
+            await !client.hasOpenLanes
+        }
+        #expect(lanesClosed)
 
         let received = try await client.receiveFrame()
         #expect(received.channel == .control)
@@ -260,5 +269,20 @@ private extension DualWebSocketReliabilityTests {
         }
         #expect(tornDown == true)
         #expect(ContinuousClock.now - startedAt < .seconds(3))
+    }
+
+    func waitForCondition(
+        timeout: Duration,
+        interval: Duration = .milliseconds(5),
+        condition: () async -> Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: interval)
+        }
+        return await condition()
     }
 }

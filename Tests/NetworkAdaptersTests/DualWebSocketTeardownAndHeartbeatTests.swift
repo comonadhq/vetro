@@ -75,10 +75,17 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         )
         let videoFrame = try WireFrame(channel: .video, payload: videoPacket.encode())
         try await server.arbiter.sendFrame(videoFrame, forSession: sessionID)
-        try await Task.sleep(for: .milliseconds(40))
+        let frameBuffered = await waitUntil(timeout: .seconds(2)) {
+            await client.queuedMediaFrameCount == 1
+        }
+        #expect(frameBuffered)
 
         await server.arbiter.terminateSession(sessionID, cause: .connectionClosed)
-        try await Task.sleep(for: .milliseconds(50))
+        let lanesClosed = await waitUntil(timeout: .seconds(2)) {
+            await !client.hasOpenLanes
+        }
+        #expect(lanesClosed)
+        #expect(await client.queuedMediaFrameCount == 0)
 
         do {
             let unexpected = try await client.receiveFrame()
@@ -126,8 +133,13 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         defer { Task { await client.close() } }
 
         await client.setDropOutboundHeartbeatPongsForTesting(true)
-        try await Task.sleep(for: .milliseconds(320))
+        let timedOut = await waitUntil(timeout: .seconds(2)) {
+            let didDisconnect = disconnected.withLock { $0 }
+            let active = await arbiter.activeSessionID
+            return didDisconnect && active == nil
+        }
 
+        #expect(timedOut)
         #expect(disconnected.withLock { $0 } == true)
         let activeSession = await arbiter.activeSessionID
         #expect(activeSession == nil)
@@ -182,7 +194,10 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         _ = try await ws.receive()
         ws.cancel(with: .goingAway, reason: nil)
 
-        try await Task.sleep(for: .milliseconds(220))
+        let reclaimed = await waitUntil(timeout: .seconds(2)) {
+            await server.pendingProbeBindCount == 0
+        }
+        #expect(reclaimed)
         let remaining = await server.pendingProbeBindCount
         #expect(remaining == 0)
     }
@@ -280,10 +295,31 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         defer { Task { await client.close() } }
 
         await client.cancelMediaLaneForTesting()
-        try await Task.sleep(for: .milliseconds(150))
+        let tornDown = await waitUntil(timeout: .seconds(2)) {
+            let didDisconnect = disconnected.withLock { $0 }
+            let active = await arbiter.activeSessionID
+            let open = await client.hasOpenLanes
+            return didDisconnect && active == nil && !open
+        }
 
+        #expect(tornDown)
         #expect(disconnected.withLock { $0 } == true)
         #expect(await arbiter.activeSessionID == nil)
         #expect(await client.hasOpenLanes == false)
+    }
+
+    private func waitUntil(
+        timeout: Duration,
+        interval: Duration = .milliseconds(5),
+        condition: () async -> Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: interval)
+        }
+        return await condition()
     }
 }
