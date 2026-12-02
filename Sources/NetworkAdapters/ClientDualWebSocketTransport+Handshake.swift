@@ -75,6 +75,9 @@ extension ClientDualWebSocketTransport {
         let finalResponse = try HandshakeFinalResponse.decode(finalBytes)
         switch finalResponse {
         case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .authenticatedRejection(encryptedCode):
+            let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &transport)
             throw NetworkAdapterError.from(rejectionCode: code)
         case let .ready(encryptedAck):
             let ackPlaintext: Data
@@ -138,6 +141,9 @@ extension ClientDualWebSocketTransport {
     ) throws(NetworkAdapterError) {
         switch ack {
         case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .authenticatedRejection(encryptedCode):
+            let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &subsession.mediaSession)
             throw NetworkAdapterError.from(rejectionCode: code)
         case let .ready(encryptedAck):
             let expectedTag = mode == .session
@@ -179,7 +185,7 @@ extension ClientDualWebSocketTransport {
         case let .accepted(message2):
             message2
         case let .rejected(code):
-            throw NetworkAdapterError.from(rejectionCode: code)
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
         }
     }
 

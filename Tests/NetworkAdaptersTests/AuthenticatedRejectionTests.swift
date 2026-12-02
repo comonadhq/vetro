@@ -1,0 +1,185 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Noise-Authenticated Rejection vs Unverified Plaintext Spoofing")
+struct AuthenticatedRejectionTests {
+    @Test("Spoofed plaintext QUIC unauthorizedPeer stays route-scoped while healthy fallback wins")
+    func spoofedPlaintextQuicUnauthorizedPeerDoesNotAbortFailover() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let realServer = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let realPort = try await realServer.listen(port: 0)
+        defer { Task { await realServer.stop() } }
+
+        let spoofed = try await startSpoofedPlaintextQuicRejector(code: .unauthorizedPeer)
+        defer { spoofed.cancel() }
+
+        let routes: [TransportRoute] = [
+            .localNetwork(host: "127.0.0.1", port: spoofed.port),
+            .tailscaleDirect(host: "127.0.0.1", port: realPort)
+        ]
+        var planner = try FailoverPlanner(routes: routes, allowRemote: true)
+        let schedule = try ScheduledRouteProbe.schedule(
+            for: planner.nextCycle(),
+            staggerOverride: .milliseconds(15),
+            perRouteTimeout: .seconds(2)
+        )
+        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+            guard case let .localNetwork(host, port) = scheduled.route else {
+                guard case let .tailscaleDirect(tsHost, tsPort) = scheduled.route else {
+                    throw .connectionFailed("unexpected route")
+                }
+                return try await ClientQuicTransport(clientStaticKey: clientKey)
+                    .probe(host: tsHost, port: tsPort, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
+            }
+            return try await ClientQuicTransport(clientStaticKey: clientKey)
+                .probe(host: host, port: port, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
+        }
+        guard case let .selected(index, _, _) = outcome else {
+            Issue.record("Expected healthy fallback route 1 to win, got \(outcome)")
+            return
+        }
+        #expect(index == 1)
+    }
+
+    @Test("Spoofed plaintext Dual-WSS unauthorizedPeer stays route-scoped while healthy fallback wins")
+    func spoofedPlaintextDualWSSUnauthorizedPeerDoesNotAbortFailover() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let realServer = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            routeMode: .namedTunnel(accessValidator: nil)
+        )
+        let realPort = try await realServer.listen(port: 0)
+        defer { Task { await realServer.stop() } }
+
+        let spoofed = try await startSpoofedPlaintextWSSRejector(code: .unauthorizedPeer)
+        defer { spoofed.cancel() }
+
+        let routes: [TransportRoute] = [
+            .cloudflareNamedTunnel(hostname: "spoofed.example.com"),
+            .cloudflareQuickTunnel(hostname: "real.trycloudflare.com")
+        ]
+        var planner = try FailoverPlanner(routes: routes, allowRemote: true)
+        let schedule = try ScheduledRouteProbe.schedule(
+            for: planner.nextCycle(),
+            staggerOverride: .milliseconds(15),
+            perRouteTimeout: .seconds(2)
+        )
+        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+            let targetPort = scheduled.route == routes[0] ? spoofed.port : realPort
+            let endpoint = try DualWebSocketEndpoint(loopbackPort: targetPort)
+            return try await ClientDualWebSocketTransport(clientStaticKey: clientKey)
+                .probe(endpoint: endpoint, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
+        }
+        guard case let .selected(index, _, _) = outcome else {
+            Issue.record("Expected healthy fallback Dual-WSS route 1 to win, got \(outcome)")
+            return
+        }
+        #expect(index == 1)
+    }
+
+    @Test("Noise-authenticated unauthorizedPeer from real pinned Host stops failover across all routes")
+    func authenticatedUnauthorizedPeerFromPinnedHostStopsFailover() async throws {
+        let hostKey = NoisePrivateKey()
+        let revokedClientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let wssServer = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let quicPort = try await quicServer.listen(port: 0)
+        let wssPort = try await wssServer.listen(port: 0)
+        defer {
+            Task {
+                await quicServer.stop()
+                await wssServer.stop()
+            }
+        }
+
+        let quicTransport = ClientQuicTransport(clientStaticKey: revokedClientKey)
+        await #expect(throws: NetworkAdapterError.unauthorizedPeer) {
+            _ = try await quicTransport.probe(
+                host: "127.0.0.1",
+                port: quicPort,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 2.0
+            )
+        }
+
+        let wssTransport = ClientDualWebSocketTransport(clientStaticKey: revokedClientKey)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+        await #expect(throws: NetworkAdapterError.unauthorizedPeer) {
+            _ = try await wssTransport.probe(
+                endpoint: endpoint,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 2.0
+            )
+        }
+    }
+}
+
+private extension AuthenticatedRejectionTests {
+    struct SpoofedListener {
+        let port: UInt16
+        let listener: NWListener
+
+        func cancel() {
+            listener.cancel()
+        }
+    }
+
+    func startSpoofedPlaintextQuicRejector(code: HandshakeRejectionCode) async throws -> SpoofedListener {
+        let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.spoof-quic")
+        let params = try makeHostQuicParameters()
+        let listener = try NWListener(using: params, on: .any)
+        let rejectBytes = try HandshakeServerResponse.rejected(code).encode()
+        listener.newConnectionHandler = { connection in
+            Task {
+                try? await waitUntilConnectionReady(connection, queue: queue)
+                let channel = QuicStreamChannel(connection: connection)
+                _ = try? await channel.readExact(count: 3)
+                try? await channel.sendRaw(rejectBytes)
+                await channel.close()
+            }
+        }
+        let port = try await startListenerAndAwaitPort(listener, queue: queue)
+        return SpoofedListener(port: port, listener: listener)
+    }
+
+    func startSpoofedPlaintextWSSRejector(code: HandshakeRejectionCode) async throws -> SpoofedListener {
+        let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.spoof-wss")
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let params = NWParameters(tls: nil, tcp: tcp)
+        let listener = try NWListener(using: params, on: .any)
+        let rejectBytes = try HandshakeServerResponse.rejected(code).encode()
+        listener.newConnectionHandler = { connection in
+            Task {
+                try? await waitUntilConnectionReady(connection, queue: queue)
+                let stream = LoopbackWebSocketStream(connection: connection, queue: queue)
+                if let req = try? await stream.readHTTPRequest(), let key = req.webSocketKey {
+                    try? await stream.sendRawBytes(WebSocketHTTPCodec.acceptResponse(forKey: key))
+                    _ = try? await stream.readBinaryMessage()
+                    try? await stream.sendBinaryMessage(rejectBytes)
+                }
+                await stream.close()
+            }
+        }
+        let port = try await startListenerAndAwaitPort(listener, queue: queue)
+        return SpoofedListener(port: port, listener: listener)
+    }
+}

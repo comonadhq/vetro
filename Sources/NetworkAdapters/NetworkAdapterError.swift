@@ -32,6 +32,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     case manualVerificationDenied
     case unauthorizedPeer
     case hostBusy
+    case unverifiedHandshakeRejection(HandshakeRejectionCode)
     case peerPersistenceFailed(String)
     case tailscaleLocalAPIUnavailable(String)
     case tailscalePeerDenied(String)
@@ -56,6 +57,8 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
             .pairingReplayed
         case .hostBusy:
             .hostBusy
+        case let .unverifiedHandshakeRejection(code):
+            code
         case .peerPersistenceFailed:
             .peerPersistenceFailed
         case .manualVerificationDenied:
@@ -102,6 +105,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .manualVerificationDenied,
              .unauthorizedPeer,
              .hostBusy,
+             .unverifiedHandshakeRejection,
              .peerPersistenceFailed,
              .tailscaleLocalAPIUnavailable,
              .tailscalePeerDenied,
@@ -116,6 +120,15 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .noise,
              .protocolViolation:
             false
+        }
+    }
+
+    public static func fromUnverifiedRejectionCode(_ rejectionCode: HandshakeRejectionCode) -> Self {
+        switch rejectionCode {
+        case .unauthorizedPeer, .hostBusy:
+            .unverifiedHandshakeRejection(rejectionCode)
+        default:
+            from(rejectionCode: rejectionCode)
         }
     }
 

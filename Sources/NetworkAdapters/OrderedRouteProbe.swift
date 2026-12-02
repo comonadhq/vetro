@@ -108,6 +108,7 @@ public enum OrderedRouteProbe {
              .quickTunnelApprovalDenied,
              .dualWebSocketMediaBindFailed,
              .cloudflaredUnavailable,
+             .unverifiedHandshakeRejection,
              .noise,
              .protocolViolation:
             false

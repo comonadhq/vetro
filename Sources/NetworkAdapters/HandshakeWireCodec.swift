@@ -161,6 +161,7 @@ public enum HandshakeServerResponse: Equatable, Sendable {
 public enum HandshakeConfirmation {
     public static let clientTag = Data("vetro-confirm-v1".utf8)
     public static let serverReadyTag = Data("vetro-ready-v1".utf8)
+    public static let serverRejectTag = Data("vetro-reject-v1".utf8)
     public static let mediaBindTag = Data("vetro-media-bind-v1".utf8)
     public static let mediaReadyTag = Data("vetro-media-ready-v1".utf8)
     public static let mediaProbeTag = Data("vetro-media-probe-v1".utf8)
@@ -218,23 +219,23 @@ public struct DualWebSocketMediaBindMessage: Equatable, Sendable {
 
 public enum HandshakeFinalResponse: Equatable, Sendable {
     case ready(encryptedAck: Data)
+    case authenticatedRejection(encryptedCode: Data)
     case rejected(HandshakeRejectionCode)
 
     private static let readyStatusByte: UInt8 = 0x00
+    private static let authenticatedRejectionStatusByte: UInt8 = 0x01
 
     public func encode() throws(NetworkAdapterError) -> Data {
         switch self {
         case let .ready(encryptedAck):
-            guard encryptedAck.count <= HandshakeState.maxHandshakeMessageBytes else {
-                throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: encryptedAck.count)
-            }
-            var data = Data(capacity: 3 + encryptedAck.count)
-            data.append(Self.readyStatusByte)
-            data.append(contentsOf: bigEndianUInt16(UInt16(encryptedAck.count)))
-            data.append(encryptedAck)
-            return data
+            try encodeLengthPrefixed(statusByte: Self.readyStatusByte, payload: encryptedAck)
+        case let .authenticatedRejection(encryptedCode):
+            try encodeLengthPrefixed(
+                statusByte: Self.authenticatedRejectionStatusByte,
+                payload: encryptedCode
+            )
         case let .rejected(code):
-            return Data([code.rawValue])
+            Data([code.rawValue])
         }
     }
 
@@ -243,14 +244,16 @@ public enum HandshakeFinalResponse: Equatable, Sendable {
         guard let statusByte = statusData.first else {
             throw .connectionClosed
         }
-        if statusByte == readyStatusByte {
+        if statusByte == readyStatusByte || statusByte == authenticatedRejectionStatusByte {
             let lengthBytes = try await channel.readExact(count: 2)
             let length = decodeBigEndianUInt16(lengthBytes)
             guard length <= HandshakeState.maxHandshakeMessageBytes else {
                 throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: length)
             }
-            let encryptedAck = try await channel.readExact(count: length)
-            return .ready(encryptedAck: encryptedAck)
+            let payload = try await channel.readExact(count: length)
+            return statusByte == readyStatusByte
+                ? .ready(encryptedAck: payload)
+                : .authenticatedRejection(encryptedCode: payload)
         }
         guard let code = HandshakeRejectionCode(rawValue: statusByte) else {
             throw .invalidHandshakeHeader
@@ -263,7 +266,7 @@ public enum HandshakeFinalResponse: Equatable, Sendable {
             throw .invalidHandshakeHeader
         }
         let restStart = data.index(after: data.startIndex)
-        if statusByte == readyStatusByte {
+        if statusByte == readyStatusByte || statusByte == authenticatedRejectionStatusByte {
             guard data.distance(from: restStart, to: data.endIndex) >= 2 else {
                 throw .invalidHandshakeHeader
             }
@@ -274,12 +277,26 @@ public enum HandshakeFinalResponse: Equatable, Sendable {
             else {
                 throw .invalidHandshakeHeader
             }
-            return .ready(encryptedAck: Data(data[lengthEnd ..< data.endIndex]))
+            let payload = Data(data[lengthEnd ..< data.endIndex])
+            return statusByte == readyStatusByte
+                ? .ready(encryptedAck: payload)
+                : .authenticatedRejection(encryptedCode: payload)
         }
         guard data.count == 1, let code = HandshakeRejectionCode(rawValue: statusByte) else {
             throw .invalidHandshakeHeader
         }
         return .rejected(code)
+    }
+
+    private func encodeLengthPrefixed(statusByte: UInt8, payload: Data) throws(NetworkAdapterError) -> Data {
+        guard payload.count <= HandshakeState.maxHandshakeMessageBytes else {
+            throw .messageTooLarge(maxBytes: HandshakeState.maxHandshakeMessageBytes, actual: payload.count)
+        }
+        var data = Data(capacity: 3 + payload.count)
+        data.append(statusByte)
+        data.append(contentsOf: bigEndianUInt16(UInt16(payload.count)))
+        data.append(payload)
+        return data
     }
 }
 
@@ -324,6 +341,42 @@ func encodeServerHandshakeReady(
         throw .noise(error)
     }
     return try HandshakeFinalResponse.ready(encryptedAck: encryptedAck).encode()
+}
+
+func encodeServerAuthenticatedRejection(
+    _ code: HandshakeRejectionCode,
+    transport: inout TransportSession
+) throws(NetworkAdapterError) -> Data {
+    var payload = HandshakeConfirmation.serverRejectTag
+    payload.append(code.rawValue)
+    let encryptedCode: Data
+    do {
+        encryptedCode = try transport.encrypt(payload)
+    } catch {
+        throw .noise(error)
+    }
+    return try HandshakeFinalResponse.authenticatedRejection(encryptedCode: encryptedCode).encode()
+}
+
+func decodeServerAuthenticatedRejection(
+    _ encryptedCode: Data,
+    transport: inout TransportSession
+) throws(NetworkAdapterError) -> HandshakeRejectionCode {
+    let plaintext: Data
+    do {
+        plaintext = try transport.decrypt(encryptedCode)
+    } catch {
+        throw .noise(error)
+    }
+    let tag = HandshakeConfirmation.serverRejectTag
+    guard plaintext.count == tag.count + 1,
+          plaintext.starts(with: tag),
+          let codeByte = plaintext.last,
+          let code = HandshakeRejectionCode(rawValue: codeByte)
+    else {
+        throw .noise(.authenticationFailed)
+    }
+    return code
 }
 
 func bigEndianUInt16(_ value: UInt16) -> [UInt8] {
