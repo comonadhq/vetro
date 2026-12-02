@@ -35,28 +35,49 @@ public struct RouteDiagnosticResult: Equatable, Identifiable, Sendable {
 
 public struct ConnectionCheckEngine: Sendable {
     public typealias HostAddressResolver = @Sendable (String) async -> [String]
+    public typealias CloudflareAuthProvider = @Sendable (TransportRoute) async -> CloudflareTunnelAuth
     public typealias QUICRouteProber = @Sendable (
         String,
         UInt16,
         NoisePublicKey,
         TimeInterval
     ) async throws(NetworkAdapterError) -> Int
+    public typealias DualWSSRouteProber = @Sendable (
+        TransportRoute,
+        CloudflareTunnelAuth,
+        NoisePublicKey,
+        TimeInterval
+    ) async throws(NetworkAdapterError) -> Int
 
     private let probeQUIC: QUICRouteProber
+    private let probeDualWSS: DualWSSRouteProber?
     private let hostAddressResolver: HostAddressResolver
+    private let cloudflareAuthProvider: CloudflareAuthProvider
 
     public init(
         clientStaticKey: NoisePrivateKey,
         hostAddressResolver: @escaping HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
-        }
+        },
+        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none }
     ) {
         self.hostAddressResolver = hostAddressResolver
+        self.cloudflareAuthProvider = cloudflareAuthProvider
         probeQUIC = { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             let result = try await transport.probe(
                 host: host,
                 port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
+            return result.latencyMs
+        }
+        probeDualWSS = { route, auth, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+            let endpoint = try DualWebSocketEndpoint(route: route, auth: auth)
+            let transport = ClientDualWebSocketTransport(clientStaticKey: clientStaticKey)
+            let result = try await transport.probe(
+                endpoint: endpoint,
                 hostPublicKey: hostPublicKey,
                 timeoutSeconds: timeoutSeconds
             )
@@ -68,10 +89,14 @@ public struct ConnectionCheckEngine: Sendable {
         hostAddressResolver: @escaping HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
-        probeQUIC: @escaping QUICRouteProber
+        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
+        probeQUIC: @escaping QUICRouteProber,
+        probeDualWSS: DualWSSRouteProber? = nil
     ) {
         self.hostAddressResolver = hostAddressResolver
+        self.cloudflareAuthProvider = cloudflareAuthProvider
         self.probeQUIC = probeQUIC
+        self.probeDualWSS = probeDualWSS
     }
 
     public func diagnoseRoutes(
@@ -135,7 +160,12 @@ public struct ConnectionCheckEngine: Sendable {
         let deadline = ContinuousClock.now + .seconds(clampedTimeout)
         switch route {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            return await evaluateCloudflareRoute(route, canUseBYORemote: canUseBYORemote)
+            return await evaluateCloudflareRoute(
+                route,
+                hostPublicKey: hostPublicKey,
+                canUseBYORemote: canUseBYORemote,
+                timeoutSeconds: clampedTimeout
+            )
         case let .tailscaleDirect(host, _):
             guard await canUseBYORemote() else {
                 return tierRestrictedResult(for: route)
@@ -274,7 +304,9 @@ private extension ConnectionCheckEngine {
 
     func evaluateCloudflareRoute(
         _ route: TransportRoute,
-        canUseBYORemote: @escaping @Sendable () async -> Bool
+        hostPublicKey: NoisePublicKey,
+        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        timeoutSeconds: TimeInterval
     ) async -> RouteDiagnosticResult {
         guard await canUseBYORemote() else {
             return RouteDiagnosticResult(
@@ -285,13 +317,37 @@ private extension ConnectionCheckEngine {
                 )
             )
         }
-        return RouteDiagnosticResult(
-            route: route,
-            label: Self.label(for: route),
-            status: .unsupportedInRelease(
-                reason: "Cloudflare Tunnel Dual-WSS diagnostics are not enabled in this build yet."
+        guard let probeDualWSS else {
+            return RouteDiagnosticResult(
+                route: route,
+                label: Self.label(for: route),
+                status: .unreachable(reason: "Dual-WSS prober is not configured.")
             )
-        )
+        }
+        let auth = await cloudflareAuthProvider(route)
+        guard await canUseBYORemote() else {
+            return RouteDiagnosticResult(
+                route: route,
+                label: Self.label(for: route),
+                status: .tierRestricted(
+                    reason: "Vetro Personal unlocks remote access. Local network stays available."
+                )
+            )
+        }
+        do throws(NetworkAdapterError) {
+            let latencyMs = try await probeDualWSS(route, auth, hostPublicKey, timeoutSeconds)
+            return RouteDiagnosticResult(
+                route: route,
+                label: Self.label(for: route),
+                status: .reachable(latencyMs: max(0, latencyMs))
+            )
+        } catch {
+            return RouteDiagnosticResult(
+                route: route,
+                label: Self.label(for: route),
+                status: mapProbeError(error)
+            )
+        }
     }
 
     func tierRestrictedResult(for route: TransportRoute) -> RouteDiagnosticResult {
