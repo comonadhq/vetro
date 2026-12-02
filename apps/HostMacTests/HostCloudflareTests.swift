@@ -275,4 +275,41 @@ struct HostCloudflareTests {
         let offer = try await controller.beginPairing(mode: .qrCode)
         #expect(!offer.advertisedRoutes.contains(.cloudflareNamedTunnel(hostname: "mac.example.com")))
     }
+
+    @Test("Disabling tunnel while a start is awaiting prior teardown prevents reopening")
+    func disableDuringStartTeardownPreventsReopeningTunnel() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "first.example.com",
+            tunnelToken: "tok-1",
+            loopbackPort: 0
+        )
+        let firstHandle = try await runner.waitForLastHandle()
+        let gate = HostTestPauseGate()
+        firstHandle.setTerminateHook {
+            await gate.pauseOnce()
+        }
+
+        let startTask = Task {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "reopened.example.com",
+                tunnelToken: "tok-2",
+                loopbackPort: 0
+            )
+        }
+        await gate.waitUntilPaused()
+        await controller.stopCloudflareTunnel()
+        await gate.release()
+
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await startTask.value
+        }
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.dualWebSocketServer == nil)
+        #expect(runner.launches.count == 1)
+    }
 }

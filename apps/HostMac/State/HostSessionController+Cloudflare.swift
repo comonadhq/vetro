@@ -66,9 +66,13 @@ extension HostSessionController {
         }
         let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
 
-        await stopCloudflareTunnel()
+        cloudflareEpoch &+= 1
         let startEpoch = cloudflareEpoch
         let startHostingEpoch = hostingEpoch
+        await tearDownCloudflareTunnel(forEpoch: startEpoch)
+        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+            throw .connectionClosed
+        }
         let wsServer = HostDualWebSocketServer(
             arbiter: arbiter,
             routeMode: .namedTunnel(accessValidator: validator),
@@ -126,9 +130,13 @@ extension HostSessionController {
         guard let supervisor = cloudflaredSupervisor else {
             throw .cloudflaredUnavailable("cloudflared supervisor is not configured")
         }
-        await stopCloudflareTunnel()
+        cloudflareEpoch &+= 1
         let startEpoch = cloudflareEpoch
         let startHostingEpoch = hostingEpoch
+        await tearDownCloudflareTunnel(forEpoch: startEpoch)
+        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+            throw .connectionClosed
+        }
         let policyGuard = QuickTunnelGuard(
             isEnabled: true,
             requiresHostApproval: true,
@@ -214,16 +222,28 @@ extension HostSessionController {
 
     func stopCloudflareTunnel() async {
         cloudflareEpoch &+= 1
-        let stopEpoch = cloudflareEpoch
+        await tearDownCloudflareTunnel(forEpoch: cloudflareEpoch)
+    }
+
+    func tearDownCloudflareTunnel(forEpoch targetEpoch: UInt64) async {
         resolvePendingQuickTunnelApproval(false)
         let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
-        await cloudflaredSupervisor?.stop(minimumEpoch: stopEpoch)
+        await cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
         await existingServer?.stop()
+        guard cloudflareEpoch == targetEpoch else {
+            return
+        }
         if activeTransportKind.isCloudflareTunnel,
            let sessionID = activeSessionID {
             await inputEngine.endSession(sessionID, reason: .disconnect)
+            guard cloudflareEpoch == targetEpoch else {
+                return
+            }
             await captureCoordinator.stop(ownerID: sessionID)
+            guard cloudflareEpoch == targetEpoch else {
+                return
+            }
             clearActiveSessionState()
         }
         cloudflareState.activeRoute = nil

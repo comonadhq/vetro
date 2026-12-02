@@ -191,6 +191,7 @@ final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
         var exited = false
         var status: Int32 = 0
         var waiter: CheckedContinuation<Int32, Never>?
+        var terminateHook: (@Sendable () async -> Void)?
     }
 
     let stderrLines: AsyncStream<String>
@@ -208,6 +209,10 @@ final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
 
     var wasTerminated: Bool {
         state.withLock { $0.terminated }
+    }
+
+    func setTerminateHook(_ hook: (@Sendable () async -> Void)?) {
+        state.withLock { $0.terminateHook = hook }
     }
 
     func emit(_ line: String) {
@@ -231,6 +236,10 @@ final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
     }
 
     func terminate() async {
+        let hook = state.withLock { $0.terminateHook }
+        if let hook {
+            await hook()
+        }
         stderrContinuation.finish()
         let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
             current.terminated = true
@@ -287,6 +296,42 @@ final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
             try await Task.sleep(for: .milliseconds(10))
         }
         throw NetworkAdapterError.connectionClosed
+    }
+}
+
+actor HostTestPauseGate {
+    private var paused = false
+    private var released = false
+    private var pausedWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func pauseOnce() async {
+        guard !paused, !released else { return }
+        paused = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiter = continuation
+            }
+        }
+    }
+
+    func waitUntilPaused() async {
+        if paused {
+            return
+        }
+        await withCheckedContinuation { pausedWaiter = $0 }
+    }
+
+    func release() {
+        released = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        releaseWaiter?.resume()
+        releaseWaiter = nil
     }
 }
 
