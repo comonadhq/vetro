@@ -56,9 +56,6 @@ extension WorkspaceStore {
     }
 
     func invalidateFailoverForLock() {
-        guard failoverTask != nil || failoverTargetHost != nil || failoverStatus.isVisibleBanner else {
-            return
-        }
         cancelFailover()
     }
 
@@ -133,11 +130,18 @@ extension WorkspaceStore {
             return
         }
         let token = activeSessionToken
+        let expectedGeneration = failoverGeneration
         await tearDownDroppedSession(
             reason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
             token: token,
             allowAutoFailover: false
         )
+        guard failoverGeneration == expectedGeneration,
+              activeConnectToken == nil,
+              !connectionState.isConnected
+        else {
+            return
+        }
         beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
     }
 

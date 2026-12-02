@@ -68,9 +68,11 @@ actor ScriptedFailoverTransport: ClientTransportSession {
 
     private let behaviorByTarget: [String: ConnectBehavior]
     private let onDialTarget: (@Sendable (String) -> Void)?
+    private let closeGate: FailoverStepGate?
     private(set) var dialedTargets: [String] = []
     private(set) var sentFrames: [WireFrame] = []
     private(set) var closed = false
+    private var dropped = false
     private var activeBehavior: ConnectBehavior?
     private var deliveredWelcome = false
     private var inboundQueue: [WireFrame] = []
@@ -79,9 +81,11 @@ actor ScriptedFailoverTransport: ClientTransportSession {
     init(
         behaviorByTarget: [String: ConnectBehavior],
         inboundFrames: [WireFrame] = [],
+        closeGate: FailoverStepGate? = nil,
         onDialTarget: (@Sendable (String) -> Void)? = nil
     ) {
         self.behaviorByTarget = behaviorByTarget
+        self.closeGate = closeGate
         self.onDialTarget = onDialTarget
         inboundQueue = inboundFrames
     }
@@ -161,7 +165,16 @@ actor ScriptedFailoverTransport: ClientTransportSession {
         return try await waitUntilClosedOrFrame()
     }
 
+    func triggerDrop() {
+        dropped = true
+        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        receiveContinuation = nil
+    }
+
     func close() async {
+        if let closeGate {
+            await closeGate.enterAndWait()
+        }
         closed = true
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         receiveContinuation = nil
@@ -190,12 +203,12 @@ actor ScriptedFailoverTransport: ClientTransportSession {
     }
 
     private func waitUntilClosedOrFrame() async throws(NetworkAdapterError) -> WireFrame {
-        guard !closed else {
+        guard !closed, !dropped else {
             throw .connectionClosed
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in
-                if closed {
+                if closed || dropped {
                     continuation.resume(throwing: NetworkAdapterError.connectionClosed)
                 } else if !inboundQueue.isEmpty {
                     continuation.resume(returning: inboundQueue.removeFirst())

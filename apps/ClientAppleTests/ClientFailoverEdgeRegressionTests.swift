@@ -72,4 +72,130 @@ struct ClientFailoverEdgeRegressionTests {
         #expect(elapsed < .milliseconds(350))
         #expect(probedHosts.withLock { $0.filter { $0.hasPrefix("192.168.1.") }.count } <= 2)
     }
+
+    @Test("Disconnect or host switch during suspended transport close blocks stale failover")
+    func invalidationDuringSuspendedCloseBlocksStaleFailover() async throws {
+        try await assertSuspendedCloseInvalidation(useLANLoss: false, switchHost: false)
+        try await assertSuspendedCloseInvalidation(useLANLoss: false, switchHost: true)
+        try await assertSuspendedCloseInvalidation(useLANLoss: true, switchHost: false)
+        try await assertSuspendedCloseInvalidation(useLANLoss: true, switchHost: true)
+    }
+}
+
+private extension ClientFailoverEdgeRegressionTests {
+    struct SuspendedCloseFixture {
+        let store: WorkspaceStore
+        let hostA: PairedHostRecord
+        let hostB: PairedHostRecord
+        let firstTransport: ScriptedFailoverTransport
+        let closeGate: FailoverStepGate
+        let monitor: ScriptedNetworkPathMonitor
+        let probeCallsForA: AtomicBox<Int>
+    }
+
+    func makeTestHost(name: String, endpoints: [String], pairedAt: Int64) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: name,
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: pairedAt,
+            lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    func makeSuspendedCloseFixture() async throws -> SuspendedCloseFixture {
+        let hostA = makeTestHost(
+            name: "Host A",
+            endpoints: ["lan://192.168.1.10:54321", "ts://100.80.12.10:54321"],
+            pairedAt: 1000
+        )
+        let hostB = makeTestHost(name: "Host B", endpoints: ["lan://192.168.1.20:54321"], pairedAt: 1001)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+
+        let closeGate = FailoverStepGate()
+        let firstTransport = ScriptedFailoverTransport(
+            behaviorByTarget: ["192.168.1.10:54321": .succeed(welcomeHost: "Host A")],
+            closeGate: closeGate
+        )
+        let secondTransport = ScriptedFailoverTransport(
+            behaviorByTarget: ["192.168.1.20:54321": .succeed(welcomeHost: "Host B")]
+        )
+        let factoryCount = Mutex(0)
+        let probeCallsForA = AtomicBox(0)
+        let monitor = ScriptedNetworkPathMonitor()
+
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .selfBuilt,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in
+                factoryCount.withLock { $0 += 1
+                    return $0 == 1 ? firstTransport : secondTransport
+                }
+            },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                if host == "192.168.1.10" || host == "100.80.12.10" {
+                    probeCallsForA.modify { $0 += 1 }
+                }
+                return 5
+            },
+            networkPathMonitor: monitor,
+            failoverConfig: FailoverConfiguration(
+                maxCycles: 2,
+                staggerDelay: .milliseconds(10),
+                probeTimeoutSeconds: 0.5
+            )
+        )
+        return SuspendedCloseFixture(
+            store: store,
+            hostA: hostA,
+            hostB: hostB,
+            firstTransport: firstTransport,
+            closeGate: closeGate,
+            monitor: monitor,
+            probeCallsForA: probeCallsForA
+        )
+    }
+
+    func assertSuspendedCloseInvalidation(useLANLoss: Bool, switchHost: Bool) async throws {
+        let fixture = try await makeSuspendedCloseFixture()
+        let store = fixture.store
+        await store.startDiscoveryAndLoad()
+        fixture.monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        try await store.connect(to: fixture.hostA)
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(store.activeConnectedHostPublicKeyHex == fixture.hostA.publicKeyHex)
+
+        if useLANLoss {
+            fixture.monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        } else {
+            await fixture.firstTransport.triggerDrop()
+        }
+        await fixture.closeGate.waitUntilEntered()
+
+        if switchHost {
+            try await store.connect(to: fixture.hostB)
+            try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        } else {
+            await store.disconnect(reason: "manual disconnect")
+        }
+        await fixture.closeGate.release()
+        try await Task.sleep(for: .milliseconds(80))
+
+        #expect(fixture.probeCallsForA.get() == 0)
+        #expect(store.failoverStatus == .idle)
+        if switchHost {
+            #expect(store.activeConnectedHostPublicKeyHex == fixture.hostB.publicKeyHex)
+            await store.disconnect(reason: "done")
+        } else {
+            #expect(store.connectionState == .disconnected)
+        }
+    }
 }

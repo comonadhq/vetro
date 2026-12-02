@@ -486,8 +486,12 @@ extension WorkspaceStore {
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
         lastErrorMessage = reason
+        let expectedGeneration = failoverGeneration
+        let postTearDownToken = activeSessionToken
         await existing?.close()
-        if allowAutoFailover, wasConnected, let droppedHostRecord {
+        let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
+        if stillValid, activeConnectToken == nil, !connectionState.isConnected,
+           allowAutoFailover, wasConnected, let droppedHostRecord {
             beginAutomaticFailover(for: droppedHostRecord, reason: reason)
         }
     }
