@@ -43,6 +43,7 @@ public actor HostDualWebSocketServer {
     var boundMediaAttachments: [UUID: BoundMediaAttachment] = [:]
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
     var mediaRegistrationHook: (@Sendable () async -> Void)?
+    var mediaReadySendHook: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     private var quickTunnelLastActivityUnixSeconds: Int64?
     private(set) var noiseHandshakeAttemptCount = 0
 
@@ -161,6 +162,10 @@ public actor HostDualWebSocketServer {
 
     func setMediaRegistrationHook(_ hook: (@Sendable () async -> Void)?) {
         mediaRegistrationHook = hook
+    }
+
+    func setMediaReadySendHook(_ hook: (@Sendable () async throws(NetworkAdapterError) -> Void)?) {
+        mediaReadySendHook = hook
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
@@ -425,26 +430,6 @@ private extension HostDualWebSocketServer {
 }
 
 extension HostDualWebSocketServer {
-    func sendUpgradeRejection(_ error: NetworkAdapterError, on stream: LoopbackWebSocketStream) async {
-        let response: Data = switch error {
-        case let .cloudflareAccessUnauthorized(reason):
-            WebSocketHTTPCodec.errorResponse(statusCode: 401, reason: "Unauthorized", body: reason)
-        case let .cloudflareAccessForbidden(reason):
-            WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden", body: reason)
-        case let .cloudflareJWKSUnavailable(reason):
-            WebSocketHTTPCodec.errorResponse(statusCode: 503, reason: "Service Unavailable", body: reason)
-        case .quickTunnelDisabled, .quickTunnelExpired:
-            WebSocketHTTPCodec.errorResponse(
-                statusCode: 503,
-                reason: "Service Unavailable",
-                body: "Quick Tunnel unavailable"
-            )
-        default:
-            WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden")
-        }
-        try? await stream.sendRawBytes(response)
-    }
-
     func handleControlWebSocket(
         stream: LoopbackWebSocketStream,
         connectionID: UUID,

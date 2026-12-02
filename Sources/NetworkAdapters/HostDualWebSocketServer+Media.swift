@@ -44,7 +44,10 @@ extension HostDualWebSocketServer {
                 guard let self else {
                     throw .connectionClosed
                 }
-                try await self.finishMediaAttach(sessionID: sessionID)
+                try await self.sendMediaReadyAck(sessionID: sessionID)
+            },
+            activateMedia: { [weak self] in
+                await self?.activateBoundMedia(sessionID: sessionID)
             },
             rollback: { [weak self] in
                 await self?.rollbackMediaRegistration(bindID: bindID, sessionID: sessionID)
@@ -62,6 +65,26 @@ extension HostDualWebSocketServer {
             mediaTransport: subsession.mediaSession,
             expiresAtUnixSeconds: clock() + Self.probeBindTTLSeconds
         )
+    }
+
+    func sendUpgradeRejection(_ error: NetworkAdapterError, on stream: LoopbackWebSocketStream) async {
+        let response: Data = switch error {
+        case let .cloudflareAccessUnauthorized(reason):
+            WebSocketHTTPCodec.errorResponse(statusCode: 401, reason: "Unauthorized", body: reason)
+        case let .cloudflareAccessForbidden(reason):
+            WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden", body: reason)
+        case let .cloudflareJWKSUnavailable(reason):
+            WebSocketHTTPCodec.errorResponse(statusCode: 503, reason: "Service Unavailable", body: reason)
+        case .quickTunnelDisabled, .quickTunnelExpired:
+            WebSocketHTTPCodec.errorResponse(
+                statusCode: 503,
+                reason: "Service Unavailable",
+                body: "Quick Tunnel unavailable"
+            )
+        default:
+            WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden")
+        }
+        try? await stream.sendRawBytes(response)
     }
 
     func handleAuthCallbackRequest(
@@ -167,17 +190,30 @@ extension HostDualWebSocketServer {
         }
     }
 
-    func finishMediaAttach(sessionID: UUID) async throws(NetworkAdapterError) {
-        guard let attachment = boundMediaAttachments.removeValue(forKey: sessionID),
-              let mediaChannel = activeMediaChannels[sessionID]
+    func sendMediaReadyAck(sessionID: UUID) async throws(NetworkAdapterError) {
+        guard let attachment = boundMediaAttachments[sessionID],
+              activeMediaChannels[sessionID] != nil
         else {
             throw .dualWebSocketMediaBindFailed("bound media attachment missing")
         }
         do throws(NetworkAdapterError) {
+            if let mediaReadySendHook {
+                try await mediaReadySendHook()
+            }
             try await attachment.stream.sendBinaryMessage(attachment.readyBytes)
         } catch {
-            await attachment.stream.close()
+            if let failed = boundMediaAttachments.removeValue(forKey: sessionID) {
+                await failed.stream.close()
+            }
             throw error
+        }
+    }
+
+    func activateBoundMedia(sessionID: UUID) async {
+        guard let attachment = boundMediaAttachments.removeValue(forKey: sessionID),
+              let mediaChannel = activeMediaChannels[sessionID]
+        else {
+            return
         }
         await mediaChannel.attach(
             stream: attachment.stream,

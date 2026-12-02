@@ -19,26 +19,6 @@ struct SessionInstallRequest: Sendable {
 }
 
 extension HostSessionArbiter {
-    func setReadyDeliverySender(
-        _ sender: @escaping @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void
-    ) {
-        readyDeliverySender = sender
-    }
-
-    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
-        listenerEpochs[listenerID] = epoch
-    }
-
-    func isListenerEpochValid(listenerID: UUID, epoch: UInt64) -> Bool {
-        listenerEpochs[listenerID] == epoch
-    }
-
-    func ensureListenerEpochValid(listenerID: UUID, epoch: UInt64) throws(NetworkAdapterError) {
-        guard isListenerEpochValid(listenerID: listenerID, epoch: epoch) else {
-            throw .connectionClosed
-        }
-    }
-
     func invalidateListener(_ listenerID: UUID) async {
         listenerEpochs.removeValue(forKey: listenerID)
         let unauthChannels = acceptedChannels.filter { $0.value.listenerID == listenerID }.map(\.value.channel)
@@ -246,13 +226,10 @@ extension HostSessionArbiter {
         do throws(NetworkAdapterError) {
             try await readyDeliverySender(request.channel, readyBytes)
             try await awaitBind()
-            try ensurePendingAttemptValid(request.attemptID)
-            try ensureTailscalePolicyAllows(request.routeContext)
-            guard let attempt = pendingHandshakes[request.attemptID] else { throw .unauthorizedPeer }
+            _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
+            try await finishAttach()
+            let attempt = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
             let previous = activeConnection
-            if let existing = previous, existing.peerPublicKey != remoteKey {
-                throw .hostBusy
-            }
             activeConnection = makeActiveConnection(
                 sessionID: sessionID,
                 attempt: attempt,
@@ -261,17 +238,41 @@ extension HostSessionArbiter {
                 state: state
             )
             liveSessionIDs.insert(sessionID)
-            try await commitInstalledSession(
-                sessionID: sessionID,
-                previous: previous,
-                attemptID: request.attemptID,
-                deliveryStep: finishAttach
-            )
+            if attempt.isPersistingPeer {
+                committedPairingRevocationGenerations[attempt.peerPublicKey] = attempt.revocationGeneration
+                removeSavedPairingAttempt(request.attemptID, for: attempt.peerPublicKey)
+            }
+            if let activateMedia = mediaRegistration.activateMedia {
+                await activateMedia()
+            }
+            if let previous {
+                liveSessionIDs.remove(previous.id)
+                await previous.mediaSender?.closeMedia()
+                await previous.channel.close()
+            }
+            if activeConnection?.id != sessionID {
+                liveSessionIDs.remove(sessionID)
+            }
             return makeAuthenticatedPeerSession(sessionID: sessionID, request: request, attempt: attempt, state: state)
         } catch {
             await mediaRegistration.rollback()
             throw error
         }
+    }
+
+    private func validateDeferredInstallPreconditions(
+        request: SessionInstallRequest,
+        remoteKey: NoisePublicKey
+    ) throws(NetworkAdapterError) -> PendingHandshake {
+        try ensurePendingAttemptValid(request.attemptID)
+        try ensureTailscalePolicyAllows(request.routeContext)
+        guard let attempt = pendingHandshakes[request.attemptID] else {
+            throw .unauthorizedPeer
+        }
+        if let existing = activeConnection, existing.peerPublicKey != remoteKey {
+            throw .hostBusy
+        }
+        return attempt
     }
 
     private func makeAuthenticatedPeerSession(

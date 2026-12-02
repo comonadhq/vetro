@@ -110,6 +110,7 @@ struct MediaSubsessionRegistration: Sendable {
     let mediaSender: any HostSessionMediaSender
     let awaitBind: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     let finishAttach: (@Sendable () async throws(NetworkAdapterError) -> Void)?
+    let activateMedia: (@Sendable () async -> Void)?
     let rollback: @Sendable () async -> Void
 }
 
@@ -251,6 +252,26 @@ public actor HostSessionArbiter {
 
     public func setSessionEventHandler(_ handler: SessionEventHandler?) {
         sessionEventHandler = handler
+    }
+
+    func setReadyDeliverySender(
+        _ sender: @escaping @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void
+    ) {
+        readyDeliverySender = sender
+    }
+
+    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
+        listenerEpochs[listenerID] = epoch
+    }
+
+    func isListenerEpochValid(listenerID: UUID, epoch: UInt64) -> Bool {
+        listenerEpochs[listenerID] == epoch
+    }
+
+    func ensureListenerEpochValid(listenerID: UUID, epoch: UInt64) throws(NetworkAdapterError) {
+        guard isListenerEpochValid(listenerID: listenerID, epoch: epoch) else {
+            throw .connectionClosed
+        }
     }
 
     public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) {

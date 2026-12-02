@@ -131,6 +131,112 @@ struct DualWebSocketHardeningTests {
             #expect(receivedVideoSeqs[0] < receivedVideoSeqs[1])
         }
     }
+
+    @Test("Active QUIC session keeps serving frames during Dual-WSS media ACK and survives ACK failure")
+    func activeQUICSessionSurvivesTrafficDuringFailedMediaAck() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(
+                id: "c1",
+                name: "iPhone",
+                publicKey: clientKey.publicKey,
+                pairedAtUnixSeconds: 1_800_000_000
+            )
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        await arbiter.setFrameHandler { sessionID, action, host in
+            if case let .acceptControl(.ping(ts)) = action,
+               let payload = try? ControlMessage.pong(timestampMs: ts).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await host.sendFrame(frame, forSession: sessionID)
+            }
+        }
+        let quic = HostQuicServer(arbiter: arbiter)
+        let dualWSS = HostDualWebSocketServer(arbiter: arbiter)
+        let gate = HardeningPauseGate()
+        await dualWSS.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            await gate.pauseOnce()
+            throw .connectionClosed
+        }
+        let quicPort = try await quic.listen(port: 0)
+        let wssPort = try await dualWSS.listen(port: 0)
+        defer {
+            Task {
+                await gate.release()
+                await quic.stop()
+                await dualWSS.stop()
+            }
+        }
+
+        let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer {
+            Task {
+                await quicClient.close()
+                await wssClient.close()
+            }
+        }
+        _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
+        let quicSessionID = try #require(await arbiter.activeSessionID)
+
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+        let wssTask = Task { try await wssClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey) }
+        await gate.waitUntilPaused()
+
+        try await expectQUICPong(on: quicClient, timestampMs: 111)
+        await gate.release()
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await wssTask.value
+        }
+
+        #expect(await arbiter.activeSessionID == quicSessionID)
+        try await expectQUICPong(on: quicClient, timestampMs: 222)
+    }
+}
+
+private func expectQUICPong(on client: ClientQuicTransport, timestampMs: UInt64) async throws {
+    let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: timestampMs).encode())
+    try await client.sendFrame(ping)
+    let pong = try await runWithTimeout(seconds: 0.5) { try await client.receiveFrame() }
+    #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: timestampMs))
+}
+
+private actor HardeningPauseGate {
+    private var paused = false
+    private var released = false
+    private var pausedWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func pauseOnce() async {
+        guard !paused, !released else { return }
+        paused = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiter = continuation
+            }
+        }
+    }
+
+    func waitUntilPaused() async {
+        if paused {
+            return
+        }
+        await withCheckedContinuation { pausedWaiter = $0 }
+    }
+
+    func release() {
+        released = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
 }
 
 private func didReceiveEOFOrError(on connection: NWConnection, timeoutSeconds: TimeInterval) async -> Bool {
