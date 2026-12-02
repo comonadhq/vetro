@@ -251,7 +251,9 @@ struct DualWebSocketHardeningTests {
         }
         #expect(await stopServer.boundMediaAttachments.isEmpty)
     }
+}
 
+extension DualWebSocketHardeningTests {
     @Test("Cancelled candidate after media ACK never displaces active QUIC session")
     func cancelledCandidateAfterMediaAckNeverDisplacesActiveQUICSession() async throws {
         let hostKey = NoisePrivateKey()
@@ -312,6 +314,46 @@ struct DualWebSocketHardeningTests {
         #expect(rolledBack.withLock { $0 })
         #expect(await arbiter.activeSessionID == originalSessionID)
         try await expectQUICPong(on: quicClient, timestampMs: 222)
+    }
+
+    @Test("Failed stream send cancels the underlying NWConnection instead of stranding it open")
+    func failedStreamSendCancelsUnderlyingNWConnection() async throws {
+        let queue = DispatchQueue(label: "test.loopback.send.cancel")
+        let cancelled = Mutex(false)
+        let listener = try NWListener(using: .tcp, on: .any)
+        let accepted = Mutex<NWConnection?>(nil)
+        listener.newConnectionHandler = { conn in
+            accepted.withLock { $0 = conn }
+            conn.start(queue: queue)
+            conn.forceCancel()
+        }
+        listener.start(queue: queue)
+        defer { listener.cancel() }
+        var port: NWEndpoint.Port?
+        for _ in 0 ..< 50 where port == nil {
+            if let bound = listener.port, bound != .any {
+                port = bound
+            } else {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        let connection = try NWConnection(host: .ipv4(.loopback), port: #require(port), using: .tcp)
+        connection.stateUpdateHandler = {
+            if case .cancelled = $0 {
+                cancelled.withLock { $0 = true }
+            }
+        }
+        connection.start(queue: queue)
+        let stream = LoopbackWebSocketStream(connection: connection, queue: queue)
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            for _ in 0 ..< 10 {
+                try await stream.sendRawBytes(Data(repeating: 0x41, count: 16384))
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        await stream.close()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(cancelled.withLock { $0 })
     }
 }
 
@@ -438,30 +480,17 @@ private actor HardeningPauseGate {
 }
 
 private func didReceiveEOFOrError(on connection: NWConnection, timeoutSeconds: TimeInterval) async -> Bool {
-    do {
-        return try await runWithTimeout(seconds: timeoutSeconds) {
-            await withCheckedContinuation { continuation in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
-                    continuation.resume(returning: error != nil || isComplete || (data?.isEmpty ?? true))
-                }
+    await (try? runWithTimeout(seconds: timeoutSeconds) {
+        await withCheckedContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
+                continuation.resume(returning: error != nil || isComplete || (data?.isEmpty ?? true))
             }
         }
-    } catch {
-        return false
-    }
+    }) ?? false
 }
 
 private func didWebSocketClose(_ task: URLSessionWebSocketTask, timeoutSeconds: TimeInterval) async -> Bool {
-    do {
-        return try await runWithTimeout(seconds: timeoutSeconds) {
-            do {
-                _ = try await task.receive()
-                return false
-            } catch {
-                return true
-            }
-        }
-    } catch {
-        return false
-    }
+    await (try? runWithTimeout(seconds: timeoutSeconds) {
+        await (try? task.receive()) == nil
+    }) ?? false
 }

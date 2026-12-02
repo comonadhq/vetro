@@ -46,7 +46,11 @@ actor LoopbackWebSocketStream {
     }
 
     func sendRawBytes(_ data: Data) async throws(NetworkAdapterError) {
-        guard !isClosed, !Task.isCancelled else {
+        guard !isClosed else {
+            throw .connectionClosed
+        }
+        if Task.isCancelled {
+            await close()
             throw .connectionClosed
         }
         do {
@@ -70,7 +74,7 @@ actor LoopbackWebSocketStream {
                 }
             }
         } catch {
-            markClosedAndNotify()
+            await close()
             throw .connectionClosed
         }
     }
@@ -167,7 +171,11 @@ actor LoopbackWebSocketStream {
     }
 
     private func receiveChunk() async throws(NetworkAdapterError) -> Data {
-        guard !isClosed, !Task.isCancelled else {
+        guard !isClosed else {
+            throw .connectionClosed
+        }
+        if Task.isCancelled {
+            await close()
             throw .connectionClosed
         }
         do {
@@ -195,7 +203,7 @@ actor LoopbackWebSocketStream {
                 }
             }
         } catch {
-            markClosedAndNotify()
+            await close()
             throw .connectionClosed
         }
     }
