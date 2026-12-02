@@ -33,7 +33,15 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
     }
 
     mutating func openPendingRetryPrompt() {
-        presentedPrompt = pendingRetryPrompt
+        guard let pending = pendingRetryPrompt else {
+            return
+        }
+        let freshPresentation = PairingCloudflareAuthPrompt(
+            hostname: pending.hostname,
+            retrySource: pending.retrySource
+        )
+        pendingRetryPrompt = freshPresentation
+        presentedPrompt = freshPresentation
     }
 
     mutating func openManualConfiguration(forHostname hostname: String, currentManualInput: ManualPairingInput) {
@@ -53,6 +61,9 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
     }
 
     mutating func consumeRetryOnSave(for prompt: PairingCloudflareAuthPrompt) -> PairingAuthRetrySource? {
+        guard presentedPrompt?.id == prompt.id else {
+            return nil
+        }
         presentedPrompt = nil
         guard let retrySource = prompt.retrySource else {
             if pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased() {
@@ -60,7 +71,9 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
             }
             return nil
         }
-        if pendingRetryPrompt?.id == prompt.id {
+        if pendingRetryPrompt?.id == prompt.id
+            || (pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased()
+                && pendingRetryPrompt?.retrySource == retrySource) {
             pendingRetryPrompt = nil
         }
         return retrySource

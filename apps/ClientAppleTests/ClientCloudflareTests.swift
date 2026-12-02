@@ -202,6 +202,29 @@ struct ClientCloudflareTests {
         #expect(retryPrompt.hostname == "host-a.example.com")
         #expect(authState.consumeRetryOnSave(for: retryPrompt) == .qrURI(qrURI))
     }
+
+    @Test("Late save from dismissed Cloudflare auth prompt never dismisses a newer prompt or retries stale pairing")
+    func staleDismissedPromptSaveNeverDismissesNewerPromptOrRetries() throws {
+        var authState = PairingCloudflareAuthState()
+        let qrURI = "vetro://pair?h=host-a&e=2000"
+        authState.recordAuthRequired(hostname: "host-a.example.com", retrySource: .qrURI(qrURI))
+        let dismissedPrompt = try #require(authState.presentedPrompt)
+
+        authState.dismissPresented()
+        authState.openPendingRetryPrompt()
+        let reopenedPrompt = try #require(authState.presentedPrompt)
+        #expect(reopenedPrompt.id != dismissedPrompt.id)
+        #expect(authState.consumeRetryOnSave(for: dismissedPrompt) == nil)
+        #expect(authState.presentedPrompt == reopenedPrompt)
+
+        authState.dismissPresented()
+        var manualInput = ManualPairingInput()
+        manualInput.hostAddress = "cf://host-b.example.com"
+        authState.openManualConfiguration(forHostname: "host-b.example.com", currentManualInput: manualInput)
+        let newerPrompt = try #require(authState.presentedPrompt)
+        #expect(authState.consumeRetryOnSave(for: reopenedPrompt) == nil)
+        #expect(authState.presentedPrompt == newerPrompt)
+    }
 }
 
 @MainActor
