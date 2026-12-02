@@ -157,6 +157,7 @@ extension WorkspaceStore {
         guard operationState == .idle else {
             throw .transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        cancelFailover()
         operationState = .pairing
         defer { operationState = .idle }
         lastErrorMessage = nil

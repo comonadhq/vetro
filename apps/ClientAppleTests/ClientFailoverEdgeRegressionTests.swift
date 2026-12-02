@@ -199,6 +199,66 @@ struct ClientFailoverEdgeRegressionTests {
         #expect(reason == "owner revoked")
         #expect(dialed.withLock { $0 } == ["cf-named"])
     }
+
+    @Test("Starting pairing cancels pending automatic failover and prevents later path revival")
+    func startingPairingCancelsPendingAutomaticFailover() async throws {
+        let oldHost = makeTestHost(name: "Old Mac", endpoints: ["lan://192.168.1.40:54321"], pairedAt: 1000)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(oldHost)
+        let probeGate = FailoverStepGate()
+        let probeCallsAfterPair = AtomicBox(0)
+        let pairingCompleted = AtomicBox(false)
+        let monitor = ScriptedNetworkPathMonitor()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .selfBuilt,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in
+                ScriptedFailoverTransport(behaviorByTarget: ["192.168.1.40:54321": .succeed(welcomeHost: "Old Mac")])
+            },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+                if pairingCompleted.get() {
+                    probeCallsAfterPair.modify { $0 += 1 }
+                    return 5
+                }
+                await probeGate.enterAndWait()
+                return 5
+            },
+            networkPathMonitor: monitor,
+            failoverConfig: FailoverConfiguration(
+                maxCycles: 3,
+                staggerDelay: .milliseconds(10),
+                probeTimeoutSeconds: 1.0
+            )
+        )
+        await store.startDiscoveryAndLoad()
+        store.beginAutomaticFailover(for: oldHost, reason: "dropped")
+        await probeGate.waitUntilEntered()
+        #expect(store.failoverStatus.isReconnecting)
+
+        let newHostKey = NoisePrivateKey()
+        let qrPayload = try PairingPayload(
+            hostPublicKey: newHostKey.publicKey,
+            preSharedKey: .generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://192.168.1.99:54321"],
+            hostName: "New Mac"
+        )
+        _ = try await store.pairWithQRURI(qrPayload.encodeURI())
+        pairingCompleted.set(true)
+        await probeGate.release()
+        monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+        try await Task.sleep(for: .milliseconds(80))
+
+        #expect(store.failoverStatus == .idle)
+        #expect(store.connectionState == .disconnected)
+        #expect(probeCallsAfterPair.get() == 0)
+    }
 }
 
 private extension ClientFailoverEdgeRegressionTests {
