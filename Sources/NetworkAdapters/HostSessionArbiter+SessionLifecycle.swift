@@ -264,6 +264,7 @@ extension HostSessionArbiter {
         request: SessionInstallRequest,
         remoteKey: NoisePublicKey
     ) throws(NetworkAdapterError) -> PendingHandshake {
+        guard !Task.isCancelled else { throw .connectionClosed }
         try ensurePendingAttemptValid(request.attemptID)
         try ensureTailscalePolicyAllows(request.routeContext)
         guard let attempt = pendingHandshakes[request.attemptID] else {
@@ -309,6 +310,7 @@ extension HostSessionArbiter {
         transport: inout TransportSession
     ) async throws(NetworkAdapterError) -> ValidatedInstallSnapshot {
         do throws(NetworkAdapterError) {
+            guard !Task.isCancelled else { throw .connectionClosed }
             try ensurePendingAttemptValid(request.attemptID)
             try ensureTailscalePolicyAllows(request.routeContext)
             guard let refreshedAttempt = pendingHandshakes[request.attemptID] else { throw .unauthorizedPeer }

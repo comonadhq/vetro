@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -250,6 +251,147 @@ struct DualWebSocketHardeningTests {
         }
         #expect(await stopServer.boundMediaAttachments.isEmpty)
     }
+
+    @Test("Cancelled candidate after media ACK never displaces active QUIC session")
+    func cancelledCandidateAfterMediaAckNeverDisplacesActiveQUICSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        await arbiter.setFrameHandler { sessionID, action, hostArbiter in
+            if case let .acceptControl(.ping(ts)) = action,
+               let payload = try? ControlMessage.pong(timestampMs: ts).encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await hostArbiter.sendFrame(frame, forSession: sessionID)
+            }
+        }
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let quicPort = try await quicServer.listen(port: 0)
+        defer { Task { await quicServer.stop() } }
+        let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+        defer { Task { await quicClient.close() } }
+        _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
+        let originalSessionID = try #require(await arbiter.activeSessionID)
+        try await expectQUICPong(on: quicClient, timestampMs: 111)
+
+        let wsListenerID = UUID()
+        await arbiter.registerListenerEpoch(1, for: wsListenerID)
+        var initiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let msg1 = try initiator.writeMessage(payload: Data())
+        let channel = StubArbiterWireChannel(initiator: initiator)
+        let gate = HardeningPauseGate()
+        let rolledBack = Mutex(false)
+        let candidateTask = launchDeferredReconnectCandidate(
+            arbiter: arbiter,
+            listenerID: wsListenerID,
+            handshake: (msg1, channel),
+            gate: gate,
+            onRollback: { rolledBack.withLock { $0 = true } }
+        )
+        try await runWithTimeout(seconds: 2) {
+            await gate.waitUntilPaused()
+        }
+        candidateTask.cancel()
+        await gate.release()
+
+        do {
+            _ = try await candidateTask.value
+            Issue.record("Expected cancelled candidate to throw connectionClosed")
+        } catch let error as NetworkAdapterError {
+            #expect(error == .connectionClosed)
+        }
+        #expect(rolledBack.withLock { $0 })
+        #expect(await arbiter.activeSessionID == originalSessionID)
+        try await expectQUICPong(on: quicClient, timestampMs: 222)
+    }
+}
+
+private func launchDeferredReconnectCandidate(
+    arbiter: HostSessionArbiter,
+    listenerID: UUID,
+    handshake: (msg1: Data, channel: StubArbiterWireChannel),
+    gate: HardeningPauseGate,
+    onRollback: @escaping @Sendable () -> Void
+) -> Task<AuthenticatedPeerSession?, any Error> {
+    Task {
+        let routeContext = PeerRouteContext(
+            listenerID: listenerID,
+            acceptedEpoch: 1,
+            transportKind: .cloudflareNamedTunnel,
+            remoteAddress: nil,
+            tailscalePeerIdentity: nil,
+            tailscaleLocalAPIGeneration: nil,
+            requiresQuickTunnelApproval: false
+        )
+        let hooks = MediaRegistrationHooks(
+            sessionRegistrar: { _, _ in
+                MediaSubsessionRegistration(
+                    mediaSender: StubArbiterMediaSender(),
+                    awaitBind: {},
+                    finishAttach: { await gate.pauseOnce() },
+                    activateMedia: {},
+                    rollback: { onRollback() }
+                )
+            },
+            probeRegistrar: nil
+        )
+        return try await arbiter.authenticateClientMessage(
+            .reconnect(noiseMessage1: handshake.msg1),
+            routeContext: routeContext,
+            on: handshake.channel,
+            mediaHooks: hooks
+        )
+    }
+}
+
+private final class StubArbiterMediaSender: HostSessionMediaSender {
+    func enqueueMediaFrame(_: WireFrame) async {}
+    func closeMedia() async {}
+}
+
+private actor StubArbiterWireChannel: HostSessionWireChannel {
+    private var initiator: HandshakeState
+    private var confirmationBytes = Data()
+
+    init(initiator: HandshakeState) {
+        self.initiator = initiator
+    }
+
+    func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError) {
+        guard confirmationBytes.isEmpty,
+              case let .accepted(message2) = try? HandshakeServerResponse.decode(data)
+        else {
+            return
+        }
+        do {
+            _ = try initiator.readMessage(message2)
+            var transport = try initiator.finalize()
+            confirmationBytes = try transport.encrypt(HandshakeConfirmation.clientTag)
+        } catch {
+            throw .connectionClosed
+        }
+    }
+
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
+        confirmationBytes
+    }
+
+    func sendEncryptedFrame(_: Data) async throws(NetworkAdapterError) {}
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        throw .connectionClosed
+    }
+
+    func setDisconnectHandler(_: (@Sendable () -> Void)?) async {}
+    func close() async {}
 }
 
 private func expectQUICPong(on client: ClientQuicTransport, timestampMs: UInt64) async throws {
