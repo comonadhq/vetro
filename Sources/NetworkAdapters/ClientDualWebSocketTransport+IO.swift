@@ -21,6 +21,7 @@ extension ClientDualWebSocketTransport {
         mediaReceiveTransport = media.transport
         controlQueue.removeAll()
         mediaQueue.removeAll()
+        pendingRevocationFrame = nil
         controlSendQueue.removeAll()
         droppedInboundMediaFrameCount = 0
         inboundTerminalError = nil
@@ -64,8 +65,13 @@ extension ClientDualWebSocketTransport {
         mediaReaderTask = nil
         controlWriterTask = nil
         failPendingControlSends(with: cause)
+        preserveQueuedRevocationFrameIfPresent()
         controlQueue.removeAll()
         mediaQueue.removeAll()
+        if !inboundWaiters.isEmpty, let revocation = consumePendingRevocationFrame() {
+            let entry = inboundWaiters.removeFirst()
+            entry.continuation.resume(returning: .success(revocation))
+        }
         finishInboundQueue(with: cause)
         controlTask?.cancel(with: .goingAway, reason: nil)
         mediaTask?.cancel(with: .goingAway, reason: nil)
@@ -409,12 +415,33 @@ extension ClientDualWebSocketTransport {
         waiter?.resume()
     }
 
-    private func failPendingControlSends(with cause: NetworkAdapterError) {
+    func failPendingControlSends(with cause: NetworkAdapterError) {
         resumeControlSendWaiter()
         let pending = controlSendQueue
         controlSendQueue.removeAll()
         for item in pending {
             item.continuation?.resume(returning: .failure(cause))
+        }
+    }
+
+    func consumePendingRevocationFrame() -> WireFrame? {
+        let frame = pendingRevocationFrame
+        pendingRevocationFrame = nil
+        return frame
+    }
+
+    private func preserveQueuedRevocationFrameIfPresent() {
+        guard pendingRevocationFrame == nil else {
+            return
+        }
+        pendingRevocationFrame = controlQueue.first { frame in
+            guard frame.channel == .control,
+                  let message = try? ControlMessage.decode(frame.payload),
+                  case .revokeSession = message
+            else {
+                return false
+            }
+            return true
         }
     }
 

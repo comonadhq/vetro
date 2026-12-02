@@ -67,6 +67,33 @@ struct DualWebSocketReliabilityTests {
         try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: false)
         try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: true)
     }
+
+    @Test("Media-lane failure preserves already-received authenticated revokeSession frame")
+    func mediaLaneFailurePreservesQueuedAuthenticatedRevokeSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .disabled)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await arbiter.activeSessionID)
+
+        let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
+        try await arbiter.sendFrame(WireFrame(channel: .control, payload: revokePayload), forSession: sessionID)
+        try await Task.sleep(for: .milliseconds(50))
+
+        await client.cancelMediaLaneForTesting()
+        try await Task.sleep(for: .milliseconds(50))
+
+        let received = try await client.receiveFrame()
+        #expect(received.channel == .control)
+        #expect(try ControlMessage.decode(received.payload) == .revokeSession(reason: "owner revoked"))
+    }
 }
 
 private extension DualWebSocketReliabilityTests {

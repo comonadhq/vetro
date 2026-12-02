@@ -108,6 +108,7 @@ public actor ClientDualWebSocketTransport {
     var mediaReceiveTransport: TransportSession?
     var controlQueue: [WireFrame] = []
     var mediaQueue: [WireFrame] = []
+    var pendingRevocationFrame: WireFrame?
     var inboundWaiters: [InboundWaiter] = []
     var inboundTerminalError: NetworkAdapterError?
     var controlReaderTask: Task<Void, Never>?
@@ -279,6 +280,9 @@ public actor ClientDualWebSocketTransport {
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if let revocation = consumePendingRevocationFrame() {
+            return revocation
+        }
         if let terminalError = inboundTerminalError {
             throw terminalError
         }
@@ -317,8 +321,12 @@ public actor ClientDualWebSocketTransport {
         controlHeartbeat = nil
         controlReaderTask?.cancel()
         mediaReaderTask?.cancel()
+        controlWriterTask?.cancel()
         controlReaderTask = nil
         mediaReaderTask = nil
+        controlWriterTask = nil
+        failPendingControlSends(with: .connectionClosed)
+        pendingRevocationFrame = nil
         controlQueue.removeAll()
         mediaQueue.removeAll()
         finishInboundQueue(with: .connectionClosed)
