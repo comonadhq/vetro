@@ -11,7 +11,7 @@ extension ClientDualWebSocketTransport {
         mode: ConnectMode,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
-    ) async throws(NetworkAdapterError) -> TransportSession {
+    ) async throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         let pattern: NoisePattern
         let psk: NoisePreSharedKey?
         let clientPayload: Data
@@ -45,17 +45,17 @@ extension ClientDualWebSocketTransport {
         let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
         let serverResponse = try HandshakeServerResponse.decode(respBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
-        var controlSession = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
+        var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
         if let provisionalSAS {
-            await provisionalSAS(controlSession.shortAuthenticationString)
+            await provisionalSAS(finalized.controlSession.shortAuthenticationString)
         }
         try await completeControlConfirmation(
             on: wsTask,
-            transport: &controlSession,
+            transport: &finalized.controlSession,
             delegate: sessionDelegate,
             timeoutSeconds: timeoutSeconds
         )
-        return controlSession
+        return finalized
     }
 
     func completeControlConfirmation(
@@ -90,18 +90,13 @@ extension ClientDualWebSocketTransport {
     }
 
     func bindMediaLane(
-        controlTransport: TransportSession,
+        subsession initialSubsession: DualWebSocketSubsession,
         mode: DualWebSocketMediaBindMode,
         on mediaWS: URLSessionWebSocketTask,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> TransportSession {
-        var subsession: DualWebSocketSubsession
-        do {
-            subsession = try controlTransport.deriveDualWebSocketMediaSubsession()
-        } catch {
-            throw .noise(error)
-        }
+        var subsession = initialSubsession
         var proofPlaintext = mode == .session ? HandshakeConfirmation.mediaBindTag : HandshakeConfirmation.mediaProbeTag
         proofPlaintext.append(subsession.bindingToken)
         let encryptedProof: Data
@@ -191,10 +186,10 @@ extension ClientDualWebSocketTransport {
     func completeInitiatorHandshake(
         handshake: inout HandshakeState,
         message2: Data
-    ) throws(NetworkAdapterError) -> TransportSession {
+    ) throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         do {
             _ = try handshake.readMessage(message2)
-            return try handshake.finalize()
+            return try handshake.finalizeDualWebSocket()
         } catch {
             throw .noise(error)
         }

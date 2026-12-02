@@ -461,17 +461,17 @@ extension HostDualWebSocketServer {
             let clientMessage = try HandshakeClientMessage.decode(firstBytes)
             noiseHandshakeAttemptCount += 1
             let hooks = MediaRegistrationHooks(
-                sessionRegistrar: { [weak self] sessionID, transport throws(NetworkAdapterError) in
+                sessionRegistrar: { [weak self] sessionID, subsession throws(NetworkAdapterError) in
                     guard let self else {
                         throw .connectionClosed
                     }
-                    return try await self.registerMediaSubsession(sessionID: sessionID, controlTransport: transport)
+                    return await self.registerMediaSubsession(sessionID: sessionID, subsession: subsession)
                 },
-                probeRegistrar: { [weak self] transport throws(NetworkAdapterError) in
+                probeRegistrar: { [weak self] subsession throws(NetworkAdapterError) in
                     guard let self else {
                         throw .connectionClosed
                     }
-                    try await self.registerProbeSubsession(controlTransport: transport)
+                    await self.registerProbeSubsession(subsession: subsession)
                 }
             )
             session = try await arbiter.authenticateClientMessage(

@@ -57,7 +57,8 @@ extension HostSessionArbiter {
             hostStaticKey: hostStaticKey,
             pattern: .ikPSK2,
             preSharedKey: ticket.preSharedKey,
-            noiseMessage1: noiseMessage1
+            noiseMessage1: noiseMessage1,
+            deriveMediaSubsession: mediaRegistrar != nil
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         let attemptRevocationGeneration = revocationGenerations[remoteKey] ?? 0
@@ -167,7 +168,8 @@ extension HostSessionArbiter {
                 peerID: peerID,
                 routeContext: routeContext,
                 channel: context.channel,
-                mediaRegistrar: context.mediaRegistrar
+                mediaRegistrar: context.mediaRegistrar,
+                mediaSubsession: responderResult.mediaSubsession
             )
             return try await installActiveSession(installRequest, transport: &transport)
         } catch {
@@ -218,7 +220,8 @@ extension HostSessionArbiter {
             hostStaticKey: hostStaticKey,
             pattern: .ik,
             preSharedKey: nil,
-            noiseMessage1: noiseMessage1
+            noiseMessage1: noiseMessage1,
+            deriveMediaSubsession: mediaRegistrar != nil
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         try ensurePeerNotRevoking(remoteKey)
@@ -250,7 +253,8 @@ extension HostSessionArbiter {
             peerID: peerID,
             routeContext: routeContext,
             channel: channel,
-            mediaRegistrar: mediaRegistrar
+            mediaRegistrar: mediaRegistrar,
+            mediaSubsession: responderResult.mediaSubsession
         )
         return try await installActiveSession(request, transport: &transport)
     }
@@ -265,7 +269,8 @@ extension HostSessionArbiter {
             hostStaticKey: hostStaticKey,
             pattern: .ik,
             preSharedKey: nil,
-            noiseMessage1: noiseMessage1
+            noiseMessage1: noiseMessage1,
+            deriveMediaSubsession: mediaProbeRegistrar != nil
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
         try ensurePeerNotRevoking(remoteKey)
@@ -293,7 +298,10 @@ extension HostSessionArbiter {
             throw .unauthorizedPeer
         }
         if let mediaProbeRegistrar {
-            try await mediaProbeRegistrar(transport)
+            guard let subsession = responderResult.mediaSubsession else {
+                throw .noise(.invalidHandshakeState)
+            }
+            try await mediaProbeRegistrar(subsession)
         }
         let readyBytes = try encodeServerHandshakeReady(transport: &transport)
         try await channel.sendHandshakeBytes(readyBytes)

@@ -123,9 +123,9 @@ public actor HostSessionArbiter {
 
     typealias MediaSubsessionRegistrar = @Sendable (
         UUID,
-        TransportSession
+        DualWebSocketSubsession
     ) async throws(NetworkAdapterError) -> MediaSubsessionRegistration
-    typealias MediaProbeRegistrar = @Sendable (TransportSession) async throws(NetworkAdapterError) -> Void
+    typealias MediaProbeRegistrar = @Sendable (DualWebSocketSubsession) async throws(NetworkAdapterError) -> Void
 
     struct ActiveConnection {
         let id: UUID

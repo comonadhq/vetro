@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum NoisePattern: String, Equatable, Sendable {
@@ -26,6 +27,7 @@ public struct HandshakeState: Sendable {
         case awaitingMessage1
         case awaitingMessage2
         case complete
+        case finalized
     }
 
     public let pattern: NoisePattern
@@ -95,7 +97,7 @@ public struct HandshakeState: Sendable {
             try writeMessage1(payload: payload)
         case (.responder, .awaitingMessage2):
             try writeMessage2(payload: payload)
-        case (_, .complete):
+        case (_, .complete), (_, .finalized):
             throw .handshakeAlreadyComplete
         default:
             throw .invalidHandshakeState
@@ -111,16 +113,61 @@ public struct HandshakeState: Sendable {
             return try readMessage1(message)
         case (.initiator, .awaitingMessage2):
             return try readMessage2(message)
-        case (_, .complete):
+        case (_, .complete), (_, .finalized):
             throw .handshakeAlreadyComplete
         default:
             throw .invalidHandshakeState
         }
     }
 
-    public func finalize(
+    public mutating func finalize(
         maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
     ) throws(NoiseError) -> TransportSession {
+        try consumeCompletedControlSession(maxPayloadBytes: maxPayloadBytes)
+    }
+
+    public mutating func finalizeDualWebSocket(
+        maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
+    ) throws(NoiseError) -> FinalizedDualWebSocketSession {
+        let controlSession = try consumeCompletedControlSession(maxPayloadBytes: maxPayloadBytes)
+        let subkeys = symmetricState.deriveDualWebSocketSubkeys()
+        let initiatorCipher = try CipherState(keyBytes: subkeys.initiatorKey)
+        let responderCipher = try CipherState(keyBytes: subkeys.responderKey)
+        let send: CipherState
+        let receive: CipherState
+        switch role {
+        case .initiator:
+            send = initiatorCipher
+            receive = responderCipher
+        case .responder:
+            send = responderCipher
+            receive = initiatorCipher
+        }
+        var bindIDInput = Data("vetro-dual-wss-bind-id-v1".utf8)
+        bindIDInput.append(subkeys.bindingToken)
+        let bindID = Data(SHA256.hash(data: bindIDInput).prefix(DualWebSocketSubsession.bindIDByteCount))
+        let mediaSession = TransportSession(
+            role: role,
+            sendCipher: send,
+            receiveCipher: receive,
+            handshakeHash: controlSession.handshakeHash,
+            remoteStaticPublicKey: controlSession.remoteStaticPublicKey,
+            maxPayloadBytes: maxPayloadBytes
+        )
+        let subsession = DualWebSocketSubsession(
+            mediaSession: mediaSession,
+            bindingToken: subkeys.bindingToken,
+            bindID: bindID
+        )
+        return FinalizedDualWebSocketSession(controlSession: controlSession, mediaSubsession: subsession)
+    }
+
+    private mutating func consumeCompletedControlSession(
+        maxPayloadBytes: Int
+    ) throws(NoiseError) -> TransportSession {
+        if step == .finalized {
+            throw .handshakeAlreadyComplete
+        }
         guard step == .complete else {
             throw .handshakeIncomplete
         }
@@ -138,15 +185,14 @@ public struct HandshakeState: Sendable {
             sendCipher = c2
             receiveCipher = c1
         }
-        let subkeys = symmetricState.deriveDualWebSocketSubkeys()
+        step = .finalized
         return TransportSession(
             role: role,
             sendCipher: sendCipher,
             receiveCipher: receiveCipher,
             handshakeHash: symmetricState.handshakeHash,
             remoteStaticPublicKey: remoteStatic,
-            maxPayloadBytes: maxPayloadBytes,
-            dualWebSocketSubkeys: subkeys
+            maxPayloadBytes: maxPayloadBytes
         )
     }
 

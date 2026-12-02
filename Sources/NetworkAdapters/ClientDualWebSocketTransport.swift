@@ -185,10 +185,10 @@ public actor ClientDualWebSocketTransport {
         )
         let serverResponse = try HandshakeServerResponse.decode(serverRespBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
-        var controlSession = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
+        var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
         try await completeControlConfirmation(
             on: controlWS,
-            transport: &controlSession,
+            transport: &finalized.controlSession,
             delegate: sessionDelegate,
             timeoutSeconds: clampedTimeout
         )
@@ -201,7 +201,7 @@ public actor ClientDualWebSocketTransport {
         )
         defer { mediaWS.cancel(with: .normalClosure, reason: nil) }
         _ = try await bindMediaLane(
-            controlTransport: controlSession,
+            subsession: finalized.mediaSubsession,
             mode: .probe,
             on: mediaWS,
             delegate: sessionDelegate,
@@ -210,7 +210,7 @@ public actor ClientDualWebSocketTransport {
         let elapsed = startedAt.duration(to: .now)
         let ms = Int(elapsed.components.seconds * 1000) + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
         return DualWebSocketProbeResult(
-            shortAuthenticationString: controlSession.shortAuthenticationString,
+            shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
             latencyMs: max(1, ms)
         )
     }
@@ -324,7 +324,7 @@ extension ClientDualWebSocketTransport {
         }
 
         do throws(NetworkAdapterError) {
-            let controlSession = try await runControlHandshake(
+            let finalized = try await runControlHandshake(
                 on: controlWS,
                 hostPublicKey: hostPublicKey,
                 mode: mode,
@@ -340,7 +340,7 @@ extension ClientDualWebSocketTransport {
             let boundMedia: TransportSession
             do throws(NetworkAdapterError) {
                 boundMedia = try await bindMediaLane(
-                    controlTransport: controlSession,
+                    subsession: finalized.mediaSubsession,
                     mode: .session,
                     on: mediaWS,
                     delegate: sessionDelegate,
@@ -353,13 +353,13 @@ extension ClientDualWebSocketTransport {
             installActiveLanes(
                 session: session,
                 delegate: sessionDelegate,
-                control: (controlWS, controlSession),
+                control: (controlWS, finalized.controlSession),
                 media: (mediaWS, boundMedia)
             )
-            _ = controlSession.handshakeHash
+            _ = finalized.controlSession.handshakeHash
             return DualWebSocketHandshakeResult(
-                shortAuthenticationString: controlSession.shortAuthenticationString,
-                hostPublicKey: controlSession.remoteStaticPublicKey
+                shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
+                hostPublicKey: finalized.controlSession.remoteStaticPublicKey
             )
         } catch {
             controlWS.cancel(with: .normalClosure, reason: nil)

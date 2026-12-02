@@ -15,6 +15,7 @@ struct SessionInstallRequest: Sendable {
     let routeContext: PeerRouteContext
     let channel: any HostSessionWireChannel
     let mediaRegistrar: HostSessionArbiter.MediaSubsessionRegistrar?
+    let mediaSubsession: DualWebSocketSubsession?
 }
 
 extension HostSessionArbiter {
@@ -182,7 +183,7 @@ extension HostSessionArbiter {
         let mediaRegistration = try await registerMediaIfNeeded(
             registrar: request.mediaRegistrar,
             sessionID: sessionID,
-            transport: transport
+            subsession: request.mediaSubsession
         )
         let snapshot = try await revalidateOrRollbackMedia(
             request: request,
@@ -350,12 +351,15 @@ extension HostSessionArbiter {
     private func registerMediaIfNeeded(
         registrar: MediaSubsessionRegistrar?,
         sessionID: UUID,
-        transport: TransportSession
+        subsession: DualWebSocketSubsession?
     ) async throws(NetworkAdapterError) -> MediaSubsessionRegistration? {
         guard let registrar else {
             return nil
         }
-        return try await registrar(sessionID, transport)
+        guard let subsession else {
+            throw .noise(.invalidHandshakeState)
+        }
+        return try await registrar(sessionID, subsession)
     }
 
     private func dispatchDecodedFrame(

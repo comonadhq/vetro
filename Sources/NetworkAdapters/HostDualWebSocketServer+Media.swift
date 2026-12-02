@@ -4,18 +4,12 @@ import Foundation
 extension HostDualWebSocketServer {
     func registerMediaSubsession(
         sessionID: UUID,
-        controlTransport: TransportSession
-    ) async throws(NetworkAdapterError) -> MediaSubsessionRegistration {
+        subsession: DualWebSocketSubsession
+    ) async -> MediaSubsessionRegistration {
         if let mediaRegistrationHook {
             await mediaRegistrationHook()
         }
         pruneExpiredBinds()
-        let subsession: DualWebSocketSubsession
-        do {
-            subsession = try controlTransport.deriveDualWebSocketMediaSubsession()
-        } catch {
-            throw .noise(error)
-        }
         let mediaChannel = if let mediaWriteInterceptor {
             DualWebSocketMediaChannel(
                 sessionID: sessionID,
@@ -58,14 +52,8 @@ extension HostDualWebSocketServer {
         )
     }
 
-    func registerProbeSubsession(controlTransport: TransportSession) throws(NetworkAdapterError) {
+    func registerProbeSubsession(subsession: DualWebSocketSubsession) {
         pruneExpiredBinds()
-        let subsession: DualWebSocketSubsession
-        do {
-            subsession = try controlTransport.deriveDualWebSocketMediaSubsession()
-        } catch {
-            throw .noise(error)
-        }
         if pendingProbeBinds.count >= Self.maxPendingProbes, let oldest = pendingProbeBinds.keys.first {
             pendingProbeBinds.removeValue(forKey: oldest)
         }

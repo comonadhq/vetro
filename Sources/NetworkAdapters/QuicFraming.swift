@@ -371,13 +371,15 @@ struct ResponderHandshakeOutput {
     let clientPayload: Data
     let message2: Data
     let transport: TransportSession
+    let mediaSubsession: DualWebSocketSubsession?
 }
 
 func runResponderNoiseHandshake(
     hostStaticKey: NoisePrivateKey,
     pattern: NoisePattern,
     preSharedKey: NoisePreSharedKey?,
-    noiseMessage1: Data
+    noiseMessage1: Data,
+    deriveMediaSubsession: Bool = false
 ) throws(NetworkAdapterError) -> ResponderHandshakeOutput {
     do {
         var responder = try HandshakeState(
@@ -389,11 +391,23 @@ func runResponderNoiseHandshake(
         )
         let clientPayload = try responder.readMessage(noiseMessage1)
         let message2 = try responder.writeMessage()
+        if deriveMediaSubsession {
+            let finalized = try responder.finalizeDualWebSocket(
+                maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes
+            )
+            return ResponderHandshakeOutput(
+                clientPayload: clientPayload,
+                message2: message2,
+                transport: finalized.controlSession,
+                mediaSubsession: finalized.mediaSubsession
+            )
+        }
         let transport = try responder.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
         return ResponderHandshakeOutput(
             clientPayload: clientPayload,
             message2: message2,
-            transport: transport
+            transport: transport,
+            mediaSubsession: nil
         )
     } catch {
         throw .noise(error)
