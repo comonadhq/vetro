@@ -4,17 +4,6 @@ import Foundation
 import Network
 import TransportCore
 
-public struct ManualSASRequest: Equatable, Sendable {
-    public let ticketID: Data
-    public let attemptID: UUID
-    public let shortAuthenticationString: String
-}
-
-public enum HostSessionEvent: Sendable {
-    case connected(AuthenticatedPeerSession)
-    case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
-}
-
 public struct HostQuicConfiguration: Sendable {
     public static let alpn = "vetro-v1"
     public static let protocolPrologue = Data("vetro-quic-v1".utf8)
@@ -35,81 +24,30 @@ public struct HostQuicConfiguration: Sendable {
 }
 
 public actor HostQuicServer {
-    public typealias Clock = @Sendable () -> Int64
-    public typealias ManualSASVerifier = @Sendable (ManualSASRequest) async -> Bool
+    public typealias Clock = HostSessionArbiter.Clock
+    public typealias ManualSASVerifier = HostSessionArbiter.ManualSASVerifier
     public typealias FrameHandler = @Sendable (UUID, SessionAction, HostQuicServer) async -> Void
-    public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
-    public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
+    public typealias RejectedInputHandler = HostSessionArbiter.RejectedInputHandler
+    public typealias SessionEventHandler = HostSessionArbiter.SessionEventHandler
 
-    struct ActiveConnection {
-        let id: UUID
-        let peerPublicKey: NoisePublicKey
-        let revocationGeneration: UInt64
-        let channel: QuicStreamChannel
-        var transport: TransportSession
-        var stateMachine: SessionStateMachine
-        let shortAuthenticationString: String
-        let transportKind: PeerTransportKind
-        let remoteAddress: String?
-        var tailscalePeerIdentity: TailscalePeerIdentity?
-        var tailscalePolicyGeneration: UInt64
-        var tailscaleLocalAPIGeneration: UInt64?
-    }
-
-    struct PendingHandshake {
-        let peerPublicKey: NoisePublicKey
-        let channel: QuicStreamChannel
-        let serverEpoch: UInt64
-        let revocationGeneration: UInt64
-        var isPersistingPeer: Bool
-        var isInvalidated: Bool
-    }
-
+    public let arbiter: HostSessionArbiter
     public let hostStaticKey: NoisePrivateKey
     public let configuration: HostQuicConfiguration
 
-    let peerStore: any PeerStore
-    let pairingRegistry: PairingRegistry
-    let clock: Clock
-    var manualSASVerifier: ManualSASVerifier
-    var defaultInputEnabled: Bool
-    var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
-    var tailscaleLocalAPIGeneration: UInt64 = 0
-    var tailscalePeerPolicy: TailscalePeerPolicy
-    var tailscalePolicyGeneration: UInt64 = 0
-    let whoisTimeoutSeconds: TimeInterval
     let remoteAddressExtractor: @Sendable (NWConnection) -> String?
     let queue: DispatchQueue
 
+    private let listenerID = UUID()
+    private let ownsArbiter: Bool
     private var listener: NWListener?
     private var listeningPort: UInt16?
-    var isStopped = false
-    var serverEpoch: UInt64 = 0
+    private var isStopped = false
+    private var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
     private var startingListeners: [UInt64: NWListener] = [:]
     private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
-    var activeConnection: ActiveConnection?
-    var displacedConnections: [UUID: ActiveConnection] = [:]
-    var liveSessionIDs: Set<UUID> = []
-    var connectingConnections: [UUID: NWConnection] = [:]
-    var acceptedChannels: [UUID: QuicStreamChannel] = [:]
-    var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
-    var pendingHandshakes: [UUID: PendingHandshake] = [:]
-    var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
-    var pairingOfferGeneration: UInt64 = 0
-    var activeManualOfferID: UUID?
-    var revocationGenerations: [NoisePublicKey: UInt64] = [:]
-    var activeRevocations: [NoisePublicKey: Int] = [:]
-    var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
-    var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
-    var readyDeliverySender: @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void = {
-        try await $0.sendRaw($1)
-    }
-
-    private var frameHandler: FrameHandler?
-    private var rejectedInputHandler: RejectedInputHandler?
-    var sessionEventHandler: SessionEventHandler?
+    private var connectingConnections: [UUID: NWConnection] = [:]
 
     public init(
         hostStaticKey: NoisePrivateKey,
@@ -124,17 +62,35 @@ public actor HostQuicServer {
         remoteAddressExtractor: @escaping @Sendable (NWConnection)
             -> String? = { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
     ) {
+        arbiter = HostSessionArbiter(
+            hostStaticKey: hostStaticKey,
+            peerStore: peerStore,
+            pairingRegistry: pairingRegistry,
+            defaultInputEnabled: configuration.defaultInputEnabled,
+            clock: clock,
+            manualSASVerifier: manualSASVerifier,
+            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailscalePeerPolicy: tailscalePeerPolicy,
+            whoisTimeoutSeconds: whoisTimeoutSeconds
+        )
+        ownsArbiter = true
         self.hostStaticKey = hostStaticKey
-        self.peerStore = peerStore
         self.configuration = configuration
-        self.pairingRegistry = pairingRegistry
-        self.clock = clock
-        self.manualSASVerifier = manualSASVerifier
-        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
-        self.tailscalePeerPolicy = tailscalePeerPolicy
-        self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
         self.remoteAddressExtractor = remoteAddressExtractor
-        defaultInputEnabled = configuration.defaultInputEnabled
+        queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
+    }
+
+    public init(
+        arbiter: HostSessionArbiter,
+        configuration: HostQuicConfiguration = HostQuicConfiguration(),
+        remoteAddressExtractor: @escaping @Sendable (NWConnection)
+            -> String? = { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
+    ) {
+        self.arbiter = arbiter
+        ownsArbiter = false
+        hostStaticKey = arbiter.hostStaticKey
+        self.configuration = configuration
+        self.remoteAddressExtractor = remoteAddressExtractor
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
 
@@ -143,46 +99,84 @@ public actor HostQuicServer {
     }
 
     public var activePeerPublicKey: NoisePublicKey? {
-        activeConnection?.peerPublicKey
+        get async {
+            await arbiter.activePeerPublicKey
+        }
     }
 
     public var activeSessionID: UUID? {
-        activeConnection?.id
+        get async {
+            await arbiter.activeSessionID
+        }
     }
 
     public var activeShortAuthenticationString: String? {
-        activeConnection?.shortAuthenticationString
+        get async {
+            await arbiter.activeShortAuthenticationString
+        }
     }
 
     public var currentSessionPhase: SessionPhase? {
-        activeConnection?.stateMachine.phase
-    }
-
-    public func sessionPhase(for sessionID: UUID) -> SessionPhase? {
-        guard let active = activeConnection, active.id == sessionID else {
-            return nil
+        get async {
+            await arbiter.currentSessionPhase
         }
-        return active.stateMachine.phase
     }
 
-    public func setFrameHandler(_ handler: FrameHandler?) {
-        frameHandler = handler
+    var activeConnection: HostSessionArbiter.ActiveConnection? {
+        get async {
+            await arbiter.activeConnection
+        }
     }
 
-    public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
-        rejectedInputHandler = handler
+    var acceptedChannels: [UUID: any HostSessionWireChannel] {
+        get async {
+            await arbiter.acceptedChannels(forListener: listenerID)
+        }
     }
 
-    public func setSessionEventHandler(_ handler: SessionEventHandler?) {
-        sessionEventHandler = handler
+    var pendingStartConnectionCount: Int {
+        pendingStartConnections.values.reduce(0) { $0 + $1.count }
     }
 
-    public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) {
-        manualSASVerifier = verifier
+    public func sessionPhase(for sessionID: UUID) async -> SessionPhase? {
+        await arbiter.sessionPhase(for: sessionID)
     }
 
-    public func setDefaultInputEnabled(_ enabled: Bool) {
-        defaultInputEnabled = enabled
+    public func setFrameHandler(_ handler: FrameHandler?) async {
+        guard let handler else {
+            await arbiter.setFrameHandler(nil)
+            return
+        }
+        await arbiter.setFrameHandler { [weak self] sessionID, action, _ in
+            guard let self else {
+                return
+            }
+            await handler(sessionID, action, self)
+        }
+    }
+
+    public func setRejectedInputHandler(_ handler: RejectedInputHandler?) async {
+        await arbiter.setRejectedInputHandler(handler)
+    }
+
+    public func setSessionEventHandler(_ handler: SessionEventHandler?) async {
+        await arbiter.setSessionEventHandler(handler)
+    }
+
+    public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) async {
+        await arbiter.setManualSASVerifier(verifier)
+    }
+
+    public func setDefaultInputEnabled(_ enabled: Bool) async {
+        await arbiter.setDefaultInputEnabled(enabled)
+    }
+
+    public func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
+        await arbiter.setTailscaleLocalAPIClient(client)
+    }
+
+    public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
+        await arbiter.setTailscalePeerPolicy(policy)
     }
 
     public func beginPairing(
@@ -190,20 +184,22 @@ public actor HostQuicServer {
         ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
         preSharedKey: NoisePreSharedKey = .generate()
     ) async -> PairingTicket {
-        pairingOfferGeneration &+= 1
-        let offerGeneration = pairingOfferGeneration
-        activeManualOfferID = nil
-        cancelAllManualSASTasks()
-        let ticket = await pairingRegistry.issueTicket(
-            mode: mode,
-            nowUnixSeconds: clock(),
-            ttlSeconds: ttlSeconds,
-            preSharedKey: preSharedKey
-        )
-        if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
-            activeManualOfferID = ticket.offerID
-        }
-        return ticket
+        await arbiter.beginPairing(mode: mode, ttlSeconds: ttlSeconds, preSharedKey: preSharedKey)
+    }
+
+    public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        try await arbiter.setInputEnabled(enabled, forSession: sessionID)
+    }
+
+    public func revokePeer(
+        publicKey: NoisePublicKey,
+        reason: String = "peer revoked"
+    ) async throws(NetworkAdapterError) {
+        try await arbiter.revokePeer(publicKey: publicKey, reason: reason)
+    }
+
+    public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        try await arbiter.sendFrame(frame, forSession: sessionID)
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
@@ -244,13 +240,13 @@ public actor HostQuicServer {
         }
         startingListeners.removeValue(forKey: listenEpoch)
         let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
-        let previousListener = listener
-        previousListener?.cancel()
+        listener?.cancel()
         configureBonjourService(on: nwListener, port: readyPort)
         listener = nwListener
         listeningPort = readyPort
         serverEpoch = listenEpoch
         isStopped = false
+        await arbiter.registerListenerEpoch(listenEpoch, for: listenerID)
         for queuedConnection in queuedConnections {
             Task {
                 await self.handleIncomingConnection(queuedConnection, acceptedEpoch: listenEpoch)
@@ -273,23 +269,6 @@ public actor HostQuicServer {
         listeningPort = nil
         let pendingConnections = Array(connectingConnections.values)
         connectingConnections.removeAll()
-        let unauthenticatedChannels = Array(acceptedChannels.values)
-        acceptedChannels.removeAll()
-        let inFlightWhoisTasks = Array(activeWhoisTasks.values)
-        activeWhoisTasks.removeAll()
-        let pendingChannels = invalidateAllPendingHandshakes()
-        pairingOfferGeneration &+= 1
-        activeManualOfferID = nil
-        cancelAllManualSASTasks()
-        let activeChannel = activeConnection?.channel
-        activeConnection = nil
-        let displacedChannels = displacedConnections.values.map(\.channel)
-        displacedConnections.removeAll()
-        liveSessionIDs.removeAll()
-
-        for whoisTask in inFlightWhoisTasks {
-            whoisTask.cancel()
-        }
 
         for pendingListener in pendingListeners {
             pendingListener.cancel()
@@ -300,69 +279,20 @@ public actor HostQuicServer {
         for pendingConnection in pendingConnections {
             pendingConnection.cancel()
         }
-        for channel in unauthenticatedChannels {
-            await channel.close()
+        if ownsArbiter {
+            await arbiter.stopAll()
+        } else {
+            await arbiter.invalidateListener(listenerID)
         }
-        for pendingChannel in pendingChannels {
-            await pendingChannel.close()
-        }
-        for displacedChannel in displacedChannels {
-            await displacedChannel.close()
-        }
-        await activeChannel?.close()
     }
 
-    public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
-        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
-            throw .connectionClosed
-        }
-        do {
-            try active.stateMachine.setInputEnabled(enabled)
-        } catch {
-            throw .protocolViolation(error)
-        }
-        activeConnection = active
-    }
-
-    public func revokePeer(
-        publicKey: NoisePublicKey,
-        reason: String = "peer revoked"
-    ) async throws(NetworkAdapterError) {
-        activeRevocations[publicKey, default: 0] += 1
-        defer { decrementActiveRevocation(for: publicKey) }
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
-            await pendingChannel.close()
-        }
-        try await peerStore.revokePeer(publicKey: publicKey)
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
-            await pendingChannel.close()
-        }
-        await disconnectDisplacedSessions(for: publicKey)
-        guard let active = activeConnection, active.peerPublicKey == publicKey else {
-            return
-        }
-        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await sendFrame(frame, forSession: active.id)
-        }
-        if activeConnection?.id == active.id {
-            activeConnection = nil
-        }
-        await active.channel.close()
-    }
-}
-
-public extension HostQuicServer {
-    func authenticatePeer(
+    public func authenticatePeer(
         on channel: QuicStreamChannel,
         remoteAddress: String? = nil
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        if !isStopped, serverEpoch == 0 {
+            await arbiter.registerListenerEpoch(0, for: listenerID)
+        }
         guard let session = try await authenticatePeer(
             on: channel,
             remoteAddress: remoteAddress,
@@ -373,77 +303,127 @@ public extension HostQuicServer {
         return session
     }
 
-    func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
-        guard var active = activeConnection,
-              sessionID == nil || active.id == sessionID,
-              isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            throw .connectionClosed
-        }
-        let ciphertext: Data
-        do {
-            ciphertext = try active.transport.encrypt(frame.encode())
-        } catch {
-            throw .noise(error)
-        }
-        activeConnection = active
-        try await active.channel.sendLengthPrefixedCiphertext(ciphertext)
-    }
-
-    func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
-        while let current = activeConnection,
-              current.id == sessionID,
-              isTailscaleConnectionAllowedSynchronously(current) {
-            let ciphertext = try await current.channel.readLengthPrefixedCiphertext()
-            guard var latest = activeConnection,
-                  latest.id == sessionID,
-                  isTailscaleConnectionAllowedSynchronously(latest)
-            else {
-                return
-            }
-            let plaintext: Data
-            do {
-                plaintext = try latest.transport.decrypt(ciphertext)
-            } catch {
-                activeConnection = latest
-                throw .noise(error)
-            }
-            let action: SessionAction
-            do throws(ProtocolError) {
-                let frame = try WireFrame.decode(plaintext)
-                if frame.channel == .control,
-                   case .setInputEnabled = try ControlMessage.decode(frame.payload) {
-                    throw ProtocolError.inputDisabledByHost
-                }
-                action = try latest.stateMachine.handleIncomingFrame(frame)
-            } catch ProtocolError.inputDisabledByHost {
-                activeConnection = latest
-                if let rejectedInputHandler {
-                    await rejectedInputHandler(.inputDisabledByHost)
-                }
-                continue
-            } catch {
-                activeConnection = latest
-                throw .protocolViolation(error)
-            }
-            activeConnection = latest
-            if let frameHandler {
-                await frameHandler(sessionID, action, self)
-            }
-            if case .terminate = action {
-                if activeConnection?.id == sessionID {
-                    activeConnection = nil
-                }
-                await latest.channel.close()
-                return
+    func setReadyDeliverySender(
+        _ sender: @escaping @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void
+    ) async {
+        await arbiter.setReadyDeliverySender { channel, bytes throws(NetworkAdapterError) in
+            if let quicChannel = channel as? QuicStreamChannel {
+                try await sender(quicChannel, bytes)
+            } else {
+                try await channel.sendHandshakeBytes(bytes)
             }
         }
     }
 }
 
-extension HostQuicServer {
-    var pendingStartConnectionCount: Int {
-        pendingStartConnections.values.reduce(0) { $0 + $1.count }
+private extension HostQuicServer {
+    func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
+            return
+        }
+        let remoteAddress = remoteAddressExtractor(connection)
+        guard let session = await authenticateOrRejectIncoming(
+            on: channel,
+            remoteAddress: remoteAddress,
+            acceptedEpoch: acceptedEpoch
+        ) else {
+            await channel.close()
+            return
+        }
+        await arbiter.runActiveSessionLoop(session: session, on: channel)
+    }
+
+    func prepareIncomingChannel(
+        _ connection: NWConnection,
+        acceptedEpoch: UInt64
+    ) async -> QuicStreamChannel? {
+        guard !isStopped, acceptedEpoch == serverEpoch else {
+            abortUnstartedConnection(connection)
+            return nil
+        }
+        let connectionID = UUID()
+        connectingConnections[connectionID] = connection
+        do {
+            try await waitUntilConnectionReady(connection, queue: queue)
+        } catch {
+            connectingConnections.removeValue(forKey: connectionID)
+            connection.cancel()
+            return nil
+        }
+        connectingConnections.removeValue(forKey: connectionID)
+        guard !isStopped, acceptedEpoch == serverEpoch else {
+            connection.cancel()
+            return nil
+        }
+        return QuicStreamChannel(connection: connection)
+    }
+
+    func authenticateOrRejectIncoming(
+        on channel: QuicStreamChannel,
+        remoteAddress: String?,
+        acceptedEpoch: UInt64
+    ) async -> AuthenticatedPeerSession? {
+        do {
+            return try await authenticatePeer(
+                on: channel,
+                remoteAddress: remoteAddress,
+                acceptedEpoch: acceptedEpoch
+            )
+        } catch {
+            if !isStopped, acceptedEpoch == serverEpoch,
+               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
+                try? await channel.sendRaw(rejectionData)
+            }
+            return nil
+        }
+    }
+
+    func authenticatePeer(
+        on channel: QuicStreamChannel,
+        remoteAddress: String?,
+        acceptedEpoch: UInt64
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
+        try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        let channelID = await arbiter.trackAcceptedChannel(channel, listenerID: listenerID)
+        do throws(NetworkAdapterError) {
+            let clientMessage = try await channel.readClientHandshake()
+            try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+
+            let routeContext = try await arbiter.authorizeTailscalePeer(
+                remoteAddress: remoteAddress,
+                listenerID: listenerID,
+                acceptedEpoch: acceptedEpoch,
+                channelID: channelID,
+                on: channel
+            )
+            let session = try await arbiter.authenticateClientMessage(
+                clientMessage,
+                routeContext: routeContext,
+                on: channel
+            )
+            await arbiter.untrackAcceptedChannel(channelID)
+            return session
+        } catch {
+            await arbiter.untrackAcceptedChannel(channelID)
+            throw error
+        }
+    }
+
+    func acceptIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        if startingListeners[acceptedEpoch] != nil {
+            pendingStartConnections[acceptedEpoch, default: []].append(connection)
+            return
+        }
+        await handleIncomingConnection(connection, acceptedEpoch: acceptedEpoch)
+    }
+
+    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
+        startingListeners.removeValue(forKey: listenEpoch)
+        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
+        for queuedConnection in queuedConnections {
+            abortUnstartedConnection(queuedConnection)
+        }
+        nwListener.cancel()
     }
 
     func abortUnstartedConnection(_ connection: NWConnection) {
@@ -461,25 +441,6 @@ extension HostQuicServer {
             }
         }
         connection.start(queue: queue)
-    }
-}
-
-private extension HostQuicServer {
-    func acceptIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
-        if startingListeners[acceptedEpoch] != nil {
-            pendingStartConnections[acceptedEpoch, default: []].append(connection)
-            return
-        }
-        await handleIncomingConnection(connection, acceptedEpoch: acceptedEpoch)
-    }
-
-    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
-        startingListeners.removeValue(forKey: listenEpoch)
-        let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
-        for queuedConnection in queuedConnections {
-            abortUnstartedConnection(queuedConnection)
-        }
-        nwListener.cancel()
     }
 
     func configureBonjourService(on nwListener: NWListener, port: UInt16) {

@@ -138,13 +138,15 @@ public struct HandshakeState: Sendable {
             sendCipher = c2
             receiveCipher = c1
         }
+        let subkeys = symmetricState.deriveDualWebSocketSubkeys()
         return TransportSession(
             role: role,
             sendCipher: sendCipher,
             receiveCipher: receiveCipher,
             handshakeHash: symmetricState.handshakeHash,
             remoteStaticPublicKey: remoteStatic,
-            maxPayloadBytes: maxPayloadBytes
+            maxPayloadBytes: maxPayloadBytes,
+            dualWebSocketSubkeys: subkeys
         )
     }
 

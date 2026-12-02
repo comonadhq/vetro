@@ -337,6 +337,9 @@ extension WorkspaceStore {
             true
         case .unauthorizedPeer,
              .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .quickTunnelApprovalDenied,
              .noise,
              .identityGenerationFailed,
              .listenerFailed,
@@ -351,6 +354,11 @@ extension WorkspaceStore {
              .manualVerificationDenied,
              .peerPersistenceFailed,
              .tailscaleLocalAPIUnavailable,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
              .protocolViolation:
             false
         }

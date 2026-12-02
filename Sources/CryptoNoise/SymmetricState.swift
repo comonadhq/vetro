@@ -68,11 +68,31 @@ struct SymmetricState: Sendable {
         return plaintext
     }
 
+    struct DualWebSocketSubkeyMaterial: Sendable {
+        let initiatorKey: Data
+        let responderKey: Data
+        let bindingToken: Data
+    }
+
     func split() throws(NoiseError) -> (CipherState, CipherState) {
         let (tempKey1, tempKey2) = Self.hkdf2(chainingKey: chainingKey, inputKeyMaterial: Data())
         let c1 = try CipherState(keyBytes: tempKey1)
         let c2 = try CipherState(keyBytes: tempKey2)
         return (c1, c2)
+    }
+
+    func deriveDualWebSocketSubkeys(
+        domain: Data = Data("vetro-dual-wss-media-v1".utf8)
+    ) -> DualWebSocketSubkeyMaterial {
+        var saltInput = handshakeHash
+        saltInput.append(domain)
+        let prk = Self.hmacSHA256(key: chainingKey, data: saltInput)
+        let derived = Self.hkdf3(chainingKey: prk, inputKeyMaterial: domain)
+        return DualWebSocketSubkeyMaterial(
+            initiatorKey: derived.chainingKey,
+            responderKey: derived.tempHash,
+            bindingToken: derived.tempKey
+        )
     }
 
     static func hkdf2(chainingKey: Data, inputKeyMaterial: Data) -> (Data, Data) {

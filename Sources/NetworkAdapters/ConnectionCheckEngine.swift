@@ -315,32 +315,49 @@ private extension ConnectionCheckEngine {
     }
 
     func mapProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus {
+        if let tunnelStatus = mapCloudflareProbeError(error) {
+            return tunnelStatus
+        }
         switch error {
         case let .tailscalePeerDenied(reason):
-            .authFailed(reason: "Tailscale access denied: \(reason)")
+            return .authFailed(reason: "Tailscale access denied: \(reason)")
         case let .tailscaleLocalAPIUnavailable(reason):
-            .unreachable(reason: "Tailscale LocalAPI unavailable: \(reason)")
+            return .unreachable(reason: "Tailscale LocalAPI unavailable: \(reason)")
         case .unauthorizedPeer, .noise:
-            .authFailed(reason: "Host rejected this Client key. Re-pair if this device was revoked.")
+            return .authFailed(reason: "Host rejected this Client key. Re-pair if this device was revoked.")
         case .hostBusy:
-            .unreachable(reason: "Host is busy with another active Client.")
+            return .unreachable(reason: "Host is busy with another active Client.")
         case .requestTimedOut:
-            .unreachable(reason: "Connection timed out.")
+            return .unreachable(reason: "Connection timed out.")
         case let .connectionFailed(reason):
-            .unreachable(reason: reason)
+            return .unreachable(reason: reason)
         case .connectionClosed:
-            .unreachable(reason: "Connection closed before handshake completed.")
-        case .invalidHandshakeHeader,
-             .messageTooLarge,
-             .pairingNotActive,
-             .pairingTokenExpired,
-             .pairingTokenReplayed,
-             .manualVerificationDenied,
-             .identityGenerationFailed,
-             .listenerFailed,
-             .peerPersistenceFailed,
-             .protocolViolation:
-            .unreachable(reason: "\(error)")
+            return .unreachable(reason: "Connection closed before handshake completed.")
+        default:
+            return .unreachable(reason: "\(error)")
+        }
+    }
+
+    func mapCloudflareProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus? {
+        switch error {
+        case let .cloudflareAccessUnauthorized(reason):
+            .authFailed(reason: "Cloudflare Access sign-in required: \(reason)")
+        case let .cloudflareAccessForbidden(reason):
+            .authFailed(reason: "Cloudflare Access denied: \(reason)")
+        case let .cloudflareJWKSUnavailable(reason):
+            .unreachable(reason: "Cloudflare Access JWKS unavailable: \(reason)")
+        case .quickTunnelDisabled:
+            .unreachable(reason: "Host Quick Tunnel is turned off.")
+        case .quickTunnelExpired:
+            .unreachable(reason: "Host Quick Tunnel session expired.")
+        case .quickTunnelApprovalDenied:
+            .authFailed(reason: "Host denied Quick Tunnel Pairing approval.")
+        case let .dualWebSocketMediaBindFailed(reason):
+            .unreachable(reason: "Dual-WSS media lane failed: \(reason)")
+        case let .cloudflaredUnavailable(reason):
+            .unreachable(reason: "cloudflared unavailable: \(reason)")
+        default:
+            nil
         }
     }
 }

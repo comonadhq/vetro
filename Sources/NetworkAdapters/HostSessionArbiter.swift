@@ -1,0 +1,362 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import TransportCore
+
+public enum PeerTransportKind: Equatable, Sendable {
+    case localNetwork
+    case tailscaleDirect
+    case cloudflareNamedTunnel
+    case cloudflareQuickTunnel
+
+    public var isCloudflareTunnel: Bool {
+        switch self {
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            true
+        case .localNetwork, .tailscaleDirect:
+            false
+        }
+    }
+}
+
+public struct ManualSASRequest: Equatable, Sendable {
+    public let ticketID: Data
+    public let attemptID: UUID
+    public let shortAuthenticationString: String
+}
+
+public struct QuickTunnelApprovalRequest: Equatable, Sendable {
+    public let attemptID: UUID
+    public let peerName: String
+    public let shortAuthenticationString: String
+}
+
+public struct AuthenticatedPeerSession: Sendable {
+    public let sessionID: UUID
+    public let peerID: String
+    public let peerPublicKey: NoisePublicKey
+    public let shortAuthenticationString: String
+    public let wasNewlyPaired: Bool
+    public let sessionState: SessionStateMachine
+    public let transportKind: PeerTransportKind
+
+    public init(
+        sessionID: UUID,
+        peerID: String,
+        peerPublicKey: NoisePublicKey,
+        shortAuthenticationString: String,
+        wasNewlyPaired: Bool,
+        sessionState: SessionStateMachine,
+        transportKind: PeerTransportKind = .localNetwork
+    ) {
+        self.sessionID = sessionID
+        self.peerID = peerID
+        self.peerPublicKey = peerPublicKey
+        self.shortAuthenticationString = shortAuthenticationString
+        self.wasNewlyPaired = wasNewlyPaired
+        self.sessionState = sessionState
+        self.transportKind = transportKind
+    }
+}
+
+public enum HostSessionEvent: Sendable {
+    case connected(AuthenticatedPeerSession)
+    case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
+}
+
+protocol HostSessionMediaSender: AnyObject, Sendable {
+    func enqueueMediaFrame(_ frame: WireFrame) async
+    func closeMedia() async
+}
+
+protocol HostSessionWireChannel: AnyObject, Sendable {
+    func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError)
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data
+    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError)
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
+    func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
+    func close() async
+}
+
+extension QuicStreamChannel: HostSessionWireChannel {
+    func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError) {
+        try await sendRaw(data)
+    }
+
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
+        try await readLengthPrefixedCiphertext()
+    }
+
+    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        try await sendLengthPrefixedCiphertext(ciphertext)
+    }
+
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        try await readLengthPrefixedCiphertext()
+    }
+}
+
+struct PeerRouteContext: Sendable {
+    let listenerID: UUID
+    let acceptedEpoch: UInt64
+    let transportKind: PeerTransportKind
+    let remoteAddress: String?
+    let tailscalePeerIdentity: TailscalePeerIdentity?
+    let tailscaleLocalAPIGeneration: UInt64?
+    let requiresQuickTunnelApproval: Bool
+}
+
+struct MediaSubsessionRegistration: Sendable {
+    let mediaSender: any HostSessionMediaSender
+    let rollback: @Sendable () async -> Void
+}
+
+public actor HostSessionArbiter {
+    public typealias Clock = @Sendable () -> Int64
+    public typealias ManualSASVerifier = @Sendable (ManualSASRequest) async -> Bool
+    public typealias QuickTunnelApprovalVerifier = @Sendable (QuickTunnelApprovalRequest) async -> Bool
+    public typealias FrameHandler = @Sendable (UUID, SessionAction, HostSessionArbiter) async -> Void
+    public typealias RejectedInputHandler = @Sendable (ProtocolError) async -> Void
+    public typealias SessionEventHandler = @Sendable (HostSessionEvent) async -> Void
+
+    typealias MediaSubsessionRegistrar = @Sendable (
+        UUID,
+        TransportSession
+    ) async throws(NetworkAdapterError) -> MediaSubsessionRegistration
+    typealias MediaProbeRegistrar = @Sendable (TransportSession) async throws(NetworkAdapterError) -> Void
+
+    struct ActiveConnection {
+        let id: UUID
+        let listenerID: UUID
+        let peerPublicKey: NoisePublicKey
+        let revocationGeneration: UInt64
+        let channel: any HostSessionWireChannel
+        let mediaSender: (any HostSessionMediaSender)?
+        var transport: TransportSession
+        var stateMachine: SessionStateMachine
+        let shortAuthenticationString: String
+        let transportKind: PeerTransportKind
+        let remoteAddress: String?
+        var tailscalePeerIdentity: TailscalePeerIdentity?
+        var tailscalePolicyGeneration: UInt64
+        var tailscaleLocalAPIGeneration: UInt64?
+    }
+
+    struct PendingHandshake {
+        let peerPublicKey: NoisePublicKey
+        let channel: any HostSessionWireChannel
+        let listenerID: UUID
+        let serverEpoch: UInt64
+        let revocationGeneration: UInt64
+        var isPersistingPeer: Bool
+        var isInvalidated: Bool
+    }
+
+    public let hostStaticKey: NoisePrivateKey
+
+    let peerStore: any PeerStore
+    let pairingRegistry: PairingRegistry
+    let clock: Clock
+    var manualSASVerifier: ManualSASVerifier
+    var quickTunnelApprovalVerifier: QuickTunnelApprovalVerifier
+    var defaultInputEnabled: Bool
+    var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    var tailscaleLocalAPIGeneration: UInt64 = 0
+    var tailscalePeerPolicy: TailscalePeerPolicy
+    var tailscalePolicyGeneration: UInt64 = 0
+    let whoisTimeoutSeconds: TimeInterval
+
+    var listenerEpochs: [UUID: UInt64] = [:]
+    var activeConnection: ActiveConnection?
+    var displacedConnections: [UUID: ActiveConnection] = [:]
+    var liveSessionIDs: Set<UUID> = []
+    var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
+    var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
+    var pendingHandshakes: [UUID: PendingHandshake] = [:]
+    var activeApprovalTasks: [UUID: Task<Bool, Never>] = [:]
+    var pairingOfferGeneration: UInt64 = 0
+    var activeManualOfferID: UUID?
+    var revocationGenerations: [NoisePublicKey: UInt64] = [:]
+    var activeRevocations: [NoisePublicKey: Int] = [:]
+    var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
+    var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
+    var readyDeliverySender: @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void = {
+        try await $0.sendHandshakeBytes($1)
+    }
+
+    var frameHandler: FrameHandler?
+    var rejectedInputHandler: RejectedInputHandler?
+    var sessionEventHandler: SessionEventHandler?
+
+    public init(
+        hostStaticKey: NoisePrivateKey,
+        peerStore: any PeerStore,
+        pairingRegistry: PairingRegistry = PairingRegistry(),
+        defaultInputEnabled: Bool = true,
+        clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
+        manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
+        quickTunnelApprovalVerifier: @escaping QuickTunnelApprovalVerifier = { _ in false },
+        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        whoisTimeoutSeconds: TimeInterval = 3.0
+    ) {
+        self.hostStaticKey = hostStaticKey
+        self.peerStore = peerStore
+        self.pairingRegistry = pairingRegistry
+        self.defaultInputEnabled = defaultInputEnabled
+        self.clock = clock
+        self.manualSASVerifier = manualSASVerifier
+        self.quickTunnelApprovalVerifier = quickTunnelApprovalVerifier
+        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailscalePeerPolicy = tailscalePeerPolicy
+        self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
+    }
+
+    public var activePeerPublicKey: NoisePublicKey? {
+        activeConnection?.peerPublicKey
+    }
+
+    public var activeSessionID: UUID? {
+        activeConnection?.id
+    }
+
+    public var activeShortAuthenticationString: String? {
+        activeConnection?.shortAuthenticationString
+    }
+
+    public var activeTransportKind: PeerTransportKind? {
+        activeConnection?.transportKind
+    }
+
+    public var currentSessionPhase: SessionPhase? {
+        activeConnection?.stateMachine.phase
+    }
+
+    public func sessionPhase(for sessionID: UUID) -> SessionPhase? {
+        guard let active = activeConnection, active.id == sessionID else {
+            return nil
+        }
+        return active.stateMachine.phase
+    }
+
+    public func setFrameHandler(_ handler: FrameHandler?) {
+        frameHandler = handler
+    }
+
+    public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
+        rejectedInputHandler = handler
+    }
+
+    public func setSessionEventHandler(_ handler: SessionEventHandler?) {
+        sessionEventHandler = handler
+    }
+
+    public func setManualSASVerifier(_ verifier: @escaping ManualSASVerifier) {
+        manualSASVerifier = verifier
+    }
+
+    public func setQuickTunnelApprovalVerifier(_ verifier: @escaping QuickTunnelApprovalVerifier) {
+        quickTunnelApprovalVerifier = verifier
+    }
+
+    public func setDefaultInputEnabled(_ enabled: Bool) {
+        defaultInputEnabled = enabled
+    }
+
+    public func beginPairing(
+        mode: PairingChannelMode,
+        ttlSeconds: Int64 = PairingTicket.defaultTTLSeconds,
+        preSharedKey: NoisePreSharedKey = .generate()
+    ) async -> PairingTicket {
+        pairingOfferGeneration &+= 1
+        let offerGeneration = pairingOfferGeneration
+        activeManualOfferID = nil
+        cancelAllApprovalTasks()
+        let ticket = await pairingRegistry.issueTicket(
+            mode: mode,
+            nowUnixSeconds: clock(),
+            ttlSeconds: ttlSeconds,
+            preSharedKey: preSharedKey
+        )
+        if pairingOfferGeneration == offerGeneration, mode.requiresManualSASConfirmation {
+            activeManualOfferID = ticket.offerID
+        }
+        return ticket
+    }
+
+    public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
+        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
+            throw .connectionClosed
+        }
+        do {
+            try active.stateMachine.setInputEnabled(enabled)
+        } catch {
+            throw .protocolViolation(error)
+        }
+        activeConnection = active
+    }
+
+    public func revokePeer(
+        publicKey: NoisePublicKey,
+        reason: String = "peer revoked"
+    ) async throws(NetworkAdapterError) {
+        activeRevocations[publicKey, default: 0] += 1
+        defer { decrementActiveRevocation(for: publicKey) }
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
+        revocationGenerations[publicKey, default: 0] &+= 1
+        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
+            await pendingChannel.close()
+        }
+        try await peerStore.revokePeer(publicKey: publicKey)
+        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
+        activeSavedPairingAttempts.removeValue(forKey: publicKey)
+        revocationGenerations[publicKey, default: 0] &+= 1
+        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
+            await pendingChannel.close()
+        }
+        await disconnectDisplacedSessions(for: publicKey)
+        guard let active = activeConnection, active.peerPublicKey == publicKey else {
+            return
+        }
+        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await sendFrame(frame, forSession: active.id)
+        }
+        if activeConnection?.id == active.id {
+            activeConnection = nil
+        }
+        await active.mediaSender?.closeMedia()
+        await active.channel.close()
+    }
+
+    public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        guard var active = activeConnection,
+              sessionID == nil || active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            throw .connectionClosed
+        }
+        if frame.channel.webSocketLane == .media, let mediaSender = active.mediaSender {
+            await mediaSender.enqueueMediaFrame(frame)
+            return
+        }
+        let ciphertext: Data
+        do {
+            ciphertext = try active.transport.encrypt(frame.encode())
+        } catch {
+            throw .noise(error)
+        }
+        activeConnection = active
+        try await active.channel.sendEncryptedFrame(ciphertext)
+    }
+
+    public func stopAll() async {
+        for listenerID in Array(listenerEpochs.keys) {
+            await invalidateListener(listenerID)
+        }
+        pairingOfferGeneration &+= 1
+        activeManualOfferID = nil
+        cancelAllApprovalTasks()
+    }
+}

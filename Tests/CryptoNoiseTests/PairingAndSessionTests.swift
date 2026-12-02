@@ -131,6 +131,40 @@ struct PairingAndSessionTests {
         #expect(hostSession.isRemoteStaticAuthorized(in: [unknownPeer, hostSession.remoteStaticPublicKey]) == true)
     }
 
+    @Test("Dual-WSS HKDF media subsession derives matching independent keys and one-time bind material")
+    func dualWebSocketMediaSubsessionDerivation() throws {
+        let (initiatorControl, responderControl) = try makeCompletedSessionPair(pattern: .ikPSK2)
+        var initiatorSub = try initiatorControl.deriveDualWebSocketMediaSubsession()
+        var responderSub = try responderControl.deriveDualWebSocketMediaSubsession()
+
+        #expect(initiatorSub.bindingToken.count == DualWebSocketSubsession.bindingTokenByteCount)
+        #expect(initiatorSub.bindID.count == DualWebSocketSubsession.bindIDByteCount)
+        #expect(initiatorSub.bindingToken == responderSub.bindingToken)
+        #expect(initiatorSub.bindID == responderSub.bindID)
+        #expect(initiatorSub.bindID != initiatorSub.bindingToken.prefix(DualWebSocketSubsession.bindIDByteCount))
+
+        let videoBytes = Data("keyframe-bytes".utf8)
+        let hostCiphertext = try responderSub.mediaSession.encrypt(videoBytes)
+        #expect(try initiatorSub.mediaSession.decrypt(hostCiphertext) == videoBytes)
+
+        var controlReceiver = initiatorControl
+        #expect(throws: NoiseError.authenticationFailed) {
+            try controlReceiver.decrypt(hostCiphertext)
+        }
+
+        let clientBindProof = try initiatorSub.mediaSession.encrypt(Data("bind-proof".utf8))
+        #expect(try responderSub.mediaSession.decrypt(clientBindProof) == Data("bind-proof".utf8))
+
+        let (otherInitiator, _) = try makeCompletedSessionPair(pattern: .ikPSK2)
+        let otherSub = try otherInitiator.deriveDualWebSocketMediaSubsession()
+        #expect(otherSub.bindingToken != initiatorSub.bindingToken)
+        #expect(otherSub.bindID != initiatorSub.bindID)
+
+        #expect(throws: NoiseError.invalidHandshakeState) {
+            _ = try initiatorSub.mediaSession.deriveDualWebSocketMediaSubsession()
+        }
+    }
+
     private func makeCompletedSessionPair(pattern: NoisePattern) throws -> (TransportSession, TransportSession) {
         let clientStatic = NoisePrivateKey()
         let hostStatic = NoisePrivateKey()

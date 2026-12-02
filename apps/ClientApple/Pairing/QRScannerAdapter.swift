@@ -427,13 +427,21 @@ private extension QRScannerAdapter {
         switch error {
         case .manualVerificationDenied,
              .hostBusy,
-             .peerPersistenceFailed:
+             .peerPersistenceFailed,
+             .quickTunnelApprovalDenied:
             true
         case .pairingNotActive,
              .pairingTokenExpired,
              .pairingTokenReplayed,
              .unauthorizedPeer,
              .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
              .noise,
              .identityGenerationFailed,
              .listenerFailed,

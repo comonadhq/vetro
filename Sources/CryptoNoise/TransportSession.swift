@@ -1,6 +1,21 @@
 import CryptoKit
 import Foundation
 
+public struct DualWebSocketSubsession: Sendable {
+    public static let bindIDByteCount = 16
+    public static let bindingTokenByteCount = 32
+
+    public var mediaSession: TransportSession
+    public let bindingToken: Data
+    public let bindID: Data
+
+    public init(mediaSession: TransportSession, bindingToken: Data, bindID: Data) {
+        self.mediaSession = mediaSession
+        self.bindingToken = bindingToken
+        self.bindID = bindID
+    }
+}
+
 public struct TransportSession: Sendable {
     public static let defaultMaxPayloadBytes = 4 * 1024 * 1024
 
@@ -11,6 +26,7 @@ public struct TransportSession: Sendable {
 
     private var sendCipher: CipherState
     private var receiveCipher: CipherState
+    private let dualWebSocketSubkeys: SymmetricState.DualWebSocketSubkeyMaterial?
 
     public init(
         role: NoiseRole,
@@ -20,12 +36,70 @@ public struct TransportSession: Sendable {
         remoteStaticPublicKey: NoisePublicKey,
         maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
     ) {
+        self.init(
+            role: role,
+            sendCipher: sendCipher,
+            receiveCipher: receiveCipher,
+            handshakeHash: handshakeHash,
+            remoteStaticPublicKey: remoteStaticPublicKey,
+            maxPayloadBytes: maxPayloadBytes,
+            dualWebSocketSubkeys: nil
+        )
+    }
+
+    init(
+        role: NoiseRole,
+        sendCipher: CipherState,
+        receiveCipher: CipherState,
+        handshakeHash: Data,
+        remoteStaticPublicKey: NoisePublicKey,
+        maxPayloadBytes: Int,
+        dualWebSocketSubkeys: SymmetricState.DualWebSocketSubkeyMaterial?
+    ) {
         self.role = role
         self.sendCipher = sendCipher
         self.receiveCipher = receiveCipher
         self.handshakeHash = handshakeHash
         self.remoteStaticPublicKey = remoteStaticPublicKey
         self.maxPayloadBytes = maxPayloadBytes
+        self.dualWebSocketSubkeys = dualWebSocketSubkeys
+    }
+
+    public func deriveDualWebSocketMediaSubsession(
+        maxPayloadBytes: Int? = nil
+    ) throws(NoiseError) -> DualWebSocketSubsession {
+        guard let subkeys = dualWebSocketSubkeys else {
+            throw .invalidHandshakeState
+        }
+        let initiatorCipher = try CipherState(keyBytes: subkeys.initiatorKey)
+        let responderCipher = try CipherState(keyBytes: subkeys.responderKey)
+        let send: CipherState
+        let receive: CipherState
+        switch role {
+        case .initiator:
+            send = initiatorCipher
+            receive = responderCipher
+        case .responder:
+            send = responderCipher
+            receive = initiatorCipher
+        }
+        var bindIDInput = Data("vetro-dual-wss-bind-id-v1".utf8)
+        bindIDInput.append(subkeys.bindingToken)
+        let bindID = Data(SHA256.hash(data: bindIDInput).prefix(DualWebSocketSubsession.bindIDByteCount))
+        let session = TransportSession(
+            role: role,
+            sendCipher: send,
+            receiveCipher: receive,
+            handshakeHash: handshakeHash,
+            remoteStaticPublicKey: remoteStaticPublicKey,
+            maxPayloadBytes: maxPayloadBytes ?? self.maxPayloadBytes,
+            dualWebSocketSubkeys: nil
+        )
+        return DualWebSocketSubsession(
+            mediaSession: session,
+            bindingToken: subkeys.bindingToken,
+            bindID: bindID
+        )
     }
 
     public var sendNonce: UInt64 {

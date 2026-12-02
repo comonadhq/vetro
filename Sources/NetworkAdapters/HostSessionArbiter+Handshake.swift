@@ -1,0 +1,301 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import TransportCore
+
+struct MediaRegistrationHooks: Sendable {
+    let sessionRegistrar: HostSessionArbiter.MediaSubsessionRegistrar?
+    let probeRegistrar: HostSessionArbiter.MediaProbeRegistrar?
+
+    static let none = Self(sessionRegistrar: nil, probeRegistrar: nil)
+}
+
+extension HostSessionArbiter {
+    func authenticateClientMessage(
+        _ clientMessage: HandshakeClientMessage,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel,
+        mediaHooks: MediaRegistrationHooks = .none
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
+        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        switch clientMessage {
+        case let .pairing(ticketID, noiseMessage1):
+            return try await authenticatePairingPeer(
+                ticketID: ticketID,
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel,
+                mediaRegistrar: mediaHooks.sessionRegistrar
+            )
+        case let .reconnect(noiseMessage1):
+            return try await authenticateReconnectPeer(
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel,
+                mediaRegistrar: mediaHooks.sessionRegistrar
+            )
+        case let .probe(noiseMessage1):
+            try await authenticateProbePeer(
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel,
+                mediaProbeRegistrar: mediaHooks.probeRegistrar
+            )
+            return nil
+        }
+    }
+
+    private func authenticatePairingPeer(
+        ticketID: Data,
+        noiseMessage1: Data,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel,
+        mediaRegistrar: MediaSubsessionRegistrar?
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
+        let responderResult = try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: .ikPSK2,
+            preSharedKey: ticket.preSharedKey,
+            noiseMessage1: noiseMessage1
+        )
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        let attemptRevocationGeneration = revocationGenerations[remoteKey] ?? 0
+        let attemptID = try reserveHandshakeSlot(
+            for: remoteKey,
+            on: channel,
+            listenerID: routeContext.listenerID,
+            acceptedEpoch: routeContext.acceptedEpoch,
+            expectedRevocationGeneration: attemptRevocationGeneration
+        )
+        defer { releaseHandshakeSlot(attemptID) }
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendHandshakeBytes(message2Bytes)
+
+        var transport = responderResult.transport
+        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
+
+        try await verifyPairingApprovals(
+            attemptID: attemptID,
+            ticket: ticket,
+            responderResult: responderResult,
+            routeContext: routeContext,
+            on: channel
+        )
+        let persistContext = PairingPersistContext(
+            attemptID: attemptID,
+            responderResult: responderResult,
+            routeContext: routeContext,
+            channel: channel,
+            mediaRegistrar: mediaRegistrar
+        )
+        return try await persistAndInstallPairedPeer(persistContext, transport: &transport)
+    }
+
+    private struct PairingPersistContext: Sendable {
+        let attemptID: UUID
+        let responderResult: ResponderHandshakeOutput
+        let routeContext: PeerRouteContext
+        let channel: any HostSessionWireChannel
+        let mediaRegistrar: MediaSubsessionRegistrar?
+    }
+
+    private func verifyPairingApprovals(
+        attemptID: UUID,
+        ticket: PairingTicket,
+        responderResult: ResponderHandshakeOutput,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) {
+        let sas = responderResult.transport.shortAuthenticationString
+        if ticket.mode.requiresManualSASConfirmation {
+            let confirmed = await awaitManualSASConfirmation(
+                attemptID: attemptID,
+                ticket: ticket,
+                sas: sas,
+                on: channel
+            )
+            guard confirmed else {
+                throw .manualVerificationDenied
+            }
+            try ensurePendingAttemptValid(attemptID)
+        }
+        if routeContext.requiresQuickTunnelApproval {
+            let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
+            let approved = await awaitQuickTunnelApproval(
+                attemptID: attemptID,
+                ticket: ticket,
+                peerName: peerName,
+                sas: sas,
+                on: channel
+            )
+            guard approved else {
+                throw .quickTunnelApprovalDenied
+            }
+            try ensurePendingAttemptValid(attemptID)
+        }
+    }
+
+    private func persistAndInstallPairedPeer(
+        _ context: PairingPersistContext,
+        transport: inout TransportSession
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let attemptID = context.attemptID
+        let responderResult = context.responderResult
+        let routeContext = context.routeContext
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        guard let attemptRevocationGeneration = pendingHandshakes[attemptID]?.revocationGeneration else {
+            throw .unauthorizedPeer
+        }
+        let wasAlreadyPaired = try await peerStore.containsPeer(publicKey: remoteKey)
+        try ensurePendingAttemptValid(attemptID)
+        try ensureTailscalePolicyAllows(routeContext)
+
+        let peerID = String(remoteKey.hexString.prefix(16))
+        let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
+        let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
+        pendingHandshakes[attemptID]?.isPersistingPeer = true
+        try await peerStore.savePeer(peer)
+        do throws(NetworkAdapterError) {
+            try ensurePendingAttemptValid(attemptID)
+            activeSavedPairingAttempts[remoteKey, default: [:]][attemptID] = attemptRevocationGeneration
+            let installRequest = SessionInstallRequest(
+                attemptID: attemptID,
+                peerID: peerID,
+                routeContext: routeContext,
+                channel: context.channel,
+                mediaRegistrar: context.mediaRegistrar
+            )
+            return try await installActiveSession(installRequest, transport: &transport)
+        } catch {
+            await rollbackFailedPairingSave(
+                attemptID: attemptID,
+                remoteKey: remoteKey,
+                attemptRevocationGeneration: attemptRevocationGeneration,
+                wasAlreadyPaired: wasAlreadyPaired
+            )
+            throw error
+        }
+    }
+
+    private func rollbackFailedPairingSave(
+        attemptID: UUID,
+        remoteKey: NoisePublicKey,
+        attemptRevocationGeneration: UInt64,
+        wasAlreadyPaired: Bool
+    ) async {
+        removeSavedPairingAttempt(attemptID, for: remoteKey)
+        let wasRevoked = isPeerRevoked(remoteKey, since: attemptRevocationGeneration)
+        let hasCommittedUnrevokedPairing = committedPairingRevocationGenerations[remoteKey].map {
+            !isPeerRevoked(remoteKey, since: $0)
+        } ?? false
+        let hasOtherInFlightUnrevokedSave = (activeSavedPairingAttempts[remoteKey] ?? [:]).values.contains {
+            !isPeerRevoked(remoteKey, since: $0)
+        }
+        let shouldPreservePeer = hasCommittedUnrevokedPairing
+            || hasOtherInFlightUnrevokedSave
+            || (wasAlreadyPaired && !wasRevoked)
+        if !shouldPreservePeer {
+            activeRevocations[remoteKey, default: 0] += 1
+            defer { decrementActiveRevocation(for: remoteKey) }
+            if wasRevoked {
+                revocationGenerations[remoteKey, default: 0] &+= 1
+            }
+            try? await peerStore.revokePeer(publicKey: remoteKey)
+        }
+    }
+
+    private func authenticateReconnectPeer(
+        noiseMessage1: Data,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel,
+        mediaRegistrar: MediaSubsessionRegistrar?
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        let responderResult = try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: .ik,
+            preSharedKey: nil,
+            noiseMessage1: noiseMessage1
+        )
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        try ensurePeerNotRevoking(remoteKey)
+        let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
+        let peers = try await peerStore.loadPeers()
+        let allowedKeys = peers.compactMap { try? $0.noisePublicKey() }
+        guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
+            throw .unauthorizedPeer
+        }
+        let attemptID = try reserveHandshakeSlot(
+            for: remoteKey,
+            on: channel,
+            listenerID: routeContext.listenerID,
+            acceptedEpoch: routeContext.acceptedEpoch,
+            expectedRevocationGeneration: expectedRevocationGeneration
+        )
+        defer { releaseHandshakeSlot(attemptID) }
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendHandshakeBytes(message2Bytes)
+
+        var transport = responderResult.transport
+        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+        try ensurePendingAttemptValid(attemptID)
+        let peerID = String(remoteKey.hexString.prefix(16))
+        let request = SessionInstallRequest(
+            attemptID: attemptID,
+            peerID: peerID,
+            routeContext: routeContext,
+            channel: channel,
+            mediaRegistrar: mediaRegistrar
+        )
+        return try await installActiveSession(request, transport: &transport)
+    }
+
+    private func authenticateProbePeer(
+        noiseMessage1: Data,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel,
+        mediaProbeRegistrar: MediaProbeRegistrar?
+    ) async throws(NetworkAdapterError) {
+        let responderResult = try runResponderNoiseHandshake(
+            hostStaticKey: hostStaticKey,
+            pattern: .ik,
+            preSharedKey: nil,
+            noiseMessage1: noiseMessage1
+        )
+        let remoteKey = responderResult.transport.remoteStaticPublicKey
+        try ensurePeerNotRevoking(remoteKey)
+        let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
+        let peers = try await peerStore.loadPeers()
+        let allowedKeys = peers.compactMap { try? $0.noisePublicKey() }
+        guard responderResult.transport.isRemoteStaticAuthorized(in: allowedKeys) else {
+            throw .unauthorizedPeer
+        }
+        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        try ensureTailscalePolicyAllows(routeContext)
+        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
+            throw .unauthorizedPeer
+        }
+
+        let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
+        try await channel.sendHandshakeBytes(message2Bytes)
+
+        var transport = responderResult.transport
+        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
+        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        try ensureTailscalePolicyAllows(routeContext)
+        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
+            throw .unauthorizedPeer
+        }
+        if let mediaProbeRegistrar {
+            try await mediaProbeRegistrar(transport)
+        }
+        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
+        try await channel.sendHandshakeBytes(readyBytes)
+    }
+}
