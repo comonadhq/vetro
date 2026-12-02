@@ -226,8 +226,13 @@ extension ClientDualWebSocketTransport {
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) {
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
-            try await runWithTimeout(seconds: timeoutSeconds) {
+            try await withSocketDeadline(
+                deadlineFromNow(seconds: timeoutSeconds),
+                lifetime: lifetime
+            ) {
                 try await task.send(.data(data))
             }
         } catch {
@@ -240,8 +245,13 @@ extension ClientDualWebSocketTransport {
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> Data {
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
-            let message = try await runWithTimeout(seconds: timeoutSeconds) {
+            let message = try await withSocketDeadline(
+                deadlineFromNow(seconds: timeoutSeconds),
+                lifetime: lifetime
+            ) {
                 try await task.receive()
             }
             switch message {

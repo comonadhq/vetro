@@ -122,18 +122,6 @@ extension HostDualWebSocketServer {
         )
     }
 
-    func registerProbeSubsession(subsession: DualWebSocketSubsession) {
-        pruneExpiredBinds()
-        if pendingProbeBinds.count >= Self.maxPendingProbes, let oldest = pendingProbeBinds.keys.first {
-            pendingProbeBinds.removeValue(forKey: oldest)
-        }
-        pendingProbeBinds[subsession.bindID] = PendingProbeBind(
-            bindingToken: subsession.bindingToken,
-            mediaTransport: subsession.mediaSession,
-            expiresAtUnixSeconds: clock() + Self.probeBindTTLSeconds
-        )
-    }
-
     func sendUpgradeRejection(_ error: NetworkAdapterError, on stream: LoopbackWebSocketStream) async {
         let response: Data = switch error {
         case let .cloudflareAccessUnauthorized(reason):
@@ -337,35 +325,6 @@ extension HostDualWebSocketServer {
         pending.bindWaiter?.resume(returning: .success(()))
     }
 
-    func completeProbeMediaBind(
-        _ message: DualWebSocketMediaBindMessage,
-        on stream: LoopbackWebSocketStream
-    ) async {
-        guard var pending = pendingProbeBinds.removeValue(forKey: message.bindID),
-              clock() <= pending.expiresAtUnixSeconds
-        else {
-            await rejectMediaBind(on: stream)
-            return
-        }
-        var expected = HandshakeConfirmation.mediaProbeTag
-        expected.append(pending.bindingToken)
-        guard let decrypted = try? pending.mediaTransport.decrypt(
-                  message.encryptedProof,
-                  associatedData: message.bindID
-              ), NoiseEncoding.constantTimeEquals(decrypted, expected),
-              let ack = try? pending.mediaTransport.encrypt(
-                  HandshakeConfirmation.mediaProbeReadyTag,
-                  associatedData: message.bindID
-              ),
-              let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
-        else {
-            await rejectMediaBind(on: stream)
-            return
-        }
-        try? await stream.sendBinaryMessage(readyBytes)
-        await stream.close()
-    }
-
     func rejectMediaBind(on stream: LoopbackWebSocketStream) async {
         if let bytes = try? HandshakeFinalResponse.rejected(.dualWebSocketMediaBindFailed).encode() {
             try? await stream.sendBinaryMessage(bytes)
@@ -400,12 +359,15 @@ extension HostDualWebSocketServer {
 
     func pruneExpiredBinds() {
         let now = clock()
+        let monotonicNow = ContinuousClock.now
         for (bindID, bind) in pendingMediaBinds where now > bind.expiresAtUnixSeconds {
             pendingMediaBinds.removeValue(forKey: bindID)
             bind.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("media bind expired")))
         }
-        for (bindID, bind) in pendingProbeBinds where now > bind.expiresAtUnixSeconds {
+        for (bindID, bind) in pendingProbeBinds
+            where now > bind.expiresAtUnixSeconds || monotonicNow > bind.expiresAtMonotonic {
             pendingProbeBinds.removeValue(forKey: bindID)
+            bind.cleanupTask.cancel()
         }
     }
 

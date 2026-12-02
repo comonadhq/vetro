@@ -67,6 +67,20 @@ public enum HostSessionEvent: Sendable {
 protocol HostSessionMediaSender: AnyObject, Sendable {
     func enqueueMediaFrame(_ frame: WireFrame) async
     func closeMedia() async
+    func congestionSample() async -> TunnelCongestionSample
+}
+
+extension HostSessionMediaSender {
+    func congestionSample() async -> TunnelCongestionSample {
+        TunnelCongestionSample(
+            controlRTT: nil,
+            pendingMediaFrames: 0,
+            oldestUnwrittenMediaAge: nil,
+            droppedMediaFrames: 0,
+            sentMediaFrames: 0,
+            videoRecovery: .streaming
+        )
+    }
 }
 
 protocol HostSessionWireChannel: AnyObject, Sendable {
@@ -169,11 +183,14 @@ public actor HostSessionArbiter {
     var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval
     let handshakeTimeoutSeconds: TimeInterval
+    let controlHeartbeatPolicy: ControlHeartbeatPolicy
 
     var listenerEpochs: [UUID: UInt64] = [:]
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var liveSessionIDs: Set<UUID> = []
+    var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
+    var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
@@ -203,7 +220,8 @@ public actor HostSessionArbiter {
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         whoisTimeoutSeconds: TimeInterval = 3.0,
-        handshakeTimeoutSeconds: TimeInterval = 5.0
+        handshakeTimeoutSeconds: TimeInterval = 5.0,
+        controlHeartbeatPolicy: ControlHeartbeatPolicy = .default
     ) {
         self.hostStaticKey = hostStaticKey
         self.peerStore = peerStore
@@ -216,6 +234,7 @@ public actor HostSessionArbiter {
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
+        self.controlHeartbeatPolicy = controlHeartbeatPolicy
     }
 
     public var activePeerPublicKey: NoisePublicKey? {

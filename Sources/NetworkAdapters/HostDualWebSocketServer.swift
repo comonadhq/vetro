@@ -26,6 +26,7 @@ public actor HostDualWebSocketServer {
     let clock: HostSessionArbiter.Clock
     let mediaBindTimeoutSeconds: TimeInterval
     let handshakeTimeoutSeconds: TimeInterval
+    let probeBindTTL: Duration
     private let queue = DispatchQueue(label: "uk.co.comonad.vetro.host.dualwss")
 
     var routeMode: HostDualWebSocketRouteMode
@@ -69,6 +70,8 @@ public actor HostDualWebSocketServer {
         let bindingToken: Data
         var mediaTransport: TransportSession
         let expiresAtUnixSeconds: Int64
+        let expiresAtMonotonic: ContinuousClock.Instant
+        let cleanupTask: Task<Void, Never>
     }
 
     public init(
@@ -76,7 +79,8 @@ public actor HostDualWebSocketServer {
         routeMode: HostDualWebSocketRouteMode = .namedTunnel(accessValidator: nil),
         clock: @escaping HostSessionArbiter.Clock = { Int64(Date().timeIntervalSince1970) },
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
-        handshakeTimeoutSeconds: TimeInterval = 10.0
+        handshakeTimeoutSeconds: TimeInterval = 10.0,
+        probeBindTTL: Duration = .seconds(10)
     ) {
         self.arbiter = arbiter
         ownsArbiter = false
@@ -84,6 +88,7 @@ public actor HostDualWebSocketServer {
         self.clock = clock
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
+        self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
@@ -99,7 +104,8 @@ public actor HostDualWebSocketServer {
         manualSASVerifier: @escaping HostSessionArbiter.ManualSASVerifier = { _ in false },
         quickTunnelApprovalVerifier: @escaping HostSessionArbiter.QuickTunnelApprovalVerifier = { _ in false },
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
-        handshakeTimeoutSeconds: TimeInterval = 10.0
+        handshakeTimeoutSeconds: TimeInterval = 10.0,
+        probeBindTTL: Duration = .seconds(10)
     ) {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
@@ -115,6 +121,7 @@ public actor HostDualWebSocketServer {
         self.clock = clock
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
+        self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
@@ -176,7 +183,9 @@ public actor HostDualWebSocketServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
-        let parameters = NWParameters.tcp
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: tcpOptions)
         let nwPort: NWEndpoint.Port
         if port == 0 {
             nwPort = .any
@@ -230,12 +239,16 @@ public actor HostDualWebSocketServer {
         inFlightStreams.removeAll()
         let pendingBinds = Array(pendingMediaBinds.values)
         pendingMediaBinds.removeAll()
+        let probeBinds = Array(pendingProbeBinds.values)
         pendingProbeBinds.removeAll()
         let unattachedStreams = Array(boundMediaAttachments.values.map(\.stream))
         boundMediaAttachments.removeAll()
         let mediaChannels = Array(activeMediaChannels.values)
         activeMediaChannels.removeAll()
 
+        for probe in probeBinds {
+            probe.cleanupTask.cancel()
+        }
         for task in pendingTasks {
             task.cancel()
         }

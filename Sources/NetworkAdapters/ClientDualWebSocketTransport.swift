@@ -84,31 +84,55 @@ public struct DualWebSocketProbeResult: Equatable, Sendable {
 public actor ClientDualWebSocketTransport {
     public static let defaultMaxPendingMediaFrames = 2
 
-    public let clientStaticKey: NoisePrivateKey
-    private let maxPendingMediaFrames: Int
+    struct InboundWaiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Result<WireFrame, NetworkAdapterError>, Never>
+    }
 
-    private var urlSession: URLSession?
-    private var delegate: DualWebSocketSessionDelegate?
-    private var controlTask: URLSessionWebSocketTask?
-    private var mediaTask: URLSessionWebSocketTask?
-    private var controlTransport: TransportSession?
-    private var mediaSendTransport: TransportSession?
-    private var mediaReceiveTransport: TransportSession?
-    private var controlQueue: [WireFrame] = []
-    private var mediaQueue: [WireFrame] = []
-    private var inboundWaiters: [CheckedContinuation<Result<WireFrame, NetworkAdapterError>, Never>] = []
-    private var inboundTerminalError: NetworkAdapterError?
-    private var controlReaderTask: Task<Void, Never>?
-    private var mediaReaderTask: Task<Void, Never>?
-    private var isClosing = false
-    public private(set) var droppedInboundMediaFrameCount: UInt64 = 0
+    public let clientStaticKey: NoisePrivateKey
+    let maxPendingMediaFrames: Int
+    let heartbeatPolicy: ControlHeartbeatPolicy
+
+    var sessionGeneration = UUID()
+    var urlSession: URLSession?
+    var delegate: DualWebSocketSessionDelegate?
+    var controlTask: URLSessionWebSocketTask?
+    var mediaTask: URLSessionWebSocketTask?
+    var controlTransport: TransportSession?
+    var mediaSendTransport: TransportSession?
+    var mediaReceiveTransport: TransportSession?
+    var controlQueue: [WireFrame] = []
+    var mediaQueue: [WireFrame] = []
+    var inboundWaiters: [InboundWaiter] = []
+    var inboundTerminalError: NetworkAdapterError?
+    var controlReaderTask: Task<Void, Never>?
+    var mediaReaderTask: Task<Void, Never>?
+    var heartbeatTask: Task<Void, Never>?
+    var controlHeartbeat: ControlHeartbeat?
+    var isClosing = false
+    var dropOutboundHeartbeatPongs = false
+    public internal(set) var droppedInboundMediaFrameCount: UInt64 = 0
+
+    var hasOpenLanes: Bool {
+        controlTask != nil || mediaTask != nil || urlSession != nil
+    }
 
     public init(
         clientStaticKey: NoisePrivateKey,
-        maxPendingMediaFrames: Int = defaultMaxPendingMediaFrames
+        maxPendingMediaFrames: Int = defaultMaxPendingMediaFrames,
+        heartbeatPolicy: ControlHeartbeatPolicy = .default
     ) {
         self.clientStaticKey = clientStaticKey
         self.maxPendingMediaFrames = max(1, maxPendingMediaFrames)
+        self.heartbeatPolicy = heartbeatPolicy
+    }
+
+    func setDropOutboundHeartbeatPongsForTesting(_ drop: Bool) {
+        dropOutboundHeartbeatPongs = drop
+    }
+
+    func cancelMediaLaneForTesting() {
+        mediaTask?.cancel(with: .goingAway, reason: nil)
     }
 
     public func pair(
@@ -216,6 +240,10 @@ public actor ClientDualWebSocketTransport {
     }
 
     public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if let terminalError = inboundTerminalError {
+            throw terminalError
+        }
+        let generation = sessionGeneration
         if frame.channel.webSocketLane == .media {
             guard let mediaTask, var mediaSend = mediaSendTransport, let delegate else {
                 throw .connectionClosed
@@ -224,10 +252,16 @@ public actor ClientDualWebSocketTransport {
             do {
                 ciphertext = try mediaSend.encrypt(frame.encode())
             } catch {
+                terminate(generation: generation, cause: .noise(error))
                 throw .noise(error)
             }
             mediaSendTransport = mediaSend
-            try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
+            do throws(NetworkAdapterError) {
+                try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
+            } catch {
+                terminate(generation: generation, cause: error)
+                throw error
+            }
             return
         }
         guard let controlTask, var control = controlTransport, let delegate else {
@@ -237,29 +271,44 @@ public actor ClientDualWebSocketTransport {
         do {
             ciphertext = try control.encrypt(frame.encode())
         } catch {
+            terminate(generation: generation, cause: .noise(error))
             throw .noise(error)
         }
         controlTransport = control
-        try await sendBinary(ciphertext, on: controlTask, delegate: delegate, timeoutSeconds: 15.0)
+        do throws(NetworkAdapterError) {
+            try await sendBinary(ciphertext, on: controlTask, delegate: delegate, timeoutSeconds: 15.0)
+        } catch {
+            terminate(generation: generation, cause: error)
+            throw error
+        }
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        if let next = dequeueNextInboundFrame() {
-            return next
-        }
         if let terminalError = inboundTerminalError {
             throw terminalError
         }
-        guard controlTask != nil else {
+        if let next = dequeueNextInboundFrame() {
+            return next
+        }
+        guard !Task.isCancelled, controlTask != nil else {
             throw .connectionClosed
         }
-        let result: Result<WireFrame, NetworkAdapterError> = await withCheckedContinuation { continuation in
-            if let next = dequeueNextInboundFrame() {
-                continuation.resume(returning: .success(next))
-            } else if let terminalError = inboundTerminalError {
-                continuation.resume(returning: .failure(terminalError))
-            } else {
-                inboundWaiters.append(continuation)
+        let waiterID = UUID()
+        let result: Result<WireFrame, NetworkAdapterError> = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if let terminalError = inboundTerminalError {
+                    continuation.resume(returning: .failure(terminalError))
+                } else if let next = dequeueNextInboundFrame() {
+                    continuation.resume(returning: .success(next))
+                } else if Task.isCancelled || controlTask == nil {
+                    continuation.resume(returning: .failure(.connectionClosed))
+                } else {
+                    inboundWaiters.append(InboundWaiter(id: waiterID, continuation: continuation))
+                }
+            }
+        } onCancel: {
+            Task {
+                await self.cancelInboundWaiter(id: waiterID)
             }
         }
         return try result.get()
@@ -267,13 +316,17 @@ public actor ClientDualWebSocketTransport {
 
     public func close() async {
         isClosing = true
+        sessionGeneration = UUID()
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
+        controlHeartbeat = nil
         controlReaderTask?.cancel()
         mediaReaderTask?.cancel()
         controlReaderTask = nil
         mediaReaderTask = nil
-        finishInboundQueue(with: .connectionClosed)
         controlQueue.removeAll()
         mediaQueue.removeAll()
+        finishInboundQueue(with: .connectionClosed)
         controlTask?.cancel(with: .normalClosure, reason: nil)
         mediaTask?.cancel(with: .normalClosure, reason: nil)
         controlTask = nil
@@ -305,6 +358,9 @@ extension ClientDualWebSocketTransport {
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
         await close()
+        guard !Task.isCancelled else {
+            throw .connectionClosed
+        }
         isClosing = false
         let clampedTimeout = max(0.5, timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
@@ -331,24 +387,16 @@ extension ClientDualWebSocketTransport {
                 delegate: sessionDelegate,
                 timeoutSeconds: clampedTimeout
             )
-            let mediaWS = try openWebSocketTask(
-                session: session,
+            let (mediaWS, boundMedia) = try await openAndBindMediaLane(
                 endpoint: endpoint,
-                path: HostDualWebSocketServer.mediaPath,
+                session: session,
+                delegate: sessionDelegate,
+                subsession: finalized.mediaSubsession,
                 timeoutSeconds: clampedTimeout
             )
-            let boundMedia: TransportSession
-            do throws(NetworkAdapterError) {
-                boundMedia = try await bindMediaLane(
-                    subsession: finalized.mediaSubsession,
-                    mode: .session,
-                    on: mediaWS,
-                    delegate: sessionDelegate,
-                    timeoutSeconds: clampedTimeout
-                )
-            } catch {
+            guard !Task.isCancelled else {
                 mediaWS.cancel(with: .normalClosure, reason: nil)
-                throw error
+                throw .connectionClosed
             }
             installActiveLanes(
                 session: session,
@@ -356,7 +404,6 @@ extension ClientDualWebSocketTransport {
                 control: (controlWS, finalized.controlSession),
                 media: (mediaWS, boundMedia)
             )
-            _ = finalized.controlSession.handshakeHash
             return DualWebSocketHandshakeResult(
                 shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
                 hostPublicKey: finalized.controlSession.remoteStaticPublicKey
@@ -368,129 +415,31 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    func installActiveLanes(
+    private func openAndBindMediaLane(
+        endpoint: DualWebSocketEndpoint,
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        control: (task: URLSessionWebSocketTask, transport: TransportSession),
-        media: (task: URLSessionWebSocketTask, transport: TransportSession)
-    ) {
-        urlSession = session
-        delegate = sessionDelegate
-        controlTask = control.task
-        mediaTask = media.task
-        controlTransport = control.transport
-        mediaSendTransport = media.transport
-        mediaReceiveTransport = media.transport
-        controlQueue.removeAll()
-        mediaQueue.removeAll()
-        droppedInboundMediaFrameCount = 0
-        inboundTerminalError = nil
-
-        let controlWS = control.task
-        let mediaWS = media.task
-        controlReaderTask = Task {
-            await self.runInboundReader(isMedia: false, task: controlWS, delegate: sessionDelegate)
-        }
-        mediaReaderTask = Task {
-            await self.runInboundReader(isMedia: true, task: mediaWS, delegate: sessionDelegate)
-        }
-    }
-
-    func dequeueNextInboundFrame() -> WireFrame? {
-        if !controlQueue.isEmpty {
-            return controlQueue.removeFirst()
-        }
-        if !mediaQueue.isEmpty {
-            return mediaQueue.removeFirst()
-        }
-        return nil
-    }
-
-    func enqueueInboundFrame(_ frame: WireFrame, isMedia: Bool) {
-        if !inboundWaiters.isEmpty {
-            let waiter = inboundWaiters.removeFirst()
-            waiter.resume(returning: .success(frame))
-            return
-        }
-        if isMedia {
-            while mediaQueue.count >= maxPendingMediaFrames {
-                mediaQueue.removeFirst()
-                droppedInboundMediaFrameCount &+= 1
-            }
-            mediaQueue.append(frame)
-        } else {
-            controlQueue.append(frame)
-        }
-    }
-
-    func finishInboundQueue(with error: NetworkAdapterError) {
-        if inboundTerminalError == nil {
-            inboundTerminalError = error
-        }
-        let waiters = inboundWaiters
-        inboundWaiters.removeAll()
-        for waiter in waiters {
-            waiter.resume(returning: .failure(error))
-        }
-    }
-
-    func runInboundReader(
-        isMedia: Bool,
-        task: URLSessionWebSocketTask,
-        delegate sessionDelegate: DualWebSocketSessionDelegate
-    ) async {
-        while !isClosing, !Task.isCancelled {
-            let ciphertext: Data
-            do throws(NetworkAdapterError) {
-                ciphertext = try await receiveBinaryUnbounded(on: task, delegate: sessionDelegate)
-            } catch {
-                if !isClosing {
-                    finishInboundQueue(with: error)
-                }
-                return
-            }
-            let frame: WireFrame
-            do throws(NetworkAdapterError) {
-                frame = try decryptInboundFrame(ciphertext, isMedia: isMedia)
-            } catch {
-                if !isClosing {
-                    finishInboundQueue(with: error)
-                }
-                return
-            }
-            enqueueInboundFrame(frame, isMedia: isMedia)
-        }
-    }
-
-    func decryptInboundFrame(_ ciphertext: Data, isMedia: Bool) throws(NetworkAdapterError) -> WireFrame {
-        let plaintext: Data
-        if isMedia {
-            guard var media = mediaReceiveTransport else {
-                throw .connectionClosed
-            }
-            do {
-                plaintext = try media.decrypt(ciphertext)
-            } catch {
-                mediaReceiveTransport = media
-                throw .noise(error)
-            }
-            mediaReceiveTransport = media
-        } else {
-            guard var control = controlTransport else {
-                throw .connectionClosed
-            }
-            do {
-                plaintext = try control.decrypt(ciphertext)
-            } catch {
-                controlTransport = control
-                throw .noise(error)
-            }
-            controlTransport = control
-        }
-        do throws(ProtocolError) {
-            return try WireFrame.decode(plaintext)
+        subsession: DualWebSocketSubsession,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
+        let mediaWS = try openWebSocketTask(
+            session: session,
+            endpoint: endpoint,
+            path: HostDualWebSocketServer.mediaPath,
+            timeoutSeconds: timeoutSeconds
+        )
+        do throws(NetworkAdapterError) {
+            let boundMedia = try await bindMediaLane(
+                subsession: subsession,
+                mode: .session,
+                on: mediaWS,
+                delegate: sessionDelegate,
+                timeoutSeconds: timeoutSeconds
+            )
+            return (mediaWS, boundMedia)
         } catch {
-            throw .protocolViolation(error)
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+            throw error
         }
     }
 }

@@ -19,72 +19,14 @@ struct SessionInstallRequest: Sendable {
 }
 
 extension HostSessionArbiter {
-    func invalidateListener(_ listenerID: UUID) async {
-        listenerEpochs.removeValue(forKey: listenerID)
-        let unauthChannels = acceptedChannels.filter { $0.value.listenerID == listenerID }.map(\.value.channel)
-        for key in acceptedChannels.keys where acceptedChannels[key]?.listenerID == listenerID {
-            acceptedChannels.removeValue(forKey: key)
-        }
-        let pendingChannels = invalidatePendingHandshakes(forListener: listenerID)
-        let inFlightWhois = Array(activeWhoisTasks.values)
-        if activeConnection?.listenerID == listenerID {
-            activeWhoisTasks.removeAll()
-        }
-        var activeToClose: ActiveConnection?
-        if let active = activeConnection, active.listenerID == listenerID {
-            activeToClose = active
-            activeConnection = nil
-            liveSessionIDs.remove(active.id)
-        }
-        var displacedToClose: [ActiveConnection] = []
-        for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
-            displacedToClose.append(displaced)
-            displacedConnections.removeValue(forKey: id)
-            liveSessionIDs.remove(id)
-        }
-        for task in inFlightWhois where activeToClose != nil {
-            task.cancel()
-        }
-        for channel in unauthChannels {
-            await channel.close()
-        }
-        for channel in pendingChannels {
-            await channel.close()
-        }
-        for displaced in displacedToClose {
-            await displaced.mediaSender?.closeMedia()
-            await displaced.channel.close()
-        }
-        if let activeToClose {
-            await activeToClose.mediaSender?.closeMedia()
-            await activeToClose.channel.close()
-        }
-    }
-
-    func disconnectSessions(forTransportKind kind: PeerTransportKind) async {
-        var toClose: [ActiveConnection] = []
-        if let active = activeConnection, active.transportKind == kind {
-            activeConnection = nil
-            liveSessionIDs.remove(active.id)
-            toClose.append(active)
-        }
-        for (id, displaced) in displacedConnections where displaced.transportKind == kind {
-            displacedConnections.removeValue(forKey: id)
-            liveSessionIDs.remove(id)
-            toClose.append(displaced)
-        }
-        for session in toClose {
-            await session.mediaSender?.closeMedia()
-            await session.channel.close()
-        }
-    }
-
     func runActiveSessionLoop(session: AuthenticatedPeerSession, on channel: any HostSessionWireChannel) async {
         guard let active = activeConnection, active.id == session.sessionID, active.channel === channel else {
             return
         }
         let sessionID = active.id
+        startHeartbeatLoopIfNeeded(for: sessionID, transportKind: active.transportKind)
         defer {
+            stopHeartbeatLoop(for: sessionID)
             liveSessionIDs.remove(sessionID)
         }
         if let sessionEventHandler {
@@ -134,6 +76,9 @@ extension HostSessionArbiter {
                 throw .protocolViolation(error)
             }
             activeConnection = latest
+            if await interceptControlHeartbeatIfNeeded(frame, sessionID: sessionID) {
+                continue
+            }
             if try await dispatchDecodedFrame(frame, sessionID: sessionID) {
                 return
             }
