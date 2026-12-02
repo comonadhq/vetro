@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import NetworkAdapters
 import Synchronization
 import Testing
@@ -145,6 +146,59 @@ struct ClientFailoverEdgeRegressionTests {
             Issue.record("Expected .failed state after Keychain persistence error, got \(store.connectionState)")
         }
     }
+
+    @Test("Preserved revocation before hello send stops failover instead of dialing next route")
+    func preservedRevocationBeforeHelloSendStopsFailover() async throws {
+        let hostKey = NoisePrivateKey()
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["cf://mac.example.com", "cfq://fallback.trycloudflare.com"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let dialed = Mutex<[String]>([])
+        let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
+        let revokeFrame = try WireFrame(channel: .control, payload: revokePayload)
+        let dialer = ClientRouteDialer(
+            clientDeviceName: "iPhone",
+            transportFactory: { _ in
+                PreHelloRevokedTransport(revocationFrame: revokeFrame) { target in
+                    dialed.withLock { $0.append(target) }
+                }
+            },
+            connectionCheckProber: nil,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 5 },
+            bonjourCheckProber: nil,
+            dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
+                try DualWebSocketEndpoint(route: route, auth: auth)
+            },
+            hostAddressResolver: { [$0] },
+            cloudflareAuthProvider: { _ in .none }
+        )
+        let context = FailoverCycleContext(
+            identityKey: NoisePrivateKey(),
+            record: record,
+            hostKey: hostKey.publicKey,
+            discoveredHosts: [],
+            config: FailoverConfiguration(
+                staggerDelay: .milliseconds(10),
+                probeTimeoutSeconds: 0.5,
+                connectTimeoutSeconds: 1.0,
+                welcomeTimeoutSeconds: 1.0
+            ),
+            isValid: { true },
+            canUseRemote: { true },
+            onAttemptingRoute: { _ in }
+        )
+        let outcome = await dialer.runFailoverCycle(context: context)
+        guard case let .revoked(reason) = outcome else {
+            Issue.record("Expected .revoked outcome, got \(outcome)")
+            return
+        }
+        #expect(reason == "owner revoked")
+        #expect(dialed.withLock { $0 } == ["cf-named"])
+    }
 }
 
 private extension ClientFailoverEdgeRegressionTests {
@@ -262,5 +316,61 @@ private extension ClientFailoverEdgeRegressionTests {
         } else {
             #expect(store.connectionState == .disconnected)
         }
+    }
+}
+
+private actor PreHelloRevokedTransport: ClientTransportSession {
+    private var revocationFrame: WireFrame?
+    private let onDial: @Sendable (String) -> Void
+
+    init(revocationFrame: WireFrame, onDial: @escaping @Sendable (String) -> Void) {
+        self.revocationFrame = revocationFrame
+        self.onDial = onDial
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        "123-456"
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        onDial("bonjour")
+        return "123-456"
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        onDial("\(host):\(port)")
+        return "123-456"
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        let key = dualWSSEndpoint.isQuickTunnel ? "cf-quick" : "cf-named"
+        onDial(key)
+        return "123-456"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {
+        throw .connectionClosed
+    }
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if let frame = revocationFrame {
+            revocationFrame = nil
+            return frame
+        }
+        throw .connectionClosed
+    }
+
+    func close() async {
+        revocationFrame = nil
     }
 }

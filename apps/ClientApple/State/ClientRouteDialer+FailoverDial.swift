@@ -154,7 +154,14 @@ extension ClientRouteDialer {
                 transport: transport
             ) { () async throws(NetworkAdapterError) -> WelcomeExchangeOutcome in
                 let helloFrame = try encodeHelloFrame()
-                try await transport.sendFrame(helloFrame)
+                do throws(NetworkAdapterError) {
+                    try await transport.sendFrame(helloFrame)
+                } catch {
+                    if case let .revoked(reason) = try? await readWelcomeReply(on: transport) {
+                        return .revoked(reason)
+                    }
+                    throw error
+                }
                 return try await readWelcomeReply(on: transport)
             }
         } catch {
