@@ -76,20 +76,79 @@ extension HostDualWebSocketServer {
         )
     }
 
-    func handleMediaWebSocket(stream: LoopbackWebSocketStream) async {
+    func handleAuthCallbackRequest(
+        _ request: WebSocketHTTPRequest,
+        on stream: LoopbackWebSocketStream,
+        connectionID: UUID
+    ) async {
+        defer {
+            inFlightStreams.removeValue(forKey: connectionID)
+            Task { await stream.close() }
+        }
+        guard case let .namedTunnel(accessValidator) = routeMode, let validator = accessValidator else {
+            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
+            return
+        }
+        guard let rawJWT = CloudflareAccessJWKSValidator.extractJWT(fromHeaders: request.headers) else {
+            let err = NetworkAdapterError.cloudflareAccessUnauthorized("missing Cf-Access-Jwt-Assertion header")
+            await sendUpgradeRejection(err, on: stream)
+            return
+        }
+        do throws(NetworkAdapterError) {
+            _ = try await validator.validate(jwt: rawJWT)
+        } catch {
+            await sendUpgradeRejection(error, on: stream)
+            return
+        }
+        guard let components = URLComponents(string: "https://vetro.invalid\(request.rawTarget)"),
+              let items = components.queryItems,
+              let redirect = items.first(where: { $0.name == "redirect" })?.value,
+              redirect == Self.allowedAuthCallbackRedirect,
+              let nonce = items.first(where: { $0.name == "nonce" })?.value,
+              Self.isValidCallbackNonce(nonce),
+              let encodedJWT = rawJWT.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+        else {
+            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
+            return
+        }
+        let location = "\(Self.allowedAuthCallbackRedirect)#cf_authorization=\(encodedJWT)&nonce=\(nonce)"
+        try? await stream.sendRawBytes(WebSocketHTTPCodec.redirectResponse(location: location))
+    }
+
+    static func isValidCallbackNonce(_ nonce: String) -> Bool {
+        guard nonce.count >= 16, nonce.count <= 128 else {
+            return false
+        }
+        return nonce.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 0x30 && scalar.value <= 0x39)
+                || (scalar.value >= 0x41 && scalar.value <= 0x5A)
+                || (scalar.value >= 0x61 && scalar.value <= 0x7A)
+                || scalar == "-" || scalar == "_"
+        }
+    }
+
+    func handleMediaWebSocket(stream: LoopbackWebSocketStream, connectionID: UUID) async {
         pruneExpiredBinds()
         let message: DualWebSocketMediaBindMessage
         do throws(NetworkAdapterError) {
-            let raw = try await stream.readBinaryMessage()
+            let raw = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
+                try await stream.readBinaryMessage()
+            }
             message = try DualWebSocketMediaBindMessage.decode(raw)
         } catch {
-            await rejectMediaBind(on: stream)
+            inFlightStreams.removeValue(forKey: connectionID)
+            if error == .requestTimedOut || error == .connectionClosed {
+                await stream.close()
+            } else {
+                await rejectMediaBind(on: stream)
+            }
             return
         }
         switch message.mode {
         case .session:
-            await completeSessionMediaBind(message, on: stream)
+            await completeSessionMediaBind(message, on: stream, connectionID: connectionID)
         case .probe:
+            inFlightStreams.removeValue(forKey: connectionID)
             await completeProbeMediaBind(message, on: stream)
         }
     }
@@ -141,11 +200,13 @@ extension HostDualWebSocketServer {
 
     func completeSessionMediaBind(
         _ message: DualWebSocketMediaBindMessage,
-        on stream: LoopbackWebSocketStream
+        on stream: LoopbackWebSocketStream,
+        connectionID: UUID
     ) async {
         guard var pending = pendingMediaBinds.removeValue(forKey: message.bindID),
               clock() <= pending.expiresAtUnixSeconds
         else {
+            inFlightStreams.removeValue(forKey: connectionID)
             await rejectMediaBind(on: stream)
             return
         }
@@ -161,6 +222,7 @@ extension HostDualWebSocketServer {
               ),
               let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
         else {
+            inFlightStreams.removeValue(forKey: connectionID)
             pending.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("invalid media bind proof")))
             await rejectMediaBind(on: stream)
             return
@@ -170,6 +232,7 @@ extension HostDualWebSocketServer {
             boundTransport: pending.mediaTransport,
             readyBytes: readyBytes
         )
+        inFlightStreams.removeValue(forKey: connectionID)
         pending.bindWaiter?.resume(returning: .success(()))
     }
 

@@ -157,21 +157,31 @@ actor LoopbackWebSocketStream {
     }
 
     private func receiveChunk() async throws(NetworkAdapterError) -> Data {
-        guard !isClosed else {
+        guard !isClosed, !Task.isCancelled else {
             throw .connectionClosed
         }
         do {
-            return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let data, !data.isEmpty {
-                        continuation.resume(returning: data)
-                    } else if isComplete {
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
+                    if Task.isCancelled {
                         continuation.resume(throwing: NetworkAdapterError.connectionClosed)
-                    } else {
-                        continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        return
                     }
+                    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                        } else if let data, !data.isEmpty {
+                            continuation.resume(returning: data)
+                        } else if isComplete {
+                            continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        } else {
+                            continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        }
+                    }
+                }
+            } onCancel: {
+                Task {
+                    await self.close()
                 }
             }
         } catch {
