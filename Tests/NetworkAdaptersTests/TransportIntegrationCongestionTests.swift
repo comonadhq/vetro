@@ -31,9 +31,10 @@ struct TransportIntegrationCongestionTests {
             congestionSampler.cancel()
         }
 
+        let videoTracker = CongestionVideoTracker()
         let measurement = try await runClickBenchmark(
-            client: harness.client,
-            injector: harness.injector,
+            harness: harness,
+            videoTracker: videoTracker,
             warmupClicks: 20,
             measuredClicks: 200,
             ackTimeout: .milliseconds(500)
@@ -47,15 +48,19 @@ struct TransportIntegrationCongestionTests {
         #expect((0.015 ... 0.025).contains(stats.hostToClientDropRate))
 
         let samplerSnapshot = await waitForLiveAdaptationAndKeyframe(
-            encoder: harness.encoder,
+            harness: harness,
             initialBitrate: initialBitrate,
-            arbiter: harness.arbiter,
-            sessionID: harness.sessionID
+            videoTracker: videoTracker
         )
         #expect(samplerSnapshot.didReduceBitrate)
         #expect(samplerSnapshot.emittedKeyframes >= 2)
         #expect(samplerSnapshot.observedControlRTT)
-        #expect(measurement.decodedVideoKeyframes >= 2)
+        #expect(samplerSnapshot.videoSnapshot.sawSequenceGap)
+        #expect(samplerSnapshot.videoSnapshot.decodeFailures == 0)
+        let recoveredPicture = try #require(samplerSnapshot.videoSnapshot.decodedPostGapPictures.first)
+        #expect(recoveredPicture.sequence > 0)
+        #expect(recoveredPicture.width == 640)
+        #expect(recoveredPicture.height == 360)
 
         let evaluation = ClickLatencyAcceptanceEvaluator.evaluate(
             expectedClicks: 200,
@@ -75,8 +80,8 @@ struct TransportIntegrationCongestionTests {
         let missingPongHarness = try await startCongestionHarness(suppressPongTag: 4)
         defer { missingPongHarness.stop() }
         let missingMeasurement = try await runClickBenchmark(
-            client: missingPongHarness.client,
-            injector: missingPongHarness.injector,
+            harness: missingPongHarness,
+            videoTracker: nil,
             warmupClicks: 1,
             measuredClicks: 6,
             ackTimeout: .milliseconds(120)
@@ -92,8 +97,8 @@ struct TransportIntegrationCongestionTests {
         let rejectedHarness = try await startCongestionHarness(failOnMouseDownNumber: 4)
         defer { rejectedHarness.stop() }
         let rejectedMeasurement = try await runClickBenchmark(
-            client: rejectedHarness.client,
-            injector: rejectedHarness.injector,
+            harness: rejectedHarness,
+            videoTracker: nil,
             warmupClicks: 1,
             measuredClicks: 6,
             ackTimeout: .milliseconds(300)
@@ -116,6 +121,17 @@ struct TransportIntegrationCongestionTests {
             latenciesMs: exactBoundary
         )
         #expect(boundaryResult == .failed(.latencyExceeded))
+
+        let fabricatedPacket = try VideoFramePacket(
+            sequence: 5,
+            timestampUs: 5000,
+            codec: .hevc,
+            isKeyframe: true,
+            width: 640,
+            height: 360,
+            payload: Data([0x00, 0x00, 0x00, 0x01, 0x26, 0x5A, 0x5A, 0x5A])
+        )
+        #expect(CongestionVideoDecoder.decodeKeyframe(fabricatedPacket) == nil)
     }
 }
 
@@ -127,7 +143,7 @@ private extension TransportIntegrationCongestionTests {
         let client: ClientDualWebSocketTransport
         let injector: CongestionRecordingInjector
         let captureSource: CongestionStubCaptureSource
-        let encoder: CongestionScriptedEncoder
+        let encoderProbe: CongestionEncoderProbe
         let coordinator: CaptureSessionCoordinator
         let sessionID: UUID
 
@@ -148,13 +164,13 @@ private extension TransportIntegrationCongestionTests {
     struct ClickBenchmarkMeasurement {
         let measuredLatenciesMs: [Double]
         let correlatedMeasuredInjections: Int
-        let decodedVideoKeyframes: Int
     }
 
     struct LiveAdaptationSnapshot {
         let didReduceBitrate: Bool
         let emittedKeyframes: Int
         let observedControlRTT: Bool
+        let videoSnapshot: CongestionVideoTracker.Snapshot
     }
 
     func startCongestionHarness(
@@ -190,10 +206,10 @@ private extension TransportIntegrationCongestionTests {
         )
         let sessionID = try #require(await arbiter.activeSessionID)
         let captureSource = CongestionStubCaptureSource()
-        let encoder = CongestionScriptedEncoder()
+        let encoderProbe = CongestionEncoderProbe()
         let coordinator = try await startCongestionCapture(
             source: captureSource,
-            encoder: encoder,
+            encoderProbe: encoderProbe,
             arbiter: arbiter,
             sessionID: sessionID
         )
@@ -204,7 +220,7 @@ private extension TransportIntegrationCongestionTests {
             client: client,
             injector: injector,
             captureSource: captureSource,
-            encoder: encoder,
+            encoderProbe: encoderProbe,
             coordinator: coordinator,
             sessionID: sessionID
         )
@@ -243,11 +259,16 @@ private extension TransportIntegrationCongestionTests {
 
     func startCongestionCapture(
         source: CongestionStubCaptureSource,
-        encoder: CongestionScriptedEncoder,
+        encoderProbe: CongestionEncoderProbe,
         arbiter: HostSessionArbiter,
         sessionID: UUID
     ) async throws -> CaptureSessionCoordinator {
-        let coordinator = CaptureSessionCoordinator(captureSource: source, encoderFactory: { _ in encoder })
+        let coordinator = CaptureSessionCoordinator(
+            captureSource: source,
+            encoderFactory: { config throws(CaptureError) in
+                try CongestionRecordingVideoEncoder(configuration: config, probe: encoderProbe)
+            }
+        )
         _ = try await coordinator.start(
             ownerID: sessionID,
             displayID: 1,
@@ -298,97 +319,58 @@ private extension TransportIntegrationCongestionTests {
         }
     }
 
-    func startSustainedVideoPump(source: CongestionStubCaptureSource) -> Task<Void, Never> {
-        Task {
-            guard let buffer = try? makeCongestionPixelBuffer() else {
-                return
-            }
-            var timestampUs: UInt64 = 1000
+    func waitForLiveAdaptationAndKeyframe(
+        harness: CongestionHarness,
+        initialBitrate: Int,
+        videoTracker: CongestionVideoTracker
+    ) async -> LiveAdaptationSnapshot {
+        let drainTask = Task {
             while !Task.isCancelled {
-                await source.emit(buffer, timestampUs: timestampUs)
-                timestampUs &+= 16000
-                try? await Task.sleep(for: .milliseconds(16))
-            }
-        }
-    }
-
-    func startLiveCongestionSampler(
-        arbiter: HostSessionArbiter,
-        coordinator: CaptureSessionCoordinator,
-        sessionID: UUID
-    ) -> Task<Void, Never> {
-        Task {
-            var previousDropped: UInt64 = 0
-            var previousSent: UInt64 = 0
-            while !Task.isCancelled {
-                do {
-                    try await Task.sleep(for: .milliseconds(40))
-                } catch {
+                guard let frame = try? await harness.client.receiveFrame() else {
                     return
                 }
-                guard let sample = await arbiter.tunnelCongestion(forSession: sessionID) else {
-                    continue
+                if frame.channel == .video,
+                   let packet = try? VideoFramePacket.decode(frame.payload) {
+                    videoTracker.observe(packet)
                 }
-                let droppedDelta = sample.droppedMediaFrames >= previousDropped
-                    ? sample.droppedMediaFrames - previousDropped
-                    : sample.droppedMediaFrames
-                let sentDelta = sample.sentMediaFrames >= previousSent
-                    ? sample.sentMediaFrames - previousSent
-                    : sample.sentMediaFrames
-                previousDropped = sample.droppedMediaFrames
-                previousSent = sample.sentMediaFrames
-                let hasMedia = droppedDelta > 0 || sentDelta > 0
-                let hasGap = sample.videoRecovery == .needsKeyframe
-                guard sample.controlRTTMs != nil || hasMedia || sample.pendingMediaFrames > 0 || hasGap else {
-                    continue
-                }
-                let lossRatio: Double? = hasMedia
-                    ? CongestionSnapshot.windowDropRatio(droppedDelta: droppedDelta, sentDelta: sentDelta)
-                    : nil
-                let snapshot = CongestionSnapshot(
-                    rttMs: sample.controlRTTMs,
-                    pendingMediaFrames: sample.pendingMediaFrames,
-                    packetLossRatio: lossRatio,
-                    hasUnrecoveredGap: hasGap
-                )
-                _ = await coordinator.reportCongestion(snapshot, ownerID: sessionID)
             }
         }
-    }
+        defer { drainTask.cancel() }
 
-    func waitForLiveAdaptationAndKeyframe(
-        encoder: CongestionScriptedEncoder,
-        initialBitrate: Int,
-        arbiter: HostSessionArbiter,
-        sessionID: UUID
-    ) async -> LiveAdaptationSnapshot {
         let deadline = ContinuousClock.now + .seconds(2)
         while ContinuousClock.now < deadline {
-            let bitrates = await encoder.updatedBitrates
-            let keyframes = await encoder.emittedKeyframes
-            let rtt = await arbiter.tunnelCongestion(forSession: sessionID)?.controlRTTMs
-            if bitrates.contains(where: { $0 < initialBitrate }), keyframes >= 2, rtt != nil {
+            let bitrates = await harness.encoderProbe.updatedBitrates
+            let keyframes = await harness.encoderProbe.emittedKeyframes
+            let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
+            let videoSnapshot = videoTracker.snapshot()
+            if bitrates.contains(where: { $0 < initialBitrate }),
+               keyframes >= 2,
+               rtt != nil,
+               videoSnapshot.sawSequenceGap,
+               !videoSnapshot.decodedPostGapPictures.isEmpty {
                 return LiveAdaptationSnapshot(
                     didReduceBitrate: true,
                     emittedKeyframes: keyframes,
-                    observedControlRTT: true
+                    observedControlRTT: true,
+                    videoSnapshot: videoSnapshot
                 )
             }
             try? await Task.sleep(for: .milliseconds(25))
         }
-        let bitrates = await encoder.updatedBitrates
-        let keyframes = await encoder.emittedKeyframes
-        let rtt = await arbiter.tunnelCongestion(forSession: sessionID)?.controlRTTMs
+        let bitrates = await harness.encoderProbe.updatedBitrates
+        let keyframes = await harness.encoderProbe.emittedKeyframes
+        let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
         return LiveAdaptationSnapshot(
             didReduceBitrate: bitrates.contains(where: { $0 < initialBitrate }),
             emittedKeyframes: keyframes,
-            observedControlRTT: rtt != nil
+            observedControlRTT: rtt != nil,
+            videoSnapshot: videoTracker.snapshot()
         )
     }
 
     func runClickBenchmark(
-        client: ClientDualWebSocketTransport,
-        injector: CongestionRecordingInjector,
+        harness: CongestionHarness,
+        videoTracker: CongestionVideoTracker?,
         warmupClicks: Int,
         measuredClicks: Int,
         ackTimeout: Duration
@@ -396,7 +378,6 @@ private extension TransportIntegrationCongestionTests {
         var measuredLatenciesMs: [Double] = []
         measuredLatenciesMs.reserveCapacity(measuredClicks)
         var correlatedMeasuredInjections = 0
-        var decodedKeyframes = 0
         let totalClicks = warmupClicks + measuredClicks
 
         for index in 1 ... totalClicks {
@@ -418,13 +399,17 @@ private extension TransportIntegrationCongestionTests {
             let ping = try ControlMessage.ping(timestampMs: clickTag).encode()
 
             let startedAt = ContinuousClock.now
-            try await client.sendFrame(WireFrame(channel: .input, payload: down))
-            try await client.sendFrame(WireFrame(channel: .input, payload: up))
-            try await client.sendFrame(WireFrame(channel: .control, payload: ping))
+            try await harness.client.sendFrame(WireFrame(channel: .input, payload: down))
+            try await harness.client.sendFrame(WireFrame(channel: .input, payload: up))
+            try await harness.client.sendFrame(WireFrame(channel: .control, payload: ping))
 
-            let ack = await awaitCorrelatedPong(client: client, expectedTag: clickTag, timeout: ackTimeout)
-            decodedKeyframes += ack.videoKeyframes
-            guard ack.matched else {
+            let matched = await awaitCorrelatedPong(
+                client: harness.client,
+                expectedTag: clickTag,
+                timeout: ackTimeout,
+                videoTracker: videoTracker
+            )
+            guard matched else {
                 break
             }
             let elapsed = startedAt.duration(to: .now)
@@ -432,35 +417,33 @@ private extension TransportIntegrationCongestionTests {
                 + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
             if index > warmupClicks {
                 measuredLatenciesMs.append(ms)
-                if injector.hasExactInjectedPair(atX: expectedPoint.x, y: expectedPoint.y) {
+                if harness.injector.hasExactInjectedPair(atX: expectedPoint.x, y: expectedPoint.y) {
                     correlatedMeasuredInjections += 1
                 }
             }
         }
         return ClickBenchmarkMeasurement(
             measuredLatenciesMs: measuredLatenciesMs,
-            correlatedMeasuredInjections: correlatedMeasuredInjections,
-            decodedVideoKeyframes: decodedKeyframes
+            correlatedMeasuredInjections: correlatedMeasuredInjections
         )
     }
 
     func awaitCorrelatedPong(
         client: ClientDualWebSocketTransport,
         expectedTag: UInt64,
-        timeout: Duration
-    ) async -> (matched: Bool, videoKeyframes: Int) {
-        let keyframes = Mutex(0)
+        timeout: Duration,
+        videoTracker: CongestionVideoTracker?
+    ) async -> Bool {
         let deadline = ContinuousClock.now + timeout
-        let matched = await withTaskGroup(of: Bool.self) { group in
+        return await withTaskGroup(of: Bool.self) { group in
             group.addTask {
                 while !Task.isCancelled {
                     guard let frame = try? await client.receiveFrame() else {
                         return false
                     }
                     if frame.channel == .video,
-                       let packet = try? VideoFramePacket.decode(frame.payload),
-                       packet.isKeyframe {
-                        keyframes.withLock { $0 += 1 }
+                       let packet = try? VideoFramePacket.decode(frame.payload) {
+                        videoTracker?.observe(packet)
                         continue
                     }
                     if frame.channel == .control,
@@ -483,6 +466,5 @@ private extension TransportIntegrationCongestionTests {
             group.cancelAll()
             return first
         }
-        return (matched, keyframes.withLock { $0 })
     }
 }

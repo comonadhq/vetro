@@ -3,7 +3,9 @@ import CoreProtocol
 import CoreVideo
 import Foundation
 import InputEngine
+import RateControl
 import Synchronization
+@testable import NetworkAdapters
 
 enum ClickLatencyFailureReason: Equatable, Sendable {
     case missingPong
@@ -141,54 +143,60 @@ actor CongestionStubCaptureSource: DisplayCaptureSource {
     }
 }
 
-actor CongestionScriptedEncoder: VideoFrameEncoder {
-    private var sequence: UInt64 = 0
-    private var nextKeyframeForced = false
+actor CongestionEncoderProbe {
     private(set) var updatedBitrates: [Int] = []
     private(set) var emittedKeyframes = 0
 
-    func encodeFrame(
-        pixelBuffer _: CapturedPixelBuffer,
-        presentationTimestampUs: UInt64,
-        forceKeyframe: Bool
-    ) async throws(CaptureError) -> VideoFramePacket {
-        let isKeyframe = sequence == 0 || forceKeyframe || nextKeyframeForced
-        nextKeyframeForced = false
-        let currentSeq = sequence
-        sequence &+= 1
-        if isKeyframe {
-            emittedKeyframes += 1
-        }
-        var payload = Data([0x00, 0x00, 0x00, 0x01, isKeyframe ? 0x26 : 0x02])
-        payload.append(Data(repeating: isKeyframe ? 0x5A : 0x2B, count: isKeyframe ? 4096 : 2048))
-        do {
-            return try VideoFramePacket(
-                sequence: currentSeq,
-                timestampUs: presentationTimestampUs,
-                codec: .hevc,
-                isKeyframe: isKeyframe,
-                width: 640,
-                height: 360,
-                payload: payload
-            )
-        } catch {
-            throw .streamFailed("\(error)")
-        }
-    }
-
-    func updateRate(bitrateBps: Int, fps _: Int) async throws(CaptureError) {
+    func recordRateUpdate(_ bitrateBps: Int) {
         updatedBitrates.append(bitrateBps)
     }
 
+    func recordKeyframe() {
+        emittedKeyframes += 1
+    }
+}
+
+actor CongestionRecordingVideoEncoder: VideoFrameEncoder {
+    private let inner: VideoToolboxEncoder
+    private let probe: CongestionEncoderProbe
+
+    init(configuration: VideoEncoderConfiguration, probe: CongestionEncoderProbe) throws(CaptureError) {
+        inner = try VideoToolboxEncoder(configuration: configuration)
+        self.probe = probe
+    }
+
+    func encodeFrame(
+        pixelBuffer: CapturedPixelBuffer,
+        presentationTimestampUs: UInt64,
+        forceKeyframe: Bool
+    ) async throws(CaptureError) -> VideoFramePacket {
+        let packet = try await inner.encodeFrame(
+            pixelBuffer: pixelBuffer,
+            presentationTimestampUs: presentationTimestampUs,
+            forceKeyframe: forceKeyframe
+        )
+        if packet.isKeyframe {
+            await probe.recordKeyframe()
+        }
+        return packet
+    }
+
+    func updateRate(bitrateBps: Int, fps: Int) async throws(CaptureError) {
+        try await inner.updateRate(bitrateBps: bitrateBps, fps: fps)
+        await probe.recordRateUpdate(bitrateBps)
+    }
+
     func requestNextKeyframe() async {
-        nextKeyframeForced = true
+        await inner.requestNextKeyframe()
     }
 
     func allowFrameReorderingProperty() async throws(CaptureError) -> Bool {
-        false
+        try await inner.allowFrameReorderingProperty()
     }
 
-    func invalidate() async {}
+    func invalidate() async {
+        await inner.invalidate()
+    }
 }
 
 func makeCongestionPixelBuffer(width: Int = 640, height: Int = 360) throws -> CapturedPixelBuffer {
@@ -204,5 +212,79 @@ func makeCongestionPixelBuffer(width: Int = 640, height: Int = 360) throws -> Ca
     guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
         throw CaptureError.encodingFailed(status)
     }
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    if let baseAddress = CVPixelBufferGetBaseAddress(buffer) {
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = baseAddress.assumingMemoryBound(to: UInt8.self)
+        for row in 0 ..< height {
+            let rowStart = row * bytesPerRow
+            for col in 0 ..< width {
+                let offset = rowStart + col * 4
+                bytes[offset] = UInt8((col * 255) / max(1, width))
+                bytes[offset + 1] = UInt8((row * 255) / max(1, height))
+                bytes[offset + 2] = 0x90
+                bytes[offset + 3] = 0xFF
+            }
+        }
+    }
     return CapturedPixelBuffer(buffer)
+}
+
+func startSustainedVideoPump(source: CongestionStubCaptureSource) -> Task<Void, Never> {
+    Task {
+        guard let buffer = try? makeCongestionPixelBuffer() else {
+            return
+        }
+        var timestampUs: UInt64 = 1000
+        while !Task.isCancelled {
+            await source.emit(buffer, timestampUs: timestampUs)
+            timestampUs &+= 16000
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
+}
+
+func startLiveCongestionSampler(
+    arbiter: HostSessionArbiter,
+    coordinator: CaptureSessionCoordinator,
+    sessionID: UUID
+) -> Task<Void, Never> {
+    Task {
+        var previousDropped: UInt64 = 0
+        var previousSent: UInt64 = 0
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .milliseconds(40))
+            } catch {
+                return
+            }
+            guard let sample = await arbiter.tunnelCongestion(forSession: sessionID) else {
+                continue
+            }
+            let droppedDelta = sample.droppedMediaFrames >= previousDropped
+                ? sample.droppedMediaFrames - previousDropped
+                : sample.droppedMediaFrames
+            let sentDelta = sample.sentMediaFrames >= previousSent
+                ? sample.sentMediaFrames - previousSent
+                : sample.sentMediaFrames
+            previousDropped = sample.droppedMediaFrames
+            previousSent = sample.sentMediaFrames
+            let hasMedia = droppedDelta > 0 || sentDelta > 0
+            let hasGap = sample.videoRecovery == .needsKeyframe
+            guard sample.controlRTTMs != nil || hasMedia || sample.pendingMediaFrames > 0 || hasGap else {
+                continue
+            }
+            let lossRatio: Double? = hasMedia
+                ? CongestionSnapshot.windowDropRatio(droppedDelta: droppedDelta, sentDelta: sentDelta)
+                : nil
+            let snapshot = CongestionSnapshot(
+                rttMs: sample.controlRTTMs,
+                pendingMediaFrames: sample.pendingMediaFrames,
+                packetLossRatio: lossRatio,
+                hasUnrecoveredGap: hasGap
+            )
+            _ = await coordinator.reportCongestion(snapshot, ownerID: sessionID)
+        }
+    }
 }
