@@ -1,0 +1,304 @@
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Host Tailscale Displaced Session Policy Rollback", .timeLimit(.minutes(1)))
+struct HostTailscalePolicyRollbackTests {
+    @Test("Policy denial during same-key LAN reconnect ready send prevents rollback of displaced Tailscale session")
+    func policyDenialDuringDisplacedLANReconnectPreventsRestoringTailscaleSession() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(loginName: "alice@example.com")
+        defer { Task { await fixture.tearDown() } }
+
+        let lanReconnect = Task {
+            try await fixture.lanClient.connect(
+                host: "127.0.0.1",
+                port: fixture.port,
+                hostPublicKey: fixture.hostKey.publicKey
+            )
+        }
+        let entered = await fixture.readyGate.waitUntilEntered()
+        #expect(entered)
+        #expect(await fixture.server.activeConnection?.transportKind == .localNetwork)
+
+        await fixture.server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+        await fixture.readyGate.release()
+
+        let outcome = await lanReconnect.result
+        if case .success = outcome {
+            Issue.record("Expected gated LAN reconnect ready send to fail")
+        }
+        #expect(await fixture.server.activeSessionID == nil)
+        #expect(await fixture.server.activePeerPublicKey == nil)
+    }
+
+    @Test("Offline whois during same-key LAN reconnect ready send prevents rollback of displaced Tailscale session")
+    func offlineWhoisDuringDisplacedLANReconnectPreventsRestoringTailscaleSession() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        defer { Task { await fixture.tearDown() } }
+
+        let lanReconnect = Task {
+            try await fixture.lanClient.connect(
+                host: "127.0.0.1",
+                port: fixture.port,
+                hostPublicKey: fixture.hostKey.publicKey
+            )
+        }
+        let entered = await fixture.readyGate.waitUntilEntered()
+        #expect(entered)
+        #expect(await fixture.server.activeConnection?.transportKind == .localNetwork)
+
+        await fixture.localAPI.setIdentity(
+            for: "100.80.12.10",
+            identity: TailscalePeerIdentity(nodeID: "node-1", loginName: "owner@example.com", isOnline: false)
+        )
+        await fixture.server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+        await fixture.readyGate.release()
+
+        let outcome = await lanReconnect.result
+        if case .success = outcome {
+            Issue.record("Expected gated LAN reconnect ready send to fail")
+        }
+        #expect(await fixture.server.activeSessionID == nil)
+        #expect(await fixture.server.activePeerPublicKey == nil)
+    }
+
+    @Test("Valid policy recheck during same-key LAN reconnect ready send still restores Tailscale session on rollback")
+    func allowedPolicyRecheckDuringDisplacedLANReconnectRestoresTailscaleSession() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        defer { Task { await fixture.tearDown() } }
+
+        let lanReconnect = Task {
+            try await fixture.lanClient.connect(
+                host: "127.0.0.1",
+                port: fixture.port,
+                hostPublicKey: fixture.hostKey.publicKey
+            )
+        }
+        let entered = await fixture.readyGate.waitUntilEntered()
+        #expect(entered)
+        #expect(await fixture.server.activeConnection?.transportKind == .localNetwork)
+
+        await fixture.server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+        await fixture.readyGate.release()
+
+        let outcome = await lanReconnect.result
+        if case .success = outcome {
+            Issue.record("Expected gated LAN reconnect ready send to fail")
+        }
+        #expect(await fixture.server.activeSessionID == fixture.initialSessionID)
+        #expect(await fixture.server.activeConnection?.transportKind == .tailscaleDirect)
+        #expect(await fixture.server.activePeerPublicKey == fixture.clientKey.publicKey)
+    }
+
+    @Test("Overlapping older policy update does not evict a displaced Tailscale session refreshed by a newer update")
+    func overlappingPolicyUpdateDoesNotEvictFreshlyAuthorizedDisplacedTailscaleSession() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(
+            loginName: "alice@example.com",
+            secondRemoteAddress: "100.80.12.11",
+            extraIdentities: [
+                "100.80.12.11": TailscalePeerIdentity(nodeID: "node-2", loginName: "bob@example.com", isOnline: true)
+            ]
+        )
+        let whoisGate = ReadyDeliveryGate()
+        defer {
+            Task {
+                await whoisGate.release()
+                await fixture.tearDown()
+            }
+        }
+
+        let secondReconnect = Task {
+            try await fixture.lanClient.connect(
+                host: "127.0.0.1",
+                port: fixture.port,
+                hostPublicKey: fixture.hostKey.publicKey
+            )
+        }
+        #expect(await fixture.readyGate.waitUntilEntered())
+
+        await fixture.localAPI.armGate(for: "100.80.12.11", gate: whoisGate)
+        let olderPolicyUpdate = Task {
+            await fixture.server.setTailscalePeerPolicy(.allowedLogins(["alice@example.com", "bob@example.com"]))
+        }
+        #expect(await whoisGate.waitUntilEntered())
+
+        await fixture.localAPI.setIdentity(
+            for: "100.80.12.10",
+            identity: TailscalePeerIdentity(nodeID: "node-1", loginName: "bob@example.com", isOnline: true)
+        )
+        await fixture.server.setTailscalePeerPolicy(.allowedLogins(["alice@example.com", "bob@example.com"]))
+        await fixture.server.setTailscalePeerPolicy(.allowedLogins(["bob@example.com"]))
+
+        await whoisGate.release()
+        await olderPolicyUpdate.value
+
+        await fixture.readyGate.release()
+        let outcome = await secondReconnect.result
+        if case .success = outcome {
+            Issue.record("Expected gated reconnect ready send to fail")
+        }
+        #expect(await fixture.server.activeSessionID == fixture.initialSessionID)
+        #expect(await fixture.server.activeConnection?.transportKind == .tailscaleDirect)
+    }
+
+    private func makeDisplacedTailscaleFixture(
+        loginName: String,
+        secondRemoteAddress: String = "192.168.1.50",
+        extraIdentities: [String: TailscalePeerIdentity] = [:]
+    ) async throws -> DisplacedTailscaleFixture {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        var identities = extraIdentities
+        identities["100.80.12.10"] = TailscalePeerIdentity(nodeID: "node-1", loginName: loginName, isOnline: true)
+        let localAPI = MutableWhoisLocalAPIClient(identities: identities)
+        let simulatedRemote = Mutex<String>("100.80.12.10")
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            tailscaleLocalAPIClient: localAPI,
+            tailscalePeerPolicy: .anyOnlineTailnetPeer,
+            remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
+        )
+        let port = try await server.listen(port: 0)
+        let tailscaleClient = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await tailscaleClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let initialSessionID = try #require(await server.activeSessionID)
+        try #require(await server.activeConnection?.transportKind == .tailscaleDirect)
+
+        simulatedRemote.withLock { $0 = secondRemoteAddress }
+        let readyGate = ReadyDeliveryGate()
+        await server.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
+            await readyGate.enterAndWait()
+            throw .connectionClosed
+        }
+        return DisplacedTailscaleFixture(
+            hostKey: hostKey,
+            clientKey: clientKey,
+            server: server,
+            localAPI: localAPI,
+            tailscaleClient: tailscaleClient,
+            lanClient: ClientQuicTransport(clientStaticKey: clientKey),
+            readyGate: readyGate,
+            port: port,
+            initialSessionID: initialSessionID
+        )
+    }
+}
+
+private struct DisplacedTailscaleFixture: Sendable {
+    let hostKey: NoisePrivateKey
+    let clientKey: NoisePrivateKey
+    let server: HostQuicServer
+    let localAPI: MutableWhoisLocalAPIClient
+    let tailscaleClient: ClientQuicTransport
+    let lanClient: ClientQuicTransport
+    let readyGate: ReadyDeliveryGate
+    let port: UInt16
+    let initialSessionID: UUID
+
+    func tearDown() async {
+        await readyGate.release()
+        await lanClient.close()
+        await tailscaleClient.close()
+        await server.stop()
+    }
+}
+
+private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
+    private var identities: [String: TailscalePeerIdentity]
+    private var gatedAddress: String?
+    private var gate: ReadyDeliveryGate?
+
+    init(identities: [String: TailscalePeerIdentity]) {
+        self.identities = identities
+    }
+
+    func setIdentity(for address: String, identity: TailscalePeerIdentity) {
+        identities[address] = identity
+    }
+
+    func armGate(for address: String, gate: ReadyDeliveryGate) {
+        gatedAddress = address
+        self.gate = gate
+    }
+
+    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
+        TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
+    }
+
+    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        if gatedAddress == remoteAddress, let armedGate = gate {
+            gatedAddress = nil
+            gate = nil
+            await armedGate.enterAndWait()
+        }
+        guard let identity = identities[remoteAddress] else {
+            throw .tailscalePeerDenied("unknown peer \(remoteAddress)")
+        }
+        return identity
+    }
+}
+
+private actor ReadyDeliveryGate {
+    private var entered = false
+    private var released = false
+    private var enteredWaiter: CheckedContinuation<Bool, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func enterAndWait() async {
+        entered = true
+        enteredWaiter?.resume(returning: true)
+        enteredWaiter = nil
+        guard !released else {
+            return
+        }
+        let timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            await self?.release()
+        }
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiter = continuation
+            }
+        }
+        timer.cancel()
+    }
+
+    func waitUntilEntered() async -> Bool {
+        if entered {
+            return true
+        }
+        let timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            await self?.timeoutEnterWaiter()
+        }
+        let result = await withCheckedContinuation { continuation in
+            if entered {
+                continuation.resume(returning: true)
+            } else {
+                enteredWaiter = continuation
+            }
+        }
+        timer.cancel()
+        return result
+    }
+
+    func release() {
+        released = true
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
+
+    private func timeoutEnterWaiter() {
+        enteredWaiter?.resume(returning: false)
+        enteredWaiter = nil
+    }
+}

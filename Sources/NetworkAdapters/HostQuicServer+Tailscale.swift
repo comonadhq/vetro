@@ -130,13 +130,25 @@ extension HostQuicServer {
         return result
     }
 
+    private func trackedConnection(for sessionID: UUID) -> ActiveConnection? {
+        if let active = activeConnection, active.id == sessionID {
+            return active
+        }
+        return displacedConnections[sessionID]
+    }
+
     private func revalidateTailscaleConnection(
         _ connection: ActiveConnection,
         forPolicyGeneration policyGeneration: UInt64
     ) async {
-        guard let remoteAddress = connection.remoteAddress,
+        guard !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id),
+              let currentConnection = trackedConnection(for: connection.id)
+        else {
+            return
+        }
+        guard let remoteAddress = currentConnection.remoteAddress,
               let localAPI = tailscaleLocalAPIClient,
-              isTailscaleConnectionAllowedSynchronously(connection)
+              isTailscaleConnectionAllowedSynchronously(currentConnection)
         else {
             await disconnectSessionIfTracked(connection.id)
             return
@@ -145,6 +157,9 @@ extension HostQuicServer {
             let timeout = whoisTimeoutSeconds
             let peer = try await runWithTimeout(seconds: timeout) {
                 try await localAPI.whois(remoteAddress: remoteAddress)
+            }
+            guard !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id) else {
+                return
             }
             guard tailscaleLocalAPIClient != nil else {
                 await disconnectSessionIfTracked(connection.id)

@@ -61,9 +61,8 @@ DowngradeToFree ==
             /\ activeTailscaleAuthorized' = FALSE
             /\ activeWhoisVerified' = FALSE
        ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
-    /\ displacedRoute' = "none"
     /\ displacedTailscaleAuthorized' = FALSE
-    /\ UNCHANGED <<pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+    /\ UNCHANGED <<pairedHostsPreserved, displacedRoute, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 TightenTailscalePolicy ==
     /\ policyAllowsPeer = TRUE
@@ -73,9 +72,8 @@ TightenTailscalePolicy ==
             /\ activeTailscaleAuthorized' = FALSE
             /\ activeWhoisVerified' = FALSE
        ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
-    /\ displacedRoute' = "none"
     /\ displacedTailscaleAuthorized' = FALSE
-    /\ UNCHANGED <<clientTier, pairedHostsPreserved, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
 
 RelaxTailscalePolicy ==
     /\ policyAllowsPeer = FALSE

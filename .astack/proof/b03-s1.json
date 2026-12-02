@@ -19,6 +19,7 @@
     { "path": "Sources/NetworkAdapters/ConnectionCheckStaggeredProbe.swift", "obligation": "TS-DIAG-1" },
     { "path": "Sources/NetworkAdapters/NetworkAdapterError.swift", "obligation": "TS-HOST-1" },
     { "path": "Tests/NetworkAdaptersTests/ConnectionCheckEngineTests.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Tests/NetworkAdaptersTests/HostTailscalePolicyRollbackTests.swift", "obligation": "TS-HOST-1" },
     { "path": "Tests/NetworkAdaptersTests/TailscaleLocalAPITests.swift", "obligation": "TS-HOST-1" },
     { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" },
     { "path": "apps/HostMac/**", "obligation": "TS-HOST-1" },
@@ -233,10 +234,10 @@
   },
   "negative": {
     "file": "formal/TailscaleTransportSafety.tla",
-    "action": "ActivateTailscaleSession",
-    "original": "    /\\ IF clientTier = \"personal\" /\\ policyAllowsPeer\n",
+    "action": "RollbackFailedLANReconnect",
+    "original": "    /\\ IF displacedTailscaleAuthorized /\\ policyAllowsPeer /\\ clientTier = \"personal\"\n",
     "replacement": "    /\\ IF clientTier = \"personal\"\n",
-    "defect": "Skipping the current policy check at Tailscale session activation lets a peer that passed whois earlier activate after TightenTailscalePolicy, violating ActiveTailscaleMatchesPolicy",
+    "defect": "Restoring a displaced Tailscale session on failed same-key LAN ready delivery without checking displacedTailscaleAuthorized and policyAllowsPeer allows a session denied during ready delivery to reactivate, violating ActiveTailscaleMatchesPolicy",
     "expect": {
       "kind": "invariant",
       "name": "ActiveTailscaleMatchesPolicy"
