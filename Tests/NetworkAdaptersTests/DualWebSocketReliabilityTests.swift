@@ -180,6 +180,149 @@ struct DualWebSocketReliabilityTests {
         #expect(hostName == "Studio Mac")
         #expect(await arbiter.activeSessionID != nil)
     }
+
+    @Test("Stalled Host frame handler does not delay disconnect or run queued actions after close")
+    func stalledHostFrameHandlerDoesNotBlockDisconnectOrRunQueuedActionsAfterClose() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .disabled)
+        let gate = FrameStallGate()
+        let ranQueuedAfterClose = Mutex(false)
+        let disconnectedAt = Mutex<ContinuousClock.Instant?>(nil)
+        await arbiter.setSessionEventHandler { event in
+            if case .disconnected = event {
+                disconnectedAt.withLock { $0 = ContinuousClock.now }
+            }
+        }
+        await arbiter.setFrameHandler { _, action, _ in
+            switch action {
+            case .acceptControl(.selectDisplay):
+                await gate.enterAndBlock()
+            case .acceptControl(.ping(77)):
+                ranQueuedAfterClose.withLock { $0 = true }
+            default:
+                break
+            }
+        }
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer {
+            Task {
+                await gate.release()
+                await server.stop()
+            }
+        }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        let selectPayload = try ControlMessage.selectDisplay(displayID: 1).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: selectPayload))
+        let stalled = await waitForCondition(timeout: .seconds(2)) { await gate.didEnter }
+        #expect(stalled)
+
+        let queuedPing = try ControlMessage.ping(timestampMs: 77).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: queuedPing))
+        try await Task.sleep(for: .milliseconds(30))
+
+        let closeStartedAt = ContinuousClock.now
+        await client.close()
+        let gotDisconnect = await waitForCondition(timeout: .milliseconds(800)) {
+            disconnectedAt.withLock { $0 != nil }
+        }
+        #expect(gotDisconnect)
+        if let timestamp = disconnectedAt.withLock({ $0 }) {
+            #expect(timestamp - closeStartedAt < .milliseconds(800))
+        }
+        await gate.release()
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(ranQueuedAfterClose.withLock { $0 } == false)
+    }
+
+    @Test("Host frame dispatch queue overflow terminates the session cleanly")
+    func hostFrameDispatchQueueOverflowTerminatesSessionCleanly() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .disabled)
+        await arbiter.setMaxPendingFrameActionsForTesting(2)
+        let gate = FrameStallGate()
+        let disconnected = Mutex(false)
+        await arbiter.setSessionEventHandler { event in
+            if case .disconnected = event {
+                disconnected.withLock { $0 = true }
+            }
+        }
+        await arbiter.setFrameHandler { _, action, _ in
+            if case .acceptControl(.selectDisplay) = action {
+                await gate.enterAndBlock()
+            }
+        }
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer {
+            Task {
+                await gate.release()
+                await server.stop()
+            }
+        }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        defer { Task { await client.close() } }
+
+        let selectPayload = try ControlMessage.selectDisplay(displayID: 1).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: selectPayload))
+        let stalled = await waitForCondition(timeout: .seconds(2)) { await gate.didEnter }
+        #expect(stalled)
+
+        for tag in UInt64(1) ... UInt64(5) {
+            let payload = try ControlMessage.ping(timestampMs: tag).encode()
+            try? await client.sendFrame(WireFrame(channel: .control, payload: payload))
+        }
+
+        let terminated = await waitForCondition(timeout: .seconds(2)) {
+            let didDisconnect = disconnected.withLock { $0 }
+            let active = await arbiter.activeSessionID
+            return didDisconnect && active == nil
+        }
+        #expect(terminated)
+    }
+}
+
+private actor FrameStallGate {
+    private var entered = false
+    private var released = false
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    var didEnter: Bool {
+        entered
+    }
+
+    func enterAndBlock() async {
+        entered = true
+        if released {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                waiter = continuation
+            }
+        }
+    }
+
+    func release() {
+        released = true
+        let pending = waiter
+        waiter = nil
+        pending?.resume()
+    }
 }
 
 private extension DualWebSocketReliabilityTests {

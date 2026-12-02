@@ -132,11 +132,13 @@ extension HostSessionArbiter {
 
     func startFrameDispatchLoop(for sessionID: UUID) {
         stopFrameDispatchLoop(for: sessionID)
-        let (stream, continuation) = AsyncStream<SessionAction>.makeStream(bufferingPolicy: .unbounded)
+        let (stream, continuation) = AsyncStream<SessionAction>.makeStream(
+            bufferingPolicy: .bufferingOldest(maxPendingFrameActions)
+        )
         frameDispatchContinuations[sessionID] = continuation
         frameDispatchTasks[sessionID] = Task { [weak self] in
             for await action in stream {
-                guard !Task.isCancelled, let self else {
+                guard !Task.isCancelled, let self, await self.isFrameDispatchSessionLive(sessionID) else {
                     break
                 }
                 if let handler = await self.frameHandler {
@@ -146,15 +148,32 @@ extension HostSessionArbiter {
         }
     }
 
-    func finishFrameDispatchLoop(for sessionID: UUID, cancel: Bool) async {
-        frameDispatchContinuations.removeValue(forKey: sessionID)?.finish()
-        guard let task = frameDispatchTasks.removeValue(forKey: sessionID) else {
-            return
+    func isFrameDispatchSessionLive(_ sessionID: UUID) -> Bool {
+        activeConnection?.id == sessionID && liveSessionIDs.contains(sessionID)
+    }
+
+    func enqueueOrDispatchSessionAction(
+        _ action: SessionAction,
+        sessionID: UUID,
+        active: ActiveConnection
+    ) async -> Bool {
+        guard let continuation = frameDispatchContinuations[sessionID] else {
+            if let frameHandler {
+                await frameHandler(sessionID, action, self)
+            }
+            return true
         }
-        if cancel {
-            task.cancel()
+        if case .enqueued = continuation.yield(action) {
+            return true
         }
-        await task.value
+        if activeConnection?.id == sessionID {
+            activeConnection = nil
+        }
+        stopFrameDispatchLoop(for: sessionID)
+        liveSessionIDs.remove(sessionID)
+        await active.mediaSender?.closeMedia()
+        await active.channel.close()
+        return false
     }
 
     func stopFrameDispatchLoop(for sessionID: UUID) {

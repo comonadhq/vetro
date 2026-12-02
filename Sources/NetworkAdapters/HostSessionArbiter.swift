@@ -222,6 +222,9 @@ public actor HostSessionArbiter {
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var controlWriterTasks: [UUID: Task<Void, Never>] = [:]
+    static let defaultMaxPendingFrameActions = 256
+
+    var maxPendingFrameActions = defaultMaxPendingFrameActions
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
@@ -314,6 +317,10 @@ public actor HostSessionArbiter {
 
     public func setSessionEventHandler(_ handler: SessionEventHandler?) {
         sessionEventHandler = handler
+    }
+
+    func setMaxPendingFrameActionsForTesting(_ limit: Int) {
+        maxPendingFrameActions = max(1, limit)
     }
 
     func setReadyDeliverySender(
