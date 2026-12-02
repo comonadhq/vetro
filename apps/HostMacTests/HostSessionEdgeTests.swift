@@ -337,3 +337,45 @@ struct HostSessionEdgeTests {
         await controller.stopHosting()
     }
 }
+
+extension HostSessionEdgeTests {
+    @Test("Restarting hosting during stopHosting waits for teardown so new QUIC listener stays live")
+    func restartDuringStopHostingKeepsNewQUICListenerAlive() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "old.example.com",
+            tunnelToken: "tok-old",
+            loopbackPort: 0
+        )
+        let oldHandle = try await runner.waitForLastHandle()
+        let gate = HostTestPauseGate()
+        oldHandle.setTerminateHook { await gate.pauseOnce() }
+
+        let stopTask = Task { @MainActor in await controller.stopHosting() }
+        await gate.waitUntilPaused()
+
+        let restartTask = Task { @MainActor in try await controller.startHosting(port: 0) }
+        try await Task.sleep(for: .milliseconds(50))
+        await gate.release()
+        await stopTask.value
+        try await restartTask.value
+
+        #expect(controller.isHosting)
+        let restartedPort = try #require(controller.listeningPort)
+        let hostKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: restartedPort,
+            hostPublicKey: hostKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Restart iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        await controller.stopHosting()
+    }
+}

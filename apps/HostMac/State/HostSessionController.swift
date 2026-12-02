@@ -123,6 +123,8 @@ final class HostSessionController {
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var hostingEpoch: UInt64 = 0
+    @ObservationIgnored var hostingStopTask: Task<Void, Never>?
+    @ObservationIgnored var hostingStopToken: UUID?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -217,12 +219,15 @@ final class HostSessionController {
         lastErrorMessage = nil
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
+        while let pendingStop = hostingStopTask {
+            await pendingStop.value
+            guard hostingEpoch == startedEpoch else { return }
+        }
         let activeServer = try ensureServerReady()
         await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: false)
-        guard hostingEpoch == startedEpoch else {
-            return
-        }
+        guard hostingEpoch == startedEpoch else { return }
         await installServerCallbacks(on: activeServer)
+        guard hostingEpoch == startedEpoch else { return }
         let boundPort = try await activeServer.listen(port: port)
         guard hostingEpoch == startedEpoch else {
             await activeServer.stop()
@@ -230,7 +235,9 @@ final class HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        guard hostingEpoch == startedEpoch else { return }
+        pairedPeers = latestPeers
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
@@ -244,14 +251,28 @@ final class HostSessionController {
         tailscaleStatusSummary = "Stopped"
         activePairingOffer = nil
         resolvePendingManualSAS(false)
-        await inputPolicyTask?.value
-        await stopCloudflareTunnel()
-        await inputEngine.endSession(nil, reason: .stopHosting)
-        await captureCoordinator.stop()
-        await server?.stop()
-        if hostingEpoch == stopEpoch {
-            clearActiveSessionState()
+        let stopToken = UUID()
+        let previousStop = hostingStopTask
+        let stopTask = Task { @MainActor in
+            defer {
+                if hostingStopToken == stopToken {
+                    hostingStopToken = nil
+                    hostingStopTask = nil
+                }
+            }
+            await previousStop?.value
+            await inputPolicyTask?.value
+            await stopCloudflareTunnel()
+            await inputEngine.endSession(nil, reason: .stopHosting)
+            await captureCoordinator.stop()
+            await server?.stop()
+            if hostingEpoch == stopEpoch {
+                clearActiveSessionState()
+            }
         }
+        hostingStopToken = stopToken
+        hostingStopTask = stopTask
+        await stopTask.value
     }
 
     @discardableResult
@@ -375,8 +396,10 @@ final class HostSessionController {
         sessionArbiter = arbiter
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
+}
 
-    private func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
+extension HostSessionController {
+    func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
         if let existing = server {
             return existing
         }
@@ -398,9 +421,7 @@ final class HostSessionController {
             throw .peerPersistenceFailed("\(error)")
         }
     }
-}
 
-extension HostSessionController {
     func clearActiveSessionState() {
         isSharingBadgeVisible = false
         isCaptureActive = false
