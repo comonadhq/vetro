@@ -213,6 +213,38 @@ struct HostSessionConcurrencyTests {
         await controller.stopHosting()
     }
 
+    @Test("Starting a Cloudflare tunnel while stopHosting is tearing down fails closed")
+    func tunnelStartDuringStopHostingIsRejectedImmediately() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "old.example.com",
+            tunnelToken: "tok-old",
+            loopbackPort: 0
+        )
+        let oldHandle = try await runner.waitForLastHandle()
+        let gate = HostTestPauseGate()
+        oldHandle.setTerminateHook { await gate.pauseOnce() }
+
+        let stopTask = Task { @MainActor in await controller.stopHosting() }
+        await gate.waitUntilPaused()
+        #expect(controller.isHosting == false)
+
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await controller.startCloudflareNamedTunnel(
+                hostname: "leaked.example.com",
+                tunnelToken: "tok-leak",
+                loopbackPort: 0
+            )
+        }
+        await gate.release()
+        await stopTask.value
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.dualWebSocketServer == nil)
+        #expect(runner.launches.count == 1)
+    }
+
     private func pairInteractiveClient(
         controller: HostSessionController,
         hostKey: NoisePrivateKey,

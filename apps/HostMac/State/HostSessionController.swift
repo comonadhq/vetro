@@ -236,19 +236,22 @@ final class HostSessionController {
 
     func stopHosting() async {
         hostingEpoch &+= 1
+        let stopEpoch = hostingEpoch
         inputPolicyEpoch &+= 1
-        await inputPolicyTask?.value
-        resolvePendingManualSAS(false)
-        await stopCloudflareTunnel()
-        await inputEngine.endSession(nil, reason: .stopHosting)
-        await captureCoordinator.stop()
-        await server?.stop()
         isHosting = false
         listeningPort = nil
         tailscaleRoute = nil
         tailscaleStatusSummary = "Stopped"
         activePairingOffer = nil
-        clearActiveSessionState()
+        resolvePendingManualSAS(false)
+        await inputPolicyTask?.value
+        await stopCloudflareTunnel()
+        await inputEngine.endSession(nil, reason: .stopHosting)
+        await captureCoordinator.stop()
+        await server?.stop()
+        if hostingEpoch == stopEpoch {
+            clearActiveSessionState()
+        }
     }
 
     @discardableResult
