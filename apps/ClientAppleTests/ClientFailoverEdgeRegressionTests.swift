@@ -10,6 +10,30 @@ import TransportCore
 @MainActor
 @Suite("Client Failover Deadline, Suspended Close, and Keychain Persistence Regressions")
 struct ClientFailoverEdgeRegressionTests {
+    private final class ToggleableFailingKeychain: ClientKeychainBackend, Sendable {
+        private let inner = InMemoryClientKeychainBackend()
+        private let failWrites = Mutex(false)
+
+        func setFailWrites(_ fail: Bool) {
+            failWrites.withLock { $0 = fail }
+        }
+
+        func readData(service: String, account: String) throws(ClientKeychainError) -> Data? {
+            try inner.readData(service: service, account: account)
+        }
+
+        func writeData(_ data: Data, service: String, account: String) throws(ClientKeychainError) {
+            if failWrites.withLock({ $0 }) {
+                throw .writeFailed("Keychain locked")
+            }
+            try inner.writeData(data, service: service, account: account)
+        }
+
+        func deleteData(service: String, account: String) throws(ClientKeychainError) {
+            try inner.deleteData(service: service, account: account)
+        }
+    }
+
     @Test("Multi-address QUIC probe shares one scheduled deadline so lower-priority route is not delayed")
     func multiAddressQuicProbeSharesSingleScheduledDeadline() async {
         let hostKey = NoisePrivateKey()
@@ -79,6 +103,47 @@ struct ClientFailoverEdgeRegressionTests {
         try await assertSuspendedCloseInvalidation(useLANLoss: false, switchHost: true)
         try await assertSuspendedCloseInvalidation(useLANLoss: true, switchHost: false)
         try await assertSuspendedCloseInvalidation(useLANLoss: true, switchHost: true)
+    }
+
+    @Test("Failed Keychain write after Welcome settles failover failure instead of sticking in reconnecting")
+    func failedKeychainWriteAfterWelcomeSettlesFailoverFailure() async throws {
+        let hostRecord = makeTestHost(name: "Studio Mac", endpoints: ["lan://192.168.1.30:54321"], pairedAt: 1000)
+        let keychain = ToggleableFailingKeychain()
+        let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(hostRecord)
+        let candidate = ScriptedFailoverTransport(
+            behaviorByTarget: ["192.168.1.30:54321": .succeed(welcomeHost: "Studio Mac")]
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .selfBuilt,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in candidate },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 4 },
+            networkPathMonitor: nil,
+            failoverConfig: FailoverConfiguration(
+                maxCycles: 2,
+                staggerDelay: .milliseconds(10),
+                probeTimeoutSeconds: 0.5
+            )
+        )
+        await store.startDiscoveryAndLoad()
+        keychain.setFailWrites(true)
+
+        store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
+        try await waitUntilFailoverCondition(timeout: .seconds(1)) {
+            await candidate.closed
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(store.connectionState.isReconnecting == false)
+        #expect(store.failoverStatus == .idle)
+        if case .failed = store.connectionState {} else {
+            Issue.record("Expected .failed state after Keychain persistence error, got \(store.connectionState)")
+        }
     }
 }
 

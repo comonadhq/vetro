@@ -354,6 +354,12 @@ extension WorkspaceStore {
                     detail: ClientPairingError.remoteTransportRequiresPersonal.userMessage,
                     keepTarget: false
                 )
+            } else if !persisted {
+                finishFailoverFailure(
+                    generation: generation,
+                    detail: "Failed to save host connection state.",
+                    keepTarget: false
+                )
             }
             return
         }
