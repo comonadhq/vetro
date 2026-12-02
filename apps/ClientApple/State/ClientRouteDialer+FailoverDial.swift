@@ -140,7 +140,15 @@ extension ClientRouteDialer {
             guard await context.canUseRemote() else {
                 throw .connectionClosed
             }
-            return try await transport.connect(dualWSSEndpoint: endpoint, hostPublicKey: context.hostKey)
+            let innerTimeout = max(
+                0.05,
+                min(context.config.connectTimeoutSeconds * 0.9, context.config.connectTimeoutSeconds - 0.15)
+            )
+            return try await transport.connect(
+                dualWSSEndpoint: endpoint,
+                hostPublicKey: context.hostKey,
+                timeoutSeconds: innerTimeout
+            )
         }
     }
 

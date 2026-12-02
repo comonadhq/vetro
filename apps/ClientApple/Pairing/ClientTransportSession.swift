@@ -42,6 +42,12 @@ protocol ClientTransportSession: Sendable {
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String
 
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String
+
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError)
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame
     func close() async
@@ -63,6 +69,14 @@ extension ClientTransportSession {
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
         throw .connectionFailed("Dual-WSS transport is unavailable on this session.")
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds _: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(dualWSSEndpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
     }
 }
 
@@ -185,12 +199,24 @@ actor LiveClientTransportSession: ClientTransportSession {
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
+        try await connect(dualWSSEndpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 15.0)
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
         let wss = ClientDualWebSocketTransport(
             clientStaticKey: clientStaticKey,
             heartbeatPolicy: heartbeatPolicy
         )
         return try await runFencedBackend(.dualWSS(wss)) { () async throws(NetworkAdapterError) -> String in
-            let result = try await wss.connect(endpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
+            let result = try await wss.connect(
+                endpoint: dualWSSEndpoint,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
             return result.shortAuthenticationString
         }
     }
