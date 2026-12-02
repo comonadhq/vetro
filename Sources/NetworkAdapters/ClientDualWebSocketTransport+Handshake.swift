@@ -140,14 +140,15 @@ extension ClientDualWebSocketTransport {
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         control: (task: URLSessionWebSocketTask, finalized: FinalizedDualWebSocketSession),
-        deadline: ContinuousClock.Instant
+        deadlines: (handshake: ContinuousClock.Instant, overall: ContinuousClock.Instant)
     ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
-        let remaining = deadline - ContinuousClock.now
+        let remaining = deadlines.handshake - ContinuousClock.now
         guard remaining > .zero else {
             if let terminal = await inspectControlLaneForAuthenticatedTermination(
                 on: control.task,
                 controlSession: control.finalized.controlSession,
-                delegate: sessionDelegate
+                delegate: sessionDelegate,
+                overallDeadline: deadlines.overall
             ) {
                 throw terminal
             }
@@ -164,13 +165,14 @@ extension ClientDualWebSocketTransport {
                 session: session,
                 endpoint: endpoint,
                 path: HostDualWebSocketServer.mediaPath,
-                timeoutSeconds: remainingSeconds
+                timeoutSeconds: max(remainingSeconds + 0.5, 1.0)
             )
         } catch {
             if let terminal = await inspectControlLaneForAuthenticatedTermination(
                 on: control.task,
                 controlSession: control.finalized.controlSession,
-                delegate: sessionDelegate
+                delegate: sessionDelegate,
+                overallDeadline: deadlines.overall
             ) {
                 throw terminal
             }
@@ -182,7 +184,7 @@ extension ClientDualWebSocketTransport {
                 mode: .session,
                 on: mediaWS,
                 delegate: sessionDelegate,
-                deadline: deadline
+                deadline: deadlines.handshake
             )
             return (mediaWS, boundMedia)
         } catch {
@@ -191,7 +193,8 @@ extension ClientDualWebSocketTransport {
                let terminal = await inspectControlLaneForAuthenticatedTermination(
                    on: control.task,
                    controlSession: control.finalized.controlSession,
-                   delegate: sessionDelegate
+                   delegate: sessionDelegate,
+                   overallDeadline: deadlines.overall
                ) {
                 throw terminal
             }
@@ -202,12 +205,14 @@ extension ClientDualWebSocketTransport {
     private func inspectControlLaneForAuthenticatedTermination(
         on controlWS: URLSessionWebSocketTask,
         controlSession: TransportSession,
-        delegate sessionDelegate: DualWebSocketSessionDelegate
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        overallDeadline: ContinuousClock.Instant
     ) async -> NetworkAdapterError? {
         guard !Task.isCancelled else {
             return nil
         }
-        let drainDeadline = ContinuousClock.now + .milliseconds(150)
+        let now = ContinuousClock.now
+        let drainDeadline = max(min(now + .milliseconds(150), overallDeadline), now + .milliseconds(10))
         guard let ciphertext = try? await receiveBinary(
             on: controlWS,
             delegate: sessionDelegate,

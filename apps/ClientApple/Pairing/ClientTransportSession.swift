@@ -74,9 +74,19 @@ extension ClientTransportSession {
     func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
-        timeoutSeconds _: TimeInterval
+        timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> String {
-        try await connect(dualWSSEndpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(
+            abort: { Task { await self.close() } },
+            waitForClosure: { await self.close() }
+        )
+        return try await withSocketDeadline(
+            deadlineFromNow(seconds: timeoutSeconds),
+            lifetime: lifetime
+        ) { () async throws(NetworkAdapterError) -> String in
+            try await self.connect(dualWSSEndpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
+        }
     }
 }
 

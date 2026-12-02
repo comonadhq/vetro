@@ -385,3 +385,46 @@ final class LoopbackLANHostFixture: Sendable {
         receivedInputs.withLock { $0 }
     }
 }
+
+actor MinimumTimeoutDrainTransport: ClientTransportSession {
+    private(set) var receivedTimeoutSeconds: TimeInterval?
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        receivedTimeoutSeconds = timeoutSeconds
+        try? await Task.sleep(for: .milliseconds(Int64((timeoutSeconds * 1000).rounded()) + 15))
+        throw Task.isCancelled ? NetworkAdapterError.requestTimedOut : .unauthorizedPeer
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {
+        throw .connectionClosed
+    }
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        throw .connectionClosed
+    }
+
+    func close() async {}
+}

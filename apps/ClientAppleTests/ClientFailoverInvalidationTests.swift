@@ -1,10 +1,10 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import NetworkAdapters
 import Synchronization
 import Testing
 import TransportCore
+@testable import NetworkAdapters
 @testable import VetroClient
 
 @MainActor
@@ -358,5 +358,110 @@ private extension ClientFailoverInvalidationTests {
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(store.activeTransportRoute == .tailscaleDirect(host: "100.80.12.8", port: 54321))
         await store.disconnect(reason: "done")
+    }
+}
+
+extension ClientFailoverInvalidationTests {
+    @Test("Dual-WSS failover dialer honors one deadline at 50 ms minimum without cancelling revocation drain")
+    func dualWSSMinimumConnectTimeoutDrainsAuthenticatedRevocationThroughFailoverDialer() async {
+        let hostKey = NoisePrivateKey()
+        let transport = MinimumTimeoutDrainTransport()
+        let primary = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        let (outcome, attempted) = await runDualWSSFailoverDial(
+            hostKey: hostKey.publicKey,
+            clientKey: NoisePrivateKey(),
+            primaryPort: 41001,
+            connectTimeoutSeconds: 0.05,
+            transportFactory: { _ in transport }
+        )
+        guard case .hostWideRejected(.unauthorizedPeer) = outcome else {
+            Issue.record("Expected hostWideRejected(.unauthorizedPeer), got \(outcome)")
+            return
+        }
+        #expect(await transport.receivedTimeoutSeconds == 0.05)
+        #expect(attempted == [primary])
+    }
+
+    @Test("Real Dual-WSS failover dialer stops on media-ready ACK timeout with buffered revocation")
+    func dualWSSMediaAckTimeoutRevocationStopsRealFailoverDialer() async throws {
+        actor HookFlag {
+            private(set) var entered = false
+
+            func mark() {
+                entered = true
+            }
+        }
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let hookFlag = HookFlag()
+        await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            await hookFlag.mark()
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before ack timeout")
+            try? await Task.sleep(for: .seconds(3))
+        }
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let primary = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        let (outcome, attempted) = await runDualWSSFailoverDial(
+            hostKey: hostKey.publicKey,
+            clientKey: clientKey,
+            primaryPort: port,
+            connectTimeoutSeconds: 1.5,
+            transportFactory: { LiveClientTransportSession(clientStaticKey: $0, heartbeatPolicy: .disabled) }
+        )
+        #expect(await hookFlag.entered)
+        guard case .hostWideRejected(.unauthorizedPeer) = outcome else {
+            Issue.record("Expected hostWideRejected(.unauthorizedPeer), got \(outcome)")
+            return
+        }
+        #expect(attempted == [primary])
+    }
+
+    private func runDualWSSFailoverDial(
+        hostKey: NoisePublicKey,
+        clientKey: NoisePrivateKey,
+        primaryPort: UInt16,
+        connectTimeoutSeconds: TimeInterval,
+        transportFactory: @escaping QRScannerAdapter.TransportFactory
+    ) async -> (FailoverCycleOutcome, [TransportRoute]) {
+        let attempted = Mutex<[TransportRoute]>([])
+        let primary = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        let dialer = ClientRouteDialer(
+            clientDeviceName: "iPhone",
+            transportFactory: transportFactory,
+            connectionCheckProber: nil,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 5 },
+            bonjourCheckProber: nil,
+            dualWSSEndpointResolver: { route, _ throws(NetworkAdapterError) in
+                try DualWebSocketEndpoint(loopbackPort: route == primary ? primaryPort : 41002)
+            },
+            hostAddressResolver: { _ in [] },
+            cloudflareAuthProvider: { _ in .none }
+        )
+        let context = FailoverCycleContext(
+            identityKey: clientKey,
+            record: PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: hostKey.hexString,
+                endpoints: ["cf://mac.example.com", "cfq://fallback.trycloudflare.com"],
+                pairedAtUnixSeconds: 100,
+                lastConnectedAtUnixSeconds: 100
+            ),
+            hostKey: hostKey,
+            discoveredHosts: [],
+            config: FailoverConfiguration(connectTimeoutSeconds: connectTimeoutSeconds),
+            isValid: { true },
+            canUseRemote: { true },
+            onAttemptingRoute: { route in attempted.withLock { $0.append(route) } }
+        )
+        let outcome = await dialer.runFailoverCycle(context: context)
+        return (outcome, attempted.withLock { $0 })
     }
 }

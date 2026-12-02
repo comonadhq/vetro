@@ -408,9 +408,13 @@ extension ClientDualWebSocketTransport {
         }
         isClosing = false
         let clampedTimeout = max(0.05, timeoutSeconds)
-        let deadline = deadlineFromNow(seconds: clampedTimeout)
+        let overallDeadline = deadlineFromNow(seconds: clampedTimeout)
+        let drainReserveSeconds = min(0.15, clampedTimeout * 0.25)
+        let handshakeDeadline = overallDeadline
+            - .nanoseconds(Int64((drainReserveSeconds * 1_000_000_000.0).rounded()))
+        let urlSessionTimeout = max(clampedTimeout + 0.5, 1.0)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
-        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
+        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: urlSessionTimeout)
 
         let controlWS: URLSessionWebSocketTask
         do throws(NetworkAdapterError) {
@@ -418,7 +422,7 @@ extension ClientDualWebSocketTransport {
                 session: session,
                 endpoint: endpoint,
                 path: HostDualWebSocketServer.controlPath,
-                timeoutSeconds: clampedTimeout
+                timeoutSeconds: urlSessionTimeout
             )
         } catch {
             session.invalidateAndCancel()
@@ -431,14 +435,14 @@ extension ClientDualWebSocketTransport {
                 hostPublicKey: hostPublicKey,
                 mode: mode,
                 delegate: sessionDelegate,
-                deadline: deadline
+                deadline: handshakeDeadline
             )
             let (mediaWS, boundMedia) = try await openAndBindMediaLane(
                 endpoint: endpoint,
                 session: session,
                 delegate: sessionDelegate,
                 control: (controlWS, finalized),
-                deadline: deadline
+                deadlines: (handshakeDeadline, overallDeadline)
             )
             guard !Task.isCancelled else {
                 mediaWS.cancel(with: .normalClosure, reason: nil)

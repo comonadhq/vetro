@@ -58,12 +58,7 @@ extension ClientRouteDialer {
         let transport = transportFactory(context.identityKey)
         let sas: String
         do throws(NetworkAdapterError) {
-            sas = try await withCandidateDeadline(
-                seconds: context.config.connectTimeoutSeconds,
-                transport: transport
-            ) { () async throws(NetworkAdapterError) -> String in
-                try await openCandidateTransport(candidate, on: transport, context: context)
-            }
+            sas = try await openCandidateTransport(candidate, on: transport, context: context)
         } catch {
             await transport.close()
             let stillValid = await context.isValid()
@@ -115,41 +110,65 @@ extension ClientRouteDialer {
     ) async throws(NetworkAdapterError) -> String {
         switch candidate.target {
         case let .bonjour(discovered):
-            return try await transport.connect(endpoint: discovered.endpoint, hostPublicKey: context.hostKey)
-        case let .quic(target):
-            var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
-            for dialHost in target.dialHosts {
-                guard await isRouteAuthorizedAndValid(target.effectiveRoute, context: context) else {
-                    throw .connectionClosed
-                }
-                do throws(NetworkAdapterError) {
-                    return try await transport.connect(
-                        host: dialHost,
-                        port: target.port,
-                        hostPublicKey: context.hostKey
-                    )
-                } catch {
-                    lastError = error
-                    if OrderedRouteProbe.defaultHostWideTerminal(error) || !error.isAddressReachabilityFailure {
-                        throw error
-                    }
-                }
+            return try await withCandidateDeadline(
+                seconds: context.config.connectTimeoutSeconds,
+                transport: transport
+            ) { () async throws(NetworkAdapterError) -> String in
+                try await transport.connect(endpoint: discovered.endpoint, hostPublicKey: context.hostKey)
             }
-            throw lastError
+        case let .quic(target):
+            return try await withCandidateDeadline(
+                seconds: context.config.connectTimeoutSeconds,
+                transport: transport
+            ) { () async throws(NetworkAdapterError) -> String in
+                try await openQuicTarget(target, on: transport, context: context)
+            }
         case let .dualWSS(endpoint):
             guard await context.canUseRemote() else {
                 throw .connectionClosed
             }
-            let innerTimeout = max(
-                0.05,
-                min(context.config.connectTimeoutSeconds * 0.85, context.config.connectTimeoutSeconds - 0.25)
-            )
-            return try await transport.connect(
-                dualWSSEndpoint: endpoint,
-                hostPublicKey: context.hostKey,
-                timeoutSeconds: innerTimeout
-            )
+            do {
+                return try await withTaskCancellationHandler {
+                    try await transport.connect(
+                        dualWSSEndpoint: endpoint,
+                        hostPublicKey: context.hostKey,
+                        timeoutSeconds: context.config.connectTimeoutSeconds
+                    )
+                } onCancel: {
+                    Task { await transport.close() }
+                }
+            } catch let error as NetworkAdapterError {
+                throw error
+            } catch {
+                throw .connectionClosed
+            }
         }
+    }
+
+    private func openQuicTarget(
+        _ target: ResolvedDialTarget,
+        on transport: any ClientTransportSession,
+        context: FailoverCycleContext
+    ) async throws(NetworkAdapterError) -> String {
+        var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
+        for dialHost in target.dialHosts {
+            guard await isRouteAuthorizedAndValid(target.effectiveRoute, context: context) else {
+                throw .connectionClosed
+            }
+            do throws(NetworkAdapterError) {
+                return try await transport.connect(
+                    host: dialHost,
+                    port: target.port,
+                    hostPublicKey: context.hostKey
+                )
+            } catch {
+                lastError = error
+                if OrderedRouteProbe.defaultHostWideTerminal(error) || !error.isAddressReachabilityFailure {
+                    throw error
+                }
+            }
+        }
+        throw lastError
     }
 
     private func exchangeHelloAndWelcome(
