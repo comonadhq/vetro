@@ -183,6 +183,94 @@ struct TransportIntegrationCloudflaredTests {
             #expect(await supervisor.state == .stopped)
         }
     #endif
+
+    @Test("Revocation or same-key QUIC reconnect during media registration never overwrites or drops newer session")
+    func revocationDuringMediaRegistrationRejectsStaleInstall() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = try await makeSinglePeerStore(id: "c1", name: "iPhone", publicKey: clientKey.publicKey)
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let quic = HostQuicServer(arbiter: arbiter)
+        let dualWSS = HostDualWebSocketServer(arbiter: arbiter)
+        let gate = AsyncPauseGate()
+        await dualWSS.setMediaRegistrationHook {
+            await gate.pauseOnce()
+        }
+        let quicPort = try await quic.listen(port: 0)
+        let wssPort = try await dualWSS.listen(port: 0)
+        defer {
+            Task {
+                await gate.release()
+                await quic.stop()
+                await dualWSS.stop()
+            }
+        }
+
+        let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+        defer {
+            Task {
+                await wssClient.close()
+                await quicClient.close()
+            }
+        }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+        let wssTask = Task {
+            try await wssClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+        }
+        await gate.waitUntilPaused()
+
+        _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
+        let quicSessionID = try #require(await arbiter.activeSessionID)
+        await arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
+            throw .connectionClosed
+        }
+        await gate.release()
+
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await wssTask.value
+        }
+        #expect(await arbiter.activeSessionID == quicSessionID)
+        #expect(await arbiter.activeTransportKind == .localNetwork)
+        #expect(await dualWSS.pendingMediaBinds.isEmpty)
+        #expect(await dualWSS.activeMediaChannels.isEmpty)
+    }
+}
+
+private actor AsyncPauseGate {
+    private var paused = false
+    private var released = false
+    private var pausedWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func pauseOnce() async {
+        guard !paused, !released else { return }
+        paused = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiter = continuation
+            }
+        }
+    }
+
+    func waitUntilPaused() async {
+        if paused {
+            return
+        }
+        await withCheckedContinuation { pausedWaiter = $0 }
+    }
+
+    func release() {
+        released = true
+        pausedWaiter?.resume()
+        pausedWaiter = nil
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
 }
 
 func makeLoopbackConnectionCheckEngine(

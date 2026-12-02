@@ -5,7 +5,10 @@ extension HostDualWebSocketServer {
     func registerMediaSubsession(
         sessionID: UUID,
         controlTransport: TransportSession
-    ) throws(NetworkAdapterError) -> MediaSubsessionRegistration {
+    ) async throws(NetworkAdapterError) -> MediaSubsessionRegistration {
+        if let mediaRegistrationHook {
+            await mediaRegistrationHook()
+        }
         pruneExpiredBinds()
         let subsession: DualWebSocketSubsession
         do {

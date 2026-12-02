@@ -3,6 +3,12 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+private struct ValidatedInstallSnapshot {
+    let attempt: HostSessionArbiter.PendingHandshake
+    let previous: HostSessionArbiter.ActiveConnection?
+    let readyBytes: Data
+}
+
 struct SessionInstallRequest: Sendable {
     let attemptID: UUID
     let peerID: String
@@ -166,21 +172,11 @@ extension HostSessionArbiter {
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         try ensurePendingAttemptValid(request.attemptID)
         try ensureTailscalePolicyAllows(request.routeContext)
-        guard let attempt = pendingHandshakes[request.attemptID] else {
-            throw .unauthorizedPeer
-        }
-        var machine = SessionStateMachine()
-        do {
-            try machine.completeHandshake(peerID: request.peerID, inputEnabled: defaultInputEnabled)
-        } catch {
-            throw .protocolViolation(error)
-        }
+        guard pendingHandshakes[request.attemptID] != nil else { throw .unauthorizedPeer }
+        let machine = try makeSessionStateMachine(peerID: request.peerID)
         let remoteKey = transport.remoteStaticPublicKey
-        let previous = activeConnection
-        if let existing = previous {
-            guard existing.peerPublicKey == remoteKey else {
-                throw .hostBusy
-            }
+        if let existing = activeConnection, existing.peerPublicKey != remoteKey {
+            throw .hostBusy
         }
         let sessionID = UUID()
         let mediaRegistration = try await registerMediaIfNeeded(
@@ -188,10 +184,20 @@ extension HostSessionArbiter {
             sessionID: sessionID,
             transport: transport
         )
-        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
+        let snapshot: ValidatedInstallSnapshot
+        do throws(NetworkAdapterError) {
+            snapshot = try revalidateAfterMediaRegistration(
+                request: request,
+                remoteKey: remoteKey,
+                transport: &transport
+            )
+        } catch {
+            await mediaRegistration?.rollback()
+            throw error
+        }
         activeConnection = makeActiveConnection(
             sessionID: sessionID,
-            attempt: attempt,
+            attempt: snapshot.attempt,
             request: request,
             mediaRegistration: mediaRegistration,
             state: (transport, machine)
@@ -199,9 +205,9 @@ extension HostSessionArbiter {
         liveSessionIDs.insert(sessionID)
         do throws(NetworkAdapterError) {
             try await deliverReadyAndFinalize(
-                readyBytes: readyBytes,
+                readyBytes: snapshot.readyBytes,
                 sessionID: sessionID,
-                previous: previous,
+                previous: snapshot.previous,
                 attemptID: request.attemptID,
                 on: request.channel
             )
@@ -214,10 +220,38 @@ extension HostSessionArbiter {
             peerID: request.peerID,
             peerPublicKey: remoteKey,
             shortAuthenticationString: transport.shortAuthenticationString,
-            wasNewlyPaired: attempt.isPersistingPeer,
+            wasNewlyPaired: snapshot.attempt.isPersistingPeer,
             sessionState: machine,
             transportKind: request.routeContext.transportKind
         )
+    }
+
+    private func makeSessionStateMachine(peerID: String) throws(NetworkAdapterError) -> SessionStateMachine {
+        var machine = SessionStateMachine()
+        do {
+            try machine.completeHandshake(peerID: peerID, inputEnabled: defaultInputEnabled)
+        } catch {
+            throw .protocolViolation(error)
+        }
+        return machine
+    }
+
+    private func revalidateAfterMediaRegistration(
+        request: SessionInstallRequest,
+        remoteKey: NoisePublicKey,
+        transport: inout TransportSession
+    ) throws(NetworkAdapterError) -> ValidatedInstallSnapshot {
+        try ensurePendingAttemptValid(request.attemptID)
+        try ensureTailscalePolicyAllows(request.routeContext)
+        guard let refreshedAttempt = pendingHandshakes[request.attemptID] else {
+            throw .unauthorizedPeer
+        }
+        let currentActive = activeConnection
+        if let existing = currentActive, existing.peerPublicKey != remoteKey {
+            throw .hostBusy
+        }
+        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
+        return ValidatedInstallSnapshot(attempt: refreshedAttempt, previous: currentActive, readyBytes: readyBytes)
     }
 
     private func makeActiveConnection(

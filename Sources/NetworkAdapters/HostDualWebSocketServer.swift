@@ -37,6 +37,7 @@ public actor HostDualWebSocketServer {
     var pendingMediaBinds: [Data: PendingMediaBind] = [:]
     var pendingProbeBinds: [Data: PendingProbeBind] = [:]
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
+    var mediaRegistrationHook: (@Sendable () async -> Void)?
     private(set) var noiseHandshakeAttemptCount = 0
 
     struct PendingMediaBind {
@@ -118,6 +119,10 @@ public actor HostDualWebSocketServer {
 
     func setMediaWriteInterceptor(_ interceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?) {
         mediaWriteInterceptor = interceptor
+    }
+
+    func setMediaRegistrationHook(_ hook: (@Sendable () async -> Void)?) {
+        mediaRegistrationHook = hook
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
