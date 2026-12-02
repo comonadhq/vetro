@@ -135,6 +135,104 @@ extension ClientDualWebSocketTransport {
         return subsession.mediaSession
     }
 
+    func openAndBindMediaLane(
+        endpoint: DualWebSocketEndpoint,
+        session: URLSession,
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        control: (task: URLSessionWebSocketTask, finalized: FinalizedDualWebSocketSession),
+        deadline: ContinuousClock.Instant
+    ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
+        let remaining = deadline - ContinuousClock.now
+        guard remaining > .zero else {
+            if let terminal = await inspectControlLaneForAuthenticatedTermination(
+                on: control.task,
+                controlSession: control.finalized.controlSession,
+                delegate: sessionDelegate
+            ) {
+                throw terminal
+            }
+            throw .requestTimedOut
+        }
+        let remainingSeconds = max(
+            0.05,
+            Double(remaining.components.seconds)
+                + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+        )
+        let mediaWS: URLSessionWebSocketTask
+        do throws(NetworkAdapterError) {
+            mediaWS = try openWebSocketTask(
+                session: session,
+                endpoint: endpoint,
+                path: HostDualWebSocketServer.mediaPath,
+                timeoutSeconds: remainingSeconds
+            )
+        } catch {
+            if let terminal = await inspectControlLaneForAuthenticatedTermination(
+                on: control.task,
+                controlSession: control.finalized.controlSession,
+                delegate: sessionDelegate
+            ) {
+                throw terminal
+            }
+            throw error
+        }
+        do throws(NetworkAdapterError) {
+            let boundMedia = try await bindMediaLane(
+                subsession: control.finalized.mediaSubsession,
+                mode: .session,
+                on: mediaWS,
+                delegate: sessionDelegate,
+                deadline: deadline
+            )
+            return (mediaWS, boundMedia)
+        } catch {
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+            if error != .unauthorizedPeer, error != .hostBusy,
+               let terminal = await inspectControlLaneForAuthenticatedTermination(
+                   on: control.task,
+                   controlSession: control.finalized.controlSession,
+                   delegate: sessionDelegate
+               ) {
+                throw terminal
+            }
+            throw error
+        }
+    }
+
+    private func inspectControlLaneForAuthenticatedTermination(
+        on controlWS: URLSessionWebSocketTask,
+        controlSession: TransportSession,
+        delegate sessionDelegate: DualWebSocketSessionDelegate
+    ) async -> NetworkAdapterError? {
+        guard !Task.isCancelled else {
+            return nil
+        }
+        let drainDeadline = ContinuousClock.now + .milliseconds(50)
+        guard let ciphertext = try? await receiveBinary(
+            on: controlWS,
+            delegate: sessionDelegate,
+            deadline: drainDeadline
+        ) else {
+            return nil
+        }
+        if let response = try? HandshakeFinalResponse.decode(ciphertext),
+           case let .authenticatedRejection(encryptedCode) = response {
+            var session = controlSession
+            if let code = try? decodeServerAuthenticatedRejection(encryptedCode, transport: &session) {
+                return NetworkAdapterError.from(rejectionCode: code)
+            }
+        }
+        var session = controlSession
+        if let plaintext = try? session.decrypt(ciphertext),
+           let frame = try? WireFrame.decode(plaintext),
+           frame.channel == .control,
+           let message = try? ControlMessage.decode(frame.payload),
+           case .revokeSession = message {
+            return .unauthorizedPeer
+        }
+        return nil
+    }
+
     private func verifyMediaBindAck(
         _ ack: HandshakeFinalResponse,
         mode: DualWebSocketMediaBindMode,

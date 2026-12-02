@@ -205,6 +205,39 @@ struct AuthenticatedRejectionTests {
             #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
         }
     }
+
+    @Test("Dual-WSS revocation when media-ready ACK fails still returns authenticated unauthorizedPeer")
+    func dualWSSRevocationWhenMediaReadyAckFailsReturnsUnauthorizedPeer() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before failed ack")
+            throw .connectionClosed
+        }
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        do {
+            _ = try await client.connect(
+                endpoint: endpoint,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 2.0
+            )
+            Issue.record("Expected Dual-WSS connect to throw authenticated unauthorizedPeer")
+        } catch {
+            #expect(error == .unauthorizedPeer)
+            #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
+        }
+    }
 }
 
 private extension AuthenticatedRejectionTests {

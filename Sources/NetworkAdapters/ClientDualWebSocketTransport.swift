@@ -429,7 +429,7 @@ extension ClientDualWebSocketTransport {
                 endpoint: endpoint,
                 session: session,
                 delegate: sessionDelegate,
-                subsession: finalized.mediaSubsession,
+                control: (controlWS, finalized),
                 deadline: deadline
             )
             guard !Task.isCancelled else {
@@ -449,43 +449,6 @@ extension ClientDualWebSocketTransport {
         } catch {
             controlWS.cancel(with: .normalClosure, reason: nil)
             session.invalidateAndCancel()
-            throw error
-        }
-    }
-
-    private func openAndBindMediaLane(
-        endpoint: DualWebSocketEndpoint,
-        session: URLSession,
-        delegate sessionDelegate: DualWebSocketSessionDelegate,
-        subsession: DualWebSocketSubsession,
-        deadline: ContinuousClock.Instant
-    ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
-        let remaining = deadline - ContinuousClock.now
-        guard remaining > .zero else {
-            throw .requestTimedOut
-        }
-        let remainingSeconds = max(
-            0.05,
-            Double(remaining.components.seconds)
-                + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
-        )
-        let mediaWS = try openWebSocketTask(
-            session: session,
-            endpoint: endpoint,
-            path: HostDualWebSocketServer.mediaPath,
-            timeoutSeconds: remainingSeconds
-        )
-        do throws(NetworkAdapterError) {
-            let boundMedia = try await bindMediaLane(
-                subsession: subsession,
-                mode: .session,
-                on: mediaWS,
-                delegate: sessionDelegate,
-                deadline: deadline
-            )
-            return (mediaWS, boundMedia)
-        } catch {
-            mediaWS.cancel(with: .normalClosure, reason: nil)
             throw error
         }
     }
