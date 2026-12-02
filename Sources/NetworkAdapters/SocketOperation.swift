@@ -156,6 +156,8 @@ private func executeDeadlineOperation<Value: Sendable>(
         return .completed(.failure(error))
     } catch is CancellationError {
         return .completed(.failure(.connectionClosed))
+    } catch let error as URLError where error.code == .timedOut {
+        return .completed(.failure(.requestTimedOut))
     } catch {
         return .completed(.failure(.connectionFailed(error.localizedDescription)))
     }

@@ -258,4 +258,17 @@ struct OrderedRouteProbeTests {
         let connected = await client.isConnected
         #expect(connected == false)
     }
+
+    @Test("withSocketDeadline maps URLError timedOut to requestTimedOut")
+    func withSocketDeadlineMapsURLErrorTimedOutToRequestTimedOut() async {
+        let lifetime = CompositeSocketLifetime()
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await withSocketDeadline(
+                deadlineFromNow(seconds: 2.0),
+                lifetime: lifetime
+            ) { () async throws -> Int in
+                throw URLError(.timedOut)
+            }
+        }
+    }
 }
