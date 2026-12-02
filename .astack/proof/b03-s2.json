@@ -157,7 +157,7 @@
     "relation": [
       {
         "concrete": {
-          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
           "symbol": "authorizeUpgrade"
         },
         "modelAction": "AcceptNamedTunnelNoise"
@@ -193,7 +193,7 @@
     "config": "formal/CloudflareDualWSSSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite 2-peer domain (peerA, peerB) across QUIC, Named Tunnel, and Quick Tunnel, bounded media nonce counter 0..3 with 1-slot pre-encryption drop queue, and explicit JWKS gate and Quick Tunnel approval/expiry states"
+      "Finite 2-peer domain (peerA, peerB) and 2 distinct Quick Tunnel attempt IDs (1, 2) across QUIC, Named Tunnel, and Quick Tunnel, bounded media nonce counter 0..3 with 1-slot pre-encryption drop queue, and explicit JWKS gate and attempt-bound Quick Tunnel approval/consumption/expiry states"
     ],
     "fairness": ["WF_vars(DeliverControlFrame)"],
     "invariants": [
