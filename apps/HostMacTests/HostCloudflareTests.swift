@@ -248,4 +248,31 @@ struct HostCloudflareTests {
         #expect(handle.wasTerminated)
         #expect(controller.activeSessionID == lanSessionID)
     }
+
+    @Test("Unexpected cloudflared process exit clears route, stops listener, and omits dead route from pairing offers")
+    func unexpectedCloudflaredExitClearsRouteAndStopsListener() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "mac.example.com",
+            tunnelToken: "cf-secret-token",
+            loopbackPort: 0
+        )
+        let handle = try await runner.waitForLastHandle()
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
+        #expect(controller.dualWebSocketServer != nil)
+
+        handle.simulateExit(status: 1)
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.cloudflareState.loopbackPort == nil)
+        #expect(controller.dualWebSocketServer == nil)
+        #expect(controller.lastErrorMessage != nil)
+        let offer = try await controller.beginPairing(mode: .qrCode)
+        #expect(!offer.advertisedRoutes.contains(.cloudflareNamedTunnel(hostname: "mac.example.com")))
+    }
 }

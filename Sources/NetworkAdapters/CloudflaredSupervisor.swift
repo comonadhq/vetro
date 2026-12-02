@@ -130,6 +130,7 @@ import TransportCore
         public typealias Clock = @Sendable () -> Int64
         public typealias ActivityChecker = @Sendable () async -> Bool
         public typealias ExpiryHandler = @Sendable (UInt64?) async -> Void
+        public typealias UnexpectedExitHandler = @Sendable (UInt64?, Int32) async -> Void
 
         private let binaryProvider: any CloudflaredBinaryProviding
         private let processRunner: any CloudflaredProcessRunning
@@ -142,6 +143,7 @@ import TransportCore
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
+        private var onUnexpectedExit: UnexpectedExitHandler?
         private var generation: UInt64 = 0
         private var minimumAllowedEpoch: UInt64 = 0
         private var lastQuickTunnelActivityUnixSeconds: Int64 = 0
@@ -167,6 +169,10 @@ import TransportCore
 
         public func setQuickTunnelExpiryHandler(_ handler: ExpiryHandler?) {
             onQuickTunnelExpired = handler
+        }
+
+        public func setUnexpectedExitHandler(_ handler: UnexpectedExitHandler?) {
+            onUnexpectedExit = handler
         }
 
         public func recordQuickTunnelActivity() {
@@ -207,7 +213,7 @@ import TransportCore
             } catch {
                 throw .cloudflaredUnavailable("invalid Cloudflare Named Tunnel hostname")
             }
-            let (_, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
+            let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
             let launch = CloudflaredProcessLaunch(
                 executableURL: binaryURL,
                 arguments: ["tunnel", "--no-autoupdate", "run"],
@@ -218,7 +224,12 @@ import TransportCore
             state = .runningNamed(route: route)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
-                self.handleProcessExit(handle: handle, status: code)
+                await self.handleProcessExit(
+                    handle: handle,
+                    expectedGeneration: startGeneration,
+                    startEpoch: startEpoch,
+                    status: code
+                )
             }
             return route
         }
@@ -276,7 +287,12 @@ import TransportCore
             state = .runningQuick(route: route, startedAtUnixSeconds: startedAt, expiresAtUnixSeconds: expiresAt)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
-                self.handleProcessExit(handle: handle, status: code)
+                await self.handleProcessExit(
+                    handle: handle,
+                    expectedGeneration: startGeneration,
+                    startEpoch: startEpoch,
+                    status: code
+                )
             }
             scheduleQuickTunnelIdleWatch(
                 generation: startGeneration,
@@ -345,7 +361,9 @@ import TransportCore
             }
             return try? TransportRoute.parse("cfq://\(candidate)")
         }
+    }
 
+    extension CloudflaredSupervisor {
         private func awaitQuickTunnelRoute(
             from handle: any CloudflaredProcessHandle
         ) async throws(NetworkAdapterError) -> TransportRoute {
@@ -430,14 +448,22 @@ import TransportCore
             }
         }
 
-        private func handleProcessExit(handle: any CloudflaredProcessHandle, status: Int32) {
-            guard activeHandle === handle else {
+        private func handleProcessExit(
+            handle: any CloudflaredProcessHandle,
+            expectedGeneration: UInt64,
+            startEpoch: UInt64?,
+            status: Int32
+        ) async {
+            guard generation == expectedGeneration, activeHandle === handle else {
                 return
             }
             activeHandle = nil
             expiryTask?.cancel()
             expiryTask = nil
             state = .failed("cloudflared exited with status \(status)")
+            if let onUnexpectedExit {
+                await onUnexpectedExit(startEpoch, status)
+            }
         }
     }
 #endif

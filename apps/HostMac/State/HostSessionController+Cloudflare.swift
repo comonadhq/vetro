@@ -83,6 +83,7 @@ extension HostSessionController {
                 throw .connectionClosed
             }
             if let supervisor = cloudflaredSupervisor {
+                await configureCloudflaredSupervisorCallbacks(on: supervisor)
                 route = try await supervisor.startNamedTunnel(
                     hostname: resolvedHost,
                     tunnelToken: resolvedToken,
@@ -147,12 +148,7 @@ extension HostSessionController {
             guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
                 throw .connectionClosed
             }
-            await supervisor.setQuickTunnelActivityChecker { [weak self] in
-                await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
-            }
-            await supervisor.setQuickTunnelExpiryHandler { [weak self] expiredEpoch in
-                await self?.handleQuickTunnelExpired(epoch: expiredEpoch)
-            }
+            await configureCloudflaredSupervisorCallbacks(on: supervisor)
             route = try await supervisor.startQuickTunnel(
                 localPort: boundPort,
                 policyGuard: policyGuard,
@@ -193,6 +189,27 @@ extension HostSessionController {
             return
         }
         await stopCloudflareTunnel()
+    }
+
+    func handleCloudflaredUnexpectedExit(epoch: UInt64?, status: Int32) async {
+        if let epoch, cloudflareEpoch != epoch {
+            return
+        }
+        await stopCloudflareTunnel()
+        cloudflareState.statusSummary = "Failed"
+        lastErrorMessage = "cloudflared exited unexpectedly (status \(status))."
+    }
+
+    private func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
+        await supervisor.setQuickTunnelActivityChecker { [weak self] in
+            await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
+        }
+        await supervisor.setQuickTunnelExpiryHandler { [weak self] expiredEpoch in
+            await self?.handleQuickTunnelExpired(epoch: expiredEpoch)
+        }
+        await supervisor.setUnexpectedExitHandler { [weak self] exitedEpoch, status in
+            await self?.handleCloudflaredUnexpectedExit(epoch: exitedEpoch, status: status)
+        }
     }
 
     func stopCloudflareTunnel() async {

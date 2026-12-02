@@ -108,6 +108,40 @@ import TransportCore
             #expect(await supervisor.activeRoute == nil)
             #expect(expiredEpochs.withLock { $0 } == [7])
         }
+
+        @Test("Unexpected process exit notifies handler only for active generation")
+        func unexpectedExitNotifiesOnlyActiveGeneration() async throws {
+            let exits = Mutex<[(UInt64?, Int32)]>([])
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 }
+            )
+            await supervisor.setUnexpectedExitHandler { epoch, status in
+                exits.withLock { $0.append((epoch, status)) }
+            }
+
+            _ = try await supervisor.startNamedTunnel(hostname: "one.example.com", tunnelToken: "tok-1", startEpoch: 1)
+            let first = try await runner.waitForHandle(at: 0)
+            _ = try await supervisor.startNamedTunnel(hostname: "two.example.com", tunnelToken: "tok-2", startEpoch: 2)
+            let second = try await runner.waitForHandle(at: 1)
+
+            first.simulateUnexpectedExit(status: 9)
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(exits.withLock { $0.isEmpty })
+            #expect(await supervisor.activeRoute == .cloudflareNamedTunnel(hostname: "two.example.com"))
+
+            second.simulateUnexpectedExit(status: 13)
+            for _ in 0 ..< 50 where exits.withLock({ $0.isEmpty }) {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let recorded = exits.withLock { $0 }
+            #expect(recorded.count == 1)
+            #expect(recorded.first?.0 == 2)
+            #expect(recorded.first?.1 == 13)
+            #expect(await supervisor.activeRoute == nil)
+        }
     }
 
     private actor LifecycleGate {
