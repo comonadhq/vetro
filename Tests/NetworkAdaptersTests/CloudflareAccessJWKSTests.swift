@@ -147,6 +147,60 @@ struct CloudflareAccessJWKSTests {
         #expect(fetcher.fetchCount == 2)
     }
 
+    @Test("JWKS validator coalesces concurrent cache misses and throttles retries after fetch failure")
+    func jwksCoalescesConcurrentMissesAndThrottlesFailedRetries() async throws {
+        let key = try makeES256Fixture(kid: "key-coalesce")
+        let jwks = try encodeJWKS([key.jwk])
+        let nowBox = Mutex<Int64>(1_800_000_000)
+        let delayedFetcher = DelayedJWKSFetcher(responses: [
+            .failure(.cloudflareJWKSUnavailable("upstream 503")),
+            .success(jwks)
+        ])
+        let policy = CloudflareAccessPolicy(
+            teamDomain: "comonad.cloudflareaccess.com",
+            requiredAudience: "aud-vetro-123",
+            allowedEmails: ["owner@comonad.co.uk"]
+        )
+        let validator = try CloudflareAccessJWKSValidator(
+            policy: policy,
+            fetcher: delayedFetcher,
+            clock: { nowBox.withLock { $0 } },
+            minRefreshIntervalSeconds: 15
+        )
+        let jwt = try key.signJWT(makeClaims(email: "owner@comonad.co.uk", exp: 1_800_000_500))
+
+        await expectValidatorError(
+            validator,
+            jwt: jwt,
+            expected: .cloudflareJWKSUnavailable("upstream 503")
+        )
+        #expect(delayedFetcher.fetchCount == 1)
+
+        nowBox.withLock { $0 += 5 }
+        await expectValidatorError(
+            validator,
+            jwt: jwt,
+            expected: .cloudflareJWKSUnavailable("upstream 503")
+        )
+        #expect(delayedFetcher.fetchCount == 1)
+
+        nowBox.withLock { $0 += 15 }
+        let results = try await withThrowingTaskGroup(of: CloudflareAccessClaims.self) { group in
+            for _ in 0 ..< 5 {
+                group.addTask {
+                    try await validator.validate(jwt: jwt)
+                }
+            }
+            var collected: [CloudflareAccessClaims] = []
+            for try await claims in group {
+                collected.append(claims)
+            }
+            return collected
+        }
+        #expect(results.count == 5)
+        #expect(delayedFetcher.fetchCount == 2)
+    }
+
     private func expectValidatorError(
         _ validator: CloudflareAccessJWKSValidator,
         jwt: String,
@@ -214,6 +268,28 @@ private final class StubJWKSFetcher: CloudflareJWKSFetcher {
             current.index += 1
             return current.responses[idx]
         }
+        return try result.get()
+    }
+}
+
+private final class DelayedJWKSFetcher: CloudflareJWKSFetcher {
+    private let state: Mutex<(index: Int, responses: [Result<Data, NetworkAdapterError>])>
+
+    init(responses: [Result<Data, NetworkAdapterError>]) {
+        state = Mutex((0, responses))
+    }
+
+    var fetchCount: Int {
+        state.withLock { $0.index }
+    }
+
+    func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
+        let result: Result<Data, NetworkAdapterError> = state.withLock { current in
+            let idx = min(current.index, max(0, current.responses.count - 1))
+            current.index += 1
+            return current.responses[idx]
+        }
+        try? await Task.sleep(for: .milliseconds(50))
         return try result.get()
     }
 }

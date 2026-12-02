@@ -79,6 +79,9 @@ public actor CloudflareAccessJWKSValidator {
 
     private var cachedKeysByKID: [String: CloudflareJWK] = [:]
     private var lastFetchUnixSeconds: Int64?
+    private var lastRefreshAttemptUnixSeconds: Int64?
+    private var lastRefreshError: NetworkAdapterError?
+    private var inFlightRefreshTask: Task<Result<Void, NetworkAdapterError>, Never>?
 
     public init(
         policy: CloudflareAccessPolicy,
@@ -152,9 +155,21 @@ public actor CloudflareAccessJWKSValidator {
         if isCacheFresh, let cached = cachedKeysByKID[kid] {
             return cached
         }
-        let canRefreshNow = lastFetchUnixSeconds.map { now - $0 >= minRefreshIntervalSeconds } ?? true
-        if !isCacheFresh || canRefreshNow {
-            try await refreshJWKS(nowUnixSeconds: now)
+        if let activeRefresh = inFlightRefreshTask {
+            let outcome = await activeRefresh.value
+            if let key = cachedKeysByKID[kid] {
+                return key
+            }
+            if case let .failure(error) = outcome {
+                throw error
+            }
+            throw .cloudflareAccessUnauthorized("unknown Cloudflare Access signing key id")
+        }
+        let canAttemptRefresh = lastRefreshAttemptUnixSeconds.map { now - $0 >= minRefreshIntervalSeconds } ?? true
+        if canAttemptRefresh {
+            try await runSharedRefresh(nowUnixSeconds: now)
+        } else if !isCacheFresh, let lastRefreshError {
+            throw lastRefreshError
         }
         guard let key = cachedKeysByKID[kid] else {
             throw .cloudflareAccessUnauthorized("unknown Cloudflare Access signing key id")
@@ -162,8 +177,40 @@ public actor CloudflareAccessJWKSValidator {
         return key
     }
 
-    private func refreshJWKS(nowUnixSeconds: Int64) async throws(NetworkAdapterError) {
-        let raw = try await fetcher.fetchJWKS(from: jwksURL)
+    private func runSharedRefresh(nowUnixSeconds: Int64) async throws(NetworkAdapterError) {
+        lastRefreshAttemptUnixSeconds = nowUnixSeconds
+        let fetcher = fetcher
+        let url = jwksURL
+        let task = Task<Result<Void, NetworkAdapterError>, Never> {
+            do throws(NetworkAdapterError) {
+                let raw = try await fetcher.fetchJWKS(from: url)
+                let keysByID = try Self.decodeJWKSKeys(from: raw)
+                self.applySuccessfulRefresh(keysByID: keysByID, fetchedAtUnixSeconds: nowUnixSeconds)
+                return .success(())
+            } catch {
+                self.applyFailedRefresh(error: error)
+                return .failure(error)
+            }
+        }
+        inFlightRefreshTask = task
+        let outcome = await task.value
+        if inFlightRefreshTask == task {
+            inFlightRefreshTask = nil
+        }
+        try outcome.get()
+    }
+
+    private func applySuccessfulRefresh(keysByID: [String: CloudflareJWK], fetchedAtUnixSeconds: Int64) {
+        cachedKeysByKID = keysByID
+        lastFetchUnixSeconds = fetchedAtUnixSeconds
+        lastRefreshError = nil
+    }
+
+    private func applyFailedRefresh(error: NetworkAdapterError) {
+        lastRefreshError = error
+    }
+
+    private static func decodeJWKSKeys(from raw: Data) throws(NetworkAdapterError) -> [String: CloudflareJWK] {
         let decoded: CloudflareJWKSResponse
         do {
             decoded = try JSONDecoder().decode(CloudflareJWKSResponse.self, from: raw)
@@ -177,8 +224,7 @@ public actor CloudflareAccessJWKSValidator {
         guard !keysByID.isEmpty else {
             throw .cloudflareJWKSUnavailable("Cloudflare JWKS contained no usable keys")
         }
-        cachedKeysByKID = keysByID
-        lastFetchUnixSeconds = nowUnixSeconds
+        return keysByID
     }
 
     private func mapPolicyError(_ error: AccessPolicyError) -> NetworkAdapterError {
