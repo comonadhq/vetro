@@ -128,11 +128,9 @@
                     value: NSNumber(value: fps)
                 )
             } catch {
-                _ = propertyWriter(
-                    session,
-                    kVTCompressionPropertyKey_AverageBitRate,
-                    NSNumber(value: previousBitrate)
-                )
+                restoreOrInvalidate(session, properties: [
+                    (kVTCompressionPropertyKey_AverageBitRate, NSNumber(value: previousBitrate))
+                ])
                 throw error
             }
             let maxInterval = max(1, Int(Double(fps) * configuration.maxKeyFrameIntervalSeconds))
@@ -143,20 +141,24 @@
                     value: NSNumber(value: maxInterval)
                 )
             } catch {
-                _ = propertyWriter(
-                    session,
-                    kVTCompressionPropertyKey_ExpectedFrameRate,
-                    NSNumber(value: previousFPS)
-                )
-                _ = propertyWriter(
-                    session,
-                    kVTCompressionPropertyKey_AverageBitRate,
-                    NSNumber(value: previousBitrate)
-                )
+                restoreOrInvalidate(session, properties: [
+                    (kVTCompressionPropertyKey_ExpectedFrameRate, NSNumber(value: previousFPS)),
+                    (kVTCompressionPropertyKey_AverageBitRate, NSNumber(value: previousBitrate))
+                ])
                 throw error
             }
             appliedBitrateBps = bitrateBps
             appliedFPS = fps
+        }
+
+        private func restoreOrInvalidate(
+            _ session: VTCompressionSession,
+            properties: [(CFString, CFTypeRef)]
+        ) {
+            for (key, value) in properties where propertyWriter(session, key, value) != noErr {
+                invalidate()
+                return
+            }
         }
 
         private func writeProperty(

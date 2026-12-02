@@ -151,6 +151,36 @@
             #expect(restoredBitrate == 3_000_000)
             #expect(restoredFPS == 45)
         }
+
+        @Test("VideoToolboxEncoder invalidates session when updateRate rollback restore fails")
+        func videoToolboxEncoderInvalidatesWhenRollbackRestoreFails() async throws {
+            let config = try VideoEncoderConfiguration(
+                codec: .hevc,
+                width: 640,
+                height: 360,
+                targetBitrateBps: 3_000_000,
+                targetFPS: 45
+            )
+            let calls = Mutex<Int>(0)
+            let encoder = try VideoToolboxEncoder(configuration: config) { session, key, value in
+                let index = calls.withLock { count -> Int in
+                    count += 1
+                    return count
+                }
+                if index == 1 {
+                    return VTSessionSetProperty(session, key: key, value: value)
+                }
+                return kVTPropertyNotSupportedErr
+            }
+            defer { Task { await encoder.invalidate() } }
+
+            await #expect(throws: CaptureError.encoderSetupFailed(kVTPropertyNotSupportedErr)) {
+                try await encoder.updateRate(bitrateBps: 1_800_000, fps: 30)
+            }
+            await #expect(throws: CaptureError.encoderInvalidated) {
+                _ = try await encoder.allowFrameReorderingProperty()
+            }
+        }
     }
 
     private final class LockedCounter: @unchecked Sendable {
