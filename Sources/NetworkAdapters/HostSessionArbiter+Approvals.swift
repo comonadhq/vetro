@@ -252,6 +252,9 @@ extension HostSessionArbiter {
     }
 
     func evictTrackedSessionSynchronously(_ sessionID: UUID) -> [ActiveConnection] {
+        stopHeartbeatLoop(for: sessionID)
+        stopControlWriter(for: sessionID, cause: .connectionClosed)
+        stopFrameDispatchLoop(for: sessionID)
         liveSessionIDs.remove(sessionID)
         var sessionsToClose: [ActiveConnection] = []
         if let active = activeConnection, active.id == sessionID {

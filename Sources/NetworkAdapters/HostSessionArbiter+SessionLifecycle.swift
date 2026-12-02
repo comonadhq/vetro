@@ -202,6 +202,7 @@ extension HostSessionArbiter {
                 await activateMedia()
             }
             if let previous {
+                stopFrameDispatchLoop(for: previous.id)
                 liveSessionIDs.remove(previous.id)
                 await previous.mediaSender?.closeMedia()
                 await previous.channel.close()
@@ -420,6 +421,7 @@ extension HostSessionArbiter {
         }
         if let previous {
             displacedConnections.removeValue(forKey: previous.id)
+            stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             await previous.mediaSender?.closeMedia()
             await previous.channel.close()
@@ -437,6 +439,7 @@ extension HostSessionArbiter {
     ) async {
         guard activeConnection?.id == candidateSessionID else {
             if let previous, displacedConnections.removeValue(forKey: previous.id) != nil {
+                stopFrameDispatchLoop(for: previous.id)
                 liveSessionIDs.remove(previous.id)
                 await previous.mediaSender?.closeMedia()
                 await previous.channel.close()
@@ -456,6 +459,7 @@ extension HostSessionArbiter {
            isTailscaleConnectionStillAuthorized(latestPrevious) {
             activeConnection = latestPrevious
         } else {
+            stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             activeConnection = nil
             await previous.mediaSender?.closeMedia()

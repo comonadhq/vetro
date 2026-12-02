@@ -149,7 +149,10 @@ extension HostSessionArbiter {
     }
 
     func isFrameDispatchSessionLive(_ sessionID: UUID) -> Bool {
-        activeConnection?.id == sessionID && liveSessionIDs.contains(sessionID)
+        guard liveSessionIDs.contains(sessionID) else {
+            return false
+        }
+        return activeConnection?.id == sessionID || displacedConnections[sessionID] != nil
     }
 
     func enqueueOrDispatchSessionAction(

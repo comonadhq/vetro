@@ -294,6 +294,70 @@ struct DualWebSocketReliabilityTests {
     }
 }
 
+extension DualWebSocketReliabilityTests {
+    @Test("Restored session keeps processing frames when worker dequeues during failed same-key reconnect")
+    func restoredSessionKeepsDispatchingAfterFailedSameKeyReconnectRollback() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .disabled)
+        let handlerGate = FrameStallGate()
+        let readyGate = FrameStallGate()
+        let receivedTags = Mutex<[UInt64]>([])
+        await arbiter.setFrameHandler { _, action, _ in
+            guard case let .acceptControl(.ping(tag)) = action else { return }
+            if tag == 100 {
+                await handlerGate.enterAndBlock()
+            } else {
+                receivedTags.withLock { $0.append(tag) }
+            }
+        }
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer {
+            Task {
+                await handlerGate.release()
+                await readyGate.release()
+                await server.stop()
+            }
+        }
+        let clientA = ClientQuicTransport(clientStaticKey: clientKey)
+        defer { Task { await clientA.close() } }
+        _ = try await clientA.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        try await sendControlPing(100, on: clientA)
+        #expect(await waitForCondition(timeout: .seconds(2)) { await handlerGate.didEnter })
+        try await sendControlPing(101, on: clientA)
+        try await Task.sleep(for: .milliseconds(30))
+
+        await arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
+            await readyGate.enterAndBlock()
+            throw .connectionClosed
+        }
+        let reconnectTask = Task {
+            let clientB = ClientQuicTransport(clientStaticKey: clientKey)
+            defer { Task { await clientB.close() } }
+            return try? await clientB.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        }
+        #expect(await waitForCondition(timeout: .seconds(2)) { await readyGate.didEnter })
+        await handlerGate.release()
+        try await Task.sleep(for: .milliseconds(40))
+        await readyGate.release()
+        _ = await reconnectTask.value
+
+        try await sendControlPing(202, on: clientA)
+        let handledAfterRollback = await waitForCondition(timeout: .seconds(1)) {
+            receivedTags.withLock { $0.contains(202) }
+        }
+        #expect(handledAfterRollback)
+    }
+
+    private func sendControlPing(_ tag: UInt64, on client: ClientQuicTransport) async throws {
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.ping(timestampMs: tag).encode()
+        ))
+    }
+}
+
 private actor FrameStallGate {
     private var entered = false
     private var released = false
