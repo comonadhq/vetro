@@ -161,6 +161,7 @@ extension WorkspaceStore {
         defer { operationState = .idle }
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
+        let authStore = cloudflareAuthStore
         let context = PairingExecutionContext(
             hostStore: hostStore,
             identityStore: identityStore,
@@ -172,7 +173,14 @@ extension WorkspaceStore {
                 }
             },
             hostAddressResolver: hostAddressResolver,
-            transportFactory: transportFactory
+            transportFactory: transportFactory,
+            cloudflareAuthProvider: { route in
+                if case let .cloudflareNamedTunnel(hostname) = route {
+                    return await authStore.auth(forHostname: hostname)
+                }
+                return .none
+            },
+            dualWSSEndpointResolver: dualWSSEndpointResolver
         )
         do {
             let record = try await pairingAdapter.pairHost(
@@ -206,7 +214,7 @@ extension WorkspaceStore {
         if let route = activeTransportRoute, !route.isLocalNetwork, !effective.canUseBYORemote {
             upgradePromptReason = .remoteTransport
             lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
-            await disconnect(reason: "Tailscale remote access requires Vetro Personal.")
+            await disconnect(reason: "Remote access requires Vetro Personal.")
             return
         }
         guard let activeHostKey = activeConnectedHostPublicKeyHex,

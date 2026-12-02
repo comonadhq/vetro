@@ -95,7 +95,9 @@ final class HostSessionController {
     let captureCoordinator: CaptureSessionCoordinator
     let inputEngine: InputEngine
 
+    private(set) var sessionArbiter: HostSessionArbiter?
     private(set) var server: HostQuicServer?
+    var dualWebSocketServer: HostDualWebSocketServer?
     private(set) var hostPublicKey: NoisePublicKey?
 
     let peerStore: any PeerStore
@@ -105,6 +107,9 @@ final class HostSessionController {
     let lanAddressResolver: @Sendable () -> String?
     let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
+    let cloudflaredSupervisor: CloudflaredSupervisor?
+    let cloudflareConfigStore: HostCloudflareConfigStore?
+    let cloudflareJWKSFetcher: any CloudflareJWKSFetcher
     let hostDisplayName: String
     let enableBonjour: Bool
     let clock: HostQuicServer.Clock
@@ -112,9 +117,14 @@ final class HostSessionController {
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
+    var quickTunnelApprovalWaiter: PendingQuickTunnelApprovalWaiter?
+    var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
+    @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var hostingEpoch: UInt64 = 0
+    @ObservationIgnored var hostingStopTask: Task<Void, Never>?
+    @ObservationIgnored var hostingStopToken: UUID?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -124,6 +134,7 @@ final class HostSessionController {
     var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
     var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
     var tailscalePolicyFilterText = ""
+    var cloudflareState = HostCloudflareState()
     var activeTransportKind: PeerTransportKind = .localNetwork
     var isSharingBadgeVisible = false
     var isCaptureActive = false
@@ -160,6 +171,9 @@ final class HostSessionController {
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
+        cloudflaredSupervisor: CloudflaredSupervisor? = nil,
+        cloudflareConfigStore: HostCloudflareConfigStore? = nil,
+        cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
     ) {
         self.peerStore = peerStore
@@ -170,6 +184,9 @@ final class HostSessionController {
         self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
+        self.cloudflaredSupervisor = cloudflaredSupervisor
+        self.cloudflareConfigStore = cloudflareConfigStore
+        self.cloudflareJWKSFetcher = cloudflareJWKSFetcher
         hostDisplayName = hostName
         self.enableBonjour = enableBonjour
         self.clock = clock
@@ -177,6 +194,7 @@ final class HostSessionController {
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
+        loadSavedCloudflareDraft()
 
         if let hostStaticKey {
             installServer(with: hostStaticKey)
@@ -201,12 +219,15 @@ final class HostSessionController {
         lastErrorMessage = nil
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
+        while let pendingStop = hostingStopTask {
+            await pendingStop.value
+            guard hostingEpoch == startedEpoch else { return }
+        }
         let activeServer = try ensureServerReady()
         await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: false)
-        guard hostingEpoch == startedEpoch else {
-            return
-        }
+        guard hostingEpoch == startedEpoch else { return }
         await installServerCallbacks(on: activeServer)
+        guard hostingEpoch == startedEpoch else { return }
         let boundPort = try await activeServer.listen(port: port)
         guard hostingEpoch == startedEpoch else {
             await activeServer.stop()
@@ -214,24 +235,44 @@ final class HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        guard hostingEpoch == startedEpoch else { return }
+        pairedPeers = latestPeers
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
     func stopHosting() async {
         hostingEpoch &+= 1
+        let stopEpoch = hostingEpoch
         inputPolicyEpoch &+= 1
-        await inputPolicyTask?.value
-        resolvePendingManualSAS(false)
-        await inputEngine.endSession(nil, reason: .stopHosting)
-        await captureCoordinator.stop()
-        await server?.stop()
         isHosting = false
         listeningPort = nil
         tailscaleRoute = nil
         tailscaleStatusSummary = "Stopped"
         activePairingOffer = nil
-        clearActiveSessionState()
+        resolvePendingManualSAS(false)
+        let stopToken = UUID()
+        let previousStop = hostingStopTask
+        let stopTask = Task { @MainActor in
+            defer {
+                if hostingStopToken == stopToken {
+                    hostingStopToken = nil
+                    hostingStopTask = nil
+                }
+            }
+            await previousStop?.value
+            await inputPolicyTask?.value
+            await stopCloudflareTunnel()
+            await inputEngine.endSession(nil, reason: .stopHosting)
+            await captureCoordinator.stop()
+            await server?.stop()
+            if hostingEpoch == stopEpoch {
+                clearActiveSessionState()
+            }
+        }
+        hostingStopToken = stopToken
+        hostingStopTask = stopTask
+        await stopTask.value
     }
 
     @discardableResult
@@ -242,8 +283,12 @@ final class HostSessionController {
         guard isHosting, let port = listeningPort, let activeServer = server, let publicKey = hostPublicKey else {
             throw NetworkAdapterError.connectionClosed
         }
+        let startEpoch = hostingEpoch
         if advertisedHost == nil, tailscaleRoute == nil {
-            await refreshTailscaleRoute(expectedEpoch: hostingEpoch)
+            await refreshTailscaleRoute(expectedEpoch: startEpoch)
+            guard isHosting, hostingEpoch == startEpoch else {
+                throw NetworkAdapterError.connectionClosed
+            }
         }
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
@@ -253,6 +298,9 @@ final class HostSessionController {
         lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
+        guard isHosting, hostingEpoch == startEpoch else {
+            throw NetworkAdapterError.connectionClosed
+        }
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
             preSharedKey: ticket.preSharedKey,
@@ -339,22 +387,26 @@ final class HostSessionController {
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??
             { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
-        server = HostQuicServer(
+        let config = HostQuicConfiguration(
+            hostName: hostDisplayName,
+            defaultInputEnabled: true,
+            enableBonjour: enableBonjour
+        )
+        let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(
-                hostName: hostDisplayName,
-                defaultInputEnabled: true,
-                enableBonjour: enableBonjour
-            ),
+            defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
             tailscaleLocalAPIClient: tailscaleLocalAPIClient,
-            tailscalePeerPolicy: tailscalePeerPolicy,
-            remoteAddressExtractor: extractor
+            tailscalePeerPolicy: tailscalePeerPolicy
         )
+        sessionArbiter = arbiter
+        server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
+}
 
-    private func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
+extension HostSessionController {
+    func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
         if let existing = server {
             return existing
         }
@@ -375,5 +427,22 @@ final class HostSessionController {
             lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
             throw .peerPersistenceFailed("\(error)")
         }
+    }
+
+    func clearActiveSessionState() {
+        isSharingBadgeVisible = false
+        isCaptureActive = false
+        activeSessionID = nil
+        activeTransportKind = .localNetwork
+        activeSessionHasDisplayBounds = false
+        activeSessionWelcomeSent = false
+        activePeerPublicKey = nil
+        activePeerName = nil
+        activeShortAuthenticationString = nil
+        notifyBadgeObserver()
+    }
+
+    func notifyBadgeObserver() {
+        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 }

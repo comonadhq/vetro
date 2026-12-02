@@ -1,5 +1,85 @@
 import SwiftUI
 
+enum PairingAuthRetrySource: Equatable, Sendable {
+    case qrURI(String)
+    case manual(ManualPairingInput)
+}
+
+struct PairingCloudflareAuthPrompt: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let hostname: String
+    let retrySource: PairingAuthRetrySource?
+
+    init(id: UUID = UUID(), hostname: String, retrySource: PairingAuthRetrySource?) {
+        self.id = id
+        self.hostname = hostname
+        self.retrySource = retrySource
+    }
+}
+
+struct PairingCloudflareAuthState: Equatable, Sendable {
+    var presentedPrompt: PairingCloudflareAuthPrompt?
+    var pendingRetryPrompt: PairingCloudflareAuthPrompt?
+
+    mutating func clearAll() {
+        presentedPrompt = nil
+        pendingRetryPrompt = nil
+    }
+
+    mutating func recordAuthRequired(hostname: String, retrySource: PairingAuthRetrySource) {
+        let prompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
+        pendingRetryPrompt = prompt
+        presentedPrompt = prompt
+    }
+
+    mutating func openPendingRetryPrompt() {
+        guard let pending = pendingRetryPrompt else {
+            return
+        }
+        let freshPresentation = PairingCloudflareAuthPrompt(
+            hostname: pending.hostname,
+            retrySource: pending.retrySource
+        )
+        pendingRetryPrompt = freshPresentation
+        presentedPrompt = freshPresentation
+    }
+
+    mutating func openManualConfiguration(forHostname hostname: String, currentManualInput: ManualPairingInput) {
+        let retrySource: PairingAuthRetrySource? = if let pending = pendingRetryPrompt,
+                                                      pending.hostname.lowercased() == hostname.lowercased(),
+                                                      case let .manual(savedInput) = pending.retrySource,
+                                                      savedInput == currentManualInput {
+            .manual(savedInput)
+        } else {
+            nil
+        }
+        presentedPrompt = PairingCloudflareAuthPrompt(hostname: hostname, retrySource: retrySource)
+    }
+
+    mutating func dismissPresented() {
+        presentedPrompt = nil
+    }
+
+    mutating func consumeRetryOnSave(for prompt: PairingCloudflareAuthPrompt) -> PairingAuthRetrySource? {
+        guard presentedPrompt?.id == prompt.id else {
+            return nil
+        }
+        presentedPrompt = nil
+        guard let retrySource = prompt.retrySource else {
+            if pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased() {
+                pendingRetryPrompt = nil
+            }
+            return nil
+        }
+        if pendingRetryPrompt?.id == prompt.id
+            || (pendingRetryPrompt?.hostname.lowercased() == prompt.hostname.lowercased()
+                && pendingRetryPrompt?.retrySource == retrySource) {
+            pendingRetryPrompt = nil
+        }
+        return retrySource
+    }
+}
+
 struct PairingSheetView: View {
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +96,7 @@ struct PairingSheetView: View {
     @State private var isPairing = false
     @State private var scanResetToken = 0
     @State private var pairingTask: Task<Void, Never>?
+    @State private var authState = PairingCloudflareAuthState()
 
     var body: some View {
         NavigationStack {
@@ -33,10 +114,19 @@ struct PairingSheetView: View {
                 }
 
                 if let errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
+                    VStack(spacing: 6) {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                        if let pendingPrompt = authState.pendingRetryPrompt {
+                            Button("Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                                authState.openPendingRetryPrompt()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.horizontal)
                 }
 
                 if mode == .qrCode {
@@ -57,6 +147,22 @@ struct PairingSheetView: View {
             }
             .onDisappear {
                 cancelPairing()
+            }
+            .sheet(
+                item: Binding(
+                    get: { authState.presentedPrompt },
+                    set: { newValue in
+                        if newValue == nil {
+                            authState.dismissPresented()
+                        } else {
+                            authState.presentedPrompt = newValue
+                        }
+                    }
+                )
+            ) { prompt in
+                CloudflareAuthSheetView(store: store, hostname: prompt.hostname) {
+                    handleCloudflareAuthSaved(for: prompt)
+                }
             }
         }
     }
@@ -113,10 +219,10 @@ struct PairingSheetView: View {
     private var manualPairingForm: some View {
         Form {
             Section("Mac Endpoint") {
-                TextField("Host IP or hostname", text: $manualInput.hostAddress)
+                TextField("Host IP, cf://..., or cfq://...", text: $manualInput.hostAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                TextField("Port", text: $manualInput.portString)
+                TextField("Port (optional for cf:// / cfq://)", text: $manualInput.portString)
                     .keyboardType(.numberPad)
                 TextField("Display Name (optional)", text: $manualInput.hostName)
             }
@@ -129,11 +235,43 @@ struct PairingSheetView: View {
                     .autocorrectionDisabled()
             }
             Section {
+                if let cfHostname = parsedManualCloudflareHostname {
+                    Button("Configure Cloudflare Access") {
+                        authState.openManualConfiguration(
+                            forHostname: cfHostname,
+                            currentManualInput: manualInput
+                        )
+                    }
+                }
                 Button(isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
-                    submitManualPairing()
+                    submitManualPairing(manualInput)
                 }
                 .disabled(isPairing)
             }
+        }
+    }
+
+    private var parsedManualCloudflareHostname: String? {
+        guard let route = try? QRScannerAdapter.parseTransportRoute(manualInput.hostAddress),
+              case let .cloudflareNamedTunnel(hostname) = route
+        else {
+            return nil
+        }
+        return hostname
+    }
+
+    private func handleCloudflareAuthSaved(for prompt: PairingCloudflareAuthPrompt) {
+        let retry = authState.consumeRetryOnSave(for: prompt)
+        if retry != nil {
+            errorMessage = nil
+        }
+        switch retry {
+        case let .qrURI(uri):
+            submitQRURI(uri)
+        case let .manual(savedInput):
+            submitManualPairing(savedInput)
+        case nil:
+            break
         }
     }
 
@@ -142,70 +280,62 @@ struct PairingSheetView: View {
         pairingTask = nil
     }
 
+    private func handlePairingError(
+        _ error: ClientPairingError,
+        retrySource: PairingAuthRetrySource
+    ) {
+        if Task.isCancelled {
+            return
+        }
+        if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
+            dismiss()
+            return
+        }
+        if case let .cloudflareAccessRequired(hostname, _) = error {
+            authState.recordAuthRequired(hostname: hostname, retrySource: retrySource)
+        }
+        errorMessage = error.userMessage
+        scanResetToken &+= 1
+    }
+
     private func submitQRURI(_ rawURI: String) {
         guard !isPairing else {
             return
         }
         errorMessage = nil
+        authState.clearAll()
         isPairing = true
         pairingTask = Task {
             defer {
                 isPairing = false
                 pairingTask = nil
             }
-            do {
+            do throws(ClientPairingError) {
                 _ = try await store.pairWithQRURI(rawURI)
                 dismiss()
-            } catch let error as ClientPairingError {
-                if Task.isCancelled {
-                    return
-                }
-                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
-                    dismiss()
-                    return
-                }
-                errorMessage = error.userMessage
-                scanResetToken &+= 1
             } catch {
-                if Task.isCancelled {
-                    return
-                }
-                errorMessage = "\(error)"
-                scanResetToken &+= 1
+                handlePairingError(error, retrySource: .qrURI(rawURI))
             }
         }
     }
 
-    private func submitManualPairing() {
+    private func submitManualPairing(_ input: ManualPairingInput) {
         guard !isPairing else {
             return
         }
         errorMessage = nil
+        authState.clearAll()
         isPairing = true
         pairingTask = Task {
             defer {
                 isPairing = false
                 pairingTask = nil
             }
-            do {
-                _ = try await store.pairWithManualInput(manualInput)
+            do throws(ClientPairingError) {
+                _ = try await store.pairWithManualInput(input)
                 dismiss()
-            } catch let error as ClientPairingError {
-                if Task.isCancelled {
-                    return
-                }
-                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
-                    dismiss()
-                    return
-                }
-                errorMessage = error.userMessage
-                scanResetToken &+= 1
             } catch {
-                if Task.isCancelled {
-                    return
-                }
-                errorMessage = "\(error)"
-                scanResetToken &+= 1
+                handlePairingError(error, retrySource: .manual(input))
             }
         }
     }

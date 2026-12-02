@@ -95,8 +95,11 @@ struct TransportIntegrationTests {
             clientName: "Alex iPhone"
         )
         let activeSessionIDBeforeProbe = await server.activeSessionID
+        let dualWSSServer = await HostDualWebSocketServer(arbiter: server.arbiter)
+        let dualWSSPort = try await dualWSSServer.listen(port: 0)
+        defer { Task { await dualWSSServer.stop() } }
 
-        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
+        let engine = makeLoopbackConnectionCheckEngine(clientKey: clientKey, dualWSSPort: dualWSSPort)
         let routes: [TransportRoute] = [
             .localNetwork(host: "127.0.0.1", port: port),
             .tailscaleDirect(host: "127.0.0.1", port: port),
@@ -397,8 +400,8 @@ private func assertPersonalConnectionCheck(_ results: [RouteDiagnosticResult]) {
         Issue.record("Expected Tailscale route reachable for Personal tier, got \(results[1].status)")
         return
     }
-    guard case .unsupportedInRelease = results[2].status else {
-        Issue.record("Expected Cloudflare route unsupportedInRelease in B03/S1, got \(results[2].status)")
+    guard case .reachable = results[2].status else {
+        Issue.record("Expected Cloudflare Dual-WSS route reachable for Personal tier, got \(results[2].status)")
         return
     }
 }

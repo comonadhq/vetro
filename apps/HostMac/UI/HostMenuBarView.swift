@@ -23,6 +23,9 @@ struct HostMenuBarView: View {
             controlsSection
             if controller.isHosting {
                 remoteRoutesSection
+                Divider()
+                HostCloudflareSectionView(controller: controller)
+                Divider()
                 pairingSection
             }
             pairedPeersSection
@@ -51,20 +54,6 @@ struct HostMenuBarView: View {
                     .foregroundStyle(controller.isViewOnly ? .orange : .red)
             }
         }
-    }
-
-    private var statusLine: String {
-        if let peerName = controller.activePeerName {
-            let routeTag = controller.activeTransportKind == .tailscaleDirect ? "Tailscale" : "LAN"
-            return "Connected (\(routeTag)): \(peerName)"
-        }
-        if controller.isHosting, let port = controller.listeningPort {
-            if controller.tailscaleRoute != nil {
-                return "Listening on LAN + Tailscale port \(port)"
-            }
-            return "Listening on LAN port \(port)"
-        }
-        return HostRuntimeInfo.statusSummary
     }
 
     private var remoteRoutesSection: some View {
@@ -309,5 +298,38 @@ struct HostMenuBarView: View {
             }
             .controlSize(.small)
         }
+    }
+}
+
+private extension HostMenuBarView {
+    var statusLine: String {
+        if let peerName = controller.activePeerName {
+            let routeTag = switch controller.activeTransportKind {
+            case .localNetwork:
+                "LAN"
+            case .tailscaleDirect:
+                "Tailscale"
+            case .cloudflareNamedTunnel:
+                "Cloudflare"
+            case .cloudflareQuickTunnel:
+                "Quick Tunnel"
+            }
+            return "Connected (\(routeTag)): \(peerName)"
+        }
+        if controller.isHosting, let port = controller.listeningPort {
+            var activeLanes = ["LAN"]
+            if controller.tailscaleRoute != nil {
+                activeLanes.append("Tailscale")
+            }
+            if let cfRoute = controller.cloudflareState.activeRoute {
+                if case .cloudflareQuickTunnel = cfRoute {
+                    activeLanes.append("Quick Tunnel")
+                } else {
+                    activeLanes.append("Cloudflare")
+                }
+            }
+            return "Listening on \(activeLanes.joined(separator: " + ")) port \(port)"
+        }
+        return HostRuntimeInfo.statusSummary
     }
 }

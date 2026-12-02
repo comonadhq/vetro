@@ -337,3 +337,144 @@ struct HostSessionEdgeTests {
         await controller.stopHosting()
     }
 }
+
+extension HostSessionEdgeTests {
+    @Test("Restarting hosting during stopHosting waits for teardown so new QUIC listener stays live")
+    func restartDuringStopHostingKeepsNewQUICListenerAlive() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "old.example.com",
+            tunnelToken: "tok-old",
+            loopbackPort: 0
+        )
+        let oldHandle = try await runner.waitForLastHandle()
+        let gate = HostTestPauseGate()
+        oldHandle.setTerminateHook { await gate.pauseOnce() }
+
+        let stopTask = Task { @MainActor in await controller.stopHosting() }
+        await gate.waitUntilPaused()
+
+        let restartTask = Task { @MainActor in try await controller.startHosting(port: 0) }
+        try await Task.sleep(for: .milliseconds(50))
+        await gate.release()
+        await stopTask.value
+        try await restartTask.value
+
+        #expect(controller.isHosting)
+        let restartedPort = try #require(controller.listeningPort)
+        let hostKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        defer { Task { await client.close() } }
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: restartedPort,
+            hostPublicKey: hostKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Restart iPhone"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        await controller.stopHosting()
+    }
+
+    @Test("In-flight pairing request stopped during shutdown never publishes a stale offer")
+    func inFlightPairingStoppedDuringShutdownNeverPublishesOffer() async throws {
+        let gate = HostTestPauseGate()
+        let gatedTailscale = GatedPairingTailscaleClient(gate: gate)
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: []),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.50" },
+            tailscaleLocalAPIClient: gatedTailscale
+        )
+        try await controller.startHosting(port: 0)
+        await gatedTailscale.armPause()
+
+        let pairTask = Task { @MainActor in
+            try await controller.beginPairing(mode: .qrCode)
+        }
+        await gate.waitUntilPaused()
+        await controller.stopHosting()
+        await gate.release()
+
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await pairTask.value
+        }
+        #expect(controller.activePairingOffer == nil)
+    }
+
+    @Test("Tunnel teardown awaiting endSession preserves a replacement LAN session")
+    func tunnelTeardownPreservesReplacementLANSession() async throws {
+        let injector = GatedKeyReleaseInjector()
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: []),
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner),
+            clock: { 1_800_000_000 }
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "teardown.example.com",
+            tunnelToken: "tok-td",
+            loopbackPort: 0
+        )
+        let cfSession = makeEdgePeerSession(peerID: "cf-peer", sas: "111-111", transport: .cloudflareNamedTunnel)
+        let lanSession = makeEdgePeerSession(peerID: "lan-peer", sas: "222-222", transport: .localNetwork)
+        await controller.handleSessionEvent(.connected(cfSession))
+        await controller.inputEngine.setInputEnabled(true, forSession: cfSession.sessionID)
+        try await controller.inputEngine.handleInput(
+            .key(scancode: 6, isDown: true, modifiers: []),
+            sessionID: cfSession.sessionID,
+            sessionPhase: .active(peerID: "cf-peer", inputEnabled: true, activeDisplayID: 1)
+        )
+
+        injector.armNextKeyUpGate()
+        let stopTask = Task { @MainActor in await controller.stopCloudflareTunnel() }
+        let paused = await Task.detached { injector.waitForKeyUpReleaseEntry(timeout: .now() + 2) }.value
+        #expect(paused)
+
+        let lanConnectTask = Task { @MainActor in await controller.handleSessionEvent(.connected(lanSession)) }
+        try await waitUntilMain { controller.activeSessionID == lanSession.sessionID }
+        injector.releaseGate()
+        await stopTask.value
+        await lanConnectTask.value
+
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.cloudflareState.statusSummary == "Off")
+        #expect(controller.activeSessionID == lanSession.sessionID)
+        #expect(controller.activeTransportKind == .localNetwork)
+        #expect(controller.isSharingBadgeVisible)
+    }
+
+    private func makeEdgePeerSession(
+        peerID: String,
+        sas: String,
+        transport: PeerTransportKind
+    ) -> AuthenticatedPeerSession {
+        AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: peerID,
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: sas,
+            wasNewlyPaired: false,
+            sessionState: SessionStateMachine(),
+            transportKind: transport
+        )
+    }
+}

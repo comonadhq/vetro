@@ -122,6 +122,9 @@ extension HostSessionController {
         if let tailscaleRoute, !routes.contains(tailscaleRoute) {
             routes.append(tailscaleRoute)
         }
+        if let cloudflareRoute = cloudflareState.activeRoute, !routes.contains(cloudflareRoute) {
+            routes.append(cloudflareRoute)
+        }
         return routes
     }
 

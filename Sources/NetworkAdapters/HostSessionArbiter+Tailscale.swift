@@ -3,22 +3,23 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
-public extension HostQuicServer {
+public extension HostSessionArbiter {
     func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
         tailscaleLocalAPIClient = client
         tailscaleLocalAPIGeneration &+= 1
         tailscalePolicyGeneration &+= 1
         let inFlightWhois = Array(activeWhoisTasks.values)
         activeWhoisTasks.removeAll()
-        var channelsToClose: [QuicStreamChannel] = []
+        var sessionsToClose: [ActiveConnection] = []
         for connection in trackedTailscaleConnections() {
-            channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+            sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
         }
         for whoisTask in inFlightWhois {
             whoisTask.cancel()
         }
-        for channel in channelsToClose {
-            await channel.close()
+        for session in sessionsToClose {
+            await session.mediaSender?.closeMedia()
+            await session.channel.close()
         }
     }
 
@@ -29,30 +30,70 @@ public extension HostQuicServer {
     }
 }
 
-extension HostQuicServer {
-    func setReadyDeliverySender(
-        _ sender: @escaping @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void
-    ) {
-        readyDeliverySender = sender
+extension HostSessionArbiter {
+    func authorizeTailscalePeer(
+        remoteAddress: String?,
+        listenerID: UUID,
+        acceptedEpoch: UInt64,
+        channelID: UUID,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> PeerRouteContext {
+        guard let remoteAddress, TailscaleAddressClassifier.isTailscaleIPAddress(remoteAddress) else {
+            return PeerRouteContext(
+                listenerID: listenerID,
+                acceptedEpoch: acceptedEpoch,
+                transportKind: .localNetwork,
+                remoteAddress: remoteAddress.map { TailscaleAddressClassifier.normalizeIPAddress($0) },
+                tailscalePeerIdentity: nil,
+                tailscaleLocalAPIGeneration: nil,
+                requiresQuickTunnelApproval: false
+            )
+        }
+        let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
+        guard let localAPI = tailscaleLocalAPIClient else {
+            throw .tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host")
+        }
+        let localAPIGeneration = tailscaleLocalAPIGeneration
+        let identity = try await performWhoisLookup(
+            localAPI: localAPI,
+            normalizedIP: normalizedIP,
+            channelID: channelID,
+            on: channel
+        )
+        try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        guard tailscaleLocalAPIClient != nil, tailscaleLocalAPIGeneration == localAPIGeneration else {
+            throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
+        }
+        do {
+            try tailscalePeerPolicy.authorize(identity)
+        } catch {
+            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        }
+        return PeerRouteContext(
+            listenerID: listenerID,
+            acceptedEpoch: acceptedEpoch,
+            transportKind: .tailscaleDirect,
+            remoteAddress: normalizedIP,
+            tailscalePeerIdentity: identity,
+            tailscaleLocalAPIGeneration: localAPIGeneration,
+            requiresQuickTunnelApproval: false
+        )
     }
 
-    func disconnectDisplacedSessions(for publicKey: NoisePublicKey) async {
-        let matchingIDs = displacedConnections.values
-            .filter { $0.peerPublicKey == publicKey }
-            .map(\.id)
-        var channelsToClose: [QuicStreamChannel] = []
-        for sessionID in matchingIDs {
-            channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(sessionID))
+    func ensureTailscalePolicyAllows(_ routeContext: PeerRouteContext) throws(NetworkAdapterError) {
+        guard routeContext.transportKind == .tailscaleDirect else {
+            return
         }
-        for channel in channelsToClose {
-            await channel.close()
+        guard tailscaleLocalAPIClient != nil,
+              routeContext.tailscaleLocalAPIGeneration == tailscaleLocalAPIGeneration,
+              let identity = routeContext.tailscalePeerIdentity
+        else {
+            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
         }
-    }
-
-    func disconnectSessionIfTracked(_ sessionID: UUID) async {
-        let channelsToClose = evictTrackedSessionSynchronously(sessionID)
-        for channel in channelsToClose {
-            await channel.close()
+        do {
+            try tailscalePeerPolicy.authorize(identity)
+        } catch {
+            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
         }
     }
 
@@ -79,36 +120,61 @@ extension HostQuicServer {
         return isTailscaleConnectionAllowedSynchronously(connection)
     }
 
+    private func performWhoisLookup(
+        localAPI: any TailscaleLocalAPIClient,
+        normalizedIP: String,
+        channelID: UUID,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        let timeout = whoisTimeoutSeconds
+        let whoisTask = Task<TailscalePeerIdentity, any Error> {
+            try await runWithTimeout(seconds: timeout) {
+                try await localAPI.whois(remoteAddress: normalizedIP)
+            }
+        }
+        activeWhoisTasks[channelID] = whoisTask
+        await channel.setDisconnectHandler {
+            whoisTask.cancel()
+        }
+        defer {
+            activeWhoisTasks.removeValue(forKey: channelID)
+        }
+        do {
+            let identity = try await whoisTask.value
+            await channel.setDisconnectHandler(nil)
+            return identity
+        } catch let adapterError as NetworkAdapterError {
+            await channel.setDisconnectHandler(nil)
+            switch adapterError {
+            case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable:
+                throw adapterError
+            default:
+                throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
+            }
+        } catch {
+            await channel.setDisconnectHandler(nil)
+            throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
+        }
+    }
+
     private func revalidateTrackedTailscaleConnections(forPolicyGeneration policyGeneration: UInt64) async {
         var pendingWhois: [ActiveConnection] = []
-        var channelsToClose: [QuicStreamChannel] = []
+        var sessionsToClose: [ActiveConnection] = []
         for connection in trackedTailscaleConnections() {
             if connection.remoteAddress != nil,
                isTailscaleConnectionAllowedSynchronously(connection) {
                 pendingWhois.append(connection)
             } else {
-                channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
+                sessionsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
             }
         }
-        for channel in channelsToClose {
-            await channel.close()
+        for session in sessionsToClose {
+            await session.mediaSender?.closeMedia()
+            await session.channel.close()
         }
         for connection in pendingWhois {
             await revalidateTailscaleConnection(connection, forPolicyGeneration: policyGeneration)
         }
-    }
-
-    private func evictTrackedSessionSynchronously(_ sessionID: UUID) -> [QuicStreamChannel] {
-        liveSessionIDs.remove(sessionID)
-        var channelsToClose: [QuicStreamChannel] = []
-        if let active = activeConnection, active.id == sessionID {
-            activeConnection = nil
-            channelsToClose.append(active.channel)
-        }
-        if let displaced = displacedConnections.removeValue(forKey: sessionID) {
-            channelsToClose.append(displaced.channel)
-        }
-        return channelsToClose
     }
 
     private func trackedTailscaleConnections() -> [ActiveConnection] {

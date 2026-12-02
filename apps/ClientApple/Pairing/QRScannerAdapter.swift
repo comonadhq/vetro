@@ -37,8 +37,10 @@ struct QRScannerAdapter: Sendable {
                 route = parsedRoute
                 normalizedHost = host
                 port = routePort
-            case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                throw .invalidManualInput("Cloudflare Tunnel routes are not enabled in this release yet.")
+            case let .cloudflareNamedTunnel(hostname), let .cloudflareQuickTunnel(hostname):
+                route = parsedRoute
+                normalizedHost = hostname
+                port = 443
             }
         } else {
             let strippedHost = stripIPv6Brackets(rawHost)
@@ -143,7 +145,7 @@ struct QRScannerAdapter: Sendable {
     }
 }
 
-private extension QRScannerAdapter {
+extension QRScannerAdapter {
     struct PairingAttemptPlan {
         let dialRoutes: [TransportRoute]
         let preservedEndpoints: [String]
@@ -152,6 +154,30 @@ private extension QRScannerAdapter {
         let hostName: String
     }
 
+    enum PairingDialResolution {
+        case ready(ResolvedDialTarget)
+        case readyDualWSS(DualWSSDialTarget)
+        case blockedByTier(TransportRoute)
+        case unresolvable(TransportRoute)
+
+        var effectiveRoute: TransportRoute {
+            switch self {
+            case let .ready(target): target.effectiveRoute
+            case let .readyDualWSS(target): target.route
+            case let .blockedByTier(route), let .unresolvable(route): route
+            }
+        }
+    }
+
+    enum DialTargetAttemptOutcome {
+        case connected(any ClientTransportSession)
+        case blockedByTier
+        case definitiveFailure(NetworkAdapterError)
+        case retryableFailure(NetworkAdapterError?)
+    }
+}
+
+extension QRScannerAdapter {
     static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         if trimmed.hasPrefix("[") {
             return try parseBracketedIPv6Endpoint(trimmed)
@@ -205,7 +231,7 @@ private extension QRScannerAdapter {
             }
             let ordered = parsedRoutes.sorted { $0.priorityRank < $1.priorityRank }
             let dialable = ordered.filter { route in
-                route.isLocalNetwork || (route.quicHostPort != nil && allowRemoteRoutes)
+                route.isLocalNetwork || allowRemoteRoutes
             }
             if dialable.isEmpty {
                 if !allowRemoteRoutes, ordered.contains(where: { !$0.isLocalNetwork }) {
@@ -242,26 +268,6 @@ private extension QRScannerAdapter {
         }
     }
 
-    enum PairingDialResolution {
-        case ready(ResolvedDialTarget)
-        case blockedByTier(TransportRoute)
-        case unresolvable(TransportRoute)
-
-        var effectiveRoute: TransportRoute {
-            switch self {
-            case let .ready(target): target.effectiveRoute
-            case let .blockedByTier(route), let .unresolvable(route): route
-            }
-        }
-    }
-
-    enum DialTargetAttemptOutcome {
-        case connected(any ClientTransportSession)
-        case blockedByTier
-        case definitiveFailure(NetworkAdapterError)
-        case retryableFailure(NetworkAdapterError?)
-    }
-
     func executePairingHandshake(
         plan: PairingAttemptPlan,
         identity: ClientIdentityLoadResult,
@@ -270,6 +276,7 @@ private extension QRScannerAdapter {
     ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, persistedEndpoints: [String]) {
         var lastError: NetworkAdapterError?
         var blockedRemoteByTier = false
+        var cloudflareAuthFailure: (hostname: String, reason: String)?
         var reclassifiedByCanonical: [String: String] = [:]
         for route in plan.dialRoutes {
             if Task.isCancelled {
@@ -280,37 +287,39 @@ private extension QRScannerAdapter {
             if resolution.effectiveRoute != route {
                 reclassifiedByCanonical[route.canonicalString] = resolution.effectiveRoute.canonicalString
             }
-            switch resolution {
+            let outcome = await dispatchPairingResolution(
+                resolution,
+                plan: plan,
+                identityKey: identity.key,
+                context: context,
+                onProvisionalSAS: onProvisionalSAS
+            )
+            switch outcome {
+            case let .connected(transport):
+                let updatedEndpoints = applyReclassifiedEndpoints(
+                    plan.preservedEndpoints,
+                    replacements: reclassifiedByCanonical
+                )
+                return (transport, updatedEndpoints)
             case .blockedByTier:
                 blockedRemoteByTier = true
-            case let .unresolvable(effectiveRoute):
-                lastError = .connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)")
-            case let .ready(target):
-                let outcome = await attemptDialTarget(
-                    target,
-                    plan: plan,
-                    identityKey: identity.key,
-                    context: context,
-                    onProvisionalSAS: onProvisionalSAS
-                )
-                switch outcome {
-                case let .connected(transport):
-                    let updatedEndpoints = applyReclassifiedEndpoints(
-                        plan.preservedEndpoints,
-                        replacements: reclassifiedByCanonical
-                    )
-                    return (transport, updatedEndpoints)
-                case .blockedByTier:
-                    blockedRemoteByTier = true
-                case let .definitiveFailure(error):
-                    rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-                    throw .transportFailed("\(error)")
-                case let .retryableFailure(error):
-                    lastError = error ?? lastError
+            case let .definitiveFailure(error):
+                rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+                throw .transportFailed("\(error)")
+            case let .retryableFailure(error):
+                lastError = error ?? lastError
+                if let failure = extractCloudflareAccessFailure(from: error, route: route) {
+                    cloudflareAuthFailure = failure
                 }
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+        if let cloudflareAuthFailure {
+            throw .cloudflareAccessRequired(
+                hostname: cloudflareAuthFailure.hostname,
+                reason: cloudflareAuthFailure.reason
+            )
+        }
         if lastError == nil, blockedRemoteByTier {
             throw .remoteTransportRequiresPersonal
         }
@@ -365,6 +374,9 @@ private extension QRScannerAdapter {
         _ route: TransportRoute,
         context: PairingExecutionContext
     ) async -> PairingDialResolution {
+        if route.isCloudflareTunnel {
+            return await resolveCloudflareDialTarget(route, context: context)
+        }
         let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
         if !staticRoute.isLocalNetwork, await !context.canUseRemoteRoutes() {
             return .blockedByTier(staticRoute)
@@ -420,31 +432,6 @@ private extension QRScannerAdapter {
         } catch {
             await transport.close()
             return .failure(.connectionFailed("\(error)"))
-        }
-    }
-
-    func isDefinitiveHostRejection(_ error: NetworkAdapterError) -> Bool {
-        switch error {
-        case .manualVerificationDenied,
-             .hostBusy,
-             .peerPersistenceFailed:
-            true
-        case .pairingNotActive,
-             .pairingTokenExpired,
-             .pairingTokenReplayed,
-             .unauthorizedPeer,
-             .tailscalePeerDenied,
-             .noise,
-             .identityGenerationFailed,
-             .listenerFailed,
-             .connectionFailed,
-             .connectionClosed,
-             .requestTimedOut,
-             .invalidHandshakeHeader,
-             .messageTooLarge,
-             .tailscaleLocalAPIUnavailable,
-             .protocolViolation:
-            false
         }
     }
 

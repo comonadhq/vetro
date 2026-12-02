@@ -25,7 +25,9 @@ enum HostAppBootstrap {
         }
         return HostSessionController(
             identityStore: identityStore(),
-            tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient()
+            tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient(),
+            cloudflaredSupervisor: CloudflaredSupervisor(),
+            cloudflareConfigStore: HostCloudflareConfigStore()
         )
     }
 

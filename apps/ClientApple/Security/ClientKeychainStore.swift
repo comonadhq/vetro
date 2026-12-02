@@ -13,6 +13,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case transportFailed(String)
     case tierLimitReached
     case remoteTransportRequiresPersonal
+    case cloudflareAccessRequired(hostname: String, reason: String)
 
     var userMessage: String {
         switch self {
@@ -31,7 +32,10 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .tierLimitReached:
             "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
         case .remoteTransportRequiresPersonal:
-            "Tailscale remote access requires Vetro Personal. Your local network pairings stay active."
+            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
+                + "Your local network pairings stay active."
+        case let .cloudflareAccessRequired(hostname, reason):
+            "Cloudflare Access credentials are required for \(hostname): \(reason)"
         }
     }
 }
@@ -273,6 +277,31 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
     var localNetworkRoute: TransportRoute? {
         parsedRoutes.first { $0.isLocalNetwork }
     }
+
+    var cloudflareNamedRoute: TransportRoute? {
+        parsedRoutes.first { route in
+            if case .cloudflareNamedTunnel = route {
+                return true
+            }
+            return false
+        }
+    }
+
+    var cloudflareQuickRoute: TransportRoute? {
+        parsedRoutes.first { route in
+            if case .cloudflareQuickTunnel = route {
+                return true
+            }
+            return false
+        }
+    }
+
+    var cloudflareNamedHostname: String? {
+        if case let .cloudflareNamedTunnel(hostname) = cloudflareNamedRoute {
+            return hostname
+        }
+        return nil
+    }
 }
 
 actor PairedHostStore {
@@ -385,7 +414,30 @@ extension TransportRoute {
             nil
         }
     }
+
+    var isCloudflareTunnel: Bool {
+        switch self {
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            true
+        case .localNetwork, .tailscaleDirect:
+            false
+        }
+    }
+
+    var cloudflareHostname: String? {
+        switch self {
+        case let .cloudflareNamedTunnel(hostname), let .cloudflareQuickTunnel(hostname):
+            hostname
+        case .localNetwork, .tailscaleDirect:
+            nil
+        }
+    }
 }
+
+typealias DualWSSEndpointResolver = @Sendable (
+    TransportRoute,
+    CloudflareTunnelAuth
+) throws(NetworkAdapterError) -> DualWebSocketEndpoint
 
 struct ParsedManualPairing: Equatable, Sendable {
     let host: String
@@ -413,6 +465,8 @@ struct PairingExecutionContext: Sendable {
     let canUseRemoteRoutes: @Sendable () async -> Bool
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let transportFactory: QRScannerAdapter.TransportFactory
+    let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
+    let dualWSSEndpointResolver: DualWSSEndpointResolver
 
     init(
         hostStore: PairedHostStore,
@@ -423,7 +477,13 @@ struct PairingExecutionContext: Sendable {
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
-        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) }
+        transportFactory: @escaping QRScannerAdapter.TransportFactory = {
+            LiveClientTransportSession(clientStaticKey: $0)
+        },
+        cloudflareAuthProvider: @escaping ConnectionCheckEngine.CloudflareAuthProvider = { _ in .none },
+        dualWSSEndpointResolver: @escaping DualWSSEndpointResolver = { route, auth throws(NetworkAdapterError) in
+            try DualWebSocketEndpoint(route: route, auth: auth)
+        }
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -432,5 +492,7 @@ struct PairingExecutionContext: Sendable {
         self.canUseRemoteRoutes = canUseRemoteRoutes
         self.hostAddressResolver = hostAddressResolver
         self.transportFactory = transportFactory
+        self.cloudflareAuthProvider = cloudflareAuthProvider
+        self.dualWSSEndpointResolver = dualWSSEndpointResolver
     }
 }

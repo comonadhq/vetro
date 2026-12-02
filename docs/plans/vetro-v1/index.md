@@ -4,7 +4,7 @@ tier: programme
 status: active
 home: repo
 tracker: none
-delegate: off
+delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
@@ -69,7 +69,7 @@ Demo. An iPhone switches from Wi-Fi to cellular and reconnects over Tailscale QU
 Proof. `swift test -Xswiftc -warnings-as-errors --filter TransportIntegration`
 Depends on. M1.
 Blocks.
-- B09 Add VetroHost Sparkle 2 updates, SemVer tag DMG and ZIP releases, SLSA provenance, Homebrew Cask automation, version footer, and startup toggle. Lane. d. Brief. B09.md.
+- B09 Add VetroHost Sparkle 2 updates, SemVer tag DMG and ZIP releases, SLSA provenance, Homebrew Cask automation, version footer, and startup toggle. Lane. d. Brief. done.
 - B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. B03.md.
 - B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. stub.
 

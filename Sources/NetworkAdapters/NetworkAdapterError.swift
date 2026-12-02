@@ -12,6 +12,10 @@ public enum HandshakeRejectionCode: UInt8, Equatable, Sendable {
     case manualVerificationDenied = 0x87
     case tailscalePeerDenied = 0x88
     case tailscaleLocalAPIUnavailable = 0x89
+    case cloudflareAccessDenied = 0x8A
+    case quickTunnelUnavailable = 0x8B
+    case quickTunnelApprovalDenied = 0x8C
+    case dualWebSocketMediaBindFailed = 0x8D
 }
 
 public enum NetworkAdapterError: Error, Equatable, Sendable {
@@ -31,6 +35,14 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     case peerPersistenceFailed(String)
     case tailscaleLocalAPIUnavailable(String)
     case tailscalePeerDenied(String)
+    case cloudflareAccessUnauthorized(String)
+    case cloudflareAccessForbidden(String)
+    case cloudflareJWKSUnavailable(String)
+    case quickTunnelDisabled
+    case quickTunnelExpired
+    case quickTunnelApprovalDenied
+    case dualWebSocketMediaBindFailed(String)
+    case cloudflaredUnavailable(String)
     case noise(NoiseError)
     case protocolViolation(ProtocolError)
 
@@ -52,6 +64,14 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
             .tailscalePeerDenied
         case .tailscaleLocalAPIUnavailable:
             .tailscaleLocalAPIUnavailable
+        case .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .cloudflareJWKSUnavailable:
+            .cloudflareAccessDenied
+        case .quickTunnelDisabled, .quickTunnelExpired:
+            .quickTunnelUnavailable
+        case .quickTunnelApprovalDenied:
+            .quickTunnelApprovalDenied
+        case .dualWebSocketMediaBindFailed:
+            .dualWebSocketMediaBindFailed
         case .identityGenerationFailed,
              .listenerFailed,
              .connectionFailed,
@@ -59,6 +79,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .requestTimedOut,
              .invalidHandshakeHeader,
              .messageTooLarge,
+             .cloudflaredUnavailable,
              .noise,
              .protocolViolation:
             .authenticationFailed
@@ -84,6 +105,14 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .peerPersistenceFailed,
              .tailscaleLocalAPIUnavailable,
              .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .quickTunnelApprovalDenied,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
              .noise,
              .protocolViolation:
             false
@@ -91,25 +120,43 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
     }
 
     public static func from(rejectionCode: HandshakeRejectionCode) -> Self {
+        if let tunnelError = fromTunnelRejectionCode(rejectionCode) {
+            return tunnelError
+        }
         switch rejectionCode {
         case .unauthorizedPeer:
-            .unauthorizedPeer
+            return .unauthorizedPeer
         case .pairingExpired:
-            .pairingTokenExpired
+            return .pairingTokenExpired
         case .pairingReplayed:
-            .pairingTokenReplayed
+            return .pairingTokenReplayed
         case .hostBusy:
-            .hostBusy
+            return .hostBusy
         case .peerPersistenceFailed:
-            .peerPersistenceFailed("remote host failed to persist pairing")
+            return .peerPersistenceFailed("remote host failed to persist pairing")
         case .manualVerificationDenied:
-            .manualVerificationDenied
+            return .manualVerificationDenied
         case .tailscalePeerDenied:
-            .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+            return .tailscalePeerDenied("remote Tailscale peer denied by host policy")
         case .tailscaleLocalAPIUnavailable:
-            .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable")
-        case .authenticationFailed:
-            .noise(.authenticationFailed)
+            return .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable")
+        default:
+            return .noise(.authenticationFailed)
+        }
+    }
+
+    private static func fromTunnelRejectionCode(_ rejectionCode: HandshakeRejectionCode) -> Self? {
+        switch rejectionCode {
+        case .cloudflareAccessDenied:
+            .cloudflareAccessForbidden("Cloudflare Access denied the connection")
+        case .quickTunnelUnavailable:
+            .quickTunnelExpired
+        case .quickTunnelApprovalDenied:
+            .quickTunnelApprovalDenied
+        case .dualWebSocketMediaBindFailed:
+            .dualWebSocketMediaBindFailed("media lane binding rejected by Host")
+        default:
+            nil
         }
     }
 }

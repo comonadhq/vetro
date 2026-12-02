@@ -7,18 +7,27 @@ import NetworkAdapters
 import RateControl
 
 extension HostSessionController {
-    func installServerCallbacks(on activeServer: HostQuicServer) async {
-        await activeServer.setManualSASVerifier { [weak self] request in
+    func installServerCallbacks(on _: HostQuicServer) async {
+        guard let arbiter = sessionArbiter else {
+            return
+        }
+        await arbiter.setManualSASVerifier { [weak self] request in
             guard let self else {
                 return false
             }
             return await self.awaitManualSASConfirmation(request)
         }
-        await activeServer.setSessionEventHandler { [weak self] event in
+        await arbiter.setQuickTunnelApprovalVerifier { [weak self] request in
+            guard let self else {
+                return false
+            }
+            return await self.awaitQuickTunnelApproval(request)
+        }
+        await arbiter.setSessionEventHandler { [weak self] event in
             await self?.handleSessionEvent(event)
         }
-        await activeServer.setFrameHandler { [weak self] sessionID, action, host in
-            await self?.handleSessionAction(sessionID: sessionID, action: action, on: host)
+        await arbiter.setFrameHandler { [weak self] sessionID, action, hostArbiter in
+            await self?.handleSessionAction(sessionID: sessionID, action: action, on: hostArbiter)
         }
     }
 
@@ -129,18 +138,18 @@ extension HostSessionController {
            activeSessionID == targetSessionID,
            let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await server?.sendFrame(frame, forSession: targetSessionID)
+            try? await sessionArbiter?.sendFrame(frame, forSession: targetSessionID)
         }
         notifyBadgeObserver()
     }
 
     private func enableInteractivePolicy(for targetSessionID: UUID?, epoch: UInt64) async {
-        await server?.setDefaultInputEnabled(true)
+        await sessionArbiter?.setDefaultInputEnabled(true)
         guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
             return
         }
         let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && activeSessionHasDisplayBounds
-        try? await server?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
+        try? await sessionArbiter?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
         guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
             return
         }
@@ -162,12 +171,12 @@ extension HostSessionController {
                 return
             }
         }
-        await server?.setDefaultInputEnabled(false)
+        await sessionArbiter?.setDefaultInputEnabled(false)
         guard inputPolicyEpoch == epoch else {
             return
         }
         if let targetSessionID, activeSessionID == targetSessionID {
-            try? await server?.setInputEnabled(false, forSession: targetSessionID)
+            try? await sessionArbiter?.setInputEnabled(false, forSession: targetSessionID)
         }
     }
 
@@ -229,14 +238,21 @@ extension HostSessionController {
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
-            await inputEngine.activateSession(session.sessionID, inputEnabled: false)
             if let previousSessionID, previousSessionID != session.sessionID {
                 await captureCoordinator.stop(ownerID: previousSessionID)
             }
-            let latestPeers = await (try? peerStore.loadPeers()) ?? []
-            guard activeSessionID == session.sessionID else {
-                return
+            guard activeSessionID == session.sessionID else { return }
+            if session.transportKind == .cloudflareQuickTunnel {
+                await recordQuickTunnelSessionActivity()
+                guard activeSessionID == session.sessionID else { return }
             }
+            await serializeOnInputPolicyQueue { [weak self] in
+                guard let self, self.activeSessionID == session.sessionID else { return }
+                await self.inputEngine.activateSession(session.sessionID, inputEnabled: false)
+            }
+            guard activeSessionID == session.sessionID else { return }
+            let latestPeers = await (try? peerStore.loadPeers()) ?? []
+            guard activeSessionID == session.sessionID else { return }
             pairedPeers = latestPeers
             activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
                 .peerID
@@ -247,12 +263,16 @@ extension HostSessionController {
             guard activeSessionID == sessionID else {
                 return
             }
+            let wasQuickTunnel = activeTransportKind == .cloudflareQuickTunnel
             clearActiveSessionState()
             await captureCoordinator.stop(ownerID: sessionID)
+            if wasQuickTunnel {
+                await recordQuickTunnelSessionActivity()
+            }
         }
     }
 
-    func handleSessionAction(sessionID: UUID, action: SessionAction, on host: HostQuicServer) async {
+    func handleSessionAction(sessionID: UUID, action: SessionAction, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }
@@ -286,7 +306,7 @@ extension HostSessionController {
         }
     }
 
-    func handleControlMessage(_ message: ControlMessage, sessionID: UUID, on host: HostQuicServer) async {
+    func handleControlMessage(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }
@@ -314,7 +334,7 @@ extension HostSessionController {
         deviceName: String,
         supportsHEVC: Bool,
         sessionID: UUID,
-        on host: HostQuicServer
+        on host: HostSessionArbiter
     ) async {
         activePeerName = deviceName
         let displays = await (try? captureCoordinator.listDisplays()) ?? []
@@ -356,7 +376,7 @@ extension HostSessionController {
         }
     }
 
-    private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostQuicServer) async {
+    private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }
@@ -368,7 +388,7 @@ extension HostSessionController {
         await captureCoordinator.stop(ownerID: sessionID)
     }
 
-    private func syncStableSessionInputState(for sessionID: UUID, on host: HostQuicServer) async -> Bool? {
+    private func syncStableSessionInputState(for sessionID: UUID, on host: HostSessionArbiter) async -> Bool? {
         while activeSessionID == sessionID {
             let targetInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
             await syncSessionInputState(targetInputEnabled, for: sessionID, on: host)
@@ -383,7 +403,7 @@ extension HostSessionController {
         return nil
     }
 
-    private func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostQuicServer) async {
+    private func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostSessionArbiter) async {
         if enabled {
             try? await host.setInputEnabled(true, forSession: sessionID)
             guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, activeSessionHasDisplayBounds else {
@@ -399,23 +419,31 @@ extension HostSessionController {
         }
     }
 
+    private var activeCaptureProfile: TransportProfile {
+        switch activeTransportKind {
+        case .localNetwork:
+            .localNetwork
+        case .tailscaleDirect:
+            .tailscaleDirect
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            .cloudflareTunnel
+        }
+    }
+
     private func startCaptureForActiveSession(
         for sessionID: UUID,
         codec: VideoCodec,
         welcomeGate: WelcomeFrameGate
     ) async {
-        guard activeSessionID == sessionID, let hostServer = server else {
+        guard activeSessionID == sessionID, let arbiter = sessionArbiter else {
             return
         }
         do {
-            let captureProfile: TransportProfile = activeTransportKind == .tailscaleDirect
-                ? .tailscaleDirect
-                : .localNetwork
             let display = try await captureCoordinator.start(
                 ownerID: sessionID,
                 displayID: nil,
                 codec: codec,
-                profile: captureProfile,
+                profile: activeCaptureProfile,
                 onEncodedPacket: { packet in
                     guard welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
                           let encoded = try? packet.encode(),
@@ -423,7 +451,7 @@ extension HostSessionController {
                     else {
                         return
                     }
-                    try? await hostServer.sendFrame(frame, forSession: sessionID)
+                    try? await arbiter.sendFrame(frame, forSession: sessionID)
                 }
             )
             guard activeSessionID == sessionID, isSharingBadgeVisible else {
@@ -460,22 +488,5 @@ extension HostSessionController {
             isCaptureActive = false
             lastErrorMessage = "\(error)"
         }
-    }
-
-    func clearActiveSessionState() {
-        isSharingBadgeVisible = false
-        isCaptureActive = false
-        activeSessionID = nil
-        activeTransportKind = .localNetwork
-        activeSessionHasDisplayBounds = false
-        activeSessionWelcomeSent = false
-        activePeerPublicKey = nil
-        activePeerName = nil
-        activeShortAuthenticationString = nil
-        notifyBadgeObserver()
-    }
-
-    func notifyBadgeObserver() {
-        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 }

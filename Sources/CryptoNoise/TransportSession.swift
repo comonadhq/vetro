@@ -1,5 +1,29 @@
-import CryptoKit
 import Foundation
+
+public struct DualWebSocketSubsession: Sendable {
+    public static let bindIDByteCount = 16
+    public static let bindingTokenByteCount = 32
+
+    public var mediaSession: TransportSession
+    public let bindingToken: Data
+    public let bindID: Data
+
+    public init(mediaSession: TransportSession, bindingToken: Data, bindID: Data) {
+        self.mediaSession = mediaSession
+        self.bindingToken = bindingToken
+        self.bindID = bindID
+    }
+}
+
+public struct FinalizedDualWebSocketSession: Sendable {
+    public var controlSession: TransportSession
+    public var mediaSubsession: DualWebSocketSubsession
+
+    public init(controlSession: TransportSession, mediaSubsession: DualWebSocketSubsession) {
+        self.controlSession = controlSession
+        self.mediaSubsession = mediaSubsession
+    }
+}
 
 public struct TransportSession: Sendable {
     public static let defaultMaxPayloadBytes = 4 * 1024 * 1024

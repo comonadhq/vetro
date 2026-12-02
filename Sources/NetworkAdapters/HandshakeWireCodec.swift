@@ -34,6 +34,48 @@ public enum HandshakeClientMessage: Equatable, Sendable {
         }
     }
 
+    public static func decode(_ data: Data) throws(NetworkAdapterError) -> Self {
+        guard let modeByte = data.first, let mode = HandshakeWireMode(rawValue: modeByte) else {
+            throw .invalidHandshakeHeader
+        }
+        var cursor = data.index(after: data.startIndex)
+        switch mode {
+        case .pairing:
+            let ticketLength = PairingTicket.ticketIDByteCount
+            guard data.distance(from: cursor, to: data.endIndex) >= ticketLength + 2 else {
+                throw .invalidHandshakeHeader
+            }
+            let ticketEnd = data.index(cursor, offsetBy: ticketLength)
+            let ticketID = Data(data[cursor ..< ticketEnd])
+            cursor = ticketEnd
+            let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
+            return .pairing(ticketID: ticketID, noiseMessage1: message1)
+        case .reconnect:
+            let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
+            return .reconnect(noiseMessage1: message1)
+        case .probe:
+            let message1 = try decodeTrailingLengthPrefixedMessage(in: data, from: cursor)
+            return .probe(noiseMessage1: message1)
+        }
+    }
+
+    private static func decodeTrailingLengthPrefixedMessage(
+        in data: Data,
+        from start: Data.Index
+    ) throws(NetworkAdapterError) -> Data {
+        guard data.distance(from: start, to: data.endIndex) >= 2 else {
+            throw .invalidHandshakeHeader
+        }
+        let lengthEnd = data.index(start, offsetBy: 2)
+        let length = decodeBigEndianUInt16(Data(data[start ..< lengthEnd]))
+        guard length <= HandshakeState.maxHandshakeMessageBytes,
+              data.distance(from: lengthEnd, to: data.endIndex) == length
+        else {
+            throw .invalidHandshakeHeader
+        }
+        return Data(data[lengthEnd ..< data.endIndex])
+    }
+
     private func encodeModeWithMessage(
         _ mode: HandshakeWireMode,
         message1: Data
@@ -90,11 +132,88 @@ public enum HandshakeServerResponse: Equatable, Sendable {
         }
         return .rejected(code)
     }
+
+    public static func decode(_ data: Data) throws(NetworkAdapterError) -> Self {
+        guard let statusByte = data.first else {
+            throw .invalidHandshakeHeader
+        }
+        let restStart = data.index(after: data.startIndex)
+        if statusByte == acceptedStatusByte {
+            guard data.distance(from: restStart, to: data.endIndex) >= 2 else {
+                throw .invalidHandshakeHeader
+            }
+            let lengthEnd = data.index(restStart, offsetBy: 2)
+            let length = decodeBigEndianUInt16(Data(data[restStart ..< lengthEnd]))
+            guard length <= HandshakeState.maxHandshakeMessageBytes,
+                  data.distance(from: lengthEnd, to: data.endIndex) == length
+            else {
+                throw .invalidHandshakeHeader
+            }
+            return .accepted(noiseMessage2: Data(data[lengthEnd ..< data.endIndex]))
+        }
+        guard data.count == 1, let code = HandshakeRejectionCode(rawValue: statusByte) else {
+            throw .invalidHandshakeHeader
+        }
+        return .rejected(code)
+    }
 }
 
 public enum HandshakeConfirmation {
     public static let clientTag = Data("vetro-confirm-v1".utf8)
     public static let serverReadyTag = Data("vetro-ready-v1".utf8)
+    public static let mediaBindTag = Data("vetro-media-bind-v1".utf8)
+    public static let mediaReadyTag = Data("vetro-media-ready-v1".utf8)
+    public static let mediaProbeTag = Data("vetro-media-probe-v1".utf8)
+    public static let mediaProbeReadyTag = Data("vetro-media-probe-ok-v1".utf8)
+}
+
+public enum DualWebSocketMediaBindMode: UInt8, Equatable, Sendable {
+    case session = 0x01
+    case probe = 0x02
+}
+
+public struct DualWebSocketMediaBindMessage: Equatable, Sendable {
+    public let mode: DualWebSocketMediaBindMode
+    public let bindID: Data
+    public let encryptedProof: Data
+
+    public init(mode: DualWebSocketMediaBindMode, bindID: Data, encryptedProof: Data) {
+        self.mode = mode
+        self.bindID = bindID
+        self.encryptedProof = encryptedProof
+    }
+
+    public func encode() throws(NetworkAdapterError) -> Data {
+        guard bindID.count == DualWebSocketSubsession.bindIDByteCount,
+              !encryptedProof.isEmpty,
+              encryptedProof.count <= HandshakeState.maxHandshakeMessageBytes
+        else {
+            throw .invalidHandshakeHeader
+        }
+        var data = Data(capacity: 1 + bindID.count + encryptedProof.count)
+        data.append(mode.rawValue)
+        data.append(bindID)
+        data.append(encryptedProof)
+        return data
+    }
+
+    public static func decode(_ data: Data) throws(NetworkAdapterError) -> Self {
+        let minCount = 1 + DualWebSocketSubsession.bindIDByteCount + CipherState.tagByteCount
+        guard data.count >= minCount,
+              data.count <= 1 + DualWebSocketSubsession.bindIDByteCount + HandshakeState.maxHandshakeMessageBytes,
+              let modeByte = data.first,
+              let mode = DualWebSocketMediaBindMode(rawValue: modeByte)
+        else {
+            throw .invalidHandshakeHeader
+        }
+        let idStart = data.index(after: data.startIndex)
+        let idEnd = data.index(idStart, offsetBy: DualWebSocketSubsession.bindIDByteCount)
+        return Self(
+            mode: mode,
+            bindID: Data(data[idStart ..< idEnd]),
+            encryptedProof: Data(data[idEnd ..< data.endIndex])
+        )
+    }
 }
 
 public enum HandshakeFinalResponse: Equatable, Sendable {
@@ -137,6 +256,45 @@ public enum HandshakeFinalResponse: Equatable, Sendable {
             throw .invalidHandshakeHeader
         }
         return .rejected(code)
+    }
+
+    public static func decode(_ data: Data) throws(NetworkAdapterError) -> Self {
+        guard let statusByte = data.first else {
+            throw .invalidHandshakeHeader
+        }
+        let restStart = data.index(after: data.startIndex)
+        if statusByte == readyStatusByte {
+            guard data.distance(from: restStart, to: data.endIndex) >= 2 else {
+                throw .invalidHandshakeHeader
+            }
+            let lengthEnd = data.index(restStart, offsetBy: 2)
+            let length = decodeBigEndianUInt16(Data(data[restStart ..< lengthEnd]))
+            guard length <= HandshakeState.maxHandshakeMessageBytes,
+                  data.distance(from: lengthEnd, to: data.endIndex) == length
+            else {
+                throw .invalidHandshakeHeader
+            }
+            return .ready(encryptedAck: Data(data[lengthEnd ..< data.endIndex]))
+        }
+        guard data.count == 1, let code = HandshakeRejectionCode(rawValue: statusByte) else {
+            throw .invalidHandshakeHeader
+        }
+        return .rejected(code)
+    }
+}
+
+func verifyClientHandshakeConfirmationBytes(
+    _ ciphertext: Data,
+    transport: inout TransportSession
+) throws(NetworkAdapterError) {
+    let plaintext: Data
+    do {
+        plaintext = try transport.decrypt(ciphertext)
+    } catch {
+        throw .noise(error)
+    }
+    guard plaintext == HandshakeConfirmation.clientTag else {
+        throw .noise(.authenticationFailed)
     }
 }
 

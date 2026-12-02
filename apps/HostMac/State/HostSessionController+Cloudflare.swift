@@ -1,0 +1,399 @@
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+struct PendingQuickTunnelApprovalPrompt: Equatable, Sendable {
+    let attemptID: UUID
+    let clientName: String
+    let shortAuthenticationString: String
+}
+
+struct PendingQuickTunnelApprovalWaiter {
+    let attemptID: UUID
+    let continuation: CheckedContinuation<Bool, Never>
+}
+
+struct HostCloudflareState: Equatable, Sendable {
+    var activeRoute: TransportRoute?
+    var loopbackPort: UInt16?
+    var statusSummary = "Off"
+    var namedHostname = ""
+    var tunnelTokenDraft = ""
+    var accessTeamDomain = ""
+    var accessAudience = ""
+    var accessAllowedEmails = ""
+    var isQuickTunnelEnabled = false
+    var quickTunnelGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 1800)
+    var quickTunnelExpiresAtUnixSeconds: Int64?
+    var pendingQuickTunnelApproval: PendingQuickTunnelApprovalPrompt?
+}
+
+extension HostSessionController {
+    func loadSavedCloudflareDraft() {
+        guard let store = cloudflareConfigStore else {
+            return
+        }
+        if let config = try? store.loadConfig() {
+            cloudflareState.namedHostname = config.hostname
+            cloudflareState.accessTeamDomain = config.accessTeamDomain
+            cloudflareState.accessAudience = config.accessAudience
+            cloudflareState.accessAllowedEmails = config.accessAllowedEmails.sorted().joined(separator: ", ")
+        }
+        if let token = try? store.loadTunnelToken() {
+            cloudflareState.tunnelTokenDraft = token
+        }
+    }
+
+    @discardableResult
+    func startCloudflareNamedTunnel(
+        hostname: String? = nil,
+        tunnelToken: String? = nil,
+        loopbackPort: UInt16 = HostDualWebSocketServer.defaultLoopbackPort,
+        accessPolicy: CloudflareAccessPolicy? = nil
+    ) async throws(NetworkAdapterError) -> TransportRoute {
+        guard isHosting, let arbiter = sessionArbiter else {
+            throw .connectionClosed
+        }
+        let resolvedHost = (hostname ?? cloudflareState.namedHostname)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedToken = (tunnelToken ?? cloudflareState.tunnelTokenDraft)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !resolvedHost.isEmpty else {
+            throw .connectionFailed("Cloudflare Named Tunnel hostname is required.")
+        }
+        guard !resolvedToken.isEmpty else {
+            throw .connectionFailed("Cloudflare Tunnel token is required.")
+        }
+        let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
+
+        cloudflareEpoch &+= 1
+        let startEpoch = cloudflareEpoch
+        let startHostingEpoch = hostingEpoch
+        await tearDownCloudflareTunnel(forEpoch: startEpoch)
+        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+            throw .connectionClosed
+        }
+        let wsServer = HostDualWebSocketServer(
+            arbiter: arbiter,
+            routeMode: .namedTunnel(accessValidator: validator),
+            clock: clock
+        )
+        dualWebSocketServer = wsServer
+        let boundPort: UInt16
+        let route: TransportRoute
+        do throws(NetworkAdapterError) {
+            boundPort = try await wsServer.listen(port: loopbackPort)
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
+            if let supervisor = cloudflaredSupervisor {
+                await configureCloudflaredSupervisorCallbacks(on: supervisor)
+                route = try await supervisor.startNamedTunnel(
+                    hostname: resolvedHost,
+                    tunnelToken: resolvedToken,
+                    startEpoch: startEpoch
+                )
+            } else {
+                route = .cloudflareNamedTunnel(hostname: resolvedHost)
+            }
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
+        } catch {
+            await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
+            throw error
+        }
+
+        cloudflareState.namedHostname = resolvedHost
+        cloudflareState.tunnelTokenDraft = resolvedToken
+        cloudflareState.activeRoute = route
+        cloudflareState.loopbackPort = boundPort
+        cloudflareState.isQuickTunnelEnabled = false
+        cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
+        cloudflareState.statusSummary = "Named: \(resolvedHost)"
+        persistNamedTunnelDraft(hostname: resolvedHost, loopbackPort: loopbackPort, token: resolvedToken)
+        return route
+    }
+
+    @discardableResult
+    func setQuickTunnelEnabled(
+        _ enabled: Bool,
+        loopbackPort: UInt16 = 0
+    ) async throws(NetworkAdapterError) -> TransportRoute? {
+        guard enabled else {
+            await stopCloudflareTunnel()
+            return nil
+        }
+        guard isHosting, let arbiter = sessionArbiter else { throw .connectionClosed }
+        guard let supervisor = cloudflaredSupervisor else {
+            throw .cloudflaredUnavailable("cloudflared supervisor is not configured")
+        }
+        let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
+        let policyGuard = QuickTunnelGuard(
+            isEnabled: true,
+            requiresHostApproval: true,
+            maxIdleSeconds: cloudflareState.quickTunnelGuard.maxIdleSeconds
+        )
+        let startedAt = clock()
+        let wsServer = HostDualWebSocketServer(
+            arbiter: arbiter,
+            routeMode: .quickTunnel(guard: policyGuard, startedAtUnixSeconds: startedAt),
+            clock: clock
+        )
+        dualWebSocketServer = wsServer
+        let boundPort: UInt16
+        let route: TransportRoute
+        let authoritativeExpiresAt: Int64?
+        do throws(NetworkAdapterError) {
+            await wsServer.setQuickTunnelExpiryProvider { await supervisor.quickTunnelExpiresAtUnixSeconds }
+            boundPort = try await wsServer.listen(port: loopbackPort)
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+            await configureCloudflaredSupervisorCallbacks(on: supervisor)
+            route = try await supervisor.startQuickTunnel(
+                localPort: boundPort,
+                policyGuard: policyGuard,
+                startedAtUnixSeconds: startedAt,
+                startEpoch: startEpoch
+            )
+            authoritativeExpiresAt = await supervisor.quickTunnelExpiresAtUnixSeconds
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+        } catch {
+            await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
+            throw error
+        }
+
+        cloudflareState.quickTunnelGuard = policyGuard
+        cloudflareState.isQuickTunnelEnabled = true
+        cloudflareState.activeRoute = route
+        cloudflareState.loopbackPort = boundPort
+        cloudflareState.quickTunnelExpiresAtUnixSeconds = authoritativeExpiresAt
+        cloudflareState.statusSummary = "Quick: \(route.canonicalString)"
+        return route
+    }
+
+    private func beginCloudflareTransition() async throws(NetworkAdapterError) -> (UInt64, UInt64) {
+        cloudflareEpoch &+= 1
+        let startEpoch = cloudflareEpoch
+        let startHostingEpoch = hostingEpoch
+        await tearDownCloudflareTunnel(forEpoch: startEpoch)
+        try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+        return (startEpoch, startHostingEpoch)
+    }
+
+    private func ensureCloudflareStartCurrent(
+        startEpoch: UInt64,
+        startHostingEpoch: UInt64
+    ) throws(NetworkAdapterError) {
+        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+            throw .connectionClosed
+        }
+    }
+
+    var isQuickTunnelSessionActive: Bool {
+        activeSessionID != nil && activeTransportKind == .cloudflareQuickTunnel
+    }
+
+    func recordQuickTunnelSessionActivity() async {
+        let activityEpoch = cloudflareEpoch
+        await cloudflaredSupervisor?.recordQuickTunnelActivity()
+        await dualWebSocketServer?.recordQuickTunnelActivity()
+        let refreshedExpiry = await cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds
+        if cloudflareEpoch == activityEpoch, cloudflareState.isQuickTunnelEnabled {
+            cloudflareState.quickTunnelExpiresAtUnixSeconds = refreshedExpiry
+        }
+    }
+
+    func handleQuickTunnelExpired(epoch: UInt64?) async {
+        guard cloudflareState.isQuickTunnelEnabled else {
+            return
+        }
+        if let epoch, cloudflareEpoch != epoch {
+            return
+        }
+        cloudflareEpoch &+= 1
+        let teardownEpoch = cloudflareEpoch
+        await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
+    }
+
+    func handleCloudflaredUnexpectedExit(epoch: UInt64?, status: Int32) async {
+        if let epoch, cloudflareEpoch != epoch {
+            return
+        }
+        cloudflareEpoch &+= 1
+        let teardownEpoch = cloudflareEpoch
+        await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
+        guard cloudflareEpoch == teardownEpoch else {
+            return
+        }
+        cloudflareState.statusSummary = "Failed"
+        lastErrorMessage = "cloudflared exited unexpectedly (status \(status))."
+    }
+
+    private func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
+        await supervisor.setQuickTunnelActivityChecker { [weak self] in
+            await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
+        }
+        await supervisor.setQuickTunnelExpiryHandler { [weak self] expiredEpoch in
+            await self?.handleQuickTunnelExpired(epoch: expiredEpoch)
+        }
+        await supervisor.setUnexpectedExitHandler { [weak self] exitedEpoch, status in
+            await self?.handleCloudflaredUnexpectedExit(epoch: exitedEpoch, status: status)
+        }
+    }
+
+    func stopCloudflareTunnel() async {
+        cloudflareEpoch &+= 1
+        await tearDownCloudflareTunnel(forEpoch: cloudflareEpoch)
+    }
+
+    func tearDownCloudflareTunnel(forEpoch targetEpoch: UInt64) async {
+        resolvePendingQuickTunnelApproval(false)
+        let existingServer = dualWebSocketServer
+        dualWebSocketServer = nil
+        await cloudflaredSupervisor?.stop(minimumEpoch: targetEpoch)
+        await existingServer?.stop()
+        guard cloudflareEpoch == targetEpoch else {
+            return
+        }
+        if activeTransportKind.isCloudflareTunnel,
+           let sessionID = activeSessionID {
+            await inputEngine.endSession(sessionID, reason: .disconnect)
+            guard cloudflareEpoch == targetEpoch else {
+                return
+            }
+            await captureCoordinator.stop(ownerID: sessionID)
+            guard cloudflareEpoch == targetEpoch else {
+                return
+            }
+            if activeSessionID == sessionID {
+                clearActiveSessionState()
+            }
+        }
+        cloudflareState.activeRoute = nil
+        cloudflareState.loopbackPort = nil
+        cloudflareState.isQuickTunnelEnabled = false
+        cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
+        cloudflareState.statusSummary = "Off"
+    }
+
+    private func cleanupFailedCloudflareStart(
+        wsServer: HostDualWebSocketServer,
+        startEpoch: UInt64,
+        error: NetworkAdapterError
+    ) async {
+        if dualWebSocketServer === wsServer {
+            dualWebSocketServer = nil
+        }
+        await wsServer.stop()
+        if cloudflareEpoch == startEpoch {
+            lastErrorMessage = "\(error)"
+        }
+    }
+
+    func approveQuickTunnelPairing() {
+        resolvePendingQuickTunnelApproval(true)
+    }
+
+    func denyQuickTunnelPairing() {
+        resolvePendingQuickTunnelApproval(false)
+    }
+
+    func awaitQuickTunnelApproval(_ request: QuickTunnelApprovalRequest) async -> Bool {
+        defer {
+            cancelledQuickTunnelApprovalAttempts.remove(request.attemptID)
+        }
+        guard !Task.isCancelled else {
+            return false
+        }
+        resolvePendingQuickTunnelApproval(false)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if cancelledQuickTunnelApprovalAttempts.remove(request.attemptID) != nil || Task.isCancelled {
+                    continuation.resume(returning: false)
+                    return
+                }
+                cloudflareState.pendingQuickTunnelApproval = PendingQuickTunnelApprovalPrompt(
+                    attemptID: request.attemptID,
+                    clientName: request.peerName,
+                    shortAuthenticationString: request.shortAuthenticationString
+                )
+                quickTunnelApprovalWaiter = PendingQuickTunnelApprovalWaiter(
+                    attemptID: request.attemptID,
+                    continuation: continuation
+                )
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelQuickTunnelApproval(attemptID: request.attemptID)
+            }
+        }
+    }
+
+    private func cancelQuickTunnelApproval(attemptID: UUID) {
+        if let waiter = quickTunnelApprovalWaiter, waiter.attemptID == attemptID {
+            resolvePendingQuickTunnelApproval(false)
+        } else {
+            cancelledQuickTunnelApprovalAttempts.insert(attemptID)
+        }
+    }
+
+    private func resolvePendingQuickTunnelApproval(_ approved: Bool) {
+        cloudflareState.pendingQuickTunnelApproval = nil
+        if let waiter = quickTunnelApprovalWaiter {
+            quickTunnelApprovalWaiter = nil
+            waiter.continuation.resume(returning: approved)
+        }
+    }
+
+    private func makeNamedTunnelValidator(
+        accessPolicy: CloudflareAccessPolicy?
+    ) throws(NetworkAdapterError) -> CloudflareAccessJWKSValidator? {
+        let resolvedPolicy: CloudflareAccessPolicy? = if let accessPolicy {
+            accessPolicy
+        } else {
+            try draftCloudflareAccessPolicy()
+        }
+        guard let resolvedPolicy else {
+            return nil
+        }
+        return try CloudflareAccessJWKSValidator(
+            policy: resolvedPolicy,
+            fetcher: cloudflareJWKSFetcher,
+            clock: clock
+        )
+    }
+
+    private func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {
+        let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+        let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
+        let emails = Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)
+        if domain.isEmpty, audience.isEmpty, emails.isEmpty {
+            return nil
+        }
+        guard !domain.isEmpty, !audience.isEmpty else {
+            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            lastErrorMessage = message
+            throw .connectionFailed(message)
+        }
+        return CloudflareAccessPolicy(
+            teamDomain: domain,
+            requiredAudience: audience,
+            allowedEmails: emails.isEmpty ? nil : emails
+        )
+    }
+
+    private func persistNamedTunnelDraft(hostname: String, loopbackPort: UInt16, token: String) {
+        guard let store = cloudflareConfigStore else {
+            return
+        }
+        let emails = Array(Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)).sorted()
+        let config = HostCloudflareNamedConfig(
+            hostname: hostname,
+            loopbackPort: loopbackPort,
+            accessTeamDomain: cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines),
+            accessAudience: cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines),
+            accessAllowedEmails: emails
+        )
+        try? store.save(config: config, tunnelToken: token)
+    }
+}
