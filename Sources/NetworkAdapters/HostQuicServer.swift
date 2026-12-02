@@ -53,6 +53,7 @@ public actor HostQuicServer {
         let remoteAddress: String?
         var tailscalePeerIdentity: TailscalePeerIdentity?
         var tailscalePolicyGeneration: UInt64
+        var tailscaleLocalAPIGeneration: UInt64?
     }
 
     struct PendingHandshake {
@@ -73,6 +74,7 @@ public actor HostQuicServer {
     var manualSASVerifier: ManualSASVerifier
     var defaultInputEnabled: Bool
     var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    var tailscaleLocalAPIGeneration: UInt64 = 0
     var tailscalePeerPolicy: TailscalePeerPolicy
     var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval

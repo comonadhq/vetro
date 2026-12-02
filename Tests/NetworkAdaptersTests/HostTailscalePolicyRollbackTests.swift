@@ -169,6 +169,72 @@ struct HostTailscalePolicyRollbackTests {
         #expect(await displacedFixture.server.activePeerPublicKey == nil)
     }
 
+    @Test("Removing LocalAPI cancels an in-flight policy revalidation whois lookup")
+    func localAPIRemovalCancelsInFlightPolicyRevalidationWhoisTask() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        let whoisGate = ReadyDeliveryGate()
+        defer {
+            Task {
+                await whoisGate.release()
+                await fixture.tearDown()
+            }
+        }
+        await fixture.localAPI.armGate(for: "100.80.12.10", gate: whoisGate)
+        let revalidation = Task {
+            await fixture.server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
+        }
+        #expect(await whoisGate.waitUntilEntered())
+
+        await fixture.server.setTailscaleLocalAPIClient(nil)
+        #expect(await whoisGate.waitUntilCancelled())
+        await revalidation.value
+        #expect(await fixture.server.activeSessionID == nil)
+    }
+
+    @Test("Removing and replacing LocalAPI while reconnect awaits loadPeers rejects the stale whois identity")
+    func localAPIRemovedAndReplacedDuringHandshakeSuspensionRejectsStaleIdentity() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = GatedPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        await peerStore.armGate(on: .loadPeers)
+        let firstLocalAPI = MutableWhoisLocalAPIClient(identities: [
+            "100.80.12.10": TailscalePeerIdentity(nodeID: "node-1", loginName: "owner@example.com", isOnline: true)
+        ])
+        let secondLocalAPI = MutableWhoisLocalAPIClient(identities: [:])
+        let server = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            tailscaleLocalAPIClient: firstLocalAPI,
+            tailscalePeerPolicy: .allowedLogins(["owner@example.com"]),
+            remoteAddressExtractor: { _ in "100.80.12.10" }
+        )
+        let port = try await server.listen(port: 0)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        defer {
+            Task {
+                await peerStore.releaseGate()
+                await client.close()
+                await server.stop()
+            }
+        }
+
+        let reconnect = Task {
+            try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        }
+        await peerStore.waitUntilGateEntered()
+        await server.setTailscaleLocalAPIClient(nil)
+        await server.setTailscaleLocalAPIClient(secondLocalAPI)
+        await peerStore.releaseGate()
+
+        let outcome = await reconnect.result
+        if case .success = outcome {
+            Issue.record("Expected reconnect with stale LocalAPI identity to be rejected")
+        }
+        #expect(await server.activeSessionID == nil)
+    }
+
     private func makeDisplacedTailscaleFixture(
         loginName: String,
         secondRemoteAddress: String = "192.168.1.50",
@@ -262,6 +328,9 @@ private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
             gatedAddress = nil
             gate = nil
             await armedGate.enterAndWait()
+            if Task.isCancelled {
+                throw .connectionClosed
+            }
         }
         guard let identity = identities[remoteAddress] else {
             throw .tailscalePeerDenied("unknown peer \(remoteAddress)")
@@ -272,27 +341,39 @@ private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
 
 private actor ReadyDeliveryGate {
     private var entered = false
+    private var cancelled = false
     private var released = false
     private var enteredWaiter: CheckedContinuation<Bool, Never>?
+    private var cancelledWaiter: CheckedContinuation<Bool, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
 
     func enterAndWait() async {
         entered = true
         enteredWaiter?.resume(returning: true)
         enteredWaiter = nil
-        guard !released else {
+        guard !released, !Task.isCancelled else {
+            if Task.isCancelled {
+                markCancelled()
+            }
             return
         }
         let timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
             await self?.release()
         }
-        await withCheckedContinuation { continuation in
-            if released {
-                continuation.resume()
-            } else {
-                releaseWaiter = continuation
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if released || cancelled || Task.isCancelled {
+                    if Task.isCancelled {
+                        markCancelled()
+                    }
+                    continuation.resume()
+                } else {
+                    releaseWaiter = continuation
+                }
             }
+        } onCancel: {
+            Task { await self.markCancelled() }
         }
         timer.cancel()
     }
@@ -316,8 +397,35 @@ private actor ReadyDeliveryGate {
         return result
     }
 
+    func waitUntilCancelled() async -> Bool {
+        if cancelled {
+            return true
+        }
+        let timer = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            await self?.timeoutCancelledWaiter()
+        }
+        let result = await withCheckedContinuation { continuation in
+            if cancelled {
+                continuation.resume(returning: true)
+            } else {
+                cancelledWaiter = continuation
+            }
+        }
+        timer.cancel()
+        return result
+    }
+
     func release() {
         released = true
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
+
+    private func markCancelled() {
+        cancelled = true
+        cancelledWaiter?.resume(returning: true)
+        cancelledWaiter = nil
         releaseWaiter?.resume()
         releaseWaiter = nil
     }
@@ -325,5 +433,10 @@ private actor ReadyDeliveryGate {
     private func timeoutEnterWaiter() {
         enteredWaiter?.resume(returning: false)
         enteredWaiter = nil
+    }
+
+    private func timeoutCancelledWaiter() {
+        cancelledWaiter?.resume(returning: false)
+        cancelledWaiter = nil
     }
 }

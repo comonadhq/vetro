@@ -12,6 +12,7 @@
     { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer+Handshake.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer+TailscalePolicy.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift", "obligation": "TS-DIAG-1" },
     { "path": "Sources/NetworkAdapters/QuicFraming.swift", "obligation": "TS-QUIC-1" },
     { "path": "Sources/NetworkAdapters/ClientQuicTransport.swift", "obligation": "TS-QUIC-1" },
@@ -183,7 +184,7 @@
       },
       {
         "concrete": {
-          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "path": "Sources/NetworkAdapters/HostQuicServer+TailscalePolicy.swift",
           "symbol": "setTailscalePeerPolicy"
         },
         "modelAction": "TightenTailscalePolicy"
