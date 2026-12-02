@@ -1,0 +1,203 @@
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+import TransportCore
+
+#if os(macOS)
+    @Suite("CloudflaredSupervisor Lifecycle, Cancellation, and Process Exit", .serialized, .timeLimit(.minutes(1)))
+    struct CloudflaredLifecycleTests {
+        @Test("Stopping supervisor during download or Quick startup invalidates pending start")
+        func stopDuringDownloadOrQuickStartupInvalidatesPendingStart() async throws {
+            let downloadGate = LifecycleGate()
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: GatedBinaryProvider(gate: downloadGate),
+                processRunner: runner,
+                clock: { 1_800_000_000 },
+                quickTunnelStartupTimeoutSeconds: 5.0
+            )
+
+            let namedTask = Task {
+                try await supervisor.startNamedTunnel(hostname: "mac.example.com", tunnelToken: "secret")
+            }
+            await downloadGate.waitUntilPaused()
+            await supervisor.stop()
+            await downloadGate.release()
+
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await namedTask.value
+            }
+            #expect(runner.launchedHandles.isEmpty)
+            #expect(await supervisor.state == .stopped)
+            #expect(await supervisor.activeRoute == nil)
+
+            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 1800)
+            let quickSupervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 },
+                quickTunnelStartupTimeoutSeconds: 5.0
+            )
+            let quickTask = Task {
+                try await quickSupervisor.startQuickTunnel(localPort: 8443, policyGuard: guardPolicy)
+            }
+            let handle = try await runner.waitForHandle(at: 0)
+            await quickSupervisor.stop()
+            #expect(handle.wasTerminated)
+            handle.emitStderr("INF https://stale-fox.trycloudflare.com")
+            handle.finishStderr()
+
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await quickTask.value
+            }
+            #expect(await quickSupervisor.state == .stopped)
+            #expect(await quickSupervisor.activeRoute == nil)
+        }
+    }
+
+    private actor LifecycleGate {
+        private var paused = false
+        private var released = false
+        private var pausedWaiter: CheckedContinuation<Void, Never>?
+        private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+        func pause() async {
+            guard !released else { return }
+            paused = true
+            pausedWaiter?.resume()
+            pausedWaiter = nil
+            await withCheckedContinuation { continuation in
+                if released {
+                    continuation.resume()
+                } else {
+                    releaseWaiter = continuation
+                }
+            }
+        }
+
+        func waitUntilPaused() async {
+            if paused {
+                return
+            }
+            await withCheckedContinuation { pausedWaiter = $0 }
+        }
+
+        func release() {
+            released = true
+            pausedWaiter?.resume()
+            pausedWaiter = nil
+            releaseWaiter?.resume()
+            releaseWaiter = nil
+        }
+    }
+
+    private struct GatedBinaryProvider: CloudflaredBinaryProviding {
+        let gate: LifecycleGate
+        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
+            await gate.pause()
+            return URL(fileURLWithPath: "/usr/bin/true")
+        }
+    }
+
+    private struct ImmediateBinaryProvider: CloudflaredBinaryProviding {
+        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
+            URL(fileURLWithPath: "/usr/bin/true")
+        }
+    }
+
+    private final class ControlledCloudflaredHandle: CloudflaredProcessHandle {
+        private struct HandleState {
+            var terminated = false
+            var exited = false
+            var status: Int32 = 0
+            var waiter: CheckedContinuation<Int32, Never>?
+        }
+
+        let stderrLines: AsyncStream<String>
+        private let stderrContinuation: AsyncStream<String>.Continuation
+        private let state = Mutex<HandleState>(HandleState())
+
+        init() {
+            let (stream, continuation) = AsyncStream<String>.makeStream()
+            stderrLines = stream
+            stderrContinuation = continuation
+        }
+
+        var wasTerminated: Bool {
+            state.withLock { $0.terminated }
+        }
+
+        func emitStderr(_ line: String) {
+            stderrContinuation.yield(line)
+        }
+
+        func finishStderr() {
+            stderrContinuation.finish()
+        }
+
+        func simulateUnexpectedExit(status: Int32) {
+            stderrContinuation.finish()
+            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
+                current.exited = true
+                current.status = status
+                let w = current.waiter
+                current.waiter = nil
+                return w
+            }
+            waiter?.resume(returning: status)
+        }
+
+        func terminate() async {
+            stderrContinuation.finish()
+            let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
+                current.terminated = true
+                current.exited = true
+                current.status = 0
+                let w = current.waiter
+                current.waiter = nil
+                return w
+            }
+            waiter?.resume(returning: 0)
+        }
+
+        func waitUntilExit() async -> Int32 {
+            await withCheckedContinuation { continuation in
+                let immediateStatus: Int32? = state.withLock { current in
+                    if current.exited {
+                        return current.status
+                    }
+                    current.waiter = continuation
+                    return nil
+                }
+                if let immediateStatus {
+                    continuation.resume(returning: immediateStatus)
+                }
+            }
+        }
+    }
+
+    private final class ControlledCloudflaredRunner: CloudflaredProcessRunning {
+        private let handles = Mutex<[ControlledCloudflaredHandle]>([])
+
+        var launchedHandles: [ControlledCloudflaredHandle] {
+            handles.withLock { $0 }
+        }
+
+        func launch(_: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
+            let handle = ControlledCloudflaredHandle()
+            handles.withLock { $0.append(handle) }
+            return handle
+        }
+
+        func waitForHandle(at index: Int) async throws -> ControlledCloudflaredHandle {
+            for _ in 0 ..< 100 {
+                if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) {
+                    return found
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            throw NetworkAdapterError.connectionClosed
+        }
+    }
+#endif

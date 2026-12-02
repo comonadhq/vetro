@@ -120,6 +120,7 @@ final class HostSessionController {
     var quickTunnelApprovalWaiter: PendingQuickTunnelApprovalWaiter?
     var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
     @ObservationIgnored var quickTunnelExpiryTask: Task<Void, Never>?
+    @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var hostingEpoch: UInt64 = 0

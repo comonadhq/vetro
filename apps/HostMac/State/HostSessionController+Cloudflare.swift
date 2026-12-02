@@ -64,45 +64,41 @@ extension HostSessionController {
         guard !resolvedToken.isEmpty else {
             throw .connectionFailed("Cloudflare Tunnel token is required.")
         }
-        let resolvedPolicy: CloudflareAccessPolicy? = if let accessPolicy {
-            accessPolicy
-        } else {
-            try draftCloudflareAccessPolicy()
-        }
-        let validator: CloudflareAccessJWKSValidator? = if let resolvedPolicy {
-            try CloudflareAccessJWKSValidator(
-                policy: resolvedPolicy,
-                fetcher: cloudflareJWKSFetcher,
-                clock: clock
-            )
-        } else {
-            nil
-        }
+        let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
 
         await stopCloudflareTunnel()
+        let startEpoch = cloudflareEpoch
+        let startHostingEpoch = hostingEpoch
         let wsServer = HostDualWebSocketServer(
             arbiter: arbiter,
             routeMode: .namedTunnel(accessValidator: validator),
             clock: clock
         )
-        let boundPort = try await wsServer.listen(port: loopbackPort)
+        dualWebSocketServer = wsServer
+        let boundPort: UInt16
         let route: TransportRoute
         do throws(NetworkAdapterError) {
+            boundPort = try await wsServer.listen(port: loopbackPort)
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
             if let supervisor = cloudflaredSupervisor {
                 route = try await supervisor.startNamedTunnel(
                     hostname: resolvedHost,
-                    tunnelToken: resolvedToken
+                    tunnelToken: resolvedToken,
+                    startEpoch: startEpoch
                 )
             } else {
                 route = .cloudflareNamedTunnel(hostname: resolvedHost)
             }
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
         } catch {
-            await wsServer.stop()
-            lastErrorMessage = "\(error)"
+            await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
             throw error
         }
 
-        dualWebSocketServer = wsServer
         cloudflareState.namedHostname = resolvedHost
         cloudflareState.tunnelTokenDraft = resolvedToken
         cloudflareState.activeRoute = route
@@ -130,6 +126,8 @@ extension HostSessionController {
             throw .cloudflaredUnavailable("cloudflared supervisor is not configured")
         }
         await stopCloudflareTunnel()
+        let startEpoch = cloudflareEpoch
+        let startHostingEpoch = hostingEpoch
         let policyGuard = QuickTunnelGuard(
             isEnabled: true,
             requiresHostApproval: true,
@@ -141,17 +139,27 @@ extension HostSessionController {
             routeMode: .quickTunnel(guard: policyGuard, startedAtUnixSeconds: startedAt),
             clock: clock
         )
-        let boundPort = try await wsServer.listen(port: loopbackPort)
+        dualWebSocketServer = wsServer
+        let boundPort: UInt16
         let route: TransportRoute
         do throws(NetworkAdapterError) {
-            route = try await supervisor.startQuickTunnel(localPort: boundPort, policyGuard: policyGuard)
+            boundPort = try await wsServer.listen(port: loopbackPort)
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
+            route = try await supervisor.startQuickTunnel(
+                localPort: boundPort,
+                policyGuard: policyGuard,
+                startEpoch: startEpoch
+            )
+            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+                throw .connectionClosed
+            }
         } catch {
-            await wsServer.stop()
-            lastErrorMessage = "\(error)"
+            await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
             throw error
         }
 
-        dualWebSocketServer = wsServer
         cloudflareState.quickTunnelGuard = policyGuard
         cloudflareState.isQuickTunnelEnabled = true
         cloudflareState.activeRoute = route
@@ -163,12 +171,15 @@ extension HostSessionController {
     }
 
     func stopCloudflareTunnel() async {
+        cloudflareEpoch &+= 1
+        let stopEpoch = cloudflareEpoch
         quickTunnelExpiryTask?.cancel()
         quickTunnelExpiryTask = nil
         resolvePendingQuickTunnelApproval(false)
-        await cloudflaredSupervisor?.stop()
-        await dualWebSocketServer?.stop()
+        let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
+        await cloudflaredSupervisor?.stop(minimumEpoch: stopEpoch)
+        await existingServer?.stop()
         if activeTransportKind.isCloudflareTunnel,
            let sessionID = activeSessionID {
             await inputEngine.endSession(sessionID, reason: .disconnect)
@@ -180,6 +191,20 @@ extension HostSessionController {
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
         cloudflareState.statusSummary = "Off"
+    }
+
+    private func cleanupFailedCloudflareStart(
+        wsServer: HostDualWebSocketServer,
+        startEpoch: UInt64,
+        error: NetworkAdapterError
+    ) async {
+        if dualWebSocketServer === wsServer {
+            dualWebSocketServer = nil
+        }
+        await wsServer.stop()
+        if cloudflareEpoch == startEpoch {
+            lastErrorMessage = "\(error)"
+        }
     }
 
     func approveQuickTunnelPairing() {
@@ -235,6 +260,24 @@ extension HostSessionController {
             quickTunnelApprovalWaiter = nil
             waiter.continuation.resume(returning: approved)
         }
+    }
+
+    private func makeNamedTunnelValidator(
+        accessPolicy: CloudflareAccessPolicy?
+    ) throws(NetworkAdapterError) -> CloudflareAccessJWKSValidator? {
+        let resolvedPolicy: CloudflareAccessPolicy? = if let accessPolicy {
+            accessPolicy
+        } else {
+            try draftCloudflareAccessPolicy()
+        }
+        guard let resolvedPolicy else {
+            return nil
+        }
+        return try CloudflareAccessJWKSValidator(
+            policy: resolvedPolicy,
+            fetcher: cloudflareJWKSFetcher,
+            clock: clock
+        )
     }
 
     private func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {

@@ -176,6 +176,29 @@ struct HostCloudflareTests {
         )
         #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
     }
+
+    @Test("Stopping Hosting during Quick Tunnel startup terminates cloudflared and leaves no listener or route")
+    func stopHostingDuringQuickStartupCleansUpResources() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+
+        let quickTask = Task {
+            try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        }
+        let handle = try await runner.waitForLastHandle()
+        await controller.stopHosting()
+        handle.emit("INF https://leaked-fox.trycloudflare.com")
+        handle.finish()
+
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await quickTask.value
+        }
+        #expect(handle.wasTerminated)
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.cloudflareState.loopbackPort == nil)
+        #expect(controller.dualWebSocketServer == nil)
+    }
 }
 
 @MainActor
@@ -338,23 +361,58 @@ private struct StaticBinaryProvider: CloudflaredBinaryProviding {
 }
 
 private final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
+    private struct HandleState {
+        var terminated = false
+        var exited = false
+        var status: Int32 = 0
+        var waiter: CheckedContinuation<Int32, Never>?
+    }
+
     let stderrLines: AsyncStream<String>
-    private let exitWaiter = Mutex<CheckedContinuation<Int32, Never>?>(nil)
-    private let didExit = Mutex<Bool>(false)
+    private let stderrContinuation: AsyncStream<String>.Continuation
+    private let state = Mutex<HandleState>(HandleState())
 
     init(lines: [String]) {
-        stderrLines = AsyncStream { continuation in
-            for line in lines {
-                continuation.yield(line)
-            }
+        let (stream, continuation) = AsyncStream<String>.makeStream()
+        stderrLines = stream
+        stderrContinuation = continuation
+        for line in lines {
+            continuation.yield(line)
         }
     }
 
+    var wasTerminated: Bool {
+        state.withLock { $0.terminated }
+    }
+
+    func emit(_ line: String) {
+        stderrContinuation.yield(line)
+    }
+
+    func finish() {
+        stderrContinuation.finish()
+    }
+
+    func simulateExit(status: Int32) {
+        stderrContinuation.finish()
+        let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
+            current.exited = true
+            current.status = status
+            let captured = current.waiter
+            current.waiter = nil
+            return captured
+        }
+        waiter?.resume(returning: status)
+    }
+
     func terminate() async {
-        let waiter = exitWaiter.withLock { current -> CheckedContinuation<Int32, Never>? in
-            didExit.withLock { $0 = true }
-            let captured = current
-            current = nil
+        stderrContinuation.finish()
+        let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
+            current.terminated = true
+            current.exited = true
+            current.status = 0
+            let captured = current.waiter
+            current.waiter = nil
             return captured
         }
         waiter?.resume(returning: 0)
@@ -362,10 +420,15 @@ private final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
 
     func waitUntilExit() async -> Int32 {
         await withCheckedContinuation { continuation in
-            if didExit.withLock({ $0 }) {
-                continuation.resume(returning: 0)
-            } else {
-                exitWaiter.withLock { $0 = continuation }
+            let immediate: Int32? = state.withLock { current in
+                if current.exited {
+                    return current.status
+                }
+                current.waiter = continuation
+                return nil
+            }
+            if let immediate {
+                continuation.resume(returning: immediate)
             }
         }
     }
@@ -373,6 +436,7 @@ private final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
 
 private final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
     private let recorded = Mutex<[CloudflaredProcessLaunch]>([])
+    private let handles = Mutex<[StubHostCloudflaredHandle]>([])
     private let stderrLines: [String]
 
     init(stderrLines: [String]) {
@@ -385,7 +449,19 @@ private final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
 
     func launch(_ request: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
         recorded.withLock { $0.append(request) }
-        return StubHostCloudflaredHandle(lines: stderrLines)
+        let handle = StubHostCloudflaredHandle(lines: stderrLines)
+        handles.withLock { $0.append(handle) }
+        return handle
+    }
+
+    func waitForLastHandle() async throws -> StubHostCloudflaredHandle {
+        for _ in 0 ..< 100 {
+            if let handle = handles.withLock({ $0.last }) {
+                return handle
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        throw NetworkAdapterError.connectionClosed
     }
 }
 
