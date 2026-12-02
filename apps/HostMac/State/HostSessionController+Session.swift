@@ -238,6 +238,10 @@ extension HostSessionController {
             activePeerPublicKey = session.peerPublicKey
             activeShortAuthenticationString = session.shortAuthenticationString
             activePairingOffer = nil
+            if let previousSessionID, previousSessionID != session.sessionID {
+                await captureCoordinator.stop(ownerID: previousSessionID)
+            }
+            guard activeSessionID == session.sessionID else { return }
             if session.transportKind == .cloudflareQuickTunnel {
                 await recordQuickTunnelSessionActivity()
                 guard activeSessionID == session.sessionID else { return }
@@ -245,11 +249,6 @@ extension HostSessionController {
             await serializeOnInputPolicyQueue { [weak self] in
                 guard let self, self.activeSessionID == session.sessionID else { return }
                 await self.inputEngine.activateSession(session.sessionID, inputEnabled: false)
-            }
-            if let previousSessionID,
-               previousSessionID != session.sessionID,
-               previousSessionID != activeSessionID {
-                await captureCoordinator.stop(ownerID: previousSessionID)
             }
             guard activeSessionID == session.sessionID else { return }
             let latestPeers = await (try? peerStore.loadPeers()) ?? []

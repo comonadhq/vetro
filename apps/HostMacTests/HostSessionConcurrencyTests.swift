@@ -245,6 +245,72 @@ struct HostSessionConcurrencyTests {
         #expect(runner.launches.count == 1)
     }
 
+    @Test("Displaced Quick Tunnel connected handler still stops predecessor capture")
+    func displacedQuickTunnelConnectedHandlerStopsPredecessorCapture() async throws {
+        let clockGate = HostSyncClockGate()
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://cap-fox.trycloudflare.com"])
+        let supervisor = makeStubCloudflaredSupervisor(
+            runner: runner,
+            clock: { clockGate.tick() },
+            pollIntervalSeconds: 60.0
+        )
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            cloudflaredSupervisor: supervisor,
+            clock: { 1_800_000_000 }
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+
+        let predecessor = makeConcurrencyPeerSession(peerID: "pred-lan", transport: .localNetwork)
+        let quick = makeConcurrencyPeerSession(peerID: "mid-quick", transport: .cloudflareQuickTunnel)
+        let replacement = makeConcurrencyPeerSession(peerID: "final-lan", transport: .localNetwork)
+
+        await controller.handleSessionEvent(.connected(predecessor))
+        _ = try await controller.captureCoordinator.start(
+            ownerID: predecessor.sessionID,
+            displayID: nil,
+            codec: .h264,
+            profile: .localNetwork,
+            onEncodedPacket: { _ in }
+        )
+        #expect(await controller.captureCoordinator.isCapturing)
+
+        clockGate.armOnce()
+        let quickTask = Task { @MainActor in await controller.handleSessionEvent(.connected(quick)) }
+        let entered = await Task.detached { clockGate.waitUntilEntered(timeout: Date().addingTimeInterval(2)) }.value
+        #expect(entered)
+
+        await controller.handleSessionEvent(.connected(replacement))
+        clockGate.release()
+        await quickTask.value
+
+        #expect(controller.activeSessionID == replacement.sessionID)
+        #expect(await controller.captureCoordinator.isCapturing == false)
+    }
+
+    private func makeConcurrencyPeerSession(peerID: String, transport: PeerTransportKind) -> AuthenticatedPeerSession {
+        AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: peerID,
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "123-456",
+            wasNewlyPaired: false,
+            sessionState: SessionStateMachine(),
+            transportKind: transport
+        )
+    }
+
     private func pairInteractiveClient(
         controller: HostSessionController,
         hostKey: NoisePrivateKey,
