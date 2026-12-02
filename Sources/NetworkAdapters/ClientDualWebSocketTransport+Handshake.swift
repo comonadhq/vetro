@@ -212,8 +212,8 @@ extension ClientDualWebSocketTransport {
             return nil
         }
         let now = ContinuousClock.now
-        let drainDeadline = max(min(now + .milliseconds(150), overallDeadline), now + .milliseconds(10))
-        guard let ciphertext = try? await receiveBinary(
+        let drainDeadline = min(now + .milliseconds(150), overallDeadline)
+        guard drainDeadline > now, let ciphertext = try? await receiveBinary(
             on: controlWS,
             delegate: sessionDelegate,
             deadline: drainDeadline

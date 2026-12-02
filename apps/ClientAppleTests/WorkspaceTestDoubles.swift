@@ -414,7 +414,8 @@ actor MinimumTimeoutDrainTransport: ClientTransportSession {
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> String {
         receivedTimeoutSeconds = timeoutSeconds
-        try? await Task.sleep(for: .milliseconds(Int64((timeoutSeconds * 1000).rounded()) + 15))
+        let waitMs = max(1, Int64((timeoutSeconds * 1000).rounded()) - 5)
+        try? await Task.sleep(for: .milliseconds(waitMs))
         throw Task.isCancelled ? NetworkAdapterError.requestTimedOut : .unauthorizedPeer
     }
 
