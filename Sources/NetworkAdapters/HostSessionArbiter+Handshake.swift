@@ -75,7 +75,7 @@ extension HostSessionArbiter {
         try await channel.sendHandshakeBytes(message2Bytes)
 
         var transport = responderResult.transport
-        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
         try ensurePendingAttemptValid(attemptID)
 
@@ -244,7 +244,7 @@ extension HostSessionArbiter {
         try await channel.sendHandshakeBytes(message2Bytes)
 
         var transport = responderResult.transport
-        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
         try ensurePendingAttemptValid(attemptID)
         let peerID = String(remoteKey.hexString.prefix(16))
@@ -290,7 +290,7 @@ extension HostSessionArbiter {
         try await channel.sendHandshakeBytes(message2Bytes)
 
         var transport = responderResult.transport
-        let confirmationBytes = try await channel.readHandshakeConfirmation()
+        let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
         try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
         try ensureTailscalePolicyAllows(routeContext)
@@ -305,5 +305,21 @@ extension HostSessionArbiter {
         }
         let readyBytes = try encodeServerHandshakeReady(transport: &transport)
         try await channel.sendHandshakeBytes(readyBytes)
+    }
+
+    private func readBoundedHandshakeConfirmation(
+        from channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> Data {
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(
+            abort: { Task { await channel.close() } },
+            waitForClosure: { await channel.close() }
+        )
+        return try await withSocketDeadline(
+            deadlineFromNow(seconds: handshakeTimeoutSeconds),
+            lifetime: lifetime
+        ) {
+            try await channel.readHandshakeConfirmation()
+        }
     }
 }

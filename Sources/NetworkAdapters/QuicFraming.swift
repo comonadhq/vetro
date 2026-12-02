@@ -232,28 +232,20 @@ func waitUntilConnectionReady(
     _ connection: NWConnection,
     queue: DispatchQueue
 ) async throws(NetworkAdapterError) {
+    if Task.isCancelled {
+        connection.cancel()
+        throw .connectionClosed
+    }
     do {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 let resumed = Mutex(false)
                 connection.stateUpdateHandler = { state in
-                    let outcome: Result<Void, NetworkAdapterError>? = switch state {
-                    case .ready:
-                        .success(())
-                    case let .failed(error), let .waiting(error):
-                        .failure(.connectionFailed(error.localizedDescription))
-                    case .cancelled:
-                        .failure(.connectionClosed)
-                    case .setup, .preparing:
-                        nil
-                    @unknown default:
-                        nil
-                    }
-                    guard let outcome else {
+                    guard let outcome = connectionReadyOutcome(state) else {
                         return
                     }
                     let shouldResume = resumed.withLock { alreadyResumed in
-                        if alreadyResumed {
+                        guard !alreadyResumed else {
                             return false
                         }
                         alreadyResumed = true
@@ -262,12 +254,8 @@ func waitUntilConnectionReady(
                     guard shouldResume else {
                         return
                     }
-                    switch outcome {
-                    case .success:
-                        continuation.resume()
-                    case let .failure(error):
-                        continuation.resume(throwing: error)
-                    }
+                    connection.stateUpdateHandler = nil
+                    continuation.resume(with: outcome)
                 }
                 connection.start(queue: queue)
             }
@@ -278,6 +266,21 @@ func waitUntilConnectionReady(
         throw adapterError
     } catch {
         throw .connectionFailed(error.localizedDescription)
+    }
+}
+
+private func connectionReadyOutcome(_ state: NWConnection.State) -> Result<Void, NetworkAdapterError>? {
+    switch state {
+    case .ready:
+        .success(())
+    case let .failed(error), let .waiting(error):
+        .failure(.connectionFailed(error.localizedDescription))
+    case .cancelled:
+        .failure(.connectionClosed)
+    case .setup, .preparing:
+        nil
+    @unknown default:
+        nil
     }
 }
 

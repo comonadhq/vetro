@@ -82,7 +82,8 @@ public actor ClientQuicTransport {
 
     public func connect(
         endpoint: NWEndpoint,
-        hostPublicKey: NoisePublicKey
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval = 5.0
     ) async throws(NetworkAdapterError) -> String {
         let request = HandshakeRequest(
             endpoint: endpoint,
@@ -95,20 +96,22 @@ public actor ClientQuicTransport {
                 .reconnect(noiseMessage1: message1)
             }
         )
-        return try await performHandshake(request)
+        return try await performHandshake(request, deadline: deadlineFromNow(seconds: timeoutSeconds))
     }
 
     public func connect(
         host: String,
         port: UInt16,
-        hostPublicKey: NoisePublicKey
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval = 5.0
     ) async throws(NetworkAdapterError) -> String {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw .connectionFailed("invalid port \(port)")
         }
         return try await connect(
             endpoint: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
-            hostPublicKey: hostPublicKey
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: timeoutSeconds
         )
     }
 
@@ -172,9 +175,7 @@ public actor ClientQuicTransport {
                 .probe(noiseMessage1: message1)
             }
         )
-        let sas = try await runWithTimeout(seconds: timeoutSeconds) { [self] in
-            try await self.performHandshake(request)
-        }
+        let sas = try await performHandshake(request, deadline: deadlineFromNow(seconds: timeoutSeconds))
         let elapsed = ContinuousClock.now - start
         let ms = Int(
             Double(elapsed.components.seconds) * 1000.0
@@ -262,17 +263,30 @@ public actor ClientQuicTransport {
             self.makeWireHeader = makeWireHeader
         }
     }
+}
 
-    private func openReadyStreamChannel(
+private extension ClientQuicTransport {
+    func openReadyStreamChannel(
         to endpoint: NWEndpoint,
-        connectTimeoutSeconds: TimeInterval = 5.0
+        lifetime: CompositeSocketLifetime,
+        connectTimeoutSeconds: TimeInterval? = 5.0
     ) async throws(NetworkAdapterError) -> QuicStreamChannel {
         let parameters = makeClientQuicParameters(queue: queue)
         let connection = NWConnection(to: endpoint, using: parameters)
         let targetQueue = queue
         pendingConnection = connection
+        lifetime.register(abort: { connection.cancel() })
         do throws(NetworkAdapterError) {
-            try await runWithTimeout(seconds: connectTimeoutSeconds) {
+            if let connectTimeoutSeconds {
+                let connectLifetime = CompositeSocketLifetime()
+                connectLifetime.register(abort: { connection.cancel() })
+                try await withSocketDeadline(
+                    deadlineFromNow(seconds: connectTimeoutSeconds),
+                    lifetime: connectLifetime
+                ) {
+                    try await waitUntilConnectionReady(connection, queue: targetQueue)
+                }
+            } else {
                 try await waitUntilConnectionReady(connection, queue: targetQueue)
             }
         } catch {
@@ -282,17 +296,56 @@ public actor ClientQuicTransport {
             connection.cancel()
             throw error
         }
-        guard pendingConnection === connection else {
+        guard !Task.isCancelled, !lifetime.isAborted, pendingConnection === connection else {
+            if pendingConnection === connection {
+                pendingConnection = nil
+            }
             connection.cancel()
             throw .connectionClosed
         }
         pendingConnection = nil
-        return QuicStreamChannel(connection: connection)
+        let streamChannel = QuicStreamChannel(connection: connection)
+        lifetime.register(
+            abort: { connection.cancel() },
+            waitForClosure: { await streamChannel.close() }
+        )
+        return streamChannel
     }
 
-    private func performHandshake(_ request: HandshakeRequest) async throws(NetworkAdapterError) -> String {
+    func performHandshake(
+        _ request: HandshakeRequest,
+        deadline: ContinuousClock.Instant? = nil
+    ) async throws(NetworkAdapterError) -> String {
         await close()
-        let streamChannel = try await openReadyStreamChannel(to: request.endpoint)
+        let lifetime = CompositeSocketLifetime()
+        if let deadline {
+            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.executeHandshake(request, lifetime: lifetime, useConnectTimeout: false)
+            }
+        }
+        do {
+            return try await withTaskCancellationHandler {
+                try await executeHandshake(request, lifetime: lifetime, useConnectTimeout: true)
+            } onCancel: {
+                lifetime.abort()
+            }
+        } catch let error as NetworkAdapterError {
+            throw error
+        } catch {
+            throw .connectionClosed
+        }
+    }
+
+    func executeHandshake(
+        _ request: HandshakeRequest,
+        lifetime: CompositeSocketLifetime,
+        useConnectTimeout: Bool
+    ) async throws(NetworkAdapterError) -> String {
+        let streamChannel = try await openReadyStreamChannel(
+            to: request.endpoint,
+            lifetime: lifetime,
+            connectTimeoutSeconds: useConnectTimeout ? 5.0 : nil
+        )
         handshakeChannel = streamChannel
 
         do throws(NetworkAdapterError) {
@@ -301,16 +354,12 @@ public actor ClientQuicTransport {
             try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
 
             let finalResponse = try await HandshakeFinalResponse.read(from: streamChannel)
-            switch finalResponse {
-            case let .rejected(code):
-                throw NetworkAdapterError.from(rejectionCode: code)
-            case let .ready(encryptedAck):
-                let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
-                guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
-                    throw NetworkAdapterError.noise(.authenticationFailed)
-                }
-            }
+            try verifyServerReadyResponse(finalResponse, session: &session)
             handshakeChannel = nil
+            guard !Task.isCancelled, !lifetime.isAborted else {
+                await streamChannel.close()
+                throw .connectionClosed
+            }
             if request.keepSessionOpen {
                 sessionID = UUID()
                 channel = streamChannel
@@ -327,9 +376,22 @@ public actor ClientQuicTransport {
             throw error
         }
     }
-}
 
-private extension ClientQuicTransport {
+    func verifyServerReadyResponse(
+        _ finalResponse: HandshakeFinalResponse,
+        session: inout TransportSession
+    ) throws(NetworkAdapterError) {
+        switch finalResponse {
+        case let .rejected(code):
+            throw NetworkAdapterError.from(rejectionCode: code)
+        case let .ready(encryptedAck):
+            let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
+            guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
+                throw NetworkAdapterError.noise(.authenticationFailed)
+            }
+        }
+    }
+
     func completeNoiseExchange(
         _ request: HandshakeRequest,
         on streamChannel: QuicStreamChannel

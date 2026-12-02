@@ -11,15 +11,18 @@ public struct HostQuicConfiguration: Sendable {
     public let hostName: String
     public let defaultInputEnabled: Bool
     public let enableBonjour: Bool
+    public let handshakeTimeoutSeconds: TimeInterval
 
     public init(
         hostName: String = "Vetro Host",
         defaultInputEnabled: Bool = true,
-        enableBonjour: Bool = false
+        enableBonjour: Bool = false,
+        handshakeTimeoutSeconds: TimeInterval = 5.0
     ) {
         self.hostName = hostName
         self.defaultInputEnabled = defaultInputEnabled
         self.enableBonjour = enableBonjour
+        self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
     }
 }
 
@@ -71,7 +74,8 @@ public actor HostQuicServer {
             manualSASVerifier: manualSASVerifier,
             tailscaleLocalAPIClient: tailscaleLocalAPIClient,
             tailscalePeerPolicy: tailscalePeerPolicy,
-            whoisTimeoutSeconds: whoisTimeoutSeconds
+            whoisTimeoutSeconds: whoisTimeoutSeconds,
+            handshakeTimeoutSeconds: configuration.handshakeTimeoutSeconds
         )
         ownsArbiter = true
         self.hostStaticKey = hostStaticKey
@@ -343,8 +347,16 @@ private extension HostQuicServer {
         }
         let connectionID = UUID()
         connectingConnections[connectionID] = connection
+        let targetQueue = queue
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { connection.cancel() })
         do {
-            try await waitUntilConnectionReady(connection, queue: queue)
+            try await withSocketDeadline(
+                deadlineFromNow(seconds: configuration.handshakeTimeoutSeconds),
+                lifetime: lifetime
+            ) {
+                try await waitUntilConnectionReady(connection, queue: targetQueue)
+            }
         } catch {
             connectingConnections.removeValue(forKey: connectionID)
             connection.cancel()
@@ -386,7 +398,17 @@ private extension HostQuicServer {
         try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
         let channelID = await arbiter.trackAcceptedChannel(channel, listenerID: listenerID)
         do throws(NetworkAdapterError) {
-            let clientMessage = try await channel.readClientHandshake()
+            let handshakeLifetime = CompositeSocketLifetime()
+            handshakeLifetime.register(
+                abort: { Task { await channel.close() } },
+                waitForClosure: { await channel.close() }
+            )
+            let clientMessage = try await withSocketDeadline(
+                deadlineFromNow(seconds: configuration.handshakeTimeoutSeconds),
+                lifetime: handshakeLifetime
+            ) {
+                try await channel.readClientHandshake()
+            }
             try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
 
             let routeContext = try await arbiter.authorizeTailscalePeer(

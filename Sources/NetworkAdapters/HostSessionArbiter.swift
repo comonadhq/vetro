@@ -168,6 +168,7 @@ public actor HostSessionArbiter {
     var tailscalePeerPolicy: TailscalePeerPolicy
     var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval
+    let handshakeTimeoutSeconds: TimeInterval
 
     var listenerEpochs: [UUID: UInt64] = [:]
     var activeConnection: ActiveConnection?
@@ -201,7 +202,8 @@ public actor HostSessionArbiter {
         quickTunnelApprovalVerifier: @escaping QuickTunnelApprovalVerifier = { _ in false },
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
-        whoisTimeoutSeconds: TimeInterval = 3.0
+        whoisTimeoutSeconds: TimeInterval = 3.0,
+        handshakeTimeoutSeconds: TimeInterval = 5.0
     ) {
         self.hostStaticKey = hostStaticKey
         self.peerStore = peerStore
@@ -213,6 +215,7 @@ public actor HostSessionArbiter {
         self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
+        self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
     }
 
     public var activePeerPublicKey: NoisePublicKey? {
