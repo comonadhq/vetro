@@ -223,6 +223,7 @@ extension HostSessionController {
         case let .connected(session):
             let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
+            activeTransportKind = session.transportKind
             activeSessionHasDisplayBounds = false
             activeSessionWelcomeSent = false
             activePeerPublicKey = session.peerPublicKey
@@ -407,11 +408,14 @@ extension HostSessionController {
             return
         }
         do {
+            let captureProfile: TransportProfile = activeTransportKind == .tailscaleDirect
+                ? .tailscaleDirect
+                : .localNetwork
             let display = try await captureCoordinator.start(
                 ownerID: sessionID,
                 displayID: nil,
                 codec: codec,
-                profile: .localNetwork,
+                profile: captureProfile,
                 onEncodedPacket: { packet in
                     guard welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
                           let encoded = try? packet.encode(),
@@ -462,6 +466,7 @@ extension HostSessionController {
         isSharingBadgeVisible = false
         isCaptureActive = false
         activeSessionID = nil
+        activeTransportKind = .localNetwork
         activeSessionHasDisplayBounds = false
         activeSessionWelcomeSent = false
         activePeerPublicKey = nil

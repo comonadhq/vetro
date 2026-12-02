@@ -21,6 +21,7 @@ struct HostMenuBarView: View {
             }
             controlsSection
             if controller.isHosting {
+                remoteRoutesSection
                 pairingSection
             }
             pairedPeersSection
@@ -51,12 +52,72 @@ struct HostMenuBarView: View {
 
     private var statusLine: String {
         if let peerName = controller.activePeerName {
-            return "Connected: \(peerName)"
+            let routeTag = controller.activeTransportKind == .tailscaleDirect ? "Tailscale" : "LAN"
+            return "Connected (\(routeTag)): \(peerName)"
         }
         if controller.isHosting, let port = controller.listeningPort {
+            if controller.tailscaleRoute != nil {
+                return "Listening on LAN + Tailscale port \(port)"
+            }
             return "Listening on LAN port \(port)"
         }
         return HostRuntimeInfo.statusSummary
+    }
+
+    private var remoteRoutesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tailscale Route")
+                        .font(.caption.weight(.semibold))
+                    Text(controller.tailscaleStatusSummary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
+                }
+                Spacer()
+                Button("Refresh") {
+                    Task { await controller.refreshTailscaleRoute() }
+                }
+                .controlSize(.mini)
+            }
+            Picker(
+                "Peer Policy",
+                selection: Binding(
+                    get: { controller.tailscalePolicyMode },
+                    set: { nextMode in
+                        Task { await controller.selectTailscalePolicyMode(nextMode) }
+                    }
+                )
+            ) {
+                ForEach(TailscalePeerPolicyMode.allCases, id: \.self) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .font(.caption)
+            .controlSize(.mini)
+            if controller.tailscalePolicyMode != .anyPeer {
+                HStack(spacing: 6) {
+                    TextField(
+                        controller.tailscalePolicyMode == .allowedLogins
+                            ? "user@example.com, ..."
+                            : "tag:personal, ...",
+                        text: $controller.tailscalePolicyFilterText
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption2)
+                    Button("Apply") {
+                        Task {
+                            await controller.applyTailscalePeerPolicyDraft(
+                                mode: controller.tailscalePolicyMode,
+                                filterText: controller.tailscalePolicyFilterText
+                            )
+                        }
+                    }
+                    .controlSize(.mini)
+                    .disabled(!controller.canApplyTailscalePeerPolicyDraft)
+                }
+            }
+        }
     }
 
     private func accessibilityBanner(_ message: String) -> some View {
@@ -166,7 +227,9 @@ struct HostMenuBarView: View {
                     .resizable()
                     .frame(width: 148, height: 148)
             }
-            copyableField(title: "Address", value: "\(offer.manualHostAddress):\(offer.manualPort)")
+            ForEach(offer.manualCopyableEndpoints) { endpoint in
+                copyableField(title: endpoint.title, value: endpoint.value)
+            }
             copyableField(title: "Public Key", value: offer.manualPublicKey)
             if offer.mode == .manualDetails {
                 copyableField(title: "One-time PSK", value: offer.manualPreSharedKey)

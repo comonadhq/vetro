@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "change": "b03-s1-tailscale-direct-quic-and-connection-check",
+  "base": "15b71ea9947a4f07d9b4ad535cd593cc039507ea",
+  "scope": [
+    { "path": ".astack/**", "obligation": "TS-HOST-1" },
+    { "path": "Package.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/TransportCore/EndpointProfile.swift", "obligation": "TS-QUIC-1" },
+    { "path": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/TailscaleAddressResolver.swift", "obligation": "TS-TIER-1" },
+    { "path": "Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer+Handshake.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer+TailscalePolicy.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Sources/NetworkAdapters/QuicFraming.swift", "obligation": "TS-QUIC-1" },
+    { "path": "Sources/NetworkAdapters/ClientQuicTransport.swift", "obligation": "TS-QUIC-1" },
+    { "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Sources/NetworkAdapters/ConnectionCheckStaggeredProbe.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Sources/NetworkAdapters/NetworkAdapterError.swift", "obligation": "TS-HOST-1" },
+    { "path": "Tests/NetworkAdaptersTests/ConnectionCheckEngineTests.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Tests/NetworkAdaptersTests/HostTailscalePolicyRollbackTests.swift", "obligation": "TS-HOST-1" },
+    { "path": "Tests/NetworkAdaptersTests/TailscaleLocalAPITests.swift", "obligation": "TS-HOST-1" },
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" },
+    { "path": "apps/HostMac/**", "obligation": "TS-HOST-1" },
+    { "path": "apps/HostMacTests/**", "obligation": "TS-HOST-1" },
+    { "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift", "obligation": "TS-TIER-1" },
+    { "path": "apps/ClientApple/Pairing/QRScannerAdapter.swift", "obligation": "TS-QUIC-1" },
+    { "path": "apps/ClientApple/Security/ClientKeychainStore.swift", "obligation": "TS-QUIC-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore.swift", "obligation": "TS-TIER-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift", "obligation": "TS-TIER-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore+Session.swift", "obligation": "TS-QUIC-1" },
+    { "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift", "obligation": "TS-DIAG-1" },
+    { "path": "apps/ClientApple/UI/ConnectionCheckSheetView.swift", "obligation": "TS-DIAG-1" },
+    { "path": "apps/ClientApple/UI/WorkspaceLobbyView.swift", "obligation": "TS-DIAG-1" },
+    { "path": "apps/ClientApple/UI/WorkspaceRootView.swift", "obligation": "TS-DIAG-1" },
+    { "path": "apps/ClientApple/UI/PairingSheetView.swift", "obligation": "TS-QUIC-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "TS-TIER-1" },
+    { "path": "docs/plans/vetro-v1/**", "obligation": "TS-HOST-1" },
+    { "path": "docs/reference/b03-s1-tailscale-contract.md", "obligation": "TS-HOST-1" },
+    { "path": "formal/TailscaleTransportSafety.*", "obligation": "TS-HOST-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "symbol": "HostQuicServer"
+    },
+    "terms": ["Host", "Client", "Pairing", "Session", "Transport Route", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Every active Tailscale Session satisfies the configured Tailscale peer policy and disconnects when policy tightens",
+        "modelRef": "ActiveTailscaleMatchesPolicy"
+      },
+      {
+        "name": "Incoming Tailscale peers pass LocalAPI whois authorization before Noise handshake or ticket consumption",
+        "modelRef": "TailscalePeerAuthorizedBeforeNoise"
+      },
+      {
+        "name": "Free tier never dials or activates a Tailscale Transport Route",
+        "modelRef": "FreeTierNeverDialsOrHoldsTailscale"
+      },
+      {
+        "name": "Connection Check probes verify route reachability and auth without preempting an active Session",
+        "modelRef": "ProbeNeverPreemptsSession"
+      },
+      {
+        "name": "Mid-session Personal expiry disconnects active Tailscale Sessions without deleting paired Hosts",
+        "modelRef": "NonDestructiveExpiryPreservesHosts"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["TS-HOST-1", "TS-QUIC-1", "TS-DIAG-1", "TS-TIER-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "TailscaleAddressClassifier",
+        "link": {
+          "path": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift",
+          "symbol": "TailscaleAddressClassifier"
+        }
+      },
+      {
+        "name": "TransportRoute",
+        "link": {
+          "path": "Sources/TransportCore/EndpointProfile.swift",
+          "symbol": "TransportRoute"
+        }
+      },
+      {
+        "name": "TailscalePeerIdentity",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "TailscalePeerIdentity"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "normalizeIPAddress",
+        "from": "TailscaleAddressClassifier",
+        "to": "TransportRoute",
+        "link": {
+          "path": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift",
+          "symbol": "normalizeIPAddress"
+        },
+        "effects": []
+      },
+      {
+        "name": "isTailscaleIPAddress",
+        "from": "TransportRoute",
+        "to": "TailscalePeerIdentity",
+        "link": {
+          "path": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift",
+          "symbol": "isTailscaleIPAddress"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["isTailscaleIPAddress", "normalizeIPAddress"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of normalized Tailscale IP addresses, parsed canonical Transport Routes, and peer policy decisions",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:ts-whois-policy-gate" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:client-tailscale-quic" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:client-connection-check" }
+    ],
+    "typedWitness": "Sources/NetworkAdapters/TailscaleLocalAPIClient.swift"
+  },
+  "abstraction": {
+    "hides": "macOS Tailscale LocalAPI sameuserproof and Unix socket framing, QUIC peer address classification, non-preempting probe wire framing, and Client route fallback behind protocol and state-machine seams",
+    "callersKnow": [
+      "HostQuicServer verifies incoming Tailscale peers via LocalAPI whois before consuming pairing tickets or running Noise and skips whois on LAN peers",
+      "ConnectionCheckEngine probes LAN and Tailscale routes via HandshakeWireMode.probe without preempting active Host sessions",
+      "WorkspaceStore enforces Free remote gating before dialing and again after handshake completion and disconnects active Tailscale sessions on Personal lapse"
+    ],
+    "deletionTest": "Removing TailscaleLocalAPIClient and ConnectionCheckEngine would leak macOS sameuserproof filesystem parsing, HTTP framing, and non-preempting QUIC probe handling into SwiftUI views and HostSessionController.",
+    "alternatives": [
+      {
+        "name": "Reuse HandshakeWireMode.reconnect for Connection Check probes",
+        "rejectedBecause": "Reconnect preempts an active session for the same paired Client key and triggers Sharing badge and capture startup"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "symbol": "authorizeTailscalePeer"
+        },
+        "modelAction": "VerifyTailscaleWhois"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "ActivateTailscaleSession"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+TailscalePolicy.swift",
+          "symbol": "setTailscalePeerPolicy"
+        },
+        "modelAction": "TightenTailscalePolicy"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostQuicServer+Tailscale.swift",
+          "symbol": "restorePreviousConnectionIfStillValid"
+        },
+        "modelAction": "RollbackFailedLANReconnect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
+          "symbol": "diagnoseRoute"
+        },
+        "modelAction": "RunConnectionCheckProbe"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "reconcileActiveHostAccessPolicy"
+        },
+        "modelAction": "DowngradeToFree"
+      }
+    ],
+    "omitted": [
+      "OS TCP/QUIC packet timings, real tailscaled socket permissions, and StoreKit 2 cryptographic receipt verification are exercised directly in TransportIntegrationTests, TailscaleLocalAPITests, HostTailscaleTests, and ClientTailscaleTests"
+    ]
+  },
+  "model": {
+    "module": "formal/TailscaleTransportSafety.tla",
+    "config": "formal/TailscaleTransportSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite two-tier Client model (free, personal), three route states (none, lan, tailscale), displaced Tailscale session tracking across same-key LAN reconnect and rollback, binary Tailscale peer policy allow/deny, three-phase Tailscale handshake (idle, dialed, whois_passed) allowing policy changes between whois and activation, non-preempting Connection Check probes, and non-destructive paired Host preservation"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ActiveTailscaleMatchesPolicy",
+      "TailscalePeerAuthorizedBeforeNoise",
+      "FreeTierNeverDialsOrHoldsTailscale",
+      "ProbeNeverPreemptsSession",
+      "NonDestructiveExpiryPreservesHosts"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/TailscaleTransportSafety.tla",
+    "action": "RollbackFailedLANReconnect",
+    "original": "    /\\ IF displacedTailscaleAuthorized /\\ policyAllowsPeer /\\ clientTier = \"personal\"\n",
+    "replacement": "    /\\ IF clientTier = \"personal\"\n",
+    "defect": "Restoring a displaced Tailscale session on failed same-key LAN ready delivery without checking displacedTailscaleAuthorized and policyAllowsPeer allows a session denied during ready delivery to reactivate, violating ActiveTailscaleMatchesPolicy",
+    "expect": {
+      "kind": "invariant",
+      "name": "ActiveTailscaleMatchesPolicy"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model verifies Tailscale whois pre-Noise gating, policy tightening disconnect, Free pre-dial and post-handshake blocking, non-preempting probes, and non-destructive expiry.",
+    "Real loopback QUIC, LocalAPI HTTP/socket parsing, Host menu bar discovery, and iOS Simulator StoreKit and Connection Check tests verify concrete runtime behavior."
+  ]
+}

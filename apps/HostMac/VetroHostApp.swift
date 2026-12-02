@@ -23,7 +23,10 @@ enum HostAppBootstrap {
                 peerStore: InMemoryPeerStore()
             )
         }
-        return HostSessionController(identityStore: identityStore())
+        return HostSessionController(
+            identityStore: identityStore(),
+            tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient()
+        )
     }
 }
 

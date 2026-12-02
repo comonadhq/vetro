@@ -2,15 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
-
-public struct AuthenticatedPeerSession: Sendable {
-    public let sessionID: UUID
-    public let peerID: String
-    public let peerPublicKey: NoisePublicKey
-    public let shortAuthenticationString: String
-    public let wasNewlyPaired: Bool
-    public let sessionState: SessionStateMachine
-}
+import TransportCore
 
 public struct ManualSASRequest: Equatable, Sendable {
     public let ticketID: Data
@@ -57,6 +49,11 @@ public actor HostQuicServer {
         var transport: TransportSession
         var stateMachine: SessionStateMachine
         let shortAuthenticationString: String
+        let transportKind: PeerTransportKind
+        let remoteAddress: String?
+        var tailscalePeerIdentity: TailscalePeerIdentity?
+        var tailscalePolicyGeneration: UInt64
+        var tailscaleLocalAPIGeneration: UInt64?
     }
 
     struct PendingHandshake {
@@ -76,6 +73,12 @@ public actor HostQuicServer {
     let clock: Clock
     var manualSASVerifier: ManualSASVerifier
     var defaultInputEnabled: Bool
+    var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    var tailscaleLocalAPIGeneration: UInt64 = 0
+    var tailscalePeerPolicy: TailscalePeerPolicy
+    var tailscalePolicyGeneration: UInt64 = 0
+    let whoisTimeoutSeconds: TimeInterval
+    let remoteAddressExtractor: @Sendable (NWConnection) -> String?
     let queue: DispatchQueue
 
     private var listener: NWListener?
@@ -87,9 +90,11 @@ public actor HostQuicServer {
     private var startingListeners: [UInt64: NWListener] = [:]
     private var pendingStartConnections: [UInt64: [NWConnection]] = [:]
     var activeConnection: ActiveConnection?
+    var displacedConnections: [UUID: ActiveConnection] = [:]
     var liveSessionIDs: Set<UUID> = []
     var connectingConnections: [UUID: NWConnection] = [:]
     var acceptedChannels: [UUID: QuicStreamChannel] = [:]
+    var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var activeManualSASTasks: [UUID: Task<Bool, Never>] = [:]
     var pairingOfferGeneration: UInt64 = 0
@@ -98,6 +103,10 @@ public actor HostQuicServer {
     var activeRevocations: [NoisePublicKey: Int] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
+    var readyDeliverySender: @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void = {
+        try await $0.sendRaw($1)
+    }
+
     private var frameHandler: FrameHandler?
     private var rejectedInputHandler: RejectedInputHandler?
     var sessionEventHandler: SessionEventHandler?
@@ -108,7 +117,12 @@ public actor HostQuicServer {
         configuration: HostQuicConfiguration = HostQuicConfiguration(),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
-        manualSASVerifier: @escaping ManualSASVerifier = { _ in false }
+        manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
+        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        whoisTimeoutSeconds: TimeInterval = 3.0,
+        remoteAddressExtractor: @escaping @Sendable (NWConnection)
+            -> String? = { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
     ) {
         self.hostStaticKey = hostStaticKey
         self.peerStore = peerStore
@@ -116,6 +130,10 @@ public actor HostQuicServer {
         self.pairingRegistry = pairingRegistry
         self.clock = clock
         self.manualSASVerifier = manualSASVerifier
+        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailscalePeerPolicy = tailscalePeerPolicy
+        self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
+        self.remoteAddressExtractor = remoteAddressExtractor
         defaultInputEnabled = configuration.defaultInputEnabled
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
@@ -257,13 +275,21 @@ public actor HostQuicServer {
         connectingConnections.removeAll()
         let unauthenticatedChannels = Array(acceptedChannels.values)
         acceptedChannels.removeAll()
+        let inFlightWhoisTasks = Array(activeWhoisTasks.values)
+        activeWhoisTasks.removeAll()
         let pendingChannels = invalidateAllPendingHandshakes()
         pairingOfferGeneration &+= 1
         activeManualOfferID = nil
         cancelAllManualSASTasks()
         let activeChannel = activeConnection?.channel
         activeConnection = nil
+        let displacedChannels = displacedConnections.values.map(\.channel)
+        displacedConnections.removeAll()
         liveSessionIDs.removeAll()
+
+        for whoisTask in inFlightWhoisTasks {
+            whoisTask.cancel()
+        }
 
         for pendingListener in pendingListeners {
             pendingListener.cancel()
@@ -279,6 +305,9 @@ public actor HostQuicServer {
         }
         for pendingChannel in pendingChannels {
             await pendingChannel.close()
+        }
+        for displacedChannel in displacedChannels {
+            await displacedChannel.close()
         }
         await activeChannel?.close()
     }
@@ -314,6 +343,7 @@ public actor HostQuicServer {
         for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
             await pendingChannel.close()
         }
+        await disconnectDisplacedSessions(for: publicKey)
         guard let active = activeConnection, active.peerPublicKey == publicKey else {
             return
         }
@@ -330,13 +360,24 @@ public actor HostQuicServer {
 
 public extension HostQuicServer {
     func authenticatePeer(
-        on channel: QuicStreamChannel
+        on channel: QuicStreamChannel,
+        remoteAddress: String? = nil
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        try await authenticatePeer(on: channel, acceptedEpoch: serverEpoch)
+        guard let session = try await authenticatePeer(
+            on: channel,
+            remoteAddress: remoteAddress,
+            acceptedEpoch: serverEpoch
+        ) else {
+            throw .connectionClosed
+        }
+        return session
     }
 
     func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
-        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
+        guard var active = activeConnection,
+              sessionID == nil || active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
             throw .connectionClosed
         }
         let ciphertext: Data
@@ -350,9 +391,14 @@ public extension HostQuicServer {
     }
 
     func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
-        while let current = activeConnection, current.id == sessionID {
+        while let current = activeConnection,
+              current.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(current) {
             let ciphertext = try await current.channel.readLengthPrefixedCiphertext()
-            guard var latest = activeConnection, latest.id == sessionID else {
+            guard var latest = activeConnection,
+                  latest.id == sessionID,
+                  isTailscaleConnectionAllowedSynchronously(latest)
+            else {
                 return
             }
             let plaintext: Data

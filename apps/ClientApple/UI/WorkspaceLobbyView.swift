@@ -5,6 +5,7 @@ struct WorkspaceLobbyView: View {
     let onOpenInputCheck: () -> Void
     let onOpenPairing: () -> Void
     let onOpenGroupManager: () -> Void
+    let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
@@ -95,50 +96,110 @@ struct WorkspaceLobbyView: View {
 
     private func pairedHostRow(_ host: PairedHostRecord) -> some View {
         let accessLevel = store.accessLevel(for: host)
-        return Button {
-            Task { try? await store.connect(to: host) }
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(host.hostName)
-                            .font(.headline)
-                        if accessLevel == .readOnlyDueToTierLimit {
-                            Text("Read-Only")
-                                .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.orange.opacity(0.18), in: Capsule())
-                                .foregroundStyle(.orange)
+        return HStack(spacing: 10) {
+            Button {
+                Task { try? await store.connect(to: host) }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(host.hostName)
+                                .font(.headline)
+                            if accessLevel == .readOnlyDueToTierLimit {
+                                Text("Read-Only")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.orange.opacity(0.18), in: Capsule())
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            routeTags(for: host)
+                            Text(host.endpoints.first ?? "Local Network")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
                     }
-                    Text(host.endpoints.first ?? "Local Network")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Spacer()
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
+            .buttonStyle(.plain)
+
+            Button {
+                onOpenConnectionCheck(host)
+            } label: {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.subheadline)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Connection Check")
         }
         .contextMenu {
-            if !store.deviceGroups.isEmpty {
-                Button("Ungrouped") {
-                    Task { await store.assignHost(host, toGroupID: nil) }
-                }
-                ForEach(store.deviceGroups) { group in
-                    Button("Move to \(group.name)") {
-                        Task { await store.assignHost(host, toGroupID: group.id) }
-                    }
-                }
-            }
+            hostContextMenu(for: host)
         }
         .swipeActions(edge: .trailing) {
             Button("Remove", role: .destructive) {
                 Task { await store.removeHost(host) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func hostContextMenu(for host: PairedHostRecord) -> some View {
+        Button {
+            onOpenConnectionCheck(host)
+        } label: {
+            Label("Connection Check", systemImage: "waveform.path.ecg")
+        }
+        if let lanRoute = host.localNetworkRoute {
+            Button("Connect via LAN") {
+                Task { try? await store.connect(to: host, preferredRoute: lanRoute) }
+            }
+        }
+        if let tailscaleRoute = host.tailscaleRoute {
+            Button("Connect via Tailscale") {
+                if store.effectiveEntitlement().canUseBYORemote {
+                    Task { try? await store.connect(to: host, preferredRoute: tailscaleRoute) }
+                } else {
+                    onOpenUpgrade(.remoteTransport)
+                }
+            }
+        }
+        if !store.deviceGroups.isEmpty {
+            Button("Ungrouped") {
+                Task { await store.assignHost(host, toGroupID: nil) }
+            }
+            ForEach(store.deviceGroups) { group in
+                Button("Move to \(group.name)") {
+                    Task { await store.assignHost(host, toGroupID: group.id) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func routeTags(for host: PairedHostRecord) -> some View {
+        if host.localNetworkRoute != nil {
+            routeTag("LAN", color: .secondary)
+        }
+        if host.tailscaleRoute != nil {
+            routeTag(
+                "Tailscale",
+                color: store.entitlementSnapshot.canUseBYORemote ? .accentColor : .orange
+            )
+        }
+    }
+
+    private func routeTag(_ title: String, color: Color) -> some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(color.opacity(0.14), in: Capsule())
+            .foregroundStyle(color)
     }
 
     private var discoveredHostsSection: some View {

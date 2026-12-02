@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import TransportCore
 
 private enum OutboundFrameEntry {
     case control(WireFrame)
@@ -9,8 +10,16 @@ private enum OutboundFrameEntry {
     case releaseInput(InputEvent, WireFrame)
 }
 
+private struct ConnectedSessionDraft {
+    let record: PairedHostRecord
+    let transport: any ClientTransportSession
+    let token: UUID
+    let sas: String
+    let route: TransportRoute
+}
+
 extension WorkspaceStore {
-    func connect(to record: PairedHostRecord) async throws {
+    func connect(to record: PairedHostRecord, preferredRoute: TransportRoute? = nil) async throws {
         guard operationState == .idle else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
@@ -26,79 +35,107 @@ extension WorkspaceStore {
                 }
             }
         }
+        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
+        guard activeConnectToken == token else {
+            return
+        }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
         guard activeConnectToken == token else {
             return
         }
-        lastErrorMessage = nil
-        activeConnectedHostPublicKeyHex = record.publicKeyHex
-        activeHostAccessLevel = accessLevel(for: record)
-        connectionState = .connecting(hostName: record.hostName)
-
-        let identity = try identityStore.loadOrCreateStaticKey()
-        let hostKey = try record.noisePublicKey()
-        let transport = transportFactory(identity.key)
-        activeSessionToken = token
-        activeTransport = transport
-        videoRenderer.resetForNewSession()
-
-        let sas: String
+        let prepared = try preparePendingConnection(for: record, token: token)
+        let handshakeResult: (sas: String, route: TransportRoute)
         do {
-            sas = try await openTransportConnection(transport: transport, record: record, hostKey: hostKey)
+            handshakeResult = try await openTransportConnection(
+                transport: prepared.transport,
+                record: record,
+                hostKey: prepared.hostKey,
+                preferredRoute: preferredRoute,
+                token: token
+            )
         } catch {
-            await transport.close()
-            if activeSessionToken == token {
-                activeTransport = nil
-                activeConnectedHostPublicKeyHex = nil
-                activeHostAccessLevel = .fullControl
-                connectionState = .failed("\(error)")
-                lastErrorMessage = "\(error)"
+            await handleConnectFailure(error, transport: prepared.transport, token: token)
+            guard activeSessionToken == token, activeConnectToken == token else {
+                return
             }
             throw error
         }
 
-        guard activeSessionToken == token else {
-            await transport.close()
+        guard activeSessionToken == token, activeConnectToken == token else {
+            await prepared.transport.close()
             return
         }
+        if !handshakeResult.route.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            await handleConnectFailure(
+                ClientPairingError.remoteTransportRequiresPersonal,
+                transport: prepared.transport,
+                token: token
+            )
+            throw ClientPairingError.remoteTransportRequiresPersonal
+        }
 
-        handedOffToReceiveLoop = try await activateConnectedSession(
+        let draft = ConnectedSessionDraft(
             record: record,
-            transport: transport,
+            transport: prepared.transport,
             token: token,
-            sas: sas
+            sas: handshakeResult.sas,
+            route: handshakeResult.route
         )
+        handedOffToReceiveLoop = try await activateConnectedSession(draft)
     }
 
-    private func activateConnectedSession(
-        record: PairedHostRecord,
-        transport: any ClientTransportSession,
-        token: UUID,
-        sas: String
-    ) async throws -> Bool {
+    private func preparePendingConnection(
+        for record: PairedHostRecord,
+        token: UUID
+    ) throws -> (transport: any ClientTransportSession, hostKey: NoisePublicKey) {
+        let identity = try identityStore.loadOrCreateStaticKey()
+        let hostKey = try record.noisePublicKey()
+        let transport = transportFactory(identity.key)
+        lastErrorMessage = nil
+        activeConnectedHostPublicKeyHex = record.publicKeyHex
+        activeHostAccessLevel = accessLevel(for: record)
+        activeTransportRoute = nil
+        connectionState = .connecting(hostName: record.hostName)
+        activeSessionToken = token
+        activeTransport = transport
+        videoRenderer.resetForNewSession()
+        return (transport, hostKey)
+    }
+
+    private func activateConnectedSession(_ draft: ConnectedSessionDraft) async throws -> Bool {
         let persisted = await (try? hostStore.updateLastConnected(
-            publicKeyHex: record.publicKeyHex,
+            publicKeyHex: draft.record.publicKeyHex,
             unixSeconds: clock()
         )) ?? false
         await loadPairedHosts()
-        guard persisted, activeSessionToken == token else {
-            await transport.close()
-            if activeSessionToken == token {
+        let remoteRevoked = !draft.route.isLocalNetwork && !effectiveEntitlement().canUseBYORemote
+        guard persisted, !remoteRevoked, activeSessionToken == draft.token else {
+            await draft.transport.close()
+            if remoteRevoked {
+                upgradePromptReason = .remoteTransport
+                lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
+            }
+            if activeSessionToken == draft.token {
                 activeSessionToken = UUID()
                 activeTransport = nil
                 activeConnectedHostPublicKeyHex = nil
+                activeTransportRoute = nil
                 activeHostAccessLevel = .fullControl
                 connectionState = .disconnected
+            }
+            if remoteRevoked {
+                throw ClientPairingError.remoteTransportRequiresPersonal
             }
             return false
         }
 
         var nextMachine = SessionStateMachine()
-        try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: false)
+        try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
-        activeShortAuthenticationString = sas
+        activeTransportRoute = draft.route
+        activeShortAuthenticationString = draft.sas
         isResponderFocused = true
         if isWorkspaceFocused {
             keyboardForwarder.resumeForwarding()
@@ -113,13 +150,17 @@ extension WorkspaceStore {
                 supportsHEVC: true
             )
         )
-        guard activeSessionToken == token else {
-            await transport.close()
+        guard activeSessionToken == draft.token else {
+            await draft.transport.close()
             return false
         }
 
         receiveLoopTask = Task { @MainActor [weak self] in
-            await self?.runReceiveLoop(transport: transport, token: token, hostName: record.hostName)
+            await self?.runReceiveLoop(
+                transport: draft.transport,
+                token: draft.token,
+                hostName: draft.record.hostName
+            )
         }
         return true
     }
@@ -160,6 +201,7 @@ extension WorkspaceStore {
         activeDisplayID = nil
         activeShortAuthenticationString = nil
         activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
         await transportToClose?.close()
     }
@@ -317,28 +359,6 @@ extension WorkspaceStore {
         }
     }
 
-    private func openTransportConnection(
-        transport: any ClientTransportSession,
-        record: PairedHostRecord,
-        hostKey: NoisePublicKey
-    ) async throws -> String {
-        let fingerprint = String(record.publicKeyHex.prefix(16))
-        if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
-           let sas = try? await transport.connect(endpoint: discovered.endpoint, hostPublicKey: hostKey) {
-            return sas
-        }
-        var lastError: Error = ClientPairingError.transportFailed("No reachable host endpoints.")
-        for rawEndpoint in record.endpoints {
-            let parsed = try QRScannerAdapter.parseEndpoint(rawEndpoint)
-            do {
-                return try await transport.connect(host: parsed.host, port: parsed.port, hostPublicKey: hostKey)
-            } catch {
-                lastError = error
-            }
-        }
-        throw lastError
-    }
-
     private func runReceiveLoop(
         transport: any ClientTransportSession,
         token: UUID,
@@ -460,6 +480,7 @@ extension WorkspaceStore {
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
         lastErrorMessage = reason
         await existing?.close()

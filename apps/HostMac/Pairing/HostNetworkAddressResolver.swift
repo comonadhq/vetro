@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import NetworkAdapters
 
 struct InterfaceAddress: Equatable, Sendable {
     let interfaceName: String
@@ -13,7 +14,11 @@ enum HostNetworkAddressResolver {
     }
 
     static func selectPreferredIPv4(from candidates: [InterfaceAddress]) -> String? {
-        let nonLoopback = candidates.filter { !$0.isLoopback && !$0.ipv4Address.hasPrefix("127.") }
+        let nonLoopback = candidates.filter {
+            !$0.isLoopback
+                && !$0.ipv4Address.hasPrefix("127.")
+                && !TailscaleAddressClassifier.isTailscaleIPv4Address($0.ipv4Address)
+        }
         guard !nonLoopback.isEmpty else {
             return nil
         }

@@ -3,6 +3,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
+import Network
 import NetworkAdapters
 import Observation
 import RateControl
@@ -42,15 +43,44 @@ final class WelcomeFrameGate: Sendable {
     }
 }
 
+struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
+    var id: String {
+        value
+    }
+
+    let title: String
+    let value: String
+}
+
 struct ActivePairingOffer: Equatable, Sendable {
     let ticket: PairingTicket
     let mode: PairingChannelMode
     let qrURI: String
+    let advertisedRoutes: [TransportRoute]
     let manualHostAddress: String
     let manualPort: UInt16
     let manualPublicKey: String
     let manualPreSharedKey: String
     var pendingManualSAS: String?
+
+    var manualCopyableEndpoints: [ManualOfferEndpoint] {
+        guard !advertisedRoutes.isEmpty else {
+            return [ManualOfferEndpoint(title: "Address", value: "\(manualHostAddress):\(manualPort)")]
+        }
+        return advertisedRoutes.map { route in
+            let title = switch route {
+            case .localNetwork:
+                "LAN Address"
+            case .tailscaleDirect:
+                "Tailscale Address"
+            case .cloudflareNamedTunnel:
+                "Cloudflare Tunnel"
+            case .cloudflareQuickTunnel:
+                "Quick Tunnel"
+            }
+            return ManualOfferEndpoint(title: title, value: route.canonicalString)
+        }
+    }
 }
 
 struct PendingManualSASWaiter {
@@ -73,6 +103,8 @@ final class HostSessionController {
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
     let lanAddressResolver: @Sendable () -> String?
+    let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let hostDisplayName: String
     let enableBonjour: Bool
     let clock: HostQuicServer.Clock
@@ -82,10 +114,17 @@ final class HostSessionController {
     var cancelledManualSASAttempts: Set<UUID> = []
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
+    @ObservationIgnored var hostingEpoch: UInt64 = 0
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
     var listeningPort: UInt16?
+    var tailscaleRoute: TransportRoute?
+    var tailscaleStatusSummary = "Unavailable"
+    var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
+    var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
+    var tailscalePolicyFilterText = ""
+    var activeTransportKind: PeerTransportKind = .localNetwork
     var isSharingBadgeVisible = false
     var isCaptureActive = false
     var isViewOnly = false
@@ -118,6 +157,9 @@ final class HostSessionController {
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds = { DisplayBounds.forDisplay($0) },
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
+        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
     ) {
         self.peerStore = peerStore
@@ -125,12 +167,16 @@ final class HostSessionController {
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
         self.lanAddressResolver = lanAddressResolver
+        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailscalePeerPolicy = tailscalePeerPolicy
+        self.remoteAddressExtractor = remoteAddressExtractor
         hostDisplayName = hostName
         self.enableBonjour = enableBonjour
         self.clock = clock
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
+        syncTailscalePolicyDraft(from: tailscalePeerPolicy)
 
         if let hostStaticKey {
             installServer(with: hostStaticKey)
@@ -153,16 +199,27 @@ final class HostSessionController {
 
     func startHosting(port: UInt16 = 0) async throws {
         lastErrorMessage = nil
+        hostingEpoch &+= 1
+        let startedEpoch = hostingEpoch
         let activeServer = try ensureServerReady()
         await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: false)
+        guard hostingEpoch == startedEpoch else {
+            return
+        }
         await installServerCallbacks(on: activeServer)
         let boundPort = try await activeServer.listen(port: port)
+        guard hostingEpoch == startedEpoch else {
+            await activeServer.stop()
+            return
+        }
         listeningPort = boundPort
         isHosting = true
         pairedPeers = await (try? peerStore.loadPeers()) ?? []
+        await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
     func stopHosting() async {
+        hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         await inputPolicyTask?.value
         resolvePendingManualSAS(false)
@@ -171,6 +228,8 @@ final class HostSessionController {
         await server?.stop()
         isHosting = false
         listeningPort = nil
+        tailscaleRoute = nil
+        tailscaleStatusSummary = "Stopped"
         activePairingOffer = nil
         clearActiveSessionState()
     }
@@ -183,26 +242,30 @@ final class HostSessionController {
         guard isHosting, let port = listeningPort, let activeServer = server, let publicKey = hostPublicKey else {
             throw NetworkAdapterError.connectionClosed
         }
-        guard let resolvedHost = advertisedHost ?? lanAddressResolver(), !resolvedHost.isEmpty else {
-            lastErrorMessage = "No reachable LAN IPv4 address is available for pairing."
+        if advertisedHost == nil, tailscaleRoute == nil {
+            await refreshTailscaleRoute(expectedEpoch: hostingEpoch)
+        }
+        let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
+        guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
+            lastErrorMessage = "No reachable LAN or Tailscale address is available for pairing."
             throw TransportError.noAvailableRoutes
         }
         lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
-        let endpoint = try TransportRoute.parse("lan://\(resolvedHost):\(port)")
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
             preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
-            endpoints: [endpoint.canonicalString],
+            endpoints: routes.map(\.canonicalString),
             hostName: hostDisplayName
         )
         let offer = ActivePairingOffer(
             ticket: ticket,
             mode: mode,
             qrURI: payload.encodeURI(),
-            manualHostAddress: resolvedHost,
+            advertisedRoutes: routes,
+            manualHostAddress: primaryAddress,
             manualPort: port,
             manualPublicKey: publicKey.base64URLString,
             manualPreSharedKey: ticket.preSharedKey.base64URLString,
@@ -274,6 +337,8 @@ final class HostSessionController {
 
     private func installServer(with staticKey: NoisePrivateKey) {
         hostPublicKey = staticKey.publicKey
+        let extractor = remoteAddressExtractor ??
+            { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
         server = HostQuicServer(
             hostStaticKey: staticKey,
             peerStore: peerStore,
@@ -282,7 +347,10 @@ final class HostSessionController {
                 defaultInputEnabled: true,
                 enableBonjour: enableBonjour
             ),
-            clock: clock
+            clock: clock,
+            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailscalePeerPolicy: tailscalePeerPolicy,
+            remoteAddressExtractor: extractor
         )
     }
 

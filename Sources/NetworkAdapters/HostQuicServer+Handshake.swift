@@ -2,12 +2,35 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import TransportCore
 
 extension HostQuicServer {
     func handleIncomingConnection(_ connection: NWConnection, acceptedEpoch: UInt64) async {
+        guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
+            return
+        }
+        let remoteAddress = remoteAddressExtractor(connection)
+        guard let session = await authenticateOrRejectIncoming(
+            on: channel,
+            remoteAddress: remoteAddress,
+            acceptedEpoch: acceptedEpoch
+        ) else {
+            await channel.close()
+            return
+        }
+        guard let active = activeConnection, active.channel === channel else {
+            return
+        }
+        await runActiveSessionLoop(session: session, active: active, channel: channel)
+    }
+
+    private func prepareIncomingChannel(
+        _ connection: NWConnection,
+        acceptedEpoch: UInt64
+    ) async -> QuicStreamChannel? {
         guard isServerEpochValid(acceptedEpoch) else {
             abortUnstartedConnection(connection)
-            return
+            return nil
         }
         let connectionID = UUID()
         connectingConnections[connectionID] = connection
@@ -16,28 +39,41 @@ extension HostQuicServer {
         } catch {
             connectingConnections.removeValue(forKey: connectionID)
             connection.cancel()
-            return
+            return nil
         }
         connectingConnections.removeValue(forKey: connectionID)
         guard isServerEpochValid(acceptedEpoch) else {
             connection.cancel()
-            return
+            return nil
         }
-        let channel = QuicStreamChannel(connection: connection)
-        let session: AuthenticatedPeerSession
+        return QuicStreamChannel(connection: connection)
+    }
+
+    private func authenticateOrRejectIncoming(
+        on channel: QuicStreamChannel,
+        remoteAddress: String?,
+        acceptedEpoch: UInt64
+    ) async -> AuthenticatedPeerSession? {
         do {
-            session = try await authenticatePeer(on: channel, acceptedEpoch: acceptedEpoch)
+            return try await authenticatePeer(
+                on: channel,
+                remoteAddress: remoteAddress,
+                acceptedEpoch: acceptedEpoch
+            )
         } catch {
             if isServerEpochValid(acceptedEpoch),
                let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
-            await channel.close()
-            return
+            return nil
         }
-        guard let active = activeConnection, active.channel === channel else {
-            return
-        }
+    }
+
+    private func runActiveSessionLoop(
+        session: AuthenticatedPeerSession,
+        active: ActiveConnection,
+        channel: QuicStreamChannel
+    ) async {
         let sessionID = active.id
         defer {
             liveSessionIDs.remove(sessionID)
@@ -63,8 +99,9 @@ extension HostQuicServer {
 
     func authenticatePeer(
         on channel: QuicStreamChannel,
+        remoteAddress: String?,
         acceptedEpoch: UInt64
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
         try ensureServerEpochValid(acceptedEpoch)
         let channelID = UUID()
         acceptedChannels[channelID] = channel
@@ -72,27 +109,42 @@ extension HostQuicServer {
 
         let clientMessage = try await channel.readClientHandshake()
         try ensureServerEpochValid(acceptedEpoch)
+
+        let routeContext = try await authorizeTailscalePeer(
+            remoteAddress: remoteAddress,
+            acceptedEpoch: acceptedEpoch,
+            channelID: channelID,
+            on: channel
+        )
+
         switch clientMessage {
         case let .pairing(ticketID, noiseMessage1):
             return try await authenticatePairingPeer(
                 ticketID: ticketID,
                 noiseMessage1: noiseMessage1,
-                acceptedEpoch: acceptedEpoch,
+                routeContext: routeContext,
                 on: channel
             )
         case let .reconnect(noiseMessage1):
             return try await authenticateReconnectPeer(
                 noiseMessage1: noiseMessage1,
-                acceptedEpoch: acceptedEpoch,
+                routeContext: routeContext,
                 on: channel
             )
+        case let .probe(noiseMessage1):
+            try await authenticateProbePeer(
+                noiseMessage1: noiseMessage1,
+                routeContext: routeContext,
+                on: channel
+            )
+            return nil
         }
     }
 
     func authenticatePairingPeer(
         ticketID: Data,
         noiseMessage1: Data,
-        acceptedEpoch: UInt64,
+        routeContext: PeerRouteContext,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let ticket = try await pairingRegistry.consume(ticketID: ticketID, nowUnixSeconds: clock())
@@ -107,7 +159,7 @@ extension HostQuicServer {
         let attemptID = try reserveHandshakeSlot(
             for: remoteKey,
             on: channel,
-            acceptedEpoch: acceptedEpoch,
+            acceptedEpoch: routeContext.acceptedEpoch,
             expectedRevocationGeneration: attemptRevocationGeneration
         )
         defer { releaseHandshakeSlot(attemptID) }
@@ -133,8 +185,8 @@ extension HostQuicServer {
         }
         return try await persistAndInstallPairedPeer(
             attemptID: attemptID,
-            attemptRevocationGeneration: attemptRevocationGeneration,
             responderResult: responderResult,
+            routeContext: routeContext,
             transport: &transport,
             on: channel
         )
@@ -142,14 +194,18 @@ extension HostQuicServer {
 
     func persistAndInstallPairedPeer(
         attemptID: UUID,
-        attemptRevocationGeneration: UInt64,
         responderResult: ResponderHandshakeOutput,
+        routeContext: PeerRouteContext,
         transport: inout TransportSession,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let remoteKey = responderResult.transport.remoteStaticPublicKey
+        guard let attemptRevocationGeneration = pendingHandshakes[attemptID]?.revocationGeneration else {
+            throw .unauthorizedPeer
+        }
         let wasAlreadyPaired = try await peerStore.containsPeer(publicKey: remoteKey)
         try ensurePendingAttemptValid(attemptID)
+        try ensureTailscalePolicyAllows(routeContext)
 
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
@@ -162,8 +218,8 @@ extension HostQuicServer {
             return try await installActiveSession(
                 attemptID: attemptID,
                 peerID: peerID,
+                routeContext: routeContext,
                 transport: &transport,
-                wasNewlyPaired: true,
                 on: channel
             )
         } catch {
@@ -192,7 +248,7 @@ extension HostQuicServer {
 
     func authenticateReconnectPeer(
         noiseMessage1: Data,
-        acceptedEpoch: UInt64,
+        routeContext: PeerRouteContext,
         on channel: QuicStreamChannel
     ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
         let responderResult = try runResponderNoiseHandshake(
@@ -212,7 +268,7 @@ extension HostQuicServer {
         let attemptID = try reserveHandshakeSlot(
             for: remoteKey,
             on: channel,
-            acceptedEpoch: acceptedEpoch,
+            acceptedEpoch: routeContext.acceptedEpoch,
             expectedRevocationGeneration: expectedRevocationGeneration
         )
         defer { releaseHandshakeSlot(attemptID) }
@@ -227,8 +283,8 @@ extension HostQuicServer {
         return try await installActiveSession(
             attemptID: attemptID,
             peerID: peerID,
+            routeContext: routeContext,
             transport: &transport,
-            wasNewlyPaired: false,
             on: channel
         )
     }
@@ -395,93 +451,6 @@ extension HostQuicServer {
             activeSavedPairingAttempts.removeValue(forKey: publicKey)
         } else {
             activeSavedPairingAttempts[publicKey] = attempts
-        }
-    }
-
-    func installActiveSession(
-        attemptID: UUID,
-        peerID: String,
-        transport: inout TransportSession,
-        wasNewlyPaired: Bool,
-        on channel: QuicStreamChannel
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        try ensurePendingAttemptValid(attemptID)
-        guard let attempt = pendingHandshakes[attemptID] else {
-            throw .unauthorizedPeer
-        }
-        var machine = SessionStateMachine()
-        do {
-            try machine.completeHandshake(peerID: peerID, inputEnabled: defaultInputEnabled)
-        } catch {
-            throw .protocolViolation(error)
-        }
-        let remoteKey = transport.remoteStaticPublicKey
-        let previous = activeConnection
-        if let existing = previous {
-            guard existing.peerPublicKey == remoteKey else {
-                throw .hostBusy
-            }
-        }
-        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
-        let sessionID = UUID()
-        activeConnection = ActiveConnection(
-            id: sessionID,
-            peerPublicKey: remoteKey,
-            revocationGeneration: attempt.revocationGeneration,
-            channel: channel,
-            transport: transport,
-            stateMachine: machine,
-            shortAuthenticationString: transport.shortAuthenticationString
-        )
-        liveSessionIDs.insert(sessionID)
-        do throws(NetworkAdapterError) {
-            try await channel.sendRaw(readyBytes)
-        } catch {
-            liveSessionIDs.remove(sessionID)
-            restorePreviousConnectionIfStillValid(
-                previous,
-                replacing: sessionID,
-                acceptedEpoch: attempt.serverEpoch
-            )
-            throw error
-        }
-        guard activeConnection?.id == sessionID else {
-            liveSessionIDs.remove(sessionID)
-            throw .connectionClosed
-        }
-        if wasNewlyPaired {
-            committedPairingRevocationGenerations[remoteKey] = attempt.revocationGeneration
-            removeSavedPairingAttempt(attemptID, for: remoteKey)
-        }
-        await previous?.channel.close()
-        if activeConnection?.id != sessionID {
-            liveSessionIDs.remove(sessionID)
-        }
-        return AuthenticatedPeerSession(
-            sessionID: sessionID,
-            peerID: peerID,
-            peerPublicKey: remoteKey,
-            shortAuthenticationString: transport.shortAuthenticationString,
-            wasNewlyPaired: wasNewlyPaired,
-            sessionState: machine
-        )
-    }
-
-    private func restorePreviousConnectionIfStillValid(
-        _ previous: ActiveConnection?,
-        replacing candidateSessionID: UUID,
-        acceptedEpoch: UInt64
-    ) {
-        guard activeConnection?.id == candidateSessionID else {
-            return
-        }
-        if let previous,
-           liveSessionIDs.contains(previous.id),
-           isServerEpochValid(acceptedEpoch),
-           !isPeerRevoked(previous.peerPublicKey, since: previous.revocationGeneration) {
-            activeConnection = previous
-        } else {
-            activeConnection = nil
         }
     }
 }
