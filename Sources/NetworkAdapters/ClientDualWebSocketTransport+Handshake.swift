@@ -207,7 +207,7 @@ extension ClientDualWebSocketTransport {
         guard !Task.isCancelled else {
             return nil
         }
-        let drainDeadline = ContinuousClock.now + .milliseconds(50)
+        let drainDeadline = ContinuousClock.now + .milliseconds(150)
         guard let ciphertext = try? await receiveBinary(
             on: controlWS,
             delegate: sessionDelegate,

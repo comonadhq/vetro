@@ -249,9 +249,18 @@ struct AuthenticatedRejectionTests {
         )
         let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        actor HookState {
+            private(set) var entered = false
+
+            func markEntered() {
+                entered = true
+            }
+        }
+        let hookState = HookState()
         await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            await hookState.markEntered()
             try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before ack timeout")
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(3))
         }
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
@@ -263,10 +272,11 @@ struct AuthenticatedRejectionTests {
             _ = try await client.connect(
                 endpoint: endpoint,
                 hostPublicKey: hostKey.publicKey,
-                timeoutSeconds: 0.25
+                timeoutSeconds: 1.5
             )
             Issue.record("Expected Dual-WSS connect timeout with revocation to throw authenticated unauthorizedPeer")
         } catch {
+            #expect(await hookState.entered)
             #expect(error == .unauthorizedPeer)
             #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
         }
