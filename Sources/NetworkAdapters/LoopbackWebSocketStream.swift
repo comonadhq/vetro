@@ -148,11 +148,55 @@ actor LoopbackWebSocketStream {
     }
 
     func close() async {
+        markClosedAndNotify()
+        connection.cancel()
+    }
+
+    func closeGracefully() async {
         guard !isClosed else {
             return
         }
         markClosedAndNotify()
+        if let closeFrame = try? WebSocketFrameCodec.encodeFrame(opcode: .close, payload: Data()) {
+            let connection = connection
+            let lifetime = CompositeSocketLifetime()
+            lifetime.register(abort: { connection.cancel() })
+            _ = try? await withSocketDeadline(deadlineFromNow(seconds: 0.15), lifetime: lifetime) {
+                try await Self.sendFinalCloseFrame(closeFrame, on: connection)
+                await Self.drainUntilPeerCloses(on: connection)
+            }
+        }
         connection.cancel()
+    }
+
+    private static func sendFinalCloseFrame(_ closeFrame: Data, on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            connection.send(
+                content: closeFrame,
+                contentContext: .finalMessage,
+                isComplete: true,
+                completion: .contentProcessed { error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(returning: ())
+                    }
+                }
+            )
+        }
+    }
+
+    private static func drainUntilPeerCloses(on connection: NWConnection) async {
+        while !Task.isCancelled {
+            let finished = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, isComplete, error in
+                    continuation.resume(returning: isComplete || error != nil)
+                }
+            }
+            if finished {
+                return
+            }
+        }
     }
 
     private func readNextFrame() async throws(NetworkAdapterError) -> WebSocketFrame {

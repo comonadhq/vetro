@@ -7,7 +7,8 @@ extension ClientDualWebSocketTransport {
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         control: (task: URLSessionWebSocketTask, transport: TransportSession),
-        media: (task: URLSessionWebSocketTask, transport: TransportSession)
+        media: (task: URLSessionWebSocketTask, transport: TransportSession),
+        controlPrefetch: FirstControlReadBox? = nil
     ) {
         let generation = UUID()
         sessionGeneration = generation
@@ -16,6 +17,7 @@ extension ClientDualWebSocketTransport {
         delegate = sessionDelegate
         controlTask = control.task
         mediaTask = media.task
+        activeControlPrefetch = controlPrefetch
         controlTransport = control.transport
         mediaSendTransport = media.transport
         mediaReceiveTransport = media.transport
@@ -36,7 +38,8 @@ extension ClientDualWebSocketTransport {
                 generation: generation,
                 isMedia: false,
                 task: controlWS,
-                delegate: sessionDelegate
+                delegate: sessionDelegate,
+                controlPrefetch: controlPrefetch
             )
         }
         mediaReaderTask = Task {
@@ -64,6 +67,11 @@ extension ClientDualWebSocketTransport {
         controlReaderTask = nil
         mediaReaderTask = nil
         controlWriterTask = nil
+        let prefetch = activeControlPrefetch
+        activeControlPrefetch = nil
+        if let prefetch {
+            Task { await prefetch.cancel() }
+        }
         failPendingControlSends(with: cause)
         preserveQueuedRevocationFrameIfPresent()
         controlQueue.removeAll()
@@ -138,12 +146,22 @@ extension ClientDualWebSocketTransport {
         generation: UUID,
         isMedia: Bool,
         task: URLSessionWebSocketTask,
-        delegate sessionDelegate: DualWebSocketSessionDelegate
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        controlPrefetch: FirstControlReadBox? = nil
     ) async {
+        var pendingPrefetch = controlPrefetch
         while sessionGeneration == generation, !isClosing, !Task.isCancelled {
             let ciphertext: Data
             do throws(NetworkAdapterError) {
-                ciphertext = try await receiveBinaryUnbounded(on: task, delegate: sessionDelegate)
+                if let prefetch = pendingPrefetch {
+                    pendingPrefetch = nil
+                    ciphertext = try await prefetch.consumeFirstMessage()
+                    if sessionGeneration == generation {
+                        activeControlPrefetch = nil
+                    }
+                } else {
+                    ciphertext = try await receiveBinaryUnbounded(on: task, delegate: sessionDelegate)
+                }
             } catch {
                 if isMedia {
                     await waitBrieflyForControlRevocation(generation: generation)

@@ -114,6 +114,7 @@ public actor ClientDualWebSocketTransport {
     var controlReaderTask: Task<Void, Never>?
     var mediaReaderTask: Task<Void, Never>?
     var controlWriterTask: Task<Void, Never>?
+    var activeControlPrefetch: FirstControlReadBox?
     var controlSendQueue: [QueuedControlSend] = []
     var controlSendWaiter: CheckedContinuation<Void, Never>?
     var isSendingMedia = false
@@ -379,9 +380,12 @@ public actor ClientDualWebSocketTransport {
         controlTransport = nil
         mediaSendTransport = nil
         mediaReceiveTransport = nil
+        let prefetch = activeControlPrefetch
+        activeControlPrefetch = nil
         urlSession?.invalidateAndCancel()
         urlSession = nil
         delegate = nil
+        await prefetch?.cancel()
     }
 }
 
@@ -396,6 +400,21 @@ extension ClientDualWebSocketTransport {
         case reconnect
     }
 
+    private struct ConnectDeadlines {
+        let handshake: ContinuousClock.Instant
+        let overall: ContinuousClock.Instant
+        let sessionTimeout: TimeInterval
+
+        init(timeoutSeconds: TimeInterval) {
+            let clamped = max(0.05, timeoutSeconds)
+            let overallDeadline = deadlineFromNow(seconds: clamped)
+            let drainReserveSeconds = min(0.15, clamped * 0.25)
+            overall = overallDeadline
+            handshake = overallDeadline - .nanoseconds(Int64((drainReserveSeconds * 1_000_000_000.0).rounded()))
+            sessionTimeout = max(clamped + 0.5, 1.0)
+        }
+    }
+
     func establishSession(
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
@@ -407,43 +426,41 @@ extension ClientDualWebSocketTransport {
             throw .connectionClosed
         }
         isClosing = false
-        let clampedTimeout = max(0.05, timeoutSeconds)
-        let overallDeadline = deadlineFromNow(seconds: clampedTimeout)
-        let drainReserveSeconds = min(0.15, clampedTimeout * 0.25)
-        let handshakeDeadline = overallDeadline
-            - .nanoseconds(Int64((drainReserveSeconds * 1_000_000_000.0).rounded()))
-        let urlSessionTimeout = max(clampedTimeout + 0.5, 1.0)
+        let deadlines = ConnectDeadlines(timeoutSeconds: timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
-        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: urlSessionTimeout)
+        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: deadlines.sessionTimeout)
+        var controlWS: URLSessionWebSocketTask?
+        var controlPrefetch: FirstControlReadBox?
 
-        let controlWS: URLSessionWebSocketTask
         do throws(NetworkAdapterError) {
-            controlWS = try openWebSocketTask(
+            let openedControl = try openWebSocketTask(
                 session: session,
                 endpoint: endpoint,
                 path: HostDualWebSocketServer.controlPath,
-                timeoutSeconds: urlSessionTimeout
+                timeoutSeconds: deadlines.sessionTimeout
             )
-        } catch {
-            session.invalidateAndCancel()
-            throw error
-        }
-
-        do throws(NetworkAdapterError) {
+            controlWS = openedControl
             let finalized = try await runControlHandshake(
-                on: controlWS,
+                on: openedControl,
                 hostPublicKey: hostPublicKey,
                 mode: mode,
                 delegate: sessionDelegate,
-                deadline: handshakeDeadline
+                deadline: deadlines.handshake
             )
+            let prefetch = FirstControlReadBox(controlSession: finalized.controlSession)
+            controlPrefetch = prefetch
+            await prefetch.start(on: openedControl, delegate: sessionDelegate)
             let (mediaWS, boundMedia) = try await openAndBindMediaLane(
                 endpoint: endpoint,
                 session: session,
                 delegate: sessionDelegate,
-                control: (controlWS, finalized),
-                deadlines: (handshakeDeadline, overallDeadline)
+                control: (finalized, prefetch),
+                deadlines: (deadlines.handshake, deadlines.overall)
             )
+            if let terminal = await prefetch.cachedAuthenticatedTermination() {
+                mediaWS.cancel(with: .normalClosure, reason: nil)
+                throw terminal
+            }
             guard !Task.isCancelled else {
                 mediaWS.cancel(with: .normalClosure, reason: nil)
                 throw .connectionClosed
@@ -451,16 +468,18 @@ extension ClientDualWebSocketTransport {
             installActiveLanes(
                 session: session,
                 delegate: sessionDelegate,
-                control: (controlWS, finalized.controlSession),
-                media: (mediaWS, boundMedia)
+                control: (openedControl, finalized.controlSession),
+                media: (mediaWS, boundMedia),
+                controlPrefetch: prefetch
             )
             return DualWebSocketHandshakeResult(
                 shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
                 hostPublicKey: finalized.controlSession.remoteStaticPublicKey
             )
         } catch {
-            controlWS.cancel(with: .normalClosure, reason: nil)
+            controlWS?.cancel(with: .normalClosure, reason: nil)
             session.invalidateAndCancel()
+            await controlPrefetch?.cancel()
             throw error
         }
     }

@@ -139,15 +139,16 @@ extension ClientDualWebSocketTransport {
         endpoint: DualWebSocketEndpoint,
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        control: (task: URLSessionWebSocketTask, finalized: FinalizedDualWebSocketSession),
+        control: (finalized: FinalizedDualWebSocketSession, prefetch: FirstControlReadBox),
         deadlines: (handshake: ContinuousClock.Instant, overall: ContinuousClock.Instant)
     ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
+        if let terminal = await control.prefetch.cachedAuthenticatedTermination() {
+            throw terminal
+        }
         let remaining = deadlines.handshake - ContinuousClock.now
         guard remaining > .zero else {
-            if let terminal = await inspectControlLaneForAuthenticatedTermination(
-                on: control.task,
-                controlSession: control.finalized.controlSession,
-                delegate: sessionDelegate,
+            if let terminal = await awaitAuthenticatedControlTermination(
+                from: control.prefetch,
                 overallDeadline: deadlines.overall
             ) {
                 throw terminal
@@ -168,15 +169,16 @@ extension ClientDualWebSocketTransport {
                 timeoutSeconds: max(remainingSeconds + 0.5, 1.0)
             )
         } catch {
-            if let terminal = await inspectControlLaneForAuthenticatedTermination(
-                on: control.task,
-                controlSession: control.finalized.controlSession,
-                delegate: sessionDelegate,
+            if let terminal = await awaitAuthenticatedControlTermination(
+                from: control.prefetch,
                 overallDeadline: deadlines.overall
             ) {
                 throw terminal
             }
             throw error
+        }
+        await control.prefetch.registerTerminationCallback {
+            mediaWS.cancel(with: .normalClosure, reason: nil)
         }
         do throws(NetworkAdapterError) {
             let boundMedia = try await bindMediaLane(
@@ -186,14 +188,14 @@ extension ClientDualWebSocketTransport {
                 delegate: sessionDelegate,
                 deadline: deadlines.handshake
             )
+            await control.prefetch.clearTerminationCallback()
             return (mediaWS, boundMedia)
         } catch {
+            await control.prefetch.clearTerminationCallback()
             mediaWS.cancel(with: .normalClosure, reason: nil)
             if error != .unauthorizedPeer, error != .hostBusy,
-               let terminal = await inspectControlLaneForAuthenticatedTermination(
-                   on: control.task,
-                   controlSession: control.finalized.controlSession,
-                   delegate: sessionDelegate,
+               let terminal = await awaitAuthenticatedControlTermination(
+                   from: control.prefetch,
                    overallDeadline: deadlines.overall
                ) {
                 throw terminal
@@ -202,40 +204,12 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    private func inspectControlLaneForAuthenticatedTermination(
-        on controlWS: URLSessionWebSocketTask,
-        controlSession: TransportSession,
-        delegate sessionDelegate: DualWebSocketSessionDelegate,
+    private func awaitAuthenticatedControlTermination(
+        from prefetch: FirstControlReadBox,
         overallDeadline: ContinuousClock.Instant
     ) async -> NetworkAdapterError? {
-        guard !Task.isCancelled else {
-            return nil
-        }
-        let now = ContinuousClock.now
-        let drainDeadline = min(now + .milliseconds(150), overallDeadline)
-        guard drainDeadline > now, let ciphertext = try? await receiveBinary(
-            on: controlWS,
-            delegate: sessionDelegate,
-            deadline: drainDeadline
-        ) else {
-            return nil
-        }
-        if let response = try? HandshakeFinalResponse.decode(ciphertext),
-           case let .authenticatedRejection(encryptedCode) = response {
-            var session = controlSession
-            if let code = try? decodeServerAuthenticatedRejection(encryptedCode, transport: &session) {
-                return NetworkAdapterError.from(rejectionCode: code)
-            }
-        }
-        var session = controlSession
-        if let plaintext = try? session.decrypt(ciphertext),
-           let frame = try? WireFrame.decode(plaintext),
-           frame.channel == .control,
-           let message = try? ControlMessage.decode(frame.payload),
-           case .revokeSession = message {
-            return .unauthorizedPeer
-        }
-        return nil
+        let drainDeadline = min(ContinuousClock.now + .milliseconds(150), overallDeadline)
+        return await prefetch.awaitAuthenticatedTermination(until: drainDeadline)
     }
 
     private func verifyMediaBindAck(

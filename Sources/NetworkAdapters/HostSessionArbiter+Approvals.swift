@@ -135,7 +135,7 @@ extension HostSessionArbiter {
            let ciphertext = try? transport.encrypt(frame.encode()) {
             try? await channel.sendEncryptedFrame(ciphertext)
         }
-        await channel.close()
+        await channel.closeGracefully()
     }
 
     func invalidatePendingHandshakes(forListener listenerID: UUID) -> [any HostSessionWireChannel] {

@@ -30,4 +30,8 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
     func close() async {
         await stream.close()
     }
+
+    func closeGracefully() async {
+        await stream.closeGracefully()
+    }
 }

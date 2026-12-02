@@ -90,6 +90,13 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
+    func closeGracefully() async
+}
+
+extension HostSessionWireChannel {
+    func closeGracefully() async {
+        await close()
+    }
 }
 
 extension QuicStreamChannel: HostSessionWireChannel {
@@ -431,7 +438,7 @@ public actor HostSessionArbiter {
         }
         stopControlWriter(for: active.id, cause: .connectionClosed)
         await active.mediaSender?.closeMedia()
-        await active.channel.close()
+        await active.channel.closeGracefully()
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
