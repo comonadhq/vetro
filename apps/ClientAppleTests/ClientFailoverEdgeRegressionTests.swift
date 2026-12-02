@@ -259,6 +259,48 @@ struct ClientFailoverEdgeRegressionTests {
         #expect(store.connectionState == .disconnected)
         #expect(probeCallsAfterPair.get() == 0)
     }
+
+    @Test("Transient DNS failure retries with backoff instead of exhausting automatic recovery")
+    func transientDNSFailureRetriesWithBackoffInsteadOfExhausting() async throws {
+        let hostRecord = makeTestHost(name: "DNS Mac", endpoints: ["lan://studio.local:54321"], pairedAt: 1000)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(hostRecord)
+        let dnsAttempts = AtomicBox(0)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .selfBuilt,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in
+                ScriptedFailoverTransport(
+                    behaviorByTarget: ["192.168.1.55:54321": .succeed(welcomeHost: "DNS Mac")]
+                )
+            },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 4 },
+            hostAddressResolver: { _ in
+                dnsAttempts.modify { $0 += 1 }
+                return dnsAttempts.get() == 1 ? [] : ["192.168.1.55"]
+            },
+            networkPathMonitor: nil,
+            failoverConfig: FailoverConfiguration(
+                maxCycles: 3,
+                staggerDelay: .milliseconds(10),
+                probeTimeoutSeconds: 0.5,
+                sleeper: { _ in }
+            )
+        )
+        await store.startDiscoveryAndLoad()
+        store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
+        try await waitUntilFailoverCondition(timeout: .seconds(1)) {
+            store.connectionState.isConnected
+        }
+        #expect(dnsAttempts.get() >= 2)
+        await store.disconnect(reason: "done")
+    }
 }
 
 private extension ClientFailoverEdgeRegressionTests {
