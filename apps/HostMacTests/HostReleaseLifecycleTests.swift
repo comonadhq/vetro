@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -211,5 +213,37 @@ struct HostReleaseLifecycleTests {
         #expect(store.isLaunchAtStartupEnabled)
         #expect(startup.refreshCallCount == 1)
         #expect(store.lastLifecycleError?.contains("service denied") == true)
+    }
+
+    @Test("Opening app settings view refreshes startup status changed in System Settings")
+    @MainActor
+    func openingSettingsViewRefreshesExternalStartupChanges() async throws {
+        let updater = StubHostUpdateController(availability: .unconfigured(.missingPublicKey))
+        let startup = StubLaunchAtStartupManager(status: .disabled)
+        let store = HostAppLifecycleStore(
+            releaseVersion: HostReleaseVersion(marketingVersion: "0.1.0", buildNumber: "1"),
+            updateController: updater,
+            launchAtStartupManager: startup
+        )
+
+        startup.status = .requiresApproval
+        #expect(store.launchAtStartupStatus == .disabled)
+
+        let hostView = NSHostingView(rootView: HostAppSettingsSectionView(lifecycleStore: store))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = hostView
+        window.orderFront(nil)
+        hostView.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        window.orderOut(nil)
+
+        #expect(startup.refreshCallCount >= 1)
+        #expect(store.launchAtStartupStatus == .requiresApproval)
+        #expect(store.needsStartupApprovalGuidance)
     }
 }

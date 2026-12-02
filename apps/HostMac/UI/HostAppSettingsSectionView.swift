@@ -53,6 +53,9 @@ struct HostAppSettingsSectionView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .onAppear {
+            lifecycleStore.refreshLaunchAtStartupStatus()
+        }
     }
 
     private var approvalBanner: some View {
