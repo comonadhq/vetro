@@ -444,7 +444,7 @@ extension ClientDualWebSocketTransport {
             do throws(NetworkAdapterError) {
                 ciphertext = try await receiveBinaryUnbounded(on: task, delegate: sessionDelegate)
             } catch {
-                if !isMedia, !isClosing {
+                if !isClosing {
                     finishInboundQueue(with: error)
                 }
                 return

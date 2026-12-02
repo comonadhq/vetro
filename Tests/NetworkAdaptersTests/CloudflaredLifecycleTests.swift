@@ -189,6 +189,35 @@ import TransportCore
             #expect(received.channel == .video)
             #expect(received.payload.count == ChannelKind.video.maxPayloadBytes)
         }
+
+        @Test("Client Dual-WSS propagates media-lane disconnect to receiveFrame")
+        func clientDualWSSPropagatesMediaLaneDisconnect() async throws {
+            let hostKey = NoisePrivateKey()
+            let clientKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            try await peerStore.savePeer(
+                PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+            )
+            let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await client.close() } }
+            let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+
+            let sessionID = try #require(await server.arbiter.activeSessionID)
+            let mediaChannel = try #require(await server.activeMediaChannels[sessionID])
+            let receiveTask = Task { try await client.receiveFrame() }
+            await mediaChannel.closeMedia()
+
+            do {
+                _ = try await runWithTimeout(seconds: 0.5) { try await receiveTask.value }
+                Issue.record("Expected media disconnect to fail receiveFrame")
+            } catch {
+                #expect(error != .requestTimedOut)
+            }
+        }
     }
 
     private actor LifecycleGate {
