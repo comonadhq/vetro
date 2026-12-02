@@ -194,6 +194,62 @@ struct DualWebSocketHardeningTests {
         #expect(await arbiter.activeSessionID == quicSessionID)
         try await expectQUICPong(on: quicClient, timestampMs: 222)
     }
+
+    @Test("Media ACK write stays tracked on stop and enforces handshake deadline")
+    func mediaAckWriteStaysTrackedOnStopAndEnforcesDeadline() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        )
+        let deadlineServer = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            handshakeTimeoutSeconds: 0.2
+        )
+        await deadlineServer.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            try? await Task.sleep(for: .seconds(2))
+        }
+        let deadlinePort = try await deadlineServer.listen(port: 0)
+        defer { Task { await deadlineServer.stop() } }
+        let deadlineClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await deadlineClient.close() } }
+        let deadlineEndpoint = try DualWebSocketEndpoint(loopbackPort: deadlinePort)
+
+        let startedAt = ContinuousClock.now
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await deadlineClient.connect(endpoint: deadlineEndpoint, hostPublicKey: hostKey.publicKey)
+        }
+        #expect(startedAt.duration(to: .now) < .seconds(1))
+        #expect(await deadlineServer.boundMediaAttachments.isEmpty)
+
+        let stopServer = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let gate = HardeningPauseGate()
+        await stopServer.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            await gate.pauseOnce()
+        }
+        let stopPort = try await stopServer.listen(port: 0)
+        defer {
+            Task {
+                await gate.release()
+                await stopServer.stop()
+            }
+        }
+        let stopClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await stopClient.close() } }
+        let stopEndpoint = try DualWebSocketEndpoint(loopbackPort: stopPort)
+        let connectTask = Task { try await stopClient.connect(endpoint: stopEndpoint, hostPublicKey: hostKey.publicKey)
+        }
+        await gate.waitUntilPaused()
+        #expect(await stopServer.boundMediaAttachments.count == 1)
+        await stopServer.stop()
+        await gate.release()
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await runWithTimeout(seconds: 0.5) { try await connectTask.value }
+        }
+        #expect(await stopServer.boundMediaAttachments.isEmpty)
+    }
 }
 
 private func expectQUICPong(on client: ClientQuicTransport, timestampMs: UInt64) async throws {

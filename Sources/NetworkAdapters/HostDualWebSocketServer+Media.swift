@@ -196,14 +196,24 @@ extension HostDualWebSocketServer {
         else {
             throw .dualWebSocketMediaBindFailed("bound media attachment missing")
         }
+        let hook = mediaReadySendHook
+        let stream = attachment.stream
+        let readyBytes = attachment.readyBytes
         do throws(NetworkAdapterError) {
-            if let mediaReadySendHook {
-                try await mediaReadySendHook()
+            try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
+                if let hook {
+                    try await hook()
+                }
+                try await stream.sendBinaryMessage(readyBytes)
             }
-            try await attachment.stream.sendBinaryMessage(attachment.readyBytes)
+            guard boundMediaAttachments[sessionID] != nil, activeMediaChannels[sessionID] != nil else {
+                throw .connectionClosed
+            }
         } catch {
             if let failed = boundMediaAttachments.removeValue(forKey: sessionID) {
                 await failed.stream.close()
+            } else {
+                await stream.close()
             }
             throw error
         }

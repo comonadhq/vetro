@@ -365,7 +365,10 @@ private extension HostDualWebSocketServer {
             return
         }
         do throws(NetworkAdapterError) {
-            try await stream.sendRawBytes(WebSocketHTTPCodec.acceptResponse(forKey: wsKey))
+            let acceptBytes = WebSocketHTTPCodec.acceptResponse(forKey: wsKey)
+            try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
+                try await stream.sendRawBytes(acceptBytes)
+            }
         } catch {
             inFlightStreams.removeValue(forKey: connectionID)
             await stream.close()

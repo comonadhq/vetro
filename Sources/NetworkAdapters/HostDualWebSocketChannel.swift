@@ -46,18 +46,28 @@ actor LoopbackWebSocketStream {
     }
 
     func sendRawBytes(_ data: Data) async throws(NetworkAdapterError) {
-        guard !isClosed else {
+        guard !isClosed, !Task.isCancelled else {
             throw .connectionClosed
         }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                connection.send(content: data, completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else {
-                        continuation.resume(returning: ())
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                    if Task.isCancelled {
+                        continuation.resume(throwing: NetworkAdapterError.connectionClosed)
+                        return
                     }
-                })
+                    connection.send(content: data, completion: .contentProcessed { error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                        } else {
+                            continuation.resume(returning: ())
+                        }
+                    })
+                }
+            } onCancel: {
+                Task {
+                    await self.close()
+                }
             }
         } catch {
             markClosedAndNotify()
