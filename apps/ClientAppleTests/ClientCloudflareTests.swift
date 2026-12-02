@@ -177,6 +177,31 @@ struct ClientCloudflareTests {
         let paired = try await store.pairWithQRURI(uri)
         #expect(paired.cloudflareNamedHostname == "fresh-mac.example.com")
     }
+
+    @Test(
+        "Dismissing QR Cloudflare auth prompt never retries old QR URI when saving manual credentials for another host"
+    )
+    func pairingCloudflareAuthPromptBindsRetryToTriggeringHostAndInput() throws {
+        var authState = PairingCloudflareAuthState()
+        let qrURI = "vetro://pair?h=host-a&e=2000"
+        authState.recordAuthRequired(hostname: "host-a.example.com", retrySource: .qrURI(qrURI))
+        #expect(authState.presentedPrompt?.hostname == "host-a.example.com")
+
+        authState.dismissPresented()
+        #expect(authState.presentedPrompt == nil)
+
+        var manualInput = ManualPairingInput()
+        manualInput.hostAddress = "cf://host-b.example.com"
+        authState.openManualConfiguration(forHostname: "host-b.example.com", currentManualInput: manualInput)
+        let manualPrompt = try #require(authState.presentedPrompt)
+        #expect(manualPrompt.hostname == "host-b.example.com")
+        #expect(authState.consumeRetryOnSave(for: manualPrompt) == nil)
+
+        authState.openPendingRetryPrompt()
+        let retryPrompt = try #require(authState.presentedPrompt)
+        #expect(retryPrompt.hostname == "host-a.example.com")
+        #expect(authState.consumeRetryOnSave(for: retryPrompt) == .qrURI(qrURI))
+    }
 }
 
 @MainActor
