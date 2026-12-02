@@ -89,14 +89,13 @@ public func withSocketDeadline<Value: Sendable>(
         await abortAndClose(lifetime)
         throw .connectionClosed
     }
-    let remaining = deadline - ContinuousClock.now
-    guard remaining > .zero else {
+    guard deadline > ContinuousClock.now else {
         await abortAndClose(lifetime)
         throw .requestTimedOut
     }
 
     let result = await runSocketDeadlineRace(
-        remaining: remaining,
+        deadline: deadline,
         lifetime: lifetime,
         operation: operation
     )
@@ -119,7 +118,7 @@ private func abortAndClose(_ lifetime: any SocketLifetime) async {
 }
 
 private func runSocketDeadlineRace<Value: Sendable>(
-    remaining: Duration,
+    deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
     operation: @escaping @Sendable () async throws -> Value
 ) async -> Result<Value, NetworkAdapterError> {
@@ -131,7 +130,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
             }
             group.addTask {
                 do {
-                    try await Task.sleep(for: remaining)
+                    try await Task.sleep(until: deadline, clock: .continuous)
                     didTimeOut.markTimedOut()
                     lifetime.abort()
                 } catch {}
