@@ -125,7 +125,24 @@ struct MediaSubsessionRegistration: Sendable {
     let awaitBind: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     let finishAttach: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     let activateMedia: (@Sendable () async -> Void)?
+    let rejectBoundMedia: (@Sendable (HandshakeRejectionCode) async -> Void)?
     let rollback: @Sendable () async -> Void
+
+    init(
+        mediaSender: any HostSessionMediaSender,
+        awaitBind: (@Sendable () async throws(NetworkAdapterError) -> Void)?,
+        finishAttach: (@Sendable () async throws(NetworkAdapterError) -> Void)?,
+        activateMedia: (@Sendable () async -> Void)?,
+        rejectBoundMedia: (@Sendable (HandshakeRejectionCode) async -> Void)? = nil,
+        rollback: @escaping @Sendable () async -> Void
+    ) {
+        self.mediaSender = mediaSender
+        self.awaitBind = awaitBind
+        self.finishAttach = finishAttach
+        self.activateMedia = activateMedia
+        self.rejectBoundMedia = rejectBoundMedia
+        self.rollback = rollback
+    }
 }
 
 public actor HostSessionArbiter {

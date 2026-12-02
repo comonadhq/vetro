@@ -125,7 +125,8 @@ extension ClientDualWebSocketTransport {
         } catch {
             switch error {
             case .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .quickTunnelDisabled,
-                 .quickTunnelExpired, .dualWebSocketMediaBindFailed, .requestTimedOut:
+                 .quickTunnelExpired, .dualWebSocketMediaBindFailed, .requestTimedOut,
+                 .unauthorizedPeer, .hostBusy:
                 throw error
             default:
                 throw .dualWebSocketMediaBindFailed("\(error)")

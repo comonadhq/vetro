@@ -169,11 +169,13 @@ extension HostSessionArbiter {
             throw .connectionClosed
         }
         let remoteKey = state.transport.remoteStaticPublicKey
+        var mediaReadySent = false
         do throws(NetworkAdapterError) {
             try await readyDeliverySender(request.channel, readyBytes)
             try await awaitBind()
             _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
             try await finishAttach()
+            mediaReadySent = true
             let attempt = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
             let previous = activeConnection
             activeConnection = makeActiveConnection(
@@ -201,6 +203,17 @@ extension HostSessionArbiter {
             }
             return makeAuthenticatedPeerSession(sessionID: sessionID, request: request, attempt: attempt, state: state)
         } catch {
+            if !mediaReadySent, error == .unauthorizedPeer || error == .hostBusy {
+                await mediaRegistration.rejectBoundMedia?(error.rejectionCode)
+            } else if mediaReadySent, error == .unauthorizedPeer {
+                var controlTransport = state.transport
+                if let payload = try? ControlMessage.revokeSession(reason: "peer revoked").encode(),
+                   let frame = try? WireFrame(channel: .control, payload: payload),
+                   let ciphertext = try? controlTransport.encrypt(frame.encode()) {
+                    try? await request.channel.sendEncryptedFrame(ciphertext)
+                }
+                await request.channel.close()
+            }
             await mediaRegistration.rollback()
             throw error
         }

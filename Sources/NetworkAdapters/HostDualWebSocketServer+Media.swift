@@ -116,6 +116,9 @@ extension HostDualWebSocketServer {
             activateMedia: { [weak self] in
                 await self?.activateBoundMedia(sessionID: sessionID)
             },
+            rejectBoundMedia: { [weak self] code in
+                await self?.rejectBoundMedia(sessionID: sessionID, code: code)
+            },
             rollback: { [weak self] in
                 await self?.rollbackMediaRegistration(bindID: bindID, sessionID: sessionID)
             }
@@ -246,14 +249,24 @@ extension HostDualWebSocketServer {
     }
 
     func sendMediaReadyAck(sessionID: UUID) async throws(NetworkAdapterError) {
-        guard let attachment = boundMediaAttachments[sessionID],
+        guard var attachment = boundMediaAttachments[sessionID],
               activeMediaChannels[sessionID] != nil
         else {
             throw .dualWebSocketMediaBindFailed("bound media attachment missing")
         }
+        let readyBytes: Data
+        do {
+            let ack = try attachment.boundTransport.encrypt(
+                HandshakeConfirmation.mediaReadyTag,
+                associatedData: attachment.bindID
+            )
+            readyBytes = try HandshakeFinalResponse.ready(encryptedAck: ack).encode()
+        } catch {
+            throw .dualWebSocketMediaBindFailed("failed to encode media ready ack")
+        }
+        boundMediaAttachments[sessionID] = attachment
         let hook = mediaReadySendHook
         let stream = attachment.stream
-        let readyBytes = attachment.readyBytes
         do throws(NetworkAdapterError) {
             try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
                 if let hook {
@@ -272,6 +285,16 @@ extension HostDualWebSocketServer {
             }
             throw error
         }
+    }
+
+    func rejectBoundMedia(sessionID: UUID, code: HandshakeRejectionCode) async {
+        guard var attachment = boundMediaAttachments.removeValue(forKey: sessionID) else {
+            return
+        }
+        if let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport) {
+            try? await attachment.stream.sendBinaryMessage(bytes)
+        }
+        await attachment.stream.close()
     }
 
     func activateBoundMedia(sessionID: UUID) async {
@@ -302,14 +325,9 @@ extension HostDualWebSocketServer {
         var expected = HandshakeConfirmation.mediaBindTag
         expected.append(pending.bindingToken)
         guard let decrypted = try? pending.mediaTransport.decrypt(
-                  message.encryptedProof,
-                  associatedData: message.bindID
-              ), NoiseEncoding.constantTimeEquals(decrypted, expected),
-              let ack = try? pending.mediaTransport.encrypt(
-                  HandshakeConfirmation.mediaReadyTag,
-                  associatedData: message.bindID
-              ),
-              let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
+            message.encryptedProof,
+            associatedData: message.bindID
+        ), NoiseEncoding.constantTimeEquals(decrypted, expected)
         else {
             inFlightStreams.removeValue(forKey: connectionID)
             pending.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("invalid media bind proof")))
@@ -317,9 +335,9 @@ extension HostDualWebSocketServer {
             return
         }
         boundMediaAttachments[pending.sessionID] = BoundMediaAttachment(
+            bindID: message.bindID,
             stream: stream,
-            boundTransport: pending.mediaTransport,
-            readyBytes: readyBytes
+            boundTransport: pending.mediaTransport
         )
         inFlightStreams.removeValue(forKey: connectionID)
         pending.bindWaiter?.resume(returning: .success(()))

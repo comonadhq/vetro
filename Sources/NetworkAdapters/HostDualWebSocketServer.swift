@@ -52,9 +52,9 @@ public actor HostDualWebSocketServer {
     private(set) var noiseHandshakeAttemptCount = 0
 
     struct BoundMediaAttachment {
+        let bindID: Data
         let stream: LoopbackWebSocketStream
-        let boundTransport: TransportSession
-        let readyBytes: Data
+        var boundTransport: TransportSession
     }
 
     struct PendingMediaBind {
