@@ -5,7 +5,7 @@ public struct ControlHeartbeatPolicy: Equatable, Sendable {
     public let interval: Duration
     public let timeout: Duration
 
-    public static let `default` = Self(interval: .seconds(1), timeout: .seconds(3))
+    public static let `default` = Self(interval: .milliseconds(750), timeout: .milliseconds(1500))
     public static let disabled = Self(interval: .zero, timeout: .zero)
 
     public var isEnabled: Bool {

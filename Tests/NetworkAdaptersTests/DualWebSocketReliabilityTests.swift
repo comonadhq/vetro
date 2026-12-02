@@ -61,6 +61,12 @@ struct DualWebSocketReliabilityTests {
         #expect(Set(receivedHostPings.withLock { $0 }) == Set(1 ... 6))
         #expect(await arbiter.activeSessionID == sessionID)
     }
+
+    @Test("Production default heartbeat policy closes silent control drop and stalled writes within 3 seconds")
+    func productionDefaultHeartbeatExpiresWithinThreeSecondsEvenUnderStalledWrite() async throws {
+        try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: false)
+        try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: true)
+    }
 }
 
 private extension DualWebSocketReliabilityTests {
@@ -106,5 +112,49 @@ private extension DualWebSocketReliabilityTests {
             }
             try await submit()
         }
+    }
+
+    func assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: Bool) async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .default)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .default)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        defer { Task { await client.close() } }
+
+        let startedAt = ContinuousClock.now
+        if stallControlWrite {
+            await arbiter.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
+                try? await Task.sleep(for: .seconds(6))
+                throw .requestTimedOut
+            }
+            await client.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
+                try? await Task.sleep(for: .seconds(6))
+                throw .requestTimedOut
+            }
+        } else {
+            await client.setDropOutboundHeartbeatPongsForTesting(true)
+        }
+
+        let deadline = startedAt + .milliseconds(2850)
+        var tornDown = false
+        while ContinuousClock.now < deadline {
+            let active = await arbiter.activeSessionID
+            let openLanes = await client.hasOpenLanes
+            if active == nil, !openLanes {
+                tornDown = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(tornDown == true)
+        #expect(ContinuousClock.now - startedAt < .seconds(3))
     }
 }
