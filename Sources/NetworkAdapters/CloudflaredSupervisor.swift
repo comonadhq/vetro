@@ -20,6 +20,9 @@ import TransportCore
     }
 
     public final class SystemCloudflaredProcessHandle: CloudflaredProcessHandle {
+        static let maxBufferedStderrLines = 256
+        static let maxBufferedPartialLineBytes = 16384
+
         public let stderrLines: AsyncStream<String>
         private let stderrContinuation: AsyncStream<String>.Continuation
         private let process: Process
@@ -29,7 +32,9 @@ import TransportCore
         init(process: Process, stderrPipe: Pipe) {
             self.process = process
             self.stderrPipe = stderrPipe
-            let (stream, continuation) = AsyncStream<String>.makeStream()
+            let (stream, continuation) = AsyncStream<String>.makeStream(
+                bufferingPolicy: .bufferingNewest(Self.maxBufferedStderrLines)
+            )
             stderrLines = stream
             stderrContinuation = continuation
             let buffer = Mutex<String>("")
@@ -57,6 +62,9 @@ import TransportCore
                     while let newline = current.firstIndex(of: "\n") {
                         lines.append(String(current[..<newline]))
                         current.removeSubrange(...newline)
+                    }
+                    if current.utf8.count > Self.maxBufferedPartialLineBytes {
+                        current = String(current.suffix(Self.maxBufferedPartialLineBytes))
                     }
                     return lines
                 }

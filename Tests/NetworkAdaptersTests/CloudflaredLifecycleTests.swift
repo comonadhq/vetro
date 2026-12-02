@@ -218,6 +218,27 @@ import TransportCore
                 #expect(error != .requestTimedOut)
             }
         }
+
+        @Test("SystemCloudflaredProcessHandle bounds buffered stderr lines when unconsumed")
+        func systemCloudflaredHandleBoundsBufferedStderrLines() async throws {
+            let runner = SystemCloudflaredProcessRunner()
+            let handle = try runner.launch(
+                CloudflaredProcessLaunch(
+                    executableURL: URL(fileURLWithPath: "/bin/sh"),
+                    arguments: ["-c", "i=0; while [ $i -lt 400 ]; do echo line-$i >&2; i=$((i+1)); done"],
+                    environment: [:]
+                )
+            )
+            let exitCode = await handle.waitUntilExit()
+            #expect(exitCode == 0)
+            try await Task.sleep(for: .milliseconds(50))
+            var collected: [String] = []
+            for await line in handle.stderrLines {
+                collected.append(line)
+            }
+            #expect(collected.count <= SystemCloudflaredProcessHandle.maxBufferedStderrLines)
+            #expect(collected.last == "line-399")
+        }
     }
 
     private actor LifecycleGate {
