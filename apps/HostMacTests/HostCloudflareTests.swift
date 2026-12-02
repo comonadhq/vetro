@@ -199,276 +199,53 @@ struct HostCloudflareTests {
         #expect(controller.cloudflareState.loopbackPort == nil)
         #expect(controller.dualWebSocketServer == nil)
     }
-}
 
-@MainActor
-private func makeHostCFController(
-    runner: StubHostCloudflaredRunner,
-    peerStore: InMemoryPeerStore = InMemoryPeerStore(),
-    configStore: HostCloudflareConfigStore? = nil,
-    jwk: [String: String]? = nil,
-    onBitrate: (@Sendable (Int) -> Void)? = nil
-) throws -> HostSessionController {
-    let jwksData = try JSONSerialization.data(withJSONObject: ["keys": jwk.map { [$0] } ?? []])
-    return HostSessionController(
-        hostStaticKey: NoisePrivateKey(),
-        hostName: "Studio Mac",
-        enableBonjour: false,
-        peerStore: peerStore,
-        captureSource: StubDisplayCaptureSource(
-            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
-        ),
-        encoderFactory: { config throws(CaptureError) in
-            onBitrate?(config.targetBitrateBps)
-            return try VideoToolboxEncoder(configuration: config)
-        },
-        inputInjector: StubHIDInjector(),
-        accessibilityChecker: StubAccessibilityChecker(trusted: true),
-        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-        lanAddressResolver: { "192.168.1.44" },
-        cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner),
-        cloudflareConfigStore: configStore,
-        cloudflareJWKSFetcher: StaticHostJWKSFetcher(data: jwksData),
-        clock: { 1_800_000_000 }
-    )
-}
-
-@MainActor
-private func assertWelcomeAndProfile(
-    client: ClientDualWebSocketTransport,
-    controller: HostSessionController,
-    lastBitrate: () -> Int?
-) async throws {
-    let helloPayload = try ControlMessage.hello(
-        protocolVersion: ControlMessage.currentProtocolVersion,
-        deviceName: "Alex iPhone",
-        supportsHEVC: true
-    ).encode()
-    try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
-    let welcomeFrame = try await client.receiveFrame()
-    let welcome = try ControlMessage.decode(welcomeFrame.payload)
-    if case .welcome = welcome {} else {
-        Issue.record("Expected welcome control frame, got \(welcome)")
-    }
-    #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
-    #expect(lastBitrate() == TransportProfile.cloudflareTunnel.initialBitrateBps)
-}
-
-@MainActor
-private func runQuickTunnelPairAttempt(
-    controller: HostSessionController,
-    clientKey: NoisePrivateKey,
-    endpoint: DualWebSocketEndpoint,
-    offer: ActivePairingOffer,
-    approve: Bool
-) async throws {
-    let hostPublicKey = try #require(controller.hostPublicKey)
-    let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-    defer { Task { await client.close() } }
-    let task = Task {
-        try await client.pair(
-            endpoint: endpoint,
-            hostPublicKey: hostPublicKey,
-            ticketID: offer.ticket.ticketID,
-            preSharedKey: offer.ticket.preSharedKey,
-            clientName: "Quick Phone"
+    @Test("Quick Tunnel expires while idle even during an active LAN session and cleans up route and listener")
+    func quickTunnelExpiresIdleDuringActiveLANSession() async throws {
+        let nowBox = Mutex<Int64>(1_800_000_000)
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://idle-fox.trycloudflare.com"])
+        let peerStore = InMemoryPeerStore()
+        let clientKey = NoisePrivateKey()
+        try await peerStore.savePeer(
+            PairedPeer(
+                id: "lan-1",
+                name: "LAN iPad",
+                publicKey: clientKey.publicKey,
+                pairedAtUnixSeconds: 1_800_000_000
+            )
         )
+        let controller = try makeHostCFController(
+            runner: runner,
+            peerStore: peerStore,
+            clock: { nowBox.withLock { $0 } }
+        )
+        controller.cloudflareState.quickTunnelGuard = QuickTunnelGuard(
+            isEnabled: false,
+            requiresHostApproval: true,
+            maxIdleSeconds: 60
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let handle = try await runner.waitForLastHandle()
+        let quicPort = try #require(controller.listeningPort)
+        let hostKey = try #require(controller.hostPublicKey)
+
+        let lanClient = ClientQuicTransport(clientStaticKey: clientKey)
+        defer { Task { await lanClient.close() } }
+        _ = try await lanClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey)
+        try await waitUntil { controller.activeSessionID != nil }
+        let lanSessionID = try #require(controller.activeSessionID)
+        #expect(controller.activeTransportKind == .localNetwork)
+
+        nowBox.withLock { $0 += 90 }
+        try await Task.sleep(for: .milliseconds(250))
+
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(!controller.cloudflareState.isQuickTunnelEnabled)
+        #expect(controller.dualWebSocketServer == nil)
+        #expect(handle.wasTerminated)
+        #expect(controller.activeSessionID == lanSessionID)
     }
-    try await waitUntilQuickApprovalVisible(on: controller)
-    if approve {
-        controller.approveQuickTunnelPairing()
-        _ = try await task.value
-    } else {
-        controller.denyQuickTunnelPairing()
-        await #expect(throws: NetworkAdapterError.quickTunnelApprovalDenied) {
-            _ = try await task.value
-        }
-    }
-}
-
-@MainActor
-private func waitUntilQuickApprovalVisible(on controller: HostSessionController) async throws {
-    for _ in 0 ..< 100 {
-        if controller.cloudflareState.pendingQuickTunnelApproval != nil {
-            return
-        }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("Timed out waiting for Quick Tunnel approval prompt")
-}
-
-private final class InMemoryHostCFKeychain: KeychainRecordBackend, Sendable {
-    private let entries = Mutex<[String: Data]>([:])
-
-    func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
-        entries.withLock { $0["\(service)::\(account)"] }
-    }
-
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
-        entries.withLock { $0["\(service)::\(account)"] = data }
-    }
-
-    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
-        entries.withLock { _ = $0.removeValue(forKey: "\(service)::\(account)") }
-    }
-}
-
-private struct StaticHostJWKSFetcher: CloudflareJWKSFetcher {
-    let data: Data
-    func fetchJWKS(from _: URL) async throws(NetworkAdapterError) -> Data {
-        data
-    }
-}
-
-private struct HostJWKFixture {
-    let jwk: [String: String]
-    let signJWT: ([String: Any]) throws -> String
-
-    func signOwnerJWT(email: String) throws -> String {
-        try signJWT([
-            "iss": "https://comonad.cloudflareaccess.com",
-            "aud": ["vetro-aud"],
-            "exp": 1_800_000_900,
-            "email": email
-        ])
-    }
-}
-
-private func makeHostES256Fixture(kid: String) throws -> HostJWKFixture {
-    let privateKey = P256.Signing.PrivateKey()
-    let rawPub = privateKey.publicKey.rawRepresentation
-    let jwk: [String: String] = [
-        "kid": kid,
-        "kty": "EC",
-        "crv": "P-256",
-        "alg": "ES256",
-        "x": NoiseEncoding.encodeBase64URL(Data(rawPub.prefix(32))),
-        "y": NoiseEncoding.encodeBase64URL(Data(rawPub.suffix(32)))
-    ]
-    return HostJWKFixture(jwk: jwk) { claims in
-        let headerData = try JSONSerialization.data(withJSONObject: ["alg": "ES256", "kid": kid, "typ": "JWT"])
-        let payloadData = try JSONSerialization.data(withJSONObject: claims)
-        let signingInput = "\(NoiseEncoding.encodeBase64URL(headerData)).\(NoiseEncoding.encodeBase64URL(payloadData))"
-        let sig = try privateKey.signature(for: Data(signingInput.utf8)).rawRepresentation
-        return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
-    }
-}
-
-private struct StaticBinaryProvider: CloudflaredBinaryProviding {
-    func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
-        URL(fileURLWithPath: "/usr/bin/true")
-    }
-}
-
-private final class StubHostCloudflaredHandle: CloudflaredProcessHandle {
-    private struct HandleState {
-        var terminated = false
-        var exited = false
-        var status: Int32 = 0
-        var waiter: CheckedContinuation<Int32, Never>?
-    }
-
-    let stderrLines: AsyncStream<String>
-    private let stderrContinuation: AsyncStream<String>.Continuation
-    private let state = Mutex<HandleState>(HandleState())
-
-    init(lines: [String]) {
-        let (stream, continuation) = AsyncStream<String>.makeStream()
-        stderrLines = stream
-        stderrContinuation = continuation
-        for line in lines {
-            continuation.yield(line)
-        }
-    }
-
-    var wasTerminated: Bool {
-        state.withLock { $0.terminated }
-    }
-
-    func emit(_ line: String) {
-        stderrContinuation.yield(line)
-    }
-
-    func finish() {
-        stderrContinuation.finish()
-    }
-
-    func simulateExit(status: Int32) {
-        stderrContinuation.finish()
-        let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-            current.exited = true
-            current.status = status
-            let captured = current.waiter
-            current.waiter = nil
-            return captured
-        }
-        waiter?.resume(returning: status)
-    }
-
-    func terminate() async {
-        stderrContinuation.finish()
-        let waiter = state.withLock { current -> CheckedContinuation<Int32, Never>? in
-            current.terminated = true
-            current.exited = true
-            current.status = 0
-            let captured = current.waiter
-            current.waiter = nil
-            return captured
-        }
-        waiter?.resume(returning: 0)
-    }
-
-    func waitUntilExit() async -> Int32 {
-        await withCheckedContinuation { continuation in
-            let immediate: Int32? = state.withLock { current in
-                if current.exited {
-                    return current.status
-                }
-                current.waiter = continuation
-                return nil
-            }
-            if let immediate {
-                continuation.resume(returning: immediate)
-            }
-        }
-    }
-}
-
-private final class StubHostCloudflaredRunner: CloudflaredProcessRunning {
-    private let recorded = Mutex<[CloudflaredProcessLaunch]>([])
-    private let handles = Mutex<[StubHostCloudflaredHandle]>([])
-    private let stderrLines: [String]
-
-    init(stderrLines: [String]) {
-        self.stderrLines = stderrLines
-    }
-
-    var launches: [CloudflaredProcessLaunch] {
-        recorded.withLock { $0 }
-    }
-
-    func launch(_ request: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
-        recorded.withLock { $0.append(request) }
-        let handle = StubHostCloudflaredHandle(lines: stderrLines)
-        handles.withLock { $0.append(handle) }
-        return handle
-    }
-
-    func waitForLastHandle() async throws -> StubHostCloudflaredHandle {
-        for _ in 0 ..< 100 {
-            if let handle = handles.withLock({ $0.last }) {
-                return handle
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        throw NetworkAdapterError.connectionClosed
-    }
-}
-
-private func makeStubCloudflaredSupervisor(runner: StubHostCloudflaredRunner) -> CloudflaredSupervisor {
-    CloudflaredSupervisor(
-        binaryProvider: StaticBinaryProvider(),
-        processRunner: runner,
-        clock: { 1_800_000_000 }
-    )
 }

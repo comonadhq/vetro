@@ -119,7 +119,6 @@ final class HostSessionController {
     var cancelledManualSASAttempts: Set<UUID> = []
     var quickTunnelApprovalWaiter: PendingQuickTunnelApprovalWaiter?
     var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
-    @ObservationIgnored var quickTunnelExpiryTask: Task<Void, Never>?
     @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
@@ -395,5 +394,24 @@ final class HostSessionController {
             lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
             throw .peerPersistenceFailed("\(error)")
         }
+    }
+}
+
+extension HostSessionController {
+    func clearActiveSessionState() {
+        isSharingBadgeVisible = false
+        isCaptureActive = false
+        activeSessionID = nil
+        activeTransportKind = .localNetwork
+        activeSessionHasDisplayBounds = false
+        activeSessionWelcomeSent = false
+        activePeerPublicKey = nil
+        activePeerName = nil
+        activeShortAuthenticationString = nil
+        notifyBadgeObserver()
+    }
+
+    func notifyBadgeObserver() {
+        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 }

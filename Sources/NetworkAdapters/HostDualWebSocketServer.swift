@@ -40,6 +40,7 @@ public actor HostDualWebSocketServer {
     var boundMediaAttachments: [UUID: BoundMediaAttachment] = [:]
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
     var mediaRegistrationHook: (@Sendable () async -> Void)?
+    private var quickTunnelLastActivityUnixSeconds: Int64?
     private(set) var noiseHandshakeAttemptCount = 0
 
     struct BoundMediaAttachment {
@@ -74,6 +75,9 @@ public actor HostDualWebSocketServer {
         self.routeMode = routeMode
         self.clock = clock
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
+        if case let .quickTunnel(_, startedAt) = routeMode {
+            quickTunnelLastActivityUnixSeconds = startedAt
+        }
     }
 
     public init(
@@ -100,6 +104,9 @@ public actor HostDualWebSocketServer {
         self.routeMode = routeMode
         self.clock = clock
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
+        if case let .quickTunnel(_, startedAt) = routeMode {
+            quickTunnelLastActivityUnixSeconds = startedAt
+        }
     }
 
     public var boundPort: UInt16? {
@@ -109,6 +116,7 @@ public actor HostDualWebSocketServer {
     public func setRouteMode(_ mode: HostDualWebSocketRouteMode) async {
         routeMode = mode
         if case let .quickTunnel(policyGuard, startedAt) = mode {
+            quickTunnelLastActivityUnixSeconds = startedAt
             let isStillActive = (try? policyGuard.validateActive(
                 startedAtUnixSeconds: startedAt,
                 nowUnixSeconds: clock()
@@ -116,7 +124,17 @@ public actor HostDualWebSocketServer {
             if !isStillActive {
                 await arbiter.disconnectSessions(forTransportKind: .cloudflareQuickTunnel)
             }
+        } else {
+            quickTunnelLastActivityUnixSeconds = nil
         }
+    }
+
+    public func recordQuickTunnelActivity() {
+        guard case let .quickTunnel(_, startedAt) = routeMode else {
+            return
+        }
+        let baseline = quickTunnelLastActivityUnixSeconds ?? startedAt
+        quickTunnelLastActivityUnixSeconds = max(baseline, clock())
     }
 
     public func droppedMediaFrameCount(forSession sessionID: UUID? = nil) async -> UInt64 {
@@ -354,8 +372,14 @@ private extension HostDualWebSocketServer {
                 requiresQuickTunnelApproval: false
             )
         case let .quickTunnel(policyGuard, startedAt):
+            let now = clock()
+            if await arbiter.activeSessionID != nil,
+               await arbiter.activeTransportKind == .cloudflareQuickTunnel {
+                quickTunnelLastActivityUnixSeconds = max(quickTunnelLastActivityUnixSeconds ?? startedAt, now)
+            }
+            let lastActivity = quickTunnelLastActivityUnixSeconds ?? startedAt
             do throws(AccessPolicyError) {
-                try policyGuard.validateActive(startedAtUnixSeconds: startedAt, nowUnixSeconds: clock())
+                try policyGuard.validateActive(startedAtUnixSeconds: lastActivity, nowUnixSeconds: now)
             } catch .quickTunnelDisabled {
                 throw .quickTunnelDisabled
             } catch {

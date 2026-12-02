@@ -233,6 +233,9 @@ extension HostSessionController {
             let previousSessionID = activeSessionID
             activeSessionID = session.sessionID
             activeTransportKind = session.transportKind
+            if session.transportKind == .cloudflareQuickTunnel {
+                await recordQuickTunnelSessionActivity()
+            }
             activeSessionHasDisplayBounds = false
             activeSessionWelcomeSent = false
             activePeerPublicKey = session.peerPublicKey
@@ -256,7 +259,11 @@ extension HostSessionController {
             guard activeSessionID == sessionID else {
                 return
             }
+            let wasQuickTunnel = activeTransportKind == .cloudflareQuickTunnel
             clearActiveSessionState()
+            if wasQuickTunnel {
+                await recordQuickTunnelSessionActivity()
+            }
             await captureCoordinator.stop(ownerID: sessionID)
         }
     }
@@ -477,22 +484,5 @@ extension HostSessionController {
             isCaptureActive = false
             lastErrorMessage = "\(error)"
         }
-    }
-
-    func clearActiveSessionState() {
-        isSharingBadgeVisible = false
-        isCaptureActive = false
-        activeSessionID = nil
-        activeTransportKind = .localNetwork
-        activeSessionHasDisplayBounds = false
-        activeSessionWelcomeSent = false
-        activePeerPublicKey = nil
-        activePeerName = nil
-        activeShortAuthenticationString = nil
-        notifyBadgeObserver()
-    }
-
-    func notifyBadgeObserver() {
-        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 }

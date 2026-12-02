@@ -54,6 +54,60 @@ import TransportCore
             #expect(await quickSupervisor.state == .stopped)
             #expect(await quickSupervisor.activeRoute == nil)
         }
+
+        @Test("Quick Tunnel stays alive during active Quick session and expires after idle")
+        func quickTunnelExpiryRespectsActivityAndExpiresWhenIdle() async throws {
+            let nowBox = Mutex<Int64>(1_800_000_000)
+            let activeBox = Mutex<Bool>(true)
+            let expiredEpochs = Mutex<[UInt64?]>([])
+            let runner = ControlledCloudflaredRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: ImmediateBinaryProvider(),
+                processRunner: runner,
+                clock: { nowBox.withLock { $0 } },
+                quickTunnelStartupTimeoutSeconds: 5.0,
+                quickTunnelPollIntervalSeconds: 0.02
+            )
+            await supervisor.setQuickTunnelActivityChecker { activeBox.withLock { $0 } }
+            await supervisor.setQuickTunnelExpiryHandler { epoch in
+                expiredEpochs.withLock { $0.append(epoch) }
+            }
+
+            let guardPolicy = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 60)
+            let startTask = Task {
+                try await supervisor.startQuickTunnel(
+                    localPort: 8443,
+                    policyGuard: guardPolicy,
+                    startedAtUnixSeconds: 1_800_000_000,
+                    startEpoch: 7
+                )
+            }
+            let handle = try await runner.waitForHandle(at: 0)
+            handle.emitStderr("INF https://active-fox.trycloudflare.com")
+            let route = try await startTask.value
+            #expect(route == .cloudflareQuickTunnel(hostname: "active-fox.trycloudflare.com"))
+
+            nowBox.withLock { $0 += 120 }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!handle.wasTerminated)
+            #expect(await supervisor.activeRoute == route)
+            #expect(expiredEpochs.withLock { $0.isEmpty })
+
+            activeBox.withLock { $0 = false }
+            nowBox.withLock { $0 += 30 }
+            try await Task.sleep(for: .milliseconds(80))
+            #expect(!handle.wasTerminated)
+            #expect(await supervisor.activeRoute == route)
+
+            nowBox.withLock { $0 += 35 }
+            for _ in 0 ..< 50 where await supervisor.activeRoute != nil {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(handle.wasTerminated)
+            #expect(await supervisor.state == .stopped)
+            #expect(await supervisor.activeRoute == nil)
+            #expect(expiredEpochs.withLock { $0 } == [7])
+        }
     }
 
     private actor LifecycleGate {

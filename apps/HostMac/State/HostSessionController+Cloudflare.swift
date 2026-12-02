@@ -147,9 +147,16 @@ extension HostSessionController {
             guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
                 throw .connectionClosed
             }
+            await supervisor.setQuickTunnelActivityChecker { [weak self] in
+                await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
+            }
+            await supervisor.setQuickTunnelExpiryHandler { [weak self] expiredEpoch in
+                await self?.handleQuickTunnelExpired(epoch: expiredEpoch)
+            }
             route = try await supervisor.startQuickTunnel(
                 localPort: boundPort,
                 policyGuard: policyGuard,
+                startedAtUnixSeconds: startedAt,
                 startEpoch: startEpoch
             )
             guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
@@ -166,15 +173,31 @@ extension HostSessionController {
         cloudflareState.loopbackPort = boundPort
         cloudflareState.quickTunnelExpiresAtUnixSeconds = startedAt + policyGuard.maxIdleSeconds
         cloudflareState.statusSummary = "Quick: \(route.canonicalString)"
-        scheduleQuickTunnelExpiryWatch(startedAt: startedAt, maxIdleSeconds: policyGuard.maxIdleSeconds)
         return route
+    }
+
+    var isQuickTunnelSessionActive: Bool {
+        activeSessionID != nil && activeTransportKind == .cloudflareQuickTunnel
+    }
+
+    func recordQuickTunnelSessionActivity() async {
+        await cloudflaredSupervisor?.recordQuickTunnelActivity()
+        await dualWebSocketServer?.recordQuickTunnelActivity()
+    }
+
+    func handleQuickTunnelExpired(epoch: UInt64?) async {
+        guard cloudflareState.isQuickTunnelEnabled else {
+            return
+        }
+        if let epoch, cloudflareEpoch != epoch {
+            return
+        }
+        await stopCloudflareTunnel()
     }
 
     func stopCloudflareTunnel() async {
         cloudflareEpoch &+= 1
         let stopEpoch = cloudflareEpoch
-        quickTunnelExpiryTask?.cancel()
-        quickTunnelExpiryTask = nil
         resolvePendingQuickTunnelApproval(false)
         let existingServer = dualWebSocketServer
         dualWebSocketServer = nil
@@ -312,23 +335,5 @@ extension HostSessionController {
             accessAllowedEmails: emails
         )
         try? store.save(config: config, tunnelToken: token)
-    }
-
-    private func scheduleQuickTunnelExpiryWatch(startedAt: Int64, maxIdleSeconds: Int64) {
-        quickTunnelExpiryTask?.cancel()
-        quickTunnelExpiryTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.cloudflareState.isQuickTunnelEnabled else {
-                    return
-                }
-                let elapsed = self.clock() - startedAt
-                if elapsed >= maxIdleSeconds, self.activeSessionID == nil {
-                    await self.stopCloudflareTunnel()
-                    return
-                }
-                let remaining = max(1, min(maxIdleSeconds - elapsed, 15))
-                try? await Task.sleep(for: .seconds(remaining))
-            }
-        }
     }
 }

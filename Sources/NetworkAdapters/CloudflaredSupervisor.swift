@@ -128,35 +128,59 @@ import TransportCore
 
     public actor CloudflaredSupervisor {
         public typealias Clock = @Sendable () -> Int64
-        public typealias ExpiryHandler = @Sendable () async -> Void
+        public typealias ActivityChecker = @Sendable () async -> Bool
+        public typealias ExpiryHandler = @Sendable (UInt64?) async -> Void
 
         private let binaryProvider: any CloudflaredBinaryProviding
         private let processRunner: any CloudflaredProcessRunning
         private let clock: Clock
         private let quickTunnelStartupTimeoutSeconds: TimeInterval
+        private let quickTunnelPollIntervalSeconds: TimeInterval
 
         private var activeHandle: (any CloudflaredProcessHandle)?
         private var monitorTask: Task<Void, Never>?
         private var expiryTask: Task<Void, Never>?
+        private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
         private var generation: UInt64 = 0
         private var minimumAllowedEpoch: UInt64 = 0
+        private var lastQuickTunnelActivityUnixSeconds: Int64 = 0
         public private(set) var state: CloudflaredTunnelState = .stopped
 
         public init(
             binaryProvider: any CloudflaredBinaryProviding = DefaultCloudflaredBinaryProvider(),
             processRunner: any CloudflaredProcessRunning = SystemCloudflaredProcessRunner(),
             clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
-            quickTunnelStartupTimeoutSeconds: TimeInterval = 15.0
+            quickTunnelStartupTimeoutSeconds: TimeInterval = 15.0,
+            quickTunnelPollIntervalSeconds: TimeInterval = 1.0
         ) {
             self.binaryProvider = binaryProvider
             self.processRunner = processRunner
             self.clock = clock
             self.quickTunnelStartupTimeoutSeconds = max(0.5, quickTunnelStartupTimeoutSeconds)
+            self.quickTunnelPollIntervalSeconds = max(0.01, quickTunnelPollIntervalSeconds)
+        }
+
+        public func setQuickTunnelActivityChecker(_ checker: ActivityChecker?) {
+            quickTunnelActivityChecker = checker
         }
 
         public func setQuickTunnelExpiryHandler(_ handler: ExpiryHandler?) {
             onQuickTunnelExpired = handler
+        }
+
+        public func recordQuickTunnelActivity() {
+            guard case let .runningQuick(route, startedAt, expiresAt) = state else {
+                return
+            }
+            let now = clock()
+            let idleBudget = max(60, expiresAt - lastQuickTunnelActivityUnixSeconds)
+            lastQuickTunnelActivityUnixSeconds = max(lastQuickTunnelActivityUnixSeconds, now)
+            state = .runningQuick(
+                route: route,
+                startedAtUnixSeconds: startedAt,
+                expiresAtUnixSeconds: lastQuickTunnelActivityUnixSeconds + idleBudget
+            )
         }
 
         public var activeRoute: TransportRoute? {
@@ -202,11 +226,12 @@ import TransportCore
         public func startQuickTunnel(
             localPort: UInt16,
             policyGuard: QuickTunnelGuard,
+            startedAtUnixSeconds: Int64? = nil,
             startEpoch: UInt64? = nil
         ) async throws(NetworkAdapterError) -> TransportRoute {
-            let startedAt = clock()
+            let startedAt = startedAtUnixSeconds ?? clock()
             do throws(AccessPolicyError) {
-                try policyGuard.validateActive(startedAtUnixSeconds: startedAt, nowUnixSeconds: startedAt)
+                try policyGuard.validateActive(startedAtUnixSeconds: startedAt, nowUnixSeconds: clock())
             } catch .quickTunnelDisabled {
                 throw .quickTunnelDisabled
             } catch {
@@ -246,13 +271,18 @@ import TransportCore
                 await handle.terminate()
                 throw .connectionClosed
             }
-            let expiresAt = startedAt + policyGuard.maxIdleSeconds
+            lastQuickTunnelActivityUnixSeconds = max(startedAt, clock())
+            let expiresAt = lastQuickTunnelActivityUnixSeconds + policyGuard.maxIdleSeconds
             state = .runningQuick(route: route, startedAtUnixSeconds: startedAt, expiresAtUnixSeconds: expiresAt)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
                 self.handleProcessExit(handle: handle, status: code)
             }
-            scheduleQuickTunnelExpiry(afterSeconds: policyGuard.maxIdleSeconds)
+            scheduleQuickTunnelIdleWatch(
+                generation: startGeneration,
+                startEpoch: startEpoch,
+                policyGuard: policyGuard
+            )
             return route
         }
 
@@ -332,25 +362,71 @@ import TransportCore
             }
         }
 
-        private func scheduleQuickTunnelExpiry(afterSeconds seconds: Int64) {
+        private func scheduleQuickTunnelIdleWatch(
+            generation expectedGeneration: UInt64,
+            startEpoch: UInt64?,
+            policyGuard: QuickTunnelGuard
+        ) {
             expiryTask?.cancel()
+            let pollNanoseconds = UInt64(max(10, Int(quickTunnelPollIntervalSeconds * 1000))) * 1_000_000
             expiryTask = Task {
-                do {
-                    try await Task.sleep(for: .seconds(seconds))
-                } catch {
-                    return
+                while !Task.isCancelled {
+                    do {
+                        try await Task.sleep(nanoseconds: pollNanoseconds)
+                    } catch {
+                        return
+                    }
+                    let shouldStop = await self.evaluateQuickTunnelIdleExpiry(
+                        expectedGeneration: expectedGeneration,
+                        startEpoch: startEpoch,
+                        policyGuard: policyGuard
+                    )
+                    if shouldStop {
+                        return
+                    }
                 }
-                await self.expireQuickTunnelIfRunning()
             }
         }
 
-        private func expireQuickTunnelIfRunning() async {
-            guard case .runningQuick = state else {
-                return
+        private func evaluateQuickTunnelIdleExpiry(
+            expectedGeneration: UInt64,
+            startEpoch: UInt64?,
+            policyGuard: QuickTunnelGuard
+        ) async -> Bool {
+            guard generation == expectedGeneration, case .runningQuick = state else {
+                return true
             }
-            await stop()
-            if let onQuickTunnelExpired {
-                await onQuickTunnelExpired()
+            let isQuickSessionActive = await quickTunnelActivityChecker?() ?? false
+            guard generation == expectedGeneration, case let .runningQuick(route, startedAt, _) = state else {
+                return true
+            }
+            let now = clock()
+            if isQuickSessionActive {
+                lastQuickTunnelActivityUnixSeconds = max(lastQuickTunnelActivityUnixSeconds, now)
+                state = .runningQuick(
+                    route: route,
+                    startedAtUnixSeconds: startedAt,
+                    expiresAtUnixSeconds: lastQuickTunnelActivityUnixSeconds + policyGuard.maxIdleSeconds
+                )
+                return false
+            }
+            do throws(AccessPolicyError) {
+                try policyGuard.validateActive(
+                    startedAtUnixSeconds: lastQuickTunnelActivityUnixSeconds,
+                    nowUnixSeconds: now
+                )
+                state = .runningQuick(
+                    route: route,
+                    startedAtUnixSeconds: startedAt,
+                    expiresAtUnixSeconds: lastQuickTunnelActivityUnixSeconds + policyGuard.maxIdleSeconds
+                )
+                return false
+            } catch {
+                await stop()
+                if let onQuickTunnelExpired {
+                    await onQuickTunnelExpired(startEpoch)
+                }
+                return true
             }
         }
 
