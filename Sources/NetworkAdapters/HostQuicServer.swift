@@ -374,7 +374,10 @@ public extension HostQuicServer {
     }
 
     func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
-        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
+        guard var active = activeConnection,
+              sessionID == nil || active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
             throw .connectionClosed
         }
         let ciphertext: Data
@@ -388,9 +391,14 @@ public extension HostQuicServer {
     }
 
     func exchangeFrames(sessionID: UUID) async throws(NetworkAdapterError) {
-        while let current = activeConnection, current.id == sessionID {
+        while let current = activeConnection,
+              current.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(current) {
             let ciphertext = try await current.channel.readLengthPrefixedCiphertext()
-            guard var latest = activeConnection, latest.id == sessionID else {
+            guard var latest = activeConnection,
+                  latest.id == sessionID,
+                  isTailscaleConnectionAllowedSynchronously(latest)
+            else {
                 return
             }
             let plaintext: Data

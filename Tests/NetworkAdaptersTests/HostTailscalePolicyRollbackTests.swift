@@ -1,3 +1,4 @@
+import CoreProtocol
 import CryptoNoise
 import Foundation
 import Synchronization
@@ -235,6 +236,24 @@ struct HostTailscalePolicyRollbackTests {
         #expect(await server.activeSessionID == nil)
     }
 
+    @Test("Replacing LocalAPI immediately evicts active Tailscale sessions and blocks frame exchange")
+    func replacingLocalAPIClientImmediatelyEvictsActiveTailscaleSessionBeforeFrameExchange() async throws {
+        let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
+        let replacementLocalAPI = MutableWhoisLocalAPIClient(identities: [:])
+        defer { Task { await fixture.tearDown() } }
+
+        await fixture.server.setTailscaleLocalAPIClient(replacementLocalAPI)
+        #expect(await replacementLocalAPI.whoisCallCount == 0)
+        #expect(await fixture.server.activeSessionID == nil)
+        #expect(await fixture.server.activePeerPublicKey == nil)
+
+        let payload = try ControlMessage.ping(timestampMs: 42).encode()
+        let frame = try WireFrame(channel: .control, payload: payload)
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            try await fixture.server.sendFrame(frame, forSession: fixture.initialSessionID)
+        }
+    }
+
     private func makeDisplacedTailscaleFixture(
         loginName: String,
         secondRemoteAddress: String = "192.168.1.50",
@@ -305,6 +324,7 @@ private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
     private var identities: [String: TailscalePeerIdentity]
     private var gatedAddress: String?
     private var gate: ReadyDeliveryGate?
+    private(set) var whoisCallCount = 0
 
     init(identities: [String: TailscalePeerIdentity]) {
         self.identities = identities
@@ -324,6 +344,7 @@ private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        whoisCallCount += 1
         if gatedAddress == remoteAddress, let armedGate = gate {
             gatedAddress = nil
             gate = nil

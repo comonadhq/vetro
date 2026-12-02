@@ -8,26 +8,18 @@ public extension HostQuicServer {
         tailscaleLocalAPIClient = client
         tailscaleLocalAPIGeneration &+= 1
         tailscalePolicyGeneration &+= 1
-        let policyGeneration = tailscalePolicyGeneration
         let inFlightWhois = Array(activeWhoisTasks.values)
         activeWhoisTasks.removeAll()
-        if client == nil {
-            var channelsToClose: [QuicStreamChannel] = []
-            for connection in trackedTailscaleConnections() {
-                channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
-            }
-            for whoisTask in inFlightWhois {
-                whoisTask.cancel()
-            }
-            for channel in channelsToClose {
-                await channel.close()
-            }
-            return
+        var channelsToClose: [QuicStreamChannel] = []
+        for connection in trackedTailscaleConnections() {
+            channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
         }
         for whoisTask in inFlightWhois {
             whoisTask.cancel()
         }
-        await revalidateTrackedTailscaleConnections(forPolicyGeneration: policyGeneration)
+        for channel in channelsToClose {
+            await channel.close()
+        }
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
@@ -69,11 +61,12 @@ extension HostQuicServer {
             return true
         }
         guard tailscaleLocalAPIClient != nil,
-              connection.tailscaleLocalAPIGeneration == tailscaleLocalAPIGeneration
+              connection.tailscaleLocalAPIGeneration == tailscaleLocalAPIGeneration,
+              let identity = connection.tailscalePeerIdentity
         else {
             return false
         }
-        return isCachedTailscaleIdentityAllowed(connection)
+        return (try? tailscalePeerPolicy.authorize(identity)) != nil
     }
 
     func isTailscaleConnectionStillAuthorized(_ connection: ActiveConnection) -> Bool {
@@ -91,8 +84,7 @@ extension HostQuicServer {
         var channelsToClose: [QuicStreamChannel] = []
         for connection in trackedTailscaleConnections() {
             if connection.remoteAddress != nil,
-               tailscaleLocalAPIClient != nil,
-               isCachedTailscaleIdentityAllowed(connection) {
+               isTailscaleConnectionAllowedSynchronously(connection) {
                 pendingWhois.append(connection)
             } else {
                 channelsToClose.append(contentsOf: evictTrackedSessionSynchronously(connection.id))
@@ -155,7 +147,7 @@ extension HostQuicServer {
             return
         }
         guard let remoteAddress = currentConnection.remoteAddress,
-              isCachedTailscaleIdentityAllowed(currentConnection)
+              isTailscaleConnectionAllowedSynchronously(currentConnection)
         else {
             await disconnectSessionIfTracked(connection.id)
             return
@@ -230,15 +222,5 @@ extension HostQuicServer {
             return displaced.tailscalePolicyGeneration >= minimumGeneration
         }
         return false
-    }
-
-    private func isCachedTailscaleIdentityAllowed(_ connection: ActiveConnection) -> Bool {
-        guard connection.transportKind == .tailscaleDirect else {
-            return true
-        }
-        guard let identity = connection.tailscalePeerIdentity else {
-            return false
-        }
-        return (try? tailscalePeerPolicy.authorize(identity)) != nil
     }
 }
