@@ -66,4 +66,58 @@ struct FailoverPlannerTests {
         planner.resetForNetworkChange()
         #expect(try planner.nextAttempt() == first)
     }
+
+    @Test("Free remote filtering removes remote routes while keeping LAN and fails when none remain")
+    func freeFilteringRemovesRemoteRoutes() throws {
+        let mixed: [TransportRoute] = [
+            .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
+            .cloudflareNamedTunnel(hostname: "mac.example.com"),
+            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .localNetwork(host: "192.168.1.10", port: 7443)
+        ]
+
+        let planner = try FailoverPlanner(routes: mixed, allowRemote: false)
+        #expect(planner.orderedRoutes == [.localNetwork(host: "192.168.1.10", port: 7443)])
+
+        let remoteOnly: [TransportRoute] = [
+            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .cloudflareNamedTunnel(hostname: "mac.example.com")
+        ]
+        #expect(throws: TransportError.noAvailableRoutes) {
+            _ = try FailoverPlanner(routes: remoteOnly, allowRemote: false)
+        }
+
+        let fullPlanner = try FailoverPlanner(routes: mixed, allowRemote: true)
+        let lanOnly = try fullPlanner.filtered(allowRemote: false)
+        #expect(lanOnly.orderedRoutes == [.localNetwork(host: "192.168.1.10", port: 7443)])
+    }
+
+    @Test("FailoverPlanner nextCycle exposes ordered cycle routes and capped backoff")
+    func failoverNextCycleOrderingAndBackoff() throws {
+        let routes: [TransportRoute] = [
+            .cloudflareNamedTunnel(hostname: "mac.example.com"),
+            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .localNetwork(host: "192.168.1.10", port: 7443)
+        ]
+        var planner = try FailoverPlanner(routes: routes, baseBackoffMs: 400, maxBackoffMs: 800, maxCycles: 2)
+
+        let cycle0 = try planner.nextCycle()
+        #expect(cycle0.cycleNumber == 0)
+        #expect(cycle0.cycleDelayMs == 0)
+        #expect(cycle0.attempts.map(\.route) == [
+            .localNetwork(host: "192.168.1.10", port: 7443),
+            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .cloudflareNamedTunnel(hostname: "mac.example.com")
+        ])
+        #expect(cycle0.attempts.map(\.delayBeforeAttemptMs) == [0, 150, 150])
+
+        let cycle1 = try planner.nextCycle()
+        #expect(cycle1.cycleNumber == 1)
+        #expect(cycle1.cycleDelayMs == 400)
+        #expect(cycle1.attempts.map(\.delayBeforeAttemptMs) == [400, 150, 150])
+
+        #expect(throws: TransportError.retriesExhausted) {
+            _ = try planner.nextCycle()
+        }
+    }
 }

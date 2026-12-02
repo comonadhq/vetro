@@ -72,12 +72,42 @@ public struct CongestionSnapshot: Equatable, Sendable {
     public let rttMs: Double
     public let pendingMediaFrames: Int
     public let packetLossRatio: Double
+    public let hasUnrecoveredGap: Bool
 
-    public init(rttMs: Double, pendingMediaFrames: Int, packetLossRatio: Double) {
+    public init(
+        rttMs: Double,
+        pendingMediaFrames: Int,
+        packetLossRatio: Double,
+        hasUnrecoveredGap: Bool = false
+    ) {
         self.rttMs = max(0, rttMs.isFinite ? rttMs : 0)
         self.pendingMediaFrames = max(0, pendingMediaFrames)
         let finiteLoss = packetLossRatio.isFinite ? packetLossRatio : 1
         self.packetLossRatio = min(1, max(0, finiteLoss))
+        self.hasUnrecoveredGap = hasUnrecoveredGap
+    }
+
+    public init(
+        rttMs: Double?,
+        pendingMediaFrames: Int,
+        packetLossRatio: Double?,
+        hasUnrecoveredGap: Bool = false
+    ) {
+        self.init(
+            rttMs: rttMs ?? 0,
+            pendingMediaFrames: pendingMediaFrames,
+            packetLossRatio: packetLossRatio ?? 0,
+            hasUnrecoveredGap: hasUnrecoveredGap
+        )
+    }
+
+    public static func windowDropRatio(droppedDelta: UInt64, sentDelta: UInt64) -> Double {
+        let total = droppedDelta.addingReportingOverflow(sentDelta)
+        let denominator = total.overflow ? UInt64.max : total.partialValue
+        guard denominator > 0 else {
+            return 0
+        }
+        return min(1, max(0, Double(droppedDelta) / Double(denominator)))
     }
 }
 
@@ -115,6 +145,9 @@ public struct AdaptiveRateController: Equatable, Sendable {
     }
 
     public mutating func evaluate(_ snapshot: CongestionSnapshot) -> BitrateDecision {
+        if snapshot.hasUnrecoveredGap {
+            awaitingKeyframeRecovery = true
+        }
         if snapshot.pendingMediaFrames >= profile.maxPendingMediaFrames {
             consecutiveHealthySamples = 0
             awaitingKeyframeRecovery = true
@@ -127,7 +160,7 @@ public struct AdaptiveRateController: Equatable, Sendable {
             )
         }
 
-        if snapshot.packetLossRatio > 0.02 || snapshot.rttMs > profile.highRttThresholdMs {
+        if snapshot.packetLossRatio >= 0.02 || snapshot.rttMs > profile.highRttThresholdMs {
             consecutiveHealthySamples = 0
             currentBitrateBps = clampBitrate(Int(Double(currentBitrateBps) * 0.8))
             currentFPS = clampFPS(currentFPS - 5)

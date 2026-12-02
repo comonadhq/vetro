@@ -12,6 +12,18 @@ public struct FailoverAttempt: Equatable, Sendable {
     }
 }
 
+public struct FailoverCycle: Equatable, Sendable {
+    public let cycleNumber: Int
+    public let cycleDelayMs: UInt64
+    public let attempts: [FailoverAttempt]
+
+    public init(cycleNumber: Int, cycleDelayMs: UInt64, attempts: [FailoverAttempt]) {
+        self.cycleNumber = cycleNumber
+        self.cycleDelayMs = cycleDelayMs
+        self.attempts = attempts
+    }
+}
+
 public struct FailoverPlanner: Equatable, Sendable {
     public let orderedRoutes: [TransportRoute]
     public let baseBackoffMs: UInt64
@@ -23,11 +35,13 @@ public struct FailoverPlanner: Equatable, Sendable {
 
     public init(
         routes: [TransportRoute],
+        allowRemote: Bool = true,
         baseBackoffMs: UInt64 = 500,
         maxBackoffMs: UInt64 = 15000,
         maxCycles: Int = 5
     ) throws(TransportError) {
-        let deduplicated = Self.deduplicateAndSort(routes)
+        let eligible = Self.filterRoutes(routes, allowRemote: allowRemote)
+        let deduplicated = Self.deduplicateAndSort(eligible)
         guard !deduplicated.isEmpty else {
             throw .noAvailableRoutes
         }
@@ -35,6 +49,30 @@ public struct FailoverPlanner: Equatable, Sendable {
         self.baseBackoffMs = max(50, baseBackoffMs)
         self.maxBackoffMs = max(self.baseBackoffMs, maxBackoffMs)
         self.maxCycles = max(1, maxCycles)
+    }
+
+    public static func filterRoutes(_ routes: [TransportRoute], allowRemote: Bool) -> [TransportRoute] {
+        if allowRemote {
+            return routes
+        }
+        return routes.filter { route in
+            switch route {
+            case .localNetwork:
+                true
+            case .tailscaleDirect, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                false
+            }
+        }
+    }
+
+    public func filtered(allowRemote: Bool) throws(TransportError) -> FailoverPlanner {
+        try FailoverPlanner(
+            routes: orderedRoutes,
+            allowRemote: allowRemote,
+            baseBackoffMs: baseBackoffMs,
+            maxBackoffMs: maxBackoffMs,
+            maxCycles: maxCycles
+        )
     }
 
     public mutating func nextAttempt() throws(TransportError) -> FailoverAttempt {
@@ -57,6 +95,27 @@ public struct FailoverPlanner: Equatable, Sendable {
             completedCycles += 1
         }
         return attempt
+    }
+
+    public mutating func nextCycle() throws(TransportError) -> FailoverCycle {
+        guard completedCycles < maxCycles else {
+            throw .retriesExhausted
+        }
+        if routeIndex != 0 {
+            routeIndex = 0
+            completedCycles += 1
+            guard completedCycles < maxCycles else {
+                throw .retriesExhausted
+            }
+        }
+        var attempts: [FailoverAttempt] = []
+        attempts.reserveCapacity(orderedRoutes.count)
+        let cycleNumber = completedCycles
+        for _ in 0 ..< orderedRoutes.count {
+            try attempts.append(nextAttempt())
+        }
+        let cycleDelayMs = attempts.first?.delayBeforeAttemptMs ?? 0
+        return FailoverCycle(cycleNumber: cycleNumber, cycleDelayMs: cycleDelayMs, attempts: attempts)
     }
 
     public mutating func resetForNetworkChange() {
