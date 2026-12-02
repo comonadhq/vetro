@@ -53,7 +53,7 @@ public struct ControlHeartbeat: Sendable {
         let halfInterval = policy.interval / 2
         let quarterTimeout = policy.timeout / 4
         let candidate = min(halfInterval, quarterTimeout)
-        return max(.milliseconds(10), candidate)
+        return max(.milliseconds(10), min(.milliseconds(50), candidate))
     }
 
     public mutating func tick(at now: ContinuousClock.Instant) -> ControlHeartbeatAction {

@@ -323,3 +323,31 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         return await condition()
     }
 }
+
+extension DualWebSocketTeardownAndHeartbeatTests {
+    @Test("Default heartbeat tick cadence expires within 2.5 seconds even after boundary misses")
+    func defaultHeartbeatTickCadenceStaysWithinThreeSecondBudget() {
+        let t0 = ContinuousClock.now
+        var heartbeat = ControlHeartbeat(policy: .default, now: t0)
+        let cadence = heartbeat.tickCadence
+        var now = t0 + cadence - .milliseconds(1)
+        var expiredAt: Duration?
+        for _ in 0 ..< 100 {
+            let action = heartbeat.tick(at: now)
+            if action == .expired {
+                expiredAt = now - t0
+                break
+            }
+            if case .sendPing = action {
+                now = now + cadence - .milliseconds(1)
+            } else {
+                now += cadence
+            }
+        }
+        guard let expiredAt else {
+            Issue.record("Expected default ControlHeartbeat to expire")
+            return
+        }
+        #expect(expiredAt < .milliseconds(2500))
+    }
+}
