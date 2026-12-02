@@ -113,6 +113,8 @@ final class HostSessionController {
     let hostDisplayName: String
     let enableBonjour: Bool
     let clock: HostQuicServer.Clock
+    let controlHeartbeatPolicy: ControlHeartbeatPolicy
+    let tunnelCongestionSampleInterval: Duration
     let identityStore: HostIdentityStore?
 
     var manualSASWaiter: PendingManualSASWaiter?
@@ -122,6 +124,7 @@ final class HostSessionController {
     @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
+    @ObservationIgnored var tunnelCongestionTask: Task<Void, Never>?
     @ObservationIgnored var hostingEpoch: UInt64 = 0
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
@@ -174,7 +177,9 @@ final class HostSessionController {
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
         cloudflareConfigStore: HostCloudflareConfigStore? = nil,
         cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
-        clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
+        clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
+        controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
+        tunnelCongestionSampleInterval: Duration = .milliseconds(250)
     ) {
         self.peerStore = peerStore
         self.accessibilityChecker = accessibilityChecker
@@ -190,6 +195,8 @@ final class HostSessionController {
         hostDisplayName = hostName
         self.enableBonjour = enableBonjour
         self.clock = clock
+        self.controlHeartbeatPolicy = controlHeartbeatPolicy
+        self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
@@ -261,9 +268,9 @@ final class HostSessionController {
                 }
             }
             await previousStop?.value
-            await inputPolicyTask?.value
+            stopTunnelCongestionSampler()
             await stopCloudflareTunnel()
-            await inputEngine.endSession(nil, reason: .stopHosting)
+            await endSessionSerialized(nil, reason: .stopHosting)
             await captureCoordinator.stop()
             await server?.stop()
             if hostingEpoch == stopEpoch {
@@ -337,31 +344,6 @@ final class HostSessionController {
         resolvePendingManualSAS(false)
     }
 
-    func setViewOnly(_ enabled: Bool) async {
-        if !enabled, isForcedViewOnly {
-            isViewOnly = true
-            notifyBadgeObserver()
-            return
-        }
-        isViewOnly = enabled
-        notifyBadgeObserver()
-        await enqueueInputPolicyUpdate { [weak self] epoch in
-            guard let self else {
-                return
-            }
-            await self.applyInteractivePolicy(
-                enabled: !enabled,
-                epoch: epoch,
-                releaseReason: enabled ? .viewOnlyEnabled : nil,
-                notifyClient: true
-            )
-        }
-    }
-
-    func recheckPermissions() async {
-        await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
-    }
-
     func revokePeer(_ peer: PairedPeer) async throws {
         let publicKey: NoisePublicKey
         do {
@@ -371,8 +353,9 @@ final class HostSessionController {
         }
         if activePeerPublicKey == publicKey {
             let revokedSessionID = activeSessionID
+            stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await inputEngine.endSession(revokedSessionID, reason: .revocation)
+            await endSessionSerialized(revokedSessionID, reason: .revocation)
             await captureCoordinator.stop(ownerID: revokedSessionID)
         }
         if let activeServer = server {
@@ -398,7 +381,8 @@ final class HostSessionController {
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
             tailscaleLocalAPIClient: tailscaleLocalAPIClient,
-            tailscalePeerPolicy: tailscalePeerPolicy
+            tailscalePeerPolicy: tailscalePeerPolicy,
+            controlHeartbeatPolicy: controlHeartbeatPolicy
         )
         sessionArbiter = arbiter
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)

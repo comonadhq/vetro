@@ -1,0 +1,212 @@
+import CoreProtocol
+import Foundation
+import InputEngine
+import NetworkAdapters
+
+extension HostSessionController {
+    func setViewOnly(_ enabled: Bool) async {
+        if !enabled, isForcedViewOnly {
+            isViewOnly = true
+            notifyBadgeObserver()
+            return
+        }
+        isViewOnly = enabled
+        notifyBadgeObserver()
+        await enqueueInputPolicyUpdate { [weak self] epoch in
+            guard let self else {
+                return
+            }
+            await self.applyInteractivePolicy(
+                enabled: !enabled,
+                epoch: epoch,
+                releaseReason: enabled ? .viewOnlyEnabled : nil,
+                notifyClient: true
+            )
+        }
+    }
+
+    func recheckPermissions() async {
+        await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
+    }
+
+    func enqueueInputPolicyUpdate(
+        supersedesPrevious: Bool = true,
+        _ operation: @escaping @MainActor (UInt64) async -> Void
+    ) async {
+        if supersedesPrevious {
+            inputPolicyEpoch &+= 1
+        }
+        let epoch = inputPolicyEpoch
+        let previousTask = inputPolicyTask
+        let nextTask = Task { @MainActor in
+            await previousTask?.value
+            guard inputPolicyEpoch == epoch else {
+                return
+            }
+            await operation(epoch)
+        }
+        inputPolicyTask = nextTask
+        await nextTask.value
+    }
+
+    func serializeOnInputPolicyQueue(_ operation: @escaping @MainActor () async -> Void) async {
+        let previousTask = inputPolicyTask
+        let nextTask = Task { @MainActor in
+            await previousTask?.value
+            await operation()
+        }
+        inputPolicyTask = nextTask
+        await nextTask.value
+    }
+
+    func endSessionSerialized(_ sessionID: UUID?, reason: InputReleaseReason) async {
+        await serializeOnInputPolicyQueue { [weak self] in
+            guard let self else {
+                return
+            }
+            await self.inputEngine.endSession(sessionID, reason: reason)
+        }
+    }
+
+    func applyInteractivePolicy(
+        enabled: Bool,
+        epoch: UInt64,
+        releaseReason: InputReleaseReason?,
+        notifyClient: Bool
+    ) async {
+        let targetSessionID = activeSessionID
+        if enabled {
+            await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
+        } else {
+            await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
+        }
+        guard inputPolicyEpoch == epoch else {
+            return
+        }
+        let advertisedInputEnabled = enabled && activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+        if notifyClient,
+           activeSessionWelcomeSent,
+           let targetSessionID,
+           activeSessionID == targetSessionID,
+           let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            try? await sessionArbiter?.sendFrame(frame, forSession: targetSessionID)
+        }
+        notifyBadgeObserver()
+    }
+
+    func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
+        let accessibilityTrusted = accessibilityChecker.isAccessibilityTrusted()
+        let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
+        screenRecordingBannerMessage = screenGranted
+            ? nil
+            : "Screen Recording permission is required to stream macOS displays."
+
+        if accessibilityTrusted {
+            let wasForced = isForcedViewOnly
+            isForcedViewOnly = false
+            accessibilityBannerMessage = nil
+            notifyBadgeObserver()
+            await enqueueInputPolicyUpdate(supersedesPrevious: wasForced) { [weak self] epoch in
+                guard let self else {
+                    return
+                }
+                await self.inputEngine.flushPendingReleasesIfTrusted()
+                guard self.inputPolicyEpoch == epoch, wasForced else {
+                    return
+                }
+                await self.applyInteractivePolicy(
+                    enabled: !self.isViewOnly && !self.isForcedViewOnly,
+                    epoch: epoch,
+                    releaseReason: self.isViewOnly ? .viewOnlyEnabled : nil,
+                    notifyClient: true
+                )
+            }
+        } else {
+            isForcedViewOnly = true
+            isViewOnly = true
+            accessibilityBannerMessage =
+                "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            notifyBadgeObserver()
+            await enqueueInputPolicyUpdate { [weak self] epoch in
+                guard let self else {
+                    return
+                }
+                await self.applyInteractivePolicy(
+                    enabled: false,
+                    epoch: epoch,
+                    releaseReason: releaseHeldInputsOnLoss ? .permissionRevoked : nil,
+                    notifyClient: releaseHeldInputsOnLoss
+                )
+            }
+        }
+    }
+
+    func syncStableSessionInputState(for sessionID: UUID, on host: HostSessionArbiter) async -> Bool? {
+        while activeSessionID == sessionID {
+            let targetInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            await syncSessionInputState(targetInputEnabled, for: sessionID, on: host)
+            guard activeSessionID == sessionID else {
+                return nil
+            }
+            let latestInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            if latestInputEnabled == targetInputEnabled {
+                return latestInputEnabled
+            }
+        }
+        return nil
+    }
+
+    func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostSessionArbiter) async {
+        if enabled {
+            try? await host.setInputEnabled(true, forSession: sessionID)
+            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, activeSessionHasDisplayBounds else {
+                return
+            }
+            await inputEngine.setInputEnabled(true, forSession: sessionID)
+        } else {
+            await inputEngine.setInputEnabled(false, forSession: sessionID)
+            guard activeSessionID == sessionID else {
+                return
+            }
+            try? await host.setInputEnabled(false, forSession: sessionID)
+        }
+    }
+
+    private func enableInteractivePolicy(for targetSessionID: UUID?, epoch: UInt64) async {
+        await sessionArbiter?.setDefaultInputEnabled(true)
+        guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
+            return
+        }
+        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && activeSessionHasDisplayBounds
+        try? await sessionArbiter?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
+        guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
+            return
+        }
+        await inputEngine.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
+    }
+
+    private func disableInteractivePolicy(
+        for targetSessionID: UUID?,
+        epoch: UInt64,
+        releaseReason: InputReleaseReason?
+    ) async {
+        if let releaseReason {
+            await inputEngine.setInputEnabled(
+                false,
+                forSession: targetSessionID,
+                releaseReason: releaseReason
+            )
+            guard inputPolicyEpoch == epoch else {
+                return
+            }
+        }
+        await sessionArbiter?.setDefaultInputEnabled(false)
+        guard inputPolicyEpoch == epoch else {
+            return
+        }
+        if let targetSessionID, activeSessionID == targetSessionID {
+            try? await sessionArbiter?.setInputEnabled(false, forSession: targetSessionID)
+        }
+    }
+}
