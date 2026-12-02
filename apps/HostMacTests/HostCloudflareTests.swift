@@ -118,6 +118,7 @@ struct HostCloudflareTests {
             offer: approvedOffer,
             approve: true
         )
+        try await waitUntil { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
 
         await controller.stopCloudflareTunnel()
@@ -174,6 +175,7 @@ struct HostCloudflareTests {
             preSharedKey: offer.ticket.preSharedKey,
             clientName: "Service Token iPad"
         )
+        try await waitUntil { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
     }
 }
@@ -357,6 +359,7 @@ extension HostCloudflareTests {
         defer { Task { await client.close() } }
         let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey)
+        try await waitUntil { controller.activeSessionID != nil }
         #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
     }
 
