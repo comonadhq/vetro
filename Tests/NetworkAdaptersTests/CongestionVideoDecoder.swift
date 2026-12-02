@@ -12,9 +12,15 @@ struct DecodedVideoPicture: Equatable, Sendable {
 }
 
 final class CongestionVideoTracker: Sendable {
+    private struct RecordedKeyframe: Sendable {
+        let packet: VideoFramePacket
+        let isPostGap: Bool
+    }
+
     private struct State {
         var lastSequence: UInt64?
         var sawSequenceGap = false
+        var pendingKeyframes: [RecordedKeyframe] = []
         var decodedInitialKeyframes = 0
         var decodedPostGapPictures: [DecodedVideoPicture] = []
         var decodeFailures = 0
@@ -30,28 +36,40 @@ final class CongestionVideoTracker: Sendable {
     private let state = Mutex(State())
 
     func observe(_ packet: VideoFramePacket) {
-        let isPostGap = state.withLock { current -> Bool in
+        state.withLock { current in
             if let previous = current.lastSequence, packet.sequence > previous &+ 1 {
                 current.sawSequenceGap = true
             }
             current.lastSequence = packet.sequence
-            return current.sawSequenceGap && packet.sequence > 0
-        }
-        guard packet.isKeyframe else {
-            return
-        }
-        let decoded = CongestionVideoDecoder.decodeKeyframe(packet)
-        state.withLock { current in
-            guard let decoded else {
-                current.decodeFailures += 1
+            guard packet.isKeyframe else {
                 return
             }
-            if isPostGap {
-                current.decodedPostGapPictures.append(decoded)
-            } else {
-                current.decodedInitialKeyframes += 1
+            let isPostGap = current.sawSequenceGap && packet.sequence > 0
+            current.pendingKeyframes.append(RecordedKeyframe(packet: packet, isPostGap: isPostGap))
+        }
+    }
+
+    func decodePendingAndSnapshot() -> Snapshot {
+        let batch = state.withLock { current -> [RecordedKeyframe] in
+            let drained = current.pendingKeyframes
+            current.pendingKeyframes.removeAll(keepingCapacity: true)
+            return drained
+        }
+        for entry in batch {
+            let decoded = CongestionVideoDecoder.decodeKeyframe(entry.packet)
+            state.withLock { current in
+                guard let decoded else {
+                    current.decodeFailures += 1
+                    return
+                }
+                if entry.isPostGap {
+                    current.decodedPostGapPictures.append(decoded)
+                } else {
+                    current.decodedInitialKeyframes += 1
+                }
             }
         }
+        return snapshot()
     }
 
     func snapshot() -> Snapshot {

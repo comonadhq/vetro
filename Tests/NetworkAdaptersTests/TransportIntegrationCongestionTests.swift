@@ -39,6 +39,10 @@ struct TransportIntegrationCongestionTests {
             measuredClicks: 200,
             ackTimeout: .milliseconds(500)
         )
+        let duringBenchmarkVideo = videoTracker.snapshot()
+        #expect(duringBenchmarkVideo.decodedInitialKeyframes == 0)
+        #expect(duringBenchmarkVideo.decodedPostGapPictures.isEmpty)
+        #expect(duringBenchmarkVideo.decodeFailures == 0)
         let stats = harness.proxy.stats()
         #expect(stats.clientToHostDroppedPackets > 0)
         #expect(stats.hostToClientDroppedPackets > 0)
@@ -350,7 +354,7 @@ private extension TransportIntegrationCongestionTests {
             let bitrates = await harness.encoderProbe.updatedBitrates
             let keyframes = await harness.encoderProbe.emittedKeyframes
             let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
-            let videoSnapshot = videoTracker.snapshot()
+            let videoSnapshot = videoTracker.decodePendingAndSnapshot()
             let didReduce = didBitrateDecrease(initial: initialBitrate, updates: bitrates)
             if didReduce,
                keyframes >= 2,
@@ -373,7 +377,7 @@ private extension TransportIntegrationCongestionTests {
             didReduceBitrate: didBitrateDecrease(initial: initialBitrate, updates: bitrates),
             emittedKeyframes: keyframes,
             observedControlRTT: rtt != nil,
-            videoSnapshot: videoTracker.snapshot()
+            videoSnapshot: videoTracker.decodePendingAndSnapshot()
         )
     }
 
