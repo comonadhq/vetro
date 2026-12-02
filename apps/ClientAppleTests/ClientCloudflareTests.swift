@@ -125,6 +125,58 @@ struct ClientCloudflareTests {
         #expect(store.upgradePromptReason == .remoteTransport)
         #expect(store.pairedHosts.contains { $0.publicKeyHex == paired.publicKeyHex })
     }
+
+    @Test("Fresh Client pairing on Access-protected cf:// surfaces cloudflareAccessRequired with hostname for retry")
+    func freshClientPairingSurfacesCloudflareAccessRequiredAndRetries() async throws {
+        let jwkFixture = try makeClientES256Fixture(kid: "fresh-cf-1")
+        let validator = try makeClientAccessValidator(fixture: jwkFixture)
+        let hostKey = NoisePrivateKey()
+        let server = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            routeMode: .namedTunnel(accessValidator: validator)
+        )
+        let arbiter = await server.arbiter
+        let loopbackPort = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let validJWT = try jwkFixture.signOwnerJWT(email: "owner@comonad.co.uk")
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(productID: StoreKitProductID.personalLifetime.rawValue, expirationDate: nil)
+        ])
+        let store = makeCloudflareStore(
+            keychain: InMemoryClientKeychainBackend(),
+            billingClient: billingClient,
+            webSignInJWT: validJWT,
+            loopbackPort: loopbackPort
+        )
+        await store.refreshEntitlement()
+
+        let ticket = await arbiter.beginPairing(mode: .qrCode)
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: ticket.preSharedKey,
+            expiresAtUnixSeconds: 1_900_000_000,
+            endpoints: ["cf://fresh-mac.example.com"],
+            hostName: "Fresh Mac"
+        ).encodeURI()
+
+        do {
+            _ = try await store.pairWithQRURI(uri)
+            Issue.record("Expected cloudflareAccessRequired on first pairing without Access credentials")
+        } catch {
+            if case let .cloudflareAccessRequired(hostname, _) = error {
+                #expect(hostname == "fresh-mac.example.com")
+            } else {
+                Issue.record("Expected cloudflareAccessRequired, got \(error)")
+            }
+        }
+
+        _ = try await store.signInToCloudflareAccessWeb(hostname: "fresh-mac.example.com")
+        let paired = try await store.pairWithQRURI(uri)
+        #expect(paired.cloudflareNamedHostname == "fresh-mac.example.com")
+    }
 }
 
 @MainActor

@@ -16,6 +16,10 @@ struct PairingSheetView: View {
     @State private var isPairing = false
     @State private var scanResetToken = 0
     @State private var pairingTask: Task<Void, Never>?
+    @State private var cloudflareAuthHostname: String?
+    @State private var pendingAuthRetryHostname: String?
+    @State private var pendingRetryURI: String?
+    @State private var pendingRetryManual = false
 
     var body: some View {
         NavigationStack {
@@ -33,10 +37,19 @@ struct PairingSheetView: View {
                 }
 
                 if let errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
+                    VStack(spacing: 6) {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                        if let hostname = pendingAuthRetryHostname {
+                            Button("Configure Cloudflare Access (\(hostname))") {
+                                cloudflareAuthHostname = hostname
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.horizontal)
                 }
 
                 if mode == .qrCode {
@@ -57,6 +70,22 @@ struct PairingSheetView: View {
             }
             .onDisappear {
                 cancelPairing()
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { cloudflareAuthHostname != nil },
+                    set: { presented in
+                        if !presented {
+                            cloudflareAuthHostname = nil
+                        }
+                    }
+                )
+            ) {
+                if let hostname = cloudflareAuthHostname {
+                    CloudflareAuthSheetView(store: store, hostname: hostname) {
+                        retryAfterCloudflareAuth()
+                    }
+                }
             }
         }
     }
@@ -129,6 +158,11 @@ struct PairingSheetView: View {
                     .autocorrectionDisabled()
             }
             Section {
+                if let cfHostname = parsedManualCloudflareHostname {
+                    Button("Configure Cloudflare Access") {
+                        cloudflareAuthHostname = cfHostname
+                    }
+                }
                 Button(isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
                     submitManualPairing()
                 }
@@ -137,9 +171,53 @@ struct PairingSheetView: View {
         }
     }
 
+    private var parsedManualCloudflareHostname: String? {
+        guard let route = try? QRScannerAdapter.parseTransportRoute(manualInput.hostAddress),
+              case let .cloudflareNamedTunnel(hostname) = route
+        else {
+            return nil
+        }
+        return hostname
+    }
+
+    private func retryAfterCloudflareAuth() {
+        cloudflareAuthHostname = nil
+        pendingAuthRetryHostname = nil
+        errorMessage = nil
+        if let uri = pendingRetryURI {
+            pendingRetryURI = nil
+            submitQRURI(uri)
+        } else if pendingRetryManual {
+            pendingRetryManual = false
+            submitManualPairing()
+        }
+    }
+
     private func cancelPairing() {
         pairingTask?.cancel()
         pairingTask = nil
+    }
+
+    private func handlePairingError(
+        _ error: ClientPairingError,
+        retryURI: String?,
+        retryManual: Bool
+    ) {
+        if Task.isCancelled {
+            return
+        }
+        if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
+            dismiss()
+            return
+        }
+        if case let .cloudflareAccessRequired(hostname, _) = error {
+            pendingAuthRetryHostname = hostname
+            pendingRetryURI = retryURI
+            pendingRetryManual = retryManual
+            cloudflareAuthHostname = hostname
+        }
+        errorMessage = error.userMessage
+        scanResetToken &+= 1
     }
 
     private func submitQRURI(_ rawURI: String) {
@@ -147,31 +225,20 @@ struct PairingSheetView: View {
             return
         }
         errorMessage = nil
+        pendingAuthRetryHostname = nil
+        pendingRetryURI = nil
+        pendingRetryManual = false
         isPairing = true
         pairingTask = Task {
             defer {
                 isPairing = false
                 pairingTask = nil
             }
-            do {
+            do throws(ClientPairingError) {
                 _ = try await store.pairWithQRURI(rawURI)
                 dismiss()
-            } catch let error as ClientPairingError {
-                if Task.isCancelled {
-                    return
-                }
-                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
-                    dismiss()
-                    return
-                }
-                errorMessage = error.userMessage
-                scanResetToken &+= 1
             } catch {
-                if Task.isCancelled {
-                    return
-                }
-                errorMessage = "\(error)"
-                scanResetToken &+= 1
+                handlePairingError(error, retryURI: rawURI, retryManual: false)
             }
         }
     }
@@ -181,31 +248,20 @@ struct PairingSheetView: View {
             return
         }
         errorMessage = nil
+        pendingAuthRetryHostname = nil
+        pendingRetryURI = nil
+        pendingRetryManual = false
         isPairing = true
         pairingTask = Task {
             defer {
                 isPairing = false
                 pairingTask = nil
             }
-            do {
+            do throws(ClientPairingError) {
                 _ = try await store.pairWithManualInput(manualInput)
                 dismiss()
-            } catch let error as ClientPairingError {
-                if Task.isCancelled {
-                    return
-                }
-                if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
-                    dismiss()
-                    return
-                }
-                errorMessage = error.userMessage
-                scanResetToken &+= 1
             } catch {
-                if Task.isCancelled {
-                    return
-                }
-                errorMessage = "\(error)"
-                scanResetToken &+= 1
+                handlePairingError(error, retryURI: nil, retryManual: true)
             }
         }
     }

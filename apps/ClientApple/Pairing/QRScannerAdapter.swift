@@ -177,7 +177,7 @@ extension QRScannerAdapter {
     }
 }
 
-private extension QRScannerAdapter {
+extension QRScannerAdapter {
     static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         if trimmed.hasPrefix("[") {
             return try parseBracketedIPv6Endpoint(trimmed)
@@ -276,6 +276,7 @@ private extension QRScannerAdapter {
     ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, persistedEndpoints: [String]) {
         var lastError: NetworkAdapterError?
         var blockedRemoteByTier = false
+        var cloudflareAuthFailure: (hostname: String, reason: String)?
         var reclassifiedByCanonical: [String: String] = [:]
         for route in plan.dialRoutes {
             if Task.isCancelled {
@@ -286,31 +287,13 @@ private extension QRScannerAdapter {
             if resolution.effectiveRoute != route {
                 reclassifiedByCanonical[route.canonicalString] = resolution.effectiveRoute.canonicalString
             }
-            let outcome: DialTargetAttemptOutcome
-            switch resolution {
-            case .blockedByTier:
-                blockedRemoteByTier = true
-                continue
-            case let .unresolvable(effectiveRoute):
-                lastError = .connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)")
-                continue
-            case let .ready(target):
-                outcome = await attemptDialTarget(
-                    target,
-                    plan: plan,
-                    identityKey: identity.key,
-                    context: context,
-                    onProvisionalSAS: onProvisionalSAS
-                )
-            case let .readyDualWSS(target):
-                outcome = await attemptDualWSSPair(
-                    target: target,
-                    plan: plan,
-                    identityKey: identity.key,
-                    context: context,
-                    onProvisionalSAS: onProvisionalSAS
-                )
-            }
+            let outcome = await dispatchPairingResolution(
+                resolution,
+                plan: plan,
+                identityKey: identity.key,
+                context: context,
+                onProvisionalSAS: onProvisionalSAS
+            )
             switch outcome {
             case let .connected(transport):
                 let updatedEndpoints = applyReclassifiedEndpoints(
@@ -325,9 +308,18 @@ private extension QRScannerAdapter {
                 throw .transportFailed("\(error)")
             case let .retryableFailure(error):
                 lastError = error ?? lastError
+                if let failure = extractCloudflareAccessFailure(from: error, route: route) {
+                    cloudflareAuthFailure = failure
+                }
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+        if let cloudflareAuthFailure {
+            throw .cloudflareAccessRequired(
+                hostname: cloudflareAuthFailure.hostname,
+                reason: cloudflareAuthFailure.reason
+            )
+        }
         if lastError == nil, blockedRemoteByTier {
             throw .remoteTransportRequiresPersonal
         }

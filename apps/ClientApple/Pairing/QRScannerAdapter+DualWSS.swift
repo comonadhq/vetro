@@ -67,6 +67,52 @@ extension QRScannerAdapter {
         }
     }
 
+    func extractCloudflareAccessFailure(
+        from error: NetworkAdapterError?,
+        route: TransportRoute
+    ) -> (hostname: String, reason: String)? {
+        guard let error, case let .cloudflareNamedTunnel(hostname) = route else {
+            return nil
+        }
+        switch error {
+        case let .cloudflareAccessUnauthorized(reason), let .cloudflareAccessForbidden(reason):
+            return (hostname, reason)
+        default:
+            return nil
+        }
+    }
+
+    func dispatchPairingResolution(
+        _ resolution: PairingDialResolution,
+        plan: PairingAttemptPlan,
+        identityKey: NoisePrivateKey,
+        context: PairingExecutionContext,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async -> DialTargetAttemptOutcome {
+        switch resolution {
+        case .blockedByTier:
+            .blockedByTier
+        case let .unresolvable(effectiveRoute):
+            .retryableFailure(.connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)"))
+        case let .ready(target):
+            await attemptDialTarget(
+                target,
+                plan: plan,
+                identityKey: identityKey,
+                context: context,
+                onProvisionalSAS: onProvisionalSAS
+            )
+        case let .readyDualWSS(target):
+            await attemptDualWSSPair(
+                target: target,
+                plan: plan,
+                identityKey: identityKey,
+                context: context,
+                onProvisionalSAS: onProvisionalSAS
+            )
+        }
+    }
+
     func isDefinitiveHostRejection(_ error: NetworkAdapterError) -> Bool {
         switch error {
         case .manualVerificationDenied,

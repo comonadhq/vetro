@@ -13,6 +13,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case transportFailed(String)
     case tierLimitReached
     case remoteTransportRequiresPersonal
+    case cloudflareAccessRequired(hostname: String, reason: String)
 
     var userMessage: String {
         switch self {
@@ -33,6 +34,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .remoteTransportRequiresPersonal:
             "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
                 + "Your local network pairings stay active."
+        case let .cloudflareAccessRequired(hostname, reason):
+            "Cloudflare Access credentials are required for \(hostname): \(reason)"
         }
     }
 }
