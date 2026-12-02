@@ -378,4 +378,61 @@ extension HostSessionEdgeTests {
         try await waitUntilMain { controller.isSharingBadgeVisible }
         await controller.stopHosting()
     }
+
+    @Test("In-flight pairing request stopped during shutdown never publishes a stale offer")
+    func inFlightPairingStoppedDuringShutdownNeverPublishesOffer() async throws {
+        let gate = HostTestPauseGate()
+        let gatedTailscale = GatedPairingTailscaleClient(gate: gate)
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: []),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.50" },
+            tailscaleLocalAPIClient: gatedTailscale
+        )
+        try await controller.startHosting(port: 0)
+        await gatedTailscale.armPause()
+
+        let pairTask = Task { @MainActor in
+            try await controller.beginPairing(mode: .qrCode)
+        }
+        await gate.waitUntilPaused()
+        await controller.stopHosting()
+        await gate.release()
+
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await pairTask.value
+        }
+        #expect(controller.activePairingOffer == nil)
+    }
+}
+
+private actor GatedPairingTailscaleClient: TailscaleLocalAPIClient {
+    private let gate: HostTestPauseGate
+    private var shouldPause = false
+
+    init(gate: HostTestPauseGate) {
+        self.gate = gate
+    }
+
+    func armPause() {
+        shouldPause = true
+    }
+
+    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
+        if shouldPause {
+            shouldPause = false
+            await gate.pauseOnce()
+        }
+        throw .connectionClosed
+    }
+
+    func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        throw .connectionClosed
+    }
 }

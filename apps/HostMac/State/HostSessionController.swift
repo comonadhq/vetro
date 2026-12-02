@@ -283,8 +283,12 @@ final class HostSessionController {
         guard isHosting, let port = listeningPort, let activeServer = server, let publicKey = hostPublicKey else {
             throw NetworkAdapterError.connectionClosed
         }
+        let startEpoch = hostingEpoch
         if advertisedHost == nil, tailscaleRoute == nil {
-            await refreshTailscaleRoute(expectedEpoch: hostingEpoch)
+            await refreshTailscaleRoute(expectedEpoch: startEpoch)
+            guard isHosting, hostingEpoch == startEpoch else {
+                throw NetworkAdapterError.connectionClosed
+            }
         }
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
@@ -294,6 +298,9 @@ final class HostSessionController {
         lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
+        guard isHosting, hostingEpoch == startEpoch else {
+            throw NetworkAdapterError.connectionClosed
+        }
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
             preSharedKey: ticket.preSharedKey,
