@@ -7,12 +7,14 @@
     { "path": "Package.swift", "obligation": "FO-CONG-1" },
     { "path": "Sources/TransportCore/FailoverPlanner.swift", "obligation": "FO-ORDER-1" },
     { "path": "Sources/RateControl/AdaptiveRateController.swift", "obligation": "FO-CONG-1" },
-    { "path": "Sources/CapturePipeline/CaptureSessionCoordinator.swift", "obligation": "FO-CONG-1" },
+    { "path": "Sources/CapturePipeline/**", "obligation": "FO-CONG-1" },
     { "path": "Sources/InputEngine/InputEngine.swift", "obligation": "FO-WSS-DROP-2" },
     { "path": "Sources/NetworkAdapters/SocketOperation.swift", "obligation": "FO-PROBE-1" },
     { "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift", "obligation": "FO-PROBE-1" },
     { "path": "Sources/NetworkAdapters/NetworkPathMonitor.swift", "obligation": "FO-ORDER-1" },
-    { "path": "Sources/NetworkAdapters/ClientQuicTransport.swift", "obligation": "FO-PROBE-1" },
+    { "path": "Sources/NetworkAdapters/ClientQuicTransport*.swift", "obligation": "FO-PROBE-1" },
+    { "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift", "obligation": "FO-PROBE-1" },
+    { "path": "Sources/NetworkAdapters/NetworkAdapterError.swift", "obligation": "FO-PROBE-1" },
     { "path": "Sources/NetworkAdapters/QuicFraming.swift", "obligation": "FO-PROBE-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "FO-PROBE-1" },
     { "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift", "obligation": "FO-WSS-DROP-1" },
@@ -212,9 +214,16 @@
       {
         "concrete": {
           "path": "Sources/CapturePipeline/CaptureSessionCoordinator.swift",
+          "symbol": "selectDisplay"
+        },
+        "modelAction": "ReplaceCaptureEpoch"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CapturePipeline/CaptureSessionCoordinator.swift",
           "symbol": "reportCongestion"
         },
-        "modelAction": "ApplyCongestionUpdate"
+        "modelAction": "CommitCongestionUpdate"
       }
     ],
     "omitted": [
@@ -226,7 +235,7 @@
     "config": "formal/TransportFailoverSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite 4-route priority domain (1=LAN, 2=Tailscale, 3=Cloudflare Named, 4=Cloudflare Quick), 4 representative route availability sets, 2 session/capture epochs (1..2), explicit Free/Personal entitlement downgrade, symmetric control/media drop, pending input-release flush, and epoch-fenced congestion updates"
+      "Finite 4-route priority domain (1=LAN, 2=Tailscale, 3=Cloudflare Named, 4=Cloudflare Quick), 4 representative route availability sets, 2 session epochs (1..2), 2 same-session capture sub-epochs (0..1), explicit Free/Personal entitlement downgrade, symmetric control/media drop, pending input-release flush, and split StartCongestionUpdate/ReplaceCaptureEpoch/CommitCongestionUpdate with observable appliedRateSession and appliedRateSubEpoch"
     ],
     "fairness": ["WF_vars(FlushPendingRelease)"],
     "invariants": [
