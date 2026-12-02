@@ -79,6 +79,9 @@ struct TransportIntegrationFailoverTests {
         let endpoint = try DualWebSocketEndpoint(loopbackPort: cfPort)
         _ = try await cfClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await cfClient.close() } }
+        try await waitForCondition(timeout: .seconds(2)) {
+            await arbiter.activeSessionID != nil && connectedSessions.withLock { $0 }.count == 1
+        }
         #expect(await arbiter.activeSessionID != nil)
         #expect(connectedSessions.withLock { $0 }.count == 1)
     }
