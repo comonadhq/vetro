@@ -194,11 +194,12 @@ extension HostSessionController {
     }
 
     func recordQuickTunnelSessionActivity() async {
+        let activityEpoch = cloudflareEpoch
         await cloudflaredSupervisor?.recordQuickTunnelActivity()
         await dualWebSocketServer?.recordQuickTunnelActivity()
-        if cloudflareState.isQuickTunnelEnabled {
-            cloudflareState.quickTunnelExpiresAtUnixSeconds = await cloudflaredSupervisor?
-                .quickTunnelExpiresAtUnixSeconds
+        let refreshedExpiry = await cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds
+        if cloudflareEpoch == activityEpoch, cloudflareState.isQuickTunnelEnabled {
+            cloudflareState.quickTunnelExpiresAtUnixSeconds = refreshedExpiry
         }
     }
 
@@ -209,14 +210,21 @@ extension HostSessionController {
         if let epoch, cloudflareEpoch != epoch {
             return
         }
-        await stopCloudflareTunnel()
+        cloudflareEpoch &+= 1
+        let teardownEpoch = cloudflareEpoch
+        await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
     }
 
     func handleCloudflaredUnexpectedExit(epoch: UInt64?, status: Int32) async {
         if let epoch, cloudflareEpoch != epoch {
             return
         }
-        await stopCloudflareTunnel()
+        cloudflareEpoch &+= 1
+        let teardownEpoch = cloudflareEpoch
+        await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
+        guard cloudflareEpoch == teardownEpoch else {
+            return
+        }
         cloudflareState.statusSummary = "Failed"
         lastErrorMessage = "cloudflared exited unexpectedly (status \(status))."
     }

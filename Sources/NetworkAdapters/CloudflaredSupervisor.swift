@@ -322,6 +322,9 @@ import TransportCore
             guard isEpochAllowed(startEpoch) else {
                 throw .connectionClosed
             }
+            if let startEpoch {
+                minimumAllowedEpoch = max(minimumAllowedEpoch, startEpoch)
+            }
             let startGeneration = await stopAndAdvanceGeneration()
             guard isEpochAllowed(startEpoch), generation == startGeneration else {
                 throw .connectionClosed
@@ -346,7 +349,10 @@ import TransportCore
 
         private func stopAndAdvanceGeneration(minimumEpoch: UInt64? = nil) async -> UInt64 {
             if let minimumEpoch {
-                minimumAllowedEpoch = max(minimumAllowedEpoch, minimumEpoch)
+                guard minimumEpoch >= minimumAllowedEpoch else {
+                    return generation
+                }
+                minimumAllowedEpoch = minimumEpoch
             }
             generation &+= 1
             let currentGeneration = generation

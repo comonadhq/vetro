@@ -359,4 +359,45 @@ extension HostCloudflareTests {
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey)
         #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
     }
+
+    @Test("Stale unexpected exit teardown never marks a replacement tunnel failed")
+    func staleUnexpectedExitDoesNotOverwriteReplacementTunnelState() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "old.example.com",
+            tunnelToken: "tok-old",
+            loopbackPort: 0
+        )
+        let oldEpoch = controller.cloudflareEpoch
+        let oldHandle = try await runner.waitForLastHandle()
+        let gate = HostTestPauseGate()
+        oldHandle.setTerminateHook {
+            await gate.pauseOnce()
+        }
+
+        let exitTask = Task {
+            await controller.handleCloudflaredUnexpectedExit(epoch: oldEpoch, status: 1)
+        }
+        await gate.waitUntilPaused()
+        let replacementTask = Task {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "new.example.com",
+                tunnelToken: "tok-new",
+                loopbackPort: 0
+            )
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        await gate.release()
+
+        let replacementRoute = try await replacementTask.value
+        await exitTask.value
+        #expect(replacementRoute == .cloudflareNamedTunnel(hostname: "new.example.com"))
+        #expect(controller.cloudflareState.activeRoute == replacementRoute)
+        #expect(controller.cloudflareState.statusSummary == "Named: new.example.com")
+        #expect(controller.lastErrorMessage == nil)
+    }
 }
