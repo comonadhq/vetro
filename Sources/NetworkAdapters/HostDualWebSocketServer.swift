@@ -24,6 +24,7 @@ public actor HostDualWebSocketServer {
     let listenerID = UUID()
     private let ownsArbiter: Bool
     let clock: HostSessionArbiter.Clock
+    let mediaBindTimeoutSeconds: TimeInterval
     private let queue = DispatchQueue(label: "uk.co.comonad.vetro.host.dualwss")
 
     private var routeMode: HostDualWebSocketRouteMode
@@ -36,9 +37,16 @@ public actor HostDualWebSocketServer {
     var activeMediaChannels: [UUID: DualWebSocketMediaChannel] = [:]
     var pendingMediaBinds: [Data: PendingMediaBind] = [:]
     var pendingProbeBinds: [Data: PendingProbeBind] = [:]
+    var boundMediaAttachments: [UUID: BoundMediaAttachment] = [:]
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
     var mediaRegistrationHook: (@Sendable () async -> Void)?
     private(set) var noiseHandshakeAttemptCount = 0
+
+    struct BoundMediaAttachment {
+        let stream: LoopbackWebSocketStream
+        let boundTransport: TransportSession
+        let readyBytes: Data
+    }
 
     struct PendingMediaBind {
         let sessionID: UUID
@@ -46,6 +54,7 @@ public actor HostDualWebSocketServer {
         let mediaChannel: DualWebSocketMediaChannel
         var mediaTransport: TransportSession
         let expiresAtUnixSeconds: Int64
+        var bindWaiter: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
     }
 
     struct PendingProbeBind {
@@ -57,12 +66,14 @@ public actor HostDualWebSocketServer {
     public init(
         arbiter: HostSessionArbiter,
         routeMode: HostDualWebSocketRouteMode = .namedTunnel(accessValidator: nil),
-        clock: @escaping HostSessionArbiter.Clock = { Int64(Date().timeIntervalSince1970) }
+        clock: @escaping HostSessionArbiter.Clock = { Int64(Date().timeIntervalSince1970) },
+        mediaBindTimeoutSeconds: TimeInterval = 10.0
     ) {
         self.arbiter = arbiter
         ownsArbiter = false
         self.routeMode = routeMode
         self.clock = clock
+        self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
     }
 
     public init(
@@ -73,7 +84,8 @@ public actor HostDualWebSocketServer {
         defaultInputEnabled: Bool = true,
         clock: @escaping HostSessionArbiter.Clock = { Int64(Date().timeIntervalSince1970) },
         manualSASVerifier: @escaping HostSessionArbiter.ManualSASVerifier = { _ in false },
-        quickTunnelApprovalVerifier: @escaping HostSessionArbiter.QuickTunnelApprovalVerifier = { _ in false }
+        quickTunnelApprovalVerifier: @escaping HostSessionArbiter.QuickTunnelApprovalVerifier = { _ in false },
+        mediaBindTimeoutSeconds: TimeInterval = 10.0
     ) {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
@@ -87,6 +99,7 @@ public actor HostDualWebSocketServer {
         ownsArbiter = true
         self.routeMode = routeMode
         self.clock = clock
+        self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
     }
 
     public var boundPort: UInt16? {
@@ -169,11 +182,20 @@ public actor HostDualWebSocketServer {
         listeningPort = nil
         let pendingConnections = Array(connectingConnections.values)
         connectingConnections.removeAll()
+        let pendingBinds = Array(pendingMediaBinds.values)
         pendingMediaBinds.removeAll()
         pendingProbeBinds.removeAll()
+        let unattachedStreams = Array(boundMediaAttachments.values.map(\.stream))
+        boundMediaAttachments.removeAll()
         let mediaChannels = Array(activeMediaChannels.values)
         activeMediaChannels.removeAll()
 
+        for bind in pendingBinds {
+            bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
+        }
+        for stream in unattachedStreams {
+            await stream.close()
+        }
         for connection in pendingConnections {
             connection.cancel()
         }

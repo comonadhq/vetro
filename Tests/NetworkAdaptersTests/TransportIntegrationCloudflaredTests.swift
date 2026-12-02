@@ -235,6 +235,84 @@ struct TransportIntegrationCloudflaredTests {
         #expect(await dualWSS.pendingMediaBinds.isEmpty)
         #expect(await dualWSS.activeMediaChannels.isEmpty)
     }
+
+    @Test("Failed Dual-WSS media bind never preempts active QUIC session or emits connected")
+    func failedDualWSSMediaBindPreservesActiveQUICSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = try await makeSinglePeerStore(id: "c1", name: "iPhone", publicKey: clientKey.publicKey)
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let connectedTransports = Mutex<[PeerTransportKind]>([])
+        await arbiter.setSessionEventHandler { event in
+            if case let .connected(session) = event {
+                connectedTransports.withLock { $0.append(session.transportKind) }
+            }
+        }
+        await installPingEcho(on: arbiter)
+        let quic = HostQuicServer(arbiter: arbiter)
+        let dualWSS = HostDualWebSocketServer(arbiter: arbiter, mediaBindTimeoutSeconds: 0.25)
+        let quicPort = try await quic.listen(port: 0)
+        let wssPort = try await dualWSS.listen(port: 0)
+        defer {
+            Task {
+                await quic.stop()
+                await dualWSS.stop()
+            }
+        }
+
+        let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+        defer { Task { await quicClient.close() } }
+        _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
+        let quicSessionID = try #require(await arbiter.activeSessionID)
+
+        try await runControlOnlyReconnectWithoutMediaBind(
+            port: wssPort,
+            clientKey: clientKey,
+            hostPublicKey: hostKey.publicKey
+        )
+        try await Task.sleep(for: .milliseconds(350))
+
+        #expect(await arbiter.activeSessionID == quicSessionID)
+        #expect(await arbiter.activeTransportKind == .localNetwork)
+        #expect(connectedTransports.withLock { $0 } == [.localNetwork])
+        let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 42).encode())
+        try await quicClient.sendFrame(ping)
+        let pong = try await quicClient.receiveFrame()
+        #expect(try ControlMessage.decode(pong.payload) == .pong(timestampMs: 42))
+    }
+}
+
+private func runControlOnlyReconnectWithoutMediaBind(
+    port: UInt16,
+    clientKey: NoisePrivateKey,
+    hostPublicKey: NoisePublicKey
+) async throws {
+    let url = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
+    let session = URLSession(configuration: .ephemeral)
+    defer { session.invalidateAndCancel() }
+    let ws = session.webSocketTask(with: url)
+    ws.resume()
+    var handshake = try HandshakeState(
+        pattern: .ik,
+        role: .initiator,
+        localStatic: clientKey,
+        remoteStatic: hostPublicKey,
+        prologue: HostQuicConfiguration.protocolPrologue
+    )
+    let msg1 = try handshake.writeMessage(payload: Data())
+    let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+    try await ws.send(.data(wire))
+    guard case let .data(respBytes) = try await ws.receive(),
+          case let .accepted(msg2) = try HandshakeServerResponse.decode(respBytes)
+    else {
+        Issue.record("Expected accepted Noise message2 on control lane")
+        return
+    }
+    _ = try handshake.readMessage(msg2)
+    var transport = try handshake.finalize()
+    try await ws.send(.data(transport.encrypt(HandshakeConfirmation.clientTag)))
+    _ = try await ws.receive()
+    ws.cancel(with: .normalClosure, reason: nil)
 }
 
 private actor AsyncPauseGate {

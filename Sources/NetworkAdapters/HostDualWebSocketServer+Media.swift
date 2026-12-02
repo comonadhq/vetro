@@ -35,11 +35,27 @@ extension HostDualWebSocketServer {
             bindingToken: subsession.bindingToken,
             mediaChannel: mediaChannel,
             mediaTransport: subsession.mediaSession,
-            expiresAtUnixSeconds: clock() + Self.mediaBindTTLSeconds
+            expiresAtUnixSeconds: clock() + Self.mediaBindTTLSeconds,
+            bindWaiter: nil
         )
-        return MediaSubsessionRegistration(mediaSender: mediaChannel) { [weak self] in
-            await self?.rollbackMediaRegistration(bindID: bindID, sessionID: sessionID)
-        }
+        return MediaSubsessionRegistration(
+            mediaSender: mediaChannel,
+            awaitBind: { [weak self] () async throws(NetworkAdapterError) in
+                guard let self else {
+                    throw .connectionClosed
+                }
+                try await self.awaitMediaBind(bindID: bindID, sessionID: sessionID)
+            },
+            finishAttach: { [weak self] () async throws(NetworkAdapterError) in
+                guard let self else {
+                    throw .connectionClosed
+                }
+                try await self.finishMediaAttach(sessionID: sessionID)
+            },
+            rollback: { [weak self] in
+                await self?.rollbackMediaRegistration(bindID: bindID, sessionID: sessionID)
+            }
+        )
     }
 
     func registerProbeSubsession(controlTransport: TransportSession) throws(NetworkAdapterError) {
@@ -78,13 +94,57 @@ extension HostDualWebSocketServer {
         }
     }
 
+    func awaitMediaBind(bindID: Data, sessionID: UUID) async throws(NetworkAdapterError) {
+        if boundMediaAttachments[sessionID] != nil {
+            return
+        }
+        guard pendingMediaBinds[bindID] != nil else {
+            throw .dualWebSocketMediaBindFailed("media bind state missing")
+        }
+        let timeout = mediaBindTimeoutSeconds
+        let result: Result<Void, NetworkAdapterError>
+        do throws(NetworkAdapterError) {
+            result = try await runWithTimeout(seconds: timeout) {
+                await self.waitForMediaBindSignal(bindID: bindID, sessionID: sessionID)
+            }
+        } catch {
+            await cancelPendingMediaBind(bindID: bindID, sessionID: sessionID, error: error)
+            throw error
+        }
+        switch result {
+        case .success:
+            return
+        case let .failure(error):
+            await cancelPendingMediaBind(bindID: bindID, sessionID: sessionID, error: error)
+            throw error
+        }
+    }
+
+    func finishMediaAttach(sessionID: UUID) async throws(NetworkAdapterError) {
+        guard let attachment = boundMediaAttachments.removeValue(forKey: sessionID),
+              let mediaChannel = activeMediaChannels[sessionID]
+        else {
+            throw .dualWebSocketMediaBindFailed("bound media attachment missing")
+        }
+        do throws(NetworkAdapterError) {
+            try await attachment.stream.sendBinaryMessage(attachment.readyBytes)
+        } catch {
+            await attachment.stream.close()
+            throw error
+        }
+        await mediaChannel.attach(
+            stream: attachment.stream,
+            boundTransport: attachment.boundTransport,
+            arbiter: arbiter
+        )
+    }
+
     func completeSessionMediaBind(
         _ message: DualWebSocketMediaBindMessage,
         on stream: LoopbackWebSocketStream
     ) async {
         guard var pending = pendingMediaBinds.removeValue(forKey: message.bindID),
-              clock() <= pending.expiresAtUnixSeconds,
-              await arbiter.activeSessionID == pending.sessionID
+              clock() <= pending.expiresAtUnixSeconds
         else {
             await rejectMediaBind(on: stream)
             return
@@ -101,20 +161,16 @@ extension HostDualWebSocketServer {
               ),
               let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
         else {
+            pending.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("invalid media bind proof")))
             await rejectMediaBind(on: stream)
             return
         }
-        do throws(NetworkAdapterError) {
-            try await stream.sendBinaryMessage(readyBytes)
-        } catch {
-            await stream.close()
-            return
-        }
-        await pending.mediaChannel.attach(
+        boundMediaAttachments[pending.sessionID] = BoundMediaAttachment(
             stream: stream,
             boundTransport: pending.mediaTransport,
-            arbiter: arbiter
+            readyBytes: readyBytes
         )
+        pending.bindWaiter?.resume(returning: .success(()))
     }
 
     func completeProbeMediaBind(
@@ -154,7 +210,12 @@ extension HostDualWebSocketServer {
     }
 
     func rollbackMediaRegistration(bindID: Data, sessionID: UUID) async {
-        pendingMediaBinds.removeValue(forKey: bindID)
+        if let pending = pendingMediaBinds.removeValue(forKey: bindID) {
+            pending.bindWaiter?.resume(returning: .failure(.connectionClosed))
+        }
+        if let attachment = boundMediaAttachments.removeValue(forKey: sessionID) {
+            await attachment.stream.close()
+        }
         if let channel = activeMediaChannels.removeValue(forKey: sessionID) {
             await channel.closeMedia()
         }
@@ -163,6 +224,10 @@ extension HostDualWebSocketServer {
     func cleanupSessionMedia(sessionID: UUID) async {
         for (bindID, bind) in pendingMediaBinds where bind.sessionID == sessionID {
             pendingMediaBinds.removeValue(forKey: bindID)
+            bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
+        }
+        if let attachment = boundMediaAttachments.removeValue(forKey: sessionID) {
+            await attachment.stream.close()
         }
         if let channel = activeMediaChannels.removeValue(forKey: sessionID) {
             await channel.closeMedia()
@@ -173,9 +238,49 @@ extension HostDualWebSocketServer {
         let now = clock()
         for (bindID, bind) in pendingMediaBinds where now > bind.expiresAtUnixSeconds {
             pendingMediaBinds.removeValue(forKey: bindID)
+            bind.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("media bind expired")))
         }
         for (bindID, bind) in pendingProbeBinds where now > bind.expiresAtUnixSeconds {
             pendingProbeBinds.removeValue(forKey: bindID)
+        }
+    }
+
+    private func waitForMediaBindSignal(
+        bindID: Data,
+        sessionID: UUID
+    ) async -> Result<Void, NetworkAdapterError> {
+        if boundMediaAttachments[sessionID] != nil {
+            return .success(())
+        }
+        guard pendingMediaBinds[bindID] != nil else {
+            return .failure(.dualWebSocketMediaBindFailed("media bind cancelled"))
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if boundMediaAttachments[sessionID] != nil {
+                    continuation.resume(returning: .success(()))
+                    return
+                }
+                guard var pending = pendingMediaBinds[bindID] else {
+                    continuation.resume(returning: .failure(.dualWebSocketMediaBindFailed("media bind cancelled")))
+                    return
+                }
+                pending.bindWaiter = continuation
+                pendingMediaBinds[bindID] = pending
+            }
+        } onCancel: {
+            Task {
+                await self.cancelPendingMediaBind(bindID: bindID, sessionID: sessionID, error: .connectionClosed)
+            }
+        }
+    }
+
+    private func cancelPendingMediaBind(bindID: Data, sessionID: UUID, error: NetworkAdapterError) async {
+        if let pending = pendingMediaBinds.removeValue(forKey: bindID) {
+            pending.bindWaiter?.resume(returning: .failure(error))
+        }
+        if let attachment = boundMediaAttachments.removeValue(forKey: sessionID) {
+            await attachment.stream.close()
         }
     }
 }

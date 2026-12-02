@@ -108,6 +108,8 @@ struct PeerRouteContext: Sendable {
 
 struct MediaSubsessionRegistration: Sendable {
     let mediaSender: any HostSessionMediaSender
+    let awaitBind: (@Sendable () async throws(NetworkAdapterError) -> Void)?
+    let finishAttach: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     let rollback: @Sendable () async -> Void
 }
 

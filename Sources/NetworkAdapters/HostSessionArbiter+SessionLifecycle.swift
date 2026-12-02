@@ -184,16 +184,20 @@ extension HostSessionArbiter {
             sessionID: sessionID,
             transport: transport
         )
-        let snapshot: ValidatedInstallSnapshot
-        do throws(NetworkAdapterError) {
-            snapshot = try revalidateAfterMediaRegistration(
+        let snapshot = try await revalidateOrRollbackMedia(
+            request: request,
+            remoteKey: remoteKey,
+            mediaRegistration: mediaRegistration,
+            transport: &transport
+        )
+        if let mediaRegistration, mediaRegistration.awaitBind != nil, mediaRegistration.finishAttach != nil {
+            return try await commitDeferredMediaSession(
                 request: request,
-                remoteKey: remoteKey,
-                transport: &transport
+                sessionID: sessionID,
+                readyBytes: snapshot.readyBytes,
+                mediaRegistration: mediaRegistration,
+                state: (transport, machine)
             )
-        } catch {
-            await mediaRegistration?.rollback()
-            throw error
         }
         activeConnection = makeActiveConnection(
             sessionID: sessionID,
@@ -204,24 +208,84 @@ extension HostSessionArbiter {
         )
         liveSessionIDs.insert(sessionID)
         do throws(NetworkAdapterError) {
-            try await deliverReadyAndFinalize(
-                readyBytes: snapshot.readyBytes,
+            try await commitInstalledSession(
                 sessionID: sessionID,
                 previous: snapshot.previous,
-                attemptID: request.attemptID,
-                on: request.channel
-            )
+                attemptID: request.attemptID
+            ) { [readyDeliverySender, channel = request.channel, readyBytes = snapshot.readyBytes] () async throws(
+                NetworkAdapterError
+            ) in
+                try await readyDeliverySender(channel, readyBytes)
+            }
         } catch {
             await mediaRegistration?.rollback()
             throw error
         }
-        return AuthenticatedPeerSession(
+        return makeAuthenticatedPeerSession(
+            sessionID: sessionID,
+            request: request,
+            attempt: snapshot.attempt,
+            state: (transport, machine)
+        )
+    }
+
+    private func commitDeferredMediaSession(
+        request: SessionInstallRequest,
+        sessionID: UUID,
+        readyBytes: Data,
+        mediaRegistration: MediaSubsessionRegistration,
+        state: (transport: TransportSession, machine: SessionStateMachine)
+    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
+        guard let awaitBind = mediaRegistration.awaitBind,
+              let finishAttach = mediaRegistration.finishAttach
+        else {
+            throw .connectionClosed
+        }
+        let remoteKey = state.transport.remoteStaticPublicKey
+        do throws(NetworkAdapterError) {
+            try await readyDeliverySender(request.channel, readyBytes)
+            try await awaitBind()
+            try ensurePendingAttemptValid(request.attemptID)
+            try ensureTailscalePolicyAllows(request.routeContext)
+            guard let attempt = pendingHandshakes[request.attemptID] else { throw .unauthorizedPeer }
+            let previous = activeConnection
+            if let existing = previous, existing.peerPublicKey != remoteKey {
+                throw .hostBusy
+            }
+            activeConnection = makeActiveConnection(
+                sessionID: sessionID,
+                attempt: attempt,
+                request: request,
+                mediaRegistration: mediaRegistration,
+                state: state
+            )
+            liveSessionIDs.insert(sessionID)
+            try await commitInstalledSession(
+                sessionID: sessionID,
+                previous: previous,
+                attemptID: request.attemptID,
+                deliveryStep: finishAttach
+            )
+            return makeAuthenticatedPeerSession(sessionID: sessionID, request: request, attempt: attempt, state: state)
+        } catch {
+            await mediaRegistration.rollback()
+            throw error
+        }
+    }
+
+    private func makeAuthenticatedPeerSession(
+        sessionID: UUID,
+        request: SessionInstallRequest,
+        attempt: PendingHandshake,
+        state: (transport: TransportSession, machine: SessionStateMachine)
+    ) -> AuthenticatedPeerSession {
+        AuthenticatedPeerSession(
             sessionID: sessionID,
             peerID: request.peerID,
-            peerPublicKey: remoteKey,
-            shortAuthenticationString: transport.shortAuthenticationString,
-            wasNewlyPaired: snapshot.attempt.isPersistingPeer,
-            sessionState: machine,
+            peerPublicKey: state.transport.remoteStaticPublicKey,
+            shortAuthenticationString: state.transport.shortAuthenticationString,
+            wasNewlyPaired: attempt.isPersistingPeer,
+            sessionState: state.machine,
             transportKind: request.routeContext.transportKind
         )
     }
@@ -236,22 +300,26 @@ extension HostSessionArbiter {
         return machine
     }
 
-    private func revalidateAfterMediaRegistration(
+    private func revalidateOrRollbackMedia(
         request: SessionInstallRequest,
         remoteKey: NoisePublicKey,
+        mediaRegistration: MediaSubsessionRegistration?,
         transport: inout TransportSession
-    ) throws(NetworkAdapterError) -> ValidatedInstallSnapshot {
-        try ensurePendingAttemptValid(request.attemptID)
-        try ensureTailscalePolicyAllows(request.routeContext)
-        guard let refreshedAttempt = pendingHandshakes[request.attemptID] else {
-            throw .unauthorizedPeer
+    ) async throws(NetworkAdapterError) -> ValidatedInstallSnapshot {
+        do throws(NetworkAdapterError) {
+            try ensurePendingAttemptValid(request.attemptID)
+            try ensureTailscalePolicyAllows(request.routeContext)
+            guard let refreshedAttempt = pendingHandshakes[request.attemptID] else { throw .unauthorizedPeer }
+            let currentActive = activeConnection
+            if let existing = currentActive, existing.peerPublicKey != remoteKey {
+                throw .hostBusy
+            }
+            let readyBytes = try encodeServerHandshakeReady(transport: &transport)
+            return ValidatedInstallSnapshot(attempt: refreshedAttempt, previous: currentActive, readyBytes: readyBytes)
+        } catch {
+            await mediaRegistration?.rollback()
+            throw error
         }
-        let currentActive = activeConnection
-        if let existing = currentActive, existing.peerPublicKey != remoteKey {
-            throw .hostBusy
-        }
-        let readyBytes = try encodeServerHandshakeReady(transport: &transport)
-        return ValidatedInstallSnapshot(attempt: refreshedAttempt, previous: currentActive, readyBytes: readyBytes)
     }
 
     private func makeActiveConnection(
@@ -332,12 +400,11 @@ extension HostSessionArbiter {
         return false
     }
 
-    private func deliverReadyAndFinalize(
-        readyBytes: Data,
+    private func commitInstalledSession(
         sessionID: UUID,
         previous: ActiveConnection?,
         attemptID: UUID,
-        on channel: any HostSessionWireChannel
+        deliveryStep: @Sendable () async throws(NetworkAdapterError) -> Void
     ) async throws(NetworkAdapterError) {
         guard let attempt = pendingHandshakes[attemptID] else {
             liveSessionIDs.remove(sessionID)
@@ -352,7 +419,7 @@ extension HostSessionArbiter {
             }
         }
         do throws(NetworkAdapterError) {
-            try await readyDeliverySender(channel, readyBytes)
+            try await deliveryStep()
         } catch {
             liveSessionIDs.remove(sessionID)
             await restorePreviousConnectionIfStillValid(
