@@ -10,7 +10,7 @@ extension ClientDualWebSocketTransport {
         hostPublicKey: NoisePublicKey,
         mode: ConnectMode,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         let pattern: NoisePattern
         let psk: NoisePreSharedKey?
@@ -41,8 +41,8 @@ extension ClientDualWebSocketTransport {
         case .reconnect:
             try HandshakeClientMessage.reconnect(noiseMessage1: message1).encode()
         }
-        try await sendBinary(wire, on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
-        let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+        try await sendBinary(wire, on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
         let serverResponse = try HandshakeServerResponse.decode(respBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
         var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
@@ -53,7 +53,7 @@ extension ClientDualWebSocketTransport {
             on: wsTask,
             transport: &finalized.controlSession,
             delegate: sessionDelegate,
-            timeoutSeconds: timeoutSeconds
+            deadline: deadline
         )
         return finalized
     }
@@ -62,7 +62,7 @@ extension ClientDualWebSocketTransport {
         on wsTask: URLSessionWebSocketTask,
         transport: inout TransportSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) {
         let confirmCiphertext: Data
         do {
@@ -70,8 +70,8 @@ extension ClientDualWebSocketTransport {
         } catch {
             throw .noise(error)
         }
-        try await sendBinary(confirmCiphertext, on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
-        let finalBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+        try await sendBinary(confirmCiphertext, on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        let finalBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
         let finalResponse = try HandshakeFinalResponse.decode(finalBytes)
         switch finalResponse {
         case let .rejected(code):
@@ -97,7 +97,7 @@ extension ClientDualWebSocketTransport {
         mode: DualWebSocketMediaBindMode,
         on mediaWS: URLSessionWebSocketTask,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> TransportSession {
         var subsession = initialSubsession
         var proofPlaintext = mode == .session ? HandshakeConfirmation.mediaBindTag : HandshakeConfirmation.mediaProbeTag
@@ -114,18 +114,18 @@ extension ClientDualWebSocketTransport {
             encryptedProof: encryptedProof
         ).encode()
         do throws(NetworkAdapterError) {
-            try await sendBinary(bindWire, on: mediaWS, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+            try await sendBinary(bindWire, on: mediaWS, delegate: sessionDelegate, deadline: deadline)
             let ackBytes = try await receiveBinary(
                 on: mediaWS,
                 delegate: sessionDelegate,
-                timeoutSeconds: timeoutSeconds
+                deadline: deadline
             )
             let ack = try HandshakeFinalResponse.decode(ackBytes)
             try verifyMediaBindAck(ack, mode: mode, subsession: &subsession)
         } catch {
             switch error {
             case .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .quickTunnelDisabled,
-                 .quickTunnelExpired, .dualWebSocketMediaBindFailed:
+                 .quickTunnelExpired, .dualWebSocketMediaBindFailed, .requestTimedOut:
                 throw error
             default:
                 throw .dualWebSocketMediaBindFailed("\(error)")
@@ -232,11 +232,25 @@ extension ClientDualWebSocketTransport {
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) {
+        try await sendBinary(
+            data,
+            on: task,
+            delegate: sessionDelegate,
+            deadline: deadlineFromNow(seconds: timeoutSeconds)
+        )
+    }
+
+    func sendBinary(
+        _ data: Data,
+        on task: URLSessionWebSocketTask,
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        deadline: ContinuousClock.Instant
+    ) async throws(NetworkAdapterError) {
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
             try await withSocketDeadline(
-                deadlineFromNow(seconds: timeoutSeconds),
+                deadline,
                 lifetime: lifetime
             ) {
                 try await task.send(.data(data))
@@ -249,13 +263,13 @@ extension ClientDualWebSocketTransport {
     func receiveBinary(
         on task: URLSessionWebSocketTask,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> Data {
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
             let message = try await withSocketDeadline(
-                deadlineFromNow(seconds: timeoutSeconds),
+                deadline,
                 lifetime: lifetime
             ) {
                 try await task.receive()

@@ -61,7 +61,7 @@ struct ClientRouteDialer: Sendable {
             guard let candidate = candidateByRoute[scheduled.route] else {
                 throw .connectionFailed("Route candidate missing")
             }
-            return try await probeCandidate(candidate, context: context)
+            return try await probeCandidate(candidate, deadline: scheduled.deadline, context: context)
         }
         guard await context.isValid(), !Task.isCancelled else {
             return .cancelled
@@ -164,6 +164,7 @@ struct ClientRouteDialer: Sendable {
 
     private func probeCandidate(
         _ candidate: RankedCandidate,
+        deadline: ContinuousClock.Instant,
         context: FailoverCycleContext
     ) async throws(NetworkAdapterError) -> Int {
         guard !Task.isCancelled, await context.isValid() else {
@@ -172,35 +173,53 @@ struct ClientRouteDialer: Sendable {
         if !candidate.route.isLocalNetwork, await !(context.canUseRemote()) {
             throw .connectionClosed
         }
+        let lifetime = CompositeSocketLifetime()
+        return try await withSocketDeadline(deadline, lifetime: lifetime) {
+            try await self.executeProbeCandidate(candidate, deadline: deadline, lifetime: lifetime, context: context)
+        }
+    }
+
+    private func executeProbeCandidate(
+        _ candidate: RankedCandidate,
+        deadline: ContinuousClock.Instant,
+        lifetime: CompositeSocketLifetime,
+        context: FailoverCycleContext
+    ) async throws(NetworkAdapterError) -> Int {
+        let remaining = try remainingProbeSeconds(until: deadline)
         switch candidate.target {
         case let .bonjour(discovered):
             if let custom = bonjourCheckProber {
-                return try await custom(discovered, context.hostKey, context.config.probeTimeoutSeconds)
+                return try await custom(discovered, context.hostKey, remaining)
             }
             let quic = ClientQuicTransport(clientStaticKey: context.identityKey)
+            lifetime.register(abort: { Task { await quic.close() } }, waitForClosure: { await quic.close() })
             return try await quic.probe(
                 endpoint: discovered.endpoint,
                 hostPublicKey: context.hostKey,
-                timeoutSeconds: context.config.probeTimeoutSeconds
+                timeoutSeconds: remaining
             ).latencyMs
         case let .quic(target):
-            return try await probeQuicTarget(target, context: context)
+            return try await probeQuicTarget(target, deadline: deadline, lifetime: lifetime, context: context)
         case let .dualWSS(endpoint):
             if let custom = dualWSSCheckProber {
                 let auth = await cloudflareAuthProvider(candidate.route)
-                return try await custom(candidate.route, auth, context.hostKey, context.config.probeTimeoutSeconds)
+                let postAuthRemaining = try remainingProbeSeconds(until: deadline)
+                return try await custom(candidate.route, auth, context.hostKey, postAuthRemaining)
             }
             let wss = ClientDualWebSocketTransport(clientStaticKey: context.identityKey)
+            lifetime.register(abort: { Task { await wss.close() } }, waitForClosure: { await wss.close() })
             return try await wss.probe(
                 endpoint: endpoint,
                 hostPublicKey: context.hostKey,
-                timeoutSeconds: context.config.probeTimeoutSeconds
+                timeoutSeconds: remaining
             ).latencyMs
         }
     }
 
     private func probeQuicTarget(
         _ target: ResolvedDialTarget,
+        deadline: ContinuousClock.Instant,
+        lifetime: CompositeSocketLifetime,
         context: FailoverCycleContext
     ) async throws(NetworkAdapterError) -> Int {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
@@ -211,21 +230,23 @@ struct ClientRouteDialer: Sendable {
             if !target.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
                 throw .connectionClosed
             }
+            let remaining = try remainingProbeSeconds(until: deadline)
             do throws(NetworkAdapterError) {
                 if let custom = connectionCheckProber {
                     return try await custom(
                         dialHost,
                         target.port,
                         context.hostKey,
-                        context.config.probeTimeoutSeconds
+                        remaining
                     )
                 }
                 let quic = ClientQuicTransport(clientStaticKey: context.identityKey)
+                lifetime.register(abort: { Task { await quic.close() } }, waitForClosure: { await quic.close() })
                 return try await quic.probe(
                     host: dialHost,
                     port: target.port,
                     hostPublicKey: context.hostKey,
-                    timeoutSeconds: context.config.probeTimeoutSeconds
+                    timeoutSeconds: remaining
                 ).latencyMs
             } catch {
                 lastError = error
@@ -235,5 +256,16 @@ struct ClientRouteDialer: Sendable {
             }
         }
         throw lastError
+    }
+
+    private func remainingProbeSeconds(
+        until deadline: ContinuousClock.Instant
+    ) throws(NetworkAdapterError) -> TimeInterval {
+        let remaining = deadline - ContinuousClock.now
+        guard remaining > .zero else {
+            throw .requestTimedOut
+        }
+        return Double(remaining.components.seconds)
+            + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 }

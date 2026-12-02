@@ -198,6 +198,17 @@ public actor ClientDualWebSocketTransport {
         )
     }
 
+    private struct ProbeExecutionContext {
+        let endpoint: DualWebSocketEndpoint
+        let hostPublicKey: NoisePublicKey
+        let session: URLSession
+        let delegate: DualWebSocketSessionDelegate
+        let startedAt: ContinuousClock.Instant
+        let deadline: ContinuousClock.Instant
+        let timeoutSeconds: TimeInterval
+        let lifetime: CompositeSocketLifetime
+    }
+
     public func probe(
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
@@ -205,21 +216,43 @@ public actor ClientDualWebSocketTransport {
     ) async throws(NetworkAdapterError) -> DualWebSocketProbeResult {
         let clampedTimeout = max(0.05, timeoutSeconds)
         let startedAt = ContinuousClock.now
+        let deadline = deadlineFromNow(seconds: clampedTimeout)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { session.invalidateAndCancel() })
         defer { session.invalidateAndCancel() }
-
-        let controlWS = try openWebSocketTask(
-            session: session,
+        let context = ProbeExecutionContext(
             endpoint: endpoint,
-            path: HostDualWebSocketServer.controlPath,
-            timeoutSeconds: clampedTimeout
+            hostPublicKey: hostPublicKey,
+            session: session,
+            delegate: sessionDelegate,
+            startedAt: startedAt,
+            deadline: deadline,
+            timeoutSeconds: clampedTimeout,
+            lifetime: lifetime
         )
+
+        return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+            try await self.executeProbe(context)
+        }
+    }
+
+    private func executeProbe(
+        _ context: ProbeExecutionContext
+    ) async throws(NetworkAdapterError) -> DualWebSocketProbeResult {
+        let controlWS = try openWebSocketTask(
+            session: context.session,
+            endpoint: context.endpoint,
+            path: HostDualWebSocketServer.controlPath,
+            timeoutSeconds: context.timeoutSeconds
+        )
+        context.lifetime.register(abort: { controlWS.cancel(with: .normalClosure, reason: nil) })
         defer { controlWS.cancel(with: .normalClosure, reason: nil) }
 
         var handshake = try makeClientHandshakeState(
             pattern: .ik,
-            hostPublicKey: hostPublicKey,
+            hostPublicKey: context.hostPublicKey,
             preSharedKey: nil
         )
         let message1: Data
@@ -229,11 +262,11 @@ public actor ClientDualWebSocketTransport {
             throw .noise(error)
         }
         let clientWire = try HandshakeClientMessage.probe(noiseMessage1: message1).encode()
-        try await sendBinary(clientWire, on: controlWS, delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
+        try await sendBinary(clientWire, on: controlWS, delegate: context.delegate, deadline: context.deadline)
         let serverRespBytes = try await receiveBinary(
             on: controlWS,
-            delegate: sessionDelegate,
-            timeoutSeconds: clampedTimeout
+            delegate: context.delegate,
+            deadline: context.deadline
         )
         let serverResponse = try HandshakeServerResponse.decode(serverRespBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
@@ -241,25 +274,26 @@ public actor ClientDualWebSocketTransport {
         try await completeControlConfirmation(
             on: controlWS,
             transport: &finalized.controlSession,
-            delegate: sessionDelegate,
-            timeoutSeconds: clampedTimeout
+            delegate: context.delegate,
+            deadline: context.deadline
         )
 
         let mediaWS = try openWebSocketTask(
-            session: session,
-            endpoint: endpoint,
+            session: context.session,
+            endpoint: context.endpoint,
             path: HostDualWebSocketServer.mediaPath,
-            timeoutSeconds: clampedTimeout
+            timeoutSeconds: context.timeoutSeconds
         )
+        context.lifetime.register(abort: { mediaWS.cancel(with: .normalClosure, reason: nil) })
         defer { mediaWS.cancel(with: .normalClosure, reason: nil) }
         _ = try await bindMediaLane(
             subsession: finalized.mediaSubsession,
             mode: .probe,
             on: mediaWS,
-            delegate: sessionDelegate,
-            timeoutSeconds: clampedTimeout
+            delegate: context.delegate,
+            deadline: context.deadline
         )
-        let elapsed = startedAt.duration(to: .now)
+        let elapsed = context.startedAt.duration(to: .now)
         let ms = Int(elapsed.components.seconds * 1000) + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
         return DualWebSocketProbeResult(
             shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
@@ -365,7 +399,8 @@ extension ClientDualWebSocketTransport {
             throw .connectionClosed
         }
         isClosing = false
-        let clampedTimeout = max(0.5, timeoutSeconds)
+        let clampedTimeout = max(0.05, timeoutSeconds)
+        let deadline = deadlineFromNow(seconds: clampedTimeout)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
 
@@ -388,14 +423,14 @@ extension ClientDualWebSocketTransport {
                 hostPublicKey: hostPublicKey,
                 mode: mode,
                 delegate: sessionDelegate,
-                timeoutSeconds: clampedTimeout
+                deadline: deadline
             )
             let (mediaWS, boundMedia) = try await openAndBindMediaLane(
                 endpoint: endpoint,
                 session: session,
                 delegate: sessionDelegate,
                 subsession: finalized.mediaSubsession,
-                timeoutSeconds: clampedTimeout
+                deadline: deadline
             )
             guard !Task.isCancelled else {
                 mediaWS.cancel(with: .normalClosure, reason: nil)
@@ -423,13 +458,22 @@ extension ClientDualWebSocketTransport {
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         subsession: DualWebSocketSubsession,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
+        let remaining = deadline - ContinuousClock.now
+        guard remaining > .zero else {
+            throw .requestTimedOut
+        }
+        let remainingSeconds = max(
+            0.05,
+            Double(remaining.components.seconds)
+                + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+        )
         let mediaWS = try openWebSocketTask(
             session: session,
             endpoint: endpoint,
             path: HostDualWebSocketServer.mediaPath,
-            timeoutSeconds: timeoutSeconds
+            timeoutSeconds: remainingSeconds
         )
         do throws(NetworkAdapterError) {
             let boundMedia = try await bindMediaLane(
@@ -437,7 +481,7 @@ extension ClientDualWebSocketTransport {
                 mode: .session,
                 on: mediaWS,
                 delegate: sessionDelegate,
-                timeoutSeconds: timeoutSeconds
+                deadline: deadline
             )
             return (mediaWS, boundMedia)
         } catch {

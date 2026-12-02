@@ -94,6 +94,34 @@ struct DualWebSocketReliabilityTests {
         #expect(received.channel == .control)
         #expect(try ControlMessage.decode(received.payload) == .revokeSession(reason: "owner revoked"))
     }
+
+    @Test("Dual-WSS probe enforces one overall deadline across multi-phase handshake steps")
+    func dualWSSProbeEnforcesSingleOverallDeadlineAcrossPhases() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .disabled)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        await server.setMediaRegistrationHook {
+            try? await Task.sleep(for: .milliseconds(140))
+        }
+        await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
+            try? await Task.sleep(for: .milliseconds(140))
+        }
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        let startedAt = ContinuousClock.now
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await client.connect(
+                endpoint: endpoint,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 0.20
+            )
+        }
+        #expect(ContinuousClock.now - startedAt < .milliseconds(450))
+    }
 }
 
 private extension DualWebSocketReliabilityTests {
