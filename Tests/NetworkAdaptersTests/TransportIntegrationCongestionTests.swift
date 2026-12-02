@@ -37,8 +37,12 @@ struct TransportIntegrationCongestionTests {
             measuredClicks: 200
         )
         let stats = harness.proxy.stats()
-        #expect(stats.clientToHostSimulatedDrops > 0)
-        #expect(stats.hostToClientSimulatedDrops > 0)
+        #expect(stats.clientToHostDroppedPackets > 0)
+        #expect(stats.hostToClientDroppedPackets > 0)
+        #expect(stats.clientToHostRetransmissions > 0)
+        #expect(stats.hostToClientRetransmissions > 0)
+        #expect((0.015 ... 0.025).contains(stats.clientToHostDropRate))
+        #expect((0.015 ... 0.025).contains(stats.hostToClientDropRate))
 
         let samplerSnapshot = await waitForLiveAdaptationAndKeyframe(
             encoder: harness.encoder,
