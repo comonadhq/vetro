@@ -304,7 +304,9 @@ fi
   raise "missing serialized concurrency" unless conc["group"] == "release-host-dmg" && conc["cancel-in-progress"] == false
   steps = doc.dig("jobs", "release-host", "steps") || []
   checkout = steps.find { |s| s["uses"]&.start_with?("actions/checkout@") }
-  raise "checkout must check out inputs.tag" unless checkout.dig("with", "ref").to_s.include?("inputs.tag")
+  raise "checkout must not override ref away from workflow OIDC tag ref" if checkout.dig("with", "ref")
+  parse_step = steps.find { |s| s["name"].to_s.include?("Parse SemVer tag") }
+  raise "parse step must enforce refs/tags/ and GITHUB_SHA" unless parse_step["run"].to_s.include?("refs/tags/*") && parse_step["run"].to_s.include?("GITHUB_SHA")
   attest_idx = steps.index { |s| s["uses"] == "actions/attest@v4" }
   publish_idx = steps.index { |s| s["name"].to_s.include?("Publish GitHub Release") }
   secrets_idx = steps.index { |s| s["name"].to_s.include?("Validate required release secrets") }

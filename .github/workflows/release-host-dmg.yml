@@ -5,11 +5,6 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Existing SemVer release tag (for example v0.2.0-beta.1 or v1.0.0)"
-        required: true
-        type: string
 
 concurrency:
   group: release-host-dmg
@@ -29,19 +24,23 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - name: Parse SemVer tag and verify checked-out commit
-        env:
-          RAW_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          PARSED=$(./scripts/parse-release-version.sh "$RAW_TAG")
+          case "${GITHUB_REF:-}" in
+            refs/tags/*) ;;
+            *)
+              echo "Dispatch this workflow at a v* release tag ref so SLSA provenance matches the built commit (got ${GITHUB_REF:-unset})" >&2
+              exit 1
+              ;;
+          esac
+          PARSED=$(./scripts/parse-release-version.sh "$GITHUB_REF_NAME")
           printf '%s\n' "$PARSED" >> "$GITHUB_ENV"
-          TAG_COMMIT=$(git rev-parse "refs/tags/${RAW_TAG}^{commit}")
+          TAG_COMMIT=$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")
           HEAD_COMMIT=$(git rev-parse HEAD)
-          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
-            echo "Checked out commit $HEAD_COMMIT does not match tag $RAW_TAG ($TAG_COMMIT)" >&2
+          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ] || [ "$GITHUB_SHA" != "$TAG_COMMIT" ]; then
+            echo "Workflow ref $GITHUB_REF ($GITHUB_SHA) / HEAD ($HEAD_COMMIT) does not match tag $GITHUB_REF_NAME ($TAG_COMMIT)" >&2
             exit 1
           fi
 
