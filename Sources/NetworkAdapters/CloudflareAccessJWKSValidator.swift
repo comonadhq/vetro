@@ -157,13 +157,11 @@ public actor CloudflareAccessJWKSValidator {
         }
         if let activeRefresh = inFlightRefreshTask {
             let outcome = await activeRefresh.value
-            if let key = cachedKeysByKID[kid] {
-                return key
+            try outcome.get()
+            guard let key = cachedKeysByKID[kid] else {
+                throw .cloudflareAccessUnauthorized("unknown Cloudflare Access signing key id")
             }
-            if case let .failure(error) = outcome {
-                throw error
-            }
-            throw .cloudflareAccessUnauthorized("unknown Cloudflare Access signing key id")
+            return key
         }
         let canAttemptRefresh = lastRefreshAttemptUnixSeconds.map { now - $0 >= minRefreshIntervalSeconds } ?? true
         if canAttemptRefresh {

@@ -201,6 +201,53 @@ struct CloudflareAccessJWKSTests {
         #expect(delayedFetcher.fetchCount == 2)
     }
 
+    @Test("Waiter joining a failed JWKS refresh never accepts an expired cached key")
+    func waiterJoiningFailedRefreshRejectsExpiredCachedKey() async throws {
+        let key = try makeES256Fixture(kid: "key-expiring")
+        let jwks = try encodeJWKS([key.jwk])
+        let nowBox = Mutex<Int64>(1_800_000_000)
+        let fetcher = DelayedJWKSFetcher(responses: [
+            .success(jwks),
+            .failure(.cloudflareJWKSUnavailable("jwks outage"))
+        ])
+        let policy = CloudflareAccessPolicy(
+            teamDomain: "comonad.cloudflareaccess.com",
+            requiredAudience: "aud-vetro-123",
+            allowedEmails: ["owner@comonad.co.uk"]
+        )
+        let validator = try CloudflareAccessJWKSValidator(
+            policy: policy,
+            fetcher: fetcher,
+            clock: { nowBox.withLock { $0 } },
+            cacheTTLSeconds: 60,
+            minRefreshIntervalSeconds: 10
+        )
+        let jwt = try key.signJWT(makeClaims(email: "owner@comonad.co.uk", exp: 1_800_000_900))
+        _ = try await validator.validate(jwt: jwt)
+
+        nowBox.withLock { $0 += 120 }
+        let failures = await withTaskGroup(of: NetworkAdapterError?.self) { group in
+            for _ in 0 ..< 3 {
+                group.addTask {
+                    do throws(NetworkAdapterError) {
+                        _ = try await validator.validate(jwt: jwt)
+                        return nil
+                    } catch {
+                        return error
+                    }
+                }
+            }
+            var collected: [NetworkAdapterError?] = []
+            for await err in group {
+                collected.append(err)
+            }
+            return collected
+        }
+        #expect(failures.count == 3)
+        #expect(failures.allSatisfy { $0 == NetworkAdapterError.cloudflareJWKSUnavailable("jwks outage") })
+        #expect(fetcher.fetchCount == 2)
+    }
+
     private func expectValidatorError(
         _ validator: CloudflareAccessJWKSValidator,
         jwt: String,
