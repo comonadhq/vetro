@@ -29,10 +29,12 @@ struct HostCloudflareNamedConfig: Codable, Equatable, Sendable {
         guard !domain.isEmpty, !audience.isEmpty else {
             return nil
         }
+        let filteredEmails = Set(accessAllowedEmails.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })
         return CloudflareAccessPolicy(
             teamDomain: domain,
             requiredAudience: audience,
-            allowedEmails: Set(accessAllowedEmails.filter { !$0.isEmpty })
+            allowedEmails: filteredEmails.isEmpty ? nil : filteredEmails
         )
     }
 }

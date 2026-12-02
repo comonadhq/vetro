@@ -125,6 +125,57 @@ struct HostCloudflareTests {
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(controller.activeSessionID == nil)
     }
+
+    @Test("Blank allowedEmails permits Service Token JWTs and partial Access config fails closed")
+    func blankAllowedEmailsPermitsServiceTokenAndPartialAccessFailsClosed() async throws {
+        let config = HostCloudflareNamedConfig(
+            hostname: "mac.example.com",
+            accessTeamDomain: "comonad.cloudflareaccess.com",
+            accessAudience: "vetro-aud",
+            accessAllowedEmails: []
+        )
+        #expect(config.accessPolicy?.allowedEmails == nil)
+
+        let jwkFixture = try makeHostES256Fixture(kid: "host-svc-1")
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let controller = try makeHostCFController(runner: runner, jwk: jwkFixture.jwk)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        controller.cloudflareState.namedHostname = "mac.example.com"
+        controller.cloudflareState.tunnelTokenDraft = "cf-secret-token"
+        controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = ""
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await controller.startCloudflareNamedTunnel(loopbackPort: 0)
+        }
+        #expect(controller.cloudflareState.loopbackPort == nil)
+
+        controller.cloudflareState.accessAudience = "vetro-aud"
+        controller.cloudflareState.accessAllowedEmails = "   "
+        _ = try await controller.startCloudflareNamedTunnel(loopbackPort: 0)
+        let port = try #require(controller.cloudflareState.loopbackPort)
+        let hostKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: .qrCode)
+
+        let serviceTokenJWT = try jwkFixture.signJWT([
+            "iss": "https://comonad.cloudflareaccess.com",
+            "aud": ["vetro-aud"],
+            "exp": 1_800_000_900,
+            "common_name": "service-token-client-id"
+        ])
+        let client = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(serviceTokenJWT))
+        _ = try await client.pair(
+            endpoint: endpoint,
+            hostPublicKey: hostKey,
+            ticketID: offer.ticket.ticketID,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Service Token iPad"
+        )
+        #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
+    }
 }
 
 @MainActor

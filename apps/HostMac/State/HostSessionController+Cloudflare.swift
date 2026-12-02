@@ -64,7 +64,11 @@ extension HostSessionController {
         guard !resolvedToken.isEmpty else {
             throw .connectionFailed("Cloudflare Tunnel token is required.")
         }
-        let resolvedPolicy = accessPolicy ?? draftCloudflareAccessPolicy()
+        let resolvedPolicy: CloudflareAccessPolicy? = if let accessPolicy {
+            accessPolicy
+        } else {
+            try draftCloudflareAccessPolicy()
+        }
         let validator: CloudflareAccessJWKSValidator? = if let resolvedPolicy {
             try CloudflareAccessJWKSValidator(
                 policy: resolvedPolicy,
@@ -233,14 +237,23 @@ extension HostSessionController {
         }
     }
 
-    private func draftCloudflareAccessPolicy() -> CloudflareAccessPolicy? {
+    private func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {
         let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
         let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !domain.isEmpty, !audience.isEmpty else {
+        let emails = Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)
+        if domain.isEmpty, audience.isEmpty, emails.isEmpty {
             return nil
         }
-        let emails = Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)
-        return CloudflareAccessPolicy(teamDomain: domain, requiredAudience: audience, allowedEmails: emails)
+        guard !domain.isEmpty, !audience.isEmpty else {
+            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            lastErrorMessage = message
+            throw .connectionFailed(message)
+        }
+        return CloudflareAccessPolicy(
+            teamDomain: domain,
+            requiredAudience: audience,
+            allowedEmails: emails.isEmpty ? nil : emails
+        )
     }
 
     private func persistNamedTunnelDraft(hostname: String, loopbackPort: UInt16, token: String) {
