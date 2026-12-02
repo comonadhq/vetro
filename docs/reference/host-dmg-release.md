@@ -1,22 +1,43 @@
-# VetroHost macOS DMG Release Contract
+# VetroHost macOS DMG, Sparkle 2, and Homebrew Release Contract
 
-This contract defines Developer ID signing, notarization, and GitHub Releases for `VetroHost` (`uk.co.comonad.vetro.host`).
+This contract defines signing, notarization, `Sparkle` 2 updates, SLSA provenance, and Homebrew Cask publication for `VetroHost` (`uk.co.comonad.vetro.host`).
 
 ## Requirements
 
-- [criterion:REL-HOST-1] `VetroHost` `Release` enables Hardened Runtime and `Developer ID Application` with team `2NXKTJVY86` and `--timestamp`. It bundles `AppIcon`, creates a verifiable `.dmg` with an `Applications` link, and writes a SHA-256 checksum.
+- [criterion:REL-HOST-1] `VetroHost` `Release` enables Hardened Runtime, `Developer ID Application` for team `2NXKTJVY86`, `--timestamp`, `AppIcon`, and embedded `Sparkle` 2 (`2.10.1`). `VetroHostSelfHosted` clears Sparkle feed and key settings, and signed releases reject an unset or invalid `SUPublicEDKey`.
+- [criterion:REL-HOST-2] `HostAppLifecycleStore` isolates `Sparkle` and `SMAppService` under tests and keeps `Sparkle` inactive unless `SUFeedURL` uses HTTPS and `SUPublicEDKey` decodes to 32 bytes. `HostMenuBarView` displays the app version and manages `Launch at Startup` approval and error rollback.
+- [criterion:REL-HOST-3] `scripts/parse-release-version.sh`, `scripts/package-host-dmg.sh`, and `scripts/generate-host-appcast.sh` enforce SemVer bounds and inside-out `Sparkle.framework` signing. They staple `VetroHost.app` before final `.zip` and `.dmg` hashing, verify Ed25519 keys, and keep stable appcast entries intact when beta releases publish.
+- [criterion:REL-HOST-4] `.github/workflows/release-host-dmg.yml` serializes tagged builds, checks out the tag commit, validates secrets upfront, and attests SLSA provenance (`actions/attest@v4`) before release publication. `scripts/generate-homebrew-cask.sh` generates Ruby-checked `vetro-host.rb` for stable tags and `vetro-host@beta.rb` for beta tags.
 
-## Local Signed Install and Release
+## Local Signed Build
 
-1. Run `./scripts/package-host-dmg.sh --output-dir dist` on a Mac with `Developer ID Application: Comonad Limited (2NXKTJVY86)`.
-2. Copy `dist/VetroHost.app` into `/Applications` and launch `VetroHost`.
-3. Grant Screen Recording, Accessibility, and Local Network access in macOS System Settings.
+1. Generate a Sparkle Ed25519 key pair once on a maintainer Mac with Sparkle `generate_keys` and export the private key with `generate_keys -x <keyfile>`.
+2. Run `./scripts/package-host-dmg.sh --version 0.2.0-beta.1 --build-number 200201 --sparkle-public-key <base64> --output-dir dist` on a Mac holding `Developer ID Application: Comonad Limited (2NXKTJVY86)`.
+3. Copy `dist/VetroHost.app` into `/Applications` and launch `VetroHost`.
+4. Grant Screen Recording, Accessibility, and Local Network access in macOS System Settings.
 
-## Automated GitHub Releases
+## Owner Setup Checklist for Automated GitHub Releases
 
-Add these repository secrets in GitHub before you push a `v*` tag or run `.github/workflows/release-host-dmg.yml`:
+Complete these owner-gate actions once before you push the first `v*` tag:
 
-- `DEVELOPER_ID_CERTIFICATE_BASE64`: base64 text of the `.p12` certificate for `Developer ID Application`.
-- `DEVELOPER_ID_CERTIFICATE_PASSWORD`: password for the `.p12` certificate.
-- `APPLE_NOTARY_KEY_BASE64`: base64 text of the `.p8` key for App Store Connect.
-- `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`: key ID and issuer ID for App Store Connect.
+1. Add these repository secrets in `comonadhq/vetro`:
+   - `DEVELOPER_ID_CERTIFICATE_BASE64`: base64 text of the `.p12` certificate for `Developer ID Application`.
+   - `DEVELOPER_ID_CERTIFICATE_PASSWORD`: password for the `.p12` certificate.
+   - `APPLE_NOTARY_KEY_BASE64`: base64 text of the App Store Connect `.p8` key.
+   - `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`: App Store Connect notary key ID and issuer ID.
+   - `SPARKLE_EDDSA_PRIVATE_KEY`: private key exported by Sparkle `generate_keys -x`.
+   - `SPARKLE_PUBLIC_ED_KEY`: matching 32-byte base64 Ed25519 public key from `generate_keys -p`.
+   - `HOMEBREW_TAP_TOKEN`: fine-grained token with `Contents: Write` on `comonadhq/homebrew-tap`.
+2. Create public repository `comonadhq/homebrew-tap` with a `main` branch.
+3. Push a SemVer tag such as `git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1` to publish a beta release, or `v1.0.0` for a stable release.
+
+## Verifying Published Artifacts
+
+Run these commands on a clean Mac after a release publishes:
+
+```sh
+spctl --assess -vv --type open --context context:primary-signature VetroHost-<version>.dmg
+xcrun stapler validate VetroHost-<version>.dmg
+gh attestation verify VetroHost-<version>.dmg --repo comonadhq/vetro
+brew install --cask comonadhq/tap/vetro-host
+```

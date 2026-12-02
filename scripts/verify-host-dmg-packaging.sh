@@ -2,6 +2,7 @@
 # [control:host-dmg-packaging]
 # [control:host-appcast-channels]
 # [control:host-homebrew-cask]
+# [control:host-release-workflow]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -292,4 +293,33 @@ if "$REPO_ROOT/scripts/generate-homebrew-cask.sh" \
   exit 1
 fi
 
-echo "VetroHost Release settings, SemVer DMG/ZIP packaging, Sparkle appcast, and Homebrew Cask verified."
+RUBY_BIN="/usr/bin/ruby"
+if [ ! -x "$RUBY_BIN" ]; then
+  RUBY_BIN="ruby"
+fi
+"$RUBY_BIN" -ryaml -e '
+  doc = YAML.safe_load(File.read(ARGV[0]))
+  perms = doc["permissions"] || {}
+  raise "missing contents:write" unless perms["contents"] == "write"
+  raise "missing id-token:write" unless perms["id-token"] == "write"
+  raise "missing attestations:write" unless perms["attestations"] == "write"
+  conc = doc["concurrency"] || {}
+  raise "missing serialized concurrency" unless conc["group"] == "release-host-dmg" && conc["cancel-in-progress"] == false
+  steps = doc.dig("jobs", "release-host", "steps") || []
+  checkout = steps.find { |s| s["uses"]&.start_with?("actions/checkout@") }
+  raise "checkout must check out inputs.tag" unless checkout.dig("with", "ref").to_s.include?("inputs.tag")
+  attest_idx = steps.index { |s| s["uses"] == "actions/attest@v4" }
+  publish_idx = steps.index { |s| s["name"].to_s.include?("Publish GitHub Release") }
+  secrets_idx = steps.index { |s| s["name"].to_s.include?("Validate required release secrets") }
+  package_idx = steps.index { |s| s["name"].to_s.include?("Package, sign inside-out") }
+  raise "missing required workflow steps" unless attest_idx && publish_idx && secrets_idx && package_idx
+  raise "secrets must validate before packaging" unless secrets_idx < package_idx
+  raise "SLSA attestation must run before release publication" unless attest_idx < publish_idx
+  steps.each do |s|
+    next unless s["run"]
+    IO.popen(["bash", "-n"], "w") { |io| io.write(s["run"]) }
+    raise "bash syntax error in step #{s["name"]}" unless $?.success?
+  end
+' "$REPO_ROOT/.github/workflows/release-host-dmg.yml"
+
+echo "VetroHost Release settings, SemVer DMG/ZIP packaging, Sparkle appcast, Homebrew Cask, and workflow verified."

@@ -1,4 +1,4 @@
-name: Release VetroHost DMG
+name: Release VetroHost
 
 on:
   push:
@@ -7,23 +7,68 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (for example v0.1.0)"
+        description: "Existing SemVer release tag (for example v0.2.0-beta.1 or v1.0.0)"
         required: true
         type: string
 
+concurrency:
+  group: release-host-dmg
+  cancel-in-progress: false
+
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
-  release-host-dmg:
-    name: Build, Sign, Notarize, and Publish VetroHost DMG
+  release-host:
+    name: Build, Sign, Notarize, Attest, and Publish VetroHost
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Checkout
+      - name: Checkout release tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
 
-      - name: Install XcodeGen
+      - name: Parse SemVer tag and verify checked-out commit
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          PARSED=$(./scripts/parse-release-version.sh "$RAW_TAG")
+          printf '%s\n' "$PARSED" >> "$GITHUB_ENV"
+          TAG_COMMIT=$(git rev-parse "refs/tags/${RAW_TAG}^{commit}")
+          HEAD_COMMIT=$(git rev-parse HEAD)
+          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
+            echo "Checked out commit $HEAD_COMMIT does not match tag $RAW_TAG ($TAG_COMMIT)" >&2
+            exit 1
+          fi
+
+      - name: Validate required release secrets upfront
+        env:
+          CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          SPARKLE_PRIV_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          for var in CERT_B64 CERT_PASS NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PRIV_KEY SPARKLE_PUB_KEY; do
+            eval "val=\${$var:-}"
+            if [ -z "$val" ]; then
+              echo "Missing required release secret: $var" >&2
+              exit 1
+            fi
+          done
+          if [ "$IS_PRERELEASE" = "false" ] && [ -z "${TAP_TOKEN:-}" ]; then
+            echo "Stable releases require HOMEBREW_TAP_TOKEN to update comonadhq/homebrew-tap" >&2
+            exit 1
+          fi
+
+      - name: Install XcodeGen and generate project
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
@@ -38,13 +83,6 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
-          for var in CERT_B64 CERT_PASS NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
-            eval "val=\${$var:-}"
-            if [ -z "$val" ]; then
-              echo "Missing required release secret: $var" >&2
-              exit 1
-            fi
-          done
           KEYCHAIN_PATH="$RUNNER_TEMP/vetro-signing.keychain-db"
           KEYCHAIN_PASS=$(uuidgen)
           security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
@@ -52,6 +90,7 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           printf '%s' "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/dev-id.p12"
           security import "$RUNNER_TEMP/dev-id.p12" -P "$CERT_PASS" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/dev-id.p12"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
           security default-keychain -d user -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
@@ -61,24 +100,147 @@ jobs:
             --key-id "$NOTARY_KEY_ID" \
             --issuer "$NOTARY_ISSUER_ID" \
             --keychain "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
 
-      - name: Package, sign, and notarize VetroHost DMG
-        run: >
-          ./scripts/package-host-dmg.sh
-          --output-dir dist
-          --notary-profile vetro-notary
-          --keychain "$RUNNER_TEMP/vetro-signing.keychain-db"
+      - name: Package, sign inside-out, and notarize VetroHost DMG and ZIP
+        env:
+          SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          ./scripts/package-host-dmg.sh \
+            --output-dir dist \
+            --version "$VERSION" \
+            --build-number "$BUILD_NUMBER" \
+            --sparkle-public-key "$SPARKLE_PUB_KEY" \
+            --notary-profile vetro-notary \
+            --keychain "$RUNNER_TEMP/vetro-signing.keychain-db" \
+            --derived-data "$RUNNER_TEMP/vetro-derived-data"
 
-      - name: Publish GitHub Release
+      - name: Generate and verify multi-channel Sparkle appcast
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          SPARKLE_PRIV_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
         run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/*.dmg dist/*.dmg.sha256 --clobber
+          SPARKLE_KEY_FILE="$RUNNER_TEMP/sparkle-ed25519.key"
+          EXISTING_APPCAST=""
+          cleanup_key() {
+            rm -f "$SPARKLE_KEY_FILE"
+          }
+          trap cleanup_key EXIT
+
+          API_ERR="$RUNNER_TEMP/appcast-api.err"
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/appcast" > "$RUNNER_TEMP/appcast-release.json" 2>"$API_ERR"; then
+            ASSET_ID=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(next((str(a["id"]) for a in d.get("assets", []) if a.get("name") == "appcast.xml"), ""))' "$RUNNER_TEMP/appcast-release.json")
+            if [ -n "$ASSET_ID" ]; then
+              gh api -H "Accept: application/octet-stream" \
+                "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "$RUNNER_TEMP/existing-appcast.xml"
+              EXISTING_APPCAST="$RUNNER_TEMP/existing-appcast.xml"
+            fi
           else
-            gh release create "$RELEASE_TAG" dist/*.dmg dist/*.dmg.sha256 \
-              --title "Vetro Host $RELEASE_TAG" \
-              --notes "Developer ID signed and notarized macOS 26 Vetro Host DMG." \
+            if ! grep -q "404" "$API_ERR"; then
+              cat "$API_ERR" >&2
+              echo "Failed to query existing appcast release (non-404 error)" >&2
+              exit 1
+            fi
+          fi
+
+          SIGN_UPDATE_BIN=$(find "$RUNNER_TEMP/vetro-derived-data" -path "*artifacts/sparkle/Sparkle/bin/sign_update" -type f | head -n 1)
+          test -x "$SIGN_UPDATE_BIN"
+
+          umask 077
+          printf '%s\n' "$SPARKLE_PRIV_KEY" > "$SPARKLE_KEY_FILE"
+
+          set -- ./scripts/generate-host-appcast.sh \
+            --archive "dist/VetroHost-${VERSION}.zip" \
+            --version "$VERSION" \
+            --build-number "$BUILD_NUMBER" \
+            --download-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/VetroHost-${VERSION}.zip" \
+            --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            --channel "$CHANNEL" \
+            --ed-key-file "$SPARKLE_KEY_FILE" \
+            --sign-update-bin "$SIGN_UPDATE_BIN" \
+            --public-key "$SPARKLE_PUB_KEY" \
+            --output dist/appcast.xml
+          if [ -n "$EXISTING_APPCAST" ]; then
+            set -- "$@" --existing-appcast "$EXISTING_APPCAST"
+          fi
+          "$@"
+
+      - name: Generate and syntax-check Homebrew Cask
+        run: |
+          DMG_SHA=$(awk '{print $1}' "dist/VetroHost-${VERSION}.dmg.sha256")
+          if [ "$CHANNEL" = "beta" ]; then
+            CASK_FILE="vetro-host@beta.rb"
+          else
+            CASK_FILE="vetro-host.rb"
+          fi
+          echo "CASK_FILE=$CASK_FILE" >> "$GITHUB_ENV"
+          ./scripts/generate-homebrew-cask.sh \
+            --version "$VERSION" \
+            --sha256 "$DMG_SHA" \
+            --channel "$CHANNEL" \
+            --dmg "dist/VetroHost-${VERSION}.dmg" \
+            --output "dist/${CASK_FILE}"
+
+      - name: Attest SLSA build provenance for DMG and ZIP
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/VetroHost-${{ env.VERSION }}.dmg
+            dist/VetroHost-${{ env.VERSION }}.zip
+
+      - name: Publish GitHub Release and update shared appcast
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ASSETS="dist/VetroHost-${VERSION}.dmg dist/VetroHost-${VERSION}.dmg.sha256 dist/VetroHost-${VERSION}.zip dist/VetroHost-${VERSION}.zip.sha256 dist/appcast.xml"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $ASSETS --clobber
+          else
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              # shellcheck disable=SC2086
+              gh release create "$TAG" $ASSETS \
+                --title "Vetro Host $TAG" \
+                --generate-notes \
+                --prerelease
+            else
+              # shellcheck disable=SC2086
+              gh release create "$TAG" $ASSETS \
+                --title "Vetro Host $TAG" \
+                --generate-notes
+            fi
+          fi
+
+          if gh release view appcast >/dev/null 2>&1; then
+            gh release upload appcast dist/appcast.xml --clobber
+          else
+            gh release create appcast dist/appcast.xml \
+              --target "$GITHUB_SHA" \
+              --title "Vetro Host Sparkle Appcast" \
+              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro Host releases." \
               --prerelease
           fi
+
+      - name: Update comonadhq/homebrew-tap Cask
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${TAP_TOKEN:-}" ]; then
+            echo "Skipping comonadhq/homebrew-tap push for prerelease because HOMEBREW_TAP_TOKEN is unset."
+            exit 0
+          fi
+          TAP_DIR="$RUNNER_TEMP/homebrew-tap"
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/comonadhq/homebrew-tap.git" "$TAP_DIR"
+          mkdir -p "$TAP_DIR/Casks"
+          cp "dist/${CASK_FILE}" "$TAP_DIR/Casks/${CASK_FILE}"
+          cd "$TAP_DIR"
+          git config user.name "vetro-release-bot"
+          git config user.email "release-bot@comonad.co.uk"
+          git add "Casks/${CASK_FILE}"
+          if git diff --cached --quiet; then
+            echo "Homebrew tap Casks/${CASK_FILE} already matches ${TAG}"
+            exit 0
+          fi
+          git commit -m "chore(cask): update ${CASK_FILE%.rb} to ${VERSION}"
+          git push origin HEAD
