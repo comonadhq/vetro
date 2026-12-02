@@ -248,6 +248,30 @@ struct CloudflareAccessJWKSTests {
         #expect(throws: NetworkAdapterError.invalidHandshakeHeader) {
             _ = try WebSocketFrameCodec.decodeNextFrame(from: &unmaskedWire, requireMasked: true)
         }
+
+        let badKeyUpgrade = [
+            "GET /v1/ws/control HTTP/1.1",
+            "Host: 127.0.0.1:41779",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            "Sec-WebSocket-Key: not-a-16-byte-key",
+            "Sec-WebSocket-Version: 13",
+            "",
+            ""
+        ].joined(separator: "\r\n")
+        #expect(throws: NetworkAdapterError.invalidHandshakeHeader) {
+            _ = try WebSocketHTTPCodec.parseUpgradeRequest(Data(badKeyUpgrade.utf8))
+        }
+
+        var nonMinimal16 = Data([0x82, 0x7E, 0x00, 0x05, 1, 2, 3, 4, 5])
+        #expect(throws: NetworkAdapterError.invalidHandshakeHeader) {
+            _ = try WebSocketFrameCodec.decodeNextFrame(from: &nonMinimal16, requireMasked: false)
+        }
+
+        var nonMinimal64 = Data([0x82, 0x7F, 0, 0, 0, 0, 0, 0, 0x01, 0x00]) + Data(repeating: 0xAA, count: 256)
+        #expect(throws: NetworkAdapterError.invalidHandshakeHeader) {
+            _ = try WebSocketFrameCodec.decodeNextFrame(from: &nonMinimal64, requireMasked: false)
+        }
     }
 }
 

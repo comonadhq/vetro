@@ -89,8 +89,9 @@ public enum WebSocketHTTPCodec {
         guard upgrade == "websocket",
               connectionTokens.contains("upgrade"),
               version == "13",
-              !key.isEmpty,
-              key.count <= 128
+              let decodedKey = Data(base64Encoded: key),
+              decodedKey.count == 16,
+              decodedKey.base64EncodedString() == key
         else {
             throw .invalidHandshakeHeader
         }
@@ -284,6 +285,9 @@ public enum WebSocketFrameCodec {
             let start = buffer.index(buffer.startIndex, offsetBy: 2)
             let end = buffer.index(start, offsetBy: 2)
             payloadLength = decodeBigEndianUInt16(Data(buffer[start ..< end]))
+            guard payloadLength >= 126 else {
+                throw .invalidHandshakeHeader
+            }
         } else {
             guard buffer.count >= 10 else {
                 return nil
@@ -295,8 +299,11 @@ public enum WebSocketFrameCodec {
                 length64 = (length64 << 8) | UInt64(buffer[idx])
             }
             guard (length64 & 0x8000_0000_0000_0000) == 0,
-                  length64 <= UInt64(maxPayloadBytes)
+                  length64 >= 65536
             else {
+                throw .invalidHandshakeHeader
+            }
+            guard length64 <= UInt64(maxPayloadBytes) else {
                 throw .messageTooLarge(
                     maxBytes: maxPayloadBytes,
                     actual: Int(min(length64, UInt64(Int.max)))
