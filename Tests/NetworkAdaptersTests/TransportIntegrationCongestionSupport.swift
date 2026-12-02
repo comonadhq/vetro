@@ -49,24 +49,56 @@ enum ClickLatencyAcceptanceEvaluator {
 }
 
 final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
-    private let actions = Mutex<[InjectedHIDAction]>([])
-
-    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        actions.withLock { $0.append(action) }
+    private struct RecordedClickEvent {
+        let isDown: Bool
+        let x: Double
+        let y: Double
     }
 
-    func mouseDownUpPairCount() -> Int {
-        actions.withLock { recorded in
-            var downs = 0
-            var ups = 0
-            for action in recorded {
-                if case .mouseButton(button: .left, isDown: true, x: _, y: _) = action {
-                    downs += 1
-                } else if case .mouseButton(button: .left, isDown: false, x: _, y: _) = action {
-                    ups += 1
+    private struct State {
+        var events: [RecordedClickEvent] = []
+        var seenMouseDowns = 0
+    }
+
+    private let failOnMouseDownNumber: Int?
+    private let state = Mutex(State())
+
+    init(failOnMouseDownNumber: Int? = nil) {
+        self.failOnMouseDownNumber = failOnMouseDownNumber
+    }
+
+    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        guard case let .mouseButton(button: .left, isDown: isDown, x: x, y: y) = action else {
+            return
+        }
+        let shouldReject = state.withLock { current -> Bool in
+            if isDown {
+                current.seenMouseDowns += 1
+                if let target = failOnMouseDownNumber, current.seenMouseDowns == target {
+                    return true
                 }
             }
-            return min(downs, ups)
+            current.events.append(RecordedClickEvent(isDown: isDown, x: x, y: y))
+            return false
+        }
+        if shouldReject {
+            throw .eventCreationFailed("simulated host injection rejection")
+        }
+    }
+
+    func hasExactInjectedPair(atX expectedX: Double, y expectedY: Double, tolerance: Double = 0.5) -> Bool {
+        state.withLock { current in
+            var sawDown = false
+            var sawUp = false
+            for event in current.events
+                where abs(event.x - expectedX) <= tolerance && abs(event.y - expectedY) <= tolerance {
+                if event.isDown {
+                    sawDown = true
+                } else if sawDown {
+                    sawUp = true
+                }
+            }
+            return sawDown && sawUp
         }
     }
 }
@@ -157,4 +189,20 @@ actor CongestionScriptedEncoder: VideoFrameEncoder {
     }
 
     func invalidate() async {}
+}
+
+func makeCongestionPixelBuffer(width: Int = 640, height: Int = 360) throws -> CapturedPixelBuffer {
+    var pixelBuffer: CVPixelBuffer?
+    let status = CVPixelBufferCreate(
+        kCFAllocatorDefault,
+        width,
+        height,
+        kCVPixelFormatType_32BGRA,
+        nil,
+        &pixelBuffer
+    )
+    guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
+        throw CaptureError.encodingFailed(status)
+    }
+    return CapturedPixelBuffer(buffer)
 }

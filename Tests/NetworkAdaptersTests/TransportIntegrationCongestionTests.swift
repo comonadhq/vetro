@@ -33,8 +33,10 @@ struct TransportIntegrationCongestionTests {
 
         let measurement = try await runClickBenchmark(
             client: harness.client,
+            injector: harness.injector,
             warmupClicks: 20,
-            measuredClicks: 200
+            measuredClicks: 200,
+            ackTimeout: .milliseconds(500)
         )
         let stats = harness.proxy.stats()
         #expect(stats.clientToHostDroppedPackets > 0)
@@ -55,14 +57,12 @@ struct TransportIntegrationCongestionTests {
         #expect(samplerSnapshot.observedControlRTT)
         #expect(measurement.decodedVideoKeyframes >= 2)
 
-        let totalInjectedPairs = harness.injector.mouseDownUpPairCount()
         let evaluation = ClickLatencyAcceptanceEvaluator.evaluate(
             expectedClicks: 200,
             ackedPongs: measurement.measuredLatenciesMs.count,
-            injectedClickDownUpPairs: totalInjectedPairs - 20,
+            injectedClickDownUpPairs: measurement.correlatedMeasuredInjections,
             latenciesMs: measurement.measuredLatenciesMs
         )
-        #expect(totalInjectedPairs == 220)
         guard case let .passed(p95Ms) = evaluation else {
             Issue.record("Expected click acceptance pass, got \(evaluation)")
             return
@@ -70,24 +70,41 @@ struct TransportIntegrationCongestionTests {
         #expect(p95Ms < ClickLatencyAcceptanceEvaluator.maxAllowedP95Ms)
     }
 
-    @Test("Negative controls fail acceptance on missing pong, rejected injection, and exact 80 ms p95")
-    func negativeControlsFailAcceptanceEvaluator() {
-        let healthyLatencies = Array(repeating: 18.0, count: 200)
-        let missingPong = ClickLatencyAcceptanceEvaluator.evaluate(
-            expectedClicks: 200,
-            ackedPongs: 199,
-            injectedClickDownUpPairs: 200,
-            latenciesMs: Array(healthyLatencies.dropLast())
+    @Test("Live benchmark negative controls fail on missing pong, rejected injection, and exact 80 ms p95")
+    func negativeControlsFailAcceptanceEvaluator() async throws {
+        let missingPongHarness = try await startCongestionHarness(suppressPongTag: 4)
+        defer { missingPongHarness.stop() }
+        let missingMeasurement = try await runClickBenchmark(
+            client: missingPongHarness.client,
+            injector: missingPongHarness.injector,
+            warmupClicks: 1,
+            measuredClicks: 6,
+            ackTimeout: .milliseconds(120)
         )
-        #expect(missingPong == .failed(.missingPong))
+        let missingResult = ClickLatencyAcceptanceEvaluator.evaluate(
+            expectedClicks: 6,
+            ackedPongs: missingMeasurement.measuredLatenciesMs.count,
+            injectedClickDownUpPairs: missingMeasurement.correlatedMeasuredInjections,
+            latenciesMs: missingMeasurement.measuredLatenciesMs
+        )
+        #expect(missingResult == .failed(.missingPong))
 
-        let rejectedInjection = ClickLatencyAcceptanceEvaluator.evaluate(
-            expectedClicks: 200,
-            ackedPongs: 200,
-            injectedClickDownUpPairs: 199,
-            latenciesMs: healthyLatencies
+        let rejectedHarness = try await startCongestionHarness(failOnMouseDownNumber: 4)
+        defer { rejectedHarness.stop() }
+        let rejectedMeasurement = try await runClickBenchmark(
+            client: rejectedHarness.client,
+            injector: rejectedHarness.injector,
+            warmupClicks: 1,
+            measuredClicks: 6,
+            ackTimeout: .milliseconds(300)
         )
-        #expect(rejectedInjection == .failed(.missingHostInjection))
+        let rejectedResult = ClickLatencyAcceptanceEvaluator.evaluate(
+            expectedClicks: 6,
+            ackedPongs: rejectedMeasurement.measuredLatenciesMs.count,
+            injectedClickDownUpPairs: rejectedMeasurement.correlatedMeasuredInjections,
+            latenciesMs: rejectedMeasurement.measuredLatenciesMs
+        )
+        #expect(rejectedResult == .failed(.missingHostInjection))
 
         var exactBoundary = Array(repeating: 15.0, count: 189)
         exactBoundary.append(contentsOf: Array(repeating: 80.0, count: 11))
@@ -130,6 +147,7 @@ private extension TransportIntegrationCongestionTests {
 
     struct ClickBenchmarkMeasurement {
         let measuredLatenciesMs: [Double]
+        let correlatedMeasuredInjections: Int
         let decodedVideoKeyframes: Int
     }
 
@@ -139,7 +157,10 @@ private extension TransportIntegrationCongestionTests {
         let observedControlRTT: Bool
     }
 
-    func startCongestionHarness() async throws -> CongestionHarness {
+    func startCongestionHarness(
+        suppressPongTag: UInt64? = nil,
+        failOnMouseDownNumber: Int? = nil
+    ) async throws -> CongestionHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let fastHeartbeat = ControlHeartbeatPolicy(interval: .milliseconds(80), timeout: .seconds(3))
@@ -148,9 +169,13 @@ private extension TransportIntegrationCongestionTests {
             clientKey: clientKey,
             heartbeat: fastHeartbeat
         )
-        let injector = CongestionRecordingInjector()
+        let injector = CongestionRecordingInjector(failOnMouseDownNumber: failOnMouseDownNumber)
         let inputEngine = InputEngine(injector: injector, permissionChecker: CongestionTrustedPermissionChecker())
-        await wireCongestionHostHandlers(arbiter: arbiter, inputEngine: inputEngine)
+        await wireCongestionHostHandlers(
+            arbiter: arbiter,
+            inputEngine: inputEngine,
+            suppressPongTag: suppressPongTag
+        )
 
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
         await installMediaBackpressure(on: server)
@@ -240,7 +265,11 @@ private extension TransportIntegrationCongestionTests {
         return coordinator
     }
 
-    func wireCongestionHostHandlers(arbiter: HostSessionArbiter, inputEngine: InputEngine) async {
+    func wireCongestionHostHandlers(
+        arbiter: HostSessionArbiter,
+        inputEngine: InputEngine,
+        suppressPongTag: UInt64?
+    ) async {
         await arbiter.setSessionEventHandler { event in
             switch event {
             case let .connected(session):
@@ -256,6 +285,9 @@ private extension TransportIntegrationCongestionTests {
                     try? await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
                 }
             case let .acceptControl(.ping(timestampMs)):
+                if let suppressPongTag, timestampMs == suppressPongTag {
+                    return
+                }
                 if let pongPayload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
                    let frame = try? WireFrame(channel: .control, payload: pongPayload) {
                     try? await host.sendFrame(frame, forSession: sessionID)
@@ -356,26 +388,31 @@ private extension TransportIntegrationCongestionTests {
 
     func runClickBenchmark(
         client: ClientDualWebSocketTransport,
+        injector: CongestionRecordingInjector,
         warmupClicks: Int,
-        measuredClicks: Int
+        measuredClicks: Int,
+        ackTimeout: Duration
     ) async throws -> ClickBenchmarkMeasurement {
         var measuredLatenciesMs: [Double] = []
         measuredLatenciesMs.reserveCapacity(measuredClicks)
+        var correlatedMeasuredInjections = 0
         var decodedKeyframes = 0
         let totalClicks = warmupClicks + measuredClicks
 
         for index in 1 ... totalClicks {
             let clickTag = UInt64(index)
+            let normalizedX = Float((Double(index) + 0.5) / Double(totalClicks + 1))
+            let expectedPoint = DisplayBounds.defaultBounds.point(normalizedX: normalizedX, normalizedY: 0.5)
             let down = try InputEvent.pointerButton(
                 button: .left,
                 isDown: true,
-                normalizedX: 0.5,
+                normalizedX: normalizedX,
                 normalizedY: 0.5
             ).encode()
             let up = try InputEvent.pointerButton(
                 button: .left,
                 isDown: false,
-                normalizedX: 0.5,
+                normalizedX: normalizedX,
                 normalizedY: 0.5
             ).encode()
             let ping = try ControlMessage.ping(timestampMs: clickTag).encode()
@@ -385,47 +422,67 @@ private extension TransportIntegrationCongestionTests {
             try await client.sendFrame(WireFrame(channel: .input, payload: up))
             try await client.sendFrame(WireFrame(channel: .control, payload: ping))
 
-            while true {
-                let frame = try await client.receiveFrame()
-                if frame.channel == .video,
-                   let packet = try? VideoFramePacket.decode(frame.payload),
-                   packet.isKeyframe {
-                    decodedKeyframes += 1
-                    continue
-                }
-                if frame.channel == .control,
-                   let message = try? ControlMessage.decode(frame.payload),
-                   case let .pong(ackTag) = message,
-                   ackTag == clickTag {
-                    let elapsed = startedAt.duration(to: .now)
-                    let ms = Double(elapsed.components.seconds) * 1000.0
-                        + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
-                    if index > warmupClicks {
-                        measuredLatenciesMs.append(ms)
-                    }
-                    break
+            let ack = await awaitCorrelatedPong(client: client, expectedTag: clickTag, timeout: ackTimeout)
+            decodedKeyframes += ack.videoKeyframes
+            guard ack.matched else {
+                break
+            }
+            let elapsed = startedAt.duration(to: .now)
+            let ms = Double(elapsed.components.seconds) * 1000.0
+                + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
+            if index > warmupClicks {
+                measuredLatenciesMs.append(ms)
+                if injector.hasExactInjectedPair(atX: expectedPoint.x, y: expectedPoint.y) {
+                    correlatedMeasuredInjections += 1
                 }
             }
         }
         return ClickBenchmarkMeasurement(
             measuredLatenciesMs: measuredLatenciesMs,
+            correlatedMeasuredInjections: correlatedMeasuredInjections,
             decodedVideoKeyframes: decodedKeyframes
         )
     }
 
-    func makeCongestionPixelBuffer() throws -> CapturedPixelBuffer {
-        var pixelBuffer: CVPixelBuffer?
-        let status = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            640,
-            360,
-            kCVPixelFormatType_32BGRA,
-            nil,
-            &pixelBuffer
-        )
-        guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-            throw CaptureError.encodingFailed(status)
+    func awaitCorrelatedPong(
+        client: ClientDualWebSocketTransport,
+        expectedTag: UInt64,
+        timeout: Duration
+    ) async -> (matched: Bool, videoKeyframes: Int) {
+        let keyframes = Mutex(0)
+        let deadline = ContinuousClock.now + timeout
+        let matched = await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                while !Task.isCancelled {
+                    guard let frame = try? await client.receiveFrame() else {
+                        return false
+                    }
+                    if frame.channel == .video,
+                       let packet = try? VideoFramePacket.decode(frame.payload),
+                       packet.isKeyframe {
+                        keyframes.withLock { $0 += 1 }
+                        continue
+                    }
+                    if frame.channel == .control,
+                       let message = try? ControlMessage.decode(frame.payload),
+                       case let .pong(ackTag) = message,
+                       ackTag == expectedTag {
+                        return true
+                    }
+                }
+                return false
+            }
+            group.addTask {
+                let remaining = deadline - ContinuousClock.now
+                if remaining > .zero {
+                    try? await Task.sleep(for: remaining)
+                }
+                return false
+            }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
         }
-        return CapturedPixelBuffer(buffer)
+        return (matched, keyframes.withLock { $0 })
     }
 }
