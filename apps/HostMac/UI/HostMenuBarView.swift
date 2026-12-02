@@ -4,6 +4,7 @@ import SwiftUI
 
 struct HostMenuBarView: View {
     @Bindable var controller: HostSessionController
+    @Bindable var lifecycleStore: HostAppLifecycleStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,6 +26,8 @@ struct HostMenuBarView: View {
                 pairingSection
             }
             pairedPeersSection
+            Divider()
+            HostAppSettingsSectionView(lifecycleStore: lifecycleStore)
             Divider()
             footerSection
         }
@@ -294,7 +297,7 @@ struct HostMenuBarView: View {
 
     private var footerSection: some View {
         HStack {
-            Text(HostRuntimeInfo.statusSummary)
+            Text("\(HostRuntimeInfo.statusSummary) · \(lifecycleStore.versionDisplayString)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             Spacer()

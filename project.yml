@@ -8,6 +8,11 @@ options:
   xcodeVersion: "26.0"
   generateEmptyDirectories: false
 
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+
 configs:
   Debug: debug
   Release: release
@@ -158,6 +163,9 @@ targets:
         NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
           - _vetro._udp
+        SUEnableAutomaticChecks: true
+        SUFeedURL: "$(VETRO_SPARKLE_FEED_URL)"
+        SUPublicEDKey: "$(VETRO_SPARKLE_PUBLIC_ED_KEY)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host
@@ -197,6 +205,7 @@ targets:
         embed: false
       - target: InputEngine
         embed: false
+      - package: Sparkle
 
   VetroHostTests:
     type: bundle.unit-test

@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "change": "b09-s1-host-sparkle-releases-slsa-and-homebrew-tap",
+  "base": "25f2a4d25d9ae6869c9a5f5401817c9ddd32ddd5",
+  "scope": [
+    { "path": ".astack/**", "obligation": "REL-HOST-1" },
+    { "path": ".github/workflows/release-host-dmg.yml", "obligation": "REL-HOST-4" },
+    { "path": "Config/Base.xcconfig", "obligation": "REL-HOST-1" },
+    { "path": "Config/SelfHosted.xcconfig", "obligation": "REL-HOST-1" },
+    { "path": "project.yml", "obligation": "REL-HOST-1" },
+    { "path": "apps/HostMac/Info.plist", "obligation": "REL-HOST-1" },
+    { "path": "apps/HostMac/VetroHostApp.swift", "obligation": "REL-HOST-2" },
+    { "path": "apps/HostMac/UI/HostMenuBarView.swift", "obligation": "REL-HOST-2" },
+    { "path": "apps/HostMac/UI/HostAppSettingsSectionView.swift", "obligation": "REL-HOST-2" },
+    { "path": "apps/HostMac/Updates/**", "obligation": "REL-HOST-2" },
+    { "path": "apps/HostMacTests/VetroHostSmokeTests.swift", "obligation": "REL-HOST-1" },
+    { "path": "apps/HostMacTests/HostReleaseLifecycleTests.swift", "obligation": "REL-HOST-2" },
+    { "path": "scripts/parse-release-version.sh", "obligation": "REL-HOST-3" },
+    { "path": "scripts/package-host-dmg.sh", "obligation": "REL-HOST-3" },
+    { "path": "scripts/generate-host-appcast.sh", "obligation": "REL-HOST-3" },
+    { "path": "scripts/generate-homebrew-cask.sh", "obligation": "REL-HOST-4" },
+    { "path": "scripts/verify-host-dmg-packaging.sh", "obligation": "REL-HOST-3" },
+    { "path": "docs/adr/**", "obligation": "REL-HOST-1" },
+    { "path": "docs/plans/vetro-v1/**", "obligation": "REL-HOST-1" },
+    { "path": "docs/reference/host-dmg-release.md", "obligation": "REL-HOST-1" },
+    { "path": "formal/HostReleaseSafety.*", "obligation": "REL-HOST-3" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+      "symbol": "HostUpdatePolicy"
+    },
+    "terms": ["Host", "Client", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Sparkle starts only outside unit tests when SUFeedURL uses HTTPS and SUPublicEDKey decodes to 32 bytes",
+        "modelRef": "UpdaterStartsOnlyWhenConfigured"
+      },
+      {
+        "name": "Publishing a beta release to appcast.xml preserves the latest stable channel item",
+        "modelRef": "StableAppcastPreservedAcrossBeta"
+      },
+      {
+        "name": "Beta tag releases update vetro-host@beta.rb without overwriting stable vetro-host.rb",
+        "modelRef": "StableCaskNeverOverwrittenByBeta"
+      },
+      {
+        "name": "VetroHost.app is notarized and stapled before final ZIP and DMG hashing and SLSA attestation runs before release publication",
+        "modelRef": "AttestedAndStapledBeforePublish"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["REL-HOST-1", "REL-HOST-2", "REL-HOST-3", "REL-HOST-4"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostReleaseVersion",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "HostReleaseVersion"
+        }
+      },
+      {
+        "name": "HostUpdateAvailability",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "HostUpdateAvailability"
+        }
+      },
+      {
+        "name": "HostUpdateChannel",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "HostUpdateChannel"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "parseUpdateConfiguration",
+        "from": "HostReleaseVersion",
+        "to": "HostUpdateAvailability",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "parseUpdateConfiguration"
+        },
+        "effects": []
+      },
+      {
+        "name": "allowedSparkleChannels",
+        "from": "HostUpdateAvailability",
+        "to": "HostUpdateChannel",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "allowedSparkleChannels"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["allowedSparkleChannels", "parseUpdateConfiguration"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of parsed Sparkle configuration availability, SemVer build ordering, multi-channel appcast XML entries, and Homebrew Cask tokens",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:host-sparkle-config-gate" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:host-dmg-packaging" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:host-appcast-channels" }
+    ],
+    "typedWitness": "apps/HostMac/Updates/HostUpdatePolicy.swift"
+  },
+  "abstraction": {
+    "hides": "Sparkle SPUStandardUpdaterController lifecycle, SMAppService registration errors, inside-out Sparkle.framework Hardened Runtime signing, multi-channel RSS XML merging, and Homebrew Cask Ruby generation behind pure policies and deterministic shell scripts",
+    "callersKnow": [
+      "HostAppLifecycleStore disables Sparkle in tests or when SUFeedURL or SUPublicEDKey fail validation and keeps Launch at Startup synced to OS status",
+      "package-host-dmg.sh signs Sparkle.framework XPC services inside-out, verifies TeamID and Hardened Runtime timestamps, and staples VetroHost.app before final ZIP and DMG checksums",
+      "generate-host-appcast.sh verifies Ed25519 signatures against SUPublicEDKey and preserves stable items across beta releases while generate-homebrew-cask.sh isolates stable and beta Casks"
+    ],
+    "deletionTest": "Removing HostUpdatePolicy, HostAppLifecycleStore, and the release scripts would spread Sparkle XPC signing, Ed25519 key validation, XML merging, and SMAppService error recovery into SwiftUI views and inline YAML.",
+    "alternatives": [
+      {
+        "name": "Use codesign --deep and staple .zip archives directly",
+        "rejectedBecause": "codesign --deep breaks Sparkle XPC entitlements and xcrun stapler rejects .zip archives, causing notarization and update verification failures"
+      },
+      {
+        "name": "Overwrite Casks/vetro-host.rb on prerelease tags",
+        "rejectedBecause": "Beta tags would replace stable Homebrew installs with prerelease builds"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "parseUpdateConfiguration"
+        },
+        "modelAction": "ConfigureHostUpdater"
+      },
+      {
+        "concrete": {
+          "path": "scripts/package-host-dmg.sh",
+          "symbol": "notarize_path"
+        },
+        "modelAction": "NotarizeAndStapleApp"
+      },
+      {
+        "concrete": {
+          "path": "scripts/generate-host-appcast.sh",
+          "symbol": "item_channel"
+        },
+        "modelAction": "FinalizeArchives"
+      },
+      {
+        "concrete": {
+          "path": "scripts/generate-homebrew-cask.sh",
+          "symbol": "CASK_TOKEN"
+        },
+        "modelAction": "PublishBetaRelease"
+      }
+    ],
+    "omitted": [
+      "Live Apple notarization round-trips, GitHub OIDC token issuance, and pushing to comonadhq/homebrew-tap require owner repository secrets and are verified by local Developer ID inside-out signing, real Sparkle sign_update + CryptoKit verification, Ruby YAML/DSL checks, and the owner release checklist"
+    ]
+  },
+  "model": {
+    "module": "formal/HostReleaseSafety.tla",
+    "config": "formal/HostReleaseSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite updater configuration space (inTests x feedIsHttps x keyIs32Bytes), bounded monotonic build sequences 0..3 for stable and beta channels, explicit staple-before-attest-before-publish pipeline phases, and isolated stable versus beta appcast and Homebrew Cask publication"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UpdaterStartsOnlyWhenConfigured",
+      "StableAppcastPreservedAcrossBeta",
+      "StableCaskNeverOverwrittenByBeta",
+      "AttestedAndStapledBeforePublish"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/HostReleaseSafety.tla",
+    "action": "PublishStableRelease",
+    "original": "    /\\ slsaAttested\n",
+    "replacement": "",
+    "defect": "Publishing a stable release without requiring slsaAttested allows an unattested release to ship, violating AttestedAndStapledBeforePublish",
+    "expect": {
+      "kind": "invariant",
+      "name": "AttestedAndStapledBeforePublish"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model checks Sparkle configuration gating, stable appcast preservation across beta publishes, stable Cask isolation, and staple-before-attest ordering.",
+    "Real XcodeGen, VetroHost unit tests, Developer ID inside-out signing, Sparkle sign_update + CryptoKit verification, multi-channel appcast tests, Ruby Cask syntax checks, and YAML workflow checks verify concrete artifacts."
+  ]
+}

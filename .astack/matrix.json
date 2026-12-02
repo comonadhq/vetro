@@ -19,6 +19,7 @@
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
     "apps/HostMacTests/HostTailscaleTests.swift",
+    "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests.swift",
@@ -158,6 +159,27 @@
       "controls": [
         "host-release-metadata",
         "host-dmg-packaging"
+      ]
+    },
+    {
+      "criterion": "REL-HOST-2",
+      "controls": [
+        "host-sparkle-config-gate",
+        "host-launch-at-startup"
+      ]
+    },
+    {
+      "criterion": "REL-HOST-3",
+      "controls": [
+        "host-dmg-packaging",
+        "host-appcast-channels"
+      ]
+    },
+    {
+      "criterion": "REL-HOST-4",
+      "controls": [
+        "host-homebrew-cask",
+        "host-release-workflow"
       ]
     },
     {

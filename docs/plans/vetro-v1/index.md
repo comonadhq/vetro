@@ -8,7 +8,7 @@ delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-01
+reviewed: 2026-12-02
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Device Group, Entitlement Mode]
 ---
 
@@ -53,6 +53,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D10 | tech | Generate `apps/Vetro.xcodeproj` with XcodeGen (`project.yml`) next to SwiftPM core packages | Hand-edited `.xcodeproj` | two-way | user R1 | plan |
 | D11 | rule | Ship manual Pairing, Connection Check, Input Check, Predicted Cursor, no-Return dictation, and `releaseAllInputs()` on disconnect | QR-only Pairing and host-only pointer | two-way | user R2 | plan |
 | D12 | rule | Reject a second distinct Client with `.hostBusy` (same-key reconnect preempts stale stream); missing Accessibility falls back to forced view-only; record M3 App Review video | Silent hijacking or killing view-only stream | two-way | user R2 | plan |
+| D13 | tech | Ship `VetroHost` via SemVer tag GitHub Releases with `Sparkle` 2 EdDSA `appcast.xml`, SLSA provenance, `comonadhq/homebrew-tap` Cask, version footer, and `SMAppService` startup toggle | Manual DMG checks, in-repo Cask, or canary-on-main | one-way | user R1 | ADR 0006 D1 |
 
 ## Milestones
 
@@ -68,6 +69,7 @@ Demo. An iPhone switches from Wi-Fi to cellular and reconnects over Tailscale QU
 Proof. `swift test -Xswiftc -warnings-as-errors --filter TransportIntegration`
 Depends on. M1.
 Blocks.
+- B09 Add VetroHost Sparkle 2 updates, SemVer tag DMG and ZIP releases, SLSA provenance, Homebrew Cask automation, version footer, and startup toggle. Lane. d. Brief. B09.md.
 - B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. B03.md.
 - B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. stub.
 
@@ -78,7 +80,7 @@ Demo. A user controls a headless Mac mini over cellular with Vetro Display, audi
 Depends on. M2.
 Blocks.
 - B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar. Lane. b. Brief. stub.
-- B06 Complete security audit, Developer ID notarized DMG, Homebrew Cask, SLSA provenance, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05. Brief. stub.
+- B06 Complete pre-release security audit, tagged v1.0.0 notarization run with owner secrets, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05. Brief. stub.
 Fog. Exact `CGVirtualDisplay` HiDPI mode matrix on macOS 26/27 and App Store localized price display copy.
 
 ### M4 Cloud Pro E2EE Relay, OS Surfaces, and WebCodecs Client
