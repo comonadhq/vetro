@@ -30,12 +30,12 @@ actor LoopbackWebSocketStream {
         }
     }
 
-    func readHTTPUpgradeRequest() async throws(NetworkAdapterError) -> WebSocketHTTPRequest {
+    func readHTTPRequest() async throws(NetworkAdapterError) -> WebSocketHTTPRequest {
         while true {
             if let endIndex = WebSocketHTTPCodec.headerEndIndex(in: readBuffer) {
                 let headerBytes = Data(readBuffer[readBuffer.startIndex ..< endIndex])
                 readBuffer.removeSubrange(readBuffer.startIndex ..< endIndex)
-                return try WebSocketHTTPCodec.parseUpgradeRequest(headerBytes)
+                return try WebSocketHTTPCodec.parseHTTPRequest(headerBytes)
             }
             if readBuffer.count > WebSocketHTTPCodec.maxHeaderBytes {
                 throw .messageTooLarge(maxBytes: WebSocketHTTPCodec.maxHeaderBytes, actual: readBuffer.count)

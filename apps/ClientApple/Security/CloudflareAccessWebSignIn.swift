@@ -1,11 +1,14 @@
 import AuthenticationServices
+import CryptoNoise
 import Foundation
+import Security
 import UIKit
 
 enum CloudflareWebSignInError: Error, Equatable, Sendable {
     case invalidHostname
     case cancelled
     case missingToken
+    case nonceMismatch
     case sessionFailed(String)
 
     var userMessage: String {
@@ -16,6 +19,8 @@ enum CloudflareWebSignInError: Error, Equatable, Sendable {
             "Cloudflare Access sign-in was cancelled."
         case .missingToken:
             "Cloudflare Access sign-in did not return a CF_Authorization token."
+        case .nonceMismatch:
+            "Cloudflare Access callback nonce did not match this sign-in session."
         case let .sessionFailed(reason):
             "Cloudflare Access sign-in failed: \(reason)"
         }
@@ -29,9 +34,16 @@ protocol CloudflareAccessWebSignInProviding: Sendable {
 enum CloudflareAccessWebSignInParser {
     static let defaultCallbackScheme = "vetro"
 
+    static func generateNonce() -> String {
+        var bytes = [UInt8](repeating: 0, count: 24)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        return NoiseEncoding.encodeBase64URL(Data(bytes))
+    }
+
     static func buildSignInURL(
         hostname: String,
-        callbackScheme: String = defaultCallbackScheme
+        callbackScheme: String = defaultCallbackScheme,
+        nonce: String
     ) throws(CloudflareWebSignInError) -> URL {
         let trimmed = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains("/"), !trimmed.contains(" ") else {
@@ -40,9 +52,10 @@ enum CloudflareAccessWebSignInParser {
         var components = URLComponents()
         components.scheme = "https"
         components.host = trimmed
-        components.path = "/cdn-cgi/access/login"
+        components.path = "/v1/auth/callback"
         components.queryItems = [
-            URLQueryItem(name: "redirect_url", value: "\(callbackScheme)://cf-access-callback")
+            URLQueryItem(name: "redirect", value: "\(callbackScheme)://cf-access-callback"),
+            URLQueryItem(name: "nonce", value: nonce)
         ]
         guard let url = components.url else {
             throw .invalidHostname
@@ -50,24 +63,35 @@ enum CloudflareAccessWebSignInParser {
         return url
     }
 
-    static func extractJWT(from callbackURL: URL) throws(CloudflareWebSignInError) -> String {
-        if let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) {
-            if let token = extractToken(from: components.queryItems) {
-                return token
-            }
-            if let fragment = components.fragment,
-               let fragmentComponents = URLComponents(string: "https://fragment.invalid?\(fragment)"),
-               let token = extractToken(from: fragmentComponents.queryItems) {
-                return token
+    static func extractJWT(
+        from callbackURL: URL,
+        expectedNonce: String? = nil
+    ) throws(CloudflareWebSignInError) -> String {
+        guard let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) else {
+            throw .missingToken
+        }
+        let items: [URLQueryItem] = if let fragment = components.fragment,
+                                       let fragmentComponents = URLComponents(
+                                           string: "https://fragment.invalid?\(fragment)"
+                                       ),
+                                       let fragmentItems = fragmentComponents.queryItems {
+            fragmentItems
+        } else {
+            components.queryItems ?? []
+        }
+        if let expectedNonce {
+            let returnedNonce = items.first(where: { $0.name.lowercased() == "nonce" })?.value
+            guard returnedNonce == expectedNonce else {
+                throw .nonceMismatch
             }
         }
-        throw .missingToken
+        guard let token = extractToken(from: items) else {
+            throw .missingToken
+        }
+        return token
     }
 
-    private static func extractToken(from queryItems: [URLQueryItem]?) -> String? {
-        guard let queryItems else {
-            return nil
-        }
+    private static func extractToken(from queryItems: [URLQueryItem]) -> String? {
         let candidateNames: Set = ["cf_authorization", "token", "jwt"]
         for item in queryItems {
             guard candidateNames.contains(item.name.lowercased()),
@@ -113,12 +137,14 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
         hostname: String,
         callbackScheme: String = CloudflareAccessWebSignInParser.defaultCallbackScheme
     ) async throws(CloudflareWebSignInError) -> String {
+        let nonce = CloudflareAccessWebSignInParser.generateNonce()
         let signInURL = try CloudflareAccessWebSignInParser.buildSignInURL(
             hostname: hostname,
-            callbackScheme: callbackScheme
+            callbackScheme: callbackScheme,
+            nonce: nonce
         )
         let callbackURL: URL = try await startSession(url: signInURL, callbackScheme: callbackScheme)
-        return try CloudflareAccessWebSignInParser.extractJWT(from: callbackURL)
+        return try CloudflareAccessWebSignInParser.extractJWT(from: callbackURL, expectedNonce: nonce)
     }
 
     @MainActor

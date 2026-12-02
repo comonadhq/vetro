@@ -209,6 +209,50 @@ struct TransportIntegrationCloudflareTests {
             _ = try await reconnectClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         }
     }
+
+    @Test("Origin /v1/auth/callback validates Access JWT and redirects fragment token to vetro://")
+    func originAuthCallbackTransfersAccessJWTToCustomSchemeWithNonce() async throws {
+        let fixture = try makeIntegrationES256Fixture(kid: "cf-handoff-1")
+        let validator = try makeIntegrationAccessValidator(fixture: fixture)
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = try await makeSinglePeerStore(id: "c1", name: "iPhone", publicKey: clientKey.publicKey)
+        let server = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            routeMode: .namedTunnel(accessValidator: validator)
+        )
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let nonce = "nonce-0123456789abcdef"
+        let callbackURL = try #require(
+            URL(string: "http://127.0.0.1:\(port)/v1/auth/callback?redirect=vetro://cf-access-callback&nonce=\(nonce)")
+        )
+        let unauthResponse = try await fetchWithoutRedirect(url: callbackURL, headers: [:])
+        #expect(unauthResponse.statusCode == 401)
+
+        let validJWT = try fixture.signOwnerJWT(email: "owner@comonad.co.uk")
+        let badRedirectURL = try #require(
+            URL(string: "http://127.0.0.1:\(port)/v1/auth/callback?redirect=https://evil.example&nonce=\(nonce)")
+        )
+        let badRedirect = try await fetchWithoutRedirect(
+            url: badRedirectURL,
+            headers: ["Cf-Access-Jwt-Assertion": validJWT]
+        )
+        #expect(badRedirect.statusCode == 400)
+
+        let redirect = try await fetchWithoutRedirect(
+            url: callbackURL,
+            headers: ["Cf-Access-Jwt-Assertion": validJWT]
+        )
+        #expect(redirect.statusCode == 302)
+        #expect(redirect.value(forHTTPHeaderField: "Cache-Control")?.contains("no-store") == true)
+        let location = try #require(redirect.value(forHTTPHeaderField: "Location"))
+        #expect(location.hasPrefix("vetro://cf-access-callback#"))
+        #expect(location.contains("cf_authorization=\(validJWT)"))
+        #expect(location.contains("nonce=\(nonce)"))
+    }
 }
 
 private extension TransportIntegrationCloudflareTests {
@@ -366,6 +410,31 @@ func makeIntegrationAccessValidator(fixture: IntegrationJWKFixture) throws -> Cl
         fetcher: StaticJWKSFetcher(data: jwksJSON),
         clock: { 1_800_000_000 }
     )
+}
+
+private final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest _: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
+private func fetchWithoutRedirect(url: URL, headers: [String: String]) async throws -> HTTPURLResponse {
+    let config = URLSessionConfiguration.ephemeral
+    config.httpShouldSetCookies = false
+    let session = URLSession(configuration: config, delegate: NoRedirectSessionDelegate(), delegateQueue: nil)
+    defer { session.invalidateAndCancel() }
+    var request = URLRequest(url: url, timeoutInterval: 5.0)
+    for (header, value) in headers {
+        request.setValue(value, forHTTPHeaderField: header)
+    }
+    let (_, response) = try await session.data(for: request)
+    return try #require(response as? HTTPURLResponse)
 }
 
 func makeIntegrationES256Fixture(kid: String) throws -> IntegrationJWKFixture {

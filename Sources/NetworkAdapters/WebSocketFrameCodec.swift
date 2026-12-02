@@ -46,7 +46,7 @@ public enum WebSocketHTTPCodec {
         buffer.range(of: headerTerminator)?.upperBound
     }
 
-    public static func parseUpgradeRequest(_ data: Data) throws(NetworkAdapterError) -> WebSocketHTTPRequest {
+    public static func parseHTTPRequest(_ data: Data) throws(NetworkAdapterError) -> WebSocketHTTPRequest {
         guard data.count <= maxHeaderBytes else {
             throw .messageTooLarge(maxBytes: maxHeaderBytes, actual: data.count)
         }
@@ -68,10 +68,46 @@ public enum WebSocketHTTPCodec {
         guard path.hasPrefix("/") else {
             throw .invalidHandshakeHeader
         }
-
         let headers = try parseHeaders(lines.dropFirst())
-        try validateUpgradeHeaders(headers)
         return WebSocketHTTPRequest(method: "GET", path: path, rawTarget: rawTarget, headers: headers)
+    }
+
+    public static func parseUpgradeRequest(_ data: Data) throws(NetworkAdapterError) -> WebSocketHTTPRequest {
+        let request = try parseHTTPRequest(data)
+        try validateUpgradeHeaders(request.headers)
+        return request
+    }
+
+    public static func validateUpgradeHeaders(_ headers: [String: String]) throws(NetworkAdapterError) {
+        let upgrade = headers["upgrade"]?.lowercased() ?? ""
+        let connectionTokens = (headers["connection"] ?? "")
+            .lowercased()
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let version = headers["sec-websocket-version"] ?? ""
+        let key = headers["sec-websocket-key"] ?? ""
+        guard upgrade == "websocket",
+              connectionTokens.contains("upgrade"),
+              version == "13",
+              !key.isEmpty,
+              key.count <= 128
+        else {
+            throw .invalidHandshakeHeader
+        }
+    }
+
+    public static func redirectResponse(location: String) -> Data {
+        let response = [
+            "HTTP/1.1 302 Found",
+            "Location: \(location)",
+            "Cache-Control: no-store",
+            "Pragma: no-cache",
+            "Content-Length: 0",
+            "Connection: close",
+            "",
+            ""
+        ].joined(separator: "\r\n")
+        return Data(response.utf8)
     }
 
     public static func acceptResponse(forKey key: String) -> Data {
@@ -128,24 +164,6 @@ public enum WebSocketHTTPCodec {
             }
         }
         return headers
-    }
-
-    private static func validateUpgradeHeaders(_ headers: [String: String]) throws(NetworkAdapterError) {
-        let upgrade = headers["upgrade"]?.lowercased() ?? ""
-        let connectionTokens = (headers["connection"] ?? "")
-            .lowercased()
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        let version = headers["sec-websocket-version"] ?? ""
-        let key = headers["sec-websocket-key"] ?? ""
-        guard upgrade == "websocket",
-              connectionTokens.contains("upgrade"),
-              version == "13",
-              !key.isEmpty,
-              key.count <= 128
-        else {
-            throw .invalidHandshakeHeader
-        }
     }
 }
 

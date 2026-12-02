@@ -30,8 +30,15 @@ struct ClientCloudflareTests {
         defer { Task { await server.stop() } }
 
         let validJWT = try jwkFixture.signOwnerJWT(email: "owner@comonad.co.uk")
-        let callbackURL = try #require(URL(string: "vetro://cf-access-callback?cf_authorization=\(validJWT)"))
-        #expect(try CloudflareAccessWebSignInParser.extractJWT(from: callbackURL) == validJWT)
+        let nonce = CloudflareAccessWebSignInParser.generateNonce()
+        let signInURL = try CloudflareAccessWebSignInParser.buildSignInURL(hostname: "mac.example.com", nonce: nonce)
+        #expect(signInURL.path == "/v1/auth/callback")
+        let badNonceURL = try #require(
+            URL(string: "vetro://cf-access-callback#cf_authorization=\(validJWT)&nonce=wrong-nonce-value")
+        )
+        #expect(throws: CloudflareWebSignInError.nonceMismatch) {
+            _ = try CloudflareAccessWebSignInParser.extractJWT(from: badNonceURL, expectedNonce: nonce)
+        }
 
         let keychain = InMemoryClientKeychainBackend()
         let billingClient = CountingStoreKitClient()
@@ -181,7 +188,7 @@ private func makeCloudflareStore(
         identityStore: ClientIdentityStore(backend: keychain),
         groupStore: DeviceGroupStore(backend: keychain),
         cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
-        cloudflareWebSignIn: StubWebSignInProvider(jwt: webSignInJWT),
+        cloudflareWebSignIn: LoopbackOriginWebSignInProvider(loopbackPort: loopbackPort, jwt: webSignInJWT),
         entitlementAdapter: adapter,
         enableBonjour: false,
         clock: { Int64(now().timeIntervalSince1970) },
@@ -224,10 +231,57 @@ private func installWelcomeHandler(on arbiter: HostSessionArbiter, hostName: Str
     }
 }
 
-private struct StubWebSignInProvider: CloudflareAccessWebSignInProviding {
+private final class ClientNoRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest _: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
+private struct LoopbackOriginWebSignInProvider: CloudflareAccessWebSignInProviding {
+    let loopbackPort: UInt16
     let jwt: String
-    func signIn(hostname _: String, callbackScheme _: String) async throws(CloudflareWebSignInError) -> String {
-        jwt
+
+    func signIn(hostname: String, callbackScheme: String) async throws(CloudflareWebSignInError) -> String {
+        let nonce = CloudflareAccessWebSignInParser.generateNonce()
+        let publicURL = try CloudflareAccessWebSignInParser.buildSignInURL(
+            hostname: hostname,
+            callbackScheme: callbackScheme,
+            nonce: nonce
+        )
+        guard var components = URLComponents(url: publicURL, resolvingAgainstBaseURL: false) else {
+            throw .invalidHostname
+        }
+        components.scheme = "http"
+        components.host = "127.0.0.1"
+        components.port = Int(loopbackPort)
+        guard let originURL = components.url else {
+            throw .invalidHostname
+        }
+        let config = URLSessionConfiguration.ephemeral
+        let session = URLSession(configuration: config, delegate: ClientNoRedirectDelegate(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: originURL, timeoutInterval: 5.0)
+        request.setValue(jwt, forHTTPHeaderField: "Cf-Access-Jwt-Assertion")
+        let response: URLResponse
+        do {
+            (_, response) = try await session.data(for: request)
+        } catch {
+            throw .sessionFailed("\(error)")
+        }
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 302,
+              let location = http.value(forHTTPHeaderField: "Location"),
+              let callbackURL = URL(string: location)
+        else {
+            throw .missingToken
+        }
+        return try CloudflareAccessWebSignInParser.extractJWT(from: callbackURL, expectedNonce: nonce)
     }
 }
 

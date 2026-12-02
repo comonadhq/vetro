@@ -12,6 +12,8 @@ public enum HostDualWebSocketRouteMode: Sendable {
 public actor HostDualWebSocketServer {
     public static let controlPath = "/v1/ws/control"
     public static let mediaPath = "/v1/ws/media"
+    public static let authCallbackPath = "/v1/auth/callback"
+    public static let allowedAuthCallbackRedirect = "vetro://cf-access-callback"
     public static let defaultLoopbackPort: UInt16 = 41779
     static let mediaBindTTLSeconds: Int64 = 15
     static let probeBindTTLSeconds: Int64 = 10
@@ -205,14 +207,33 @@ private extension HostDualWebSocketServer {
         let stream = LoopbackWebSocketStream(connection: connection, queue: queue)
         let request: WebSocketHTTPRequest
         do throws(NetworkAdapterError) {
-            request = try await stream.readHTTPUpgradeRequest()
+            request = try await stream.readHTTPRequest()
         } catch {
             try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
             await stream.close()
             return
         }
+        if request.path == Self.authCallbackPath {
+            await handleAuthCallbackRequest(request, on: stream)
+            return
+        }
+        await completeWebSocketUpgrade(request: request, on: stream, acceptedEpoch: acceptedEpoch)
+    }
+
+    func completeWebSocketUpgrade(
+        request: WebSocketHTTPRequest,
+        on stream: LoopbackWebSocketStream,
+        acceptedEpoch: UInt64
+    ) async {
         guard request.path == Self.controlPath || request.path == Self.mediaPath else {
             try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
+            await stream.close()
+            return
+        }
+        do throws(NetworkAdapterError) {
+            try WebSocketHTTPCodec.validateUpgradeHeaders(request.headers)
+        } catch {
+            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
             await stream.close()
             return
         }
@@ -240,6 +261,50 @@ private extension HostDualWebSocketServer {
             await handleControlWebSocket(stream: stream, routeContext: routeContext)
         } else {
             await handleMediaWebSocket(stream: stream)
+        }
+    }
+
+    func handleAuthCallbackRequest(_ request: WebSocketHTTPRequest, on stream: LoopbackWebSocketStream) async {
+        defer { Task { await stream.close() } }
+        guard case let .namedTunnel(accessValidator) = routeMode, let validator = accessValidator else {
+            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
+            return
+        }
+        guard let rawJWT = CloudflareAccessJWKSValidator.extractJWT(fromHeaders: request.headers) else {
+            let err = NetworkAdapterError.cloudflareAccessUnauthorized("missing Cf-Access-Jwt-Assertion header")
+            await sendUpgradeRejection(err, on: stream)
+            return
+        }
+        do throws(NetworkAdapterError) {
+            _ = try await validator.validate(jwt: rawJWT)
+        } catch {
+            await sendUpgradeRejection(error, on: stream)
+            return
+        }
+        guard let components = URLComponents(string: "https://vetro.invalid\(request.rawTarget)"),
+              let items = components.queryItems,
+              let redirect = items.first(where: { $0.name == "redirect" })?.value,
+              redirect == Self.allowedAuthCallbackRedirect,
+              let nonce = items.first(where: { $0.name == "nonce" })?.value,
+              Self.isValidCallbackNonce(nonce),
+              let encodedJWT = rawJWT.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+        else {
+            try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request"))
+            return
+        }
+        let location = "\(Self.allowedAuthCallbackRedirect)#cf_authorization=\(encodedJWT)&nonce=\(nonce)"
+        try? await stream.sendRawBytes(WebSocketHTTPCodec.redirectResponse(location: location))
+    }
+
+    static func isValidCallbackNonce(_ nonce: String) -> Bool {
+        guard nonce.count >= 16, nonce.count <= 128 else {
+            return false
+        }
+        return nonce.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 0x30 && scalar.value <= 0x39)
+                || (scalar.value >= 0x41 && scalar.value <= 0x5A)
+                || (scalar.value >= 0x61 && scalar.value <= 0x7A)
+                || scalar == "-" || scalar == "_"
         }
     }
 
