@@ -6,7 +6,6 @@ import Synchronization
 protocol HostUpdateControlling: AnyObject {
     var availability: HostUpdateAvailability { get }
     var canCheckForUpdates: Bool { get }
-    var automaticallyChecksForUpdates: Bool { get set }
     var includesBetaChannel: Bool { get set }
     var onCanCheckForUpdatesChange: ((Bool) -> Void)? { get set }
 
@@ -25,15 +24,6 @@ final class SparkleHostUpdateController: NSObject, HostUpdateControlling, SPUUpd
     private var updaterController: SPUStandardUpdaterController?
     private var canCheckObservation: NSKeyValueObservation?
     private(set) var canCheckForUpdates = false
-
-    var automaticallyChecksForUpdates: Bool {
-        get {
-            updaterController?.updater.automaticallyChecksForUpdates ?? false
-        }
-        set {
-            updaterController?.updater.automaticallyChecksForUpdates = newValue
-        }
-    }
 
     var includesBetaChannel: Bool {
         get {

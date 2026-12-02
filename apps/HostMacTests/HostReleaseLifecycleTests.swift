@@ -8,7 +8,6 @@ import Testing
 final class StubHostUpdateController: HostUpdateControlling {
     let availability: HostUpdateAvailability
     var canCheckForUpdates: Bool
-    var automaticallyChecksForUpdates: Bool
     var includesBetaChannel: Bool
     var onCanCheckForUpdatesChange: ((Bool) -> Void)?
     private(set) var checkForUpdatesCallCount = 0
@@ -16,12 +15,10 @@ final class StubHostUpdateController: HostUpdateControlling {
     init(
         availability: HostUpdateAvailability,
         canCheckForUpdates: Bool? = nil,
-        automaticallyChecksForUpdates: Bool = true,
         includesBetaChannel: Bool = false
     ) {
         self.availability = availability
         self.canCheckForUpdates = canCheckForUpdates ?? availability.isReady
-        self.automaticallyChecksForUpdates = automaticallyChecksForUpdates
         self.includesBetaChannel = includesBetaChannel
     }
 

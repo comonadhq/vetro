@@ -9,7 +9,6 @@ final class HostAppLifecycleStore {
     private let launchAtStartupManager: any HostLaunchAtStartupManaging
 
     private(set) var canCheckForUpdates: Bool
-    private(set) var automaticallyChecksForUpdates: Bool
     private(set) var includesBetaUpdates: Bool
     private(set) var launchAtStartupStatus: HostLaunchAtStartupStatus
     private(set) var lastLifecycleError: String?
@@ -39,7 +38,6 @@ final class HostAppLifecycleStore {
         self.updateController = updateController
         self.launchAtStartupManager = launchAtStartupManager
         canCheckForUpdates = updateController.canCheckForUpdates
-        automaticallyChecksForUpdates = updateController.automaticallyChecksForUpdates
         includesBetaUpdates = updateController.includesBetaChannel
         launchAtStartupStatus = launchAtStartupManager.status
 
@@ -54,11 +52,6 @@ final class HostAppLifecycleStore {
         }
         lastLifecycleError = nil
         updateController.checkForUpdates()
-    }
-
-    func setAutomaticallyChecksForUpdates(_ enabled: Bool) {
-        updateController.automaticallyChecksForUpdates = enabled
-        automaticallyChecksForUpdates = updateController.automaticallyChecksForUpdates
     }
 
     func setIncludesBetaUpdates(_ enabled: Bool) {
