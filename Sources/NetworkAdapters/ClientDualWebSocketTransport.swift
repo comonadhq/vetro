@@ -82,7 +82,10 @@ public struct DualWebSocketProbeResult: Equatable, Sendable {
 }
 
 public actor ClientDualWebSocketTransport {
+    public static let defaultMaxPendingMediaFrames = 2
+
     public let clientStaticKey: NoisePrivateKey
+    private let maxPendingMediaFrames: Int
 
     private var urlSession: URLSession?
     private var delegate: DualWebSocketSessionDelegate?
@@ -91,15 +94,21 @@ public actor ClientDualWebSocketTransport {
     private var controlTransport: TransportSession?
     private var mediaSendTransport: TransportSession?
     private var mediaReceiveTransport: TransportSession?
-    private var inboundQueue: [Result<WireFrame, NetworkAdapterError>] = []
+    private var controlQueue: [WireFrame] = []
+    private var mediaQueue: [WireFrame] = []
     private var inboundWaiters: [CheckedContinuation<Result<WireFrame, NetworkAdapterError>, Never>] = []
     private var inboundTerminalError: NetworkAdapterError?
     private var controlReaderTask: Task<Void, Never>?
     private var mediaReaderTask: Task<Void, Never>?
     private var isClosing = false
+    public private(set) var droppedInboundMediaFrameCount: UInt64 = 0
 
-    public init(clientStaticKey: NoisePrivateKey) {
+    public init(
+        clientStaticKey: NoisePrivateKey,
+        maxPendingMediaFrames: Int = defaultMaxPendingMediaFrames
+    ) {
         self.clientStaticKey = clientStaticKey
+        self.maxPendingMediaFrames = max(1, maxPendingMediaFrames)
     }
 
     public func pair(
@@ -235,8 +244,8 @@ public actor ClientDualWebSocketTransport {
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        if !inboundQueue.isEmpty {
-            return try inboundQueue.removeFirst().get()
+        if let next = dequeueNextInboundFrame() {
+            return next
         }
         if let terminalError = inboundTerminalError {
             throw terminalError
@@ -244,9 +253,9 @@ public actor ClientDualWebSocketTransport {
         guard controlTask != nil else {
             throw .connectionClosed
         }
-        let result = await withCheckedContinuation { continuation in
-            if !inboundQueue.isEmpty {
-                continuation.resume(returning: inboundQueue.removeFirst())
+        let result: Result<WireFrame, NetworkAdapterError> = await withCheckedContinuation { continuation in
+            if let next = dequeueNextInboundFrame() {
+                continuation.resume(returning: .success(next))
             } else if let terminalError = inboundTerminalError {
                 continuation.resume(returning: .failure(terminalError))
             } else {
@@ -263,7 +272,8 @@ public actor ClientDualWebSocketTransport {
         controlReaderTask = nil
         mediaReaderTask = nil
         finishInboundQueue(with: .connectionClosed)
-        inboundQueue.removeAll()
+        controlQueue.removeAll()
+        mediaQueue.removeAll()
         controlTask?.cancel(with: .normalClosure, reason: nil)
         mediaTask?.cancel(with: .normalClosure, reason: nil)
         controlTask = nil
@@ -371,7 +381,9 @@ extension ClientDualWebSocketTransport {
         controlTransport = control.transport
         mediaSendTransport = media.transport
         mediaReceiveTransport = media.transport
-        inboundQueue.removeAll()
+        controlQueue.removeAll()
+        mediaQueue.removeAll()
+        droppedInboundMediaFrameCount = 0
         inboundTerminalError = nil
 
         let controlWS = control.task
@@ -384,12 +396,30 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    func enqueueInboundFrame(_ frame: WireFrame) {
+    func dequeueNextInboundFrame() -> WireFrame? {
+        if !controlQueue.isEmpty {
+            return controlQueue.removeFirst()
+        }
+        if !mediaQueue.isEmpty {
+            return mediaQueue.removeFirst()
+        }
+        return nil
+    }
+
+    func enqueueInboundFrame(_ frame: WireFrame, isMedia: Bool) {
         if !inboundWaiters.isEmpty {
             let waiter = inboundWaiters.removeFirst()
             waiter.resume(returning: .success(frame))
+            return
+        }
+        if isMedia {
+            while mediaQueue.count >= maxPendingMediaFrames {
+                mediaQueue.removeFirst()
+                droppedInboundMediaFrameCount &+= 1
+            }
+            mediaQueue.append(frame)
         } else {
-            inboundQueue.append(.success(frame))
+            controlQueue.append(frame)
         }
     }
 
@@ -428,7 +458,7 @@ extension ClientDualWebSocketTransport {
                 }
                 return
             }
-            enqueueInboundFrame(frame)
+            enqueueInboundFrame(frame, isMedia: isMedia)
         }
     }
 

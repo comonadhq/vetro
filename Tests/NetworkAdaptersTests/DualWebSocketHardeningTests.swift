@@ -73,6 +73,64 @@ struct DualWebSocketHardeningTests {
         try await Task.sleep(for: .milliseconds(50))
         #expect(await server.inFlightStreams.isEmpty)
     }
+
+    @Test("Client inbound media backlog stays bounded and never delays control frames")
+    func clientInboundMediaBacklogBoundedAndControlPrioritized() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(
+                id: "c1",
+                name: "iPhone",
+                publicKey: clientKey.publicKey,
+                pairedAtUnixSeconds: 1_800_000_000
+            )
+        )
+        let server = HostDualWebSocketServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+        let arbiter = await server.arbiter
+        let sessionID = try #require(await arbiter.activeSessionID)
+
+        for seq in UInt64(1) ... 12 {
+            let media = try VideoFramePacket(
+                sequence: seq,
+                timestampUs: seq * 16666,
+                codec: .h264,
+                isKeyframe: seq == 1 || seq == 12,
+                width: 640,
+                height: 360,
+                payload: Data(repeating: UInt8(seq), count: 4096)
+            )
+            try await arbiter.sendFrame(WireFrame(channel: .video, payload: media.encode()), forSession: sessionID)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let pongPayload = try ControlMessage.pong(timestampMs: 999).encode()
+        try await arbiter.sendFrame(WireFrame(channel: .control, payload: pongPayload), forSession: sessionID)
+        try await Task.sleep(for: .milliseconds(80))
+
+        let first = try await client.receiveFrame()
+        #expect(first.channel == .control)
+        #expect(try ControlMessage.decode(first.payload) == .pong(timestampMs: 999))
+
+        var receivedVideoSeqs: [UInt64] = []
+        while let frame = try? await runWithTimeout(seconds: 0.15, operation: { try await client.receiveFrame() }) {
+            #expect(frame.channel == .video)
+            try receivedVideoSeqs.append(VideoFramePacket.decode(frame.payload).sequence)
+        }
+        #expect(receivedVideoSeqs.count <= 2)
+        #expect(receivedVideoSeqs.last == 12)
+        #expect(await client.droppedInboundMediaFrameCount > 0)
+        if receivedVideoSeqs.count == 2 {
+            #expect(receivedVideoSeqs[0] < receivedVideoSeqs[1])
+        }
+    }
 }
 
 private func didReceiveEOFOrError(on connection: NWConnection, timeoutSeconds: TimeInterval) async -> Bool {
