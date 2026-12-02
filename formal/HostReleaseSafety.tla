@@ -89,19 +89,27 @@ NotarizeAndStapleApp ==
     /\ appNotarizedStapled' = TRUE
     /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, archivesSignedHashed, slsaAttested, publishedUnverified>>
 
-SignAndAttestArchives ==
+FinalizeArchives ==
     /\ pendingChannel # "none"
     /\ appNotarizedStapled
-    /\ ~slsaAttested
+    /\ ~archivesSignedHashed
     /\ archivesSignedHashed' = TRUE
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, slsaAttested, publishedUnverified>>
+
+AttestSLSA ==
+    /\ pendingChannel # "none"
+    /\ appNotarizedStapled
+    /\ archivesSignedHashed
+    /\ ~slsaAttested
     /\ slsaAttested' = TRUE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, lastBetaBuild, appcastHasStable, appcastHasBeta, stableCaskBuild, betaCaskBuild, pendingChannel, pendingBuild, appNotarizedStapled, archivesSignedHashed, publishedUnverified>>
 
 PublishStableRelease ==
     /\ pendingChannel = "stable"
     /\ appNotarizedStapled
     /\ archivesSignedHashed
     /\ slsaAttested
+    /\ publishedUnverified' = (publishedUnverified \/ ~(appNotarizedStapled /\ archivesSignedHashed /\ slsaAttested))
     /\ lastStableBuild' = pendingBuild
     /\ appcastHasStable' = TRUE
     /\ stableCaskBuild' = pendingBuild
@@ -110,13 +118,14 @@ PublishStableRelease ==
     /\ appNotarizedStapled' = FALSE
     /\ archivesSignedHashed' = FALSE
     /\ slsaAttested' = FALSE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastBetaBuild, appcastHasBeta, betaCaskBuild, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastBetaBuild, appcastHasBeta, betaCaskBuild>>
 
 PublishBetaRelease ==
     /\ pendingChannel = "beta"
     /\ appNotarizedStapled
     /\ archivesSignedHashed
     /\ slsaAttested
+    /\ publishedUnverified' = (publishedUnverified \/ ~(appNotarizedStapled /\ archivesSignedHashed /\ slsaAttested))
     /\ lastBetaBuild' = pendingBuild
     /\ appcastHasBeta' = TRUE
     /\ betaCaskBuild' = pendingBuild
@@ -127,14 +136,15 @@ PublishBetaRelease ==
     /\ appNotarizedStapled' = FALSE
     /\ archivesSignedHashed' = FALSE
     /\ slsaAttested' = FALSE
-    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild, publishedUnverified>>
+    /\ UNCHANGED <<inTests, feedIsHttps, keyIs32Bytes, sparkleStarted, lastStableBuild>>
 
 Next ==
     \/ ConfigureHostUpdater
     \/ BeginStableRelease
     \/ BeginBetaRelease
     \/ NotarizeAndStapleApp
-    \/ SignAndAttestArchives
+    \/ FinalizeArchives
+    \/ AttestSLSA
     \/ PublishStableRelease
     \/ PublishBetaRelease
 

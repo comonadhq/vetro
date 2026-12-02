@@ -171,7 +171,7 @@
           "path": "scripts/generate-host-appcast.sh",
           "symbol": "item_channel"
         },
-        "modelAction": "SignAndAttestArchives"
+        "modelAction": "FinalizeArchives"
       },
       {
         "concrete": {
@@ -204,13 +204,13 @@
   },
   "negative": {
     "file": "formal/HostReleaseSafety.tla",
-    "action": "PublishBetaRelease",
-    "original": "    /\\ appcastHasStable' = appcastHasStable\n",
-    "replacement": "    /\\ appcastHasStable' = FALSE\n",
-    "defect": "Clearing appcastHasStable when publishing a beta release drops the latest stable Sparkle feed entry, violating StableAppcastPreservedAcrossBeta",
+    "action": "PublishStableRelease",
+    "original": "    /\\ slsaAttested\n",
+    "replacement": "",
+    "defect": "Publishing a stable release without requiring slsaAttested allows an unattested release to ship, violating AttestedAndStapledBeforePublish",
     "expect": {
       "kind": "invariant",
-      "name": "StableAppcastPreservedAcrossBeta"
+      "name": "AttestedAndStapledBeforePublish"
     }
   },
   "limits": [
