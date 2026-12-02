@@ -39,6 +39,18 @@ struct VetroHostSmokeTests {
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")
         #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
+        #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
+        let feedURL = (plist["SUFeedURL"] as? String) ?? ""
+        let publicKey = (plist["SUPublicEDKey"] as? String) ?? ""
+        #if VETRO_DISABLE_BILLING
+            #expect(feedURL.isEmpty)
+            #expect(publicKey.isEmpty)
+        #else
+            #expect(feedURL == "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml")
+        #endif
+        let sparkleFrameworkURL = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Frameworks/Sparkle.framework")
+        #expect(FileManager.default.fileExists(atPath: sparkleFrameworkURL.path))
     }
 
     @Test("Test-host bootstrap skips system Keychain identity store")

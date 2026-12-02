@@ -28,16 +28,46 @@ enum HostAppBootstrap {
             tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient()
         )
     }
+
+    @MainActor
+    static func makeInitialLifecycleStore(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        infoDictionary: [String: Any]? = Bundle.main.infoDictionary,
+        userDefaults: UserDefaults? = .standard
+    ) -> HostAppLifecycleStore {
+        let runningTests = isRunningUnderTests(environment: environment)
+        let releaseVersion = HostReleaseVersion.from(infoDictionary: infoDictionary)
+        let availability = HostUpdatePolicy.parseUpdateConfiguration(
+            infoDictionary: infoDictionary,
+            isRunningUnderTests: runningTests
+        )
+        let updater = SparkleHostUpdateController(
+            availability: availability,
+            defaultIncludesBeta: releaseVersion.isPrerelease,
+            userDefaults: runningTests ? nil : userDefaults
+        )
+        let startupManager: any HostLaunchAtStartupManaging = runningTests
+            ? InertLaunchAtStartupManager()
+            : SystemLaunchAtStartupManager()
+        return HostAppLifecycleStore(
+            releaseVersion: releaseVersion,
+            updateController: updater,
+            launchAtStartupManager: startupManager
+        )
+    }
 }
 
 @main
 struct VetroHostApp: App {
     @State private var controller: HostSessionController
+    @State private var lifecycleStore: HostAppLifecycleStore
     private let badgeWindowController = SharingBadgeWindowController()
 
     init() {
         let initialController = HostAppBootstrap.makeInitialController()
+        let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
         _controller = State(initialValue: initialController)
+        _lifecycleStore = State(initialValue: initialLifecycle)
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
@@ -49,7 +79,7 @@ struct VetroHostApp: App {
             "Vetro Host",
             systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
         ) {
-            HostMenuBarView(controller: controller)
+            HostMenuBarView(controller: controller, lifecycleStore: lifecycleStore)
         }
         .menuBarExtraStyle(.window)
     }
