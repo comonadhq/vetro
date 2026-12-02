@@ -19,6 +19,7 @@ extension HostSessionArbiter {
             activeConnection = nil
             liveSessionIDs.remove(active.id)
             stopHeartbeatLoop(for: active.id)
+            stopControlWriter(for: active.id, cause: .connectionClosed)
         }
         var displacedToClose: [ActiveConnection] = []
         for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
@@ -26,6 +27,7 @@ extension HostSessionArbiter {
             displacedConnections.removeValue(forKey: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
+            stopControlWriter(for: id, cause: .connectionClosed)
         }
         for task in inFlightWhois where activeToClose != nil {
             task.cancel()
@@ -52,12 +54,14 @@ extension HostSessionArbiter {
             activeConnection = nil
             liveSessionIDs.remove(active.id)
             stopHeartbeatLoop(for: active.id)
+            stopControlWriter(for: active.id, cause: .connectionClosed)
             toClose.append(active)
         }
         for (id, displaced) in displacedConnections where displaced.transportKind == kind {
             displacedConnections.removeValue(forKey: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
+            stopControlWriter(for: id, cause: .connectionClosed)
             toClose.append(displaced)
         }
         for session in toClose {
@@ -66,8 +70,9 @@ extension HostSessionArbiter {
         }
     }
 
-    public func terminateSession(_ sessionID: UUID, cause _: NetworkAdapterError) async {
+    public func terminateSession(_ sessionID: UUID, cause: NetworkAdapterError) async {
         stopHeartbeatLoop(for: sessionID)
+        stopControlWriter(for: sessionID, cause: cause)
         guard let active = activeConnection, active.id == sessionID else {
             return
         }
@@ -129,14 +134,14 @@ extension HostSessionArbiter {
         }
         guard var heartbeat = sessionHeartbeats[sessionID] else {
             if case let .ping(timestampMs) = message {
-                await sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)
+                sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)
             }
             return true
         }
         let action = heartbeat.receive(message, at: .now)
         sessionHeartbeats[sessionID] = heartbeat
         if case let .sendPong(timestampMs) = action {
-            await sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)
+            sendHeartbeatPong(timestampMs: timestampMs, forSession: sessionID)
         }
         return true
     }
@@ -165,7 +170,7 @@ extension HostSessionArbiter {
         case .none, .measuredRTT, .sendPong:
             return true
         case let .sendPing(timestampMs):
-            await sendHeartbeatPing(timestampMs: timestampMs, forSession: sessionID)
+            sendHeartbeatPing(timestampMs: timestampMs, forSession: sessionID)
             return activeConnection?.id == sessionID
         case .expired:
             await terminateSession(sessionID, cause: .requestTimedOut)
@@ -173,29 +178,152 @@ extension HostSessionArbiter {
         }
     }
 
-    private func sendHeartbeatPing(timestampMs: UInt64, forSession sessionID: UUID) async {
+    private func sendHeartbeatPing(timestampMs: UInt64, forSession sessionID: UUID) {
         guard let payload = try? ControlMessage.ping(timestampMs: timestampMs).encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
             return
         }
-        do {
-            try await sendFrame(frame, forSession: sessionID)
-        } catch {
-            await terminateSession(sessionID, cause: error)
-        }
+        enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID)
     }
 
-    private func sendHeartbeatPong(timestampMs: UInt64, forSession sessionID: UUID) async {
+    private func sendHeartbeatPong(timestampMs: UInt64, forSession sessionID: UUID) {
         guard let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
             return
         }
-        do {
-            try await sendFrame(frame, forSession: sessionID)
-        } catch {
-            await terminateSession(sessionID, cause: error)
+        enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID)
+    }
+
+    func enqueueHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) async throws(NetworkAdapterError) {
+        guard let active = activeConnection,
+              active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            throw .connectionClosed
         }
+        ensureControlWriter(for: sessionID)
+        let result: Result<Void, NetworkAdapterError> = await withCheckedContinuation { continuation in
+            guard let current = activeConnection,
+                  current.id == sessionID,
+                  isTailscaleConnectionAllowedSynchronously(current)
+            else {
+                continuation.resume(returning: .failure(.connectionClosed))
+                return
+            }
+            controlSendQueues[sessionID, default: []].append(
+                QueuedHostControlSend(frame: frame, continuation: continuation)
+            )
+            resumeControlSendWaiter(for: sessionID)
+        }
+        switch result {
+        case .success:
+            return
+        case let .failure(error):
+            throw error
+        }
+    }
+
+    func enqueueFireAndForgetHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) {
+        guard let active = activeConnection,
+              active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            return
+        }
+        ensureControlWriter(for: sessionID)
+        controlSendQueues[sessionID, default: []].append(QueuedHostControlSend(frame: frame, continuation: nil))
+        resumeControlSendWaiter(for: sessionID)
+    }
+
+    func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
+        controlWriterTasks.removeValue(forKey: sessionID)?.cancel()
+        resumeControlSendWaiter(for: sessionID)
+        let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
+        for item in pending {
+            item.continuation?.resume(returning: .failure(cause))
+        }
+    }
+
+    private func ensureControlWriter(for sessionID: UUID) {
+        guard controlWriterTasks[sessionID] == nil else {
+            return
+        }
+        controlWriterTasks[sessionID] = Task { [weak self] in
+            await self?.runHostControlWriter(for: sessionID)
+        }
+    }
+
+    private func runHostControlWriter(for sessionID: UUID) async {
+        while !Task.isCancelled {
+            guard let item = await nextQueuedHostControlSend(for: sessionID) else {
+                return
+            }
+            let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
+            item.continuation?.resume(returning: result)
+            if case let .failure(error) = result, item.continuation == nil {
+                await terminateSession(sessionID, cause: error)
+                return
+            }
+        }
+    }
+
+    private func performSingleHostControlSend(
+        _ frame: WireFrame,
+        forSession sessionID: UUID
+    ) async -> Result<Void, NetworkAdapterError> {
+        guard var active = activeConnection,
+              active.id == sessionID,
+              isTailscaleConnectionAllowedSynchronously(active)
+        else {
+            return .failure(.connectionClosed)
+        }
+        let ciphertext: Data
+        do {
+            ciphertext = try active.transport.encrypt(frame.encode())
+        } catch {
+            return .failure(.noise(error))
+        }
+        activeConnection = active
+        do throws(NetworkAdapterError) {
+            if let interceptor = controlWriteInterceptor {
+                let channel = active.channel
+                try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                    try await channel.sendEncryptedFrame(ciphertext)
+                }
+            } else {
+                try await active.channel.sendEncryptedFrame(ciphertext)
+            }
+            return .success(())
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
+        while !Task.isCancelled {
+            if var queue = controlSendQueues[sessionID], !queue.isEmpty {
+                let first = queue.removeFirst()
+                controlSendQueues[sessionID] = queue
+                return first
+            }
+            guard activeConnection?.id == sessionID else {
+                return nil
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let hasPending = !(controlSendQueues[sessionID]?.isEmpty ?? true)
+                if Task.isCancelled || activeConnection?.id != sessionID || hasPending {
+                    continuation.resume()
+                } else {
+                    controlSendWaiters[sessionID] = continuation
+                }
+            }
+        }
+        return nil
+    }
+
+    private func resumeControlSendWaiter(for sessionID: UUID) {
+        controlSendWaiters.removeValue(forKey: sessionID)?.resume()
     }
 }

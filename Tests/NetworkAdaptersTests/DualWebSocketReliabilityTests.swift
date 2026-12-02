@@ -1,0 +1,110 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation")
+struct DualWebSocketReliabilityTests {
+    @Test("Overlapping control and heartbeat sends preserve strict Noise nonce FIFO order on both peers")
+    func overlappingControlAndHeartbeatSendsPreserveNonceFIFOOrder() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let heartbeat = ControlHeartbeatPolicy(interval: .milliseconds(25), timeout: .seconds(2))
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: heartbeat)
+        let receivedHostPings = Mutex<[UInt64]>([])
+        await arbiter.setFrameHandler { _, action, _ in
+            if case let .acceptControl(.ping(tag)) = action {
+                receivedHostPings.withLock { $0.append(tag) }
+            }
+        }
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: heartbeat)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await arbiter.activeSessionID)
+
+        await installFirstWriteDelay(on: client, delay: .milliseconds(45))
+        await installFirstWriteDelay(on: arbiter, delay: .milliseconds(45))
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for tag in UInt64(1) ... UInt64(6) {
+                group.addTask {
+                    let payload = try ControlMessage.ping(timestampMs: tag).encode()
+                    try await client.sendFrame(WireFrame(channel: .control, payload: payload))
+                }
+                group.addTask {
+                    let payload = try ControlMessage.pong(timestampMs: tag).encode()
+                    try await arbiter.sendFrame(WireFrame(channel: .control, payload: payload), forSession: sessionID)
+                }
+            }
+            try await group.waitForAll()
+        }
+
+        var clientReceivedPongs: Set<UInt64> = []
+        for _ in 0 ..< 6 {
+            let frame = try await client.receiveFrame()
+            if case let .pong(tag) = try ControlMessage.decode(frame.payload) {
+                clientReceivedPongs.insert(tag)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(clientReceivedPongs == Set(1 ... 6))
+        #expect(Set(receivedHostPings.withLock { $0 }) == Set(1 ... 6))
+        #expect(await arbiter.activeSessionID == sessionID)
+    }
+}
+
+private extension DualWebSocketReliabilityTests {
+    func makeArbiter(
+        hostKey: NoisePrivateKey,
+        clientKey: NoisePrivateKey,
+        heartbeat: ControlHeartbeatPolicy
+    ) async throws -> HostSessionArbiter {
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        return HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            controlHeartbeatPolicy: heartbeat
+        )
+    }
+
+    func installFirstWriteDelay(on client: ClientDualWebSocketTransport, delay: Duration) async {
+        let counter = Mutex(0)
+        await client.setControlWriteInterceptorForTesting { _, submit throws(NetworkAdapterError) in
+            let index = counter.withLock { count -> Int in
+                count += 1
+                return count
+            }
+            if index == 1 {
+                try? await Task.sleep(for: delay)
+            }
+            try await submit()
+        }
+    }
+
+    func installFirstWriteDelay(on arbiter: HostSessionArbiter, delay: Duration) async {
+        let counter = Mutex(0)
+        await arbiter.setControlWriteInterceptorForTesting { _, submit throws(NetworkAdapterError) in
+            let index = counter.withLock { count -> Int in
+                count += 1
+                return count
+            }
+            if index == 1 {
+                try? await Task.sleep(for: delay)
+            }
+            try await submit()
+        }
+    }
+}

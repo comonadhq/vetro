@@ -89,6 +89,11 @@ public actor ClientDualWebSocketTransport {
         let continuation: CheckedContinuation<Result<WireFrame, NetworkAdapterError>, Never>
     }
 
+    struct QueuedControlSend {
+        let frame: WireFrame
+        let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
+    }
+
     public let clientStaticKey: NoisePrivateKey
     let maxPendingMediaFrames: Int
     let heartbeatPolicy: ControlHeartbeatPolicy
@@ -107,10 +112,21 @@ public actor ClientDualWebSocketTransport {
     var inboundTerminalError: NetworkAdapterError?
     var controlReaderTask: Task<Void, Never>?
     var mediaReaderTask: Task<Void, Never>?
+    var controlWriterTask: Task<Void, Never>?
+    var controlSendQueue: [QueuedControlSend] = []
+    var controlSendWaiter: CheckedContinuation<Void, Never>?
+    var isSendingMedia = false
+    var mediaSendWaiters: [CheckedContinuation<Void, Never>] = []
     var heartbeatTask: Task<Void, Never>?
     var controlHeartbeat: ControlHeartbeat?
     var isClosing = false
     var dropOutboundHeartbeatPongs = false
+    var controlWriteInterceptor: (
+        @Sendable (
+            Data,
+            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+        ) async throws(NetworkAdapterError) -> Void
+    )?
     public internal(set) var droppedInboundMediaFrameCount: UInt64 = 0
 
     var hasOpenLanes: Bool {
@@ -129,6 +145,17 @@ public actor ClientDualWebSocketTransport {
 
     func setDropOutboundHeartbeatPongsForTesting(_ drop: Bool) {
         dropOutboundHeartbeatPongs = drop
+    }
+
+    func setControlWriteInterceptorForTesting(
+        _ interceptor: (
+            @Sendable (
+                Data,
+                @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+            ) async throws(NetworkAdapterError) -> Void
+        )?
+    ) {
+        controlWriteInterceptor = interceptor
     }
 
     func cancelMediaLaneForTesting() {
@@ -245,42 +272,10 @@ public actor ClientDualWebSocketTransport {
         }
         let generation = sessionGeneration
         if frame.channel.webSocketLane == .media {
-            guard let mediaTask, var mediaSend = mediaSendTransport, let delegate else {
-                throw .connectionClosed
-            }
-            let ciphertext: Data
-            do {
-                ciphertext = try mediaSend.encrypt(frame.encode())
-            } catch {
-                terminate(generation: generation, cause: .noise(error))
-                throw .noise(error)
-            }
-            mediaSendTransport = mediaSend
-            do throws(NetworkAdapterError) {
-                try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
-            } catch {
-                terminate(generation: generation, cause: error)
-                throw error
-            }
+            try await sendSerializedMediaFrame(frame, generation: generation)
             return
         }
-        guard let controlTask, var control = controlTransport, let delegate else {
-            throw .connectionClosed
-        }
-        let ciphertext: Data
-        do {
-            ciphertext = try control.encrypt(frame.encode())
-        } catch {
-            terminate(generation: generation, cause: .noise(error))
-            throw .noise(error)
-        }
-        controlTransport = control
-        do throws(NetworkAdapterError) {
-            try await sendBinary(ciphertext, on: controlTask, delegate: delegate, timeoutSeconds: 15.0)
-        } catch {
-            terminate(generation: generation, cause: error)
-            throw error
-        }
+        try await enqueueSerializedControlFrame(frame, generation: generation)
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {

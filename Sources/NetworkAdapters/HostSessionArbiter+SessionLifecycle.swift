@@ -27,6 +27,7 @@ extension HostSessionArbiter {
         startHeartbeatLoopIfNeeded(for: sessionID, transportKind: active.transportKind)
         defer {
             stopHeartbeatLoop(for: sessionID)
+            stopControlWriter(for: sessionID, cause: .connectionClosed)
             liveSessionIDs.remove(sessionID)
         }
         if let sessionEventHandler {

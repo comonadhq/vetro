@@ -159,6 +159,11 @@ public actor HostSessionArbiter {
         var tailscaleLocalAPIGeneration: UInt64?
     }
 
+    struct QueuedHostControlSend {
+        let frame: WireFrame
+        let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
+    }
+
     struct PendingHandshake {
         let peerPublicKey: NoisePublicKey
         let channel: any HostSessionWireChannel
@@ -191,6 +196,9 @@ public actor HostSessionArbiter {
     var liveSessionIDs: Set<UUID> = []
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
+    var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
+    var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    var controlWriterTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
@@ -204,6 +212,13 @@ public actor HostSessionArbiter {
     var readyDeliverySender: @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void = {
         try await $0.sendHandshakeBytes($1)
     }
+
+    var controlWriteInterceptor: (
+        @Sendable (
+            Data,
+            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+        ) async throws(NetworkAdapterError) -> Void
+    )?
 
     var frameHandler: FrameHandler?
     var rejectedInputHandler: RejectedInputHandler?
@@ -280,6 +295,17 @@ public actor HostSessionArbiter {
         _ sender: @escaping @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void
     ) {
         readyDeliverySender = sender
+    }
+
+    func setControlWriteInterceptorForTesting(
+        _ interceptor: (
+            @Sendable (
+                Data,
+                @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+            ) async throws(NetworkAdapterError) -> Void
+        )?
+    ) {
+        controlWriteInterceptor = interceptor
     }
 
     func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
@@ -371,12 +397,13 @@ public actor HostSessionArbiter {
         if activeConnection?.id == active.id {
             activeConnection = nil
         }
+        stopControlWriter(for: active.id, cause: .connectionClosed)
         await active.mediaSender?.closeMedia()
         await active.channel.close()
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
-        guard var active = activeConnection,
+        guard let active = activeConnection,
               sessionID == nil || active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else {
@@ -386,14 +413,7 @@ public actor HostSessionArbiter {
             await mediaSender.enqueueMediaFrame(frame)
             return
         }
-        let ciphertext: Data
-        do {
-            ciphertext = try active.transport.encrypt(frame.encode())
-        } catch {
-            throw .noise(error)
-        }
-        activeConnection = active
-        try await active.channel.sendEncryptedFrame(ciphertext)
+        try await enqueueHostControlFrame(frame, forSession: active.id)
     }
 
     public func stopAll() async {

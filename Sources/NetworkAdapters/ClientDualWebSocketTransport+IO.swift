@@ -21,11 +21,15 @@ extension ClientDualWebSocketTransport {
         mediaReceiveTransport = media.transport
         controlQueue.removeAll()
         mediaQueue.removeAll()
+        controlSendQueue.removeAll()
         droppedInboundMediaFrameCount = 0
         inboundTerminalError = nil
 
         let controlWS = control.task
         let mediaWS = media.task
+        controlWriterTask = Task {
+            await self.runControlWriter(generation: generation)
+        }
         controlReaderTask = Task {
             await self.runInboundReader(
                 generation: generation,
@@ -55,8 +59,11 @@ extension ClientDualWebSocketTransport {
         controlHeartbeat = nil
         controlReaderTask?.cancel()
         mediaReaderTask?.cancel()
+        controlWriterTask?.cancel()
         controlReaderTask = nil
         mediaReaderTask = nil
+        controlWriterTask = nil
+        failPendingControlSends(with: cause)
         controlQueue.removeAll()
         mediaQueue.removeAll()
         finishInboundQueue(with: cause)
@@ -222,7 +229,7 @@ extension ClientDualWebSocketTransport {
         case .none, .measuredRTT, .sendPong:
             return true
         case let .sendPing(timestampMs):
-            await sendHeartbeatControlMessage(.ping(timestampMs: timestampMs), generation: generation)
+            sendHeartbeatControlMessage(.ping(timestampMs: timestampMs), generation: generation)
             return sessionGeneration == generation && !isClosing
         case .expired:
             terminate(generation: generation, cause: .requestTimedOut)
@@ -243,7 +250,7 @@ extension ClientDualWebSocketTransport {
                 controlHeartbeat = heartbeat
             }
             if !dropOutboundHeartbeatPongs {
-                await sendHeartbeatControlMessage(.pong(timestampMs: timestampMs), generation: generation)
+                sendHeartbeatControlMessage(.pong(timestampMs: timestampMs), generation: generation)
             }
             return true
         case let .pong(timestampMs) where ControlHeartbeat.isHeartbeatTag(timestampMs):
@@ -258,17 +265,174 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    private func sendHeartbeatControlMessage(_ message: ControlMessage, generation: UUID) async {
+    private func sendHeartbeatControlMessage(_ message: ControlMessage, generation: UUID) {
         guard sessionGeneration == generation, !isClosing,
               let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
             return
         }
+        enqueueFireAndForgetControlFrame(frame, generation: generation)
+    }
+
+    func enqueueSerializedControlFrame(
+        _ frame: WireFrame,
+        generation: UUID
+    ) async throws(NetworkAdapterError) {
+        if let terminalError = inboundTerminalError {
+            throw terminalError
+        }
+        guard sessionGeneration == generation, !isClosing, controlTask != nil, controlTransport != nil else {
+            throw .connectionClosed
+        }
+        let result: Result<Void, NetworkAdapterError> = await withCheckedContinuation { continuation in
+            if let terminalError = inboundTerminalError {
+                continuation.resume(returning: .failure(terminalError))
+                return
+            }
+            guard sessionGeneration == generation, !isClosing, controlTask != nil else {
+                continuation.resume(returning: .failure(.connectionClosed))
+                return
+            }
+            controlSendQueue.append(QueuedControlSend(frame: frame, continuation: continuation))
+            resumeControlSendWaiter()
+        }
+        switch result {
+        case .success:
+            return
+        case let .failure(error):
+            throw error
+        }
+    }
+
+    func enqueueFireAndForgetControlFrame(_ frame: WireFrame, generation: UUID) {
+        guard sessionGeneration == generation, !isClosing, inboundTerminalError == nil, controlTask != nil else {
+            return
+        }
+        controlSendQueue.append(QueuedControlSend(frame: frame, continuation: nil))
+        resumeControlSendWaiter()
+    }
+
+    func sendSerializedMediaFrame(
+        _ frame: WireFrame,
+        generation: UUID
+    ) async throws(NetworkAdapterError) {
+        await acquireMediaSendTurn()
+        defer { releaseMediaSendTurn() }
+        if let terminalError = inboundTerminalError {
+            throw terminalError
+        }
+        guard sessionGeneration == generation, !isClosing,
+              let mediaTask, var mediaSend = mediaSendTransport, let delegate
+        else {
+            throw .connectionClosed
+        }
+        let ciphertext: Data
         do {
-            try await sendFrame(frame)
+            ciphertext = try mediaSend.encrypt(frame.encode())
+        } catch {
+            terminate(generation: generation, cause: .noise(error))
+            throw .noise(error)
+        }
+        mediaSendTransport = mediaSend
+        do throws(NetworkAdapterError) {
+            try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
         } catch {
             terminate(generation: generation, cause: error)
+            throw error
+        }
+    }
+
+    private func runControlWriter(generation: UUID) async {
+        while sessionGeneration == generation, !isClosing, !Task.isCancelled {
+            guard let item = await nextQueuedControlSend(generation: generation) else {
+                return
+            }
+            let result = await performSingleControlSend(item.frame, generation: generation)
+            item.continuation?.resume(returning: result)
+            if case let .failure(error) = result {
+                terminate(generation: generation, cause: error)
+                return
+            }
+        }
+    }
+
+    private func performSingleControlSend(
+        _ frame: WireFrame,
+        generation: UUID
+    ) async -> Result<Void, NetworkAdapterError> {
+        guard sessionGeneration == generation, !isClosing,
+              let controlTask, var control = controlTransport, let delegate
+        else {
+            return .failure(inboundTerminalError ?? .connectionClosed)
+        }
+        let ciphertext: Data
+        do {
+            ciphertext = try control.encrypt(frame.encode())
+        } catch {
+            return .failure(.noise(error))
+        }
+        controlTransport = control
+        do throws(NetworkAdapterError) {
+            if let interceptor = controlWriteInterceptor {
+                try await interceptor(ciphertext) { [self] () async throws(NetworkAdapterError) in
+                    try await self.sendBinary(ciphertext, on: controlTask, delegate: delegate, timeoutSeconds: 15.0)
+                }
+            } else {
+                try await sendBinary(ciphertext, on: controlTask, delegate: delegate, timeoutSeconds: 15.0)
+            }
+            return .success(())
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func nextQueuedControlSend(generation: UUID) async -> QueuedControlSend? {
+        while sessionGeneration == generation, !isClosing, !Task.isCancelled {
+            if !controlSendQueue.isEmpty {
+                return controlSendQueue.removeFirst()
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if sessionGeneration != generation || isClosing || Task.isCancelled || !controlSendQueue.isEmpty {
+                    continuation.resume()
+                } else {
+                    controlSendWaiter = continuation
+                }
+            }
+        }
+        return nil
+    }
+
+    private func resumeControlSendWaiter() {
+        let waiter = controlSendWaiter
+        controlSendWaiter = nil
+        waiter?.resume()
+    }
+
+    private func failPendingControlSends(with cause: NetworkAdapterError) {
+        resumeControlSendWaiter()
+        let pending = controlSendQueue
+        controlSendQueue.removeAll()
+        for item in pending {
+            item.continuation?.resume(returning: .failure(cause))
+        }
+    }
+
+    private func acquireMediaSendTurn() async {
+        if !isSendingMedia {
+            isSendingMedia = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            mediaSendWaiters.append(continuation)
+        }
+    }
+
+    private func releaseMediaSendTurn() {
+        if !mediaSendWaiters.isEmpty {
+            mediaSendWaiters.removeFirst().resume()
+        } else {
+            isSendingMedia = false
         }
     }
 }
