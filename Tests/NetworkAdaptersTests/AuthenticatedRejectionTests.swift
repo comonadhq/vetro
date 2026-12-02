@@ -162,6 +162,49 @@ struct AuthenticatedRejectionTests {
             #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
         }
     }
+
+    @Test("Dual-WSS revocation while media-ready ACK is suspended delivers authenticated revokeSession")
+    func dualWSSRevocationDuringSuspendedMediaReadyAckDeliversRevokeSession() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        await server.setMediaReadySendHook {
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked during media ack")
+        }
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        do {
+            _ = try await client.connect(
+                endpoint: endpoint,
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 2.0
+            )
+            let hello = try WireFrame(
+                channel: .control,
+                payload: ControlMessage.hello(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                ).encode()
+            )
+            try? await client.sendFrame(hello)
+            let frame = try await client.receiveFrame()
+            let message = try ControlMessage.decode(frame.payload)
+            #expect(message == .revokeSession(reason: "revoked during media ack"))
+        } catch let error as NetworkAdapterError {
+            #expect(error == .unauthorizedPeer)
+            #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
+        }
+    }
 }
 
 private extension AuthenticatedRejectionTests {

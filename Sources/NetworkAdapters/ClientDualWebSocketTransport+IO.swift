@@ -145,6 +145,9 @@ extension ClientDualWebSocketTransport {
             do throws(NetworkAdapterError) {
                 ciphertext = try await receiveBinaryUnbounded(on: task, delegate: sessionDelegate)
             } catch {
+                if isMedia {
+                    await waitBrieflyForControlRevocation(generation: generation)
+                }
                 terminate(generation: generation, cause: error)
                 return
             }
@@ -442,6 +445,17 @@ extension ClientDualWebSocketTransport {
                 return false
             }
             return true
+        }
+    }
+
+    private func waitBrieflyForControlRevocation(generation: UUID) async {
+        let deadline = ContinuousClock.now + .milliseconds(30)
+        while sessionGeneration == generation,
+              !isClosing,
+              pendingRevocationFrame == nil,
+              controlQueue.isEmpty,
+              ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(2))
         }
     }
 

@@ -174,9 +174,11 @@ extension HostSessionArbiter {
             try await readyDeliverySender(request.channel, readyBytes)
             try await awaitBind()
             _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
+            pendingHandshakes[request.attemptID]?.postReadyTransport = state.transport
             try await finishAttach()
             mediaReadySent = true
             let attempt = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
+            pendingHandshakes[request.attemptID]?.postReadyTransport = nil
             let previous = activeConnection
             activeConnection = makeActiveConnection(
                 sessionID: sessionID,
@@ -205,15 +207,15 @@ extension HostSessionArbiter {
         } catch {
             if !mediaReadySent, error == .unauthorizedPeer || error == .hostBusy {
                 await mediaRegistration.rejectBoundMedia?(error.rejectionCode)
-            } else if mediaReadySent, error == .unauthorizedPeer {
-                var controlTransport = state.transport
-                if let payload = try? ControlMessage.revokeSession(reason: "peer revoked").encode(),
-                   let frame = try? WireFrame(channel: .control, payload: payload),
-                   let ciphertext = try? controlTransport.encrypt(frame.encode()) {
-                    try? await request.channel.sendEncryptedFrame(ciphertext)
-                }
-                await request.channel.close()
+            } else if mediaReadySent, error == .unauthorizedPeer,
+                      var controlTransport = takePostReadyTransport(for: request.attemptID) {
+                await sendEncryptedRevocationAndClose(
+                    reason: "peer revoked",
+                    transport: &controlTransport,
+                    on: request.channel
+                )
             }
+            pendingHandshakes[request.attemptID]?.postReadyTransport = nil
             await mediaRegistration.rollback()
             throw error
         }

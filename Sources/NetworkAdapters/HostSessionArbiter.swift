@@ -189,6 +189,12 @@ public actor HostSessionArbiter {
         let revocationGeneration: UInt64
         var isPersistingPeer: Bool
         var isInvalidated: Bool
+        var postReadyTransport: TransportSession?
+    }
+
+    struct InvalidatedPendingHandshake {
+        let channel: any HostSessionWireChannel
+        let postReadyTransport: TransportSession?
     }
 
     public let hostStaticKey: NoisePrivateKey
@@ -393,15 +399,15 @@ public actor HostSessionArbiter {
         committedPairingRevocationGenerations.removeValue(forKey: publicKey)
         activeSavedPairingAttempts.removeValue(forKey: publicKey)
         revocationGenerations[publicKey, default: 0] &+= 1
-        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
-            await pendingChannel.close()
+        for pending in invalidatePendingHandshakes(for: publicKey) {
+            await closeInvalidatedPendingHandshake(pending, reason: reason)
         }
         try await peerStore.revokePeer(publicKey: publicKey)
         committedPairingRevocationGenerations.removeValue(forKey: publicKey)
         activeSavedPairingAttempts.removeValue(forKey: publicKey)
         revocationGenerations[publicKey, default: 0] &+= 1
-        for pendingChannel in invalidatePendingHandshakes(for: publicKey) {
-            await pendingChannel.close()
+        for pending in invalidatePendingHandshakes(for: publicKey) {
+            await closeInvalidatedPendingHandshake(pending, reason: reason)
         }
         await disconnectDisplacedSessions(for: publicKey)
         guard let active = activeConnection, active.peerPublicKey == publicKey else {
