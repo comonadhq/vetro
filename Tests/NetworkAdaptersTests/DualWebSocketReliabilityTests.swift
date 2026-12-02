@@ -34,7 +34,7 @@ struct DualWebSocketReliabilityTests {
             hostPublicKey: hostKey.publicKey
         )
         defer { Task { await client.close() } }
-        let sessionID = try #require(await arbiter.activeSessionID)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
         await installFirstWriteDelay(on: client, delay: .milliseconds(45))
         await installFirstWriteDelay(on: arbiter, delay: .milliseconds(45))
@@ -88,7 +88,7 @@ struct DualWebSocketReliabilityTests {
         let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
-        let sessionID = try #require(await arbiter.activeSessionID)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
         let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
         try await arbiter.sendFrame(WireFrame(channel: .control, payload: revokePayload), forSession: sessionID)

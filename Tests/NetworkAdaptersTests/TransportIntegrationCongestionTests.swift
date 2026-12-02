@@ -216,7 +216,7 @@ private extension TransportIntegrationCongestionTests {
             endpoint: DualWebSocketEndpoint(loopbackPort: proxyPort),
             hostPublicKey: hostKey.publicKey
         )
-        let sessionID = try #require(await arbiter.activeSessionID)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
         let captureSource = CongestionStubCaptureSource()
         let encoderProbe = CongestionEncoderProbe()
         let coordinator = try await startCongestionCapture(

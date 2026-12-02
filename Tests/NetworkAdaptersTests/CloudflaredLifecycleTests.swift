@@ -181,10 +181,11 @@ import TransportCore
             defer { Task { await client.close() } }
             let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
 
             let maxVideoPayload = Data(repeating: 0xAB, count: ChannelKind.video.maxPayloadBytes)
             let frame = try WireFrame(channel: .video, payload: maxVideoPayload)
-            try await server.arbiter.sendFrame(frame)
+            try await server.arbiter.sendFrame(frame, forSession: sessionID)
             let received = try await client.receiveFrame()
             #expect(received.channel == .video)
             #expect(received.payload.count == ChannelKind.video.maxPayloadBytes)
@@ -206,7 +207,7 @@ import TransportCore
             let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
 
-            let sessionID = try #require(await server.arbiter.activeSessionID)
+            let sessionID = try #require(await server.arbiter.waitForActiveSessionID())
             let mediaChannel = try #require(await server.activeMediaChannels[sessionID])
             let receiveTask = Task { try await client.receiveFrame() }
             await mediaChannel.closeMedia()

@@ -124,10 +124,11 @@ struct TransportIntegrationCloudflareTests {
             endpoint: DualWebSocketEndpoint(loopbackPort: port),
             hostPublicKey: hostKey.publicKey
         )
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
         for seq in UInt64(1) ... 12 {
             let packet = try makeTestVideoPacket(sequence: seq, payloadByte: UInt8(seq), size: 2048)
-            try await arbiter.sendFrame(WireFrame(channel: .video, payload: packet.encode()))
+            try await arbiter.sendFrame(WireFrame(channel: .video, payload: packet.encode()), forSession: sessionID)
             if seq == 1 {
                 #expect(await mediaGate.waitUntilFirstWritePaused())
             }

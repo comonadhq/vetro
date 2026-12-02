@@ -64,7 +64,7 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
 
-        guard let sessionID = await server.arbiter.activeSessionID else {
+        guard let sessionID = await server.arbiter.waitForActiveSessionID() else {
             Issue.record("Expected active Dual-WSS session")
             return
         }
