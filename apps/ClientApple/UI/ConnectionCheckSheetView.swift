@@ -8,6 +8,7 @@ struct ConnectionCheckSheetView: View {
     let onUpgrade: (UpgradePromptReason) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: String?
+    @State private var cloudflareAuthHostname: String?
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,22 @@ struct ConnectionCheckSheetView: View {
             }
             .onDisappear {
                 store.cancelConnectionCheck()
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { cloudflareAuthHostname != nil },
+                    set: { presented in
+                        if !presented {
+                            cloudflareAuthHostname = nil
+                        }
+                    }
+                )
+            ) {
+                if let hostname = cloudflareAuthHostname {
+                    CloudflareAuthSheetView(store: store, hostname: hostname) {
+                        Task { await store.runConnectionCheck(for: host) }
+                    }
+                }
             }
         }
     }
@@ -123,7 +140,18 @@ struct ConnectionCheckSheetView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-        case let .authFailed(reason), let .unreachable(reason), let .unsupportedInRelease(reason):
+        case let .authFailed(reason):
+            Text(reason)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if case let .cloudflareNamedTunnel(hostname) = result.route {
+                Button("Configure Cloudflare Access") {
+                    cloudflareAuthHostname = hostname
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        case let .unreachable(reason), let .unsupportedInRelease(reason):
             Text(reason)
                 .font(.caption)
                 .foregroundStyle(.secondary)

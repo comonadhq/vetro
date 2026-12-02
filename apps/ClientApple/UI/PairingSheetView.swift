@@ -113,10 +113,10 @@ struct PairingSheetView: View {
     private var manualPairingForm: some View {
         Form {
             Section("Mac Endpoint") {
-                TextField("Host IP or hostname", text: $manualInput.hostAddress)
+                TextField("Host IP, cf://..., or cfq://...", text: $manualInput.hostAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                TextField("Port", text: $manualInput.portString)
+                TextField("Port (optional for cf:// / cfq://)", text: $manualInput.portString)
                     .keyboardType(.numberPad)
                 TextField("Display Name (optional)", text: $manualInput.hostName)
             }

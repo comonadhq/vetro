@@ -6,6 +6,7 @@ struct WorkspaceLobbyView: View {
     let onOpenPairing: () -> Void
     let onOpenGroupManager: () -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
+    let onOpenCloudflareAuth: (String) -> Void
     let onOpenUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
@@ -168,6 +169,29 @@ struct WorkspaceLobbyView: View {
                 }
             }
         }
+        if let cfRoute = host.cloudflareNamedRoute {
+            Button("Connect via Cloudflare") {
+                if store.effectiveEntitlement().canUseBYORemote {
+                    Task { try? await store.connect(to: host, preferredRoute: cfRoute) }
+                } else {
+                    onOpenUpgrade(.remoteTransport)
+                }
+            }
+        }
+        if let cfHostname = host.cloudflareNamedHostname {
+            Button("Cloudflare Access Auth") {
+                onOpenCloudflareAuth(cfHostname)
+            }
+        }
+        if let quickRoute = host.cloudflareQuickRoute {
+            Button("Connect via Quick Tunnel") {
+                if store.effectiveEntitlement().canUseBYORemote {
+                    Task { try? await store.connect(to: host, preferredRoute: quickRoute) }
+                } else {
+                    onOpenUpgrade(.remoteTransport)
+                }
+            }
+        }
         if !store.deviceGroups.isEmpty {
             Button("Ungrouped") {
                 Task { await store.assignHost(host, toGroupID: nil) }
@@ -189,6 +213,18 @@ struct WorkspaceLobbyView: View {
             routeTag(
                 "Tailscale",
                 color: store.entitlementSnapshot.canUseBYORemote ? .accentColor : .orange
+            )
+        }
+        if host.cloudflareNamedRoute != nil {
+            routeTag(
+                "Cloudflare",
+                color: store.entitlementSnapshot.canUseBYORemote ? .blue : .orange
+            )
+        }
+        if host.cloudflareQuickRoute != nil {
+            routeTag(
+                "Quick",
+                color: store.entitlementSnapshot.canUseBYORemote ? .teal : .orange
             )
         }
     }

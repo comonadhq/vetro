@@ -64,11 +64,12 @@ enum UpgradePromptReason: Equatable, Sendable {
         case .deviceGroups:
             "Organize Macs with Device Groups in Vetro Personal."
         case .remoteTransport:
-            "Tailscale remote access requires Vetro Personal. Your local network pairings stay active."
+            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
+                + "Your local network pairings stay active."
         case let .readOnlyHost(hostName):
             "\(hostName) is currently in read-only mode."
         case .manual:
-            "Unlock unlimited Macs, Tailscale remote access, and Device Groups."
+            "Unlock unlimited Macs, Tailscale and Cloudflare Tunnel remote access, and Device Groups."
         }
     }
 }
@@ -96,7 +97,7 @@ enum StoreKitPurchaseResult: Equatable, Sendable {
 enum PersonalUpgradeCopy {
     static let title = "Vetro Personal"
     static let subtitle =
-        "Control unlimited Macs on your local network or Tailscale and organize them into Device Groups."
+        "Control unlimited Macs over LAN, Tailscale, or Cloudflare Tunnel and organize them into Device Groups."
     static let readOnlyNote = "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel = "Restore Purchases"
     static let pendingLabel = "Purchase is pending approval. Your tier will update once approved."

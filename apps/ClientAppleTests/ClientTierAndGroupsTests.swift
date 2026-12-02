@@ -335,7 +335,6 @@ struct ClientTierAndGroupsTests {
             #expect(!lower.contains("self-built"))
             #expect(!lower.contains("vetro_disable_billing"))
             #expect(!lower.contains("github"))
-            #expect(!lower.contains("tunnel"))
         }
     }
 }

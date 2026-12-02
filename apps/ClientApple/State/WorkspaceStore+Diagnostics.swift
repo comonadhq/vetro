@@ -63,17 +63,49 @@ extension WorkspaceStore {
     }
 
     private func makeConnectionCheckEngine() throws -> ConnectionCheckEngine {
-        if let customProber = connectionCheckProber {
-            return ConnectionCheckEngine(
-                hostAddressResolver: hostAddressResolver,
-                probeQUIC: customProber
-            )
+        let authStore = cloudflareAuthStore
+        let authProvider: ConnectionCheckEngine.CloudflareAuthProvider = { route in
+            if case let .cloudflareNamedTunnel(hostname) = route {
+                return await authStore.auth(forHostname: hostname)
+            }
+            return .none
         }
         let identity = try identityStore.loadOrCreateStaticKey()
+        let resolvedDualWSSProber = dualWSSCheckProber ?? makeDefaultDualWSSProber(identityKey: identity.key)
+        let resolvedQUICProber = connectionCheckProber ?? makeDefaultQUICProber(identityKey: identity.key)
         return ConnectionCheckEngine(
-            clientStaticKey: identity.key,
-            hostAddressResolver: hostAddressResolver
+            hostAddressResolver: hostAddressResolver,
+            cloudflareAuthProvider: authProvider,
+            probeQUIC: resolvedQUICProber,
+            probeDualWSS: resolvedDualWSSProber
         )
+    }
+
+    private func makeDefaultQUICProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.QUICRouteProber {
+        { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+            let transport = ClientQuicTransport(clientStaticKey: identityKey)
+            let result = try await transport.probe(
+                host: host,
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
+            return result.latencyMs
+        }
+    }
+
+    private func makeDefaultDualWSSProber(identityKey: NoisePrivateKey) -> ConnectionCheckEngine.DualWSSRouteProber {
+        let resolver = dualWSSEndpointResolver
+        return { route, auth, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
+            let endpoint = try resolver(route, auth)
+            let client = ClientDualWebSocketTransport(clientStaticKey: identityKey)
+            let result = try await client.probe(
+                endpoint: endpoint,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
+            return result.latencyMs
+        }
     }
 
     func validatePreDialTierAccess(
@@ -86,11 +118,6 @@ extension WorkspaceStore {
                 upgradePromptReason = .remoteTransport
                 lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
                 throw ClientPairingError.remoteTransportRequiresPersonal
-            }
-            if effectiveRoute.quicHostPort == nil {
-                throw ClientPairingError.transportFailed(
-                    "Cloudflare Tunnel routes are not enabled in this release yet."
-                )
             }
             return
         }
@@ -171,8 +198,8 @@ extension WorkspaceStore {
 
     private enum ReconnectDialResolution {
         case ready(ResolvedDialTarget)
+        case readyDualWSS(TransportRoute, DualWebSocketEndpoint)
         case blockedByTier
-        case unsupported
         case unresolvable(TransportRoute)
     }
 
@@ -185,16 +212,20 @@ extension WorkspaceStore {
         switch try await resolveAuthorizedDialTarget(route, token: token) {
         case .blockedByTier:
             throw ClientPairingError.remoteTransportRequiresPersonal
-        case .unsupported:
-            throw ClientPairingError.transportFailed(
-                "Cloudflare Tunnel routes are not enabled in this release yet."
-            )
         case let .unresolvable(effectiveRoute):
             throw ClientPairingError.transportFailed(
                 "Could not resolve route \(effectiveRoute.canonicalString)."
             )
         case let .ready(target):
             try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
+        case let .readyDualWSS(wssRoute, endpoint):
+            try await dialDualWSSTarget(
+                route: wssRoute,
+                endpoint: endpoint,
+                transport: transport,
+                hostKey: hostKey,
+                token: token
+            )
         }
     }
 
@@ -208,31 +239,28 @@ extension WorkspaceStore {
         var attemptedAnyRoute = false
         var skippedRemoteForTier = false
         for route in routes {
-            switch try await resolveAuthorizedDialTarget(route, token: token) {
+            let resolution = try await resolveAuthorizedDialTarget(route, token: token)
+            switch resolution {
             case .blockedByTier:
                 skippedRemoteForTier = true
-            case .unsupported:
-                continue
             case let .unresolvable(effectiveRoute):
                 lastError = ClientPairingError.transportFailed(
                     "Could not resolve route \(effectiveRoute.canonicalString)."
                 )
-            case let .ready(target):
+            case .ready, .readyDualWSS:
                 attemptedAnyRoute = true
-                do {
-                    return try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
-                } catch let pairingError as ClientPairingError
-                    where pairingError == .remoteTransportRequiresPersonal {
+                let outcome = try await attemptResolvedDial(
+                    resolution,
+                    transport: transport,
+                    hostKey: hostKey,
+                    token: token
+                )
+                switch outcome {
+                case let .connected(sas, activeRoute):
+                    return (sas, activeRoute)
+                case .blockedByTier:
                     skippedRemoteForTier = true
-                } catch let adapterError as NetworkAdapterError {
-                    lastError = adapterError
-                    if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(adapterError) {
-                        throw adapterError
-                    }
-                } catch {
-                    if !isActiveConnectToken(token) {
-                        throw error
-                    }
+                case let .failed(error):
                     lastError = error
                 }
             }
@@ -241,6 +269,50 @@ extension WorkspaceStore {
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+    }
+
+    private enum RecordedDialOutcome {
+        case connected(String, TransportRoute)
+        case blockedByTier
+        case failed(Error)
+    }
+
+    private func attemptResolvedDial(
+        _ resolution: ReconnectDialResolution,
+        transport: any ClientTransportSession,
+        hostKey: NoisePublicKey,
+        token: UUID
+    ) async throws -> RecordedDialOutcome {
+        do {
+            switch resolution {
+            case let .ready(target):
+                let result = try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
+                return .connected(result.sas, result.route)
+            case let .readyDualWSS(wssRoute, endpoint):
+                let result = try await dialDualWSSTarget(
+                    route: wssRoute,
+                    endpoint: endpoint,
+                    transport: transport,
+                    hostKey: hostKey,
+                    token: token
+                )
+                return .connected(result.sas, result.route)
+            case .blockedByTier, .unresolvable:
+                return .blockedByTier
+            }
+        } catch let pairingError as ClientPairingError where pairingError == .remoteTransportRequiresPersonal {
+            return .blockedByTier
+        } catch let adapterError as NetworkAdapterError {
+            if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(adapterError) {
+                throw adapterError
+            }
+            return .failed(adapterError)
+        } catch {
+            if !isActiveConnectToken(token) {
+                throw error
+            }
+            return .failed(error)
+        }
     }
 
     private func resolveAuthorizedDialTarget(
@@ -254,6 +326,24 @@ extension WorkspaceStore {
         if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
             return .blockedByTier
         }
+        if staticRoute.isCloudflareTunnel {
+            let auth: CloudflareTunnelAuth = switch staticRoute {
+            case let .cloudflareNamedTunnel(hostname):
+                await cloudflareAuthStore.auth(forHostname: hostname)
+            case .cloudflareQuickTunnel, .localNetwork, .tailscaleDirect:
+                .none
+            }
+            if Task.isCancelled || !isActiveConnectToken(token) {
+                throw ClientPairingError.transportFailed("Connection cancelled.")
+            }
+            guard effectiveEntitlement().canUseBYORemote else {
+                return .blockedByTier
+            }
+            guard let endpoint = try? dualWSSEndpointResolver(staticRoute, auth) else {
+                return .unresolvable(staticRoute)
+            }
+            return .readyDualWSS(staticRoute, endpoint)
+        }
         let resolved = await resolveDialTarget(route)
         if Task.isCancelled || !isActiveConnectToken(token) {
             throw ClientPairingError.transportFailed("Connection cancelled.")
@@ -261,13 +351,27 @@ extension WorkspaceStore {
         if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
             return .blockedByTier
         }
-        guard resolved.effectiveRoute.quicHostPort != nil else {
-            return .unsupported
-        }
         guard let target = resolved.target else {
             return .unresolvable(resolved.effectiveRoute)
         }
         return .ready(target)
+    }
+
+    private func dialDualWSSTarget(
+        route: TransportRoute,
+        endpoint: DualWebSocketEndpoint,
+        transport: any ClientTransportSession,
+        hostKey: NoisePublicKey,
+        token: UUID
+    ) async throws -> (sas: String, route: TransportRoute) {
+        if Task.isCancelled || !isActiveConnectToken(token) {
+            throw ClientPairingError.transportFailed("Connection cancelled.")
+        }
+        guard effectiveEntitlement().canUseBYORemote else {
+            throw ClientPairingError.remoteTransportRequiresPersonal
+        }
+        let sas = try await transport.connect(dualWSSEndpoint: endpoint, hostPublicKey: hostKey)
+        return (sas, route)
     }
 
     private func dialTargetHosts(

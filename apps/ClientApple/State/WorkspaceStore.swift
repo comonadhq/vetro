@@ -114,10 +114,14 @@ final class WorkspaceStore {
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
     let groupStore: DeviceGroupStore
+    let cloudflareAuthStore: CloudflareAuthStore
+    let cloudflareWebSignIn: any CloudflareAccessWebSignInProviding
     let entitlementAdapter: StoreKitEntitlementAdapter
     let pairingAdapter = QRScannerAdapter()
     let transportFactory: QRScannerAdapter.TransportFactory
     let connectionCheckProber: ConnectionCheckEngine.QUICRouteProber?
+    let dualWSSCheckProber: ConnectionCheckEngine.DualWSSRouteProber?
+    let dualWSSEndpointResolver: DualWSSEndpointResolver
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let clientDeviceName: String
     let clock: @Sendable () -> Int64
@@ -129,14 +133,22 @@ final class WorkspaceStore {
         hostStore: PairedHostStore = PairedHostStore(),
         identityStore: ClientIdentityStore = ClientIdentityStore(),
         groupStore: DeviceGroupStore = DeviceGroupStore(),
+        cloudflareAuthStore: CloudflareAuthStore = CloudflareAuthStore(),
+        cloudflareWebSignIn: any CloudflareAccessWebSignInProviding = SystemCloudflareWebSignIn(),
         entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(),
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
         faceIDLockController: FaceIDLockController = FaceIDLockController(),
         enableBonjour: Bool = true,
         clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
-        transportFactory: @escaping QRScannerAdapter.TransportFactory = { ClientQuicTransport(clientStaticKey: $0) },
+        transportFactory: @escaping QRScannerAdapter.TransportFactory = {
+            LiveClientTransportSession(clientStaticKey: $0)
+        },
         connectionCheckProber: ConnectionCheckEngine.QUICRouteProber? = nil,
+        dualWSSCheckProber: ConnectionCheckEngine.DualWSSRouteProber? = nil,
+        dualWSSEndpointResolver: @escaping DualWSSEndpointResolver = { route, auth throws(NetworkAdapterError) in
+            try DualWebSocketEndpoint(route: route, auth: auth)
+        },
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         }
@@ -144,6 +156,8 @@ final class WorkspaceStore {
         self.hostStore = hostStore
         self.identityStore = identityStore
         self.groupStore = groupStore
+        self.cloudflareAuthStore = cloudflareAuthStore
+        self.cloudflareWebSignIn = cloudflareWebSignIn
         self.entitlementAdapter = entitlementAdapter
         self.videoRenderer = videoRenderer
         self.faceIDLockController = faceIDLockController
@@ -152,6 +166,8 @@ final class WorkspaceStore {
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
+        self.dualWSSCheckProber = dualWSSCheckProber
+        self.dualWSSEndpointResolver = dualWSSEndpointResolver
         self.hostAddressResolver = hostAddressResolver
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 

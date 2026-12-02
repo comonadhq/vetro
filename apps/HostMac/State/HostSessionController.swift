@@ -95,7 +95,9 @@ final class HostSessionController {
     let captureCoordinator: CaptureSessionCoordinator
     let inputEngine: InputEngine
 
+    private(set) var sessionArbiter: HostSessionArbiter?
     private(set) var server: HostQuicServer?
+    var dualWebSocketServer: HostDualWebSocketServer?
     private(set) var hostPublicKey: NoisePublicKey?
 
     let peerStore: any PeerStore
@@ -105,6 +107,9 @@ final class HostSessionController {
     let lanAddressResolver: @Sendable () -> String?
     let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
+    let cloudflaredSupervisor: CloudflaredSupervisor?
+    let cloudflareConfigStore: HostCloudflareConfigStore?
+    let cloudflareJWKSFetcher: any CloudflareJWKSFetcher
     let hostDisplayName: String
     let enableBonjour: Bool
     let clock: HostQuicServer.Clock
@@ -112,6 +117,9 @@ final class HostSessionController {
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
+    var quickTunnelApprovalWaiter: PendingQuickTunnelApprovalWaiter?
+    var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
+    @ObservationIgnored var quickTunnelExpiryTask: Task<Void, Never>?
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var hostingEpoch: UInt64 = 0
@@ -124,6 +132,7 @@ final class HostSessionController {
     var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
     var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
     var tailscalePolicyFilterText = ""
+    var cloudflareState = HostCloudflareState()
     var activeTransportKind: PeerTransportKind = .localNetwork
     var isSharingBadgeVisible = false
     var isCaptureActive = false
@@ -160,6 +169,9 @@ final class HostSessionController {
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
+        cloudflaredSupervisor: CloudflaredSupervisor? = nil,
+        cloudflareConfigStore: HostCloudflareConfigStore? = nil,
+        cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
     ) {
         self.peerStore = peerStore
@@ -170,6 +182,9 @@ final class HostSessionController {
         self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
+        self.cloudflaredSupervisor = cloudflaredSupervisor
+        self.cloudflareConfigStore = cloudflareConfigStore
+        self.cloudflareJWKSFetcher = cloudflareJWKSFetcher
         hostDisplayName = hostName
         self.enableBonjour = enableBonjour
         self.clock = clock
@@ -177,6 +192,7 @@ final class HostSessionController {
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
+        loadSavedCloudflareDraft()
 
         if let hostStaticKey {
             installServer(with: hostStaticKey)
@@ -223,6 +239,7 @@ final class HostSessionController {
         inputPolicyEpoch &+= 1
         await inputPolicyTask?.value
         resolvePendingManualSAS(false)
+        await stopCloudflareTunnel()
         await inputEngine.endSession(nil, reason: .stopHosting)
         await captureCoordinator.stop()
         await server?.stop()
@@ -339,19 +356,21 @@ final class HostSessionController {
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??
             { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
-        server = HostQuicServer(
+        let config = HostQuicConfiguration(
+            hostName: hostDisplayName,
+            defaultInputEnabled: true,
+            enableBonjour: enableBonjour
+        )
+        let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
-            configuration: HostQuicConfiguration(
-                hostName: hostDisplayName,
-                defaultInputEnabled: true,
-                enableBonjour: enableBonjour
-            ),
+            defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
             tailscaleLocalAPIClient: tailscaleLocalAPIClient,
-            tailscalePeerPolicy: tailscalePeerPolicy,
-            remoteAddressExtractor: extractor
+            tailscalePeerPolicy: tailscalePeerPolicy
         )
+        sessionArbiter = arbiter
+        server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
 
     private func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {

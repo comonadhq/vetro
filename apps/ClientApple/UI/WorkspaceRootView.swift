@@ -15,6 +15,7 @@ struct WorkspaceRootView: View {
     @State private var showingInputCheck = false
     @State private var showingGroupManager = false
     @State private var connectionCheckHost: PairedHostRecord?
+    @State private var cloudflareAuthHostname: String?
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
@@ -23,6 +24,7 @@ struct WorkspaceRootView: View {
             || showingInputCheck
             || showingGroupManager
             || connectionCheckHost != nil
+            || cloudflareAuthHostname != nil
             || store.upgradePromptReason != nil
     }
 
@@ -42,6 +44,7 @@ struct WorkspaceRootView: View {
                         onOpenPairing: { showingPairingSheet = true },
                         onOpenGroupManager: { showingGroupManager = true },
                         onOpenConnectionCheck: { connectionCheckHost = $0 },
+                        onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
                         onOpenUpgrade: { store.upgradePromptReason = $0 }
                     )
                 }
@@ -74,6 +77,20 @@ struct WorkspaceRootView: View {
                 host: host,
                 onUpgrade: { store.upgradePromptReason = $0 }
             )
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { cloudflareAuthHostname != nil },
+                set: { presented in
+                    if !presented {
+                        cloudflareAuthHostname = nil
+                    }
+                }
+            )
+        ) {
+            if let hostname = cloudflareAuthHostname {
+                CloudflareAuthSheetView(store: store, hostname: hostname) {}
+            }
         }
         .sheet(
             isPresented: Binding(
@@ -270,6 +287,14 @@ struct WorkspaceRootView: View {
                     .foregroundStyle(.orange)
             } else if case .tailscaleDirect = store.activeTransportRoute {
                 Text("Tailscale")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else if case .cloudflareNamedTunnel = store.activeTransportRoute {
+                Text("Cloudflare")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else if case .cloudflareQuickTunnel = store.activeTransportRoute {
+                Text("Quick Tunnel")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }

@@ -1,0 +1,102 @@
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+extension QRScannerAdapter {
+    struct DualWSSDialTarget {
+        let route: TransportRoute
+        let endpoint: DualWebSocketEndpoint
+    }
+
+    func resolveCloudflareDialTarget(
+        _ route: TransportRoute,
+        context: PairingExecutionContext
+    ) async -> PairingDialResolution {
+        if await !context.canUseRemoteRoutes() {
+            return .blockedByTier(route)
+        }
+        let auth: CloudflareTunnelAuth = switch route {
+        case .cloudflareNamedTunnel:
+            await context.cloudflareAuthProvider(route)
+        case .cloudflareQuickTunnel, .localNetwork, .tailscaleDirect:
+            .none
+        }
+        guard let endpoint = try? context.dualWSSEndpointResolver(route, auth) else {
+            return .unresolvable(route)
+        }
+        return .readyDualWSS(DualWSSDialTarget(route: route, endpoint: endpoint))
+    }
+
+    func attemptDualWSSPair(
+        target: DualWSSDialTarget,
+        plan: PairingAttemptPlan,
+        identityKey: NoisePrivateKey,
+        context: PairingExecutionContext,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async -> DialTargetAttemptOutcome {
+        if Task.isCancelled {
+            return .definitiveFailure(.connectionClosed)
+        }
+        if !target.route.isLocalNetwork, await !context.canUseRemoteRoutes() {
+            return .blockedByTier
+        }
+        let transport = context.transportFactory(identityKey)
+        do {
+            _ = try await withTaskCancellationHandler {
+                try await transport.pair(
+                    dualWSSEndpoint: target.endpoint,
+                    hostPublicKey: plan.hostPublicKey,
+                    preSharedKey: plan.preSharedKey,
+                    clientName: context.clientName,
+                    onProvisionalSAS: onProvisionalSAS
+                )
+            } onCancel: {
+                Task { await transport.close() }
+            }
+            return .connected(transport)
+        } catch let error as NetworkAdapterError {
+            await transport.close()
+            if Task.isCancelled || isDefinitiveHostRejection(error) {
+                return .definitiveFailure(error)
+            }
+            return .retryableFailure(error)
+        } catch {
+            await transport.close()
+            return .retryableFailure(.connectionFailed("\(error)"))
+        }
+    }
+
+    func isDefinitiveHostRejection(_ error: NetworkAdapterError) -> Bool {
+        switch error {
+        case .manualVerificationDenied,
+             .hostBusy,
+             .peerPersistenceFailed,
+             .quickTunnelApprovalDenied:
+            true
+        case .pairingNotActive,
+             .pairingTokenExpired,
+             .pairingTokenReplayed,
+             .unauthorizedPeer,
+             .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
+             .noise,
+             .identityGenerationFailed,
+             .listenerFailed,
+             .connectionFailed,
+             .connectionClosed,
+             .requestTimedOut,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .tailscaleLocalAPIUnavailable,
+             .protocolViolation:
+            false
+        }
+    }
+}
