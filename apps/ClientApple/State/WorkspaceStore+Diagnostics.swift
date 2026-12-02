@@ -112,8 +112,9 @@ extension WorkspaceStore {
         record: PairedHostRecord,
         preferredRoute: TransportRoute?
     ) async throws {
+        let dialer = makeRouteDialer()
         if let preferredRoute {
-            let effectiveRoute = await resolveEffectiveRoute(preferredRoute)
+            let effectiveRoute = await dialer.resolveEffectiveRoute(preferredRoute)
             if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
                 upgradePromptReason = .remoteTransport
                 lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
@@ -129,7 +130,7 @@ extension WorkspaceStore {
         var hasLocalRoute = false
         var hasRemoteRoute = false
         for route in record.parsedRoutes {
-            let effective = await resolveEffectiveRoute(route)
+            let effective = await dialer.resolveEffectiveRoute(route)
             if effective.isLocalNetwork {
                 hasLocalRoute = true
             } else {
@@ -141,6 +142,22 @@ extension WorkspaceStore {
             lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
             throw ClientPairingError.remoteTransportRequiresPersonal
         }
+    }
+
+    func enforcePostDialEntitlement(
+        route: TransportRoute,
+        transport: any ClientTransportSession,
+        token: UUID
+    ) async throws {
+        guard !route.isLocalNetwork, !effectiveEntitlement().canUseBYORemote else {
+            return
+        }
+        await handleConnectFailure(
+            ClientPairingError.remoteTransportRequiresPersonal,
+            transport: transport,
+            token: token
+        )
+        throw ClientPairingError.remoteTransportRequiresPersonal
     }
 
     func handleConnectFailure(
@@ -170,301 +187,24 @@ extension WorkspaceStore {
         preferredRoute: TransportRoute?,
         token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
-        if let preferredRoute {
-            return try await dialSingleRoute(
-                preferredRoute,
-                transport: transport,
-                hostKey: hostKey,
-                token: token
-            )
-        }
-        guard isActiveConnectToken(token) else {
-            throw ClientPairingError.transportFailed("Connection cancelled.")
-        }
-        let fingerprint = String(record.publicKeyHex.prefix(16))
-        if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
-           let sas = try? await transport.connect(endpoint: discovered.endpoint, hostPublicKey: hostKey) {
-            let lanRoute = record.localNetworkRoute
-                ?? .localNetwork(host: discovered.serviceName, port: discovered.port)
-            return (sas, lanRoute)
-        }
-        return try await dialRecordedRoutes(
-            record.parsedRoutes,
+        let dialer = makeRouteDialer()
+        let context = InitialDialContext(
             transport: transport,
+            record: record,
             hostKey: hostKey,
-            token: token
+            preferredRoute: preferredRoute,
+            discoveredHosts: discoveredHosts,
+            isActive: { [weak self] in
+                await MainActor.run {
+                    self?.activeSessionToken == token && self?.activeConnectToken == token
+                }
+            },
+            canUseRemote: { [weak self] in
+                await MainActor.run {
+                    self?.effectiveEntitlement().canUseBYORemote ?? false
+                }
+            }
         )
-    }
-
-    private enum ReconnectDialResolution {
-        case ready(ResolvedDialTarget)
-        case readyDualWSS(TransportRoute, DualWebSocketEndpoint)
-        case blockedByTier
-        case unresolvable(TransportRoute)
-    }
-
-    private func dialSingleRoute(
-        _ route: TransportRoute,
-        transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        token: UUID
-    ) async throws -> (sas: String, route: TransportRoute) {
-        switch try await resolveAuthorizedDialTarget(route, token: token) {
-        case .blockedByTier:
-            throw ClientPairingError.remoteTransportRequiresPersonal
-        case let .unresolvable(effectiveRoute):
-            throw ClientPairingError.transportFailed(
-                "Could not resolve route \(effectiveRoute.canonicalString)."
-            )
-        case let .ready(target):
-            try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
-        case let .readyDualWSS(wssRoute, endpoint):
-            try await dialDualWSSTarget(
-                route: wssRoute,
-                endpoint: endpoint,
-                transport: transport,
-                hostKey: hostKey,
-                token: token
-            )
-        }
-    }
-
-    private func dialRecordedRoutes(
-        _ routes: [TransportRoute],
-        transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        token: UUID
-    ) async throws -> (sas: String, route: TransportRoute) {
-        var lastError: Error?
-        var attemptedAnyRoute = false
-        var skippedRemoteForTier = false
-        for route in routes {
-            let resolution = try await resolveAuthorizedDialTarget(route, token: token)
-            switch resolution {
-            case .blockedByTier:
-                skippedRemoteForTier = true
-            case let .unresolvable(effectiveRoute):
-                lastError = ClientPairingError.transportFailed(
-                    "Could not resolve route \(effectiveRoute.canonicalString)."
-                )
-            case .ready, .readyDualWSS:
-                attemptedAnyRoute = true
-                let outcome = try await attemptResolvedDial(
-                    resolution,
-                    transport: transport,
-                    hostKey: hostKey,
-                    token: token
-                )
-                switch outcome {
-                case let .connected(sas, activeRoute):
-                    return (sas, activeRoute)
-                case .blockedByTier:
-                    skippedRemoteForTier = true
-                case let .failed(error):
-                    lastError = error
-                }
-            }
-        }
-        if !attemptedAnyRoute, skippedRemoteForTier {
-            throw ClientPairingError.remoteTransportRequiresPersonal
-        }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
-    }
-
-    private enum RecordedDialOutcome {
-        case connected(String, TransportRoute)
-        case blockedByTier
-        case failed(Error)
-    }
-
-    private func attemptResolvedDial(
-        _ resolution: ReconnectDialResolution,
-        transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        token: UUID
-    ) async throws -> RecordedDialOutcome {
-        do {
-            switch resolution {
-            case let .ready(target):
-                let result = try await dialTargetHosts(target, transport: transport, hostKey: hostKey, token: token)
-                return .connected(result.sas, result.route)
-            case let .readyDualWSS(wssRoute, endpoint):
-                let result = try await dialDualWSSTarget(
-                    route: wssRoute,
-                    endpoint: endpoint,
-                    transport: transport,
-                    hostKey: hostKey,
-                    token: token
-                )
-                return .connected(result.sas, result.route)
-            case .blockedByTier, .unresolvable:
-                return .blockedByTier
-            }
-        } catch let pairingError as ClientPairingError where pairingError == .remoteTransportRequiresPersonal {
-            return .blockedByTier
-        } catch let adapterError as NetworkAdapterError {
-            if !isActiveConnectToken(token) || Self.isDefinitiveReconnectRejection(adapterError) {
-                throw adapterError
-            }
-            return .failed(adapterError)
-        } catch {
-            if !isActiveConnectToken(token) {
-                throw error
-            }
-            return .failed(error)
-        }
-    }
-
-    private func resolveAuthorizedDialTarget(
-        _ route: TransportRoute,
-        token: UUID
-    ) async throws -> ReconnectDialResolution {
-        if Task.isCancelled || !isActiveConnectToken(token) {
-            throw ClientPairingError.transportFailed("Connection cancelled.")
-        }
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-            return .blockedByTier
-        }
-        if staticRoute.isCloudflareTunnel {
-            let auth: CloudflareTunnelAuth = switch staticRoute {
-            case let .cloudflareNamedTunnel(hostname):
-                await cloudflareAuthStore.auth(forHostname: hostname)
-            case .cloudflareQuickTunnel, .localNetwork, .tailscaleDirect:
-                .none
-            }
-            if Task.isCancelled || !isActiveConnectToken(token) {
-                throw ClientPairingError.transportFailed("Connection cancelled.")
-            }
-            guard effectiveEntitlement().canUseBYORemote else {
-                return .blockedByTier
-            }
-            guard let endpoint = try? dualWSSEndpointResolver(staticRoute, auth) else {
-                return .unresolvable(staticRoute)
-            }
-            return .readyDualWSS(staticRoute, endpoint)
-        }
-        let resolved = await resolveDialTarget(route)
-        if Task.isCancelled || !isActiveConnectToken(token) {
-            throw ClientPairingError.transportFailed("Connection cancelled.")
-        }
-        if !resolved.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-            return .blockedByTier
-        }
-        guard let target = resolved.target else {
-            return .unresolvable(resolved.effectiveRoute)
-        }
-        return .ready(target)
-    }
-
-    private func dialDualWSSTarget(
-        route: TransportRoute,
-        endpoint: DualWebSocketEndpoint,
-        transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        token: UUID
-    ) async throws -> (sas: String, route: TransportRoute) {
-        if Task.isCancelled || !isActiveConnectToken(token) {
-            throw ClientPairingError.transportFailed("Connection cancelled.")
-        }
-        guard effectiveEntitlement().canUseBYORemote else {
-            throw ClientPairingError.remoteTransportRequiresPersonal
-        }
-        let sas = try await transport.connect(dualWSSEndpoint: endpoint, hostPublicKey: hostKey)
-        return (sas, route)
-    }
-
-    private func dialTargetHosts(
-        _ target: ResolvedDialTarget,
-        transport: any ClientTransportSession,
-        hostKey: NoisePublicKey,
-        token: UUID
-    ) async throws -> (sas: String, route: TransportRoute) {
-        var lastError: Error?
-        for dialHost in target.dialHosts {
-            if Task.isCancelled || !isActiveConnectToken(token) {
-                throw ClientPairingError.transportFailed("Connection cancelled.")
-            }
-            if !target.effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-                throw lastError ?? ClientPairingError.remoteTransportRequiresPersonal
-            }
-            do {
-                let sas = try await transport.connect(
-                    host: dialHost,
-                    port: target.port,
-                    hostPublicKey: hostKey
-                )
-                return (sas, target.effectiveRoute)
-            } catch {
-                lastError = error
-                if !isActiveConnectToken(token)
-                    || Self.isDefinitiveReconnectRejection(error)
-                    || !error.isAddressReachabilityFailure {
-                    throw error
-                }
-            }
-        }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
-    }
-
-    private func isActiveConnectToken(_ token: UUID) -> Bool {
-        activeSessionToken == token && activeConnectToken == token
-    }
-
-    private func resolveEffectiveRoute(_ route: TransportRoute) async -> TransportRoute {
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork {
-            return staticRoute
-        }
-        return await resolveDialTarget(route).effectiveRoute
-    }
-
-    private func resolveDialTarget(
-        _ route: TransportRoute
-    ) async -> (effectiveRoute: TransportRoute, target: ResolvedDialTarget?) {
-        guard let hostPort = route.quicHostPort else {
-            return (route, nil)
-        }
-        let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
-            forHost: hostPort.host,
-            timeoutSeconds: 2.0,
-            using: hostAddressResolver
-        )) ?? []
-        let effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
-        let target = TailscaleAddressClassifier.resolveDialTarget(for: route, resolvedIPs: resolvedIPs)
-        return (effectiveRoute, target)
-    }
-
-    private static func isDefinitiveReconnectRejection(_ error: NetworkAdapterError) -> Bool {
-        switch error {
-        case .hostBusy:
-            true
-        case .unauthorizedPeer,
-             .tailscalePeerDenied,
-             .cloudflareAccessUnauthorized,
-             .cloudflareAccessForbidden,
-             .quickTunnelApprovalDenied,
-             .noise,
-             .identityGenerationFailed,
-             .listenerFailed,
-             .connectionFailed,
-             .connectionClosed,
-             .requestTimedOut,
-             .invalidHandshakeHeader,
-             .messageTooLarge,
-             .pairingNotActive,
-             .pairingTokenExpired,
-             .pairingTokenReplayed,
-             .manualVerificationDenied,
-             .peerPersistenceFailed,
-             .tailscaleLocalAPIUnavailable,
-             .cloudflareJWKSUnavailable,
-             .quickTunnelDisabled,
-             .quickTunnelExpired,
-             .dualWebSocketMediaBindFailed,
-             .cloudflaredUnavailable,
-             .protocolViolation:
-            false
-        }
+        return try await dialer.dialInitialConnection(context: context)
     }
 }

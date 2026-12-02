@@ -124,6 +124,7 @@ extension QRScannerAdapter {
              .pairingTokenExpired,
              .pairingTokenReplayed,
              .unauthorizedPeer,
+             .unverifiedHandshakeRejection,
              .tailscalePeerDenied,
              .cloudflareAccessUnauthorized,
              .cloudflareAccessForbidden,

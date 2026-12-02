@@ -1,0 +1,226 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Network
+
+extension ClientQuicTransport {
+    func performHandshake(
+        _ request: HandshakeRequest,
+        deadline: ContinuousClock.Instant? = nil
+    ) async throws(NetworkAdapterError) -> String {
+        await close()
+        let lifetime = CompositeSocketLifetime()
+        if let deadline {
+            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.executeHandshake(request, lifetime: lifetime, useConnectTimeout: false)
+            }
+        }
+        do {
+            return try await withTaskCancellationHandler {
+                try await executeHandshake(request, lifetime: lifetime, useConnectTimeout: true)
+            } onCancel: {
+                lifetime.abort()
+            }
+        } catch let error as NetworkAdapterError {
+            throw error
+        } catch {
+            throw .connectionClosed
+        }
+    }
+
+    private func openReadyStreamChannel(
+        to endpoint: NWEndpoint,
+        lifetime: CompositeSocketLifetime,
+        connectTimeoutSeconds: TimeInterval? = 5.0
+    ) async throws(NetworkAdapterError) -> QuicStreamChannel {
+        let parameters = makeClientQuicParameters(queue: queue)
+        let connection = NWConnection(to: endpoint, using: parameters)
+        let targetQueue = queue
+        pendingConnection = connection
+        lifetime.register(abort: { connection.cancel() })
+        do throws(NetworkAdapterError) {
+            if let connectTimeoutSeconds {
+                let connectLifetime = CompositeSocketLifetime()
+                connectLifetime.register(abort: { connection.cancel() })
+                try await withSocketDeadline(
+                    deadlineFromNow(seconds: connectTimeoutSeconds),
+                    lifetime: connectLifetime
+                ) {
+                    try await waitUntilConnectionReady(connection, queue: targetQueue)
+                }
+            } else {
+                try await waitUntilConnectionReady(connection, queue: targetQueue)
+            }
+        } catch {
+            if pendingConnection === connection {
+                pendingConnection = nil
+            }
+            connection.cancel()
+            throw error
+        }
+        guard !Task.isCancelled, !lifetime.isAborted, pendingConnection === connection else {
+            if pendingConnection === connection {
+                pendingConnection = nil
+            }
+            connection.cancel()
+            throw .connectionClosed
+        }
+        pendingConnection = nil
+        let streamChannel = QuicStreamChannel(connection: connection)
+        lifetime.register(
+            abort: { connection.cancel() },
+            waitForClosure: { await streamChannel.close() }
+        )
+        return streamChannel
+    }
+
+    private func executeHandshake(
+        _ request: HandshakeRequest,
+        lifetime: CompositeSocketLifetime,
+        useConnectTimeout: Bool
+    ) async throws(NetworkAdapterError) -> String {
+        let streamChannel = try await openReadyStreamChannel(
+            to: request.endpoint,
+            lifetime: lifetime,
+            connectTimeoutSeconds: useConnectTimeout ? 5.0 : nil
+        )
+        handshakeChannel = streamChannel
+
+        do throws(NetworkAdapterError) {
+            var session = try await completeNoiseExchange(request, on: streamChannel)
+            let confirmCiphertext = try encryptHandshakeMessage(&session, plaintext: HandshakeConfirmation.clientTag)
+            try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
+
+            let finalResponse = try await HandshakeFinalResponse.read(from: streamChannel)
+            try verifyServerReadyResponse(finalResponse, session: &session)
+            handshakeChannel = nil
+            guard !Task.isCancelled, !lifetime.isAborted else {
+                await streamChannel.close()
+                throw .connectionClosed
+            }
+            if request.keepSessionOpen {
+                sessionID = UUID()
+                channel = streamChannel
+                transport = session
+            } else {
+                await streamChannel.close()
+            }
+            return session.shortAuthenticationString
+        } catch {
+            if handshakeChannel === streamChannel {
+                handshakeChannel = nil
+            }
+            await streamChannel.close()
+            throw error
+        }
+    }
+
+    private func verifyServerReadyResponse(
+        _ finalResponse: HandshakeFinalResponse,
+        session: inout TransportSession
+    ) throws(NetworkAdapterError) {
+        switch finalResponse {
+        case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .authenticatedRejection(encryptedCode):
+            let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &session)
+            throw NetworkAdapterError.from(rejectionCode: code)
+        case let .ready(encryptedAck):
+            let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
+            guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
+                throw NetworkAdapterError.noise(.authenticationFailed)
+            }
+        }
+    }
+
+    private func completeNoiseExchange(
+        _ request: HandshakeRequest,
+        on streamChannel: QuicStreamChannel
+    ) async throws(NetworkAdapterError) -> TransportSession {
+        var initiator = try makeInitiator(
+            pattern: request.pattern,
+            hostPublicKey: request.hostPublicKey,
+            preSharedKey: request.preSharedKey
+        )
+        let message1 = try writeInitiatorMessage1(&initiator, payload: request.clientPayload)
+        let wireHeader = try request.makeWireHeader(message1).encode()
+        try await streamChannel.sendRaw(wireHeader)
+
+        let response = try await HandshakeServerResponse.read(from: streamChannel)
+        let session: TransportSession
+        switch response {
+        case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .accepted(message2):
+            session = try finishInitiatorHandshake(&initiator, message2: message2)
+        }
+        if let onProvisionalSAS = request.onProvisionalSAS {
+            await onProvisionalSAS(session.shortAuthenticationString)
+        }
+        return session
+    }
+
+    private func encryptHandshakeMessage(
+        _ session: inout TransportSession,
+        plaintext: Data
+    ) throws(NetworkAdapterError) -> Data {
+        do {
+            return try session.encrypt(plaintext)
+        } catch {
+            throw .noise(error)
+        }
+    }
+
+    private func decryptHandshakeMessage(
+        _ session: inout TransportSession,
+        ciphertext: Data
+    ) throws(NetworkAdapterError) -> Data {
+        do {
+            return try session.decrypt(ciphertext)
+        } catch {
+            throw .noise(error)
+        }
+    }
+
+    private func makeInitiator(
+        pattern: NoisePattern,
+        hostPublicKey: NoisePublicKey,
+        preSharedKey: NoisePreSharedKey?
+    ) throws(NetworkAdapterError) -> HandshakeState {
+        do {
+            return try HandshakeState(
+                pattern: pattern,
+                role: .initiator,
+                localStatic: clientStaticKey,
+                remoteStatic: hostPublicKey,
+                prologue: HostQuicConfiguration.protocolPrologue,
+                preSharedKey: preSharedKey
+            )
+        } catch {
+            throw .noise(error)
+        }
+    }
+
+    private func writeInitiatorMessage1(
+        _ initiator: inout HandshakeState,
+        payload: Data
+    ) throws(NetworkAdapterError) -> Data {
+        do {
+            return try initiator.writeMessage(payload: payload)
+        } catch {
+            throw .noise(error)
+        }
+    }
+
+    private func finishInitiatorHandshake(
+        _ initiator: inout HandshakeState,
+        message2: Data
+    ) throws(NetworkAdapterError) -> TransportSession {
+        do {
+            _ = try initiator.readMessage(message2)
+            return try initiator.finalize(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+        } catch {
+            throw .noise(error)
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import CoreProtocol
 import CryptoNoise
 import Foundation
 
@@ -73,7 +74,8 @@ extension HostSessionArbiter {
             serverEpoch: acceptedEpoch,
             revocationGeneration: expectedRevocationGeneration,
             isPersistingPeer: false,
-            isInvalidated: false
+            isInvalidated: false,
+            postReadyTransport: nil
         )
         return attemptID
     }
@@ -89,15 +91,51 @@ extension HostSessionArbiter {
         }
     }
 
-    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [any HostSessionWireChannel] {
-        var channels: [any HostSessionWireChannel] = []
+    func invalidatePendingHandshakes(for publicKey: NoisePublicKey) -> [InvalidatedPendingHandshake] {
+        var invalidated: [InvalidatedPendingHandshake] = []
         for (id, var attempt) in pendingHandshakes where attempt.peerPublicKey == publicKey {
+            let transport = attempt.postReadyTransport
             attempt.isInvalidated = true
+            attempt.postReadyTransport = nil
             pendingHandshakes[id] = attempt
             activeApprovalTasks.removeValue(forKey: id)?.cancel()
-            channels.append(attempt.channel)
+            invalidated.append(InvalidatedPendingHandshake(channel: attempt.channel, postReadyTransport: transport))
         }
-        return channels
+        return invalidated
+    }
+
+    func takePostReadyTransport(for attemptID: UUID) -> TransportSession? {
+        guard var attempt = pendingHandshakes[attemptID], let transport = attempt.postReadyTransport else {
+            return nil
+        }
+        attempt.postReadyTransport = nil
+        pendingHandshakes[attemptID] = attempt
+        return transport
+    }
+
+    func closeInvalidatedPendingHandshake(_ pending: InvalidatedPendingHandshake, reason: String) async {
+        if var controlTransport = pending.postReadyTransport {
+            await sendEncryptedRevocationAndClose(
+                reason: reason,
+                transport: &controlTransport,
+                on: pending.channel
+            )
+        } else {
+            await pending.channel.close()
+        }
+    }
+
+    func sendEncryptedRevocationAndClose(
+        reason: String,
+        transport: inout TransportSession,
+        on channel: any HostSessionWireChannel
+    ) async {
+        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload),
+           let ciphertext = try? transport.encrypt(frame.encode()) {
+            try? await channel.sendEncryptedFrame(ciphertext)
+        }
+        await channel.closeGracefully()
     }
 
     func invalidatePendingHandshakes(forListener listenerID: UUID) -> [any HostSessionWireChannel] {
@@ -214,6 +252,9 @@ extension HostSessionArbiter {
     }
 
     func evictTrackedSessionSynchronously(_ sessionID: UUID) -> [ActiveConnection] {
+        stopHeartbeatLoop(for: sessionID)
+        stopControlWriter(for: sessionID, cause: .connectionClosed)
+        stopFrameDispatchLoop(for: sessionID)
         liveSessionIDs.remove(sessionID)
         var sessionsToClose: [ActiveConnection] = []
         if let active = activeConnection, active.id == sessionID {

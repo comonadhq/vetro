@@ -55,4 +55,37 @@ struct AdaptiveRateControllerTests {
         #expect(controller.currentBitrateBps == profile.maxBitrateBps)
         #expect(controller.currentFPS == profile.maxFPS)
     }
+
+    @Test("Exact 2 percent packet loss triggers tunnel bitrate and FPS backoff")
+    func exactTwoPercentLossTriggersBackoff() {
+        var controller = AdaptiveRateController(profile: .cloudflareTunnel)
+        let initialBitrate = controller.currentBitrateBps
+        let initialFPS = controller.currentFPS
+
+        let decision = controller.evaluate(
+            CongestionSnapshot(rttMs: 45, pendingMediaFrames: 0, packetLossRatio: 0.02)
+        )
+
+        #expect(decision.targetBitrateBps == Int(Double(initialBitrate) * 0.8))
+        #expect(decision.targetFPS == initialFPS - 5)
+        #expect(decision.frameAction == .send)
+    }
+
+    @Test("Window drop ratio helper computes exact ratio and handles zero samples")
+    func windowDropRatioCalculation() {
+        #expect(CongestionSnapshot.windowDropRatio(droppedDelta: 0, sentDelta: 0) == 0)
+        #expect(CongestionSnapshot.windowDropRatio(droppedDelta: 1, sentDelta: 49) == 0.02)
+        #expect(CongestionSnapshot.windowDropRatio(droppedDelta: 5, sentDelta: 0) == 1)
+    }
+
+    @Test("Unrecovered dependency gap requests forced keyframe when queue is drained")
+    func unrecoveredGapRequestsKeyframeWhenDrained() {
+        var controller = AdaptiveRateController(profile: .cloudflareTunnel)
+
+        let decision = controller.evaluate(
+            CongestionSnapshot(rttMs: nil, pendingMediaFrames: 0, packetLossRatio: nil, hasUnrecoveredGap: true)
+        )
+
+        #expect(decision.frameAction == .forceKeyframe)
+    }
 }

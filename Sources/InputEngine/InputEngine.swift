@@ -62,6 +62,8 @@ public actor InputEngine {
     public func activateSession(_ sessionID: UUID, inputEnabled: Bool) {
         if let existing = activeSessionID, existing != sessionID {
             releaseAllInputs(reason: .disconnect)
+        } else if !pendingReleaseActions.isEmpty {
+            _ = flushPendingReleasesIfTrusted()
         }
         activeSessionID = sessionID
         isSessionInputEnabled = inputEnabled

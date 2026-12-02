@@ -116,21 +116,12 @@ extension HostDualWebSocketServer {
             activateMedia: { [weak self] in
                 await self?.activateBoundMedia(sessionID: sessionID)
             },
+            rejectBoundMedia: { [weak self] code in
+                await self?.rejectBoundMedia(sessionID: sessionID, code: code)
+            },
             rollback: { [weak self] in
                 await self?.rollbackMediaRegistration(bindID: bindID, sessionID: sessionID)
             }
-        )
-    }
-
-    func registerProbeSubsession(subsession: DualWebSocketSubsession) {
-        pruneExpiredBinds()
-        if pendingProbeBinds.count >= Self.maxPendingProbes, let oldest = pendingProbeBinds.keys.first {
-            pendingProbeBinds.removeValue(forKey: oldest)
-        }
-        pendingProbeBinds[subsession.bindID] = PendingProbeBind(
-            bindingToken: subsession.bindingToken,
-            mediaTransport: subsession.mediaSession,
-            expiresAtUnixSeconds: clock() + Self.probeBindTTLSeconds
         )
     }
 
@@ -258,14 +249,24 @@ extension HostDualWebSocketServer {
     }
 
     func sendMediaReadyAck(sessionID: UUID) async throws(NetworkAdapterError) {
-        guard let attachment = boundMediaAttachments[sessionID],
+        guard var attachment = boundMediaAttachments[sessionID],
               activeMediaChannels[sessionID] != nil
         else {
             throw .dualWebSocketMediaBindFailed("bound media attachment missing")
         }
+        let readyBytes: Data
+        do {
+            let ack = try attachment.boundTransport.encrypt(
+                HandshakeConfirmation.mediaReadyTag,
+                associatedData: attachment.bindID
+            )
+            readyBytes = try HandshakeFinalResponse.ready(encryptedAck: ack).encode()
+        } catch {
+            throw .dualWebSocketMediaBindFailed("failed to encode media ready ack")
+        }
+        boundMediaAttachments[sessionID] = attachment
         let hook = mediaReadySendHook
         let stream = attachment.stream
-        let readyBytes = attachment.readyBytes
         do throws(NetworkAdapterError) {
             try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
                 if let hook {
@@ -284,6 +285,16 @@ extension HostDualWebSocketServer {
             }
             throw error
         }
+    }
+
+    func rejectBoundMedia(sessionID: UUID, code: HandshakeRejectionCode) async {
+        guard var attachment = boundMediaAttachments.removeValue(forKey: sessionID) else {
+            return
+        }
+        if let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport) {
+            try? await attachment.stream.sendBinaryMessage(bytes)
+        }
+        await attachment.stream.close()
     }
 
     func activateBoundMedia(sessionID: UUID) async {
@@ -314,14 +325,9 @@ extension HostDualWebSocketServer {
         var expected = HandshakeConfirmation.mediaBindTag
         expected.append(pending.bindingToken)
         guard let decrypted = try? pending.mediaTransport.decrypt(
-                  message.encryptedProof,
-                  associatedData: message.bindID
-              ), NoiseEncoding.constantTimeEquals(decrypted, expected),
-              let ack = try? pending.mediaTransport.encrypt(
-                  HandshakeConfirmation.mediaReadyTag,
-                  associatedData: message.bindID
-              ),
-              let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
+            message.encryptedProof,
+            associatedData: message.bindID
+        ), NoiseEncoding.constantTimeEquals(decrypted, expected)
         else {
             inFlightStreams.removeValue(forKey: connectionID)
             pending.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("invalid media bind proof")))
@@ -329,41 +335,12 @@ extension HostDualWebSocketServer {
             return
         }
         boundMediaAttachments[pending.sessionID] = BoundMediaAttachment(
+            bindID: message.bindID,
             stream: stream,
-            boundTransport: pending.mediaTransport,
-            readyBytes: readyBytes
+            boundTransport: pending.mediaTransport
         )
         inFlightStreams.removeValue(forKey: connectionID)
         pending.bindWaiter?.resume(returning: .success(()))
-    }
-
-    func completeProbeMediaBind(
-        _ message: DualWebSocketMediaBindMessage,
-        on stream: LoopbackWebSocketStream
-    ) async {
-        guard var pending = pendingProbeBinds.removeValue(forKey: message.bindID),
-              clock() <= pending.expiresAtUnixSeconds
-        else {
-            await rejectMediaBind(on: stream)
-            return
-        }
-        var expected = HandshakeConfirmation.mediaProbeTag
-        expected.append(pending.bindingToken)
-        guard let decrypted = try? pending.mediaTransport.decrypt(
-                  message.encryptedProof,
-                  associatedData: message.bindID
-              ), NoiseEncoding.constantTimeEquals(decrypted, expected),
-              let ack = try? pending.mediaTransport.encrypt(
-                  HandshakeConfirmation.mediaProbeReadyTag,
-                  associatedData: message.bindID
-              ),
-              let readyBytes = try? HandshakeFinalResponse.ready(encryptedAck: ack).encode()
-        else {
-            await rejectMediaBind(on: stream)
-            return
-        }
-        try? await stream.sendBinaryMessage(readyBytes)
-        await stream.close()
     }
 
     func rejectMediaBind(on stream: LoopbackWebSocketStream) async {
@@ -400,12 +377,15 @@ extension HostDualWebSocketServer {
 
     func pruneExpiredBinds() {
         let now = clock()
+        let monotonicNow = ContinuousClock.now
         for (bindID, bind) in pendingMediaBinds where now > bind.expiresAtUnixSeconds {
             pendingMediaBinds.removeValue(forKey: bindID)
             bind.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("media bind expired")))
         }
-        for (bindID, bind) in pendingProbeBinds where now > bind.expiresAtUnixSeconds {
+        for (bindID, bind) in pendingProbeBinds
+            where now > bind.expiresAtUnixSeconds || monotonicNow > bind.expiresAtMonotonic {
             pendingProbeBinds.removeValue(forKey: bindID)
+            bind.cleanupTask.cancel()
         }
     }
 

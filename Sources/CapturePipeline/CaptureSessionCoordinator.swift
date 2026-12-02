@@ -28,6 +28,10 @@
         public private(set) var encodedFrameCount: UInt64 = 0
         public private(set) var droppedFrameCount: UInt64 = 0
 
+        public var currentTargetBitrateBps: Int? {
+            rateController?.currentBitrateBps
+        }
+
         public init(
             captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
             encoderFactory: @escaping EncoderFactory = { config throws(CaptureError) in
@@ -131,34 +135,89 @@
             )
         }
 
-        public func requestKeyframe() async {
+        public func requestKeyframe(ownerID: UUID? = nil) async {
+            if let ownerID, activeOwnerID != ownerID {
+                return
+            }
+            let expectedEpoch = captureEpoch
+            guard let activeEncoder = encoder else {
+                return
+            }
             pendingForceKeyframe = true
-            await encoder?.requestNextKeyframe()
+            await activeEncoder.requestNextKeyframe()
+            guard captureEpoch == expectedEpoch else {
+                return
+            }
         }
 
         @discardableResult
         public func reportCongestion(_ snapshot: CongestionSnapshot) async -> BitrateDecision {
-            guard var controller = rateController else {
-                let fallback = AdaptiveRateController(profile: currentProfile)
-                return BitrateDecision(
-                    targetBitrateBps: fallback.currentBitrateBps,
-                    targetFPS: fallback.currentFPS,
-                    frameAction: .send
-                )
+            if let ownerID = activeOwnerID,
+               let applied = await reportCongestion(snapshot, ownerID: ownerID) {
+                return applied
             }
-            let decision = controller.evaluate(snapshot)
-            rateController = controller
+            if activeOwnerID == nil,
+               let applied = await applyCongestionUpdate(snapshot, requiredOwnerID: nil) {
+                return applied
+            }
+            let fallback = rateController ?? AdaptiveRateController(profile: currentProfile)
+            return BitrateDecision(
+                targetBitrateBps: fallback.currentBitrateBps,
+                targetFPS: fallback.currentFPS,
+                frameAction: .send
+            )
+        }
+
+        @discardableResult
+        public func reportCongestion(_ snapshot: CongestionSnapshot, ownerID: UUID) async -> BitrateDecision? {
+            await applyCongestionUpdate(snapshot, requiredOwnerID: ownerID)
+        }
+
+        private func applyCongestionUpdate(
+            _ snapshot: CongestionSnapshot,
+            requiredOwnerID: UUID?
+        ) async -> BitrateDecision? {
+            guard isCapturing,
+                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID,
+                  var candidate = rateController,
+                  let activeEncoder = encoder
+            else {
+                return nil
+            }
+            let startedEpoch = captureEpoch
+            let decision = candidate.evaluate(snapshot)
+            do {
+                try await activeEncoder.updateRate(
+                    bitrateBps: decision.targetBitrateBps,
+                    fps: decision.targetFPS
+                )
+            } catch {
+                return nil
+            }
+            guard isCapturing,
+                  captureEpoch == startedEpoch,
+                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID
+            else {
+                return nil
+            }
+            rateController = candidate
             switch decision.frameAction {
             case .dropDeltaAndWaitForKeyframe:
                 dropUntilKeyframe = true
             case .forceKeyframe:
-                dropUntilKeyframe = false
                 pendingForceKeyframe = true
-                await encoder?.requestNextKeyframe()
+                await activeEncoder.requestNextKeyframe()
+                guard isCapturing,
+                      captureEpoch == startedEpoch,
+                      requiredOwnerID == nil || activeOwnerID == requiredOwnerID
+                else {
+                    return nil
+                }
             case .send:
-                dropUntilKeyframe = false
+                if !pendingForceKeyframe {
+                    dropUntilKeyframe = false
+                }
             }
-            try? await encoder?.updateRate(bitrateBps: decision.targetBitrateBps, fps: decision.targetFPS)
             return decision
         }
 
@@ -227,7 +286,7 @@
             else {
                 return
             }
-            if dropUntilKeyframe || isEncodingFrame {
+            if isEncodingFrame || (dropUntilKeyframe && !pendingForceKeyframe) {
                 droppedFrameCount &+= 1
                 return
             }
@@ -244,11 +303,17 @@
                 presentationTimestampUs: timestampUs,
                 forceKeyframe: shouldForceKeyframe
             ) else {
+                if shouldForceKeyframe, captureEpoch == epoch {
+                    pendingForceKeyframe = true
+                }
                 droppedFrameCount &+= 1
                 return
             }
             guard isCapturing, captureEpoch == epoch else {
                 return
+            }
+            if packet.isKeyframe {
+                dropUntilKeyframe = false
             }
             await handler(packet)
             guard isCapturing, captureEpoch == epoch else {

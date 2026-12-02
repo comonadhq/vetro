@@ -10,7 +10,7 @@ extension ClientDualWebSocketTransport {
         hostPublicKey: NoisePublicKey,
         mode: ConnectMode,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         let pattern: NoisePattern
         let psk: NoisePreSharedKey?
@@ -41,8 +41,8 @@ extension ClientDualWebSocketTransport {
         case .reconnect:
             try HandshakeClientMessage.reconnect(noiseMessage1: message1).encode()
         }
-        try await sendBinary(wire, on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
-        let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+        try await sendBinary(wire, on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
         let serverResponse = try HandshakeServerResponse.decode(respBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
         var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
@@ -53,7 +53,7 @@ extension ClientDualWebSocketTransport {
             on: wsTask,
             transport: &finalized.controlSession,
             delegate: sessionDelegate,
-            timeoutSeconds: timeoutSeconds
+            deadline: deadline
         )
         return finalized
     }
@@ -62,7 +62,7 @@ extension ClientDualWebSocketTransport {
         on wsTask: URLSessionWebSocketTask,
         transport: inout TransportSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) {
         let confirmCiphertext: Data
         do {
@@ -70,11 +70,14 @@ extension ClientDualWebSocketTransport {
         } catch {
             throw .noise(error)
         }
-        try await sendBinary(confirmCiphertext, on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
-        let finalBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+        try await sendBinary(confirmCiphertext, on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        let finalBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
         let finalResponse = try HandshakeFinalResponse.decode(finalBytes)
         switch finalResponse {
         case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .authenticatedRejection(encryptedCode):
+            let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &transport)
             throw NetworkAdapterError.from(rejectionCode: code)
         case let .ready(encryptedAck):
             let ackPlaintext: Data
@@ -94,7 +97,7 @@ extension ClientDualWebSocketTransport {
         mode: DualWebSocketMediaBindMode,
         on mediaWS: URLSessionWebSocketTask,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> TransportSession {
         var subsession = initialSubsession
         var proofPlaintext = mode == .session ? HandshakeConfirmation.mediaBindTag : HandshakeConfirmation.mediaProbeTag
@@ -111,24 +114,102 @@ extension ClientDualWebSocketTransport {
             encryptedProof: encryptedProof
         ).encode()
         do throws(NetworkAdapterError) {
-            try await sendBinary(bindWire, on: mediaWS, delegate: sessionDelegate, timeoutSeconds: timeoutSeconds)
+            try await sendBinary(bindWire, on: mediaWS, delegate: sessionDelegate, deadline: deadline)
             let ackBytes = try await receiveBinary(
                 on: mediaWS,
                 delegate: sessionDelegate,
-                timeoutSeconds: timeoutSeconds
+                deadline: deadline
             )
             let ack = try HandshakeFinalResponse.decode(ackBytes)
             try verifyMediaBindAck(ack, mode: mode, subsession: &subsession)
         } catch {
             switch error {
             case .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .quickTunnelDisabled,
-                 .quickTunnelExpired, .dualWebSocketMediaBindFailed:
+                 .quickTunnelExpired, .dualWebSocketMediaBindFailed, .requestTimedOut,
+                 .unauthorizedPeer, .hostBusy:
                 throw error
             default:
                 throw .dualWebSocketMediaBindFailed("\(error)")
             }
         }
         return subsession.mediaSession
+    }
+
+    func openAndBindMediaLane(
+        endpoint: DualWebSocketEndpoint,
+        session: URLSession,
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        control: (finalized: FinalizedDualWebSocketSession, prefetch: FirstControlReadBox),
+        deadlines: (handshake: ContinuousClock.Instant, overall: ContinuousClock.Instant)
+    ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
+        if let terminal = await control.prefetch.cachedAuthenticatedTermination() {
+            throw terminal
+        }
+        let remaining = deadlines.handshake - ContinuousClock.now
+        guard remaining > .zero else {
+            if let terminal = await awaitAuthenticatedControlTermination(
+                from: control.prefetch,
+                overallDeadline: deadlines.overall
+            ) {
+                throw terminal
+            }
+            throw .requestTimedOut
+        }
+        let remainingSeconds = max(
+            0.05,
+            Double(remaining.components.seconds)
+                + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
+        )
+        let mediaWS: URLSessionWebSocketTask
+        do throws(NetworkAdapterError) {
+            mediaWS = try openWebSocketTask(
+                session: session,
+                endpoint: endpoint,
+                path: HostDualWebSocketServer.mediaPath,
+                timeoutSeconds: max(remainingSeconds + 0.5, 1.0)
+            )
+        } catch {
+            if let terminal = await awaitAuthenticatedControlTermination(
+                from: control.prefetch,
+                overallDeadline: deadlines.overall
+            ) {
+                throw terminal
+            }
+            throw error
+        }
+        await control.prefetch.registerTerminationCallback {
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+        }
+        do throws(NetworkAdapterError) {
+            let boundMedia = try await bindMediaLane(
+                subsession: control.finalized.mediaSubsession,
+                mode: .session,
+                on: mediaWS,
+                delegate: sessionDelegate,
+                deadline: deadlines.handshake
+            )
+            await control.prefetch.clearTerminationCallback()
+            return (mediaWS, boundMedia)
+        } catch {
+            await control.prefetch.clearTerminationCallback()
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+            if error != .unauthorizedPeer, error != .hostBusy,
+               let terminal = await awaitAuthenticatedControlTermination(
+                   from: control.prefetch,
+                   overallDeadline: deadlines.overall
+               ) {
+                throw terminal
+            }
+            throw error
+        }
+    }
+
+    private func awaitAuthenticatedControlTermination(
+        from prefetch: FirstControlReadBox,
+        overallDeadline: ContinuousClock.Instant
+    ) async -> NetworkAdapterError? {
+        let drainDeadline = min(ContinuousClock.now + .milliseconds(150), overallDeadline)
+        return await prefetch.awaitAuthenticatedTermination(until: drainDeadline)
     }
 
     private func verifyMediaBindAck(
@@ -138,6 +219,9 @@ extension ClientDualWebSocketTransport {
     ) throws(NetworkAdapterError) {
         switch ack {
         case let .rejected(code):
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+        case let .authenticatedRejection(encryptedCode):
+            let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &subsession.mediaSession)
             throw NetworkAdapterError.from(rejectionCode: code)
         case let .ready(encryptedAck):
             let expectedTag = mode == .session
@@ -179,7 +263,7 @@ extension ClientDualWebSocketTransport {
         case let .accepted(message2):
             message2
         case let .rejected(code):
-            throw NetworkAdapterError.from(rejectionCode: code)
+            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
         }
     }
 
@@ -226,8 +310,27 @@ extension ClientDualWebSocketTransport {
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) {
+        try await sendBinary(
+            data,
+            on: task,
+            delegate: sessionDelegate,
+            deadline: deadlineFromNow(seconds: timeoutSeconds)
+        )
+    }
+
+    func sendBinary(
+        _ data: Data,
+        on task: URLSessionWebSocketTask,
+        delegate sessionDelegate: DualWebSocketSessionDelegate,
+        deadline: ContinuousClock.Instant
+    ) async throws(NetworkAdapterError) {
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
-            try await runWithTimeout(seconds: timeoutSeconds) {
+            try await withSocketDeadline(
+                deadline,
+                lifetime: lifetime
+            ) {
                 try await task.send(.data(data))
             }
         } catch {
@@ -238,10 +341,15 @@ extension ClientDualWebSocketTransport {
     func receiveBinary(
         on task: URLSessionWebSocketTask,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
-        timeoutSeconds: TimeInterval
+        deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> Data {
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
-            let message = try await runWithTimeout(seconds: timeoutSeconds) {
+            let message = try await withSocketDeadline(
+                deadline,
+                lifetime: lifetime
+            ) {
                 try await task.receive()
             }
             switch message {

@@ -12,11 +12,19 @@ enum ClientConnectionState: Equatable, Sendable {
     case disconnected
     case pairing(provisionalSAS: String?)
     case connecting(hostName: String)
+    case reconnecting(hostName: String)
     case connected(hostName: String, displays: [DisplayDescriptor], hostInputEnabled: Bool)
     case failed(String)
 
     var isConnected: Bool {
         if case .connected = self {
+            return true
+        }
+        return false
+    }
+
+    var isReconnecting: Bool {
+        if case .reconnecting = self {
             return true
         }
         return false
@@ -57,6 +65,7 @@ final class WorkspaceStore {
     var diagnosticHost: PairedHostRecord?
     var diagnosticResults: [RouteDiagnosticResult] = []
     var isRunningConnectionCheck = false
+    var failoverStatus: FailoverStatus = .idle
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
@@ -109,6 +118,11 @@ final class WorkspaceStore {
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
+    @ObservationIgnored var failoverGeneration: UInt64 = 0
+    @ObservationIgnored var failoverTask: Task<Void, Never>?
+    @ObservationIgnored var failoverTargetHost: PairedHostRecord?
+    @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
+    @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()
 
     let hostStore: PairedHostStore
@@ -121,8 +135,11 @@ final class WorkspaceStore {
     let transportFactory: QRScannerAdapter.TransportFactory
     let connectionCheckProber: ConnectionCheckEngine.QUICRouteProber?
     let dualWSSCheckProber: ConnectionCheckEngine.DualWSSRouteProber?
+    let bonjourCheckProber: ClientRouteDialer.BonjourRouteProber?
     let dualWSSEndpointResolver: DualWSSEndpointResolver
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let networkPathMonitor: (any NetworkPathMonitoring)?
+    let failoverConfig: FailoverConfiguration
     let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
@@ -146,12 +163,15 @@ final class WorkspaceStore {
         },
         connectionCheckProber: ConnectionCheckEngine.QUICRouteProber? = nil,
         dualWSSCheckProber: ConnectionCheckEngine.DualWSSRouteProber? = nil,
+        bonjourCheckProber: ClientRouteDialer.BonjourRouteProber? = nil,
         dualWSSEndpointResolver: @escaping DualWSSEndpointResolver = { route, auth throws(NetworkAdapterError) in
             try DualWebSocketEndpoint(route: route, auth: auth)
         },
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
-        }
+        },
+        networkPathMonitor: (any NetworkPathMonitoring)? = SystemNetworkPathMonitor(),
+        failoverConfig: FailoverConfiguration = .default
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -167,8 +187,11 @@ final class WorkspaceStore {
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
         self.dualWSSCheckProber = dualWSSCheckProber
+        self.bonjourCheckProber = bonjourCheckProber
         self.dualWSSEndpointResolver = dualWSSEndpointResolver
         self.hostAddressResolver = hostAddressResolver
+        self.networkPathMonitor = networkPathMonitor
+        self.failoverConfig = failoverConfig
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in
@@ -205,6 +228,7 @@ final class WorkspaceStore {
                 }
             }
         }
+        startNetworkPathMonitoring()
         guard enableBonjour, bonjourBrowser == nil else {
             return
         }
@@ -220,6 +244,11 @@ final class WorkspaceStore {
     func stopDiscovery() {
         bonjourBrowser?.stop()
         bonjourBrowser = nil
+        stopNetworkPathMonitoring()
+    }
+
+    func setDiscoveredHostsForTesting(_ hosts: [DiscoveredLocalHost]) {
+        discoveredHosts = hosts
     }
 
     func loadPairedHosts() async {
@@ -250,12 +279,17 @@ final class WorkspaceStore {
             return
         }
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
+        if failoverTargetHost?.publicKeyHex == record.publicKeyHex {
+            cancelFailover()
+        }
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
         await loadPairedHosts()
     }
+}
 
+extension WorkspaceStore {
     func toggleOnScreenModifier(_ modifier: KeyModifiers) {
         keyboardForwarder.toggleOnScreenModifier(modifier)
     }
@@ -323,9 +357,7 @@ final class WorkspaceStore {
         isModalPresented = presented
         await reconcileWorkspaceFocus(pauseReason: .modalPresented)
     }
-}
 
-extension WorkspaceStore {
     @discardableResult
     func applyScenePhaseChangeSynchronously(
         _ phase: ScenePhase,
@@ -380,6 +412,7 @@ extension WorkspaceStore {
     ) -> Task<Void, Never>? {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if faceIDLockController.shouldBlockVideoFrames {
+            invalidateFailoverForLock()
             videoRenderer.blankForPrivacy()
             privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }
@@ -392,97 +425,5 @@ extension WorkspaceStore {
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
         await applyScenePhaseChangeSynchronously(phase)?.value
-    }
-
-    func applyTrackpadOutput(_ output: TrackpadGestureOutput) async {
-        await enqueueTrackpadOutput(output)?.value
-    }
-
-    @discardableResult
-    func enqueueTrackpadOutput(
-        _ output: TrackpadGestureOutput,
-        allowWhileUnfocused: Bool = false
-    ) -> Task<Void, Never>? {
-        guard !output.events.isEmpty, (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused else {
-            return nil
-        }
-        keyboardForwarder.recordEmittedEvents(output.events)
-        return enqueueInputEvents(
-            output.events,
-            allowWhileViewOnly: allowWhileUnfocused,
-            allowWhileUnfocused: allowWhileUnfocused
-        )
-    }
-
-    func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
-        await enqueueIndirectPointerBegan(location: location, in: bounds, buttons: buttons)?.value
-    }
-
-    @discardableResult
-    func enqueueIndirectPointerBegan(
-        location: CGPoint,
-        in bounds: CGSize,
-        buttons: Set<MouseButton>
-    ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
-            return nil
-        }
-        let events = physicalPointerTracker.handleIndirectPointerBegan(
-            location: location,
-            in: bounds,
-            buttons: buttons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        return enqueueInputEvents(events)
-    }
-
-    @discardableResult
-    func enqueueIndirectPointerMoved(
-        location: CGPoint,
-        in bounds: CGSize,
-        activeButtons: Set<MouseButton>?
-    ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
-            return nil
-        }
-        let events = physicalPointerTracker.handleIndirectPointerMoved(
-            location: location,
-            in: bounds,
-            activeButtons: activeButtons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        return enqueueInputEvents(events)
-    }
-
-    func handleIndirectPointerEnded(location: CGPoint, in bounds: CGSize, remainingButtons: Set<MouseButton>) async {
-        await enqueueIndirectPointerEnded(location: location, in: bounds, remainingButtons: remainingButtons)?.value
-    }
-
-    @discardableResult
-    func enqueueIndirectPointerEnded(
-        location: CGPoint,
-        in bounds: CGSize,
-        remainingButtons: Set<MouseButton>
-    ) -> Task<Void, Never>? {
-        let events = physicalPointerTracker.handleIndirectPointerEnded(
-            location: location,
-            in: bounds,
-            remainingButtons: remainingButtons,
-            cursor: &cursorState
-        )
-        keyboardForwarder.recordEmittedEvents(events)
-        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
-    }
-
-    @discardableResult
-    func enqueueCancelIndirectPointerButtons() -> Task<Void, Never>? {
-        let events = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
-        guard !events.isEmpty else {
-            return nil
-        }
-        keyboardForwarder.recordEmittedEvents(events)
-        return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 }

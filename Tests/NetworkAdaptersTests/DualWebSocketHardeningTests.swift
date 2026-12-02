@@ -97,7 +97,7 @@ struct DualWebSocketHardeningTests {
         let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         let arbiter = await server.arbiter
-        let sessionID = try #require(await arbiter.activeSessionID)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
         for seq in UInt64(1) ... 12 {
             let media = try VideoFramePacket(

@@ -257,16 +257,12 @@ extension HostSessionController {
         }
         if activeTransportKind.isCloudflareTunnel,
            let sessionID = activeSessionID {
-            await inputEngine.endSession(sessionID, reason: .disconnect)
-            guard cloudflareEpoch == targetEpoch else {
-                return
-            }
+            stopTunnelCongestionSampler()
+            clearActiveSessionState()
+            await endSessionSerialized(sessionID, reason: .disconnect)
             await captureCoordinator.stop(ownerID: sessionID)
             guard cloudflareEpoch == targetEpoch else {
                 return
-            }
-            if activeSessionID == sessionID {
-                clearActiveSessionState()
             }
         }
         cloudflareState.activeRoute = nil

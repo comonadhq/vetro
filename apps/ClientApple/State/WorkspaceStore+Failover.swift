@@ -1,0 +1,451 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+extension WorkspaceStore {
+    func makeRouteDialer() -> ClientRouteDialer {
+        let authStore = cloudflareAuthStore
+        return ClientRouteDialer(
+            clientDeviceName: clientDeviceName,
+            transportFactory: transportFactory,
+            connectionCheckProber: connectionCheckProber,
+            dualWSSCheckProber: dualWSSCheckProber,
+            bonjourCheckProber: bonjourCheckProber,
+            dualWSSEndpointResolver: dualWSSEndpointResolver,
+            hostAddressResolver: hostAddressResolver,
+            cloudflareAuthProvider: { route in
+                if case let .cloudflareNamedTunnel(hostname) = route {
+                    return await authStore.auth(forHostname: hostname)
+                }
+                return .none
+            }
+        )
+    }
+
+    func startNetworkPathMonitoring() {
+        guard networkPathTask == nil, let monitor = networkPathMonitor else {
+            return
+        }
+        let stream = monitor.updates()
+        networkPathTask = Task { @MainActor [weak self] in
+            for await snapshot in stream {
+                guard !Task.isCancelled, let self else {
+                    return
+                }
+                await self.handleNetworkPathChange(snapshot)
+            }
+        }
+    }
+
+    func stopNetworkPathMonitoring() {
+        networkPathTask?.cancel()
+        networkPathTask = nil
+    }
+
+    func cancelFailover() {
+        failoverGeneration &+= 1
+        failoverTask?.cancel()
+        failoverTask = nil
+        failoverTargetHost = nil
+        failoverStatus = .idle
+        if case .reconnecting = connectionState {
+            connectionState = .disconnected
+        }
+    }
+
+    func invalidateFailoverForLock() {
+        cancelFailover()
+    }
+
+    func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
+        let previous = lastNetworkPathSnapshot
+        lastNetworkPathSnapshot = next
+
+        if connectionState.isConnected,
+           let route = activeTransportRoute {
+            if route.isLocalNetwork, !next.isSatisfied || !next.hasLocalNetworkInterface {
+                await triggerLANLossFailover(pathSnapshot: next)
+            }
+            return
+        }
+
+        guard let target = failoverTargetHost, previous != next else {
+            return
+        }
+        guard !faceIDLockController.shouldBlockVideoFrames,
+              pairedHosts.contains(where: { $0.publicKeyHex == target.publicKeyHex })
+        else {
+            cancelFailover()
+            return
+        }
+        if !next.isSatisfied {
+            failoverGeneration &+= 1
+            failoverTask?.cancel()
+            failoverTask = nil
+            failoverStatus = .waitingForNetwork(hostName: target.hostName, detail: "Waiting for network connection.")
+            if case .reconnecting = connectionState {
+                connectionState = .disconnected
+            }
+            return
+        }
+        launchFailoverTask(for: target, reason: "Network path changed")
+    }
+
+    func beginAutomaticFailover(for record: PairedHostRecord, reason: String) {
+        guard !faceIDLockController.shouldBlockVideoFrames,
+              pairedHosts.contains(where: { $0.publicKeyHex == record.publicKeyHex })
+        else {
+            cancelFailover()
+            return
+        }
+        failoverTargetHost = record
+        if let snapshot = lastNetworkPathSnapshot, !snapshot.isSatisfied {
+            failoverGeneration &+= 1
+            failoverTask?.cancel()
+            failoverTask = nil
+            failoverStatus = .waitingForNetwork(hostName: record.hostName, detail: "Waiting for network connection.")
+            connectionState = .disconnected
+            return
+        }
+        launchFailoverTask(for: record, reason: reason)
+    }
+
+    func handleRemoteEntitlementDowngradeDuringFailover() {
+        guard let target = failoverTargetHost, failoverTask != nil else {
+            return
+        }
+        if case let .reconnecting(_, activeRoute, _, _) = failoverStatus,
+           let route = activeRoute,
+           !route.isLocalNetwork {
+            launchFailoverTask(for: target, reason: ClientPairingError.remoteTransportRequiresPersonal.userMessage)
+        }
+    }
+
+    private func triggerLANLossFailover(pathSnapshot: NetworkPathSnapshot) async {
+        guard let activeKey = activeConnectedHostPublicKeyHex,
+              let record = pairedHosts.first(where: { $0.publicKeyHex == activeKey })
+        else {
+            return
+        }
+        let token = activeSessionToken
+        let expectedGeneration = failoverGeneration
+        await tearDownDroppedSession(
+            reason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
+            token: token,
+            allowAutoFailover: false
+        )
+        guard failoverGeneration == expectedGeneration,
+              activeConnectToken == nil,
+              !connectionState.isConnected
+        else {
+            return
+        }
+        beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
+    }
+
+    private func launchFailoverTask(for record: PairedHostRecord, reason: String) {
+        failoverGeneration &+= 1
+        let generation = failoverGeneration
+        failoverTask?.cancel()
+        failoverTargetHost = record
+        let maxCycles = failoverConfig.maxCycles
+        failoverStatus = .reconnecting(hostName: record.hostName, activeRoute: nil, cycle: 1, maxCycles: maxCycles)
+        connectionState = .reconnecting(hostName: record.hostName)
+        lastErrorMessage = reason
+
+        failoverTask = Task { @MainActor [weak self] in
+            await self?.runFailoverLoop(for: record, generation: generation)
+        }
+    }
+
+    private func makeFailoverPlanner(for record: PairedHostRecord) -> FailoverPlanner? {
+        try? FailoverPlanner(
+            routes: plannerSeedRoutes(for: record),
+            allowRemote: true,
+            baseBackoffMs: UInt64(max(0, failoverConfig.baseBackoffSeconds * 1000)),
+            maxBackoffMs: UInt64(max(0, failoverConfig.maxBackoffSeconds * 1000)),
+            maxCycles: failoverConfig.maxCycles
+        )
+    }
+
+    private func runFailoverLoop(for record: PairedHostRecord, generation: UInt64) async {
+        guard let identity = try? identityStore.loadOrCreateStaticKey(),
+              let hostKey = try? record.noisePublicKey()
+        else {
+            finishFailoverFailure(
+                generation: generation,
+                detail: "Missing client identity or host key.",
+                keepTarget: false
+            )
+            return
+        }
+        guard var planner = makeFailoverPlanner(for: record) else {
+            exhaustFailover(for: record, generation: generation, detail: "No reachable routes on this network.")
+            return
+        }
+        let dialer = makeRouteDialer()
+        var cycleNumber = 0
+        while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
+            let cycle: FailoverCycle
+            do {
+                cycle = try planner.nextCycle()
+            } catch {
+                exhaustFailover(for: record, generation: generation, detail: "All reconnect attempts failed.")
+                return
+            }
+            cycleNumber += 1
+            guard await waitFailoverBackoffIfNeeded(
+                cycle.cycleDelayMs,
+                hostName: record.hostName,
+                cycleNumber: cycleNumber,
+                generation: generation,
+                hostPublicKeyHex: record.publicKeyHex
+            ) else {
+                return
+            }
+            let latestRecord = pairedHosts.first { $0.publicKeyHex == record.publicKeyHex } ?? record
+            let cycleContext = makeFailoverCycleContext(
+                identityKey: identity.key,
+                record: latestRecord,
+                hostKey: hostKey,
+                cycleNumber: cycleNumber,
+                generation: generation
+            )
+            let outcome = await dialer.runFailoverCycle(context: cycleContext)
+            if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
+                return
+            }
+        }
+    }
+
+    private func plannerSeedRoutes(for record: PairedHostRecord) -> [TransportRoute] {
+        var routes = record.parsedRoutes
+        let fingerprint = String(record.publicKeyHex.prefix(16))
+        if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
+            routes.insert(.localNetwork(host: discovered.serviceName, port: discovered.port), at: 0)
+        }
+        return routes
+    }
+
+    private func waitFailoverBackoffIfNeeded(
+        _ backoffMs: UInt64,
+        hostName: String,
+        cycleNumber: Int,
+        generation: UInt64,
+        hostPublicKeyHex: String
+    ) async -> Bool {
+        if backoffMs > 0 {
+            failoverStatus = .reconnecting(
+                hostName: hostName,
+                activeRoute: nil,
+                cycle: cycleNumber,
+                maxCycles: failoverConfig.maxCycles
+            )
+            do {
+                try await failoverConfig.sleeper(.milliseconds(Int64(backoffMs)))
+            } catch {
+                return false
+            }
+        }
+        return isFailoverGenerationValid(generation, hostPublicKeyHex: hostPublicKeyHex)
+    }
+
+    private func makeFailoverCycleContext(
+        identityKey: NoisePrivateKey,
+        record: PairedHostRecord,
+        hostKey: NoisePublicKey,
+        cycleNumber: Int,
+        generation: UInt64
+    ) -> FailoverCycleContext {
+        FailoverCycleContext(
+            identityKey: identityKey,
+            record: record,
+            hostKey: hostKey,
+            discoveredHosts: discoveredHosts,
+            config: failoverConfig,
+            isValid: { [weak self] in
+                await MainActor.run {
+                    self?.isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) ?? false
+                }
+            },
+            canUseRemote: { [weak self] in
+                await MainActor.run {
+                    self?.effectiveEntitlement().canUseBYORemote ?? false
+                }
+            },
+            onAttemptingRoute: { [weak self] route in
+                await MainActor.run {
+                    guard let self, self.failoverGeneration == generation else {
+                        return
+                    }
+                    self.failoverStatus = .reconnecting(
+                        hostName: record.hostName,
+                        activeRoute: route,
+                        cycle: cycleNumber,
+                        maxCycles: self.failoverConfig.maxCycles
+                    )
+                }
+            }
+        )
+    }
+
+    private func handleFailoverCycleOutcome(
+        _ outcome: FailoverCycleOutcome,
+        record: PairedHostRecord,
+        generation: UInt64
+    ) async -> Bool {
+        guard isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) else {
+            if case let .connected(session) = outcome {
+                await session.transport.close()
+            }
+            return false
+        }
+        switch outcome {
+        case let .connected(session):
+            await installFailoverSession(session, record: record, generation: generation)
+            return false
+        case let .noEligibleRoutes(skippedRemoteForTier):
+            if skippedRemoteForTier {
+                upgradePromptReason = .remoteTransport
+            }
+            let detail = skippedRemoteForTier
+                ? ClientPairingError.remoteTransportRequiresPersonal.userMessage
+                : "No reachable routes on this network."
+            exhaustFailover(for: record, generation: generation, detail: detail)
+            return false
+        case let .hostWideRejected(error):
+            finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
+            return false
+        case let .revoked(reason):
+            finishFailoverFailure(generation: generation, detail: reason, keepTarget: false)
+            return false
+        case .cancelled:
+            return false
+        case let .failed(detail):
+            if let detail {
+                lastErrorMessage = detail
+            }
+            return true
+        }
+    }
+
+    private func installFailoverSession(
+        _ session: EstablishedFailoverSession,
+        record: PairedHostRecord,
+        generation: UInt64
+    ) async {
+        let persisted = await (try? hostStore.updateLastConnected(
+            publicKeyHex: record.publicKeyHex,
+            unixSeconds: clock()
+        )) ?? false
+        await loadPairedHosts()
+        let remoteAllowed = session.route.isLocalNetwork || effectiveEntitlement().canUseBYORemote
+        guard persisted,
+              remoteAllowed,
+              isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex)
+        else {
+            await session.transport.close()
+            if !remoteAllowed {
+                upgradePromptReason = .remoteTransport
+                finishFailoverFailure(
+                    generation: generation,
+                    detail: ClientPairingError.remoteTransportRequiresPersonal.userMessage,
+                    keepTarget: false
+                )
+            } else if !persisted {
+                finishFailoverFailure(
+                    generation: generation,
+                    detail: "Failed to save host connection state.",
+                    keepTarget: false
+                )
+            }
+            return
+        }
+        applyInstalledFailoverState(session, record: record, generation: generation)
+    }
+
+    private func applyInstalledFailoverState(
+        _ session: EstablishedFailoverSession,
+        record: PairedHostRecord,
+        generation: UInt64
+    ) {
+        var nextMachine = SessionStateMachine()
+        do {
+            try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: session.welcome.inputEnabled)
+        } catch {
+            Task { await session.transport.close() }
+            finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
+            return
+        }
+        let token = UUID()
+        failoverGeneration &+= 1
+        failoverTask = nil
+        failoverTargetHost = nil
+        failoverStatus = .idle
+
+        sessionStateMachine = nextMachine
+        activeSessionToken = token
+        activeTransport = session.transport
+        activeConnectedHostPublicKeyHex = record.publicKeyHex
+        activeHostAccessLevel = accessLevel(for: record)
+        activeTransportRoute = session.route
+        activeShortAuthenticationString = session.sas
+        activeDisplayID = session.welcome.displays.first?.id
+        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
+        videoRenderer.resetForNewSession()
+        isResponderFocused = true
+        if isWorkspaceFocused {
+            keyboardForwarder.resumeForwarding()
+        } else {
+            _ = keyboardForwarder.pauseAndReleaseAll(reason: isModalPresented ? .modalPresented : .sceneInactive)
+        }
+        let resolvedHostName = session.welcome.hostName.isEmpty ? record.hostName : session.welcome.hostName
+        connectionState = .connected(
+            hostName: resolvedHostName,
+            displays: session.welcome.displays,
+            hostInputEnabled: session.welcome.inputEnabled
+        )
+        lastErrorMessage = nil
+        receiveLoopTask = Task { @MainActor [weak self] in
+            await self?.runReceiveLoop(
+                transport: session.transport,
+                token: token,
+                hostName: resolvedHostName
+            )
+        }
+    }
+
+    private func exhaustFailover(for record: PairedHostRecord, generation: UInt64, detail: String) {
+        guard failoverGeneration == generation else {
+            return
+        }
+        failoverTask = nil
+        failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
+        connectionState = .failed(detail)
+        lastErrorMessage = detail
+    }
+
+    private func finishFailoverFailure(generation: UInt64, detail: String, keepTarget: Bool) {
+        guard failoverGeneration == generation else {
+            return
+        }
+        failoverTask = nil
+        if !keepTarget {
+            failoverTargetHost = nil
+        }
+        failoverStatus = .idle
+        connectionState = .failed(detail)
+        lastErrorMessage = detail
+    }
+
+    private func isFailoverGenerationValid(_ generation: UInt64, hostPublicKeyHex: String) -> Bool {
+        failoverGeneration == generation
+            && operationState == .idle
+            && !connectionState.isConnected
+            && !faceIDLockController.shouldBlockVideoFrames
+            && pairedHosts.contains { $0.publicKeyHex == hostPublicKeyHex }
+    }
+}

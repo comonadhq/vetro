@@ -7,6 +7,7 @@
     "docs/reference/b02-s2-client-contract.md",
     "docs/reference/b03-s1-tailscale-contract.md",
     "docs/reference/b03-s2-cloudflare-contract.md",
+    "docs/reference/b04-s1-failover-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -17,17 +18,26 @@
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
+    "Tests/NetworkAdaptersTests/OrderedRouteProbeTests.swift",
+    "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationFailoverTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationCongestionTests.swift",
+    "Tests/TransportCoreTests/FailoverPlannerTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
+    "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
     "apps/HostMacTests/HostTailscaleTests.swift",
     "apps/HostMacTests/HostCloudflareTests.swift",
+    "apps/HostMacTests/HostFailoverAndCongestionTests.swift",
     "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests.swift",
     "apps/ClientAppleTests/ClientCloudflareTests.swift",
+    "apps/ClientAppleTests/ClientFailoverTests.swift",
+    "apps/ClientAppleTests/ClientFailoverInvalidationTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests.swift",
@@ -246,6 +256,49 @@
       "criterion": "CF-DIAG-1",
       "controls": [
         "cf-connection-check"
+      ]
+    },
+    {
+      "criterion": "FO-ORDER-1",
+      "controls": [
+        "failover-priority-order",
+        "fo-client-lan-failover"
+      ]
+    },
+    {
+      "criterion": "FO-ORDER-2",
+      "controls": [
+        "fo-suffix-and-exhaustion"
+      ]
+    },
+    {
+      "criterion": "FO-ORDER-3",
+      "controls": [
+        "fo-invalidation-and-precedence"
+      ]
+    },
+    {
+      "criterion": "FO-PROBE-1",
+      "controls": [
+        "fo-ordered-probe"
+      ]
+    },
+    {
+      "criterion": "FO-WSS-DROP-1",
+      "controls": [
+        "fo-wss-drop"
+      ]
+    },
+    {
+      "criterion": "FO-WSS-DROP-2",
+      "controls": [
+        "fo-host-teardown-races"
+      ]
+    },
+    {
+      "criterion": "FO-CONG-1",
+      "controls": [
+        "fo-tunnel-congestion"
       ]
     }
   ],

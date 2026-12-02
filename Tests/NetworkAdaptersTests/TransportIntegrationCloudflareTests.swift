@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .timeLimit(.minutes(1)))
+@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .serialized, .timeLimit(.minutes(1)))
 struct TransportIntegrationCloudflareTests {
     @Test("Named Tunnel Dual-WSS pairs, reconnects, and streams media [control:cf-wss-named-tunnel]")
     func namedTunnelDualWSSRoundTrip() async throws {
@@ -124,10 +124,11 @@ struct TransportIntegrationCloudflareTests {
             endpoint: DualWebSocketEndpoint(loopbackPort: port),
             hostPublicKey: hostKey.publicKey
         )
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
         for seq in UInt64(1) ... 12 {
             let packet = try makeTestVideoPacket(sequence: seq, payloadByte: UInt8(seq), size: 2048)
-            try await arbiter.sendFrame(WireFrame(channel: .video, payload: packet.encode()))
+            try await arbiter.sendFrame(WireFrame(channel: .video, payload: packet.encode()), forSession: sessionID)
             if seq == 1 {
                 #expect(await mediaGate.waitUntilFirstWritePaused())
             }
