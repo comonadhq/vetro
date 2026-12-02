@@ -6,7 +6,11 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Dual-WSS Heartbeat, Symmetric Teardown, Probe Reclamation, and Keyframe Mailbox")
+@Suite(
+    "Dual-WSS Heartbeat, Symmetric Teardown, Probe Reclamation, and Keyframe Mailbox",
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct DualWebSocketTeardownAndHeartbeatTests {
     @Test("ControlHeartbeat ignores unrelated ordinary pongs and expires on missing heartbeat pong")
     func heartbeatIgnoresOrdinaryPongsAndExpires() {

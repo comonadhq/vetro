@@ -6,7 +6,11 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation")
+@Suite(
+    "Dual-WSS Control FIFO Ordering, Production Heartbeat Budget, and Revocation Preservation",
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct DualWebSocketReliabilityTests {
     @Test("Overlapping control and heartbeat sends preserve strict Noise nonce FIFO order on both peers")
     func overlappingControlAndHeartbeatSendsPreserveNonceFIFOOrder() async throws {

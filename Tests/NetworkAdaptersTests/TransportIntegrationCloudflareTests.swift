@@ -7,7 +7,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .timeLimit(.minutes(1)))
+@Suite("TransportIntegration Cloudflare Dual-WSS and JWKS", .serialized, .timeLimit(.minutes(1)))
 struct TransportIntegrationCloudflareTests {
     @Test("Named Tunnel Dual-WSS pairs, reconnects, and streams media [control:cf-wss-named-tunnel]")
     func namedTunnelDualWSSRoundTrip() async throws {

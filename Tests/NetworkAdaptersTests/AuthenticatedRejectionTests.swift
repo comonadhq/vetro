@@ -6,7 +6,11 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("Noise-Authenticated Rejection vs Unverified Plaintext Spoofing")
+@Suite(
+    "Noise-Authenticated Rejection vs Unverified Plaintext Spoofing",
+    .serialized,
+    .timeLimit(.minutes(1))
+)
 struct AuthenticatedRejectionTests {
     @Test("Spoofed plaintext QUIC unauthorizedPeer stays route-scoped while healthy fallback wins")
     func spoofedPlaintextQuicUnauthorizedPeerDoesNotAbortFailover() async throws {
