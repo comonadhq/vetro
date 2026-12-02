@@ -10,14 +10,17 @@
     { "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift", "obligation": "CF-WSS-1" },
     { "path": "Sources/NetworkAdapters/HostSessionArbiter*.swift", "obligation": "CF-WSS-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer*.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/QuicFraming.swift", "obligation": "CF-WSS-1" },
     { "path": "Sources/NetworkAdapters/HostDualWebSocketServer*.swift", "obligation": "CF-WSS-1" },
     { "path": "Sources/NetworkAdapters/HostDualWebSocketChannel.swift", "obligation": "CF-HOL-1" },
     { "path": "Sources/NetworkAdapters/CloudflareAccessJWKSValidator.swift", "obligation": "CF-JWKS-1" },
-    { "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift", "obligation": "CF-QUICK-1" },
+    { "path": "Sources/NetworkAdapters/Cloudflared*.swift", "obligation": "CF-QUICK-1" },
     { "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport*.swift", "obligation": "CF-WSS-1" },
     { "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift", "obligation": "CF-DIAG-1" },
     { "path": "Tests/CryptoNoiseTests/**", "obligation": "CF-WSS-1" },
     { "path": "Tests/NetworkAdaptersTests/CloudflareAccessJWKSTests.swift", "obligation": "CF-JWKS-1" },
+    { "path": "Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift", "obligation": "CF-QUICK-1" },
+    { "path": "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift", "obligation": "CF-HOL-1" },
     { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "CF-DIAG-1" },
     { "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift", "obligation": "CF-WSS-1" },
     { "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift", "obligation": "CF-QUICK-1" },
@@ -192,7 +195,7 @@
     "bounds": [
       "Finite 2-peer domain (peerA, peerB) across QUIC, Named Tunnel, and Quick Tunnel, bounded media nonce counter 0..3 with 1-slot pre-encryption drop queue, and explicit JWKS gate and Quick Tunnel approval/expiry states"
     ],
-    "fairness": [],
+    "fairness": ["WF_vars(DeliverControlFrame)"],
     "invariants": [
       "TypeOK",
       "AccessGateBeforeNoise",
@@ -200,7 +203,7 @@
       "SingleActiveSessionAcrossTransports",
       "MediaBindAndNonceMonotonic"
     ],
-    "properties": []
+    "properties": ["ControlAvailableDuringMediaStall"]
   },
   "negative": {
     "file": "formal/CloudflareDualWSSSafety.tla",
