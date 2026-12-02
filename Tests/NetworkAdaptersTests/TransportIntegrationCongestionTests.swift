@@ -68,6 +68,7 @@ struct TransportIntegrationCongestionTests {
             injectedClickDownUpPairs: measurement.correlatedMeasuredInjections,
             latenciesMs: measurement.measuredLatenciesMs
         )
+        #expect(harness.injector.recordedEventCount == 440)
         guard case let .passed(p95Ms) = evaluation else {
             Issue.record("Expected click acceptance pass, got \(evaluation)")
             return
@@ -132,6 +133,13 @@ struct TransportIntegrationCongestionTests {
             payload: Data([0x00, 0x00, 0x00, 0x01, 0x26, 0x5A, 0x5A, 0x5A])
         )
         #expect(CongestionVideoDecoder.decodeKeyframe(fabricatedPacket) == nil)
+
+        let duplicateInjector = CongestionRecordingInjector()
+        try duplicateInjector.inject(.mouseButton(button: .left, isDown: true, x: 250, y: 180))
+        try duplicateInjector.inject(.mouseButton(button: .left, isDown: false, x: 250, y: 180))
+        try duplicateInjector.inject(.mouseButton(button: .left, isDown: true, x: 250, y: 180))
+        try duplicateInjector.inject(.mouseButton(button: .left, isDown: false, x: 250, y: 180))
+        #expect(!duplicateInjector.hasExactInjectedPair(atX: 250, y: 180))
     }
 }
 
@@ -343,7 +351,8 @@ private extension TransportIntegrationCongestionTests {
             let keyframes = await harness.encoderProbe.emittedKeyframes
             let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
             let videoSnapshot = videoTracker.snapshot()
-            if bitrates.contains(where: { $0 < initialBitrate }),
+            let didReduce = didBitrateDecrease(initial: initialBitrate, updates: bitrates)
+            if didReduce,
                keyframes >= 2,
                rtt != nil,
                videoSnapshot.sawSequenceGap,
@@ -361,11 +370,22 @@ private extension TransportIntegrationCongestionTests {
         let keyframes = await harness.encoderProbe.emittedKeyframes
         let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
         return LiveAdaptationSnapshot(
-            didReduceBitrate: bitrates.contains(where: { $0 < initialBitrate }),
+            didReduceBitrate: didBitrateDecrease(initial: initialBitrate, updates: bitrates),
             emittedKeyframes: keyframes,
             observedControlRTT: rtt != nil,
             videoSnapshot: videoTracker.snapshot()
         )
+    }
+
+    func didBitrateDecrease(initial: Int, updates: [Int]) -> Bool {
+        var previous = initial
+        for bitrate in updates {
+            if bitrate < previous {
+                return true
+            }
+            previous = bitrate
+        }
+        return false
     }
 
     func runClickBenchmark(

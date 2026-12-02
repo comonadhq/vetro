@@ -90,18 +90,15 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
 
     func hasExactInjectedPair(atX expectedX: Double, y expectedY: Double, tolerance: Double = 0.5) -> Bool {
         state.withLock { current in
-            var sawDown = false
-            var sawUp = false
-            for event in current.events
-                where abs(event.x - expectedX) <= tolerance && abs(event.y - expectedY) <= tolerance {
-                if event.isDown {
-                    sawDown = true
-                } else if sawDown {
-                    sawUp = true
-                }
+            let matching = current.events.filter {
+                abs($0.x - expectedX) <= tolerance && abs($0.y - expectedY) <= tolerance
             }
-            return sawDown && sawUp
+            return matching.count == 2 && matching[0].isDown && !matching[1].isDown
         }
+    }
+
+    var recordedEventCount: Int {
+        state.withLock { $0.events.count }
     }
 }
 
