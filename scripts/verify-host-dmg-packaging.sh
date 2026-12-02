@@ -1,8 +1,5 @@
 #!/bin/sh
-# [control:host-dmg-packaging]
-# [control:host-appcast-channels]
-# [control:host-homebrew-cask]
-# [control:host-release-workflow]
+# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
