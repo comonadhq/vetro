@@ -20,6 +20,7 @@ extension HostSessionArbiter {
             liveSessionIDs.remove(active.id)
             stopHeartbeatLoop(for: active.id)
             stopControlWriter(for: active.id, cause: .connectionClosed)
+            stopFrameDispatchLoop(for: active.id)
         }
         var displacedToClose: [ActiveConnection] = []
         for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
@@ -28,6 +29,7 @@ extension HostSessionArbiter {
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
+            stopFrameDispatchLoop(for: id)
         }
         for task in inFlightWhois where activeToClose != nil {
             task.cancel()
@@ -55,6 +57,7 @@ extension HostSessionArbiter {
             liveSessionIDs.remove(active.id)
             stopHeartbeatLoop(for: active.id)
             stopControlWriter(for: active.id, cause: .connectionClosed)
+            stopFrameDispatchLoop(for: active.id)
             toClose.append(active)
         }
         for (id, displaced) in displacedConnections where displaced.transportKind == kind {
@@ -62,6 +65,7 @@ extension HostSessionArbiter {
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
+            stopFrameDispatchLoop(for: id)
             toClose.append(displaced)
         }
         for session in toClose {
@@ -73,6 +77,7 @@ extension HostSessionArbiter {
     public func terminateSession(_ sessionID: UUID, cause: NetworkAdapterError) async {
         stopHeartbeatLoop(for: sessionID)
         stopControlWriter(for: sessionID, cause: cause)
+        stopFrameDispatchLoop(for: sessionID)
         guard let active = activeConnection, active.id == sessionID else {
             return
         }
@@ -123,6 +128,38 @@ extension HostSessionArbiter {
     func stopHeartbeatLoop(for sessionID: UUID) {
         heartbeatTasks.removeValue(forKey: sessionID)?.cancel()
         sessionHeartbeats.removeValue(forKey: sessionID)
+    }
+
+    func startFrameDispatchLoop(for sessionID: UUID) {
+        stopFrameDispatchLoop(for: sessionID)
+        let (stream, continuation) = AsyncStream<SessionAction>.makeStream(bufferingPolicy: .unbounded)
+        frameDispatchContinuations[sessionID] = continuation
+        frameDispatchTasks[sessionID] = Task { [weak self] in
+            for await action in stream {
+                guard !Task.isCancelled, let self else {
+                    break
+                }
+                if let handler = await self.frameHandler {
+                    await handler(sessionID, action, self)
+                }
+            }
+        }
+    }
+
+    func finishFrameDispatchLoop(for sessionID: UUID, cancel: Bool) async {
+        frameDispatchContinuations.removeValue(forKey: sessionID)?.finish()
+        guard let task = frameDispatchTasks.removeValue(forKey: sessionID) else {
+            return
+        }
+        if cancel {
+            task.cancel()
+        }
+        await task.value
+    }
+
+    func stopFrameDispatchLoop(for sessionID: UUID) {
+        frameDispatchContinuations.removeValue(forKey: sessionID)?.finish()
+        frameDispatchTasks.removeValue(forKey: sessionID)?.cancel()
     }
 
     func interceptControlHeartbeatIfNeeded(_ frame: WireFrame, sessionID: UUID) async -> Bool {

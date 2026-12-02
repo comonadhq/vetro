@@ -222,6 +222,8 @@ public actor HostSessionArbiter {
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var controlWriterTasks: [UUID: Task<Void, Never>] = [:]
+    var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
+    var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]

@@ -25,9 +25,11 @@ extension HostSessionArbiter {
         }
         let sessionID = active.id
         startHeartbeatLoopIfNeeded(for: sessionID, transportKind: active.transportKind)
+        startFrameDispatchLoop(for: sessionID)
         defer {
             stopHeartbeatLoop(for: sessionID)
             stopControlWriter(for: sessionID, cause: .connectionClosed)
+            stopFrameDispatchLoop(for: sessionID)
             liveSessionIDs.remove(sessionID)
         }
         if let sessionEventHandler {
@@ -43,6 +45,7 @@ extension HostSessionArbiter {
                 await channel.close()
             }
         }
+        await finishFrameDispatchLoop(for: sessionID, cancel: false)
         let wasPreempted = activeConnection != nil && activeConnection?.id != sessionID
         if let sessionEventHandler {
             await sessionEventHandler(
@@ -354,7 +357,9 @@ extension HostSessionArbiter {
             throw .protocolViolation(error)
         }
         activeConnection = latest
-        if let frameHandler {
+        if let continuation = frameDispatchContinuations[sessionID] {
+            continuation.yield(action)
+        } else if let frameHandler {
             await frameHandler(sessionID, action, self)
         }
         if case .terminate = action {

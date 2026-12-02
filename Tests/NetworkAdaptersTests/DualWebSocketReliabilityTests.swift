@@ -122,6 +122,55 @@ struct DualWebSocketReliabilityTests {
         }
         #expect(ContinuousClock.now - startedAt < .milliseconds(450))
     }
+
+    @Test("Slow Host frame handler does not starve Dual-WSS heartbeat reception")
+    func slowHostFrameHandlerDoesNotStarveDualWSSHeartbeat() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let fastHeartbeat = ControlHeartbeatPolicy(interval: .milliseconds(80), timeout: .milliseconds(180))
+        let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: fastHeartbeat)
+        await arbiter.setFrameHandler { sessionID, action, host in
+            guard case .acceptControl(.hello) = action else {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(380))
+            let welcome = ControlMessage.welcome(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: "Studio Mac",
+                displays: [DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 1)],
+                inputEnabled: true
+            )
+            if let payload = try? welcome.encode(),
+               let frame = try? WireFrame(channel: .control, payload: payload) {
+                try? await host.sendFrame(frame, forSession: sessionID)
+            }
+        }
+        let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: fastHeartbeat)
+        _ = try await client.connect(
+            endpoint: DualWebSocketEndpoint(loopbackPort: port),
+            hostPublicKey: hostKey.publicKey
+        )
+        defer { Task { await client.close() } }
+
+        let helloPayload = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            deviceName: "iPhone",
+            supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
+        let reply = try await client.receiveFrame()
+        let decoded = try ControlMessage.decode(reply.payload)
+        guard case let .welcome(_, hostName, _, _) = decoded else {
+            Issue.record("Expected .welcome after slow handler, got \(decoded)")
+            return
+        }
+        #expect(hostName == "Studio Mac")
+        #expect(await arbiter.activeSessionID != nil)
+    }
 }
 
 private extension DualWebSocketReliabilityTests {
