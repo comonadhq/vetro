@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "change": "b03-s2-cloudflare-dual-wss-jwks-and-cloudflared",
+  "base": "fe4392c346aa3cbd87e17944726e7027186bce25",
+  "scope": [
+    { "path": ".astack/**", "obligation": "CF-WSS-1" },
+    { "path": "Sources/CryptoNoise/**", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/WebSocketFrameCodec.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/NetworkAdapterError.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/HandshakeWireCodec.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/HostSessionArbiter*.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer*.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/HostDualWebSocketServer*.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/HostDualWebSocketChannel.swift", "obligation": "CF-HOL-1" },
+    { "path": "Sources/NetworkAdapters/CloudflareAccessJWKSValidator.swift", "obligation": "CF-JWKS-1" },
+    { "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift", "obligation": "CF-QUICK-1" },
+    { "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport*.swift", "obligation": "CF-WSS-1" },
+    { "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift", "obligation": "CF-DIAG-1" },
+    { "path": "Tests/CryptoNoiseTests/**", "obligation": "CF-WSS-1" },
+    { "path": "Tests/NetworkAdaptersTests/CloudflareAccessJWKSTests.swift", "obligation": "CF-JWKS-1" },
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "CF-DIAG-1" },
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift", "obligation": "CF-WSS-1" },
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift", "obligation": "CF-QUICK-1" },
+    { "path": "apps/HostMac/**", "obligation": "CF-WSS-1" },
+    { "path": "apps/HostMacTests/**", "obligation": "CF-QUICK-1" },
+    { "path": "apps/ClientApple/**", "obligation": "CF-WSS-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "CF-DIAG-1" },
+    { "path": "docs/plans/vetro-v1/**", "obligation": "CF-WSS-1" },
+    { "path": "docs/reference/b03-s2-cloudflare-contract.md", "obligation": "CF-WSS-1" },
+    { "path": "formal/CloudflareDualWSSSafety.*", "obligation": "CF-JWKS-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/AccessPolicy.swift",
+      "symbol": "CloudflareAccessPolicy"
+    },
+    "terms": ["Host", "Client", "Pairing", "Session", "Transport Route", "Dual-WSS", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Cloudflare Access JWKS verification rejects missing or invalid JWTs before any Noise handshake starts",
+        "modelRef": "AccessGateBeforeNoise"
+      },
+      {
+        "name": "Quick Tunnel requires opt-in, Host approval on new Pairing, and an unexpired idle window",
+        "modelRef": "QuickTunnelGuardEnforced"
+      },
+      {
+        "name": "Shared HostSessionArbiter enforces one active peer across QUIC and Dual-WSS with preemption and revocation",
+        "modelRef": "SingleActiveSessionAcrossTransports"
+      },
+      {
+        "name": "Dual-WSS /v1/ws/media uses one-time bind and pre-encryption drop so media stalls never desync nonces or block control",
+        "modelRef": "MediaBindAndNonceMonotonic"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["CF-WSS-1", "CF-QUICK-1", "CF-JWKS-1", "CF-HOL-1", "CF-DIAG-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "CloudflareAccessPolicy",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "CloudflareAccessPolicy"
+        }
+      },
+      {
+        "name": "CloudflareAccessClaims",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "CloudflareAccessClaims"
+        }
+      },
+      {
+        "name": "QuickTunnelGuard",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "QuickTunnelGuard"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "validate",
+        "from": "CloudflareAccessClaims",
+        "to": "CloudflareAccessPolicy",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "validate"
+        },
+        "effects": []
+      },
+      {
+        "name": "validateActive",
+        "from": "CloudflareAccessPolicy",
+        "to": "QuickTunnelGuard",
+        "link": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "validateActive"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["validateActive", "validate"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of Cloudflare Access claim decisions, Quick Tunnel active-window validation, ASK-style HKDF media subkeys, and shared arbiter session transitions",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:cf-jwks-gate" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:cf-dual-wss-hol" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:cf-shared-arbiter" }
+    ],
+    "typedWitness": "Sources/TransportCore/AccessPolicy.swift"
+  },
+  "abstraction": {
+    "hides": "RFC 6455 HTTP/1.1 Upgrade framing, RS256 and ES256 JWKS signature verification and key-rotation caching, ASK-style HKDF media subkey derivation, one-time AEAD media binding, single-frame pre-encryption drop queueing, and checksum-verified cloudflared process supervision behind pure policies and typed actor seams",
+    "callersKnow": [
+      "HostDualWebSocketServer rejects missing or invalid Cloudflare Access tokens during HTTP Upgrade before starting Noise and shares HostSessionArbiter with HostQuicServer",
+      "DualWebSocketMediaChannel drops stale frames before ChaCha20-Poly1305 encryption so /v1/ws/control experiences zero head-of-line blocking and media nonces remain monotonic",
+      "CloudflaredSupervisor verifies pinned archive SHA-256 digests, passes Named Tunnel tokens only through TUNNEL_TOKEN env, and enforces Quick Tunnel opt-in and idle expiry"
+    ],
+    "deletionTest": "Removing HostSessionArbiter, CloudflareAccessJWKSValidator, and DualWebSocketMediaChannel would duplicate Noise pairing and revocation across listeners, allow unauthenticated Noise handshakes through Access-protected tunnels, or stall input behind congested video frames.",
+    "alternatives": [
+      {
+        "name": "Multiplex control and video on one WebSocket or share one CipherState across two sockets",
+        "rejectedBecause": "One TCP WebSocket causes head-of-line input stalls during video congestion, and sharing one CipherState across two sockets breaks Noise AEAD nonce order"
+      },
+      {
+        "name": "Require user-installed Homebrew cloudflared and pass TUNNEL_TOKEN on the CLI",
+        "rejectedBecause": "External CLI dependencies add setup friction and CLI arguments expose TUNNEL_TOKEN in process listings"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+          "symbol": "authorizeUpgrade"
+        },
+        "modelAction": "AcceptNamedTunnelNoise"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
+          "symbol": "completeSessionMediaBind"
+        },
+        "modelAction": "CompleteMediaBind"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketChannel.swift",
+          "symbol": "enqueueMediaFrame"
+        },
+        "modelAction": "EnqueueMediaFrame"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "revokePeer"
+        },
+        "modelAction": "RevokePeer"
+      }
+    ],
+    "omitted": [
+      "Live Cloudflare edge DNS propagation and real trycloudflare.com edge routing require external network accounts and are verified via loopback Dual-WSS, signed RS256 and ES256 JWKS fixtures, checksum-verified tar.gz extraction, and stubbed cloudflared stderr/env supervisors"
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflareDualWSSSafety.tla",
+    "config": "formal/CloudflareDualWSSSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite 2-peer domain (peerA, peerB) across QUIC, Named Tunnel, and Quick Tunnel, bounded media nonce counter 0..3 with 1-slot pre-encryption drop queue, and explicit JWKS gate and Quick Tunnel approval/expiry states"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "AccessGateBeforeNoise",
+      "QuickTunnelGuardEnforced",
+      "SingleActiveSessionAcrossTransports",
+      "MediaBindAndNonceMonotonic"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/CloudflareDualWSSSafety.tla",
+    "action": "AcceptNamedTunnelNoise",
+    "original": "    /\\ (~policyActive \\/ jwtValid)\n",
+    "replacement": "",
+    "defect": "Removing the Cloudflare Access JWKS gate before Noise allows an unauthorized request to start a Noise handshake, violating AccessGateBeforeNoise",
+    "expect": {
+      "kind": "invariant",
+      "name": "AccessGateBeforeNoise"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model checks pre-Noise JWKS gating, shared QUIC and Dual-WSS single-session arbitration, Quick Tunnel opt-in/approval/expiry, and pre-encryption drop nonce safety.",
+    "Real loopback Dual-WSS, CryptoNoise vectors, RS256 and ES256 JWKS verification, cloudflared archive SHA-256 and env checks, VetroHost, VetroClient, and VetroClientSelfHosted tests verify concrete code."
+  ]
+}

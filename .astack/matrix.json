@@ -6,6 +6,7 @@
     "docs/reference/b02-s1-client-contract.md",
     "docs/reference/b02-s2-client-contract.md",
     "docs/reference/b03-s1-tailscale-contract.md",
+    "docs/reference/b03-s2-cloudflare-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -14,15 +15,19 @@
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
     "apps/HostMacTests/HostTailscaleTests.swift",
+    "apps/HostMacTests/HostCloudflareTests.swift",
     "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests.swift",
+    "apps/ClientAppleTests/ClientCloudflareTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests.swift",
@@ -206,6 +211,41 @@
       "criterion": "TS-TIER-1",
       "controls": [
         "client-tailscale-tier-gate"
+      ]
+    },
+    {
+      "criterion": "CF-WSS-1",
+      "controls": [
+        "cf-wss-named-tunnel",
+        "cf-shared-arbiter",
+        "host-cf-named-tunnel",
+        "client-cf-auth-and-wss",
+        "client-cf-tier-gate"
+      ]
+    },
+    {
+      "criterion": "CF-QUICK-1",
+      "controls": [
+        "cf-quick-tunnel",
+        "host-cf-quick-tunnel"
+      ]
+    },
+    {
+      "criterion": "CF-JWKS-1",
+      "controls": [
+        "cf-jwks-gate"
+      ]
+    },
+    {
+      "criterion": "CF-HOL-1",
+      "controls": [
+        "cf-dual-wss-hol"
+      ]
+    },
+    {
+      "criterion": "CF-DIAG-1",
+      "controls": [
+        "cf-connection-check"
       ]
     }
   ],
