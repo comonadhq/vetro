@@ -124,19 +124,11 @@ extension HostSessionController {
             await stopCloudflareTunnel()
             return nil
         }
-        guard isHosting, let arbiter = sessionArbiter else {
-            throw .connectionClosed
-        }
+        guard isHosting, let arbiter = sessionArbiter else { throw .connectionClosed }
         guard let supervisor = cloudflaredSupervisor else {
             throw .cloudflaredUnavailable("cloudflared supervisor is not configured")
         }
-        cloudflareEpoch &+= 1
-        let startEpoch = cloudflareEpoch
-        let startHostingEpoch = hostingEpoch
-        await tearDownCloudflareTunnel(forEpoch: startEpoch)
-        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
-            throw .connectionClosed
-        }
+        let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         let policyGuard = QuickTunnelGuard(
             isEnabled: true,
             requiresHostApproval: true,
@@ -151,11 +143,11 @@ extension HostSessionController {
         dualWebSocketServer = wsServer
         let boundPort: UInt16
         let route: TransportRoute
+        let authoritativeExpiresAt: Int64?
         do throws(NetworkAdapterError) {
+            await wsServer.setQuickTunnelExpiryProvider { await supervisor.quickTunnelExpiresAtUnixSeconds }
             boundPort = try await wsServer.listen(port: loopbackPort)
-            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
-                throw .connectionClosed
-            }
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
             await configureCloudflaredSupervisorCallbacks(on: supervisor)
             route = try await supervisor.startQuickTunnel(
                 localPort: boundPort,
@@ -163,9 +155,8 @@ extension HostSessionController {
                 startedAtUnixSeconds: startedAt,
                 startEpoch: startEpoch
             )
-            guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
-                throw .connectionClosed
-            }
+            authoritativeExpiresAt = await supervisor.quickTunnelExpiresAtUnixSeconds
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
         } catch {
             await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
             throw error
@@ -175,9 +166,27 @@ extension HostSessionController {
         cloudflareState.isQuickTunnelEnabled = true
         cloudflareState.activeRoute = route
         cloudflareState.loopbackPort = boundPort
-        cloudflareState.quickTunnelExpiresAtUnixSeconds = startedAt + policyGuard.maxIdleSeconds
+        cloudflareState.quickTunnelExpiresAtUnixSeconds = authoritativeExpiresAt
         cloudflareState.statusSummary = "Quick: \(route.canonicalString)"
         return route
+    }
+
+    private func beginCloudflareTransition() async throws(NetworkAdapterError) -> (UInt64, UInt64) {
+        cloudflareEpoch &+= 1
+        let startEpoch = cloudflareEpoch
+        let startHostingEpoch = hostingEpoch
+        await tearDownCloudflareTunnel(forEpoch: startEpoch)
+        try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+        return (startEpoch, startHostingEpoch)
+    }
+
+    private func ensureCloudflareStartCurrent(
+        startEpoch: UInt64,
+        startHostingEpoch: UInt64
+    ) throws(NetworkAdapterError) {
+        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
+            throw .connectionClosed
+        }
     }
 
     var isQuickTunnelSessionActive: Bool {
@@ -187,6 +196,10 @@ extension HostSessionController {
     func recordQuickTunnelSessionActivity() async {
         await cloudflaredSupervisor?.recordQuickTunnelActivity()
         await dualWebSocketServer?.recordQuickTunnelActivity()
+        if cloudflareState.isQuickTunnelEnabled {
+            cloudflareState.quickTunnelExpiresAtUnixSeconds = await cloudflaredSupervisor?
+                .quickTunnelExpiresAtUnixSeconds
+        }
     }
 
     func handleQuickTunnelExpired(epoch: UInt64?) async {

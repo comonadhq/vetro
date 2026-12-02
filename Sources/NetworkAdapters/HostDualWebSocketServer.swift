@@ -41,10 +41,13 @@ public actor HostDualWebSocketServer {
     var pendingMediaBinds: [Data: PendingMediaBind] = [:]
     var pendingProbeBinds: [Data: PendingProbeBind] = [:]
     var boundMediaAttachments: [UUID: BoundMediaAttachment] = [:]
+    public typealias QuickTunnelExpiryProvider = @Sendable () async -> Int64?
+
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
     var mediaRegistrationHook: (@Sendable () async -> Void)?
     var mediaReadySendHook: (@Sendable () async throws(NetworkAdapterError) -> Void)?
-    private var quickTunnelLastActivityUnixSeconds: Int64?
+    var quickTunnelLastActivityUnixSeconds: Int64?
+    var quickTunnelExpiryProvider: QuickTunnelExpiryProvider?
     private(set) var noiseHandshakeAttemptCount = 0
 
     struct BoundMediaAttachment {
@@ -143,6 +146,10 @@ public actor HostDualWebSocketServer {
         }
         let baseline = quickTunnelLastActivityUnixSeconds ?? startedAt
         quickTunnelLastActivityUnixSeconds = max(baseline, clock())
+    }
+
+    public func setQuickTunnelExpiryProvider(_ provider: QuickTunnelExpiryProvider?) {
+        quickTunnelExpiryProvider = provider
     }
 
     public func droppedMediaFrameCount(forSession sessionID: UUID? = nil) async -> UInt64 {
@@ -384,50 +391,6 @@ private extension HostDualWebSocketServer {
             await handleControlWebSocket(stream: stream, connectionID: connectionID, routeContext: routeContext)
         } else {
             await handleMediaWebSocket(stream: stream, connectionID: connectionID)
-        }
-    }
-
-    func authorizeUpgrade(
-        headers: [String: String],
-        acceptedEpoch: UInt64
-    ) async throws(NetworkAdapterError) -> PeerRouteContext {
-        switch routeMode {
-        case let .namedTunnel(accessValidator):
-            if let accessValidator {
-                _ = try await accessValidator.validate(headers: headers)
-            }
-            return PeerRouteContext(
-                listenerID: listenerID,
-                acceptedEpoch: acceptedEpoch,
-                transportKind: .cloudflareNamedTunnel,
-                remoteAddress: nil,
-                tailscalePeerIdentity: nil,
-                tailscaleLocalAPIGeneration: nil,
-                requiresQuickTunnelApproval: false
-            )
-        case let .quickTunnel(policyGuard, startedAt):
-            let now = clock()
-            if await arbiter.activeSessionID != nil,
-               await arbiter.activeTransportKind == .cloudflareQuickTunnel {
-                quickTunnelLastActivityUnixSeconds = max(quickTunnelLastActivityUnixSeconds ?? startedAt, now)
-            }
-            let lastActivity = quickTunnelLastActivityUnixSeconds ?? startedAt
-            do throws(AccessPolicyError) {
-                try policyGuard.validateActive(startedAtUnixSeconds: lastActivity, nowUnixSeconds: now)
-            } catch .quickTunnelDisabled {
-                throw .quickTunnelDisabled
-            } catch {
-                throw .quickTunnelExpired
-            }
-            return PeerRouteContext(
-                listenerID: listenerID,
-                acceptedEpoch: acceptedEpoch,
-                transportKind: .cloudflareQuickTunnel,
-                remoteAddress: nil,
-                tailscalePeerIdentity: nil,
-                tailscaleLocalAPIGeneration: nil,
-                requiresQuickTunnelApproval: policyGuard.requiresHostApproval
-            )
         }
     }
 }

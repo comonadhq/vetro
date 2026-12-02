@@ -198,6 +198,13 @@ import TransportCore
             }
         }
 
+        public var quickTunnelExpiresAtUnixSeconds: Int64? {
+            if case let .runningQuick(_, _, expiresAt) = state {
+                return expiresAt
+            }
+            return nil
+        }
+
         public func startNamedTunnel(
             hostname: String,
             tunnelToken: String,
@@ -261,19 +268,7 @@ import TransportCore
             )
             let handle = try processRunner.launch(launch)
             activeHandle = handle
-            let route: TransportRoute
-            do throws(NetworkAdapterError) {
-                route = try await awaitQuickTunnelRoute(from: handle)
-            } catch {
-                if activeHandle === handle {
-                    activeHandle = nil
-                    state = generation == startGeneration
-                        ? .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
-                        : .stopped
-                }
-                await handle.terminate()
-                throw error
-            }
+            let route = try await awaitQuickTunnelRouteOrFail(handle: handle, startGeneration: startGeneration)
             guard isEpochAllowed(startEpoch), generation == startGeneration, activeHandle === handle else {
                 if activeHandle === handle {
                     activeHandle = nil
@@ -282,9 +277,10 @@ import TransportCore
                 await handle.terminate()
                 throw .connectionClosed
             }
-            lastQuickTunnelActivityUnixSeconds = max(startedAt, clock())
-            let expiresAt = lastQuickTunnelActivityUnixSeconds + policyGuard.maxIdleSeconds
-            state = .runningQuick(route: route, startedAtUnixSeconds: startedAt, expiresAtUnixSeconds: expiresAt)
+            let readyAt = max(startedAt, clock())
+            lastQuickTunnelActivityUnixSeconds = readyAt
+            let expiresAt = readyAt + policyGuard.maxIdleSeconds
+            state = .runningQuick(route: route, startedAtUnixSeconds: readyAt, expiresAtUnixSeconds: expiresAt)
             monitorTask = Task {
                 let code = await handle.waitUntilExit()
                 await self.handleProcessExit(
@@ -300,6 +296,24 @@ import TransportCore
                 policyGuard: policyGuard
             )
             return route
+        }
+
+        private func awaitQuickTunnelRouteOrFail(
+            handle: any CloudflaredProcessHandle,
+            startGeneration: UInt64
+        ) async throws(NetworkAdapterError) -> TransportRoute {
+            do throws(NetworkAdapterError) {
+                return try await awaitQuickTunnelRoute(from: handle)
+            } catch {
+                if activeHandle === handle {
+                    activeHandle = nil
+                    state = generation == startGeneration
+                        ? .failed("Quick Tunnel failed to publish a trycloudflare.com URL")
+                        : .stopped
+                }
+                await handle.terminate()
+                throw error
+            }
         }
 
         private func prepareLaunchBinary(

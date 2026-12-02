@@ -176,7 +176,9 @@ struct HostCloudflareTests {
         )
         #expect(controller.activeTransportKind == .cloudflareNamedTunnel)
     }
+}
 
+extension HostCloudflareTests {
     @Test("Stopping Hosting during Quick Tunnel startup terminates cloudflared and leaves no listener or route")
     func stopHostingDuringQuickStartupCleansUpResources() async throws {
         let runner = StubHostCloudflaredRunner(stderrLines: [])
@@ -311,5 +313,50 @@ struct HostCloudflareTests {
         #expect(controller.cloudflareState.activeRoute == nil)
         #expect(controller.dualWebSocketServer == nil)
         #expect(runner.launches.count == 1)
+    }
+
+    @Test("Slow Quick Tunnel launch shares one authoritative idle deadline between supervisor and listener")
+    func slowQuickTunnelLaunchUsesSingleAuthoritativeIdleDeadline() async throws {
+        let nowBox = Mutex<Int64>(1_800_000_000)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let peerStore = InMemoryPeerStore()
+        let clientKey = NoisePrivateKey()
+        try await peerStore.savePeer(
+            PairedPeer(id: "q1", name: "Phone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        )
+        let controller = try makeHostCFController(
+            runner: runner,
+            peerStore: peerStore,
+            clock: { nowBox.withLock { $0 } }
+        )
+        controller.cloudflareState.quickTunnelGuard = QuickTunnelGuard(
+            isEnabled: false,
+            requiresHostApproval: true,
+            maxIdleSeconds: 60
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let startTask = Task {
+            try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        }
+        let handle = try await runner.waitForLastHandle()
+        nowBox.withLock { $0 += 20 }
+        handle.emit("INF https://slow-fox.trycloudflare.com")
+        let route = try await startTask.value
+        #expect(route == .cloudflareQuickTunnel(hostname: "slow-fox.trycloudflare.com"))
+        #expect(controller.cloudflareState.quickTunnelExpiresAtUnixSeconds == 1_800_000_080)
+
+        nowBox.withLock { $0 += 50 }
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(controller.cloudflareState.activeRoute == route)
+
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let hostKey = try #require(controller.hostPublicKey)
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
+        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey)
+        #expect(controller.activeTransportKind == .cloudflareQuickTunnel)
     }
 }

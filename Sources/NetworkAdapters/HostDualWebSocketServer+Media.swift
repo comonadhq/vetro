@@ -1,7 +1,72 @@
 import CryptoNoise
 import Foundation
+import TransportCore
 
 extension HostDualWebSocketServer {
+    func authorizeUpgrade(
+        headers: [String: String],
+        acceptedEpoch: UInt64
+    ) async throws(NetworkAdapterError) -> PeerRouteContext {
+        switch routeMode {
+        case let .namedTunnel(accessValidator):
+            if let accessValidator {
+                _ = try await accessValidator.validate(headers: headers)
+            }
+            return PeerRouteContext(
+                listenerID: listenerID,
+                acceptedEpoch: acceptedEpoch,
+                transportKind: .cloudflareNamedTunnel,
+                remoteAddress: nil,
+                tailscalePeerIdentity: nil,
+                tailscaleLocalAPIGeneration: nil,
+                requiresQuickTunnelApproval: false
+            )
+        case let .quickTunnel(policyGuard, startedAt):
+            try await validateQuickTunnelUpgrade(policyGuard: policyGuard, startedAt: startedAt)
+            return PeerRouteContext(
+                listenerID: listenerID,
+                acceptedEpoch: acceptedEpoch,
+                transportKind: .cloudflareQuickTunnel,
+                remoteAddress: nil,
+                tailscalePeerIdentity: nil,
+                tailscaleLocalAPIGeneration: nil,
+                requiresQuickTunnelApproval: policyGuard.requiresHostApproval
+            )
+        }
+    }
+
+    private func validateQuickTunnelUpgrade(
+        policyGuard: QuickTunnelGuard,
+        startedAt: Int64
+    ) async throws(NetworkAdapterError) {
+        guard policyGuard.isEnabled else {
+            throw .quickTunnelDisabled
+        }
+        let now = clock()
+        let hasActiveSession = await arbiter.activeSessionID != nil
+        let activeKind = await arbiter.activeTransportKind
+        let isActiveQuickSession = hasActiveSession && activeKind == .cloudflareQuickTunnel
+        if let quickTunnelExpiryProvider {
+            guard let authoritativeExpiresAt = await quickTunnelExpiryProvider(),
+                  isActiveQuickSession || now < authoritativeExpiresAt
+            else {
+                throw .quickTunnelExpired
+            }
+            return
+        }
+        if isActiveQuickSession {
+            quickTunnelLastActivityUnixSeconds = max(quickTunnelLastActivityUnixSeconds ?? startedAt, now)
+        }
+        let lastActivity = quickTunnelLastActivityUnixSeconds ?? startedAt
+        do throws(AccessPolicyError) {
+            try policyGuard.validateActive(startedAtUnixSeconds: lastActivity, nowUnixSeconds: now)
+        } catch .quickTunnelDisabled {
+            throw .quickTunnelDisabled
+        } catch {
+            throw .quickTunnelExpired
+        }
+    }
+
     func registerMediaSubsession(
         sessionID: UUID,
         subsession: DualWebSocketSubsession
