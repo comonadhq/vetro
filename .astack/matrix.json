@@ -8,11 +8,13 @@
     "docs/reference/b03-s1-tailscale-contract.md",
     "docs/reference/b03-s2-cloudflare-contract.md",
     "docs/reference/b04-s1-failover-contract.md",
+    "docs/reference/b05-s1-display-focus-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+    "Tests/CoreProtocolTests/CaptureSurfaceTests.swift",
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
@@ -22,15 +24,20 @@
     "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationFailoverTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCongestionTests.swift",
+    "Tests/NetworkAdaptersTests/TransportIntegrationDisplayFocusTests.swift",
     "Tests/TransportCoreTests/FailoverPlannerTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
+    "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
+    "Tests/InputEngineTests/SurfaceInputSafetyTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
     "apps/HostMacTests/HostSessionControllerTests.swift",
     "apps/HostMacTests/HostTailscaleTests.swift",
     "apps/HostMacTests/HostCloudflareTests.swift",
     "apps/HostMacTests/HostFailoverAndCongestionTests.swift",
+    "apps/HostMacTests/HostDisplayAndFocusTests.swift",
     "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
@@ -38,6 +45,8 @@
     "apps/ClientAppleTests/ClientCloudflareTests.swift",
     "apps/ClientAppleTests/ClientFailoverTests.swift",
     "apps/ClientAppleTests/ClientFailoverInvalidationTests.swift",
+    "apps/ClientAppleTests/ClientDisplayAndFocusTests.swift",
+    "apps/ClientAppleTests/ClientDisplayPolicyTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
     "apps/ClientAppleTests/ClientInputTests.swift",
     "apps/ClientAppleTests/FoldablePoseLayoutTests.swift",
@@ -299,6 +308,68 @@
       "criterion": "FO-CONG-1",
       "controls": [
         "fo-tunnel-congestion"
+      ]
+    },
+    {
+      "criterion": "VD-CREATE-1",
+      "controls": [
+        "vd-serial-monotonic",
+        "vd-spi-fallback",
+        "vd-failed-switch",
+        "vd-host-viewonly"
+      ]
+    },
+    {
+      "criterion": "VD-MODE-1",
+      "controls": [
+        "vd-virtual-lifecycle",
+        "vd-host-virtual-lifecycle",
+        "vd-client-virtual-mode"
+      ]
+    },
+    {
+      "criterion": "VD-SWITCH-1",
+      "controls": [
+        "vd-capture-surface",
+        "vd-client-switch-sync",
+        "vd-integration-quic-dualwss"
+      ]
+    },
+    {
+      "criterion": "VD-FOCUS-1",
+      "controls": [
+        "vd-window-mapping",
+        "vd-window-capture",
+        "vd-host-focus-window",
+        "vd-client-focus-window"
+      ]
+    },
+    {
+      "criterion": "VD-INPUT-1",
+      "controls": [
+        "vd-surface-release",
+        "vd-input-gate",
+        "vd-counter-retire",
+        "vd-client-dualwss-reordering"
+      ]
+    },
+    {
+      "criterion": "VD-POLICY-1",
+      "controls": [
+        "vd-bounded-teardown",
+        "vd-client-viewonly",
+        "vd-client-failover-recovery"
+      ]
+    },
+    {
+      "criterion": "VD-PROTO-1",
+      "controls": [
+        "vd-proto-version",
+        "vd-proto-phase",
+        "vd-revision-exhaustion",
+        "vd-client-proto-v2",
+        "vd-integration-proto-v1-reject",
+        "vd-ios-zero-spi"
       ]
     }
   ],

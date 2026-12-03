@@ -58,4 +58,32 @@ struct VetroClientSmokeTests {
         #expect((plist["NSCameraUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSFaceIDUsageDescription"] as? String)?.isEmpty == false)
     }
+
+    @Test("VetroClient iOS binaries contain zero VirtualDisplaySPI symbols or class strings [control:vd-ios-zero-spi]")
+    func clientBinariesContainZeroVirtualDisplaySPIReferences() throws {
+        #expect(NSClassFromString("VTVirtualDisplayHandle") == nil)
+        #expect(NSClassFromString("CGVirtualDisplay") == nil)
+        #expect(NSClassFromString("CGVirtualDisplayDescriptor") == nil)
+
+        let executableURL = try #require(Bundle.main.executableURL)
+        var candidateURLs = [executableURL]
+        let debugDylibURL = executableURL.deletingLastPathComponent().appendingPathComponent("VetroClient.debug.dylib")
+        if FileManager.default.fileExists(atPath: debugDylibURL.path) {
+            candidateURLs.append(debugDylibURL)
+        }
+        let forbiddenTokens = [
+            "CGVirtualDisplay",
+            "VTVirtualDisplayHandle",
+            "VTCreateVirtualDisplay",
+            "VirtualDisplaySPI",
+            "VirtualDisplayRuntime"
+        ].map { Data($0.utf8) }
+
+        for binaryURL in candidateURLs {
+            let bytes = try Data(contentsOf: binaryURL, options: .mappedIfSafe)
+            for token in forbiddenTokens {
+                #expect(bytes.range(of: token) == nil)
+            }
+        }
+    }
 }

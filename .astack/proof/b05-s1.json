@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "change": "b05-s1-vetro-display-focus-window-and-surface-token-safety",
+  "base": "67ff235acf8abbda315de4b554e159400839d906",
+  "scope": [
+    { "path": ".astack/**", "obligation": "VD-PROTO-1" },
+    { "path": "CONTEXT.md", "obligation": "VD-CREATE-1" },
+    { "path": "Package.swift", "obligation": "VD-PROTO-1" },
+    { "path": "project.yml", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/CoreProtocol/**", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/VirtualDisplaySPI/**", "obligation": "VD-CREATE-1" },
+    { "path": "Sources/VirtualDisplayRuntime/**", "obligation": "VD-MODE-1" },
+    { "path": "Sources/InputEngine/**", "obligation": "VD-INPUT-1" },
+    { "path": "Sources/CapturePipeline/**", "obligation": "VD-FOCUS-1" },
+    { "path": "Sources/NetworkAdapters/**", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/VetroFuzz/**", "obligation": "VD-PROTO-1" },
+    { "path": "Tests/CoreProtocolTests/**", "obligation": "VD-PROTO-1" },
+    { "path": "Tests/VirtualDisplayRuntimeTests/**", "obligation": "VD-CREATE-1" },
+    { "path": "Tests/InputEngineTests/**", "obligation": "VD-INPUT-1" },
+    { "path": "Tests/CapturePipelineTests/**", "obligation": "VD-FOCUS-1" },
+    { "path": "Tests/NetworkAdaptersTests/**", "obligation": "VD-SWITCH-1" },
+    { "path": "apps/HostMac/**", "obligation": "VD-POLICY-1" },
+    { "path": "apps/HostMacTests/**", "obligation": "VD-POLICY-1" },
+    { "path": "apps/ClientApple/**", "obligation": "VD-SWITCH-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "VD-SWITCH-1" },
+    { "path": "docs/adr/**", "obligation": "VD-CREATE-1" },
+    { "path": "docs/plans/vetro-v1/**", "obligation": "VD-CREATE-1" },
+    { "path": "docs/reference/b05-s1-display-focus-contract.md", "obligation": "VD-CREATE-1" },
+    { "path": "formal/DisplaySurfaceSafety.*", "obligation": "VD-INPUT-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/SurfaceInputSafety.swift",
+      "symbol": "InputSurfaceState"
+    },
+    "terms": ["Host", "Client", "Session", "Vetro Display", "Focus Window", "Dual-WSS", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Injected input requires the current ready SurfaceToken, matching Client presentation, unchanged live window geometry, and non-View-Only policy",
+        "modelRef": "NoStaleSurfaceInjection"
+      },
+      {
+        "name": "Target switch, window move or closure, failed switch, or View-Only synchronously closes the input gate and releases held inputs",
+        "modelRef": "NoHeldInputAcrossSurfaceChange"
+      },
+      {
+        "name": "Live Vetro Display mode apply preserves Session identity and virtual display ID",
+        "modelRef": "ApplyPreservesVirtualIdentity"
+      },
+      {
+        "name": "View-Only blocks Vetro Display mutations while passive display and window viewing remains safe",
+        "modelRef": "ViewOnlyBlocksVirtualMutation"
+      },
+      {
+        "name": "Disconnect, preemption, Stop Hosting, or quit invalidates retiring authority and releases the virtual display lease",
+        "modelRef": "NoVirtualLeaseAfterShutdown"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "VD-CREATE-1",
+        "VD-MODE-1",
+        "VD-SWITCH-1",
+        "VD-FOCUS-1",
+        "VD-INPUT-1",
+        "VD-POLICY-1",
+        "VD-PROTO-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "VirtualDisplayRequest",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "VirtualDisplayRequest"
+        }
+      },
+      {
+        "name": "RetinaDisplayMode",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "RetinaDisplayMode"
+        }
+      },
+      {
+        "name": "RevisionCounter",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "RevisionCounter"
+        }
+      },
+      {
+        "name": "SurfaceUnavailableReason",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "SurfaceUnavailableReason"
+        }
+      },
+      {
+        "name": "SurfaceOutcome",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "SurfaceOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "resolve",
+        "from": "VirtualDisplayRequest",
+        "to": "RetinaDisplayMode",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "resolve"
+        },
+        "effects": []
+      },
+      {
+        "name": "unavailable",
+        "from": "SurfaceUnavailableReason",
+        "to": "SurfaceOutcome",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "unavailable"
+        },
+        "effects": []
+      },
+      {
+        "name": "next",
+        "from": "RevisionCounter",
+        "to": "RevisionCounter",
+        "link": {
+          "path": "Sources/CoreProtocol/CaptureSurface.swift",
+          "symbol": "next"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["next", "next"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of monotonic non-wrapping SurfaceToken revisions, total unavailable SurfaceOutcomes, and deterministic Retina mode calculations",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:vd-input-gate" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:vd-surface-release" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:vd-virtual-lifecycle" }
+    ],
+    "typedWitness": "Sources/CoreProtocol/CaptureSurface.swift"
+  },
+  "abstraction": {
+    "hides": "Runtime-checked Objective-C CGVirtualDisplay descriptor and mode bridge, durable atomic serial file reservation, ScreenCaptureKit desktopIndependentWindow filter replacement, CoreGraphics front-to-back window occlusion hit-testing, and Dual-WSS control/video reordering behind pure CoreProtocol v2 surface contracts and InputEngine SurfaceToken state",
+    "callersKnow": [
+      "CoreProtocol v2 enforces protocolVersion == 2, positive non-wrapping surfaceRevision tokens, and requestID-correlated display and Focus Window control frames",
+      "VetroDisplayManager persists a monotonic serial before creation, preserves displayID across live apply, falls back cleanly when SPI is absent, and bounds teardown waits to 750 ms",
+      "InputEngine owns InputSurfaceState, synchronously releases held inputs before any surface change, retains undelivered releases across Accessibility loss, and validates live window geometry and frontmost focus",
+      "VetroClient blocks ordinary input until both authoritative surfaceChanged confirmation and a matching presented keyframe agree, never mutates activeDisplayID optimistically, and ships zero VirtualDisplaySPI references"
+    ],
+    "deletionTest": "Removing VirtualDisplayRuntime, CaptureSurfaceCoordinator, InputEngine SurfaceToken safety, and Client presented-frame gating would leave headless Macs without a display, allow stale clicks or held keys to leak across display switches and closed windows, or leak private macOS SPI symbols into iOS App Store builds.",
+    "alternatives": [
+      {
+        "name": "Maintain dual v1/v2 wire grammar or use untyped Swift KVC for CGVirtualDisplay",
+        "rejectedBecause": "Dual wire grammar doubles parser attack surface and contradicts ADR 0007 D2, while untyped Swift KVC risks selector crashes and links poorly across macOS updates"
+      },
+      {
+        "name": "Allow optimistic Client display switching or track display bounds booleans inside HostSessionController",
+        "rejectedBecause": "Optimistic switching injects input onto old frames under Dual-WSS reordering, and duplicated bounds flags desynchronize from InputEngine release authority"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "beginSurfaceChange"
+        },
+        "modelAction": "BeginSurfaceChange"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "commitSurface"
+        },
+        "modelAction": "CommitPhysicalOrWindow"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
+          "symbol": "configure"
+        },
+        "modelAction": "CreateVirtualDisplay"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
+          "symbol": "applyMode"
+        },
+        "modelAction": "ApplyVirtualDisplayMode"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "handleSurfaceInput"
+        },
+        "modelAction": "InjectInput"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "flushPendingReleasesIfTrusted"
+        },
+        "modelAction": "FlushPendingRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+          "symbol": "shutdownForTermination"
+        },
+        "modelAction": "ShutdownOrDisconnect"
+      }
+    ],
+    "omitted": [
+      "Live WindowServer hardware creation under GUI desktop login is verified via dedicated macOS 27.2 probe and Developer ID manual run; CI exercises VirtualDisplaySPI symbol checks, VetroDisplayManager actor lifecycle with injected driver doubles, ScreenCaptureKit window coordinator doubles, HostMac, ClientApple, and loopback Noise v2 Dual-WSS and QUIC integration tests"
+    ]
+  },
+  "model": {
+    "module": "formal/DisplaySurfaceSafety.tla",
+    "config": "formal/DisplaySurfaceSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Finite 3-revision monotonic surface counter (0..3), 3 InputSurfaceState phases (unavailable/changing/ready), 4 surface kinds (none/physical/virtual/window), 2 live virtual display aspects (viewport/retina16by10), live window geometry and occlusion toggles, View-Only and Accessibility loss/restore transitions, pendingRelease persistence, and clean shutdown lease release"
+    ],
+    "fairness": ["WF_vars(RestoreAccessibility)", "SF_vars(FlushPendingRelease)"],
+    "invariants": [
+      "TypeOK",
+      "NoStaleSurfaceInjection",
+      "NoHeldInputAcrossSurfaceChange",
+      "ApplyPreservesVirtualIdentity",
+      "ViewOnlyBlocksVirtualMutation",
+      "NoVirtualLeaseAfterShutdown"
+    ],
+    "properties": ["PendingReleasesEventuallyDrain"]
+  },
+  "negative": {
+    "file": "formal/DisplaySurfaceSafety.tla",
+    "action": "InjectInput",
+    "original": "    /\\ tokenRev = activeRev\n",
+    "replacement": "",
+    "defect": "Removing the active SurfaceToken revision check in InjectInput lets a stale pre-switch token inject HID events into the new surface, violating NoStaleSurfaceInjection",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoStaleSurfaceInjection"
+    }
+  },
+  "limits": [
+    "Finite TLA+ model checks monotonic SurfaceToken gating, synchronous held-input release across surface changes, live Vetro Display identity preservation, View-Only blocking virtual display mutations, pendingRelease drain liveness, and shutdown lease teardown.",
+    "Real loopback QUIC and Dual-WSS integration tests, VetroFuzz, VirtualDisplaySPI object-file symbol audit, iOS binary zero-SPI scan, VetroHost, VetroHostSelfHosted, VetroClient, and VetroClientSelfHosted verify concrete code."
+  ]
+}
