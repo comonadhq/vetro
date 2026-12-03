@@ -17,6 +17,7 @@ struct HostDisplaySurfaceState {
     var displayObserver: DisplayReconfigurationObserver?
     var surfaceOperationEpoch: UInt64 = 0
     var activeWindowStreamID: UUID?
+    var lastAdvertisedInputEnabled: Bool?
 
     mutating func resetForNewSession() {
         activeOutcome = nil
@@ -27,6 +28,7 @@ struct HostDisplaySurfaceState {
         surfaceStatusSummary = nil
         surfaceOperationEpoch &+= 1
         activeWindowStreamID = nil
+        lastAdvertisedInputEnabled = nil
     }
 }
 
@@ -57,6 +59,14 @@ struct DisplayActivationOptions {
 extension HostSessionController {
     var hasReadySurface: Bool {
         (surfaceState.activeOutcome?.surfaceRevision ?? 0) > 0
+    }
+
+    var isScreenRecordingUnavailable: Bool {
+        surfaceState.activeOutcome?.surface == .unavailable(.screenRecordingDenied)
+    }
+
+    var advertisedInputPolicyEnabled: Bool {
+        !isViewOnly && !isForcedViewOnly && !isScreenRecordingUnavailable
     }
 
     var activeSurfaceOutcome: SurfaceOutcome? {
@@ -354,6 +364,14 @@ extension HostSessionController {
             return
         }
         await sendControl(.surfaceChanged(outcome), sessionID: sessionID, on: host)
+        guard activeSessionID == sessionID, activeSessionWelcomeSent else {
+            return
+        }
+        let advertised = advertisedInputPolicyEnabled
+        if surfaceState.lastAdvertisedInputEnabled != advertised {
+            surfaceState.lastAdvertisedInputEnabled = advertised
+            await sendControl(.setInputEnabled(advertised), sessionID: sessionID, on: host)
+        }
     }
 
     func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

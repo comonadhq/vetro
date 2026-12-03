@@ -1,0 +1,160 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Testing
+@testable import VetroHost
+
+@Suite("HostMac Display and Focus Hardening Regressions")
+@MainActor
+struct HostDisplayFocusHardeningTests {
+    @Test("Headless Host advertises interactive policy while gating HID and notifies Client on passive recovery")
+    func headlessHostAdvertisesPolicyAndPassiveRecoveryNotifiesClient() async throws {
+        let captureDouble = HostSurfaceCaptureDouble(displays: [])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, sessionID) = try await pairAndGreet(
+            controller: controller,
+            hostKey: hostKey,
+            expectInputEnabled: true
+        )
+
+        #expect(controller.hasReadySurface == false)
+        #expect(await isPhaseInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
+
+        let reqVD = UUID()
+        let viewport = try ViewportPixels(width: 1440, height: 900)
+        try await sendControl(
+            .configureVirtualDisplay(
+                requestID: reqVD,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        let created = try await awaitSurfaceOutcome(matching: reqVD, on: client)
+        guard case let .display(info) = created.surface else {
+            Issue.record("Expected virtual display on headless Host, got \(created)")
+            return
+        }
+        #expect(info.isVirtual == true)
+        #expect(await isPhaseInputEnabled(controller.server?.sessionPhase(for: sessionID)) == true)
+        await client.close()
+        await controller.stopHosting()
+
+        let recoveryDisplay = DisplayDescriptor(id: 10, name: "External", width: 1280, height: 720, scaleFactor: 2)
+        let deniedCapture = HostSurfaceCaptureDouble(displays: [recoveryDisplay])
+        await deniedCapture.setListFailure(.screenRecordingPermissionDenied)
+        let deniedHostKey = NoisePrivateKey()
+        let deniedController = makeController(
+            hostKey: deniedHostKey,
+            captureDouble: deniedCapture,
+            vdProvider: StubVirtualDisplayProvider(captureDouble: deniedCapture)
+        )
+        let (deniedClient, _) = try await pairAndGreet(
+            controller: deniedController,
+            hostKey: deniedHostKey,
+            expectInputEnabled: false
+        )
+        await deniedCapture.setListFailure(nil)
+        let selectReq = UUID()
+        try await sendControl(.selectDisplay(requestID: selectReq, displayID: 10), on: deniedClient)
+        let selected = try await awaitSurfaceOutcome(matching: selectReq, on: deniedClient)
+        #expect(selected.surfaceRevision > 0)
+        let inputUpdate = try await awaitInputEnabledUpdate(on: deniedClient)
+        #expect(inputUpdate == true)
+
+        await deniedClient.close()
+        await deniedController.stopHosting()
+    }
+}
+
+extension HostDisplayFocusHardeningTests {
+    func makeController(
+        hostKey: NoisePrivateKey,
+        captureDouble: HostSurfaceCaptureDouble,
+        vdProvider: StubVirtualDisplayProvider
+    ) -> HostSessionController {
+        HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureDouble,
+            encoderFactory: { _ in ScriptedKeyframeEncoder(keyframeFlags: [true]) },
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            virtualDisplayManager: vdProvider,
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+        )
+    }
+
+    func pairAndGreet(
+        controller: HostSessionController,
+        hostKey: NoisePrivateKey,
+        expectInputEnabled: Bool
+    ) async throws -> (ClientQuicTransport, UUID) {
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: port,
+            hostPublicKey: hostKey.publicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Hardening iPad"
+        )
+        try await waitUntilMain { controller.isSharingBadgeVisible }
+        let inputEnabled = try await sendHelloAndAwaitWelcome(
+            on: client,
+            deviceName: "Hardening iPad",
+            supportsHEVC: true
+        )
+        #expect(inputEnabled == expectInputEnabled)
+        let sessionID = try #require(controller.activeSessionID)
+        return (client, sessionID)
+    }
+
+    func sendControl(_ message: ControlMessage, on client: ClientQuicTransport) async throws {
+        try await client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
+    }
+
+    func awaitSurfaceOutcome(matching requestID: UUID, on client: ClientQuicTransport) async throws -> SurfaceOutcome {
+        for _ in 0 ..< 16 {
+            let frame = try await client.receiveFrame()
+            guard frame.channel == .control,
+                  let message = try? ControlMessage.decode(frame.payload),
+                  case let .surfaceChanged(outcome) = message,
+                  outcome.requestID == requestID
+            else { continue }
+            return outcome
+        }
+        throw CaptureError.streamFailed("missing surfaceChanged for \(requestID)")
+    }
+
+    func awaitInputEnabledUpdate(on client: ClientQuicTransport) async throws -> Bool {
+        for _ in 0 ..< 16 {
+            guard let frame = await receiveFrameWithTimeout(on: client, timeout: .milliseconds(300)) else {
+                break
+            }
+            guard frame.channel == .control,
+                  let message = try? ControlMessage.decode(frame.payload),
+                  case let .setInputEnabled(enabled) = message
+            else { continue }
+            return enabled
+        }
+        throw CaptureError.streamFailed("missing setInputEnabled update")
+    }
+
+    func isPhaseInputEnabled(_ phase: SessionPhase?) -> Bool {
+        if case let .active(_, inputEnabled, _) = phase {
+            return inputEnabled
+        }
+        return false
+    }
+}

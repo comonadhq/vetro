@@ -77,7 +77,7 @@ struct HostDisplayAndFocusTests {
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
         let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
-        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey, expectInputEnabled: false)
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey, expectInputEnabled: true)
 
         #expect(controller.hasReadySurface == false)
         #expect(controller.activeSurfaceOutcome?.surface == .unavailable(.noDisplays))

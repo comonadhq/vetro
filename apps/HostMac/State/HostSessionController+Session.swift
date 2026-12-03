@@ -245,15 +245,16 @@ extension HostSessionController {
             }
             preparedInputEnabled = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
-        guard let effectiveInputEnabled = preparedInputEnabled, activeSessionID == sessionID else {
+        guard preparedInputEnabled != nil, activeSessionID == sessionID else {
             return
         }
+        let welcomeInputEnabled = advertisedInputPolicyEnabled
         do {
             let welcomePayload = try ControlMessage.welcome(
                 protocolVersion: ControlMessage.currentProtocolVersion,
                 hostName: hostDisplayName,
                 displays: displays,
-                inputEnabled: effectiveInputEnabled
+                inputEnabled: welcomeInputEnabled
             ).encode()
             try await host.sendFrame(WireFrame(channel: .control, payload: welcomePayload), forSession: sessionID)
             let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
@@ -265,12 +266,14 @@ extension HostSessionController {
         guard activeSessionID == sessionID else {
             return
         }
+        surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         }
-        let currentAdvertisedInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
-        if currentAdvertisedInputEnabled != effectiveInputEnabled {
+        let currentAdvertisedInputEnabled = advertisedInputPolicyEnabled
+        if currentAdvertisedInputEnabled != welcomeInputEnabled {
+            surfaceState.lastAdvertisedInputEnabled = currentAdvertisedInputEnabled
             await sendControl(.setInputEnabled(currentAdvertisedInputEnabled), sessionID: sessionID, on: host)
         }
     }

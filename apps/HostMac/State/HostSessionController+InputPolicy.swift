@@ -83,13 +83,14 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch else {
             return
         }
-        let advertisedInputEnabled = enabled && hasReadySurface && !isViewOnly && !isForcedViewOnly
+        let advertisedInputEnabled = enabled && advertisedInputPolicyEnabled
         if notifyClient,
            activeSessionWelcomeSent,
            let targetSessionID,
            activeSessionID == targetSessionID,
            let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
            let frame = try? WireFrame(channel: .control, payload: payload) {
+            surfaceState.lastAdvertisedInputEnabled = advertisedInputEnabled
             try? await sessionArbiter?.sendFrame(frame, forSession: targetSessionID)
         }
         notifyBadgeObserver()
