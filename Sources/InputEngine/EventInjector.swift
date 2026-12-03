@@ -5,7 +5,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case mouseMove(x: Double, y: Double)
     case mouseDragged(button: MouseButton, x: Double, y: Double)
     case mouseButton(button: MouseButton, isDown: Bool, x: Double, y: Double)
-    case scroll(deltaX: Double, deltaY: Double, isPrecise: Bool)
+    case scroll(deltaX: Double, deltaY: Double, isPrecise: Bool, location: GlobalPointerPoint? = nil)
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case modifierFlags(KeyModifiers)
     case unicodeText(String)
@@ -34,8 +34,14 @@ public protocol HIDEventInjector: Sendable {
             case let .mouseButton(button, isDown, x, y):
                 let eventType = Self.buttonEventType(for: button, isDown: isDown)
                 try postMouseEvent(source: source, type: eventType, button: button, x: x, y: y)
-            case let .scroll(deltaX, deltaY, isPrecise):
-                try postScrollEvent(source: source, deltaX: deltaX, deltaY: deltaY, isPrecise: isPrecise)
+            case let .scroll(deltaX, deltaY, isPrecise, location):
+                try postScrollEvent(
+                    source: source,
+                    deltaX: deltaX,
+                    deltaY: deltaY,
+                    isPrecise: isPrecise,
+                    location: location
+                )
             case let .key(scancode, isDown, modifiers):
                 try postKeyEvent(source: source, scancode: scancode, isDown: isDown, modifiers: modifiers)
             case let .modifierFlags(modifiers):
@@ -100,12 +106,13 @@ public protocol HIDEventInjector: Sendable {
             return Int32(rounded)
         }
 
-        private func postScrollEvent(
-            source: CGEventSource,
+        public static func makeScrollEvent(
+            source: CGEventSource?,
             deltaX: Double,
             deltaY: Double,
-            isPrecise: Bool
-        ) throws(InputEngineError) {
+            isPrecise: Bool,
+            location: GlobalPointerPoint?
+        ) -> CGEvent? {
             let units: CGScrollEventUnit = isPrecise ? .pixel : .line
             let wheel1 = Self.clampedScrollWheelDelta(deltaY)
             let wheel2 = Self.clampedScrollWheelDelta(deltaX)
@@ -116,6 +123,28 @@ public protocol HIDEventInjector: Sendable {
                 wheel1: wheel1,
                 wheel2: wheel2,
                 wheel3: 0
+            ) else {
+                return nil
+            }
+            if let location {
+                event.location = CGPoint(x: location.x, y: location.y)
+            }
+            return event
+        }
+
+        private func postScrollEvent(
+            source: CGEventSource,
+            deltaX: Double,
+            deltaY: Double,
+            isPrecise: Bool,
+            location: GlobalPointerPoint?
+        ) throws(InputEngineError) {
+            guard let event = Self.makeScrollEvent(
+                source: source,
+                deltaX: deltaX,
+                deltaY: deltaY,
+                isPrecise: isPrecise,
+                location: location
             ) else {
                 throw .eventCreationFailed("failed to construct scroll CGEvent")
             }

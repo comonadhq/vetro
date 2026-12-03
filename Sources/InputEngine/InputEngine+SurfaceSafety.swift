@@ -149,8 +149,19 @@ public extension InputEngine {
                 throw .pointerOutsideSurface
             }
         case .scroll:
-            mappedPoint = nil
-            validationTarget = .currentPointer
+            if let checker = liveWindowChecker {
+                guard let livePoint = checker.currentPointerLocation() else {
+                    if tracker.hasHeldInputs {
+                        releaseAllInputs(reason: .surfaceChanged)
+                    }
+                    throw .surfaceOccluded
+                }
+                mappedPoint = livePoint
+                validationTarget = .pointer(livePoint)
+            } else {
+                mappedPoint = nil
+                validationTarget = .frontmostApplication
+            }
         case .key, .dictatedText, .systemAction:
             mappedPoint = nil
             validationTarget = .frontmostApplication

@@ -221,7 +221,7 @@ struct HostDisplayAndFocusTests {
         ) == .geometryChanged)
     }
 
-    @Test("SystemWindowGeometryChecker validates current system pointer for scroll targets")
+    @Test("SystemWindowGeometryChecker rejects off-window pointer coordinates and accepts inside points")
     func systemWindowGeometryCheckerValidatesCurrentPointer() throws {
         let identity = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 2)
         let token = try SurfaceToken(sessionID: UUID(), revision: 3)
@@ -242,24 +242,15 @@ struct HostDisplayAndFocusTests {
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [target],
             frontmostPID: 420,
-            currentPointer: GlobalPointerPoint(x: 900, y: 700),
             geometry: geom,
-            target: .currentPointer
+            target: .pointer(GlobalPointerPoint(x: 900, y: 700))
         ) == .occluded)
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [target],
             frontmostPID: 420,
-            currentPointer: GlobalPointerPoint(x: 120, y: 120),
             geometry: geom,
-            target: .currentPointer
+            target: .pointer(GlobalPointerPoint(x: 120, y: 120))
         ) == .valid)
-        #expect(SystemWindowGeometryChecker.evaluate(
-            windows: [target],
-            frontmostPID: 420,
-            currentPointer: nil,
-            geometry: geom,
-            target: .currentPointer
-        ) == .occluded)
     }
 }
 

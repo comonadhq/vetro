@@ -56,6 +56,7 @@ private final class ScriptedWindowGeometryChecker: LiveWindowGeometryChecking, @
     private let lock = NSLock()
     private var nextValidation: WindowInputValidation = .valid
     private var validationByTarget: ((WindowValidationTarget) -> WindowInputValidation)?
+    private var pointerLocation: GlobalPointerPoint? = GlobalPointerPoint(x: 500, y: 514)
     private(set) var checkedTargets: [WindowValidationTarget] = []
 
     func setValidation(_ validation: WindowInputValidation) {
@@ -69,6 +70,18 @@ private final class ScriptedWindowGeometryChecker: LiveWindowGeometryChecking, @
         lock.lock()
         validationByTarget = handler
         lock.unlock()
+    }
+
+    func setCurrentPointerLocation(_ point: GlobalPointerPoint?) {
+        lock.lock()
+        pointerLocation = point
+        lock.unlock()
+    }
+
+    func currentPointerLocation() -> GlobalPointerPoint? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pointerLocation
     }
 
     func validateWindow(_: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
@@ -306,7 +319,7 @@ struct SurfaceInputSafetyTests {
         #expect(injector.recordedActions().last == .key(scancode: 4, isDown: false, modifiers: []))
     }
 
-    @Test("Focus Window scroll validates current system pointer instead of stale remote coordinates")
+    @Test("Focus Window scroll validates live system pointer and carries it onto the scroll event")
     func focusWindowScrollValidatesLiveSystemPointer() async throws {
         let injector = SurfaceRecordingInjector()
         let checker = ScriptedWindowGeometryChecker()
@@ -322,22 +335,53 @@ struct SurfaceInputSafetyTests {
         let geometry = try Self.makeWindowGeometry(token: token)
         #expect(await engine.commitSurface(.window(geometry), token: token))
 
-        try await engine.handleSurfaceInput(
-            SurfaceInput(surfaceRevision: token.revision, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)),
-            sessionID: sessionID,
-            sessionPhase: phase
+        let move = try SurfaceInput(
+            surfaceRevision: token.revision,
+            event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
         )
-        checker.setValidationHandler { target in
-            target == .currentPointer ? .occluded : .valid
-        }
+        let scroll = try SurfaceInput(
+            surfaceRevision: token.revision,
+            event: .scroll(deltaX: 3, deltaY: -12, isPrecise: true)
+        )
+        try await engine.handleSurfaceInput(move, sessionID: sessionID, sessionPhase: phase)
+
+        let movedOutside = GlobalPointerPoint(x: 950, y: 750)
+        checker.setCurrentPointerLocation(movedOutside)
+        checker.setValidationHandler { $0 == .pointer(movedOutside) ? .occluded : .valid }
         await #expect(throws: InputEngineError.surfaceOccluded) {
-            try await engine.handleSurfaceInput(
-                SurfaceInput(surfaceRevision: token.revision, event: .scroll(deltaX: 0, deltaY: -12, isPrecise: true)),
-                sessionID: sessionID,
-                sessionPhase: phase
-            )
+            try await engine.handleSurfaceInput(scroll, sessionID: sessionID, sessionPhase: phase)
         }
-        #expect(checker.checkedTargets.last == .currentPointer)
+        #expect(checker.checkedTargets.last == .pointer(movedOutside))
+
+        checker.setCurrentPointerLocation(nil)
+        await #expect(throws: InputEngineError.surfaceOccluded) {
+            try await engine.handleSurfaceInput(scroll, sessionID: sessionID, sessionPhase: phase)
+        }
         #expect(injector.recordedActions().count == 1)
+
+        let liveInside = GlobalPointerPoint(x: 320, y: 410)
+        checker.setCurrentPointerLocation(liveInside)
+        checker.setValidation(.valid)
+        try await engine.handleSurfaceInput(scroll, sessionID: sessionID, sessionPhase: phase)
+        #expect(checker.checkedTargets.last == .pointer(liveInside))
+        #expect(injector.recordedActions().last == .scroll(
+            deltaX: 3,
+            deltaY: -12,
+            isPrecise: true,
+            location: liveInside
+        ))
+        #if os(macOS)
+            let cgEvent = try #require(
+                CGEventInjector.makeScrollEvent(
+                    source: nil,
+                    deltaX: 3,
+                    deltaY: -12,
+                    isPrecise: true,
+                    location: liveInside
+                )
+            )
+            #expect(Double(cgEvent.location.x) == liveInside.x)
+            #expect(Double(cgEvent.location.y) == liveInside.y)
+        #endif
     }
 }

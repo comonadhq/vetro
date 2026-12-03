@@ -38,7 +38,14 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, _, _):
             guard let mappedPoint else { return [] }
             return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
-        case .scroll, .key, .dictatedText, .systemAction:
+        case let .scroll(deltaX, deltaY, isPrecise):
+            return [.scroll(
+                deltaX: Double(deltaX),
+                deltaY: Double(deltaY),
+                isPrecise: isPrecise,
+                location: mappedPoint
+            )]
+        case .key, .dictatedText, .systemAction:
             return translateNonPointer(event)
         }
     }

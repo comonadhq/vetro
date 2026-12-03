@@ -12,14 +12,16 @@ struct SystemWindowSnapshot: Equatable, Sendable {
 }
 
 struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
+    func currentPointerLocation() -> GlobalPointerPoint? {
+        Self.currentSystemPointer()
+    }
+
     func validateWindow(_ geometry: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
         let snapshots = Self.captureOnScreenWindows()
         let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let currentPointer = Self.currentSystemPointer()
         return Self.evaluate(
             windows: snapshots,
             frontmostPID: frontmostPID,
-            currentPointer: currentPointer,
             geometry: geometry,
             target: target
         )
@@ -28,7 +30,6 @@ struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
     static func evaluate(
         windows: [SystemWindowSnapshot],
         frontmostPID: Int32?,
-        currentPointer: GlobalPointerPoint? = nil,
         geometry: WindowInputGeometry,
         target: WindowValidationTarget
     ) -> WindowInputValidation {
@@ -45,11 +46,6 @@ struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
         switch target {
         case let .pointer(point):
             return validateTopmostWindow(at: point, in: windows, expected: geometry.identity)
-        case .currentPointer:
-            guard let currentPointer else {
-                return .occluded
-            }
-            return validateTopmostWindow(at: currentPointer, in: windows, expected: geometry.identity)
         case .frontmostApplication:
             guard frontmostPID == geometry.identity.ownerPID else {
                 return .notFrontmost
