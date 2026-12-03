@@ -329,3 +329,65 @@ extension HostDisplayFocusRound3Tests {
         throw CaptureError.streamFailed("missing surfaceChanged for \(requestID)")
     }
 }
+
+extension HostDisplayFocusRound3Tests {
+    @Test("Reconnecting session during releaseAll is fenced and cannot acquire a virtual display lease")
+    func reconnectingSessionDuringReleaseAllCannotAcquireLease() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let driver = PollingVirtualDisplayDriver(captureDouble: captureDouble)
+        let manager = VetroDisplayManager(
+            driver: driver,
+            serialStore: InMemoryHostSerialStore(),
+            removalTimeout: .milliseconds(300),
+            pollInterval: .milliseconds(10)
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
+        let arbiter = try #require(controller.sessionArbiter)
+
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        let createReq = UUID()
+        try await sendRound3Control(
+            .configureVirtualDisplay(
+                requestID: createReq,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        _ = try await awaitRound3SurfaceOutcome(matching: createReq, on: client)
+        #expect(await manager.hasActiveLease == true)
+
+        await driver.armPollPause()
+        let stopTask = Task { @MainActor in await controller.stopHosting() }
+        await driver.waitForPollEntry()
+
+        let replacement = AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: "reconnecting-tunnel-peer",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "111-222",
+            wasNewlyPaired: false,
+            sessionState: SessionStateMachine(),
+            transportKind: .cloudflareNamedTunnel
+        )
+        await controller.handleSessionEvent(.connected(replacement))
+        await controller.handleControlMessage(
+            .configureVirtualDisplay(
+                requestID: UUID(),
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            sessionID: replacement.sessionID,
+            on: arbiter
+        )
+
+        await driver.resumePoll()
+        await stopTask.value
+
+        #expect(controller.activeSessionID == nil)
+        #expect(await manager.hasActiveLease == false)
+        #expect(await driver.createCount == 1)
+        await client.close()
+    }
+}

@@ -329,3 +329,87 @@ actor StuckCreateVirtualDisplayDriver: VirtualDisplayDriver {
         releasedLeaseIDs.count
     }
 }
+
+actor PollingVirtualDisplayDriver: VirtualDisplayDriver {
+    private let captureDouble: HostSurfaceCaptureDouble
+    private var nextDisplayID: UInt32 = 900
+    private(set) var createCount = 0
+    private var onlineDisplays: Set<UInt32> = []
+    private var leaseDisplays: [UUID: UInt32] = [:]
+    private var pauseNextPoll = false
+    private var pollEntered = false
+    private var pollEnteredContinuation: CheckedContinuation<Void, Never>?
+    private var pollResumeContinuation: CheckedContinuation<Void, Never>?
+
+    init(captureDouble: HostSurfaceCaptureDouble) {
+        self.captureDouble = captureDouble
+    }
+
+    func armPollPause() {
+        pauseNextPoll = true
+        pollEntered = false
+    }
+
+    func waitForPollEntry() async {
+        if pollEntered {
+            pollEntered = false
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pollEnteredContinuation = continuation
+        }
+    }
+
+    func resumePoll() {
+        pollResumeContinuation?.resume()
+        pollResumeContinuation = nil
+    }
+
+    func isAvailable() async -> Bool {
+        true
+    }
+
+    func createDisplay(name _: String, mode: RetinaDisplayMode, serial _: UInt32) async -> VirtualDisplayHandleInfo? {
+        createCount += 1
+        nextDisplayID += 1
+        let leaseID = UUID()
+        let id = nextDisplayID
+        leaseDisplays[leaseID] = id
+        onlineDisplays.insert(id)
+        var displays = await captureDouble.displays.filter { $0.id != id }
+        displays.append(DisplayDescriptor(
+            id: id,
+            name: "Vetro Display",
+            width: UInt16(clamping: mode.pointWidth),
+            height: UInt16(clamping: mode.pointHeight),
+            scaleFactor: 2
+        ))
+        await captureDouble.setDisplays(displays)
+        return VirtualDisplayHandleInfo(leaseID: leaseID, displayID: id)
+    }
+
+    func applyMode(leaseID: UUID, mode _: RetinaDisplayMode) async -> Bool {
+        leaseDisplays[leaseID] != nil
+    }
+
+    func releaseDisplay(leaseID: UUID) async {
+        leaseDisplays.removeValue(forKey: leaseID)
+    }
+
+    func isDisplayOnline(_ displayID: UInt32) async -> Bool {
+        if pauseNextPoll {
+            pauseNextPoll = false
+            if let waiter = pollEnteredContinuation {
+                pollEnteredContinuation = nil
+                waiter.resume()
+            } else {
+                pollEntered = true
+            }
+            await withCheckedContinuation { continuation in
+                pollResumeContinuation = continuation
+            }
+            onlineDisplays.remove(displayID)
+        }
+        return onlineDisplays.contains(displayID)
+    }
+}

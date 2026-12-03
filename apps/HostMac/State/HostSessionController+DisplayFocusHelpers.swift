@@ -25,7 +25,7 @@ extension HostSessionController {
     }
 
     func isSurfaceOperationCurrent(_ opEpoch: UInt64, sessionID: UUID) -> Bool {
-        activeSessionID == sessionID && surfaceState.surfaceOperationEpoch == opEpoch
+        isHosting && activeSessionID == sessionID && surfaceState.surfaceOperationEpoch == opEpoch
     }
 
     func makeOpenWelcomeGate() -> WelcomeFrameGate {
@@ -144,7 +144,7 @@ extension HostSessionController {
     }
 
     func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
-        guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
         let opEpoch = beginSurfaceOperation()
         let fallback = DisplayFallbackRequest(
             requestID: nil,
@@ -163,15 +163,16 @@ extension HostSessionController {
         entry: AdvertisedWindowEntry,
         on host: HostSessionArbiter
     ) async {
-        guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
         do {
             let nextToken = try await inputEngine.beginSurfaceChange(sessionID: ownerID, reason: .geometryChanged)
-            guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+            guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
             let updatedGeometry = try geometry.makeInputGeometry(
                 identity: entry.descriptor.identity,
                 surface: nextToken
             )
             guard await inputEngine.commitSurface(.window(updatedGeometry), token: nextToken),
+                  isHosting,
                   activeSessionID == ownerID,
                   surfaceState.activeWindowStreamID == streamID
             else { return }
@@ -180,6 +181,7 @@ extension HostSessionController {
                       ownerID: ownerID,
                       streamID: streamID
                   ),
+                  isHosting,
                   activeSessionID == ownerID,
                   surfaceState.activeWindowStreamID == streamID
             else {
@@ -283,7 +285,7 @@ extension HostSessionController {
         _ options: DisplayActivationOptions,
         sessionID: UUID
     ) async -> Result<CaptureSurfaceReceipt, CaptureError> {
-        guard activeSessionID == sessionID, let arbiter = sessionArbiter else {
+        guard isHosting, activeSessionID == sessionID, let arbiter = sessionArbiter else {
             return .failure(.encoderInvalidated)
         }
         let request = DisplaySurfaceStartRequest(
@@ -304,7 +306,7 @@ extension HostSessionController {
                     else { return }
                     try? await arbiter.sendFrame(frame, forSession: sessionID)
                 }
-            guard activeSessionID == sessionID, isSharingBadgeVisible else {
+            guard isHosting, activeSessionID == sessionID, isSharingBadgeVisible else {
                 await cleanupSupersededSurface(
                     sessionID: sessionID,
                     streamID: receipt.streamID,

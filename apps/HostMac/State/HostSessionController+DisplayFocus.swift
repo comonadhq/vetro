@@ -108,8 +108,6 @@ extension HostSessionController {
     func markHostingStopped() -> (stopEpoch: UInt64, retiringSessionID: UUID?) {
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
-        surfaceState.surfaceOperationEpoch &+= 1
-        surfaceState.activeWindowStreamID = nil
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
@@ -117,6 +115,7 @@ extension HostSessionController {
         tailscaleStatusSummary = "Stopped"
         activePairingOffer = nil
         resolvePendingManualSAS(false)
+        clearActiveSessionState()
         return (hostingEpoch, retiringSessionID)
     }
 
@@ -187,6 +186,9 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
         let opEpoch = beginSurfaceOperation()
         let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
         let isVirtual = virtualID == displayID
@@ -236,6 +238,9 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
         guard !isViewOnly, !isForcedViewOnly else {
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
@@ -277,6 +282,9 @@ extension HostSessionController {
     }
 
     func handleListWindows(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
         let nextRevision: UInt64
         do {
             nextRevision = try surfaceState.windowCatalogRevision.next()
@@ -307,6 +315,9 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
         guard let identity else {
             let opEpoch = beginSurfaceOperation()
             let fallback = DisplayFallbackRequest(
@@ -358,8 +369,11 @@ extension HostSessionController {
     }
 
     func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
         await pushLatestDisplays(sessionID: sessionID, on: host)
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
@@ -373,7 +387,7 @@ extension HostSessionController {
     }
 
     func handleFocusedWindowGeometryInvalidated(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         let opEpoch = beginSurfaceOperation()
@@ -388,21 +402,21 @@ extension HostSessionController {
     }
 
     func publishSurfaceOutcome(_ outcome: SurfaceOutcome, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         applyLocalSurfaceOutcome(outcome)
         await serializeOnInputPolicyQueue { [weak self] in
-            guard let self, self.activeSessionID == sessionID else {
+            guard let self, self.isHosting, self.activeSessionID == sessionID else {
                 return
             }
             _ = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         await sendControl(.surfaceChanged(outcome), sessionID: sessionID, on: host)
-        guard activeSessionID == sessionID, activeSessionWelcomeSent else {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
         let advertised = advertisedInputPolicyEnabled
