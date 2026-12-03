@@ -3,7 +3,7 @@ plan: remote-sign-in
 tier: standard
 status: draft
 home: repo
-tracker: none
+tracker: ["#31"]
 delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
