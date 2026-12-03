@@ -132,12 +132,22 @@ public extension InputEngine {
         let mappedPoint: GlobalPointerPoint?
         let checkPoint: GlobalPointerPoint?
         switch event {
-        case let .pointerMove(x, y), let .pointerButton(_, _, x, y):
+        case let .pointerMove(x, y):
             guard let resolved = geometry.point(normalizedX: x, normalizedY: y) else {
                 throw .pointerOutsideSurface
             }
             mappedPoint = resolved
             checkPoint = resolved
+        case let .pointerButton(button, isDown, x, y):
+            if let resolved = geometry.point(normalizedX: x, normalizedY: y) {
+                mappedPoint = resolved
+                checkPoint = resolved
+            } else {
+                if !isDown, tracker.heldMouseButtons.contains(button) {
+                    releaseAllInputs(reason: .surfaceChanged)
+                }
+                throw .pointerOutsideSurface
+            }
         case .scroll:
             mappedPoint = nil
             checkPoint = GlobalPointerPoint(x: tracker.lastPointerX, y: tracker.lastPointerY)
@@ -147,22 +157,29 @@ public extension InputEngine {
         }
 
         if let checker = liveWindowChecker {
-            switch checker.validateWindow(geometry, at: checkPoint) {
-            case .valid:
-                break
-            case .geometryChanged, .unavailable:
-                surfaceState = .unavailable
-                releaseAllInputs(reason: .surfaceChanged)
-                throw .surfaceGeometryChanged
-            case .occluded:
-                if tracker.hasHeldInputs {
-                    releaseAllInputs(reason: .surfaceChanged)
-                }
-                throw .surfaceOccluded
-            case .notFrontmost:
-                throw .focusedApplicationNotFrontmost
-            }
+            try validateLiveWindow(checker.validateWindow(geometry, at: checkPoint))
         }
         return tracker.translate(event, mappedPoint: mappedPoint)
+    }
+
+    private func validateLiveWindow(_ status: WindowInputValidation) throws(InputEngineError) {
+        switch status {
+        case .valid:
+            return
+        case .geometryChanged, .unavailable:
+            surfaceState = .unavailable
+            releaseAllInputs(reason: .surfaceChanged)
+            throw .surfaceGeometryChanged
+        case .occluded:
+            if tracker.hasHeldInputs {
+                releaseAllInputs(reason: .surfaceChanged)
+            }
+            throw .surfaceOccluded
+        case .notFrontmost:
+            if tracker.hasHeldInputs {
+                releaseAllInputs(reason: .surfaceChanged)
+            }
+            throw .focusedApplicationNotFrontmost
+        }
     }
 }

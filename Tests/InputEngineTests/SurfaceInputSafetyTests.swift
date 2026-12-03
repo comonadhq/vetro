@@ -236,4 +236,62 @@ struct SurfaceInputSafetyTests {
         }
         #expect(await engine.currentSurfaceState == .unavailable)
     }
+
+    @Test("Releasing held drag in padding or held key after focus loss clears held inputs")
+    func releasingHeldInputsAcrossPaddingOrFocusLossClearsTracker() async throws {
+        let injector = SurfaceRecordingInjector()
+        let checker = ScriptedWindowGeometryChecker()
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: MutableAccessibilityChecker(trusted: true),
+            liveWindowChecker: checker
+        )
+        let sessionID = UUID()
+        let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: nil)
+        await engine.activateSession(sessionID, inputEnabled: true)
+        let token = try await engine.beginSurfaceChange(sessionID: sessionID, reason: .selection)
+        let geometry = try Self.makeWindowGeometry(token: token)
+        #expect(await engine.commitSurface(.window(geometry), token: token))
+
+        try await engine.handleSurfaceInput(
+            SurfaceInput(
+                surfaceRevision: token.revision,
+                event: .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
+            ),
+            sessionID: sessionID,
+            sessionPhase: phase
+        )
+        #expect(await engine.hasHeldInputs)
+
+        await #expect(throws: InputEngineError.pointerOutsideSurface) {
+            try await engine.handleSurfaceInput(
+                SurfaceInput(
+                    surfaceRevision: token.revision,
+                    event: .pointerButton(button: .left, isDown: false, normalizedX: 0.02, normalizedY: 0.5)
+                ),
+                sessionID: sessionID,
+                sessionPhase: phase
+            )
+        }
+        #expect(await engine.hasHeldInputs == false)
+        #expect(injector.recordedActions().last == .mouseButton(button: .left, isDown: false, x: 500, y: 514))
+
+        try await engine.handleSurfaceInput(
+            SurfaceInput(surfaceRevision: token.revision, event: .key(scancode: 4, isDown: true, modifiers: [])),
+            sessionID: sessionID,
+            sessionPhase: phase
+        )
+        #expect(await engine.hasHeldInputs)
+
+        checker.setValidation(.notFrontmost)
+        await #expect(throws: InputEngineError.focusedApplicationNotFrontmost) {
+            try await engine.handleSurfaceInput(
+                SurfaceInput(surfaceRevision: token.revision, event: .key(scancode: 4, isDown: false, modifiers: [])),
+                sessionID: sessionID,
+                sessionPhase: phase
+            )
+        }
+        #expect(await engine.hasHeldInputs == false)
+        #expect(injector.recordedActions().last == .key(scancode: 4, isDown: false, modifiers: []))
+    }
 }
