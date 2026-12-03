@@ -8,7 +8,9 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
     var displays: [DisplayDescriptor]
     var windows: [AdvertisedWindowEntry]
     var listFailure: CaptureError?
+    typealias WindowFrameHandler = @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void
     private var activeWindowStreamID: UUID?
+    private var windowFrameHandlers: [UUID: WindowFrameHandler] = [:]
     private var windowInactiveHandlers: [UUID: @Sendable () -> Void] = [:]
 
     init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
@@ -79,7 +81,7 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
         streamID: UUID,
         identity: WindowIdentity,
         configuration _: VideoEncoderConfiguration,
-        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
         onInactive: @escaping @Sendable () -> Void
     ) async throws(CaptureError) {
         guard windows.contains(where: {
@@ -89,7 +91,25 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
             throw .windowNotFound(identity.windowID)
         }
         activeWindowStreamID = streamID
+        windowFrameHandlers[streamID] = onFrame
         windowInactiveHandlers[streamID] = onInactive
+    }
+
+    func emitActiveWindowFrame(geometry: CapturedWindowFrameGeometry, timestampUs: UInt64 = 1000) throws {
+        guard let id = activeWindowStreamID, let handler = windowFrameHandlers[id] else { return }
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            64,
+            64,
+            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            nil,
+            &pixelBuffer
+        )
+        guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
+            throw CaptureError.streamFailed("double pixel buffer failed")
+        }
+        handler(CapturedPixelBuffer(buffer), timestampUs, geometry)
     }
 
     func triggerActiveWindowInactive() {

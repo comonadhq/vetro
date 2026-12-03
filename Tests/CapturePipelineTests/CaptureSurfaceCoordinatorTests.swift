@@ -229,10 +229,10 @@
             let sessionID = UUID()
             await inputEngine.activateSession(sessionID, inputEnabled: true)
 
-            let inactiveTokens = Mutex<[SurfaceToken]>([])
+            let inactiveStreams = Mutex<[UUID]>([])
             let geometryUpdates = Mutex<[CapturedWindowFrameGeometry]>([])
             let callbacks = WindowSurfaceCallbacks(
-                onWindowInactive: { _, token in inactiveTokens.withLock { $0.append(token) } },
+                onWindowInactive: { _, streamID in inactiveStreams.withLock { $0.append(streamID) } },
                 onWindowGeometryChanged: { _, _, geom in geometryUpdates.withLock { $0.append(geom) } }
             )
 
@@ -251,7 +251,7 @@
 
             await source.fireInactive(streamID: streamA)
             try await Task.sleep(for: .milliseconds(30))
-            #expect(inactiveTokens.withLock { $0 }.isEmpty)
+            #expect(inactiveStreams.withLock { $0 }.isEmpty)
 
             let initial = try CapturedWindowFrameGeometry(
                 windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
@@ -272,7 +272,7 @@
             await source.fireInactive(streamID: streamB)
             try await Task.sleep(for: .milliseconds(40))
             #expect(geometryUpdates.withLock { $0 } == [resized])
-            #expect(inactiveTokens.withLock { $0 } == [receiptB.token])
+            #expect(inactiveStreams.withLock { $0 } == [streamB])
         }
 
         @Test("ScreenCaptureKit geometry scales contentRect by scaleFactor only and requires complete status")

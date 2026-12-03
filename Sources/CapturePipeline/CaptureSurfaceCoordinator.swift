@@ -7,10 +7,12 @@
     public struct CaptureSurfaceReceipt: Equatable, Sendable {
         public let surface: SurfaceDescriptor
         public let token: SurfaceToken
+        public let streamID: UUID
 
-        public init(surface: SurfaceDescriptor, token: SurfaceToken) {
+        public init(surface: SurfaceDescriptor, token: SurfaceToken, streamID: UUID = UUID()) {
             self.surface = surface
             self.token = token
+            self.streamID = streamID
         }
     }
 
@@ -43,12 +45,12 @@
     }
 
     public struct WindowSurfaceCallbacks: Sendable {
-        public let onWindowInactive: @Sendable (UUID, SurfaceToken) async -> Void
-        public let onWindowGeometryChanged: @Sendable (UUID, SurfaceToken, CapturedWindowFrameGeometry) async -> Void
+        public let onWindowInactive: @Sendable (UUID, UUID) async -> Void
+        public let onWindowGeometryChanged: @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
 
         public init(
-            onWindowInactive: @escaping @Sendable (UUID, SurfaceToken) async -> Void,
-            onWindowGeometryChanged: @escaping @Sendable (UUID, SurfaceToken, CapturedWindowFrameGeometry) async -> Void
+            onWindowInactive: @escaping @Sendable (UUID, UUID) async -> Void,
+            onWindowGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
         ) {
             self.onWindowInactive = onWindowInactive
             self.onWindowGeometryChanged = onWindowGeometryChanged
@@ -57,6 +59,7 @@
 
     public struct WindowSurfaceStartRequest: Sendable {
         public let ownerID: UUID
+        public let streamID: UUID
         public let entry: AdvertisedWindowEntry
         public let codec: VideoCodec
         public let profile: TransportProfile
@@ -64,12 +67,14 @@
 
         public init(
             ownerID: UUID,
+            streamID: UUID = UUID(),
             entry: AdvertisedWindowEntry,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
             callbacks: WindowSurfaceCallbacks
         ) {
             self.ownerID = ownerID
+            self.streamID = streamID
             self.entry = entry
             self.codec = codec
             self.profile = profile
@@ -80,7 +85,8 @@
     private struct WindowStreamContext: Sendable {
         let epoch: UInt64
         let ownerID: UUID
-        let token: SurfaceToken
+        let streamID: UUID
+        let initialToken: SurfaceToken
         let windowIdentity: WindowIdentity
         let inputEngine: InputEngine
     }
@@ -106,8 +112,11 @@
             return try await windowSource.listWindows(catalogRevision: catalogRevision)
         }
 
-        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID) {
-            guard activeOwnerID == ownerID, revision > 0 else {
+        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID, streamID: UUID? = nil) {
+            guard activeOwnerID == ownerID,
+                  revision > 0,
+                  streamID == nil || activeStreamID == streamID
+            else {
                 return
             }
             activeSurfaceRevision = revision
@@ -143,7 +152,7 @@
                     throw .encoderInvalidated
                 }
                 let info = try makeDisplaySurfaceInfo(selected, isVirtual: request.isVirtual, aspect: request.aspect)
-                return CaptureSurfaceReceipt(surface: .display(info), token: token)
+                return CaptureSurfaceReceipt(surface: .display(info), token: token, streamID: activeStreamID ?? UUID())
             } catch {
                 await inputEngine.invalidateSurface(sessionID: request.ownerID, reason: .captureFailed)
                 throw error
@@ -173,7 +182,8 @@
                     context: WindowStreamContext(
                         epoch: startedEpoch,
                         ownerID: request.ownerID,
-                        token: token,
+                        streamID: request.streamID,
+                        initialToken: token,
                         windowIdentity: request.entry.descriptor.identity,
                         inputEngine: inputEngine
                     ),
@@ -185,7 +195,7 @@
                 throw .encoderInvalidated
             }
             let info = try makeWindowSurfaceInfo(request.entry, dimensions: dimensions)
-            return CaptureSurfaceReceipt(surface: .window(info), token: token)
+            return CaptureSurfaceReceipt(surface: .window(info), token: token, streamID: request.streamID)
         }
 
         private func prepareWindowPipeline(
@@ -195,7 +205,7 @@
         ) async throws(CaptureError) -> UInt64 {
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
-            let streamID = UUID()
+            let streamID = request.streamID
             let previous = detachActiveResources()
             activeOwnerID = request.ownerID
             if let previousStreamID = previous.streamID {
@@ -296,9 +306,13 @@
         private func handleCapturedWindowFrame(
             _ frame: WindowFrameEvent,
             context: WindowStreamContext,
-            onGeometryChanged: @escaping @Sendable (UUID, SurfaceToken, CapturedWindowFrameGeometry) async -> Void
+            onGeometryChanged: @escaping @Sendable (UUID, UUID, CapturedWindowFrameGeometry) async -> Void
         ) async {
-            guard isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+            guard isCapturing,
+                  captureEpoch == context.epoch,
+                  activeOwnerID == context.ownerID,
+                  activeStreamID == context.streamID
+            else {
                 return
             }
             guard !isUpdatingWindowGeometry, let geometry = frame.geometry else {
@@ -317,8 +331,12 @@
                         isUpdatingWindowGeometry = false
                     }
                 }
-                await onGeometryChanged(context.ownerID, context.token, geometry)
-                guard isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+                await onGeometryChanged(context.ownerID, context.streamID, geometry)
+                guard isCapturing,
+                      captureEpoch == context.epoch,
+                      activeOwnerID == context.ownerID,
+                      activeStreamID == context.streamID
+                else {
                     return
                 }
                 lastWindowGeometry = geometry
@@ -332,7 +350,7 @@
         ) async -> Bool {
             guard let initial = try? geometry.makeInputGeometry(
                 identity: context.windowIdentity,
-                surface: context.token
+                surface: context.initialToken
             ) else {
                 return false
             }
@@ -342,8 +360,13 @@
                     isUpdatingWindowGeometry = false
                 }
             }
-            let committed = await context.inputEngine.commitSurface(.window(initial), token: context.token)
-            guard committed, isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+            let committed = await context.inputEngine.commitSurface(.window(initial), token: context.initialToken)
+            guard committed,
+                  isCapturing,
+                  captureEpoch == context.epoch,
+                  activeOwnerID == context.ownerID,
+                  activeStreamID == context.streamID
+            else {
                 return false
             }
             lastWindowGeometry = geometry
@@ -352,12 +375,16 @@
 
         private func handleWindowInactive(
             context: WindowStreamContext,
-            onInactive: @escaping @Sendable (UUID, SurfaceToken) async -> Void
+            onInactive: @escaping @Sendable (UUID, UUID) async -> Void
         ) async {
-            guard isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+            guard isCapturing,
+                  captureEpoch == context.epoch,
+                  activeOwnerID == context.ownerID,
+                  activeStreamID == context.streamID
+            else {
                 return
             }
-            await onInactive(context.ownerID, context.token)
+            await onInactive(context.ownerID, context.streamID)
         }
 
         private func makeDisplaySurfaceInfo(

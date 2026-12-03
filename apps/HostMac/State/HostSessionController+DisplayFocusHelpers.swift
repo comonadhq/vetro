@@ -10,6 +10,7 @@ import VirtualDisplayRuntime
 extension HostSessionController {
     func beginSurfaceOperation() -> UInt64 {
         surfaceState.surfaceOperationEpoch &+= 1
+        surfaceState.activeWindowStreamID = nil
         return surfaceState.surfaceOperationEpoch
     }
 
@@ -174,15 +175,17 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard let arbiter = sessionArbiter else { return }
+        let streamID = UUID()
+        surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
         let callbacks = WindowSurfaceCallbacks(
-            onWindowInactive: { [weak self] ownerID, token in
-                await self?.handleWindowInactiveEvent(ownerID: ownerID, token: token, on: host)
+            onWindowInactive: { [weak self] ownerID, callbackStreamID in
+                await self?.handleWindowInactiveEvent(ownerID: ownerID, streamID: callbackStreamID, on: host)
             },
-            onWindowGeometryChanged: { [weak self] ownerID, token, geometry in
+            onWindowGeometryChanged: { [weak self] ownerID, callbackStreamID, geometry in
                 await self?.handleWindowGeometryEvent(
                     ownerID: ownerID,
-                    token: token,
+                    streamID: callbackStreamID,
                     geometry: geometry,
                     entry: entry,
                     on: host
@@ -191,6 +194,7 @@ extension HostSessionController {
         )
         let request = WindowSurfaceStartRequest(
             ownerID: sessionID,
+            streamID: streamID,
             entry: entry,
             codec: surfaceState.activeCodec,
             profile: activeCaptureProfile,
@@ -205,6 +209,9 @@ extension HostSessionController {
                 try? await arbiter.sendFrame(frame, forSession: sessionID)
             }
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                if surfaceState.activeWindowStreamID == streamID {
+                    surfaceState.activeWindowStreamID = nil
+                }
                 await captureCoordinator.stop(ownerID: sessionID)
                 return
             }
@@ -216,22 +223,17 @@ extension HostSessionController {
                 await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
             }
         } catch {
+            if surfaceState.activeWindowStreamID == streamID {
+                surfaceState.activeWindowStreamID = nil
+            }
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
             let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .windowUnavailable)
             await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
         }
     }
 
-    func handleWindowInactiveEvent(ownerID: UUID, token: SurfaceToken, on host: HostSessionArbiter) async {
-        let currentToken: SurfaceToken? = switch await inputEngine.currentSurfaceState {
-        case let .changing(pending):
-            pending
-        case let .ready(geometry):
-            geometry.surface
-        case .unavailable:
-            nil
-        }
-        guard activeSessionID == ownerID, currentToken == token else { return }
+    func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
+        guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
         let opEpoch = beginSurfaceOperation()
         let fallback = DisplayFallbackRequest(
             requestID: nil,
@@ -245,20 +247,28 @@ extension HostSessionController {
 
     func handleWindowGeometryEvent(
         ownerID: UUID,
-        token: SurfaceToken,
+        streamID: UUID,
         geometry: CapturedWindowFrameGeometry,
         entry: AdvertisedWindowEntry,
         on host: HostSessionArbiter
     ) async {
-        guard activeSessionID == ownerID, await inputEngine.activeSurfaceToken == token else { return }
+        guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
         do {
             let nextToken = try await inputEngine.beginSurfaceChange(sessionID: ownerID, reason: .geometryChanged)
+            guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
             let updatedGeometry = try geometry.makeInputGeometry(
                 identity: entry.descriptor.identity,
                 surface: nextToken
             )
-            guard await inputEngine.commitSurface(.window(updatedGeometry), token: nextToken) else { return }
-            await captureCoordinator.updateSurfaceRevision(nextToken.revision, ownerID: ownerID)
+            guard await inputEngine.commitSurface(.window(updatedGeometry), token: nextToken),
+                  activeSessionID == ownerID,
+                  surfaceState.activeWindowStreamID == streamID
+            else { return }
+            await captureCoordinator.updateSurfaceRevision(
+                nextToken.revision,
+                ownerID: ownerID,
+                streamID: streamID
+            )
             let info = try WindowSurfaceInfo(
                 identity: entry.descriptor.identity,
                 title: entry.descriptor.title,
@@ -274,6 +284,7 @@ extension HostSessionController {
             )
             await publishSurfaceOutcome(outcome, sessionID: ownerID, on: host)
         } catch {
+            guard activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
             let opEpoch = beginSurfaceOperation()
             let fallback = DisplayFallbackRequest(
                 requestID: nil,

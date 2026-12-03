@@ -220,8 +220,94 @@ struct HostDisplayAndFocusTests {
             at: nil
         ) == .geometryChanged)
     }
+}
 
-    private func makeDisplayController(
+extension HostDisplayAndFocusTests {
+    @Test("Focus Window stays fenced across multiple resizes and still falls back on close")
+    func focusWindowMultipleResizesAndCloseKeepPairingAndFallback() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let entry = try makeSampleWindowEntry(windowID: 55, ownerPID: 420)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
+
+        let listReq = UUID()
+        try await sendControl(.listWindows(requestID: listReq), on: client)
+        let advertisedID = try #require(await awaitWindowList(matching: listReq, on: client).first?.identity)
+
+        let focusReq = UUID()
+        try await sendControl(.focusWindow(requestID: focusReq, identity: advertisedID), on: client)
+        let focused = try await awaitSurfaceOutcome(matching: focusReq, on: client)
+
+        try await captureDouble.emitActiveWindowFrame(
+            geometry: makeWindowGeom(x: 100, y: 100, width: 640, height: 400),
+            timestampUs: 1000
+        )
+        #expect(try await awaitVideoPacket(on: client).surfaceRevision == focused.surfaceRevision)
+
+        try await captureDouble.emitActiveWindowFrame(
+            geometry: makeWindowGeom(x: 140, y: 100, width: 800, height: 500),
+            timestampUs: 2000
+        )
+        let resize1 = try await awaitUnsolicitedSurfaceOutcome(on: client)
+        #expect(resize1.surfaceRevision == focused.surfaceRevision + 1)
+        #expect(try await awaitVideoPacket(on: client).surfaceRevision == resize1.surfaceRevision)
+
+        try await captureDouble.emitActiveWindowFrame(
+            geometry: makeWindowGeom(x: 200, y: 160, width: 900, height: 600),
+            timestampUs: 3000
+        )
+        let resize2 = try await awaitUnsolicitedSurfaceOutcome(on: client)
+        #expect(resize2.surfaceRevision == resize1.surfaceRevision + 1)
+        #expect(try await awaitVideoPacket(on: client).surfaceRevision == resize2.surfaceRevision)
+
+        await captureDouble.triggerActiveWindowInactive()
+        let closedFallback = try await awaitUnsolicitedSurfaceOutcome(on: client)
+        guard case let .display(info) = closedFallback.surface else {
+            Issue.record("Expected fallback to physical display after resized window close, got \(closedFallback)")
+            return
+        }
+        #expect(info.displayID == 1)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    private func makeSampleWindowEntry(windowID: UInt32, ownerPID: Int32) throws -> AdvertisedWindowEntry {
+        let id = try WindowIdentity(windowID: windowID, ownerPID: ownerPID, catalogRevision: 1)
+        let desc = try WindowDescriptor(
+            identity: id,
+            title: "Terminal",
+            applicationName: "Terminal",
+            bundleID: "com.apple.Terminal",
+            availability: .visible
+        )
+        return try AdvertisedWindowEntry(
+            descriptor: desc,
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            scaleFactor: 2
+        )
+    }
+
+    private func makeWindowGeom(
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double
+    ) throws -> CapturedWindowFrameGeometry {
+        let videoWidth = UInt32(width * 2)
+        let videoHeight = UInt32(height * 2)
+        return try CapturedWindowFrameGeometry(
+            windowFrameGlobalPoints: SurfaceRect(x: x, y: y, width: width, height: height),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: width, height: height),
+            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: Double(videoWidth), height: Double(videoHeight)),
+            videoSize: ViewportPixels(width: videoWidth, height: videoHeight)
+        )
+    }
+
+    func makeDisplayController(
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,
         vdProvider: StubVirtualDisplayProvider
@@ -298,6 +384,17 @@ struct HostDisplayAndFocusTests {
             return outcome
         }
         throw CaptureError.streamFailed("missing unsolicited surfaceChanged")
+    }
+
+    private func awaitVideoPacket(on client: ClientQuicTransport) async throws -> VideoFramePacket {
+        for _ in 0 ..< 16 {
+            let frame = try await client.receiveFrame()
+            guard frame.channel == .video,
+                  let packet = try? VideoFramePacket.decode(frame.payload)
+            else { continue }
+            return packet
+        }
+        throw CaptureError.streamFailed("missing video packet")
     }
 
     private func awaitWindowList(matching requestID: UUID, on client: ClientQuicTransport) async throws

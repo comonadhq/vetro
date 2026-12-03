@@ -16,6 +16,7 @@ struct HostDisplaySurfaceState {
     var surfaceStatusSummary: String?
     var displayObserver: DisplayReconfigurationObserver?
     var surfaceOperationEpoch: UInt64 = 0
+    var activeWindowStreamID: UUID?
 
     mutating func resetForNewSession() {
         activeOutcome = nil
@@ -25,6 +26,7 @@ struct HostDisplaySurfaceState {
         activeVirtualAspect = nil
         surfaceStatusSummary = nil
         surfaceOperationEpoch &+= 1
+        activeWindowStreamID = nil
     }
 }
 
