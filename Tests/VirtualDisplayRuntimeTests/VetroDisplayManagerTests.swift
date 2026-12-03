@@ -272,5 +272,42 @@
             #expect(receipt == .pendingRemoval([displayIDB]))
             #expect(await manager.hasActiveLease == false)
         }
+
+        @Test("Lease release allows same-session re-enable until invalidated [control:vd-virtual-lifecycle]")
+        func releaseAllowsSameOwnerReenableUntilInvalidated() async throws {
+            let driver = FakeVirtualDisplayDriver()
+            let manager = VetroDisplayManager(
+                driver: driver,
+                serialStore: StubSerialStore(),
+                removalTimeout: .milliseconds(60),
+                pollInterval: .milliseconds(10)
+            )
+            let owner = UUID()
+            let request = try VirtualDisplayRequest(
+                viewport: ViewportPixels(width: 1440, height: 900),
+                aspect: .viewport
+            )
+
+            let first = await manager.configure(ownerID: owner, request: request)
+            guard case let .virtualDisplay(firstID, _) = first else {
+                Issue.record("Expected initial virtual display, got \(first)")
+                return
+            }
+            #expect(await manager.release(ownerID: owner) == .removed)
+            #expect(await manager.hasActiveLease == false)
+
+            let reenabled = await manager.configure(ownerID: owner, request: request)
+            guard case let .virtualDisplay(secondID, _) = reenabled else {
+                Issue.record("Expected same owner to re-enable virtual display, got \(reenabled)")
+                return
+            }
+            #expect(secondID != firstID)
+            #expect(await manager.activeVirtualDisplayID(for: owner) == secondID)
+
+            await manager.invalidateOwner(owner)
+            #expect(await manager.release(ownerID: owner) == .removed)
+            let afterTeardown = await manager.configure(ownerID: owner, request: request)
+            #expect(afterTeardown == .physicalDisplayRequired(.ownerInvalidated))
+        }
     }
 #endif

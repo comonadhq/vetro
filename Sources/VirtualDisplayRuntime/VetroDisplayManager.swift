@@ -100,6 +100,7 @@
         private let pollInterval: Duration
         private var activeLease: ActiveLease?
         private var retiredOwners: Set<UUID> = []
+        private var ownerReleaseGeneration: [UUID: UInt64] = [:]
         private var pendingRemovalDisplayIDs: Set<UInt32> = []
         private var inFlightOwners: Set<UUID> = []
 
@@ -135,6 +136,7 @@
 
         public func invalidateOwner(_ ownerID: UUID) async {
             retiredOwners.insert(ownerID)
+            ownerReleaseGeneration[ownerID, default: 0] &+= 1
         }
 
         public func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
@@ -152,7 +154,7 @@
         }
 
         public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
-            retiredOwners.insert(ownerID)
+            ownerReleaseGeneration[ownerID, default: 0] &+= 1
             guard let existing = activeLease, existing.ownerID == ownerID else {
                 return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
             }
@@ -201,10 +203,13 @@
             targetMode: RetinaDisplayMode,
             aspect: DisplayAspect
         ) async -> VirtualDisplayResolution {
+            let startGeneration = ownerReleaseGeneration[ownerID, default: 0]
             guard await driver.isAvailable() else {
                 return .physicalDisplayRequired(.unavailable)
             }
-            guard !retiredOwners.contains(ownerID) else {
+            guard !retiredOwners.contains(ownerID),
+                  ownerReleaseGeneration[ownerID, default: 0] == startGeneration
+            else {
                 return .physicalDisplayRequired(.ownerInvalidated)
             }
             guard activeLease == nil else {
@@ -223,7 +228,10 @@
             else {
                 return .physicalDisplayRequired(.creationFailed)
             }
-            guard !retiredOwners.contains(ownerID), activeLease == nil else {
+            guard !retiredOwners.contains(ownerID),
+                  ownerReleaseGeneration[ownerID, default: 0] == startGeneration,
+                  activeLease == nil
+            else {
                 pendingRemovalDisplayIDs.insert(created.displayID)
                 await driver.releaseDisplay(leaseID: created.leaseID)
                 return .physicalDisplayRequired(.ownerInvalidated)
