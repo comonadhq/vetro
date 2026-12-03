@@ -94,12 +94,12 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
-        await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         let requestID = UUID()
         await sendSurfaceRequest(
             .selectDisplay(requestID: requestID, displayID: displayID),
             requestID: requestID,
-            kind: .selectDisplay(displayID)
+            kind: .selectDisplay(displayID),
+            releaseHeldInputs: true
         )
     }
 
@@ -107,7 +107,6 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
-        await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         let resolvedViewport = viewport ?? displayFocusState.lastViewportPixels ?? .defaultFallback
         displayFocusState.lastRequestedViewport = resolvedViewport
         let request = VirtualDisplayRequest(viewport: resolvedViewport, aspect: aspect)
@@ -115,7 +114,8 @@ extension WorkspaceStore {
         await sendSurfaceRequest(
             .configureVirtualDisplay(requestID: requestID, request: request),
             requestID: requestID,
-            kind: .configureVirtualDisplay(request)
+            kind: .configureVirtualDisplay(request),
+            releaseHeldInputs: true
         )
     }
 
@@ -127,13 +127,13 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
-        await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         displayFocusState.desiredVirtualDisplayRequest = nil
         let requestID = UUID()
         await sendSurfaceRequest(
             .configureVirtualDisplay(requestID: requestID, request: nil),
             requestID: requestID,
-            kind: .configureVirtualDisplay(nil)
+            kind: .configureVirtualDisplay(nil),
+            releaseHeldInputs: true
         )
     }
 
@@ -156,12 +156,12 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
-        await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         let requestID = UUID()
         await sendSurfaceRequest(
             .focusWindow(requestID: requestID, identity: identity),
             requestID: requestID,
-            kind: .focusWindow(identity)
+            kind: .focusWindow(identity),
+            releaseHeldInputs: true
         )
     }
 
@@ -298,7 +298,8 @@ extension WorkspaceStore {
     private func sendSurfaceRequest(
         _ message: ControlMessage,
         requestID: UUID,
-        kind: PendingSurfaceRequestKind
+        kind: PendingSurfaceRequestKind,
+        releaseHeldInputs: Bool = false
     ) async {
         let token = activeSessionToken
         if let previousID = displayFocusState.pendingRequestID {
@@ -311,6 +312,12 @@ extension WorkspaceStore {
         pendingSurfaceWriteCompleted = false
         schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 
+        if releaseHeldInputs {
+            await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
+            guard activeSessionToken == token, displayFocusState.pendingRequestID == requestID else {
+                return
+            }
+        }
         let sent = await sendControlMessageChecked(message)
         guard activeSessionToken == token, displayFocusState.pendingRequestID == requestID else {
             return

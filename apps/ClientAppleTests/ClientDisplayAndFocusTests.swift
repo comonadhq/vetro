@@ -310,6 +310,32 @@ struct ClientDisplayAndFocusTests {
             try await waitForClientCondition { renderer.presentedSurfaceRevision == 2 }
         }
     }
+
+    @Test("Held key release behind a stalled write still triggers surface request timeout and teardown")
+    func heldInputReleaseBehindStalledWriteStillTriggersTimeout() async throws {
+        let fixture = try await makeDisplayFocusClientFixture(surfaceRequestTimeout: .milliseconds(80))
+        let store = fixture.store
+        let keyframe = try TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 1, sequence: 1, isKeyframe: true)
+        await fixture.transport.enqueueInbound(keyframe)
+        try await waitForClientCondition { store.readyInputSurfaceRevision == 1 }
+
+        await store.enqueuePhysicalKeyDown(hidUsageCode: 4, modifiers: [])?.value
+        try await waitForClientCondition { await !fixture.transport.sentSurfaceInputs.isEmpty }
+
+        await fixture.transport.armStallNextWrite()
+        let switchTask = Task { @MainActor in
+            await store.selectDisplay(2)
+        }
+        try await Task.sleep(for: .milliseconds(220))
+        let closedOnTimeout = await fixture.transport.closed
+        let pendingCleared = store.displayFocusState.pendingRequestID == nil
+        await fixture.transport.close()
+        await switchTask.value
+        await store.disconnect(reason: "test end")
+
+        #expect(closedOnTimeout)
+        #expect(pendingCleared)
+    }
 }
 
 @MainActor
