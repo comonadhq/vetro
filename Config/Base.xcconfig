@@ -1,4 +1,4 @@
-MARKETING_VERSION = 0.1.0
+MARKETING_VERSION = 0.2.0
 CURRENT_PROJECT_VERSION = 1
 VETRO_SPARKLE_FEED_URL = https:/$()/github.com/comonadhq/vetro/releases/download/appcast/appcast.xml
 VETRO_SPARKLE_PUBLIC_ED_KEY =

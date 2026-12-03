@@ -5,7 +5,7 @@ This contract defines the iOS and iPadOS TestFlight build and Xcode Cloud setup 
 ## Requirements
 
 - [criterion:REL-TF-1] `VetroClient` bundles `AppIcon`, declares all four `UISupportedInterfaceOrientations~ipad` values, sets `ITSAppUsesNonExemptEncryption` to `false`, and uses team `2NXKTJVY86` in `Release`.
-- [criterion:REL-XC-1] Executable `apps/ci_scripts/ci_post_clone.sh` installs `xcodegen`, writes numeric `CI_BUILD_NUMBER` to gitignored `Config/XcodeCloud.xcconfig`, and generates `apps/Vetro.xcodeproj`.
+- [criterion:REL-XC-1] Executable `apps/ci_scripts/ci_post_clone.sh` installs `xcodegen`, writes numeric `CI_BUILD_NUMBER` to gitignored `Config/XcodeCloud.xcconfig`, generates `apps/Vetro.xcodeproj`, and copies `Config/Package.resolved` into the generated workspace.
 
 ## One-time Xcode Cloud Setup
 

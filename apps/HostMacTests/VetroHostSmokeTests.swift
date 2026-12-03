@@ -20,7 +20,7 @@ struct VetroHostSmokeTests {
         let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
         #expect(services == ["_vetro._udp"])
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        #expect(version == "0.1.0")
+        #expect(version == "0.2.0")
     }
 
     @Test("VetroHost bundle includes macOS release icon and menu-bar metadata [control:host-release-metadata]")
@@ -33,7 +33,7 @@ struct VetroHostSmokeTests {
 
         #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.host")
         #expect(plist["CFBundleDisplayName"] as? String == "Vetro Host")
-        #expect(plist["CFBundleShortVersionString"] as? String == "0.1.0")
+        #expect(plist["CFBundleShortVersionString"] as? String == "0.2.0")
         #expect(plist["CFBundleIconName"] as? String == "AppIcon")
         #expect(plist["LSUIElement"] as? Bool == true)
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")

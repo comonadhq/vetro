@@ -20,3 +20,13 @@ if ! command -v xcodegen >/dev/null 2>&1; then
 fi
 
 xcodegen generate --project apps
+
+LOCKFILE_SRC="$REPO_ROOT/Config/Package.resolved"
+if [ ! -f "$LOCKFILE_SRC" ]; then
+  echo "Missing pinned SwiftPM lockfile: $LOCKFILE_SRC" >&2
+  exit 1
+fi
+
+SWIFTPM_DIR="$REPO_ROOT/apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+mkdir -p "$SWIFTPM_DIR"
+cp "$LOCKFILE_SRC" "$SWIFTPM_DIR/Package.resolved"

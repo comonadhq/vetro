@@ -7,6 +7,7 @@ VARIABLES
     signingIdentity,
     developmentTeamSet,
     buildNumberValid,
+    packageResolvedInstalled,
     trackedTreeClean,
     appIconCompiled,
     ipadOrientationsComplete
@@ -17,6 +18,7 @@ vars == <<
     signingIdentity,
     developmentTeamSet,
     buildNumberValid,
+    packageResolvedInstalled,
     trackedTreeClean,
     appIconCompiled,
     ipadOrientationsComplete
@@ -28,6 +30,7 @@ TypeOK ==
     /\ signingIdentity \in {"none", "adhoc", "apple_dev"}
     /\ developmentTeamSet \in BOOLEAN
     /\ buildNumberValid \in BOOLEAN
+    /\ packageResolvedInstalled \in BOOLEAN
     /\ trackedTreeClean \in BOOLEAN
     /\ appIconCompiled \in BOOLEAN
     /\ ipadOrientationsComplete \in BOOLEAN
@@ -38,6 +41,7 @@ Init ==
     /\ signingIdentity = "none"
     /\ developmentTeamSet = FALSE
     /\ buildNumberValid = FALSE
+    /\ packageResolvedInstalled = FALSE
     /\ trackedTreeClean = TRUE
     /\ appIconCompiled = FALSE
     /\ ipadOrientationsComplete = FALSE
@@ -46,12 +50,13 @@ RejectInvalidBuildNumber ==
     /\ stage = "cloned"
     /\ stage' = "rejected"
     /\ buildNumberValid' = FALSE
-    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, trackedTreeClean, appIconCompiled, ipadOrientationsComplete>>
+    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, packageResolvedInstalled, trackedTreeClean, appIconCompiled, ipadOrientationsComplete>>
 
 GenerateProject ==
     /\ stage = "cloned"
     /\ stage' = "generated"
     /\ buildNumberValid' = TRUE
+    /\ packageResolvedInstalled' = TRUE
     /\ trackedTreeClean' = TRUE
     /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, appIconCompiled, ipadOrientationsComplete>>
 
@@ -65,7 +70,7 @@ ArchiveRelease ==
     /\ developmentTeamSet' = TRUE
     /\ appIconCompiled' = TRUE
     /\ ipadOrientationsComplete' = TRUE
-    /\ UNCHANGED <<buildNumberValid, trackedTreeClean>>
+    /\ UNCHANGED <<buildNumberValid, packageResolvedInstalled, trackedTreeClean>>
 
 BuildDebug ==
     /\ stage = "generated"
@@ -75,7 +80,7 @@ BuildDebug ==
     /\ developmentTeamSet' = FALSE
     /\ appIconCompiled' = TRUE
     /\ ipadOrientationsComplete' = TRUE
-    /\ UNCHANGED <<buildNumberValid, trackedTreeClean>>
+    /\ UNCHANGED <<buildNumberValid, packageResolvedInstalled, trackedTreeClean>>
 
 Stutter == UNCHANGED vars
 
@@ -93,6 +98,9 @@ NoAdHocIdentityInRelease ==
 
 ValidBuildNumberRequired ==
     stage \in {"generated", "archived"} => (buildNumberValid = TRUE /\ trackedTreeClean = TRUE)
+
+FrozenPackageResolutionReady ==
+    stage \in {"generated", "archived"} => packageResolvedInstalled = TRUE
 
 TestFlightMetadataComplete ==
     (stage = "archived" /\ buildConfig = "release") => (appIconCompiled = TRUE /\ ipadOrientationsComplete = TRUE)
