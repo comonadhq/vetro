@@ -18,22 +18,58 @@ public struct HeldInputTracker: Equatable, Sendable {
         switch event {
         case let .pointerMove(normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
-            lastPointerX = coords.x
-            lastPointerY = coords.y
-            if let dragButton = primaryHeldMouseButton {
-                return [.mouseDragged(button: dragButton, x: coords.x, y: coords.y)]
-            }
-            return [.mouseMove(x: coords.x, y: coords.y)]
+            return translatePointerMove(x: coords.x, y: coords.y)
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
-            lastPointerX = coords.x
-            lastPointerY = coords.y
-            if isDown {
-                heldMouseButtons.insert(button)
-            } else {
-                heldMouseButtons.remove(button)
-            }
-            return [.mouseButton(button: button, isDown: isDown, x: coords.x, y: coords.y)]
+            return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
+        case .scroll, .key, .dictatedText, .systemAction:
+            return translateNonPointer(event)
+        }
+    }
+
+    public mutating func translate(
+        _ event: InputEvent,
+        mappedPoint: GlobalPointerPoint?
+    ) -> [InjectedHIDAction] {
+        switch event {
+        case .pointerMove:
+            guard let mappedPoint else { return [] }
+            return translatePointerMove(x: mappedPoint.x, y: mappedPoint.y)
+        case let .pointerButton(button, isDown, _, _):
+            guard let mappedPoint else { return [] }
+            return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
+        case .scroll, .key, .dictatedText, .systemAction:
+            return translateNonPointer(event)
+        }
+    }
+
+    private mutating func translatePointerMove(x: Double, y: Double) -> [InjectedHIDAction] {
+        lastPointerX = x
+        lastPointerY = y
+        if let dragButton = primaryHeldMouseButton {
+            return [.mouseDragged(button: dragButton, x: x, y: y)]
+        }
+        return [.mouseMove(x: x, y: y)]
+    }
+
+    private mutating func translatePointerButton(
+        button: MouseButton,
+        isDown: Bool,
+        x: Double,
+        y: Double
+    ) -> [InjectedHIDAction] {
+        lastPointerX = x
+        lastPointerY = y
+        if isDown {
+            heldMouseButtons.insert(button)
+        } else {
+            heldMouseButtons.remove(button)
+        }
+        return [.mouseButton(button: button, isDown: isDown, x: x, y: y)]
+    }
+
+    private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
+        switch event {
         case let .scroll(deltaX, deltaY, isPrecise):
             return [.scroll(deltaX: Double(deltaX), deltaY: Double(deltaY), isPrecise: isPrecise)]
         case let .key(scancode, isDown, modifiers):
@@ -49,6 +85,8 @@ public struct HeldInputTracker: Equatable, Sendable {
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
         case let .systemAction(action):
             return [.systemShortcut(action)]
+        case .pointerMove, .pointerButton:
+            return []
         }
     }
 

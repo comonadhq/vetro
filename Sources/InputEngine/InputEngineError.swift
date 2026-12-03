@@ -6,6 +6,13 @@ public enum InputEngineError: Error, Equatable, Sendable {
     case accessibilityPermissionMissing
     case protocolViolation(ProtocolError)
     case eventCreationFailed(String)
+    case surfaceUnavailable
+    case staleSurfaceToken
+    case surfaceGeometryChanged
+    case pointerOutsideSurface
+    case surfaceOccluded
+    case focusedApplicationNotFrontmost
+    case surfaceRevisionExhausted
 }
 
 public enum InputReleaseReason: Equatable, Sendable {
@@ -14,4 +21,5 @@ public enum InputReleaseReason: Equatable, Sendable {
     case permissionRevoked
     case viewOnlyEnabled
     case stopHosting
+    case surfaceChanged
 }

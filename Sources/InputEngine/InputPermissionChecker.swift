@@ -58,10 +58,10 @@ public struct DisplayBounds: Equatable, Sendable {
     }
 
     #if os(macOS)
-        public static func forDisplay(_ displayID: UInt32) -> Self {
+        public static func resolveForDisplay(_ displayID: UInt32) -> Self? {
             let rect = CGDisplayBounds(displayID)
             guard rect.width > 0, rect.height > 0 else {
-                return defaultBounds
+                return nil
             }
             return Self(
                 originX: Double(rect.origin.x),
@@ -69,6 +69,10 @@ public struct DisplayBounds: Equatable, Sendable {
                 width: Double(rect.size.width),
                 height: Double(rect.size.height)
             )
+        }
+
+        public static func forDisplay(_ displayID: UInt32) -> Self {
+            resolveForDisplay(displayID) ?? defaultBounds
         }
     #endif
 }

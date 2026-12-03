@@ -1,0 +1,262 @@
+#if os(macOS)
+    import CapturePipeline
+    import CoreProtocol
+    import Dispatch
+    import Foundation
+    import VirtualDisplaySPI
+
+    public struct VirtualDisplayHandleInfo: Equatable, Sendable {
+        public let leaseID: UUID
+        public let displayID: UInt32
+
+        public init(leaseID: UUID, displayID: UInt32) {
+            self.leaseID = leaseID
+            self.displayID = displayID
+        }
+    }
+
+    public protocol VirtualDisplayDriver: Sendable {
+        func isAvailable() async -> Bool
+        func createDisplay(
+            name: String,
+            mode: RetinaDisplayMode,
+            serial: UInt32
+        ) async -> VirtualDisplayHandleInfo?
+        func applyMode(leaseID: UUID, mode: RetinaDisplayMode) async -> Bool
+        func releaseDisplay(leaseID: UUID) async
+        func isDisplayOnline(_ displayID: UInt32) async -> Bool
+    }
+
+    public actor CoreGraphicsVirtualDisplayDriver: VirtualDisplayDriver {
+        public static let vendorID: UInt32 = 0x5654
+        public static let productID: UInt32 = 0x0001
+
+        private let callbackQueue = DispatchQueue(label: "uk.co.comonad.vetro.virtual-display.spi")
+        private var handles: [UUID: VTVirtualDisplayHandle] = [:]
+
+        public init() {}
+
+        public func isAvailable() async -> Bool {
+            VTVirtualDisplaySPIAvailable()
+        }
+
+        public func createDisplay(
+            name: String,
+            mode: RetinaDisplayMode,
+            serial: UInt32
+        ) async -> VirtualDisplayHandleInfo? {
+            var error: NSError?
+            guard let handle = VTCreateVirtualDisplay(
+                name,
+                mode.pointWidth,
+                mode.pointHeight,
+                RetinaDisplayMode.maxPixelWidth,
+                RetinaDisplayMode.maxPixelHeight,
+                Self.vendorID,
+                Self.productID,
+                serial,
+                callbackQueue,
+                &error
+            ) else {
+                return nil
+            }
+            let leaseID = UUID()
+            handles[leaseID] = handle
+            return VirtualDisplayHandleInfo(leaseID: leaseID, displayID: handle.displayID)
+        }
+
+        public func applyMode(leaseID: UUID, mode: RetinaDisplayMode) async -> Bool {
+            guard let handle = handles[leaseID] else {
+                return false
+            }
+            var error: NSError?
+            return VTApplyVirtualDisplayMode(handle, mode.pointWidth, mode.pointHeight, &error)
+        }
+
+        public func releaseDisplay(leaseID: UUID) async {
+            guard let handle = handles.removeValue(forKey: leaseID) else {
+                return
+            }
+            VTReleaseVirtualDisplayHandle(handle)
+        }
+
+        public func isDisplayOnline(_ displayID: UInt32) async -> Bool {
+            VTIsDisplayOnline(displayID)
+        }
+    }
+
+    public actor VetroDisplayManager: VirtualDisplayProviding {
+        private struct ActiveLease {
+            let leaseID: UUID
+            let ownerID: UUID
+            let displayID: UInt32
+            var mode: RetinaDisplayMode
+            var aspect: DisplayAspect
+        }
+
+        private let driver: any VirtualDisplayDriver
+        private let serialStore: any VirtualDisplaySerialStoring
+        private let removalTimeout: Duration
+        private let pollInterval: Duration
+        private var activeLease: ActiveLease?
+        private var retiredOwners: Set<UUID> = []
+        private var pendingRemovalDisplayIDs: Set<UInt32> = []
+        private var inFlightOwners: Set<UUID> = []
+
+        public init(
+            driver: any VirtualDisplayDriver = CoreGraphicsVirtualDisplayDriver(),
+            serialStore: any VirtualDisplaySerialStoring = FileVirtualDisplaySerialStore(),
+            removalTimeout: Duration = .milliseconds(750),
+            pollInterval: Duration = .milliseconds(25)
+        ) {
+            self.driver = driver
+            self.serialStore = serialStore
+            self.removalTimeout = removalTimeout
+            self.pollInterval = pollInterval
+        }
+
+        public var hasActiveLease: Bool {
+            activeLease != nil
+        }
+
+        public func activeVirtualDisplayID(for ownerID: UUID) async -> UInt32? {
+            guard activeLease?.ownerID == ownerID else {
+                return nil
+            }
+            return activeLease?.displayID
+        }
+
+        public func activeVirtualDisplayAspect(for ownerID: UUID) async -> DisplayAspect? {
+            guard activeLease?.ownerID == ownerID else {
+                return nil
+            }
+            return activeLease?.aspect
+        }
+
+        public func invalidateOwner(_ ownerID: UUID) async {
+            retiredOwners.insert(ownerID)
+        }
+
+        public func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
+            guard !retiredOwners.contains(ownerID) else {
+                return .physicalDisplayRequired(.ownerInvalidated)
+            }
+            let targetMode = RetinaDisplayMode.resolve(request)
+            if let existing = activeLease {
+                guard existing.ownerID == ownerID else {
+                    return .physicalDisplayRequired(.ownerConflict)
+                }
+                return await applyExistingLease(existing, targetMode: targetMode, aspect: request.aspect)
+            }
+            return await createLease(ownerID: ownerID, targetMode: targetMode, aspect: request.aspect)
+        }
+
+        public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
+            retiredOwners.insert(ownerID)
+            guard let existing = activeLease, existing.ownerID == ownerID else {
+                return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+            }
+            activeLease = nil
+            pendingRemovalDisplayIDs.insert(existing.displayID)
+            await driver.releaseDisplay(leaseID: existing.leaseID)
+            return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+        }
+
+        public func releaseAll() async -> DisplayReleaseReceipt {
+            if let existing = activeLease {
+                retiredOwners.insert(existing.ownerID)
+                activeLease = nil
+                pendingRemovalDisplayIDs.insert(existing.displayID)
+                await driver.releaseDisplay(leaseID: existing.leaseID)
+            }
+            for owner in inFlightOwners {
+                retiredOwners.insert(owner)
+            }
+            return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+        }
+
+        private func applyExistingLease(
+            _ existing: ActiveLease,
+            targetMode: RetinaDisplayMode,
+            aspect: DisplayAspect
+        ) async -> VirtualDisplayResolution {
+            let applied = await driver.applyMode(leaseID: existing.leaseID, mode: targetMode)
+            guard !retiredOwners.contains(existing.ownerID),
+                  var current = activeLease,
+                  current.leaseID == existing.leaseID
+            else {
+                return .physicalDisplayRequired(.ownerInvalidated)
+            }
+            guard applied else {
+                return .unchanged(id: current.displayID, mode: current.mode, rejection: .applyRejected)
+            }
+            current.mode = targetMode
+            current.aspect = aspect
+            activeLease = current
+            return .virtualDisplay(id: current.displayID, mode: targetMode)
+        }
+
+        private func createLease(
+            ownerID: UUID,
+            targetMode: RetinaDisplayMode,
+            aspect: DisplayAspect
+        ) async -> VirtualDisplayResolution {
+            guard await driver.isAvailable() else {
+                return .physicalDisplayRequired(.unavailable)
+            }
+            guard !retiredOwners.contains(ownerID) else {
+                return .physicalDisplayRequired(.ownerInvalidated)
+            }
+            guard activeLease == nil else {
+                return .physicalDisplayRequired(.ownerConflict)
+            }
+            let serial: UInt32
+            do {
+                serial = try serialStore.reserveNextSerial()
+            } catch {
+                return .physicalDisplayRequired(.serialUnavailable)
+            }
+            inFlightOwners.insert(ownerID)
+            defer { inFlightOwners.remove(ownerID) }
+
+            guard let created = await driver.createDisplay(name: "Vetro Display", mode: targetMode, serial: serial)
+            else {
+                return .physicalDisplayRequired(.creationFailed)
+            }
+            guard !retiredOwners.contains(ownerID), activeLease == nil else {
+                pendingRemovalDisplayIDs.insert(created.displayID)
+                await driver.releaseDisplay(leaseID: created.leaseID)
+                return .physicalDisplayRequired(.ownerInvalidated)
+            }
+            activeLease = ActiveLease(
+                leaseID: created.leaseID,
+                ownerID: ownerID,
+                displayID: created.displayID,
+                mode: targetMode,
+                aspect: aspect
+            )
+            return .virtualDisplay(id: created.displayID, mode: targetMode)
+        }
+
+        private func awaitRemoval(displayIDs: Set<UInt32>) async -> DisplayReleaseReceipt {
+            guard !displayIDs.isEmpty else {
+                return .removed
+            }
+            let deadline = ContinuousClock.now + removalTimeout
+            var remaining = displayIDs
+            while !remaining.isEmpty {
+                var stillOnline: Set<UInt32> = []
+                for displayID in remaining where await driver.isDisplayOnline(displayID) {
+                    stillOnline.insert(displayID)
+                }
+                remaining = stillOnline
+                pendingRemovalDisplayIDs = remaining
+                if remaining.isEmpty || ContinuousClock.now >= deadline {
+                    break
+                }
+                try? await Task.sleep(for: pollInterval)
+            }
+            return remaining.isEmpty ? .removed : .pendingRemoval(remaining)
+        }
+    }
+#endif
