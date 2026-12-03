@@ -80,20 +80,28 @@ private actor GatedBiometricAuthPort: BiometricAuthPort {
 @MainActor
 private final class TrackingDisplaySink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
+    var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
+    var onReadyForDisplayChanged: ((Bool) -> Void)?
     private(set) var enqueuedCount = 0
     private(set) var flushCount = 0
 
     func enqueue(_: CMSampleBuffer) {
         enqueuedCount += 1
+        isReadyForDisplay = true
+        onReadyForDisplayChanged?(true)
     }
 
     func flushAndReset() {
         flushCount += 1
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
     }
 
     func flushAndRemoveDisplayedImage() {
         flushCount += 1
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
     }
 }
 

@@ -104,18 +104,36 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 @MainActor
 final class DisplayFocusTestSink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
+    var isReadyForDisplay = true
+    var autoReadyOnEnqueue = true
     var onStatusDidFail: (() -> Void)?
+    var onReadyForDisplayChanged: ((Bool) -> Void)?
     private(set) var enqueuedCount = 0
     private(set) var flushRemoveCount = 0
 
     func enqueue(_: CMSampleBuffer) {
         enqueuedCount += 1
+        if autoReadyOnEnqueue {
+            isReadyForDisplay = true
+            onReadyForDisplayChanged?(true)
+        }
     }
 
-    func flushAndReset() {}
+    func flushAndReset() {
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
+    }
 
     func flushAndRemoveDisplayedImage() {
         flushRemoveCount += 1
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
+    }
+
+    func markReadyForDisplay() {
+        layerStatus = .rendering
+        isReadyForDisplay = true
+        onReadyForDisplayChanged?(true)
     }
 }
 

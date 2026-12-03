@@ -11,9 +11,12 @@ import UIKit
 @MainActor
 private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
+    var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
+    var onReadyForDisplayChanged: ((Bool) -> Void)?
     private(set) var enqueuedBuffers: [CMSampleBuffer] = []
     private(set) var flushAndResetCount = 0
+    private(set) var flushAndRemoveCount = 0
 
     func enqueue(_ sampleBuffer: CMSampleBuffer) {
         enqueuedBuffers.append(sampleBuffer)
@@ -22,15 +25,27 @@ private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     func flushAndReset() {
         flushAndResetCount += 1
         layerStatus = .unknown
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
     }
 
     func flushAndRemoveDisplayedImage() {
         flushAndResetCount += 1
+        flushAndRemoveCount += 1
         layerStatus = .unknown
+        isReadyForDisplay = false
+        onReadyForDisplayChanged?(false)
+    }
+
+    func markReadyForDisplay() {
+        layerStatus = .rendering
+        isReadyForDisplay = true
+        onReadyForDisplayChanged?(true)
     }
 
     func simulateFailure() {
         layerStatus = .failed
+        isReadyForDisplay = false
         onStatusDidFail?()
     }
 }
@@ -280,6 +295,63 @@ struct HardwareVideoRendererTests {
         )
         let renderer = HardwareVideoRenderer(sink: SpyVideoDisplaySink())
         #expect(renderer.decodeFrame(badTimestampPacket) == .failed(.invalidTimestamp))
+    }
+
+    @Test("Revision transition flushes displayed image and waits for sink readiness before advancing revision")
+    func revisionChangeFlushesDisplayedImageAndWaitsForReadiness() throws {
+        let (rawKey, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let sink = SpyVideoDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+
+        let rev1Key = try VideoFramePacket(
+            surfaceRevision: 1,
+            sequence: 0,
+            timestampUs: 1_000_000,
+            codec: .h264,
+            isKeyframe: true,
+            width: 320,
+            height: 180,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(renderer.presentedSurfaceRevision == 1)
+
+        renderer.applyAuthoritativeSurfaceRevision(2)
+        #expect(sink.flushAndRemoveCount == 1)
+        #expect(renderer.presentedSurfaceRevision == nil)
+
+        let rev2Key = try VideoFramePacket(
+            surfaceRevision: 2,
+            sequence: 0,
+            timestampUs: 1_016_667,
+            codec: .h264,
+            isKeyframe: true,
+            width: 320,
+            height: 180,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(rev2Key) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(renderer.presentedSurfaceRevision == nil)
+
+        sink.markReadyForDisplay()
+        #expect(renderer.presentedSurfaceRevision == 2)
+
+        let rev3Key = try VideoFramePacket(
+            surfaceRevision: 3,
+            sequence: 0,
+            timestampUs: 1_033_333,
+            codec: .h264,
+            isKeyframe: true,
+            width: 320,
+            height: 180,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(rev3Key) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(sink.flushAndRemoveCount == 2)
+        #expect(renderer.presentedSurfaceRevision == nil)
+
+        sink.markReadyForDisplay()
+        #expect(renderer.presentedSurfaceRevision == 3)
     }
 }
 
