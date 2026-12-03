@@ -66,9 +66,26 @@ public extension InputEngine {
         return true
     }
 
-    func invalidateSurface(sessionID: UUID, reason: SurfaceChangeReason) {
+    func invalidateSurface(
+        sessionID: UUID,
+        token: SurfaceToken? = nil,
+        reason: SurfaceChangeReason
+    ) {
         guard activeSessionID == sessionID else {
             return
+        }
+        if let token {
+            let matches: Bool = switch surfaceState {
+            case let .changing(pending):
+                pending == token
+            case let .ready(geometry):
+                geometry.surface == token
+            case .unavailable:
+                false
+            }
+            guard matches else {
+                return
+            }
         }
         surfaceState = .unavailable
         let releaseReason: InputReleaseReason = reason == .disconnect ? .disconnect : .surfaceChanged

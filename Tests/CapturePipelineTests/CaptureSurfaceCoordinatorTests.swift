@@ -31,6 +31,24 @@
         private var windowFrameHandler: (@Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void)?
         private var windowInactiveHandlers: [UUID: @Sendable () -> Void] = [:]
         private(set) var lastWindowStreamID: UUID?
+        private var pausedFailDisplayID: UInt32?
+        private var startEnteredContinuation: CheckedContinuation<Void, Never>?
+        private var startResumeContinuation: CheckedContinuation<Void, Never>?
+
+        func armPausedFailure(forDisplayID displayID: UInt32) {
+            pausedFailDisplayID = displayID
+        }
+
+        func waitForPausedStartEntry() async {
+            await withCheckedContinuation { continuation in
+                startEnteredContinuation = continuation
+            }
+        }
+
+        func resumePausedStart() {
+            startResumeContinuation?.resume()
+            startResumeContinuation = nil
+        }
 
         init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
             self.displays = displays
@@ -51,6 +69,15 @@
             configuration _: VideoEncoderConfiguration,
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
         ) async throws(CaptureError) {
+            if pausedFailDisplayID == displayID {
+                pausedFailDisplayID = nil
+                startEnteredContinuation?.resume()
+                startEnteredContinuation = nil
+                await withCheckedContinuation { continuation in
+                    startResumeContinuation = continuation
+                }
+                throw .streamFailed("superseded display failed")
+            }
             guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
             displayFrameHandler = onFrame
         }
@@ -375,6 +402,44 @@
             await #expect(throws: InputEngineError.pointerOutsideSurface) {
                 try await inputEngine.handleSurfaceInput(paddingTap, sessionID: sessionID, sessionPhase: phase)
             }
+        }
+
+        @Test("Superseded display start failure does not invalidate newer surface token or stream")
+        func supersededDisplayFailurePreservesNewerTokenAndStream() async throws {
+            let d1 = DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 1)
+            let d2 = DisplayDescriptor(id: 2, name: "Side", width: 640, height: 360, scaleFactor: 1)
+            let source = FakeSurfaceCaptureSource(displays: [d1, d2])
+            let coordinator = CaptureSessionCoordinator(
+                captureSource: source,
+                encoderFactory: { _ in FastStubEncoder() }
+            )
+            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let sessionID = UUID()
+            await inputEngine.activateSession(sessionID, inputEnabled: true)
+            let bounds = DisplayBounds(originX: 0, originY: 0, width: 1000, height: 500)
+
+            await source.armPausedFailure(forDisplayID: 1)
+            let req1 = DisplaySurfaceStartRequest(ownerID: sessionID, displayID: 1, boundsResolver: { _ in bounds })
+            let failedStart = Task {
+                try? await coordinator.startDisplaySurface(req1, inputEngine: inputEngine) { _ in }
+            }
+            await source.waitForPausedStartEntry()
+
+            let req2 = DisplaySurfaceStartRequest(ownerID: sessionID, displayID: 2, boundsResolver: { _ in bounds })
+            let receipt2 = try await coordinator.startDisplaySurface(req2, inputEngine: inputEngine) { _ in }
+            #expect(await inputEngine.activeSurfaceToken == receipt2.token)
+
+            await source.resumePausedStart()
+            _ = await failedStart.value
+
+            #expect(await inputEngine.activeSurfaceToken == receipt2.token)
+            #expect(await coordinator.isCapturing == true)
+            #expect(await coordinator.activeDisplay?.id == 2)
+
+            await coordinator.stop(ownerID: sessionID, streamID: UUID())
+            #expect(await coordinator.isCapturing == true)
+            await coordinator.stop(ownerID: sessionID, streamID: receipt2.streamID)
+            #expect(await coordinator.isCapturing == false)
         }
 
         private func makeWindowEntry(id: WindowIdentity, title: String) throws -> AdvertisedWindowEntry {

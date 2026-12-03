@@ -70,6 +70,7 @@
 
         public func start(
             ownerID: UUID? = nil,
+            streamID: UUID = UUID(),
             displayID: UInt32?,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
@@ -78,7 +79,6 @@
         ) async throws(CaptureError) -> DisplayDescriptor {
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
-            let streamID = UUID()
             let previous = detachActiveResources()
             activeOwnerID = ownerID
             if let previousStreamID = previous.streamID {
@@ -186,8 +186,11 @@
             await applyCongestionUpdate(snapshot, requiredOwnerID: ownerID)
         }
 
-        public func stop(ownerID: UUID? = nil) async {
+        public func stop(ownerID: UUID? = nil, streamID: UUID? = nil) async {
             if let ownerID, activeOwnerID != ownerID {
+                return
+            }
+            if let streamID, activeStreamID != streamID {
                 return
             }
             captureEpoch &+= 1

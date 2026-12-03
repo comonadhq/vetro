@@ -178,6 +178,9 @@ extension HostSessionController {
             }
         case let .failure(error):
             await pushLatestDisplays(sessionID: sessionID, on: host)
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                return
+            }
             let rejection: SurfaceRejectionReason = switch error {
             case .displayNotFound, .noDisplaysAvailable:
                 .displayNotFound

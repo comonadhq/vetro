@@ -82,6 +82,7 @@ extension HostSessionController {
             switch result {
             case let .success(receipt):
                 await pushLatestDisplays(sessionID: context.sessionID, on: host)
+                guard isSurfaceOperationCurrent(context.opEpoch, sessionID: context.sessionID) else { return }
                 if let outcome = try? SurfaceOutcome(
                     requestID: context.requestID,
                     surfaceRevision: receipt.token.revision,
@@ -113,6 +114,7 @@ extension HostSessionController {
     ) async {
         if !context.hadVirtualBefore {
             surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: context.sessionID)
+            guard isSurfaceOperationCurrent(context.opEpoch, sessionID: context.sessionID) else { return }
             let fallback = DisplayFallbackRequest(
                 requestID: context.requestID,
                 opEpoch: context.opEpoch,
@@ -209,10 +211,11 @@ extension HostSessionController {
                 try? await arbiter.sendFrame(frame, forSession: sessionID)
             }
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
-                if surfaceState.activeWindowStreamID == streamID {
-                    surfaceState.activeWindowStreamID = nil
-                }
-                await captureCoordinator.stop(ownerID: sessionID)
+                await cleanupSupersededSurface(
+                    sessionID: sessionID,
+                    streamID: receipt.streamID,
+                    token: receipt.token
+                )
                 return
             }
             if let outcome = try? SurfaceOutcome(
@@ -307,6 +310,7 @@ extension HostSessionController {
         let aspect = virtualID != nil
             ? await virtualDisplayManager.activeVirtualDisplayAspect(for: request.sessionID)
             : nil
+        guard isSurfaceOperationCurrent(request.opEpoch, sessionID: request.sessionID) else { return }
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
         let options = DisplayActivationOptions(
             displayID: preferredID,
@@ -387,7 +391,11 @@ extension HostSessionController {
                     try? await arbiter.sendFrame(frame, forSession: sessionID)
                 }
             guard activeSessionID == sessionID, isSharingBadgeVisible else {
-                await captureCoordinator.stop(ownerID: sessionID)
+                await cleanupSupersededSurface(
+                    sessionID: sessionID,
+                    streamID: receipt.streamID,
+                    token: receipt.token
+                )
                 return .failure(.encoderInvalidated)
             }
             return .success(receipt)
@@ -412,6 +420,14 @@ extension HostSessionController {
             }
             return .failure(error)
         }
+    }
+
+    func cleanupSupersededSurface(sessionID: UUID, streamID: UUID, token: SurfaceToken) async {
+        if surfaceState.activeWindowStreamID == streamID {
+            surfaceState.activeWindowStreamID = nil
+        }
+        await captureCoordinator.stop(ownerID: sessionID, streamID: streamID)
+        await inputEngine.invalidateSurface(sessionID: sessionID, token: token, reason: .captureFailed)
     }
 
     func isEncoderSetupFailure(_ error: CaptureError) -> Bool {

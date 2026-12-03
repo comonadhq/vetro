@@ -129,9 +129,11 @@
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> CaptureSurfaceReceipt {
             let token = try await beginSurfaceOrThrow(ownerID: request.ownerID, inputEngine: inputEngine)
+            let streamID = UUID()
             do throws(CaptureError) {
                 let selected = try await start(
                     ownerID: request.ownerID,
+                    streamID: streamID,
                     displayID: request.displayID,
                     codec: request.codec,
                     profile: request.profile,
@@ -139,8 +141,12 @@
                     onEncodedPacket: onEncodedPacket
                 )
                 guard let bounds = request.boundsResolver(selected.id) else {
-                    await stop(ownerID: request.ownerID)
-                    await inputEngine.invalidateSurface(sessionID: request.ownerID, reason: .captureFailed)
+                    await stop(ownerID: request.ownerID, streamID: streamID)
+                    await inputEngine.invalidateSurface(
+                        sessionID: request.ownerID,
+                        token: token,
+                        reason: .captureFailed
+                    )
                     throw .displayNotFound(selected.id)
                 }
                 let committed = await inputEngine.commitSurface(
@@ -148,13 +154,13 @@
                     token: token
                 )
                 guard committed else {
-                    await stop(ownerID: request.ownerID)
+                    await stop(ownerID: request.ownerID, streamID: streamID)
                     throw .encoderInvalidated
                 }
                 let info = try makeDisplaySurfaceInfo(selected, isVirtual: request.isVirtual, aspect: request.aspect)
-                return CaptureSurfaceReceipt(surface: .display(info), token: token, streamID: activeStreamID ?? UUID())
+                return CaptureSurfaceReceipt(surface: .display(info), token: token, streamID: streamID)
             } catch {
-                await inputEngine.invalidateSurface(sessionID: request.ownerID, reason: .captureFailed)
+                await inputEngine.invalidateSurface(sessionID: request.ownerID, token: token, reason: .captureFailed)
                 throw error
             }
         }
@@ -285,7 +291,11 @@
                 )
             } catch {
                 await cleanupAfterStartFailure(epoch: context.epoch, streamID: streamID, encoder: activeEncoder)
-                await inputEngine.invalidateSurface(sessionID: context.ownerID, reason: .captureFailed)
+                await inputEngine.invalidateSurface(
+                    sessionID: context.ownerID,
+                    token: context.initialToken,
+                    reason: .captureFailed
+                )
                 throw error
             }
         }
