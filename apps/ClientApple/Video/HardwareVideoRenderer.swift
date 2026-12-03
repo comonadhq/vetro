@@ -194,6 +194,7 @@ final class HardwareVideoRenderer {
     private var lastAuthoritativeNonZeroRevision: UInt64 = 0
     private var flushedEarlySurfaceRevision: UInt64 = 0
     private var surfaceAuthoritativelyUnavailable = false
+    private var pendingKeyframeAfterUnavailable = false
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -236,6 +237,7 @@ final class HardwareVideoRenderer {
         lastAuthoritativeNonZeroRevision = 0
         flushedEarlySurfaceRevision = 0
         surfaceAuthoritativelyUnavailable = false
+        pendingKeyframeAfterUnavailable = false
     }
 
     func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
@@ -259,7 +261,9 @@ final class HardwareVideoRenderer {
             return
         }
         let wasUnavailable = surfaceAuthoritativelyUnavailable
+        let needsDeferredRecoveryKeyframe = pendingKeyframeAfterUnavailable
         surfaceAuthoritativelyUnavailable = false
+        pendingKeyframeAfterUnavailable = false
         if wasUnavailable {
             keyframeRequestInFlight = false
         }
@@ -279,8 +283,7 @@ final class HardwareVideoRenderer {
             keyframeRequestInFlight = false
         } else if pendingSurfaceRevision == nil,
                   presentedSurfaceRevision == nil,
-                  flushedEarlySurfaceRevision >= revision ||
-                  (wasUnavailable && recoveryState == .recoveringAfterFailure) {
+                  flushedEarlySurfaceRevision >= revision || needsDeferredRecoveryKeyframe {
             flushedEarlySurfaceRevision = 0
             requestKeyframeIfNeeded()
         }
@@ -292,7 +295,9 @@ final class HardwareVideoRenderer {
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
         recoveryState = .recoveringAfterFailure
-        if !surfaceAuthoritativelyUnavailable {
+        if surfaceAuthoritativelyUnavailable {
+            pendingKeyframeAfterUnavailable = true
+        } else {
             requestKeyframeIfNeeded()
         }
     }

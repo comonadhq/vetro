@@ -420,6 +420,19 @@ extension ClientDisplayAndFocusTests {
         sink.markReadyForDisplay()
         #expect(renderer.presentedSurfaceRevision == 2)
     }
+
+    @Test("Display failure during outage still requests keyframe after repeated revision zero")
+    func displayFailureDuringOutageSurvivesRepeatedRevisionZero() {
+        let renderer = HardwareVideoRenderer(sink: SpyVideoDisplaySink())
+        renderer.applyAuthoritativeSurfaceRevision(1)
+        renderer.applyAuthoritativeSurfaceRevision(0)
+        renderer.handleDisplayLayerFailure()
+        #expect(renderer.keyframeRequestCount == 0)
+
+        renderer.applyAuthoritativeSurfaceRevision(0)
+        renderer.applyAuthoritativeSurfaceRevision(2)
+        #expect(renderer.keyframeRequestCount == 1)
+    }
 }
 
 private func makeH264Packet(
