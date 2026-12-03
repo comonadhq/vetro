@@ -58,6 +58,7 @@ struct TransportIntegrationTests {
             clientName: "Alex iPhone"
         )
         #expect(try await peerStore.loadPeers().count == 1)
+        try await waitForNetworkTestCondition(label: "tailscale") { connectedKinds.withLock { $0.count >= 1 } }
         #expect(connectedKinds.withLock { $0.last } == .tailscaleDirect)
         await authorizedClient.close()
 
@@ -65,6 +66,7 @@ struct TransportIntegrationTests {
         let whoisBeforeLAN = await fakeLocalAPI.whoisCallCount
         _ = try await authorizedClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         #expect(await fakeLocalAPI.whoisCallCount == whoisBeforeLAN)
+        try await waitForNetworkTestCondition(label: "LAN") { connectedKinds.withLock { $0.count >= 2 } }
         #expect(connectedKinds.withLock { $0.last } == .localNetwork)
         await authorizedClient.close()
     }
