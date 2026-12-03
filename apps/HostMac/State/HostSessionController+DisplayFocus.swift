@@ -219,22 +219,11 @@ extension HostSessionController {
         switch mutation {
         case .superseded:
             return
-        case let .viewOnlyBlocked(restoreDisplayID, restoreAspect):
-            if let restoreDisplayID {
-                let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-                let options = DisplayActivationOptions(
-                    displayID: restoreDisplayID,
-                    isVirtual: true,
-                    aspect: restoreAspect,
-                    codec: surfaceState.activeCodec,
-                    welcomeGate: gate
-                )
-                _ = await activateDisplaySurface(options, sessionID: sessionID)
-            }
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-            await rejectPreservingCurrentSurface(
+        case let .viewOnlyBlocked(plan):
+            await publishViewOnlyRollbackOutcome(
+                plan,
                 requestID: requestID,
-                rejection: .viewOnlyBlocked,
+                opEpoch: opEpoch,
                 sessionID: sessionID,
                 on: host
             )

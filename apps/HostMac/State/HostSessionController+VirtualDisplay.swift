@@ -5,9 +5,20 @@ import InputEngine
 import NetworkAdapters
 import RateControl
 
+struct VirtualDisplayRollbackTarget {
+    let displayID: UInt32
+    let isVirtual: Bool
+    let aspect: DisplayAspect?
+}
+
+struct ViewOnlyRollbackPlan {
+    let invalidatedSurface: Bool
+    let restoreTarget: VirtualDisplayRollbackTarget?
+}
+
 enum VirtualDisplayMutationOutcome {
     case superseded
-    case viewOnlyBlocked(restoreDisplayID: UInt32?, restoreAspect: DisplayAspect?)
+    case viewOnlyBlocked(ViewOnlyRollbackPlan)
     case disabled
     case configured(resolution: VirtualDisplayResolution, hadVirtualBefore: Bool, request: VirtualDisplayRequest)
 }
@@ -33,16 +44,27 @@ extension HostSessionController {
     ) async -> VirtualDisplayMutationOutcome {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
         guard !isViewOnly, !isForcedViewOnly else {
-            return .viewOnlyBlocked(restoreDisplayID: nil, restoreAspect: nil)
+            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
+        }
+        let priorPhysicalID: UInt32? = if case let .display(info) = surfaceState.activeOutcome?.surface,
+                                          !info.isVirtual {
+            info.displayID
+        } else {
+            nil
         }
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .selection)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
         let existingVirtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
         let previousRequest = surfaceState.activeVirtualRequest
         let previousAspect = surfaceState.activeVirtualAspect
+        let rollbackTarget = makeRollbackTarget(
+            existingVirtualID: existingVirtualID,
+            previousAspect: previousAspect,
+            priorPhysicalID: priorPhysicalID
+        )
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
         guard !isViewOnly, !isForcedViewOnly else {
-            return .viewOnlyBlocked(restoreDisplayID: existingVirtualID, restoreAspect: previousAspect)
+            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
         }
         guard let request else {
             surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
@@ -65,12 +87,26 @@ extension HostSessionController {
                 existingVirtualID: existingVirtualID,
                 previousRequest: previousRequest
             )
-            return .viewOnlyBlocked(restoreDisplayID: existingVirtualID, restoreAspect: previousAspect)
+            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
         }
         if case .virtualDisplay = resolution {
             surfaceState.activeVirtualRequest = request
         }
         return .configured(resolution: resolution, hadVirtualBefore: existingVirtualID != nil, request: request)
+    }
+
+    private func makeRollbackTarget(
+        existingVirtualID: UInt32?,
+        previousAspect: DisplayAspect?,
+        priorPhysicalID: UInt32?
+    ) -> VirtualDisplayRollbackTarget? {
+        if let existingVirtualID {
+            return VirtualDisplayRollbackTarget(displayID: existingVirtualID, isVirtual: true, aspect: previousAspect)
+        }
+        if let priorPhysicalID {
+            return VirtualDisplayRollbackTarget(displayID: priorPhysicalID, isVirtual: false, aspect: nil)
+        }
+        return nil
     }
 
     private func rollbackVirtualDisplayMutation(
@@ -84,6 +120,60 @@ extension HostSessionController {
             surfaceState.activeVirtualRequest = nil
         } else if let previousRequest {
             _ = await virtualDisplayManager.configure(ownerID: sessionID, request: previousRequest)
+        }
+    }
+
+    func publishViewOnlyRollbackOutcome(
+        _ plan: ViewOnlyRollbackPlan,
+        requestID: UUID,
+        opEpoch: UInt64,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard plan.invalidatedSurface else {
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .viewOnlyBlocked,
+                sessionID: sessionID,
+                on: host
+            )
+            return
+        }
+        guard let restoreTarget = plan.restoreTarget else {
+            let fallback = DisplayFallbackRequest(
+                requestID: requestID,
+                opEpoch: opEpoch,
+                reason: .noDisplays,
+                rejection: .viewOnlyBlocked,
+                sessionID: sessionID
+            )
+            await fallbackToAvailableDisplay(fallback, on: host)
+            return
+        }
+        let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+        let options = DisplayActivationOptions(
+            displayID: restoreTarget.displayID,
+            isVirtual: restoreTarget.isVirtual,
+            aspect: restoreTarget.aspect,
+            codec: surfaceState.activeCodec,
+            welcomeGate: gate
+        )
+        let restored = await activateDisplaySurface(options, sessionID: sessionID)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+        switch restored {
+        case let .success(receipt):
+            if let outcome = try? SurfaceOutcome(
+                requestID: requestID,
+                surfaceRevision: receipt.token.revision,
+                surface: receipt.surface,
+                rejection: .viewOnlyBlocked
+            ) {
+                await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+            }
+        case let .failure(error):
+            let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .viewOnlyBlocked)
+            await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
         }
     }
 

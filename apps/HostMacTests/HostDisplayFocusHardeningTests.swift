@@ -238,6 +238,15 @@ struct HostDisplayFocusHardeningTests {
 
         #expect(modeReply.rejection == .viewOnlyBlocked)
         #expect(await vdProvider.activeAspect == .viewport)
+        #expect(await modeReply.surfaceRevision == (controller.inputEngine.activeSurfaceToken?.revision))
+
+        await controller.setViewOnly(false)
+        let resumedKey = try SurfaceInput(
+            surfaceRevision: modeReply.surfaceRevision,
+            event: .key(scancode: 4, isDown: true, modifiers: [])
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: resumedKey))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 
         await client.close()
         await controller.stopHosting()
