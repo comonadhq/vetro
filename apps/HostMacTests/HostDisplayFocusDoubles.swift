@@ -12,6 +12,7 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
     private var activeWindowStreamID: UUID?
     private var windowFrameHandlers: [UUID: WindowFrameHandler] = [:]
     private var windowInactiveHandlers: [UUID: @Sendable () -> Void] = [:]
+    private var onStopHook: (@Sendable () async -> Void)?
 
     init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
         self.displays = displays
@@ -28,6 +29,10 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
 
     func setListFailure(_ error: CaptureError?) {
         listFailure = error
+    }
+
+    func setOnStopHook(_ hook: (@Sendable () async -> Void)?) {
+        onStopHook = hook
     }
 
     func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
@@ -49,7 +54,12 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
         guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
     }
 
-    func stopCapture(streamID _: UUID?) async {}
+    func stopCapture(streamID _: UUID?) async {
+        if let hook = onStopHook {
+            onStopHook = nil
+            await hook()
+        }
+    }
 
     func listWindows(catalogRevision: UInt64) async throws(CaptureError) -> [AdvertisedWindowEntry] {
         if let listFailure {

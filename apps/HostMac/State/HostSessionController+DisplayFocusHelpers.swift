@@ -322,12 +322,15 @@ extension HostSessionController {
               activeSessionID == sessionID
         else { return }
         await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
-        guard case let .display(activeInfo) = surfaceState.activeOutcome?.surface,
+        guard let activeOutcome = surfaceState.activeOutcome,
+              case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
         else { return }
         let opEpoch = beginSurfaceOperation()
+        let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
+        await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         await captureCoordinator.stop(ownerID: sessionID)
-        await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         let fallback = DisplayFallbackRequest(
             requestID: nil,

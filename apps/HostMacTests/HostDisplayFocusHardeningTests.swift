@@ -144,8 +144,14 @@ struct HostDisplayFocusHardeningTests {
         }
         #expect(activeInfo.displayID == 2)
 
+        let sawInvalidatedBeforeStop = Mutex(false)
+        await captureDouble.setOnStopHook {
+            let state = await controller.inputEngine.currentSurfaceState
+            sawInvalidatedBeforeStop.withLock { $0 = (state == .unavailable) }
+        }
         await captureDouble.setDisplays([d1])
         await controller.handleSystemDisplaysReconfigured()
+        #expect(sawInvalidatedBeforeStop.withLock { $0 } == true)
         guard case let .display(fallbackInfo) = controller.activeSurfaceOutcome?.surface else {
             Issue.record("Expected fallback to display 1 after unplug")
             return
@@ -153,7 +159,22 @@ struct HostDisplayFocusHardeningTests {
         #expect(fallbackInfo.displayID == 1)
         #expect((controller.activeSurfaceOutcome?.surfaceRevision ?? 0) > selected.surfaceRevision)
 
+        let replacementToken = Mutex<SurfaceToken?>(nil)
+        await captureDouble.setOnStopHook {
+            await MainActor.run { _ = controller.beginSurfaceOperation() }
+            if let sid = await MainActor.run(body: { controller.activeSessionID }),
+               let token = try? await controller.inputEngine.beginSurfaceChange(sessionID: sid, reason: .selection) {
+                _ = await controller.inputEngine.commitSurface(
+                    .display(surface: token, id: 1, bounds: .defaultBounds),
+                    token: token
+                )
+                replacementToken.withLock { $0 = token }
+            }
+        }
         await captureDouble.setDisplays([])
+        await controller.handleSystemDisplaysReconfigured()
+        #expect(await controller.inputEngine.activeSurfaceToken == replacementToken.withLock { $0 })
+
         await controller.handleSystemDisplaysReconfigured()
         #expect(controller.activeSurfaceOutcome?.surface == .unavailable(.noDisplays))
         #expect(await controller.inputEngine.currentSurfaceState == .unavailable)
