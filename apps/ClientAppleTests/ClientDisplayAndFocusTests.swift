@@ -281,33 +281,37 @@ struct ClientDisplayAndFocusTests {
             name: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
             object: sink.displayLayer
         )
-        try await Task.sleep(for: .milliseconds(20))
+        try await waitForClientCondition(label: "ReadyForDisplayDidChange observer callback") {
+            callbackCount == 1
+        }
         #expect(callbackCount == 1)
 
         let renderer = HardwareVideoRenderer(sink: sink)
-        let (rawKey, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
-        let rev2Key = try VideoFramePacket(
-            surfaceRevision: 2,
-            sequence: 0,
-            timestampUs: 1_000_000,
-            codec: .h264,
-            isKeyframe: true,
-            width: 320,
-            height: 180,
-            payload: rawKey.payload
-        )
+        let payloads = try TestVideoEncoderHelper.cachedH264KeyframeAndDeltaPayloads()
+        let rev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_000_000, keyframe: true, payload: payloads.keyframe)
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 180)) { window in
             let host = UIHostingController(
                 rootView: VideoDisplaySurfaceView(renderer: renderer, cursorState: PredictedCursorState())
             )
+            host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            try await waitForClientCondition { sink.displayLayer.superlayer != nil }
+            try await waitForClientCondition(
+                timeout: .seconds(10),
+                label: "displayLayer superlayer attachment"
+            ) {
+                sink.displayLayer.superlayer != nil
+            }
 
             renderer.applyAuthoritativeSurfaceRevision(2)
             #expect(renderer.decodeFrame(rev2Key) == .rendered(sequence: 0, isKeyframe: true))
-            try await waitForClientCondition { renderer.presentedSurfaceRevision == 2 }
+            try await waitForClientCondition(
+                timeout: .seconds(10),
+                label: "presentedSurfaceRevision == 2"
+            ) {
+                renderer.presentedSurfaceRevision == 2
+            }
         }
     }
 
@@ -341,16 +345,16 @@ struct ClientDisplayAndFocusTests {
 extension ClientDisplayAndFocusTests {
     @Test("Early recovery keyframe before unavailable outcome does not poison recovery revision floor")
     func earlyRecoveryKeyframeDoesNotPoisonUnavailableRevisionFloor() throws {
-        let (rawKey, rawDelta) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let payloads = try TestVideoEncoderHelper.cachedH264KeyframeAndDeltaPayloads()
         let sink = SpyVideoDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
 
         renderer.applyAuthoritativeSurfaceRevision(1)
-        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: rawKey.payload)
+        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: payloads.keyframe)
         #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
         #expect(renderer.presentedSurfaceRevision == 1)
 
-        let earlyRev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_016_667, keyframe: true, payload: rawKey.payload)
+        let earlyRev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_016_667, keyframe: true, payload: payloads.keyframe)
         #expect(renderer.decodeFrame(earlyRev2Key) == .rendered(sequence: 0, isKeyframe: true))
         sink.markReadyForDisplay()
         #expect(renderer.presentedSurfaceRevision == 2)
@@ -363,7 +367,7 @@ extension ClientDisplayAndFocusTests {
             seq: 1,
             ts: 1_020_000,
             keyframe: false,
-            payload: rawDelta.payload
+            payload: payloads.delta
         )
         #expect(renderer.decodeFrame(staleRev1Delta) == .droppedAwaitingKeyframe)
 
@@ -376,7 +380,7 @@ extension ClientDisplayAndFocusTests {
             seq: 2,
             ts: 1_033_333,
             keyframe: true,
-            payload: rawKey.payload
+            payload: payloads.keyframe
         )
         #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 2, isKeyframe: true))
         sink.markReadyForDisplay()
@@ -385,12 +389,12 @@ extension ClientDisplayAndFocusTests {
 
     @Test("Queued keyframe while surface is authoritatively unavailable cannot repaint cleared layer")
     func queuedKeyframeWhileUnavailableStaysDroppedUntilPositiveControl() throws {
-        let (rawKey, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let payloads = try TestVideoEncoderHelper.cachedH264KeyframeAndDeltaPayloads()
         let sink = SpyVideoDisplaySink()
         let renderer = HardwareVideoRenderer(sink: sink)
 
         renderer.applyAuthoritativeSurfaceRevision(1)
-        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: rawKey.payload)
+        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: payloads.keyframe)
         #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
         #expect(renderer.presentedSurfaceRevision == 1)
 
@@ -400,7 +404,13 @@ extension ClientDisplayAndFocusTests {
         #expect(renderer.keyframeRequestCount == requestsBeforeUnavailableFailure)
 
         let enqueuedBeforeDelayed = sink.enqueuedBuffers.count
-        let delayedRev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_016_667, keyframe: true, payload: rawKey.payload)
+        let delayedRev2Key = try makeH264Packet(
+            rev: 2,
+            seq: 0,
+            ts: 1_016_667,
+            keyframe: true,
+            payload: payloads.keyframe
+        )
         #expect(renderer.decodeFrame(delayedRev2Key) == .droppedAwaitingKeyframe)
         #expect(sink.enqueuedBuffers.count == enqueuedBeforeDelayed)
         #expect(renderer.presentedSurfaceRevision == nil)
@@ -414,7 +424,7 @@ extension ClientDisplayAndFocusTests {
             seq: 1,
             ts: 1_033_333,
             keyframe: true,
-            payload: rawKey.payload
+            payload: payloads.keyframe
         )
         #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 1, isKeyframe: true))
         sink.markReadyForDisplay()

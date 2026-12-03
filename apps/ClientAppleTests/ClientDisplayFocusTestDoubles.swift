@@ -219,6 +219,9 @@ func makeDisplayFocusClientFixture(
         videoRenderer: renderer,
         enableBonjour: false,
         transportFactory: { _ in transport },
+        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+            throw .connectionClosed
+        },
         networkPathMonitor: nil,
         surfaceRequestTimeout: surfaceRequestTimeout
     )
@@ -241,6 +244,7 @@ func makeDisplayFocusClientFixture(
 @MainActor
 func waitForClientCondition(
     timeout: Duration = .seconds(2),
+    label: String = "ClientApple WorkspaceStore condition",
     condition: () async -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + timeout
@@ -250,7 +254,7 @@ func waitForClientCondition(
         }
         try await Task.sleep(for: .milliseconds(10))
     }
-    Issue.record("Timed out waiting for ClientApple WorkspaceStore condition")
+    Issue.record("Timed out waiting for \(label)")
 }
 
 func makeRawV1WelcomeFrame() throws -> WireFrame {
