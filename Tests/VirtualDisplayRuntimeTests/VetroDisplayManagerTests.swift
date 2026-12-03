@@ -43,6 +43,7 @@
         private var onlineDisplays: Set<UInt32> = []
         private var leaseDisplayIDs: [UUID: UInt32] = [:]
         private var pauseNextCreate = false
+        private var createEntered = false
         private var createEnteredContinuation: CheckedContinuation<Void, Never>?
         private var createResumeContinuation: CheckedContinuation<Void, Never>?
 
@@ -64,9 +65,14 @@
 
         func armCreatePause() {
             pauseNextCreate = true
+            createEntered = false
         }
 
         func waitForCreateEntry() async {
+            if createEntered {
+                createEntered = false
+                return
+            }
             await withCheckedContinuation { continuation in
                 createEnteredContinuation = continuation
             }
@@ -89,8 +95,12 @@
             createCalls.append((serial, mode))
             if pauseNextCreate {
                 pauseNextCreate = false
-                createEnteredContinuation?.resume()
-                createEnteredContinuation = nil
+                if let waiter = createEnteredContinuation {
+                    createEnteredContinuation = nil
+                    waiter.resume()
+                } else {
+                    createEntered = true
+                }
                 await withCheckedContinuation { continuation in
                     createResumeContinuation = continuation
                 }

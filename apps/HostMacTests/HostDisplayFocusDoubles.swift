@@ -141,6 +141,7 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     var releaseAllCount = 0
     private var beforeConfigureHook: (@Sendable () async -> Void)?
     private var pauseNextConfigure = false
+    private var configureEntered = false
     private var configureEnteredContinuation: CheckedContinuation<Void, Never>?
     private var configureResumeContinuation: CheckedContinuation<Void, Never>?
 
@@ -154,9 +155,14 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
 
     func armConfigurePause() {
         pauseNextConfigure = true
+        configureEntered = false
     }
 
     func waitForConfigureEntry() async {
+        if configureEntered {
+            configureEntered = false
+            return
+        }
         await withCheckedContinuation { continuation in
             configureEnteredContinuation = continuation
         }
@@ -181,8 +187,12 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
         }
         if pauseNextConfigure {
             pauseNextConfigure = false
-            configureEnteredContinuation?.resume()
-            configureEnteredContinuation = nil
+            if let waiter = configureEnteredContinuation {
+                configureEnteredContinuation = nil
+                waiter.resume()
+            } else {
+                configureEntered = true
+            }
             await withCheckedContinuation { continuation in
                 configureResumeContinuation = continuation
             }
