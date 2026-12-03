@@ -128,9 +128,32 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     var unavailable = false
     var releaseCount = 0
     var releaseAllCount = 0
+    private var beforeConfigureHook: (@Sendable () async -> Void)?
+    private var pauseNextConfigure = false
+    private var configureEnteredContinuation: CheckedContinuation<Void, Never>?
+    private var configureResumeContinuation: CheckedContinuation<Void, Never>?
 
     init(captureDouble: HostSurfaceCaptureDouble) {
         self.captureDouble = captureDouble
+    }
+
+    func setBeforeConfigureHook(_ hook: (@Sendable () async -> Void)?) {
+        beforeConfigureHook = hook
+    }
+
+    func armConfigurePause() {
+        pauseNextConfigure = true
+    }
+
+    func waitForConfigureEntry() async {
+        await withCheckedContinuation { continuation in
+            configureEnteredContinuation = continuation
+        }
+    }
+
+    func resumePausedConfigure() {
+        configureResumeContinuation?.resume()
+        configureResumeContinuation = nil
     }
 
     func setFailNextApply(_ value: Bool) {
@@ -142,6 +165,17 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     }
 
     func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
+        if let beforeConfigureHook {
+            await beforeConfigureHook()
+        }
+        if pauseNextConfigure {
+            pauseNextConfigure = false
+            configureEnteredContinuation?.resume()
+            configureEnteredContinuation = nil
+            await withCheckedContinuation { continuation in
+                configureResumeContinuation = continuation
+            }
+        }
         if unavailable {
             return .physicalDisplayRequired(.unavailable)
         }

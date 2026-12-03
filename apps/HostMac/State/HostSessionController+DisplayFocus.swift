@@ -12,6 +12,7 @@ struct HostDisplaySurfaceState {
     var windowCatalogRevision = RevisionCounter()
     var advertisedWindows: [WindowIdentity: AdvertisedWindowEntry] = [:]
     var activeVirtualAspect: DisplayAspect?
+    var activeVirtualRequest: VirtualDisplayRequest?
     var lastReleaseReceipt: DisplayReleaseReceipt?
     var surfaceStatusSummary: String?
     var displayObserver: DisplayReconfigurationObserver?
@@ -25,6 +26,7 @@ struct HostDisplaySurfaceState {
         windowCatalogRevision = RevisionCounter()
         advertisedWindows.removeAll()
         activeVirtualAspect = nil
+        activeVirtualRequest = nil
         surfaceStatusSummary = nil
         surfaceOperationEpoch &+= 1
         activeWindowStreamID = nil
@@ -210,38 +212,45 @@ extension HostSessionController {
             return
         }
         let opEpoch = beginSurfaceOperation()
-        let hadVirtualBefore = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID) != nil
-        guard let request else {
-            await disableVirtualDisplay(requestID: requestID, opEpoch: opEpoch, sessionID: sessionID, on: host)
+        let mutation = await performSerializedVirtualDisplayMutation(
+            request: request,
+            opEpoch: opEpoch,
+            sessionID: sessionID
+        )
+        switch mutation {
+        case .superseded:
             return
-        }
-        let resolution = await virtualDisplayManager.configure(ownerID: sessionID, request: request)
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
-            if !hadVirtualBefore {
-                _ = await virtualDisplayManager.release(ownerID: sessionID)
+        case let .viewOnlyBlocked(restoreDisplayID, restoreAspect):
+            if let restoreDisplayID {
+                let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+                let options = DisplayActivationOptions(
+                    displayID: restoreDisplayID,
+                    isVirtual: true,
+                    aspect: restoreAspect,
+                    codec: surfaceState.activeCodec,
+                    welcomeGate: gate
+                )
+                _ = await activateDisplaySurface(options, sessionID: sessionID)
             }
-            return
-        }
-        guard !isViewOnly, !isForcedViewOnly else {
-            if !hadVirtualBefore {
-                surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
-            }
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
                 rejection: .viewOnlyBlocked,
                 sessionID: sessionID,
                 on: host
             )
-            return
+        case .disabled:
+            await finishDisableVirtualDisplay(requestID: requestID, opEpoch: opEpoch, sessionID: sessionID, on: host)
+        case let .configured(resolution, hadVirtualBefore, configuredRequest):
+            let context = VirtualDisplayApplyContext(
+                requestID: requestID,
+                request: configuredRequest,
+                hadVirtualBefore: hadVirtualBefore,
+                opEpoch: opEpoch,
+                sessionID: sessionID
+            )
+            await applyVirtualDisplayResolution(resolution, context: context, on: host)
         }
-        let context = VirtualDisplayApplyContext(
-            requestID: requestID,
-            request: request,
-            hadVirtualBefore: hadVirtualBefore,
-            opEpoch: opEpoch,
-            sessionID: sessionID
-        )
-        await applyVirtualDisplayResolution(resolution, context: context, on: host)
     }
 
     func handleListWindows(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {

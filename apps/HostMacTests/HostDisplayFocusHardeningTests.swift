@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -156,6 +157,66 @@ struct HostDisplayFocusHardeningTests {
         await controller.handleSystemDisplaysReconfigured()
         #expect(controller.activeSurfaceOutcome?.surface == .unavailable(.noDisplays))
         #expect(await controller.inputEngine.currentSurfaceState == .unavailable)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Virtual display mutation closes input first and rolls back mode if View-Only wins")
+    func virtualDisplayMutationClosesInputBeforeConfigureAndRollsBackOnViewOnly() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreet(
+            controller: controller,
+            hostKey: hostKey,
+            expectInputEnabled: true
+        )
+
+        let keyDown = try SurfaceInput(surfaceRevision: 1, event: .key(scancode: 4, isDown: true, modifiers: []))
+            .encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        let sawClosedBeforeConfigure = Mutex(false)
+        await vdProvider.setBeforeConfigureHook {
+            let held = await controller.inputEngine.hasHeldInputs
+            let state = await controller.inputEngine.currentSurfaceState
+            sawClosedBeforeConfigure.withLock { $0 = !held && state == .unavailable }
+        }
+        let reqCreate = UUID()
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        try await sendControl(
+            .configureVirtualDisplay(
+                requestID: reqCreate,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        _ = try await awaitSurfaceOutcome(matching: reqCreate, on: client)
+        #expect(sawClosedBeforeConfigure.withLock { $0 } == true)
+
+        await vdProvider.setBeforeConfigureHook(nil)
+        await vdProvider.armConfigurePause()
+        let reqMode = UUID()
+        try await sendControl(
+            .configureVirtualDisplay(
+                requestID: reqMode,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)
+            ),
+            on: client
+        )
+        await vdProvider.waitForConfigureEntry()
+        let viewOnlyTask = Task { @MainActor in await controller.setViewOnly(true) }
+        try await Task.sleep(for: .milliseconds(20))
+        await vdProvider.resumePausedConfigure()
+        let modeReply = try await awaitSurfaceOutcome(matching: reqMode, on: client)
+        await viewOnlyTask.value
+
+        #expect(modeReply.rejection == .viewOnlyBlocked)
+        #expect(await vdProvider.activeAspect == .viewport)
 
         await client.close()
         await controller.stopHosting()
