@@ -56,7 +56,9 @@ extension HostSessionController {
         _ activation: WindowSurfaceActivation,
         on host: HostSessionArbiter
     ) async {
-        guard let arbiter = sessionArbiter else { return }
+        guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: activation.sessionID),
+              let arbiter = sessionArbiter
+        else { return }
         let entry = activation.entry
         let sessionID = activation.sessionID
         let streamID = UUID()

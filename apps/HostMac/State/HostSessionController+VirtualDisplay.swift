@@ -194,8 +194,8 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         guard plan.invalidatedSurface else {
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
             await rejectPreservingCurrentSurface(
                 requestID: requestID,
                 rejection: .viewOnlyBlocked,
