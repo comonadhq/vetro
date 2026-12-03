@@ -99,6 +99,10 @@
         }
 
         func unblockAll() {
+            createEnteredCont?.resume()
+            createEnteredCont = nil
+            onlineCheckEnteredCont?.resume()
+            onlineCheckEnteredCont = nil
             resumeCreate()
             resumeOnlineCheck()
             onlineDisplays.removeAll()
@@ -291,6 +295,9 @@
 
             let secondCheckObserved = await Self.awaitGate(timeout: .seconds(2)) {
                 await driver.waitForOnlineCheck(of: secondID)
+            }
+            if !secondCheckObserved {
+                await driver.unblockAll()
             }
             #expect(secondCheckObserved)
             #expect(await driver.onlineCheckCount(for: firstID) == firstChecksBeforeResume)
