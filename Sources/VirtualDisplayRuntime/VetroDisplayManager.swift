@@ -32,7 +32,12 @@
                     }
                 }
                 let timerTask = Task {
-                    try? await Task.sleep(until: deadline)
+                    do {
+                        try await Task.sleep(until: deadline)
+                    } catch {
+                        return
+                    }
+                    guard !Task.isCancelled else { return }
                     if cancelOnTimeout {
                         task.cancel()
                     }
@@ -40,8 +45,8 @@
                 }
                 Task {
                     let result = await task.value
-                    timerTask.cancel()
                     resumeOnce(result)
+                    timerTask.cancel()
                 }
             }
         }
