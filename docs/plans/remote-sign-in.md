@@ -29,6 +29,7 @@ Cloudflare Tunnel gets the same flow in S3.
 - `cloudflared tunnel login` gives a `cert.pem` for one zone. It creates tunnels and DNS routes. No source states its Access permission.
 - No earlier attempt exists. A search of all branches for `tsnet`, `libtailscale` and `TailscaleKit` gives 0 hits.
 - The cited facts are on branch `research/remote-sign-in-embedded-tailnet` in `docs/research/remote-sign-in-embedded-tailnet.md`.
+- The design sketch is on branch `sketch/remote-sign-in`. Its types compile, and its rationale is `docs/research/remote-sign-in-sketch-rationale.md`.
 - Proposed glossary terms. S1 adds them to `CONTEXT.md`:
   - **Tailnet Node**. The Tailscale node that Vetro runs inside the Host or Client process, named `<device>-vetro`. _Avoid_. VPN, Tailscale app. _Code_. `TailnetNode`.
   - **Remote Setup**. The Host flow that signs in to a remote provider, shows one Pairing QR, and shows each Client that joins. _Avoid_. onboarding wizard, sign-up.
@@ -83,14 +84,14 @@ Done when. A Personal user with no Tailscale app reaches a cellular Session with
 | D5 | rule | The QR carries no tailnet auth key and no secret that lives past the 120 s Pairing ticket | Put a reusable auth key in the QR | one-way | default | plan |
 | D6 | rule | The Client starts its node only after the Personal check passes, only in the foreground, and never from saved state on Free | Start the node at launch for each tier | two-way | default | plan |
 | D7 | tech | Node names are lowercase DNS labels of 63 bytes or fewer that end in `-vetro`. The UI shows the name that Tailscale gives back | Let `tsnet` cut the name | two-way | default | plan |
-| D8 | tech | Each node sets `TS_NO_LOGS_NO_SUPPORT` and keeps state in the app container with mode 0600 and data protection | Send node logs to the Tailscale log service | two-way | default | plan |
+| D8 | tech | Each node sets `TS_NO_LOGS_NO_SUPPORT` and keeps its state encrypted with a Keychain key in the app container | Send node logs to the Tailscale log service | two-way | default | plan |
 | D9 | rule | The Host saves the Tailscale user who signed it in, and after each start allows only that user. Other users and tags need an opt-in | Allow each peer in the tailnet, the current unsaved default | two-way | default | plan |
 | D10 | rule | The Client pairs over LAN first when it can, so the first success never waits on a sign-in | Block the pairing until the tailnet join ends | two-way | default | plan |
-| D11 | tech | Pairing QR v2 replaces v1 with one grammar of typed routes, the tailnet suffix, the Host node ID and the signer account name | Keep v1 and v2 decoders side by side | one-way | default | plan |
-| D12 | tech | Direct QUIC stays. A Vetro Go module on `tsnet` relays datagrams to the loopback QUIC listener, and the relay ingress marks each flow as tailnet | Run Dual-WSS over tailnet TCP | one-way | default | plan |
-| D13 | tech | Vetro owns a small Go module on `tsnet`. CI builds it into an xcframework and SwiftPM takes it as a binary target with a checksum | Stock libtailscale C API, which has no datagram API | two-way | default | plan |
-| D14 | tech | The Tailnet Node replaces the system Tailscale app route, and S1 deletes `TailscaleSystemLocalAPIClient` | Keep both Tailscale routes | one-way | default | plan |
-| D15 | tech | The tailnet route names the Host by its stable node ID and a fixed tailnet port, so a restart or a new IP needs no new Pairing | Save the `100.x` address and the loopback port | one-way | default | plan |
+| D11 | tech | Pairing QR v2 replaces v1 with one grammar. The tailnet route is `ts://<node>.<tailnet>.ts.net`. Unknown fields are ignored, as in v1 | Keep v1 and v2 decoders side by side | one-way | default | sketch/remote-sign-in |
+| D12 | tech | Direct QUIC stays. A Vetro Go relay sends `tsnet` UDP to a loopback socket for each flow and gives the real `100.y` peer to `/whois` | Dual-WSS over tailnet TCP, where TCP loss stalls input | one-way | default | sketch/remote-sign-in |
+| D13 | tech | Local package `Packages/VetroTailnet` holds the Go module as a checksummed binary target. Only `project.yml` uses it, so root SwiftPM gates use a fake | A binary target in the root `Package.swift` | two-way | default | sketch/remote-sign-in |
+| D14 | tech | The Tailnet Node replaces the system app route. S1 deletes `TailscaleSystemLocalAPIClient` and narrows the seam to `TailnetPeerVerifier` | Keep both Tailscale routes | one-way | default | sketch/remote-sign-in |
+| D15 | tech | The Host relay listens on tailnet port 47800. The QR also holds the stable node ID, so a restart, new IP or rename needs no new Pairing | Save the `100.x` address and the loopback port | one-way | default | plan |
 | D16 | rule | A Client node joins one tailnet at a time. A switch first names each Host that loses its remote route | One node for each tailnet on one phone | two-way | default | plan |
 | D17 | rule | The QR carries the account name of the Host signer, so a Client on the wrong user or tailnet says which account to use before it dials | The Host sends a deny reason before Noise | one-way | default | plan |
 | D18 | rule | In S2, "Approve on this Mac" opens a Client sign-in URL only for `https://login.tailscale.com`, after an owner click that names the node | Open each URL that a paired Client sends | two-way | default | plan |
@@ -99,18 +100,18 @@ Done when. A Personal user with no Tailscale app reaches a cellular Session with
 
 ```domain
 context Transport
-agg  TailnetNode @ Sources/NetworkAdapters/TailnetNode.swift: TailnetNodeState
+agg  TailnetNode @ Sources/TransportCore/TailnetNodeState.swift: TailnetNodeState
 inv  TN1 TailnetNode: a Client node never runs while the Client tier is Free
 inv  TN2 TailnetNode: a flow from the relay ingress reaches Noise only after whois and the saved signer policy pass
 inv  TN3 TailnetNode: the Pairing QR never carries a tailnet auth key
 inv  TN4 TailnetNode: a Host sign-in as another user ends each tailnet Session of the old identity
-cap  TailnetEngine [network, fs-write] @ Sources/NetworkAdapters/TailnetEngine.swift: start(write), status(read), whois(read), logout(write)
+cap  TailnetNodeDriver [network, fs-write] @ Sources/NetworkAdapters/TailnetNodeDriver.swift: start(write), status(read), whois(read), logout(write)
 step decodePairingURI : string -> PairingPayload
 step nodeName : string -> string
 step classifyRelayFlow : string -> string
 law  L1 TN1 a Free Client never runs the node   check: tla TailscaleTransportSafety.FreeNeverRunsNode
 law  L2 TN2 relay flows never take the LAN branch   check: tla TailscaleTransportSafety.RelayIngressNeverLAN
-law  L3 TN3 the v2 QR grammar has no auth key field   check: prop pairing-v2-grammar
+law  L3 TN3 the v2 QR encoder emits no auth key field   check: prop pairing-v2-grammar
 law  L4 TN4 a re-auth evicts old tailnet Sessions   check: tla TailscaleTransportSafety.ReauthEvictsOldSessions
 rung R4
 ```
@@ -134,15 +135,15 @@ Baseline. 0 tests match `Tailnet` or `PairingPayloadV2` on trunk, and 210 Swift 
 
 | # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Remove the system Tailscale app LocalAPI client | W1 | b | Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift, Sources/NetworkAdapters/TailscaleLocalAPIClient.swift#discovery | D14 | `SystemTailscaleLocalAPIClient` has no caller and no file | `swift build -Xswiftc -warnings-as-errors` | report |
-| 2 | Add the Vetro Go module on `tsnet` and its reproducible xcframework build | W1 | a | tailnet/, scripts/build-tailnet-xcframework.sh, .github/workflows/, apps/ci_scripts/ | D8, D12, D13 | Two CI builds of one commit give the same checksum | `scripts/build-tailnet-xcframework.sh --verify` | report |
-| 3 | Replace the Pairing QR grammar with v2 | W1 | c | Sources/CryptoNoise/PairingPayload.swift#decodePairingURI, Sources/VetroFuzz/ | D5, D11, D15, D17 | A v1 URI fails, a v2 URI with an auth key field fails, and 25,000 fuzz runs pass | `swift test -Xswiftc -warnings-as-errors --filter PairingPayload` | approve one-way |
+| 1 | Remove the system app client and narrow the LocalAPI seam to `TailnetPeerVerifier` | W1 | b | Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift, Sources/NetworkAdapters/TailscaleLocalAPIClient.swift | D14 | `SystemTailscaleLocalAPIClient` has no file, and each caller uses `TailnetPeerVerifier` | `swift build -Xswiftc -warnings-as-errors` | report |
+| 2 | Build the Go relay on `tsnet` first and measure it, then add the reproducible xcframework build | W1 | a | Packages/VetroTailnet/, scripts/build-tailnet-xcframework.sh, .github/workflows/, apps/ci_scripts/ | D8, D12, D13 | The relay adds under 3 ms p50 RTT at 12 Mbps with 1 percent loss, and two builds give one checksum | `scripts/build-tailnet-xcframework.sh --verify` | report |
+| 3 | Replace the Pairing QR grammar with v2 | W1 | c | Sources/CryptoNoise/PairingPayload.swift#decodePairingURI, Sources/VetroFuzz/ | D5, D11, D15, D17 | A v1 URI fails, the encoder emits no auth key field, and 25,000 fuzz runs pass | `swift test -Xswiftc -warnings-as-errors --filter PairingPayload` | approve one-way |
 | 4 | Extend the Tailscale model with relay ingress, re-auth, node tier and node start | W1 | f | formal/TailscaleTransportSafety.tla, formal/TailscaleTransportSafety.cfg, formal/TransportFailoverSafety.tla | D6, D9, D12 | Each new invariant holds, and each named mutation breaks it | `astack check proof` | report |
-| 5 | Add the Tailnet Node state model, node names and a fake engine | W2 | b | Sources/NetworkAdapters/TailnetNode.swift#nodeName, Sources/NetworkAdapters/TailnetEngine.swift | D6, D7 | Random Unicode names give a DNS label of 63 bytes or fewer that ends in `-vetro` | `swift test -Xswiftc -warnings-as-errors --filter TailnetNode` | report |
-| 6 | Bind the Go module into the Swift engine and the datagram relay | W3 | integrator | Package.swift, project.yml, Sources/NetworkAdapters/TailnetEngine.swift, Sources/NetworkAdapters/TailnetRelay.swift#classifyRelayFlow, Sources/NetworkAdapters/HostQuicServer.swift | D12, D13, D15 | Two nodes carry 10,000 QUIC frames with 0 loss, and LAN and relay share one `PairingRegistry` | `swift test -Xswiftc -warnings-as-errors --filter TailnetRelay` | report |
+| 5 | Add the node state model, node names, the driver seam and a fake driver | W2 | b | Sources/TransportCore/TailnetNodeState.swift, Sources/TransportCore/TailnetRoute.swift#nodeName, Sources/NetworkAdapters/TailnetNodeDriver.swift, Tests/NetworkAdaptersTests/ | D6, D7 | Random Unicode names give a DNS label of 63 bytes or fewer that ends in `-vetro` | `swift test -Xswiftc -warnings-as-errors --filter TailnetNode` | report |
+| 6 | Bind the Go module to the driver seam and run the relay in `HostTailnet` | W3 | integrator | project.yml, Packages/VetroTailnet/, Sources/NetworkAdapters/HostTailnet.swift#classifyRelayFlow, Sources/NetworkAdapters/TailnetNodeRuntime.swift, Sources/NetworkAdapters/HostQuicServer.swift | D12, D13, D15 | Two nodes carry 10,000 QUIC frames with 0 loss, and LAN and relay share one `PairingRegistry` | `swift test -Xswiftc -warnings-as-errors --filter TailnetRelay` | report |
 | 7 | Gate node peers with `/whois`, the saved signer policy and re-auth eviction | W3 | b | Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift, Sources/TransportCore/AccessPolicy.swift | D9 | After a restart, a peer of another user fails before Noise, and a re-auth ends each tailnet Session | `swift test -Xswiftc -warnings-as-errors --filter TailnetPolicy` | report |
 | 8 | Add the Host Remote Setup window with sign-in, approval and QR states | W4 | c | apps/HostMac/UI/, apps/HostMac/State/HostSessionController+Tailscale.swift, apps/HostMac/VetroHostApp.swift | D1, D2, D4 | Each node state renders one next action in a snapshot test | `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO` | approve ui |
-| 9 | Add the Client join flow with LAN first, node sign-in and account match | W4 | d | apps/ClientApple/Pairing/, apps/ClientApple/UI/PairingSheetView.swift, apps/ClientApple/State/ | D3, D6, D10, D16, D17 | Free opens 0 node sockets, 0 OS sockets go to `100.64/10`, and a wrong account names the signer account | `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO` | approve ui |
+| 9 | Add the Client join flow with LAN first, node sign-in and account match | W4 | d | Sources/NetworkAdapters/ClientTailnet.swift, apps/ClientApple/Pairing/, apps/ClientApple/UI/PairingSheetView.swift, apps/ClientApple/State/ | D3, D6, D10, D16, D17 | Free opens 0 node sockets, 0 OS sockets go to `100.64/10`, and a wrong account names the signer account | `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO` | approve ui |
 | 10 | Record ADR 0008, the glossary terms and the self-build Go steps | W4 | e | docs/adr/, CONTEXT.md, docs/self-building.md, docs/reference/ | D1, D2, D11, D12, D13, D14, D15 | `astack check adr --base main` passes | `astack check adr --base main` | report |
 
 ### S2 Remote Setup handles approval, expiry, renames, sign-out and the device walk
@@ -167,6 +168,7 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 
 ## How each step runs
 
+- Step 2 runs first in W1. Its numbers can reopen D12 before any Swift body lands.
 - Steps 2, 5, 6 and 7 test against the in-process `testcontrol` package of Tailscale, so tests need no Tailscale account.
 - The S2 device walk and the Beta App Review need a real tailnet, owner devices and App Store Connect. These are owner gates.
 - The S2 walk also locks the phone for 60 s, then measures Ready within 3 s. It runs once with the system Tailscale VPN on.
@@ -178,7 +180,7 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 
 ## Premises
 
-- P1. A datagram relay on `tsnet` `ListenPacket` adds 2 ms or less to p95 QUIC round trips. Falsifier. The S1 relay test shows more than 2 ms or any datagram loss on loopback.
+- P1. The Go relay on `tsnet` UDP adds under 3 ms p50 RTT and carries 12 Mbps with 1 percent loss. Falsifier. The S1 step 2 measurement misses either number, which reopens D12.
 - P2. App Review accepts an iOS app that runs a Tailnet Node with no VPN entitlement. Falsifier. Beta App Review in S2 rejects the Client under Guideline 5.4 or 2.5.
 - P3. A Tailnet Node works on an iPhone where the Tailscale app VPN is on. Falsifier. The S2 device walk fails to dial with the system VPN on.
 - P4. The Client node runs again within 3 s after the app returns to the foreground. Falsifier. The S2 walk measures more than 3 s, or Tailscale issue 21353 shows on iOS 26.
@@ -186,7 +188,8 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 
 ## Risks
 
-- The Go library adds approximately 25 MiB to each iOS arm64 build and needs Go in Xcode Cloud.
+- The Go library adds approximately 19 MiB on macOS and 25 MiB on iOS for each architecture. CI and Xcode Cloud have no Go step today.
+- The tailnet MTU is 1280 bytes. QUIC through the relay must fit it, and a Mac sleep can blip the node out of `Running`.
 - Node keys expire after 180 days by default. S2 shows the date and a Renew action.
 - A tailnet with device approval holds each new node until an admin approves it. The Host and Client show "Waiting for approval", not Retry.
 
@@ -198,9 +201,9 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 ## Unresolved questions
 
 1. Is block B10 of `vetro-v1` in M3, before the B06 release, the home for this plan? Recommended. Yes. After v1.0 ships, QR v2 and the route change need two QR grammars (principle outcome-oriented-execution). Rejected. Ship v1.0 first with a v1 decoder and the system app route. Blocks. S1.
-2. Does Direct QUIC stay over the Tailnet Node through a Vetro datagram relay on `tsnet`? Recommended. Yes. It keeps one QUIC stack and the `/whois` gate on the real peer (principle redesign-from-first-principles). Rejected. Dual-WSS over tailnet TCP, which puts video on userspace TCP at 22 to 45 Mbps. Settles. D12. Blocks. S1.
+2. Does Direct QUIC stay over the node through a Vetro Go relay, for approximately 25 MiB more on iOS? Recommended. Yes. It keeps one QUIC stack and `/whois` on the real peer (principle redesign-from-first-principles). Rejected. Dual-WSS over tailnet TCP, where TCP loss stalls input. Settles. D12, D13. Blocks. S1.
 3. Does the Tailnet Node replace the system Tailscale app route? Recommended. Yes. No user has a shipped pairing, and two routes give one Mac two tailnet names (principle subtract-before-you-add). Rejected. Keep both routes and the LocalAPI discovery code. Settles. D1, D14.
-4. Does QR v2 replace v1 with one grammar that names the Host node ID and the signer account, and holds no auth key? Recommended. Yes. ADR 0007 rejected a dual grammar before v1.0, and a node ID survives a restart (principle type-system-discipline). Rejected. A v1 decoder beside v2, or a saved `100.x` address. Settles. D2, D5, D11, D15, D17. Blocks. S1.
-5. Will you ask Tailscale before S1 merges if Vetro can show "Sign in with Tailscale" and its logo? Recommended. Yes. Only Tailscale can answer, and S1 uses "Sign in to your tailnet" with no logo until then (principle never-block-on-the-human). Rejected. Ship the brand text with no answer.
+4. Does QR v2 replace v1 with one grammar that holds the MagicDNS route, the node ID and the signer account, and no auth key? Recommended. Yes. ADR 0007 rejected a dual grammar before v1.0, and a node ID survives a rename (principle type-system-discipline). Rejected. A v1 decoder beside v2, or a saved `100.x` address. Settles. D2, D5, D11, D15, D17. Blocks. S1.
+5. Will you ask Tailscale before S1 merges about the brand text, the logo and the personal-use term for an embedded node? Recommended. Yes. Only Tailscale can answer, and S1 says "Sign in to your tailnet" with no logo until then (principle never-block-on-the-human). Rejected. Ship the brand text with no answer.
 6. Does S2 add "Approve on this Mac" with an owner click and a strict URL check? Recommended. Yes. The owner is at the Mac during setup, and the click names the node that asks (principle experience-first). Rejected. Leave the phone sign-in as the only path. Settles. D18. Blocks. S2.
-7. Do the defaults D6, D7, D8, D9, D10, D13 and D16 stay as written? Recommended. Yes. Each is cheap to change, and each row names its evidence (principle never-block-on-the-human). Rejected. The Rejected cell of each row. Settles. D6, D7, D8, D9, D10, D13, D16.
+7. Do the defaults D6, D7, D8, D9, D10 and D16 stay as written? Recommended. Yes. Each is cheap to change, and each row names its evidence (principle never-block-on-the-human). Rejected. The Rejected cell of each row. Settles. D6, D7, D8, D9, D10, D16.
