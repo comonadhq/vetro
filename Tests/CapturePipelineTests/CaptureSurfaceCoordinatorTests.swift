@@ -341,6 +341,15 @@
                 pixelHeight: 800,
                 fallbackWindowFrame: screenRect
             ) == nil)
+
+            var missingScale = completeAttachments
+            missingScale.removeValue(forKey: .scaleFactor)
+            #expect(ScreenCaptureKitSource.extractWindowGeometry(
+                attachments: missingScale,
+                pixelWidth: 1280,
+                pixelHeight: 800,
+                fallbackWindowFrame: screenRect
+            ) == nil)
         }
 
         @Test("Focus Window keeps input closed until first complete frame geometry")

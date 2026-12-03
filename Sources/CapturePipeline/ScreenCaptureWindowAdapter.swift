@@ -192,15 +192,13 @@
                   let videoSize = try? ViewportPixels(width: UInt32(pixelWidth), height: UInt32(pixelHeight)),
                   let statusRaw = (info?[.status] as? NSNumber)?.intValue,
                   statusRaw == SCFrameStatus.complete.rawValue,
-                  let contentRect = rectAttachment(info?[.contentRect])
+                  let contentRect = rectAttachment(info?[.contentRect]),
+                  let scaleFactor = (info?[.scaleFactor] as? NSNumber)?.doubleValue,
+                  scaleFactor.isFinite, scaleFactor > 0
             else {
                 return nil
             }
             let screenRect = rectAttachment(info?[.screenRect]) ?? fallbackWindowFrame
-            let scaleFactor = (info?[.scaleFactor] as? NSNumber)?.doubleValue ?? 1.0
-            guard scaleFactor.isFinite, scaleFactor > 0 else {
-                return nil
-            }
             let originX = max(0, contentRect.origin.x * scaleFactor)
             let originY = max(0, contentRect.origin.y * scaleFactor)
             let maxWidth = max(0, Double(pixelWidth) - originX)
