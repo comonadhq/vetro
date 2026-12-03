@@ -41,10 +41,12 @@
         private var onlineCheckCounts: [UInt32: Int] = [:]
         private var pauseNextCreate = false
         private var createEntered = false
+        private var createResumed = false
         private var createEnteredCont: CheckedContinuation<Void, Never>?
         private var createResumeCont: CheckedContinuation<Void, Never>?
         private var pauseOnlineCheckID: UInt32?
         private var onlineCheckEntered = false
+        private var onlineCheckResumed = false
         private var onlineCheckEnteredCont: CheckedContinuation<Void, Never>?
         private var onlineCheckResumeCont: CheckedContinuation<Void, Never>?
         private var observedCheckID: UInt32?
@@ -53,6 +55,7 @@
         func armCreatePause() {
             pauseNextCreate = true
             createEntered = false
+            createResumed = false
         }
 
         func waitForCreateEntry() async {
@@ -64,6 +67,8 @@
         }
 
         func resumeCreate() {
+            pauseNextCreate = false
+            createResumed = true
             createResumeCont?.resume()
             createResumeCont = nil
         }
@@ -71,6 +76,7 @@
         func armOnlineCheckPause(for displayID: UInt32) {
             pauseOnlineCheckID = displayID
             onlineCheckEntered = false
+            onlineCheckResumed = false
         }
 
         func waitForOnlineCheckEntry() async {
@@ -86,8 +92,19 @@
         }
 
         func resumeOnlineCheck() {
+            pauseOnlineCheckID = nil
+            onlineCheckResumed = true
             onlineCheckResumeCont?.resume()
             onlineCheckResumeCont = nil
+        }
+
+        func unblockAll() {
+            resumeCreate()
+            resumeOnlineCheck()
+            onlineDisplays.removeAll()
+            observedCheckID = nil
+            observedCheckWaiter?.resume()
+            observedCheckWaiter = nil
         }
 
         func waitForOnlineCheck(of displayID: UInt32) async {
@@ -119,7 +136,9 @@
                 } else {
                     createEntered = true
                 }
-                await withCheckedContinuation { createResumeCont = $0 }
+                if !createResumed {
+                    await withCheckedContinuation { createResumeCont = $0 }
+                }
             }
             nextDisplayID += 1
             let displayID = nextDisplayID
@@ -148,7 +167,9 @@
                 } else {
                     onlineCheckEntered = true
                 }
-                await withCheckedContinuation { onlineCheckResumeCont = $0 }
+                if !onlineCheckResumed {
+                    await withCheckedContinuation { onlineCheckResumeCont = $0 }
+                }
             }
             return onlineDisplays.contains(displayID)
         }
@@ -240,48 +261,59 @@
             let owner2 = UUID()
             await driver.armCreatePause()
             let createTask = Task { await manager.configure(ownerID: owner2, request: request) }
-            let enteredCreate = await TeardownDeadline.wait(
-                for: Task {
-                    await driver.waitForCreateEntry()
-                    return true
-                },
-                until: ContinuousClock.now + .seconds(5)
-            )
-            #expect(enteredCreate == true)
+            guard await Self.awaitGate(timeout: .seconds(5), { await driver.waitForCreateEntry() }) else {
+                Issue.record("Timed out waiting for paused virtual display creation entry")
+                await driver.unblockAll()
+                _ = await TeardownDeadline.wait(for: createTask, until: ContinuousClock.now + .seconds(2))
+                return
+            }
 
             await driver.armOnlineCheckPause(for: firstID)
             let releaseAllTask = Task {
                 await manager.releaseAll(deadline: ContinuousClock.now + .seconds(5))
             }
-            let enteredOnlineCheck = await TeardownDeadline.wait(
-                for: Task {
-                    await driver.waitForOnlineCheckEntry()
-                    return true
-                },
-                until: ContinuousClock.now + .seconds(5)
-            )
-            #expect(enteredOnlineCheck == true)
+            guard await Self.awaitGate(timeout: .seconds(5), { await driver.waitForOnlineCheckEntry() }) else {
+                Issue.record("Timed out waiting for paused online check entry")
+                await driver.unblockAll()
+                _ = await TeardownDeadline.wait(for: createTask, until: ContinuousClock.now + .seconds(2))
+                _ = await TeardownDeadline.wait(for: releaseAllTask, until: ContinuousClock.now + .seconds(2))
+                return
+            }
 
             await driver.resumeCreate()
-            #expect(await createTask.value == .physicalDisplayRequired(.ownerInvalidated))
+            let createOutcome = await TeardownDeadline.wait(for: createTask, until: ContinuousClock.now + .seconds(2))
+            #expect(createOutcome == .physicalDisplayRequired(.ownerInvalidated))
 
             let secondID = firstID + 1
             let firstChecksBeforeResume = await driver.onlineCheckCount(for: firstID)
             await driver.setDisplayOffline(firstID)
             await driver.resumeOnlineCheck()
 
-            let secondCheckObserved = await TeardownDeadline.wait(
-                for: Task {
-                    await driver.waitForOnlineCheck(of: secondID)
-                    return true
-                },
-                until: ContinuousClock.now + .seconds(2)
-            )
-            #expect(secondCheckObserved == true)
+            let secondCheckObserved = await Self.awaitGate(timeout: .seconds(2)) {
+                await driver.waitForOnlineCheck(of: secondID)
+            }
+            #expect(secondCheckObserved)
             #expect(await driver.onlineCheckCount(for: firstID) == firstChecksBeforeResume)
 
             await driver.setDisplayOffline(secondID)
-            #expect(await releaseAllTask.value == .removed)
+            let finalReceipt = await TeardownDeadline.wait(
+                for: releaseAllTask,
+                until: ContinuousClock.now + .seconds(2)
+            )
+            #expect(finalReceipt == .removed)
+        }
+
+        private static func awaitGate(
+            timeout: Duration,
+            _ wait: @escaping @Sendable () async -> Void
+        ) async -> Bool {
+            await TeardownDeadline.wait(
+                for: Task {
+                    await wait()
+                    return true
+                },
+                until: ContinuousClock.now + timeout
+            ) == true
         }
     }
 #endif
