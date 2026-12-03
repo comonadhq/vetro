@@ -127,6 +127,13 @@ struct ClientDisplayPolicyTests {
             Issue.record("Expected .incompatibleProtocolVersion(1), got \(outcome)")
         }
 
+        let probeMismatch = await runFailoverDialAgainstV1HandshakeProbe(record: record, hostKey: hostKey.publicKey)
+        if case let .incompatibleProtocolVersion(version) = probeMismatch {
+            #expect(version == 1)
+        } else {
+            Issue.record("Expected probe .incompatibleProtocolVersion(1), got \(probeMismatch)")
+        }
+
         let liveFixture = try await makeDisplayFocusClientFixture()
         let wrongDirection = try WireFrame(
             channel: .control, payload: ControlMessage.selectDisplay(requestID: UUID(), displayID: 2).encode()
@@ -246,6 +253,37 @@ private func runFailoverDialAgainstV1Welcome(
         clientDeviceName: "Test iPhone",
         transportFactory: { _ in failoverTransport },
         connectionCheckProber: { _, _, _, _ in 5 },
+        dualWSSCheckProber: nil,
+        bonjourCheckProber: nil,
+        dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
+            try DualWebSocketEndpoint(route: route, auth: auth)
+        },
+        hostAddressResolver: { _ in ["100.64.0.9"] },
+        cloudflareAuthProvider: { _ in .none }
+    )
+    let context = FailoverCycleContext(
+        identityKey: NoisePrivateKey(),
+        record: record,
+        hostKey: hostKey,
+        discoveredHosts: [],
+        config: FailoverConfiguration(maxCycles: 2, baseBackoffSeconds: 0, maxBackoffSeconds: 0),
+        isValid: { true },
+        canUseRemote: { true },
+        onAttemptingRoute: { _ in }
+    )
+    return await dialer.runFailoverCycle(context: context)
+}
+
+private func runFailoverDialAgainstV1HandshakeProbe(
+    record: PairedHostRecord,
+    hostKey: NoisePublicKey
+) async -> FailoverCycleOutcome {
+    let dialer = ClientRouteDialer(
+        clientDeviceName: "Test iPhone",
+        transportFactory: { _ in ScriptedDisplayFocusTransport() },
+        connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+            throw .protocolViolation(.unsupportedProtocolVersion(1))
+        },
         dualWSSCheckProber: nil,
         bonjourCheckProber: nil,
         dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in

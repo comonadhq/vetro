@@ -69,6 +69,9 @@ extension ClientRouteDialer {
             if Task.isCancelled || !stillValid {
                 return .cancelled
             }
+            if case let .protocolViolation(.unsupportedProtocolVersion(version)) = error {
+                return .incompatibleProtocolVersion(version)
+            }
             if OrderedRouteProbe.defaultHostWideTerminal(error) {
                 return .hostWideRejected(error)
             }

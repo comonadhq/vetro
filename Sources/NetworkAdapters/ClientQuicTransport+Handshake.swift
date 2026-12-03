@@ -127,9 +127,11 @@ extension ClientQuicTransport {
             throw NetworkAdapterError.from(rejectionCode: code)
         case let .ready(encryptedAck):
             let ackPlaintext = try decryptHandshakeMessage(&session, ciphertext: encryptedAck)
-            guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
-                throw NetworkAdapterError.noise(.authenticationFailed)
-            }
+            try HandshakeConfirmation.verifyServerTag(
+                ackPlaintext,
+                expected: HandshakeConfirmation.serverReadyTag,
+                versionPrefix: HandshakeConfirmation.serverReadyPrefix
+            )
         }
     }
 

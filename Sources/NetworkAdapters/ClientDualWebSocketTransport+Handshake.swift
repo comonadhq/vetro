@@ -86,9 +86,11 @@ extension ClientDualWebSocketTransport {
             } catch {
                 throw .noise(error)
             }
-            guard ackPlaintext == HandshakeConfirmation.serverReadyTag else {
-                throw .noise(.authenticationFailed)
-            }
+            try HandshakeConfirmation.verifyServerTag(
+                ackPlaintext,
+                expected: HandshakeConfirmation.serverReadyTag,
+                versionPrefix: HandshakeConfirmation.serverReadyPrefix
+            )
         }
     }
 
@@ -126,7 +128,7 @@ extension ClientDualWebSocketTransport {
             switch error {
             case .cloudflareAccessUnauthorized, .cloudflareAccessForbidden, .quickTunnelDisabled,
                  .quickTunnelExpired, .dualWebSocketMediaBindFailed, .requestTimedOut,
-                 .unauthorizedPeer, .hostBusy:
+                 .unauthorizedPeer, .hostBusy, .protocolViolation(.unsupportedProtocolVersion):
                 throw error
             default:
                 throw .dualWebSocketMediaBindFailed("\(error)")
@@ -227,13 +229,22 @@ extension ClientDualWebSocketTransport {
             let expectedTag = mode == .session
                 ? HandshakeConfirmation.mediaReadyTag
                 : HandshakeConfirmation.mediaProbeReadyTag
+            let versionPrefix = mode == .session
+                ? HandshakeConfirmation.mediaReadyPrefix
+                : HandshakeConfirmation.mediaProbeReadyPrefix
             let plaintext: Data
             do {
                 plaintext = try subsession.mediaSession.decrypt(encryptedAck, associatedData: subsession.bindID)
             } catch {
                 throw .noise(error)
             }
-            guard plaintext == expectedTag else {
+            do throws(NetworkAdapterError) {
+                try HandshakeConfirmation.verifyServerTag(
+                    plaintext,
+                    expected: expectedTag,
+                    versionPrefix: versionPrefix
+                )
+            } catch let error where error == .noise(.authenticationFailed) {
                 throw .dualWebSocketMediaBindFailed("invalid media lane ready ack")
             }
         }

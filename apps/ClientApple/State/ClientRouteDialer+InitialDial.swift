@@ -59,14 +59,20 @@ extension ClientRouteDialer {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
         let fingerprint = String(context.record.publicKeyHex.prefix(16))
-        if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
-           let sas = try? await context.transport.connect(
-               endpoint: discovered.endpoint,
-               hostPublicKey: context.hostKey
-           ) {
-            let lanRoute = context.record.localNetworkRoute
-                ?? .localNetwork(host: discovered.serviceName, port: discovered.port)
-            return (sas, lanRoute)
+        if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
+            do throws(NetworkAdapterError) {
+                let sas = try await context.transport.connect(
+                    endpoint: discovered.endpoint,
+                    hostPublicKey: context.hostKey
+                )
+                let lanRoute = context.record.localNetworkRoute
+                    ?? .localNetwork(host: discovered.serviceName, port: discovered.port)
+                return (sas, lanRoute)
+            } catch {
+                if isInitialDialFatal(error) {
+                    throw error
+                }
+            }
         }
         return try await dialRecordedRoutes(context.record.parsedRoutes, context: context)
     }
@@ -142,7 +148,7 @@ extension ClientRouteDialer {
             return .blockedByTier
         } catch let adapterError as NetworkAdapterError {
             let stillActive = await context.isActive()
-            if !stillActive || adapterError == .hostBusy {
+            if !stillActive || isInitialDialFatal(adapterError) {
                 throw adapterError
             }
             return .failed(adapterError)
@@ -229,11 +235,22 @@ extension ClientRouteDialer {
             } catch {
                 lastError = error
                 let stillActive = await context.isActive()
-                if !stillActive || error == .hostBusy || !error.isAddressReachabilityFailure {
+                if !stillActive
+                    || isInitialDialFatal(error)
+                    || !error.isAddressReachabilityFailure {
                     throw error
                 }
             }
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+    }
+
+    private func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {
+        switch error {
+        case .hostBusy, .protocolViolation(.unsupportedProtocolVersion):
+            true
+        default:
+            false
+        }
     }
 }
