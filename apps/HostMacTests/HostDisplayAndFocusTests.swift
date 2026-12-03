@@ -66,7 +66,7 @@ struct HostDisplayAndFocusTests {
         #expect(rejected.rejection == .modeApplyRejected && rejected.surfaceRevision > switched.surfaceRevision)
 
         await controller.shutdownForTermination()
-        #expect(await vdProvider.releaseAllCount >= 1)
+        #expect(await vdProvider.releaseAllCount == 1)
         #expect(controller.lastVirtualDisplayReleaseReceipt == .removed)
         await client.close()
     }

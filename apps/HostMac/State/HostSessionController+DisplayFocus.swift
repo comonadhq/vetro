@@ -103,7 +103,6 @@ extension HostSessionController {
             await virtualDisplayManager.invalidateOwner(activeID)
         }
         await stopHosting()
-        surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll()
     }
 
     func releaseVirtualDisplayForSession(_ sessionID: UUID) async {

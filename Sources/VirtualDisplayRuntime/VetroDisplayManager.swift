@@ -102,7 +102,7 @@
         private var retiredOwners: Set<UUID> = []
         private var ownerReleaseGeneration: [UUID: UInt64] = [:]
         private var pendingRemovalDisplayIDs: Set<UInt32> = []
-        private var inFlightOwners: Set<UUID> = []
+        private var inFlightCreations: [UUID: UUID] = [:]
 
         public init(
             driver: any VirtualDisplayDriver = CoreGraphicsVirtualDisplayDriver(),
@@ -155,26 +155,27 @@
 
         public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
             ownerReleaseGeneration[ownerID, default: 0] &+= 1
-            guard let existing = activeLease, existing.ownerID == ownerID else {
-                return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+            if let existing = activeLease, existing.ownerID == ownerID {
+                activeLease = nil
+                pendingRemovalDisplayIDs.insert(existing.displayID)
+                await driver.releaseDisplay(leaseID: existing.leaseID)
             }
-            activeLease = nil
-            pendingRemovalDisplayIDs.insert(existing.displayID)
-            await driver.releaseDisplay(leaseID: existing.leaseID)
-            return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+            return await awaitRemoval(waitForInFlightOwner: ownerID)
         }
 
         public func releaseAll() async -> DisplayReleaseReceipt {
             if let existing = activeLease {
                 retiredOwners.insert(existing.ownerID)
+                ownerReleaseGeneration[existing.ownerID, default: 0] &+= 1
                 activeLease = nil
                 pendingRemovalDisplayIDs.insert(existing.displayID)
                 await driver.releaseDisplay(leaseID: existing.leaseID)
             }
-            for owner in inFlightOwners {
+            for owner in inFlightCreations.values {
                 retiredOwners.insert(owner)
+                ownerReleaseGeneration[owner, default: 0] &+= 1
             }
-            return await awaitRemoval(displayIDs: pendingRemovalDisplayIDs)
+            return await awaitRemoval(waitForInFlightOwner: nil)
         }
 
         private func applyExistingLease(
@@ -221,8 +222,9 @@
             } catch {
                 return .physicalDisplayRequired(.serialUnavailable)
             }
-            inFlightOwners.insert(ownerID)
-            defer { inFlightOwners.remove(ownerID) }
+            let creationID = UUID()
+            inFlightCreations[creationID] = ownerID
+            defer { inFlightCreations.removeValue(forKey: creationID) }
 
             guard let created = await driver.createDisplay(name: "Vetro Display", mode: targetMode, serial: serial)
             else {
@@ -246,25 +248,30 @@
             return .virtualDisplay(id: created.displayID, mode: targetMode)
         }
 
-        private func awaitRemoval(displayIDs: Set<UInt32>) async -> DisplayReleaseReceipt {
-            guard !displayIDs.isEmpty else {
-                return .removed
-            }
+        private func awaitRemoval(waitForInFlightOwner: UUID?) async -> DisplayReleaseReceipt {
             let deadline = ContinuousClock.now + removalTimeout
-            var remaining = displayIDs
-            while !remaining.isEmpty {
+            while true {
                 var stillOnline: Set<UInt32> = []
-                for displayID in remaining where await driver.isDisplayOnline(displayID) {
+                for displayID in pendingRemovalDisplayIDs where await driver.isDisplayOnline(displayID) {
                     stillOnline.insert(displayID)
                 }
-                remaining = stillOnline
-                pendingRemovalDisplayIDs = remaining
-                if remaining.isEmpty || ContinuousClock.now >= deadline {
-                    break
+                pendingRemovalDisplayIDs = stillOnline
+                let hasInFlight = hasPendingCreation(for: waitForInFlightOwner)
+                if pendingRemovalDisplayIDs.isEmpty, !hasInFlight {
+                    return .removed
+                }
+                if ContinuousClock.now >= deadline {
+                    return .pendingRemoval(pendingRemovalDisplayIDs)
                 }
                 try? await Task.sleep(for: pollInterval)
             }
-            return remaining.isEmpty ? .removed : .pendingRemoval(remaining)
+        }
+
+        private func hasPendingCreation(for ownerID: UUID?) -> Bool {
+            if let ownerID {
+                return inFlightCreations.values.contains(ownerID)
+            }
+            return !inFlightCreations.isEmpty
         }
     }
 #endif

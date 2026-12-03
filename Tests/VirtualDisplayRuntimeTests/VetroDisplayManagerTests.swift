@@ -309,5 +309,43 @@
             let afterTeardown = await manager.configure(ownerID: owner, request: request)
             #expect(afterTeardown == .physicalDisplayRequired(.ownerInvalidated))
         }
+
+        @Test("releaseAll waits on in-flight creation and reports pendingRemoval past deadline")
+        func releaseAllAccountsForInFlightCreationUnderSingleDeadline() async throws {
+            let driver = FakeVirtualDisplayDriver()
+            let manager = VetroDisplayManager(
+                driver: driver,
+                serialStore: StubSerialStore(),
+                removalTimeout: .milliseconds(60),
+                pollInterval: .milliseconds(10)
+            )
+            let owner = UUID()
+            let request = try VirtualDisplayRequest(
+                viewport: ViewportPixels(width: 1200, height: 800),
+                aspect: .viewport
+            )
+
+            await driver.armCreatePause()
+            let stuckCreate = Task { await manager.configure(ownerID: owner, request: request) }
+            await driver.waitForCreateEntry()
+
+            let stuckReceipt = await manager.releaseAll()
+            #expect(stuckReceipt == .pendingRemoval([]))
+            await driver.resumePausedCreate()
+            #expect(await stuckCreate.value == .physicalDisplayRequired(.ownerInvalidated))
+            #expect(await manager.hasActiveLease == false)
+            #expect(await driver.releasedLeases.count == 1)
+
+            let owner2 = UUID()
+            await driver.armCreatePause()
+            let quickCreate = Task { await manager.configure(ownerID: owner2, request: request) }
+            await driver.waitForCreateEntry()
+            let releaseTask = Task { await manager.releaseAll() }
+            try await Task.sleep(for: .milliseconds(15))
+            await driver.resumePausedCreate()
+            #expect(await releaseTask.value == .removed)
+            #expect(await quickCreate.value == .physicalDisplayRequired(.ownerInvalidated))
+            #expect(await driver.releasedLeases.count == 2)
+        }
     }
 #endif
