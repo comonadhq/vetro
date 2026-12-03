@@ -193,19 +193,19 @@ struct HostDisplayAndFocusTests {
             windows: [covering, target],
             frontmostPID: 420,
             geometry: geom,
-            at: GlobalPointerPoint(x: 200, y: 200)
+            target: .pointer(GlobalPointerPoint(x: 200, y: 200))
         ) == .occluded)
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [covering, target],
             frontmostPID: 420,
             geometry: geom,
-            at: GlobalPointerPoint(x: 120, y: 120)
+            target: .pointer(GlobalPointerPoint(x: 120, y: 120))
         ) == .valid)
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [covering, target],
             frontmostPID: 800,
             geometry: geom,
-            at: nil
+            target: .frontmostApplication
         ) == .notFrontmost)
         let moved = SystemWindowSnapshot(
             windowID: 55,
@@ -217,8 +217,49 @@ struct HostDisplayAndFocusTests {
             windows: [moved],
             frontmostPID: 420,
             geometry: geom,
-            at: nil
+            target: .frontmostApplication
         ) == .geometryChanged)
+    }
+
+    @Test("SystemWindowGeometryChecker validates current system pointer for scroll targets")
+    func systemWindowGeometryCheckerValidatesCurrentPointer() throws {
+        let identity = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 2)
+        let token = try SurfaceToken(sessionID: UUID(), revision: 3)
+        let geom = try WindowInputGeometry(
+            identity: identity,
+            surface: token,
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
+            videoSize: ViewportPixels(width: 1280, height: 800)
+        )
+        let target = SystemWindowSnapshot(
+            windowID: 55,
+            ownerPID: 420,
+            layer: 0,
+            bounds: CGRect(x: 100, y: 100, width: 640, height: 400)
+        )
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [target],
+            frontmostPID: 420,
+            currentPointer: GlobalPointerPoint(x: 900, y: 700),
+            geometry: geom,
+            target: .currentPointer
+        ) == .occluded)
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [target],
+            frontmostPID: 420,
+            currentPointer: GlobalPointerPoint(x: 120, y: 120),
+            geometry: geom,
+            target: .currentPointer
+        ) == .valid)
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [target],
+            frontmostPID: 420,
+            currentPointer: nil,
+            geometry: geom,
+            target: .currentPointer
+        ) == .occluded)
     }
 }
 

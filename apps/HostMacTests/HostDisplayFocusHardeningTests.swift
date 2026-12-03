@@ -106,19 +106,19 @@ struct HostDisplayFocusHardeningTests {
             windows: [popupMenu, floatingPanel, target],
             frontmostPID: 420,
             geometry: geom,
-            at: GlobalPointerPoint(x: 200, y: 200)
+            target: .pointer(GlobalPointerPoint(x: 200, y: 200))
         ) == .occluded)
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [popupMenu, floatingPanel, target],
             frontmostPID: 420,
             geometry: geom,
-            at: GlobalPointerPoint(x: 450, y: 180)
+            target: .pointer(GlobalPointerPoint(x: 450, y: 180))
         ) == .occluded)
         #expect(SystemWindowGeometryChecker.evaluate(
             windows: [popupMenu, floatingPanel, target],
             frontmostPID: 420,
             geometry: geom,
-            at: GlobalPointerPoint(x: 110, y: 110)
+            target: .pointer(GlobalPointerPoint(x: 110, y: 110))
         ) == .valid)
     }
 

@@ -12,47 +12,72 @@ struct SystemWindowSnapshot: Equatable, Sendable {
 }
 
 struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
-    func validateWindow(_ geometry: WindowInputGeometry, at point: GlobalPointerPoint?) -> WindowInputValidation {
+    func validateWindow(_ geometry: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
         let snapshots = Self.captureOnScreenWindows()
         let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let currentPointer = Self.currentSystemPointer()
         return Self.evaluate(
             windows: snapshots,
             frontmostPID: frontmostPID,
+            currentPointer: currentPointer,
             geometry: geometry,
-            at: point
+            target: target
         )
     }
 
     static func evaluate(
         windows: [SystemWindowSnapshot],
         frontmostPID: Int32?,
+        currentPointer: GlobalPointerPoint? = nil,
         geometry: WindowInputGeometry,
-        at point: GlobalPointerPoint?
+        target: WindowValidationTarget
     ) -> WindowInputValidation {
-        guard let target = windows.first(where: {
+        guard let targetWindow = windows.first(where: {
             $0.layer == 0
                 && $0.windowID == geometry.identity.windowID
                 && $0.ownerPID == geometry.identity.ownerPID
         }) else {
             return .unavailable
         }
-        guard boundsMatch(target.bounds, expected: geometry.windowFrameGlobalPoints) else {
+        guard boundsMatch(targetWindow.bounds, expected: geometry.windowFrameGlobalPoints) else {
             return .geometryChanged
         }
-        if let point {
-            let cgPoint = CGPoint(x: point.x, y: point.y)
-            guard let topmost = windows.first(where: { $0.bounds.contains(cgPoint) }),
-                  topmost.windowID == geometry.identity.windowID,
-                  topmost.ownerPID == geometry.identity.ownerPID
-            else {
+        switch target {
+        case let .pointer(point):
+            return validateTopmostWindow(at: point, in: windows, expected: geometry.identity)
+        case .currentPointer:
+            guard let currentPointer else {
                 return .occluded
+            }
+            return validateTopmostWindow(at: currentPointer, in: windows, expected: geometry.identity)
+        case .frontmostApplication:
+            guard frontmostPID == geometry.identity.ownerPID else {
+                return .notFrontmost
             }
             return .valid
         }
-        guard frontmostPID == geometry.identity.ownerPID else {
-            return .notFrontmost
+    }
+
+    private static func validateTopmostWindow(
+        at point: GlobalPointerPoint,
+        in windows: [SystemWindowSnapshot],
+        expected identity: WindowIdentity
+    ) -> WindowInputValidation {
+        let cgPoint = CGPoint(x: point.x, y: point.y)
+        guard let topmost = windows.first(where: { $0.bounds.contains(cgPoint) }),
+              topmost.windowID == identity.windowID,
+              topmost.ownerPID == identity.ownerPID
+        else {
+            return .occluded
         }
         return .valid
+    }
+
+    private static func currentSystemPointer() -> GlobalPointerPoint? {
+        guard let location = CGEvent(source: nil)?.location else {
+            return nil
+        }
+        return GlobalPointerPoint(x: Double(location.x), y: Double(location.y))
     }
 
     private static func boundsMatch(_ actual: CGRect, expected: SurfaceRect) -> Bool {

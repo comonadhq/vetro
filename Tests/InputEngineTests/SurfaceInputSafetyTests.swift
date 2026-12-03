@@ -55,18 +55,29 @@ private final class MutableAccessibilityChecker: AccessibilityPermissionChecking
 private final class ScriptedWindowGeometryChecker: LiveWindowGeometryChecking, @unchecked Sendable {
     private let lock = NSLock()
     private var nextValidation: WindowInputValidation = .valid
-    private(set) var checkedPoints: [GlobalPointerPoint?] = []
+    private var validationByTarget: ((WindowValidationTarget) -> WindowInputValidation)?
+    private(set) var checkedTargets: [WindowValidationTarget] = []
 
     func setValidation(_ validation: WindowInputValidation) {
         lock.lock()
         nextValidation = validation
+        validationByTarget = nil
         lock.unlock()
     }
 
-    func validateWindow(_: WindowInputGeometry, at point: GlobalPointerPoint?) -> WindowInputValidation {
+    func setValidationHandler(_ handler: @escaping @Sendable (WindowValidationTarget) -> WindowInputValidation) {
+        lock.lock()
+        validationByTarget = handler
+        lock.unlock()
+    }
+
+    func validateWindow(_: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
         lock.lock()
         defer { lock.unlock() }
-        checkedPoints.append(point)
+        checkedTargets.append(target)
+        if let validationByTarget {
+            return validationByTarget(target)
+        }
         return nextValidation
     }
 }
@@ -293,5 +304,40 @@ struct SurfaceInputSafetyTests {
         }
         #expect(await engine.hasHeldInputs == false)
         #expect(injector.recordedActions().last == .key(scancode: 4, isDown: false, modifiers: []))
+    }
+
+    @Test("Focus Window scroll validates current system pointer instead of stale remote coordinates")
+    func focusWindowScrollValidatesLiveSystemPointer() async throws {
+        let injector = SurfaceRecordingInjector()
+        let checker = ScriptedWindowGeometryChecker()
+        let engine = InputEngine(
+            injector: injector,
+            permissionChecker: MutableAccessibilityChecker(trusted: true),
+            liveWindowChecker: checker
+        )
+        let sessionID = UUID()
+        let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: nil)
+        await engine.activateSession(sessionID, inputEnabled: true)
+        let token = try await engine.beginSurfaceChange(sessionID: sessionID, reason: .selection)
+        let geometry = try Self.makeWindowGeometry(token: token)
+        #expect(await engine.commitSurface(.window(geometry), token: token))
+
+        try await engine.handleSurfaceInput(
+            SurfaceInput(surfaceRevision: token.revision, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)),
+            sessionID: sessionID,
+            sessionPhase: phase
+        )
+        checker.setValidationHandler { target in
+            target == .currentPointer ? .occluded : .valid
+        }
+        await #expect(throws: InputEngineError.surfaceOccluded) {
+            try await engine.handleSurfaceInput(
+                SurfaceInput(surfaceRevision: token.revision, event: .scroll(deltaX: 0, deltaY: -12, isPrecise: true)),
+                sessionID: sessionID,
+                sessionPhase: phase
+            )
+        }
+        #expect(checker.checkedTargets.last == .currentPointer)
+        #expect(injector.recordedActions().count == 1)
     }
 }

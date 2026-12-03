@@ -39,14 +39,20 @@ public enum WindowInputValidation: Equatable, Sendable {
     case unavailable
 }
 
+public enum WindowValidationTarget: Equatable, Sendable {
+    case pointer(GlobalPointerPoint)
+    case currentPointer
+    case frontmostApplication
+}
+
 public protocol LiveWindowGeometryChecking: Sendable {
-    func validateWindow(_ geometry: WindowInputGeometry, at point: GlobalPointerPoint?) -> WindowInputValidation
+    func validateWindow(_ geometry: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation
 }
 
 public struct AlwaysValidWindowGeometryChecker: LiveWindowGeometryChecking {
     public init() {}
 
-    public func validateWindow(_: WindowInputGeometry, at _: GlobalPointerPoint?) -> WindowInputValidation {
+    public func validateWindow(_: WindowInputGeometry, target _: WindowValidationTarget) -> WindowInputValidation {
         .valid
     }
 }

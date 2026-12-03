@@ -130,18 +130,18 @@ public extension InputEngine {
         geometry: WindowInputGeometry
     ) throws(InputEngineError) -> [InjectedHIDAction] {
         let mappedPoint: GlobalPointerPoint?
-        let checkPoint: GlobalPointerPoint?
+        let validationTarget: WindowValidationTarget
         switch event {
         case let .pointerMove(x, y):
             guard let resolved = geometry.point(normalizedX: x, normalizedY: y) else {
                 throw .pointerOutsideSurface
             }
             mappedPoint = resolved
-            checkPoint = resolved
+            validationTarget = .pointer(resolved)
         case let .pointerButton(button, isDown, x, y):
             if let resolved = geometry.point(normalizedX: x, normalizedY: y) {
                 mappedPoint = resolved
-                checkPoint = resolved
+                validationTarget = .pointer(resolved)
             } else {
                 if !isDown, tracker.heldMouseButtons.contains(button) {
                     releaseAllInputs(reason: .surfaceChanged)
@@ -150,14 +150,14 @@ public extension InputEngine {
             }
         case .scroll:
             mappedPoint = nil
-            checkPoint = GlobalPointerPoint(x: tracker.lastPointerX, y: tracker.lastPointerY)
+            validationTarget = .currentPointer
         case .key, .dictatedText, .systemAction:
             mappedPoint = nil
-            checkPoint = nil
+            validationTarget = .frontmostApplication
         }
 
         if let checker = liveWindowChecker {
-            try validateLiveWindow(checker.validateWindow(geometry, at: checkPoint))
+            try validateLiveWindow(checker.validateWindow(geometry, target: validationTarget))
         }
         return tracker.translate(event, mappedPoint: mappedPoint)
     }
