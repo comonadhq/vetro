@@ -9,6 +9,47 @@ import VirtualDisplayRuntime
 @testable import NetworkAdapters
 @testable import VetroHost
 
+private actor Round4PauseGate {
+    private var armed = false
+    private var entered = false
+    private var enteredContinuation: CheckedContinuation<Void, Never>?
+    private var resumeContinuation: CheckedContinuation<Void, Never>?
+
+    func armNext() {
+        armed = true
+        entered = false
+    }
+
+    func intercept() async {
+        guard armed else { return }
+        armed = false
+        if let waiter = enteredContinuation {
+            enteredContinuation = nil
+            waiter.resume()
+        } else {
+            entered = true
+        }
+        await withCheckedContinuation { continuation in
+            resumeContinuation = continuation
+        }
+    }
+
+    func waitForEntry() async {
+        if entered {
+            entered = false
+            return
+        }
+        await withCheckedContinuation { continuation in
+            enteredContinuation = continuation
+        }
+    }
+
+    func release() {
+        resumeContinuation?.resume()
+        resumeContinuation = nil
+    }
+}
+
 @Suite("HostMac Display and Focus Round 4 Regressions")
 @MainActor
 struct HostDisplayFocusRound4Tests {
@@ -66,9 +107,140 @@ struct HostDisplayFocusRound4Tests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Disconnect releases virtual display even when capture stop hangs")
+    func disconnectReleasesVirtualDisplayWhenCaptureStopHangs() async throws {
+        let fixture = try await startSessionWithVirtualDisplay()
+        let stopGate = Round4PauseGate()
+        await stopGate.armNext()
+        await fixture.captureDouble.setOnStopHook { await stopGate.intercept() }
+
+        let disconnectTask = Task { @MainActor in
+            await fixture.controller.handleSessionEvent(
+                .disconnected(
+                    sessionID: fixture.sessionID,
+                    peerPublicKey: NoisePrivateKey().publicKey,
+                    wasPreempted: false
+                )
+            )
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let leaseAfterDisconnect = await fixture.manager.hasActiveLease
+        let receiptAfterDisconnect = fixture.controller.lastVirtualDisplayReleaseReceipt
+        await stopGate.release()
+        await disconnectTask.value
+
+        #expect(leaseAfterDisconnect == false)
+        #expect(receiptAfterDisconnect == .removed)
+        await fixture.client.close()
+        await fixture.controller.stopHosting()
+    }
+
+    @Test("Preemption releases prior virtual display even when capture stop hangs")
+    func preemptionReleasesVirtualDisplayWhenCaptureStopHangs() async throws {
+        let fixture = try await startSessionWithVirtualDisplay()
+        let stopGate = Round4PauseGate()
+        await stopGate.armNext()
+        await fixture.captureDouble.setOnStopHook { await stopGate.intercept() }
+
+        let replacement = AuthenticatedPeerSession(
+            sessionID: UUID(),
+            peerID: "preempting-peer",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "333-444",
+            wasNewlyPaired: false,
+            sessionState: SessionStateMachine(),
+            transportKind: .localNetwork
+        )
+        let preemptTask = Task { @MainActor in
+            await fixture.controller.handleSessionEvent(.connected(replacement))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let leaseAfterPreempt = await fixture.manager.hasActiveLease
+        let receiptAfterPreempt = fixture.controller.lastVirtualDisplayReleaseReceipt
+        await stopGate.release()
+        await preemptTask.value
+
+        #expect(leaseAfterPreempt == false)
+        #expect(receiptAfterPreempt == .removed)
+        await fixture.client.close()
+        await fixture.controller.stopHosting()
+    }
+
+    @Test("Quit reserves deadline budget for releaseAll when input teardown stalls")
+    func quitReservesBudgetForReleaseAllWhenInputTeardownStalls() async throws {
+        let fixture = try await startSessionWithVirtualDisplay()
+        let policyGate = Round4PauseGate()
+        await policyGate.armNext()
+        let blockerTask = Task { @MainActor in
+            await fixture.controller.serializeOnInputPolicyQueue {
+                await policyGate.intercept()
+            }
+        }
+        await policyGate.waitForEntry()
+
+        let finished = Mutex(false)
+        let quitTask = Task { @MainActor in
+            await fixture.controller.stopHosting(teardownDeadline: ContinuousClock.now + .milliseconds(250))
+            finished.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(350))
+        let finishedWhileInputStalled = finished.withLock { $0 }
+        let receiptWhileInputStalled = fixture.controller.lastVirtualDisplayReleaseReceipt
+        let leaseWhileInputStalled = await fixture.manager.hasActiveLease
+        await policyGate.release()
+        await blockerTask.value
+        await quitTask.value
+
+        #expect(finishedWhileInputStalled == true)
+        #expect(receiptWhileInputStalled == .removed)
+        #expect(leaseWhileInputStalled == false)
+        await fixture.client.close()
+    }
+}
+
+private struct VirtualSessionFixture {
+    let controller: HostSessionController
+    let manager: VetroDisplayManager
+    let captureDouble: HostSurfaceCaptureDouble
+    let client: ClientQuicTransport
+    let sessionID: UUID
 }
 
 extension HostDisplayFocusRound4Tests {
+    private func startSessionWithVirtualDisplay() async throws -> VirtualSessionFixture {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let driver = PollingVirtualDisplayDriver(captureDouble: captureDouble)
+        let manager = VetroDisplayManager(
+            driver: driver,
+            serialStore: InMemoryHostSerialStore(),
+            removalTimeout: .milliseconds(250),
+            pollInterval: .milliseconds(10)
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let (client, sessionID) = try await pairAndGreet(controller: controller, hostKey: hostKey)
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        let createReq = UUID()
+        try await sendControl(
+            .configureVirtualDisplay(
+                requestID: createReq,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        _ = try await awaitSurfaceOutcome(matching: createReq, on: client)
+        #expect(await manager.hasActiveLease == true)
+        return VirtualSessionFixture(
+            controller: controller,
+            manager: manager,
+            captureDouble: captureDouble,
+            client: client,
+            sessionID: sessionID
+        )
+    }
+
     func makeWindowEntry() throws -> AdvertisedWindowEntry {
         try AdvertisedWindowEntry(
             descriptor: WindowDescriptor(

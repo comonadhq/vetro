@@ -259,8 +259,7 @@ extension HostSessionController {
            let sessionID = activeSessionID {
             stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await endSessionSerialized(sessionID, reason: .disconnect)
-            await captureCoordinator.stop(ownerID: sessionID)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
             guard cloudflareEpoch == targetEpoch else {
                 return
             }

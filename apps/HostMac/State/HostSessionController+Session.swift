@@ -97,9 +97,7 @@ extension HostSessionController {
                 stopTunnelCongestionSampler()
                 clearActiveSessionState()
             }
-            await endSessionSerialized(sessionID, reason: .disconnect)
-            await captureCoordinator.stop(ownerID: sessionID)
-            await releaseVirtualDisplayForSession(sessionID)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
@@ -122,8 +120,7 @@ extension HostSessionController {
         activeShortAuthenticationString = session.shortAuthenticationString
         activePairingOffer = nil
         if let previousSessionID, previousSessionID != session.sessionID {
-            await captureCoordinator.stop(ownerID: previousSessionID)
-            await releaseVirtualDisplayForSession(previousSessionID)
+            await retireSessionSurface(previousSessionID, releaseInputReason: nil)
         }
         guard isHosting, activeSessionID == session.sessionID else {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
@@ -179,9 +176,7 @@ extension HostSessionController {
             }
             stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await endSessionSerialized(sessionID, reason: .disconnect)
-            await captureCoordinator.stop(ownerID: sessionID)
-            await releaseVirtualDisplayForSession(sessionID)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
         }
     }
 

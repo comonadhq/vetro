@@ -357,11 +357,7 @@ final class HostSessionController {
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await endSessionSerialized(revokedSessionID, reason: .revocation)
-            await captureCoordinator.stop(ownerID: revokedSessionID)
-            if let revokedSessionID {
-                await releaseVirtualDisplayForSession(revokedSessionID)
-            }
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)

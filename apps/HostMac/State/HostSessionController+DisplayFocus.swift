@@ -129,6 +129,15 @@ extension HostSessionController {
         }
     }
 
+    func subDeadline(
+        within deadline: ContinuousClock.Instant,
+        cap: Duration = .milliseconds(150)
+    ) -> ContinuousClock.Instant {
+        let remaining = ContinuousClock.now.duration(to: deadline)
+        let budget = min(cap, remaining / 3)
+        return ContinuousClock.now + max(.zero, budget)
+    }
+
     func finishHostingStop(
         stopEpoch: UInt64,
         retiringSessionID: UUID?,
@@ -141,19 +150,16 @@ extension HostSessionController {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
             }
-            _ = await TeardownDeadline.wait(for: invalidateTask, until: deadline)
+            _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
         }
         let endSessionTask = Task { @MainActor [weak self] in
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }
-        _ = await TeardownDeadline.wait(for: endSessionTask, until: deadline)
+        _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
         let captureStopTask = Task { [captureCoordinator] in
             await captureCoordinator.stop()
         }
-        let captureRemaining = ContinuousClock.now.duration(to: deadline)
-        let captureBudget = min(Duration.milliseconds(150), captureRemaining / 3)
-        let captureDeadline = ContinuousClock.now + max(.zero, captureBudget)
-        _ = await TeardownDeadline.wait(for: captureStopTask, until: captureDeadline)
+        _ = await TeardownDeadline.wait(for: captureStopTask, until: subDeadline(within: deadline))
         surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll(deadline: deadline)
         if boundFullShutdown {
             let networkStopTask = Task { @MainActor [weak self] in
@@ -171,9 +177,24 @@ extension HostSessionController {
         }
     }
 
-    func releaseVirtualDisplayForSession(_ sessionID: UUID) async {
-        await virtualDisplayManager.invalidateOwner(sessionID)
-        surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
+    func retireSessionSurface(_ sessionID: UUID?, releaseInputReason: InputReleaseReason?) async {
+        let deadline = ContinuousClock.now + .milliseconds(750)
+        if let sessionID {
+            let invalidateTask = Task { [virtualDisplayManager] in
+                await virtualDisplayManager.invalidateOwner(sessionID)
+            }
+            _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
+        }
+        if let releaseInputReason {
+            await endSessionSerialized(sessionID, reason: releaseInputReason)
+        }
+        let captureStopTask = Task { [captureCoordinator] in
+            await captureCoordinator.stop(ownerID: sessionID)
+        }
+        _ = await TeardownDeadline.wait(for: captureStopTask, until: subDeadline(within: deadline))
+        if let sessionID {
+            surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
+        }
     }
 
     func startInitialSurfaceForSession(
