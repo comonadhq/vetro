@@ -181,7 +181,6 @@ extension WorkspaceStore {
             return
         }
         let requestID = UUID()
-        pendingSurfaceSyncRequestID = requestID
         await sendSurfaceRequest(
             .requestSurfaceSync(requestID: requestID),
             requestID: requestID,
@@ -196,7 +195,7 @@ extension WorkspaceStore {
     func resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: Bool) {
         pendingSurfaceRequestTask?.cancel()
         pendingSurfaceRequestTask = nil
-        pendingSurfaceSyncRequestID = nil
+        retiredSurfaceRequestIDs.removeAll()
         lastDispatchedSurfaceRevision = nil
         let savedVirtualRequest = preserveVirtualDisplayForFailover
             ? displayFocusState.desiredVirtualDisplayRequest
@@ -254,16 +253,16 @@ extension WorkspaceStore {
     }
 
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
-        let isPendingMatch = outcome.requestID != nil
-            && (outcome.requestID == displayFocusState.pendingRequestID
-                || outcome.requestID == pendingSurfaceSyncRequestID)
-        if isPendingMatch {
-            clearPendingSurfaceRequest()
-        } else if outcome.requestID != nil, displayFocusState.pendingRequestID != nil {
-            if outcome.surfaceRevision > (displayFocusState.lastNonZeroRevision ?? 0) {
-                displayFocusState.lastNonZeroRevision = outcome.surfaceRevision
-                videoRenderer.applyAuthoritativeSurfaceRevision(outcome.surfaceRevision)
+        if let requestID = outcome.requestID {
+            guard !retiredSurfaceRequestIDs.contains(requestID),
+                  displayFocusState.pendingRequestID == requestID
+            else {
+                return
             }
+            clearPendingSurfaceRequest()
+        }
+        let lastRevision = displayFocusState.lastNonZeroRevision ?? 0
+        if outcome.surfaceRevision > 0, outcome.surfaceRevision < lastRevision {
             return
         }
 
@@ -301,6 +300,9 @@ extension WorkspaceStore {
         kind: PendingSurfaceRequestKind
     ) async {
         let token = activeSessionToken
+        if let previousID = displayFocusState.pendingRequestID {
+            retiredSurfaceRequestIDs.insert(previousID)
+        }
         pendingSurfaceRequestTask?.cancel()
         displayFocusState.pendingRequestID = requestID
         displayFocusState.pendingRequestKind = kind
@@ -332,7 +334,6 @@ extension WorkspaceStore {
             return
         }
         let syncID = UUID()
-        pendingSurfaceSyncRequestID = syncID
         displayFocusState.pendingRequestID = syncID
         displayFocusState.pendingRequestKind = .surfaceSync
         let syncSent = await sendControlMessageChecked(.requestSurfaceSync(requestID: syncID))
@@ -374,11 +375,13 @@ extension WorkspaceStore {
     }
 
     private func clearPendingSurfaceRequest() {
+        if let pendingID = displayFocusState.pendingRequestID {
+            retiredSurfaceRequestIDs.insert(pendingID)
+        }
         pendingSurfaceRequestTask?.cancel()
         pendingSurfaceRequestTask = nil
         displayFocusState.pendingRequestID = nil
         displayFocusState.pendingRequestKind = nil
-        pendingSurfaceSyncRequestID = nil
     }
 
     private func applySurfaceDescriptor(_ surface: SurfaceDescriptor) {

@@ -205,6 +205,47 @@ struct ClientDisplayAndFocusTests {
                 && store.displayFocusState.surfaceNoticeBanner == "Focused window ended. Switched back to display."
         }
     }
+
+    @Test("Late superseded responses, superseded syncs, and revision regressions do not overwrite state")
+    func lateSupersededRepliesAndRevisionRegressionsAreRejected() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        await store.selectDisplay(2)
+        let reqA = try #require(store.displayFocusState.pendingRequestID)
+        await store.selectDisplay(3)
+        let reqB = try #require(store.displayFocusState.pendingRequestID)
+
+        let info3 = try makeDisplayInfo(id: 3, width: 640, height: 360)
+        try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: info3, revision: 3, requestID: reqB)
+        try await waitForClientCondition {
+            store.activeDisplayID == 3 && store.displayFocusState.pendingRequestID == nil
+        }
+
+        let info2 = try makeDisplayInfo(id: 2, width: 640, height: 360)
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: info2, surfaceRevision: 2, requestID: reqA
+        ))
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: info2, surfaceRevision: 2, requestID: nil
+        ))
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(store.activeDisplayID == 3)
+        #expect(store.displayFocusState.activeOutcome?.surfaceRevision == 3)
+
+        await store.requestSurfaceSync()
+        let syncID = try #require(store.displayFocusState.pendingRequestID)
+        await store.selectDisplay(2)
+        let reqC = try #require(store.displayFocusState.pendingRequestID)
+        #expect(reqC != syncID)
+
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: info3, surfaceRevision: 3, requestID: syncID
+        ))
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(store.displayFocusState.pendingRequestID == reqC)
+    }
 }
 
 @MainActor
