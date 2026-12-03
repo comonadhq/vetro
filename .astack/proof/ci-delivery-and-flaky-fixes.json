@@ -18,7 +18,8 @@
     { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" },
     { "path": ".github/workflows/ci.yml", "obligation": "CLI-TIER-1" },
     { "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift", "obligation": "CLI-TIER-1" },
-    { "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift", "obligation": "CLI-TIER-1" }
+    { "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift", "obligation": "CLI-TIER-1" }
   ],
   "domain": {
     "context": "Vetro",

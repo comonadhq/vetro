@@ -19,7 +19,6 @@ struct ClientTierAndGroupsTests {
         let session = try makeCleanStoreKitSession()
         let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged)
         await adapter.startObservingUpdates { _ in }
-        await Task.yield()
         defer {
             Task { await adapter.stopObservingUpdates() }
             session.clearTransactions()

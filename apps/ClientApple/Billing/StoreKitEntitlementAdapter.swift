@@ -220,6 +220,7 @@ protocol StoreKitBillingClient: Sendable {
     func purchase(productID: String) async throws -> StoreKitPurchaseResult
     func syncAppStore() async throws
     func observeTransactionUpdates(
+        onReady: @escaping @Sendable () -> Void,
         onVerifiedChange: @escaping @Sendable () async -> Void
     ) -> Task<Void, Never>
 }
@@ -270,7 +271,13 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         guard let product = products.first else {
             return .unverified("Product \(productID) is unavailable.")
         }
-        let result = try await executePurchase(product)
+        #if canImport(UIKit)
+            guard let result = try await purchaseInActiveScene(product) else {
+                return .unverified("App must be active to complete purchases.")
+            }
+        #else
+            let result = try await product.purchase()
+        #endif
         switch result {
         case let .success(verification):
             switch verification {
@@ -294,10 +301,13 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
     }
 
     func observeTransactionUpdates(
+        onReady: @escaping @Sendable () -> Void,
         onVerifiedChange: @escaping @Sendable () async -> Void
     ) -> Task<Void, Never> {
         Task.detached {
-            for await result in Transaction.updates {
+            var iterator = Transaction.updates.makeAsyncIterator()
+            onReady()
+            while let result = await iterator.next() {
                 if case let .verified(transaction) = result {
                     await transaction.finish()
                     await onVerifiedChange()
@@ -306,20 +316,16 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         }
     }
 
-    private func executePurchase(_ product: Product) async throws -> Product.PurchaseResult {
-        #if canImport(UIKit)
-            if let scene = await Self.activePurchaseScene() {
-                return try await product.purchase(confirmIn: scene)
-            }
-        #endif
-        return try await product.purchase()
-    }
-
     #if canImport(UIKit)
         @MainActor
-        private static func activePurchaseScene() -> UIWindowScene? {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        private func purchaseInActiveScene(_ product: Product) async throws -> Product.PurchaseResult? {
+            guard let scene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive })
+            else {
+                return nil
+            }
+            return try await product.purchase(confirmIn: scene)
         }
     #endif
 }
@@ -342,16 +348,21 @@ actor StoreKitEntitlementAdapter {
         self.currentDate = currentDate
     }
 
-    func startObservingUpdates(onChange: @escaping @Sendable (ClientEntitlementSnapshot) async -> Void) {
+    func startObservingUpdates(onChange: @escaping @Sendable (ClientEntitlementSnapshot) async -> Void) async {
         guard entitlementMode.requiresSubscriptionCheck, updatesTask == nil else {
             return
         }
-        updatesTask = billingClient.observeTransactionUpdates { [weak self] in
-            guard let self else {
-                return
-            }
-            let updated = await self.verifyEntitlement()
-            await onChange(updated)
+        await withCheckedContinuation { continuation in
+            updatesTask = billingClient.observeTransactionUpdates(
+                onReady: { continuation.resume() },
+                onVerifiedChange: { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    let updated = await self.verifyEntitlement()
+                    await onChange(updated)
+                }
+            )
         }
     }
 
