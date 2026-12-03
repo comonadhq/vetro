@@ -17,15 +17,13 @@ struct ClientTierAndGroupsTests {
     )
     func storeKitTestSessionCoversAllTierLifecycleScenarios() async throws {
         let session = try makeCleanStoreKitSession()
+        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged)
+        await adapter.startObservingUpdates { _ in }
         defer {
+            Task { await adapter.stopObservingUpdates() }
             session.clearTransactions()
             session.resetToDefaultState()
         }
-
-        let adapter = StoreKitEntitlementAdapter(
-            entitlementMode: .storeKitManaged,
-            billingClient: LiveStoreKitBillingClient()
-        )
 
         let initial = await adapter.checkTier()
         #expect(initial.tier == .free)
@@ -34,7 +32,7 @@ struct ClientTierAndGroupsTests {
         #expect(initial.canUseManagedRelay == false)
 
         #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
-        try await AppStore.sync()
+        try await waitUntilMainActor { await adapter.checkTier().tier == .personalYearly }
         let afterYearly = await adapter.checkTier()
         #expect(afterYearly.tier == .personalYearly)
         #expect(afterYearly.hasUnlimitedHosts)
@@ -50,6 +48,7 @@ struct ClientTierAndGroupsTests {
         try await session.setSimulatedError(nil, forAPI: .appStoreSync)
 
         session.clearTransactions()
+        try await waitUntilMainActor { await adapter.checkTier().tier == .free }
         #expect(await adapter.checkTier().tier == .free)
 
         session.askToBuyEnabled = true
@@ -65,6 +64,7 @@ struct ClientTierAndGroupsTests {
         #expect(restored.tier == .personalLifetime)
         #expect(restored.hasPendingPurchase == false)
         #expect(restored.canUseManagedRelay == false)
+        await adapter.stopObservingUpdates()
     }
 
     @Test("Free user gets full control on 1 LAN host, upgrade prompt on 2nd host, and read-only on lapse")
@@ -409,9 +409,8 @@ private extension ClientTierAndGroupsTests {
     }
 
     func makeCleanStoreKitSession() throws -> SKTestSession {
-        let storeKitURL = try #require(
-            Bundle(for: StoreKitTestBundleLocator.self).url(forResource: "Vetro", withExtension: "storekit")
-        )
+        let bundle = Bundle(for: StoreKitTestBundleLocator.self)
+        let storeKitURL = try #require(bundle.url(forResource: "Vetro", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: storeKitURL)
         session.resetToDefaultState()
         session.clearTransactions()
@@ -485,10 +484,10 @@ private extension ClientTierAndGroupsTests {
 
     func waitUntilMainActor(
         timeout: Duration = .seconds(5),
-        condition: @MainActor () -> Bool
+        condition: @MainActor () async -> Bool
     ) async throws {
         let deadline = ContinuousClock.now + timeout
-        while !condition() {
+        while await !condition() {
             if ContinuousClock.now >= deadline {
                 Issue.record("Timed out waiting for tier condition")
                 throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")

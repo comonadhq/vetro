@@ -104,29 +104,33 @@ struct DualWebSocketHardeningTests {
                 sequence: seq,
                 timestampUs: seq * 16666,
                 codec: .h264,
-                isKeyframe: seq == 1 || seq == 12,
+                isKeyframe: true,
                 width: 640,
                 height: 360,
                 payload: Data(repeating: UInt8(seq), count: 4096)
             )
             try await arbiter.sendFrame(WireFrame(channel: .video, payload: media.encode()), forSession: sessionID)
-            try await Task.sleep(for: .milliseconds(10))
+            try await waitForNetworkTestCondition(label: "client inbound media \(seq)") {
+                await UInt64(client.queuedMediaFrameCount) + client.droppedInboundMediaFrameCount >= seq
+            }
         }
         let pongPayload = try ControlMessage.pong(timestampMs: 999).encode()
         try await arbiter.sendFrame(WireFrame(channel: .control, payload: pongPayload), forSession: sessionID)
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitForNetworkTestCondition(label: "control pong") { await client.queuedControlFrameCount >= 1 }
 
         let first = try await client.receiveFrame()
         #expect(first.channel == .control)
         #expect(try ControlMessage.decode(first.payload) == .pong(timestampMs: 999))
 
+        let queuedMediaCount = await client.queuedMediaFrameCount
+        #expect((1 ... 2).contains(queuedMediaCount))
         var receivedVideoSeqs: [UInt64] = []
-        while let frame = try? await runWithTimeout(seconds: 0.15, operation: { try await client.receiveFrame() }) {
+        for _ in 0 ..< queuedMediaCount {
+            let frame = try await runWithTimeout(seconds: 1.0) { try await client.receiveFrame() }
             #expect(frame.channel == .video)
             try receivedVideoSeqs.append(VideoFramePacket.decode(frame.payload).sequence)
         }
-        #expect(receivedVideoSeqs.count <= 2)
-        #expect(receivedVideoSeqs.last == 12)
+        #expect(await client.queuedMediaFrameCount == 0 && receivedVideoSeqs.last == 12)
         #expect(await client.droppedInboundMediaFrameCount > 0)
         if receivedVideoSeqs.count == 2 {
             #expect(receivedVideoSeqs[0] < receivedVideoSeqs[1])

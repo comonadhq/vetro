@@ -352,9 +352,11 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
     }
 
     func observeTransactionUpdates(
+        onReady: @escaping @Sendable () -> Void,
         onVerifiedChange _: @escaping @Sendable () async -> Void
     ) -> Task<Void, Never> {
         state.withLock { $0.callCount += 1 }
+        onReady()
         return Task {}
     }
 }

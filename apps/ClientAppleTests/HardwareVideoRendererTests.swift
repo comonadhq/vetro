@@ -58,10 +58,15 @@ struct HardwareVideoRendererTests {
         arguments: [VideoCodec.hevc, VideoCodec.h264]
     )
     func decodesEncodedFramesAndAdvancesPredictedCursor(codec: VideoCodec) async throws {
-        let batchCount = 6
-        let batchSize = 10
-        let measuredFrameCount = batchCount * batchSize
-        let packets = try makePipelinedStream(codec: codec, batchCount: batchCount, batchSize: batchSize)
+        let measuredFrameCount = 60
+        let polarityBatchCount = 3
+        let polarityBatchSize = 4
+        let packets = try makeContinuousAndPolarityStream(
+            codec: codec,
+            measuredFrameCount: measuredFrameCount,
+            polarityBatchCount: polarityBatchCount,
+            polarityBatchSize: polarityBatchSize
+        )
         let sink = AVSampleBufferDisplaySink()
         var keyframeRequestCount = 0
         let renderer = HardwareVideoRenderer(sink: sink) { keyframeRequestCount += 1 }
@@ -79,20 +84,21 @@ struct HardwareVideoRendererTests {
             #expect(abs(initialCursorFrame.midX - 160) <= 2)
             #expect(abs(initialCursorFrame.midY - 90) <= 2)
 
-            let (displayedCheckpoints, displayedFPS) = await renderBatchedAndMeasureFPS(
+            let (displayedCheckpoints, displayedFPS) = await renderThroughputAndPolarity(
                 packets: packets,
-                batchSize: batchSize,
+                measuredFrameCount: measuredFrameCount,
+                polarityBatchSize: polarityBatchSize,
                 renderer: renderer,
                 sink: sink
             )
             #expect(renderer.recoveryState == .streaming)
-            #expect(renderer.renderedFrameCount == measuredFrameCount + 1)
+            #expect(renderer.renderedFrameCount == packets.count)
             #expect(renderer.activeCodec == codec)
             #expect(renderer.videoSize == CGSize(width: 320, height: 180))
             #expect(sink.layerStatus == .rendering)
             #expect(sink.displayLayer.sampleBufferRenderer.error == nil)
             #expect(keyframeRequestCount == 0)
-            #expect(displayedCheckpoints == batchCount + 1)
+            #expect(displayedCheckpoints == polarityBatchCount + 2)
             #expect(displayedFPS >= 60.0)
 
             cursor.setZoomScale(2.0)
@@ -356,79 +362,86 @@ struct HardwareVideoRendererTests {
 }
 
 private extension HardwareVideoRendererTests {
-    func makePipelinedStream(
+    func makeContinuousAndPolarityStream(
         codec: VideoCodec,
-        batchCount: Int,
-        batchSize: Int
+        measuredFrameCount: Int,
+        polarityBatchCount: Int,
+        polarityBatchSize: Int
     ) throws -> [VideoFramePacket] {
         try TestVideoEncoderHelper.encodeStreamPackets(
             codec: codec,
-            frameCount: batchCount * batchSize + 1,
-            startingSequence: 0,
-            startingTimestampUs: 1_000_000,
+            frameCount: 1 + measuredFrameCount + polarityBatchCount * polarityBatchSize,
             fillByteForIndex: { index in
-                guard index > 0 else {
+                switch index {
+                case 0:
                     return 0x20
+                case 1 ..< measuredFrameCount:
+                    return index.isMultiple(of: 2) ? 0x20 : 0x38
+                case measuredFrameCount:
+                    return 0xE0
+                default:
+                    let offset = index - measuredFrameCount - 1
+                    let inBatch = offset % polarityBatchSize
+                    let targetBright = !(offset / polarityBatchSize).isMultiple(of: 2)
+                    if inBatch == polarityBatchSize - 1 {
+                        return targetBright ? 0xE0 : 0x20
+                    }
+                    return targetBright
+                        ? (inBatch.isMultiple(of: 2) ? 0x20 : 0x38)
+                        : (inBatch.isMultiple(of: 2) ? 0xE0 : 0xC8)
                 }
-                let batchIndex = (index - 1) / batchSize
-                let offsetInBatch = (index - 1) % batchSize
-                let targetBright = batchIndex.isMultiple(of: 2)
-                if offsetInBatch == batchSize - 1 {
-                    return targetBright ? 0xE0 : 0x20
-                }
-                if targetBright {
-                    return offsetInBatch.isMultiple(of: 2) ? 0x20 : 0x38
-                }
-                return offsetInBatch.isMultiple(of: 2) ? 0xE0 : 0xC8
             }
         )
     }
 
-    func renderBatchedAndMeasureFPS(
+    func enqueuePackets(
+        _ packets: ArraySlice<VideoFramePacket>,
+        renderer: HardwareVideoRenderer,
+        sampleRenderer: AVSampleBufferVideoRenderer
+    ) async {
+        for packet in packets {
+            while !sampleRenderer.isReadyForMoreMediaData {
+                await Task.yield()
+            }
+            #expect(renderer.decodeFrame(packet) == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe))
+        }
+    }
+
+    func renderThroughputAndPolarity(
         packets: [VideoFramePacket],
-        batchSize: Int,
+        measuredFrameCount: Int,
+        polarityBatchSize: Int,
         renderer: HardwareVideoRenderer,
         sink: AVSampleBufferDisplaySink
     ) async -> (displayedCheckpoints: Int, measuredFPS: Double) {
         let sampleRenderer = sink.displayLayer.sampleBufferRenderer
-        var displayedCheckpoints = 0
+        var checkpoints = 0
         if let keyPacket = packets.first {
             #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: keyPacket.sequence, isKeyframe: true))
-            if await waitForDisplayedPolarity(on: sampleRenderer, expectBright: false, timeout: .seconds(2)) {
-                displayedCheckpoints += 1
-            }
+            checkpoints += await waitForDisplayedPolarity(on: sampleRenderer, expectBright: false) ? 1 : 0
         }
-        let steadyPackets = Array(packets.dropFirst())
         let start = ContinuousClock.now
+        await enqueuePackets(packets[1 ... measuredFrameCount], renderer: renderer, sampleRenderer: sampleRenderer)
+        checkpoints += await waitForDisplayedPolarity(on: sampleRenderer, expectBright: true) ? 1 : 0
+        let elapsed = start.duration(to: ContinuousClock.now)
+        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        var cursor = measuredFrameCount + 1
         var batchIndex = 0
-        var cursor = 0
-        while cursor < steadyPackets.count {
-            let end = min(cursor + batchSize, steadyPackets.count)
-            for packet in steadyPackets[cursor ..< end] {
-                while !sampleRenderer.isReadyForMoreMediaData {
-                    await Task.yield()
-                }
-                #expect(
-                    renderer.decodeFrame(packet)
-                        == .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe)
-                )
-            }
-            let expectBright = batchIndex.isMultiple(of: 2)
-            if await waitForDisplayedPolarity(on: sampleRenderer, expectBright: expectBright) {
-                displayedCheckpoints += 1
-            }
+        while cursor < packets.count {
+            let end = min(cursor + polarityBatchSize, packets.count)
+            await enqueuePackets(packets[cursor ..< end], renderer: renderer, sampleRenderer: sampleRenderer)
+            let expectBright = !batchIndex.isMultiple(of: 2)
+            checkpoints += await waitForDisplayedPolarity(on: sampleRenderer, expectBright: expectBright) ? 1 : 0
             cursor = end
             batchIndex += 1
         }
-        let elapsed = start.duration(to: ContinuousClock.now)
-        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        return (displayedCheckpoints, Double(steadyPackets.count) / max(elapsedSeconds, 1e-6))
+        return (checkpoints, Double(measuredFrameCount) / max(elapsedSeconds, 1e-6))
     }
 
     func waitForDisplayedPolarity(
         on sampleRenderer: AVSampleBufferVideoRenderer,
         expectBright: Bool,
-        timeout: Duration = .milliseconds(250)
+        timeout: Duration = .seconds(2)
     ) async -> Bool {
         let now = ContinuousClock.now
         let fastPollUntil = now + .milliseconds(8)

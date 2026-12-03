@@ -88,4 +88,10 @@ jobs:
       - name: Run VetroClient tests
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
+          INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
+          if printf '%s\n' "$INSTALLED_APPS" | grep -Fq '"uk.co.comonad.vetro.client"'; then
+            echo "uk.co.comonad.vetro.client is still installed on simulator $SIM_UDID" >&2
+            exit 1
+          fi
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO

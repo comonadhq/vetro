@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "change": "ci-delivery-and-flaky-fixes",
+  "base": "d8ab3277e6ce1ef94f3597cef71a5549fb61b208",
+  "scope": [
+    { "path": ".astack/proof/**", "obligation": "REL-XC-1" },
+    { "path": "Config/Base.xcconfig", "obligation": "REL-TF-1" },
+    { "path": "Config/Package.resolved", "obligation": "REL-XC-1" },
+    { "path": "apps/ci_scripts/ci_post_clone.sh", "obligation": "REL-XC-1" },
+    { "path": "scripts/verify-xcode-cloud-setup.sh", "obligation": "REL-XC-1" },
+    { "path": "docs/reference/testflight-xcode-cloud.md", "obligation": "REL-XC-1" },
+    { "path": "formal/XcodeCloudReleaseConfig.*", "obligation": "REL-XC-1" },
+    { "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift", "obligation": "REL-TF-1" },
+    { "path": "apps/ClientAppleTests/HardwareVideoRendererTests.swift", "obligation": "CLI-VID-1" },
+    { "path": "apps/HostMacTests/VetroHostSmokeTests.swift", "obligation": "REL-HOST-1" },
+    { "path": "Tests/NetworkAdaptersTests/DualWebSocketTestSupport.swift", "obligation": "CF-HOL-1" },
+    { "path": "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift", "obligation": "CF-HOL-1" },
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift", "obligation": "CLI-TIER-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "symbol": "ClientRuntimeInfo"
+    },
+    "terms": ["Host", "Client", "Entitlement Mode"],
+    "invariants": [
+      {
+        "name": "Release archive never uses ad-hoc signing identity and carries Comonad Limited team 2NXKTJVY86",
+        "modelRef": "NoAdHocIdentityInRelease"
+      },
+      {
+        "name": "Xcode Cloud post-clone script requires a positive numeric CI_BUILD_NUMBER and keeps tracked files clean",
+        "modelRef": "ValidBuildNumberRequired"
+      },
+      {
+        "name": "Xcode Cloud post-clone installs the pinned Package.resolved lockfile before frozen dependency resolution",
+        "modelRef": "FrozenPackageResolutionReady"
+      },
+      {
+        "name": "Archived TestFlight bundle includes compiled AppIcon and all four iPad orientations",
+        "modelRef": "TestFlightMetadataComplete"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["REL-TF-1", "REL-XC-1", "REL-HOST-1", "CLI-VID-1", "CLI-TIER-1", "CF-HOL-1", "TS-HOST-1"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Generated Xcode project carries pinned SwiftPM Package.resolved and 0.2.0 marketing version while preserving TestFlight signing and CI test determinism"
+    },
+    "objects": [
+      {
+        "name": "BaseBuildConfig",
+        "link": {
+          "path": "Config/Base.xcconfig",
+          "symbol": "MARKETING_VERSION"
+        }
+      },
+      {
+        "name": "PinnedPackageLockfile",
+        "link": {
+          "path": "Config/Package.resolved",
+          "symbol": "sparkle"
+        }
+      },
+      {
+        "name": "ClientInfoPlist",
+        "link": {
+          "path": "apps/ClientApple/Info.plist",
+          "symbol": "UISupportedInterfaceOrientations"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "postCloneGenerate",
+        "from": "BaseBuildConfig",
+        "to": "PinnedPackageLockfile",
+        "link": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "CI_BUILD_NUMBER"
+        },
+        "effects": ["fs-write"]
+      },
+      {
+        "name": "verifyReleaseMetadata",
+        "from": "PinnedPackageLockfile",
+        "to": "ClientInfoPlist",
+        "link": {
+          "path": "scripts/verify-xcode-cloud-setup.sh",
+          "symbol": "verify_release_metadata"
+        },
+        "effects": ["fs-read"]
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["verifyReleaseMetadata", "postCloneGenerate"],
+        "op": "o"
+      }
+    ],
+    "equality": "observational equality of xcodebuild frozen package resolution, Release build settings, generated Info.plist version keys, and deterministic CI assertions",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:xcode-cloud-post-clone" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:client-testflight-metadata" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:xcode-cloud-post-clone" }
+    ],
+    "typedWitness": "scripts/verify-xcode-cloud-setup.sh"
+  },
+  "abstraction": {
+    "hides": "XcodeGen project generation, pinned Package.resolved workspace installation, gitignored Xcode Cloud build-number injection, and deterministic async synchronization in CI tests",
+    "callersKnow": [
+      "apps/ci_scripts/ci_post_clone.sh generates apps/Vetro.xcodeproj and copies Config/Package.resolved into apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+      "scripts/verify-xcode-cloud-setup.sh validates frozen resolution with -disableAutomaticPackageResolution and -onlyUsePackageVersionsFromResolvedFile alongside Release metadata",
+      "Config/Base.xcconfig sets MARKETING_VERSION to 0.2.0 for both apps while release tags override VetroHost versions per ADR 0006 D2"
+    ],
+    "deletionTest": "Removing Config/Package.resolved installation from apps/ci_scripts/ci_post_clone.sh causes Xcode Cloud Archive - iOS builds to fail immediately with action_required because Sparkle lacks a workspace Package.resolved file.",
+    "alternatives": [
+      {
+        "name": "Commit the generated apps/Vetro.xcodeproj directory to Git",
+        "rejectedBecause": "Creates merge conflicts against project.yml and breaks the XcodeGen single-source-of-truth workflow"
+      },
+      {
+        "name": "Run automatic SwiftPM resolution inside Xcode Cloud post-clone without a pinned lockfile",
+        "rejectedBecause": "Leaves package commits unpinned across builds and fails offline or rate-limited clones"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "LOCKFILE_SRC"
+        },
+        "modelAction": "GenerateProject"
+      },
+      {
+        "concrete": {
+          "path": "project.yml",
+          "symbol": "DEVELOPMENT_TEAM"
+        },
+        "modelAction": "ArchiveRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+          "symbol": "clientBundleMeetsTestFlightMetadataRequirements"
+        },
+        "modelAction": "BuildDebug"
+      }
+    ],
+    "omitted": [
+      "Apple-managed Xcode Cloud signing certificates, TestFlight upload processing, and Developer ID notarization credentials are owned by the Comonad Apple Developer account"
+    ]
+  },
+  "model": {
+    "module": "formal/XcodeCloudReleaseConfig.tla",
+    "config": "formal/XcodeCloudReleaseConfig.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Single clone-generate-archive lifecycle covering invalid build-number rejection, pinned Package.resolved installation, Release Automatic signing with team 2NXKTJVY86, and Debug ad-hoc builds"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoAdHocIdentityInRelease",
+      "ValidBuildNumberRequired",
+      "FrozenPackageResolutionReady",
+      "TestFlightMetadataComplete"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/XcodeCloudReleaseConfig.tla",
+    "action": "GenerateProject",
+    "original": "    /\\ packageResolvedInstalled' = TRUE\n",
+    "replacement": "    /\\ packageResolvedInstalled' = FALSE\n",
+    "defect": "Omitting pinned Package.resolved installation in GenerateProject leaves frozen Xcode Cloud resolution unsatisfied, violating FrozenPackageResolutionReady",
+    "expect": {
+      "kind": "invariant",
+      "name": "FrozenPackageResolutionReady"
+    }
+  },
+  "limits": [
+    "Finite model proves post-clone installs Package.resolved and rejects invalid build numbers without dirtying tracked files, Release builds reject ad-hoc signing, and archived TestFlight bundles carry required metadata.",
+    "verify-xcode-cloud-setup.sh reproduces frozen SwiftPM resolution against a freshly generated project, and full SwiftPM, VetroHost, VetroClient, fuzz, lint, and DMG gates verify concrete code."
+  ]
+}
