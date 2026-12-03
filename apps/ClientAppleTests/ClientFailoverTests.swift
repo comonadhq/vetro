@@ -109,6 +109,7 @@ struct ClientFailoverTests {
         try await waitUntilFailoverCondition(timeout: .seconds(5)) {
             store.connectionState.isConnected
                 && store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "studio.example.com")
+                && store.readyInputSurfaceRevision != nil
         }
         let click = InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.75)
         await store.dispatchInputEvents([click])
@@ -225,6 +226,7 @@ private extension ClientFailoverTests {
     ) async throws {
         let remoteToken = store.activeSessionToken
         let remoteHostSessionCount = fixture.remoteSessions.get().count
+        try await waitUntilFailoverCondition { store.readyInputSurfaceRevision != nil }
         let click = InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
         await store.dispatchInputEvents([click])
         try await waitUntilFailoverCondition { fixture.remoteInputs.get().contains(click) }

@@ -103,6 +103,8 @@ final class HardwareVideoRenderer {
     private(set) var videoSize: CGSize = .zero
     private(set) var lastSequence: UInt64?
     private(set) var lastFrameTimestampUs: UInt64?
+    private(set) var presentedSurfaceRevision: UInt64?
+    private var minimumAcceptedSurfaceRevision: UInt64 = 1
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -136,11 +138,36 @@ final class HardwareVideoRenderer {
         videoSize = .zero
         lastSequence = nil
         lastFrameTimestampUs = nil
+        presentedSurfaceRevision = nil
+        minimumAcceptedSurfaceRevision = 1
+    }
+
+    func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
+        if revision == 0 {
+            let floor = max(minimumAcceptedSurfaceRevision, (presentedSurfaceRevision ?? 0) &+ 1)
+            minimumAcceptedSurfaceRevision = floor
+            presentedSurfaceRevision = nil
+            sink.flushAndRemoveDisplayedImage()
+            converter.reset()
+            recoveryState = .awaitingKeyframe
+            lastSequence = nil
+            return
+        }
+        if revision > minimumAcceptedSurfaceRevision {
+            minimumAcceptedSurfaceRevision = revision
+        }
+        if let presented = presentedSurfaceRevision, presented < revision {
+            presentedSurfaceRevision = nil
+            converter.reset()
+            recoveryState = .awaitingKeyframe
+            lastSequence = nil
+        }
     }
 
     func handleDisplayLayerFailure() {
         sink.flushAndReset()
         converter.reset()
+        presentedSurfaceRevision = nil
         recoveryState = .recoveringAfterFailure
         requestKeyframeIfNeeded()
     }
@@ -148,12 +175,14 @@ final class HardwareVideoRenderer {
     func handleSceneDidEnterBackground() {
         sink.flushAndRemoveDisplayedImage()
         converter.reset()
+        presentedSurfaceRevision = nil
         recoveryState = .awaitingKeyframe
     }
 
     func blankForPrivacy() {
         sink.flushAndRemoveDisplayedImage()
         converter.reset()
+        presentedSurfaceRevision = nil
         recoveryState = .awaitingKeyframe
     }
 
@@ -176,7 +205,9 @@ final class HardwareVideoRenderer {
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()
         }
-
+        if shouldDropForSurfaceRevision(packet) {
+            return .droppedAwaitingKeyframe
+        }
         if let previousSequence = lastSequence,
            !packet.isKeyframe,
            packet.sequence != previousSequence &+ 1 {
@@ -185,12 +216,39 @@ final class HardwareVideoRenderer {
             requestKeyframeIfNeeded()
             return .droppedAwaitingKeyframe
         }
-
         if recoveryState != .streaming, !packet.isKeyframe {
             droppedFramesAwaitingKeyframe += 1
             return .droppedAwaitingKeyframe
         }
+        return enqueueDecodedSample(packet)
+    }
 
+    private func shouldDropForSurfaceRevision(_ packet: VideoFramePacket) -> Bool {
+        if packet.surfaceRevision < minimumAcceptedSurfaceRevision {
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
+        guard let presented = presentedSurfaceRevision else {
+            return false
+        }
+        if packet.surfaceRevision < presented {
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
+        if packet.surfaceRevision > presented {
+            guard packet.isKeyframe else {
+                recoveryState = .awaitingKeyframe
+                droppedFramesAwaitingKeyframe += 1
+                requestKeyframeIfNeeded()
+                return true
+            }
+            converter.reset()
+            lastSequence = nil
+        }
+        return false
+    }
+
+    private func enqueueDecodedSample(_ packet: VideoFramePacket) -> VideoDecodeOutcome {
         do {
             let sampleBuffer = try converter.convert(packet)
             sink.enqueue(sampleBuffer)
@@ -205,6 +263,7 @@ final class HardwareVideoRenderer {
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))
             lastSequence = packet.sequence
             lastFrameTimestampUs = packet.timestampUs
+            presentedSurfaceRevision = packet.surfaceRevision
             return .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe)
         } catch {
             handleDisplayLayerFailure()

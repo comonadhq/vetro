@@ -115,6 +115,7 @@ enum FailoverCycleOutcome: Sendable {
     case connected(EstablishedFailoverSession)
     case noEligibleRoutes(skippedRemoteForTier: Bool)
     case hostWideRejected(NetworkAdapterError)
+    case incompatibleProtocolVersion(UInt16)
     case revoked(String)
     case cancelled
     case failed(String?)

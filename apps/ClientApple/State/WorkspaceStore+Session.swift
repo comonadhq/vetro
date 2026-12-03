@@ -5,8 +5,8 @@ import NetworkAdapters
 import TransportCore
 
 private enum OutboundFrameEntry {
-    case control(WireFrame)
-    case ordinaryInput(InputEvent, WireFrame)
+    case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
+    case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64)
     case releaseInput(InputEvent, WireFrame)
 }
 
@@ -126,9 +126,10 @@ extension WorkspaceStore {
             return false
         }
 
-        var nextMachine = SessionStateMachine()
+        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
+        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
         activeTransportRoute = draft.route
@@ -162,11 +163,6 @@ extension WorkspaceStore {
         return true
     }
 
-    func selectDisplay(_ displayID: UInt32) async {
-        activeDisplayID = displayID
-        await sendControlMessage(.selectDisplay(requestID: UUID(), displayID: displayID))
-    }
-
     func disconnect(reason: String) async {
         cancelFailover()
         await performDisconnect(reason: reason, clearConnectingOperation: true)
@@ -194,6 +190,7 @@ extension WorkspaceStore {
         let transportToClose = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
+        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         videoRenderer.resetForNewSession()
         cursorState.resetCueAndDrag()
         activeDisplayID = nil
@@ -204,26 +201,23 @@ extension WorkspaceStore {
         await transportToClose?.close()
     }
 
-    @discardableResult
-    func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
-        var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
-        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
-        releaseEvents.append(contentsOf: cancelledTrackpad.events)
-        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
-        guard !releaseEvents.isEmpty else {
-            return nil
-        }
-        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    func sendControlMessage(_ message: ControlMessage) async {
+        _ = await sendControlMessageChecked(message)
     }
 
-    func sendControlMessage(_ message: ControlMessage) async {
+    func sendControlMessageChecked(_ message: ControlMessage) async -> Bool {
         guard let transport = activeTransport,
               let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
-            return
+            return false
         }
-        await enqueueOrderedFrames([.control(frame)], transport: transport, token: activeSessionToken)?.value
+        var didSend = false
+        let entry = OutboundFrameEntry.control(frame) { result in
+            didSend = result
+        }
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
+        return didSend
     }
 
     func dispatchInputEvents(
@@ -255,8 +249,16 @@ extension WorkspaceStore {
             return nil
         }
         let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
+        let surfaceRevision: UInt64
+        if isCleanupBatch {
+            surfaceRevision = cleanupInputSurfaceRevision
+        } else if let readyRevision = readyInputSurfaceRevision {
+            surfaceRevision = readyRevision
+        } else {
+            return nil
+        }
         let entries: [OutboundFrameEntry] = events.compactMap { event in
-            guard let payload = try? SurfaceInput(surfaceRevision: 1, event: event).encode(),
+            guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
@@ -270,7 +272,7 @@ extension WorkspaceStore {
             if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
                 return .releaseInput(event, frame)
             }
-            return .ordinaryInput(event, frame)
+            return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision)
         }
         return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
@@ -311,49 +313,25 @@ extension WorkspaceStore {
         over transport: any ClientTransportSession
     ) async {
         switch entry {
-        case let .control(frame):
-            try? await transport.sendFrame(frame)
-        case let .ordinaryInput(event, frame):
-            guard isEffectiveInputEnabled, isWorkspaceFocused else {
+        case let .control(frame, onResult):
+            do {
+                try await transport.sendFrame(frame)
+                onResult?(true)
+            } catch {
+                onResult?(false)
+            }
+        case let .ordinaryInput(event, frame, surfaceRevision):
+            guard isEffectiveInputEnabled, isWorkspaceFocused, readyInputSurfaceRevision == surfaceRevision else {
                 return
             }
             recordDispatchedInput(event)
+            lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, frame):
             guard shouldForwardRelease(event) else {
                 return
             }
             try? await transport.sendFrame(frame)
-        }
-    }
-
-    private func recordDispatchedInput(_ event: InputEvent) {
-        switch event {
-        case let .key(scancode, isDown, _):
-            if isDown {
-                dispatchedHeldScancodes.insert(scancode)
-            } else {
-                dispatchedHeldScancodes.remove(scancode)
-            }
-        case let .pointerButton(button, isDown, _, _):
-            if isDown {
-                dispatchedHeldButtons.insert(button)
-            } else {
-                dispatchedHeldButtons.remove(button)
-            }
-        case .pointerMove, .scroll, .dictatedText, .systemAction:
-            break
-        }
-    }
-
-    private func shouldForwardRelease(_ event: InputEvent) -> Bool {
-        switch event {
-        case let .key(scancode, isDown, _) where !isDown:
-            dispatchedHeldScancodes.remove(scancode) != nil
-        case let .pointerButton(button, isDown, _, _) where !isDown:
-            dispatchedHeldButtons.remove(button) != nil
-        default:
-            true
         }
     }
 
@@ -384,7 +362,11 @@ extension WorkspaceStore {
         fallbackHostName: String,
         token: UUID
     ) async {
-        guard let action = try? sessionStateMachine.handleIncomingFrame(frame) else {
+        let action: SessionAction
+        do {
+            action = try sessionStateMachine.handleIncomingFrame(frame)
+        } catch {
+            await handleIncomingProtocolError(error, token: token)
             return
         }
         switch action {
@@ -436,24 +418,18 @@ extension WorkspaceStore {
             if !enabled {
                 await releaseHeldInputsForHostViewOnly()
             }
+        case let .displaysUpdated(displays):
+            applyDisplaysUpdated(displays)
+        case let .windowList(requestID, catalogRevision, windows):
+            applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
+        case let .surfaceChanged(outcome):
+            applySurfaceChanged(outcome)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
-             .configureVirtualDisplay, .displaysUpdated, .listWindows, .windowList, .surfaceChanged,
-             .requestSurfaceSync:
+             .configureVirtualDisplay, .listWindows, .requestSurfaceSync:
             break
         }
-    }
-
-    private func releaseHeldInputsForHostViewOnly() async {
-        var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
-        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
-        releaseEvents.append(contentsOf: cancelledTrackpad.events)
-        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
-        guard !releaseEvents.isEmpty else {
-            return
-        }
-        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
     func tearDownDroppedSession(reason: String, token: UUID, allowAutoFailover: Bool) async {
@@ -482,8 +458,11 @@ extension WorkspaceStore {
         let existing = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
+        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: allowAutoFailover)
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
+        activeDisplayID = nil
+        activeShortAuthenticationString = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl

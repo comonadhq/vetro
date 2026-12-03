@@ -1,15 +1,28 @@
 import Foundation
 
 public struct ViewportPixels: Equatable, Sendable {
+    public static let minDimension: UInt32 = 1
+    public static let maxDimension: UInt32 = 16384
+    public static let defaultFallback = ViewportPixels(uncheckedWidth: 1920, uncheckedHeight: 1200)
+
     public let width: UInt32
     public let height: UInt32
 
     public init(width: UInt32, height: UInt32) throws(ProtocolError) {
-        guard width > 0, height > 0, width <= 16384, height <= 16384 else {
+        guard width >= Self.minDimension,
+              height >= Self.minDimension,
+              width <= Self.maxDimension,
+              height <= Self.maxDimension
+        else {
             throw .valueOutOfRange("viewport pixels")
         }
         self.width = width
         self.height = height
+    }
+
+    private init(uncheckedWidth: UInt32, uncheckedHeight: UInt32) {
+        width = uncheckedWidth
+        height = uncheckedHeight
     }
 }
 

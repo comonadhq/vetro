@@ -129,7 +129,7 @@ struct WorkspaceStoreResponderTests {
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
-        while !store.connectionState.isConnected {
+        while store.readyInputSurfaceRevision == nil {
             if ContinuousClock.now >= deadline {
                 Issue.record("Timed out waiting for gated transport welcome")
                 return
@@ -192,7 +192,7 @@ struct WorkspaceStoreResponderTests {
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
-        while !store.connectionState.isConnected {
+        while store.readyInputSurfaceRevision == nil {
             if ContinuousClock.now >= deadline {
                 Issue.record("Timed out waiting for transport welcome")
                 return
@@ -262,7 +262,7 @@ struct WorkspaceStoreConcurrencyTests {
 
         try await store.connect(to: record)
         let deadline = ContinuousClock.now + .seconds(2)
-        while !store.connectionState.isConnected {
+        while store.readyInputSurfaceRevision == nil {
             if ContinuousClock.now >= deadline {
                 Issue.record("Timed out waiting for gated transport welcome")
                 return

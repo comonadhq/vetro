@@ -8,6 +8,7 @@ import VideoToolbox
 
 enum TestVideoEncoderHelper {
     private static let startCode = Data([0x00, 0x00, 0x00, 0x01])
+    private static let cachedH264Payloads = Mutex<(keyframe: Data, delta: Data)?>(nil)
 
     static func encodeSamplePackets(codec: VideoCodec) throws -> (keyframe: VideoFramePacket, delta: VideoFramePacket) {
         let stream = try encodeStreamPackets(codec: codec, frameCount: 2)
@@ -266,5 +267,84 @@ enum TestVideoEncoderHelper {
             output.append(raw[offset ..< (offset + nalLen)])
             offset += nalLen
         }
+    }
+}
+
+extension TestVideoEncoderHelper {
+    static func cachedH264KeyframeAndDeltaPayloads() throws -> (keyframe: Data, delta: Data) {
+        if let cached = cachedH264Payloads.withLock({ $0 }) {
+            return cached
+        }
+        let pair = try encodeSamplePackets(codec: .h264)
+        let payloads = (pair.keyframe.payload, pair.delta.payload)
+        cachedH264Payloads.withLock { $0 = payloads }
+        return payloads
+    }
+
+    static func makeVideoWireFrame(
+        surfaceRevision: UInt64,
+        sequence: UInt64 = 0,
+        isKeyframe: Bool = true
+    ) throws -> WireFrame {
+        let payloads = try cachedH264KeyframeAndDeltaPayloads()
+        let packet = try VideoFramePacket(
+            surfaceRevision: surfaceRevision,
+            sequence: sequence,
+            timestampUs: 1_000_000 &+ sequence * 16667,
+            codec: .h264,
+            isKeyframe: isKeyframe,
+            width: 320,
+            height: 180,
+            payload: isKeyframe ? payloads.keyframe : payloads.delta
+        )
+        return try WireFrame(channel: .video, payload: packet.encode())
+    }
+
+    static func makeDisplaySurfaceWireFrame(
+        info: DisplaySurfaceInfo,
+        surfaceRevision: UInt64 = 1,
+        requestID: UUID? = nil,
+        rejection: SurfaceRejectionReason? = nil
+    ) throws -> WireFrame {
+        let outcome = try SurfaceOutcome(
+            requestID: requestID,
+            surfaceRevision: surfaceRevision,
+            surface: .display(info),
+            rejection: rejection
+        )
+        return try WireFrame(channel: .control, payload: ControlMessage.surfaceChanged(outcome).encode())
+    }
+
+    static func makeInitialSurfaceFrames(
+        display: DisplayDescriptor,
+        surfaceRevision: UInt64 = 1
+    ) throws -> [WireFrame] {
+        let info = try DisplaySurfaceInfo(
+            displayID: display.id,
+            isVirtual: false,
+            aspect: nil,
+            width: display.width,
+            height: display.height,
+            scaleFactor: display.scaleFactor
+        )
+        return try [
+            makeDisplaySurfaceWireFrame(info: info, surfaceRevision: surfaceRevision),
+            makeVideoWireFrame(surfaceRevision: surfaceRevision, sequence: 0, isKeyframe: true)
+        ]
+    }
+
+    static func makeWelcomeAndInitialSurfaceFrames(
+        hostName: String,
+        display: DisplayDescriptor,
+        inputEnabled: Bool = true
+    ) throws -> [WireFrame] {
+        let welcomePayload = try ControlMessage.welcome(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            hostName: hostName,
+            displays: [display],
+            inputEnabled: inputEnabled
+        ).encode()
+        return try [WireFrame(channel: .control, payload: welcomePayload)]
+            + makeInitialSurfaceFrames(display: display)
     }
 }

@@ -172,6 +172,7 @@ struct ClientTierAndGroupsTests {
         await store.handleScenePhaseChange(.background)
         billingClient.setVerifiedProductIDs([])
         await store.handleScenePhaseChange(.active)
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         #expect(store.entitlementSnapshot.tier == .free)
         #expect(store.activeHostAccessLevel == .readOnlyDueToTierLimit)
@@ -364,7 +365,7 @@ private extension ClientTierAndGroupsTests {
 
         let secondHost = try await offlineStore.pairWithQRURI(fixture.pairingURI)
         try await offlineStore.connect(to: secondHost)
-        try await waitUntilMainActor { offlineStore.connectionState.isConnected }
+        try await waitUntilMainActor { offlineStore.readyInputSurfaceRevision != nil }
         #expect(offlineStore.activeHostAccessLevel == .fullControl)
 
         await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
@@ -402,7 +403,7 @@ private extension ClientTierAndGroupsTests {
         await store.loadPairedHosts()
         await store.refreshEntitlement()
         try await store.connect(to: secondHost)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
         #expect(store.activeHostAccessLevel == .fullControl)
         return (store, secondHost)
     }

@@ -376,4 +376,57 @@ extension WorkspaceStore {
         keyboardForwarder.recordEmittedEvents(events)
         return enqueueInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
+
+    @discardableResult
+    func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
+        var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
+        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        guard !releaseEvents.isEmpty else {
+            return nil
+        }
+        return enqueueInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    func releaseHeldInputsForHostViewOnly() async {
+        var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        guard !releaseEvents.isEmpty else {
+            return
+        }
+        await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
+    }
+
+    func recordDispatchedInput(_ event: InputEvent) {
+        switch event {
+        case let .key(scancode, isDown, _):
+            if isDown {
+                dispatchedHeldScancodes.insert(scancode)
+            } else {
+                dispatchedHeldScancodes.remove(scancode)
+            }
+        case let .pointerButton(button, isDown, _, _):
+            if isDown {
+                dispatchedHeldButtons.insert(button)
+            } else {
+                dispatchedHeldButtons.remove(button)
+            }
+        case .pointerMove, .scroll, .dictatedText, .systemAction:
+            break
+        }
+    }
+
+    func shouldForwardRelease(_ event: InputEvent) -> Bool {
+        switch event {
+        case let .key(scancode, isDown, _) where !isDown:
+            dispatchedHeldScancodes.remove(scancode) != nil
+        case let .pointerButton(button, isDown, _, _) where !isDown:
+            dispatchedHeldButtons.remove(button) != nil
+        default:
+            true
+        }
+    }
 }

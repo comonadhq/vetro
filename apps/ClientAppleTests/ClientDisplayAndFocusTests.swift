@@ -1,0 +1,243 @@
+import CoreProtocol
+import Foundation
+import Testing
+import TransportCore
+@testable import VetroClient
+
+@Suite("ClientApple Display Switcher, Vetro Display, and Focus Window Tests")
+@MainActor
+struct ClientDisplayAndFocusTests {
+    @Test("Displays update live, selectDisplay fences A vs B, and resyncs [control:vd-client-switch-sync]")
+    func displaysUpdateNonOptimisticSwitchSupersededFenceAndResync() async throws {
+        let fixture = try await makeDisplayFocusClientFixture(surfaceRequestTimeout: .milliseconds(80))
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        let third = DisplayDescriptor(id: 3, name: "External", width: 640, height: 360, scaleFactor: 1)
+        let displaysPayload = try ControlMessage.displaysUpdated([
+            fixture.primaryDisplay,
+            fixture.secondaryDisplay,
+            third
+        ]).encode()
+        try await fixture.transport.enqueueInbound(WireFrame(channel: .control, payload: displaysPayload))
+        try await waitForClientCondition {
+            if case let .connected(_, displays, _) = store.connectionState {
+                return displays.count == 3
+            }
+            return false
+        }
+
+        await store.selectDisplay(2)
+        #expect(store.activeDisplayID == 1)
+        #expect(store.readyInputSurfaceRevision == nil)
+        let reqA = try #require(store.displayFocusState.pendingRequestID)
+
+        await store.selectDisplay(3)
+        let reqB = try #require(store.displayFocusState.pendingRequestID)
+        #expect(reqB != reqA)
+
+        let staleInfo = try makeDisplayInfo(id: 2, width: 640, height: 360)
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: staleInfo, surfaceRevision: 2, requestID: reqA
+        ))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(store.displayFocusState.pendingRequestID == reqB)
+        #expect(store.activeDisplayID == 1)
+
+        let finalInfo = try makeDisplayInfo(id: 3, width: 640, height: 360)
+        try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: finalInfo, revision: 3, requestID: reqB)
+        try await waitForClientCondition { store.activeDisplayID == 3 && store.readyInputSurfaceRevision == 3 }
+
+        try await verifyWriteFailureAndTimeoutResync(store: store, transport: fixture.transport, info: finalInfo)
+    }
+
+    @Test("Vetro Display toggles live between viewport and 16:10 Retina [control:vd-client-virtual-mode]")
+    func virtualDisplayToggleLiveAspectAndRejectionHandling() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        let viewport = try ViewportPixels(width: 2532, height: 1170)
+        await store.enableVirtualDisplay(aspect: .viewport, viewport: viewport)
+        let enableReq = try #require(store.displayFocusState.pendingRequestID)
+        let virtualInfo = try makeDisplayInfo(id: 77, isVirtual: true, aspect: .viewport, width: 2532, height: 1170)
+        try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: virtualInfo, revision: 2, requestID: enableReq)
+        try await waitForClientCondition {
+            store.isVirtualDisplayActive && store.activeDisplayID == 77 && store.readyInputSurfaceRevision == 2
+        }
+
+        await store.setVirtualDisplayAspect(.retina16by10)
+        let modeReq = try #require(store.displayFocusState.pendingRequestID)
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: virtualInfo, surfaceRevision: 3, requestID: modeReq, rejection: .modeApplyRejected
+        ))
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 3, sequence: 2, isKeyframe: true
+        ))
+        try await waitForClientCondition {
+            store.displayFocusState.pendingRequestID == nil
+                && store.displayFocusState.activeVirtualDisplayAspect == .viewport
+                && store.displayFocusState.surfaceNoticeBanner != nil
+        }
+
+        await store.setVirtualDisplayAspect(.retina16by10)
+        let retinaReq = try #require(store.displayFocusState.pendingRequestID)
+        let retinaInfo = try makeDisplayInfo(id: 77, isVirtual: true, aspect: .retina16by10, width: 3840, height: 2400)
+        try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: retinaInfo, revision: 4, requestID: retinaReq)
+        try await waitForClientCondition {
+            store.activeDisplayID == 77 && store.displayFocusState.activeVirtualDisplayAspect == .retina16by10
+        }
+
+        await store.disableVirtualDisplay()
+        let disableReq = try #require(store.displayFocusState.pendingRequestID)
+        let physicalInfo = try makeDisplayInfo(id: 1, width: 320, height: 180)
+        try await enqueueSurfaceAndKeyframe(
+            on: fixture.transport, info: physicalInfo, revision: 5, requestID: disableReq
+        )
+        try await waitForClientCondition {
+            !store.isVirtualDisplayActive && store.displayFocusState.desiredVirtualDisplayRequest == nil
+        }
+    }
+
+    @Test("Dual-WSS reordering gates input until authoritative and video match [control:vd-client-dualwss-reordering]")
+    func dualWSSReorderingBlocksInputUntilAuthoritativeAndPresentedMatch() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        let info2 = try makeDisplayInfo(id: 2, width: 640, height: 360)
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: info2, surfaceRevision: 2
+        ))
+        try await waitForClientCondition { store.displayFocusState.activeOutcome?.surfaceRevision == 2 }
+        #expect(store.readyInputSurfaceRevision == nil)
+
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 1, sequence: 1, isKeyframe: true
+        ))
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 2, sequence: 2, isKeyframe: false
+        ))
+        try await Task.sleep(for: .milliseconds(30))
+        await store.dispatchInputEvents([.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
+        #expect(await fixture.transport.sentSurfaceInputs.isEmpty)
+
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 2, sequence: 3, isKeyframe: true
+        ))
+        try await waitForClientCondition { store.readyInputSurfaceRevision == 2 }
+        await store.dispatchInputEvents([.pointerMove(normalizedX: 0.4, normalizedY: 0.6)])
+        try await waitForClientCondition { await fixture.transport.sentSurfaceInputs.last?.surfaceRevision == 2 }
+
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 3, sequence: 4, isKeyframe: true
+        ))
+        try await waitForClientCondition { store.videoRenderer.presentedSurfaceRevision == 3 }
+        #expect(store.readyInputSurfaceRevision == nil)
+        await store.dispatchInputEvents([.pointerMove(normalizedX: 0.2, normalizedY: 0.2)])
+        #expect(await fixture.transport.sentSurfaceInputs.count == 1)
+
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: info2, surfaceRevision: 3
+        ))
+        try await waitForClientCondition { store.readyInputSurfaceRevision == 3 }
+        await store.dispatchInputEvents([.pointerMove(normalizedX: 0.7, normalizedY: 0.7)])
+        try await waitForClientCondition { await fixture.transport.sentSurfaceInputs.last?.surfaceRevision == 3 }
+
+        let unavailable = try ControlMessage.surfaceChanged(SurfaceOutcome.unavailable(.noDisplays)).encode()
+        try await fixture.transport.enqueueInbound(WireFrame(channel: .control, payload: unavailable))
+        try await waitForClientCondition {
+            store.unavailableSurfaceReason == .noDisplays && store.videoRenderer.presentedSurfaceRevision == nil
+        }
+    }
+
+    @Test("Focus Window refreshes catalog, pauses sheet focus, and notices close [control:vd-client-focus-window]")
+    func focusWindowCatalogModalPauseAndFallbackNotice() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        store.displayFocusState.isDisplayFocusSheetPresented = true
+        #expect(store.isWorkspaceFocused == false)
+        store.displayFocusState.isDisplayFocusSheetPresented = false
+        #expect(store.isWorkspaceFocused)
+
+        await store.refreshWindowCatalog()
+        let listReq = try #require(store.displayFocusState.pendingWindowListRequestID)
+        let identity = try WindowIdentity(windowID: 501, ownerPID: 99, catalogRevision: 4)
+        let descriptor = try WindowDescriptor(
+            identity: identity,
+            title: "Editor",
+            applicationName: "Xcode",
+            bundleID: "com.apple.dt.Xcode",
+            availability: .visible
+        )
+        let listPayload = try ControlMessage.windowList(
+            requestID: listReq, catalogRevision: 4, windows: [descriptor]
+        ).encode()
+        try await fixture.transport.enqueueInbound(WireFrame(channel: .control, payload: listPayload))
+        try await waitForClientCondition {
+            store.displayFocusState.availableWindows.count == 1 && store.displayFocusState.windowCatalogRevision == 4
+        }
+
+        await store.focusWindow(identity)
+        let focusReq = try #require(store.displayFocusState.pendingRequestID)
+        let windowInfo = try WindowSurfaceInfo(
+            identity: identity, title: "Editor", applicationName: "Xcode", width: 1200, height: 800, scaleFactor: 2
+        )
+        let focusOutcome = try SurfaceOutcome(requestID: focusReq, surfaceRevision: 2, surface: .window(windowInfo))
+        try await fixture.transport.enqueueInbound(WireFrame(
+            channel: .control, payload: ControlMessage.surfaceChanged(focusOutcome).encode()
+        ))
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeVideoWireFrame(
+            surfaceRevision: 2, sequence: 1, isKeyframe: true
+        ))
+        try await waitForClientCondition {
+            store.focusedWindowInfo?.identity == identity && store.readyInputSurfaceRevision == 2
+        }
+
+        let fallbackInfo = try makeDisplayInfo(id: 1, width: 320, height: 180)
+        try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+            info: fallbackInfo, surfaceRevision: 3, requestID: nil
+        ))
+        try await waitForClientCondition {
+            store.focusedWindowInfo == nil
+                && store.displayFocusState.surfaceNoticeBanner == "Focused window ended. Switched back to display."
+        }
+    }
+}
+
+@MainActor
+private func verifyWriteFailureAndTimeoutResync(
+    store: WorkspaceStore,
+    transport: ScriptedDisplayFocusTransport,
+    info: DisplaySurfaceInfo
+) async throws {
+    await transport.setFailNextControlWrites(1)
+    await store.selectDisplay(2)
+    try await waitForClientCondition {
+        await transport.sentControlMessages.contains {
+            if case .requestSurfaceSync = $0 {
+                return true
+            }
+            return false
+        }
+    }
+    let syncReqID = try #require(store.displayFocusState.pendingRequestID)
+    try await transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
+        info: info, surfaceRevision: 3, requestID: syncReqID
+    ))
+    try await waitForClientCondition { store.displayFocusState.pendingRequestID == nil }
+
+    await store.selectDisplay(2)
+    try await waitForClientCondition {
+        let syncCount = await transport.sentControlMessages.filter {
+            if case .requestSurfaceSync = $0 {
+                return true
+            }
+            return false
+        }.count
+        return syncCount >= 2
+    }
+    try await waitForClientCondition { store.displayFocusState.pendingRequestID == nil }
+}

@@ -11,6 +11,7 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.displayScale) private var displayScale
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
     @State private var showingGroupManager = false
@@ -23,9 +24,17 @@ struct WorkspaceRootView: View {
         showingPairingSheet
             || showingInputCheck
             || showingGroupManager
+            || store.displayFocusState.isDisplayFocusSheetPresented
             || connectionCheckHost != nil
             || cloudflareAuthHostname != nil
             || store.upgradePromptReason != nil
+    }
+
+    private var activeDisplays: [DisplayDescriptor] {
+        if case let .connected(_, displays, _) = store.connectionState {
+            return displays
+        }
+        return []
     }
 
     var body: some View {
@@ -64,6 +73,14 @@ struct WorkspaceRootView: View {
                     Spacer()
                 }
                 .zIndex(5)
+            } else if let notice = store.displayFocusState.surfaceNoticeBanner,
+                      store.connectionState.isConnected,
+                      !store.faceIDLockController.shouldBlockVideoFrames {
+                VStack {
+                    surfaceNoticeBanner(notice)
+                    Spacer()
+                }
+                .zIndex(5)
             }
 
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -78,6 +95,14 @@ struct WorkspaceRootView: View {
         }
         .sheet(isPresented: $showingGroupManager) {
             DeviceGroupManagerSheetView(store: store)
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { store.displayFocusState.isDisplayFocusSheetPresented },
+                set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
+            )
+        ) {
+            DisplayFocusSheetView(store: store, displays: activeDisplays)
         }
         .sheet(item: $connectionCheckHost) { host in
             ConnectionCheckSheetView(
@@ -149,6 +174,12 @@ struct WorkspaceRootView: View {
             )
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .coordinateSpace(name: Self.workspaceCoordinateSpace)
+            .onAppear {
+                store.updateViewportPixels(size: proxy.size, scale: displayScale)
+            }
+            .onChange(of: proxy.size) { _, newSize in
+                store.updateViewportPixels(size: newSize, scale: displayScale)
+            }
             .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
                 onMeasuredFramesChange?(frames)
             }
@@ -216,23 +247,15 @@ struct WorkspaceRootView: View {
 
     private func workspaceUtilityStrip(
         hostName: String,
-        displays: [DisplayDescriptor],
+        displays _: [DisplayDescriptor],
         hostInputEnabled: Bool,
         isCompact: Bool
     ) -> some View {
-        HStack(spacing: isCompact ? 4 : 8) {
+        HStack(spacing: isCompact ? 2 : 8) {
             hostStatusHeader(hostName: hostName, hostInputEnabled: hostInputEnabled, isCompact: isCompact)
-            Spacer(minLength: 4)
-            if displays.count > 1 {
-                Menu {
-                    ForEach(displays, id: \.id) { display in
-                        Button(display.name) {
-                            Task { await store.selectDisplay(display.id) }
-                        }
-                    }
-                } label: {
-                    Image(systemName: "display.2")
-                }
+            Spacer(minLength: 2)
+            if !isCompact {
+                displayFocusTriggerButton
             }
             ZoomScaleControlView(
                 zoomScale: store.cursorState.zoomScale,
@@ -247,13 +270,17 @@ struct WorkspaceRootView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(isCompact ? .small : .regular)
-            Button {
-                showingInputCheck = true
-            } label: {
-                Image(systemName: "checkmark.shield")
+            if isCompact {
+                compactToolsMenu
+            } else {
+                Button {
+                    showingInputCheck = true
+                } label: {
+                    Image(systemName: "checkmark.shield")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
             }
-            .buttonStyle(.bordered)
-            .controlSize(isCompact ? .small : .regular)
             Button("Done", role: .destructive) {
                 Task { await store.disconnect(reason: "user disconnected") }
             }
@@ -263,8 +290,60 @@ struct WorkspaceRootView: View {
         }
         .accessibilityIdentifier("workspace.utilityStrip")
     }
+}
 
-    private func hostStatusHeader(
+private extension WorkspaceRootView {
+    var displayFocusTriggerButton: some View {
+        Button {
+            store.displayFocusState.isDisplayFocusSheetPresented = true
+        } label: {
+            Image(systemName: store.focusedWindowInfo != nil ? "macwindow" : "display.2")
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("workspace.displayFocusButton")
+    }
+
+    var compactToolsMenu: some View {
+        Menu {
+            Button {
+                store.displayFocusState.isDisplayFocusSheetPresented = true
+            } label: {
+                Label("Display & Focus", systemImage: "display.2")
+            }
+            Button {
+                showingInputCheck = true
+            } label: {
+                Label("Input Check", systemImage: "checkmark.shield")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .accessibilityIdentifier("workspace.displayFocusButton")
+    }
+
+    func surfaceNoticeBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "display.trianglebadge.exclamationmark")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.caption.weight(.medium))
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button("Dismiss") {
+                store.dismissSurfaceNotice()
+            }
+            .font(.caption2.weight(.semibold))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
+    func hostStatusHeader(
         hostName: String,
         hostInputEnabled: Bool,
         isCompact: Bool
@@ -308,9 +387,7 @@ struct WorkspaceRootView: View {
             }
         }
     }
-}
 
-private extension WorkspaceRootView {
     func measureRegionFrame(
         _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
     ) -> some View {

@@ -151,7 +151,7 @@ struct WorkspaceStoreLifecycleTests {
         await store.loadPairedHosts()
 
         try await store.connect(to: firstHost)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         _ = store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
         await firstTransport.waitUntilFirstInputPaused()
