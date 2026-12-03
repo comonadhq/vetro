@@ -2,6 +2,14 @@ import Foundation
 import Testing
 @testable import NetworkAdapters
 
+struct NetworkTestTimeoutError: Error, CustomStringConvertible {
+    let label: String
+
+    var description: String {
+        "Timed out waiting for \(label)"
+    }
+}
+
 func waitForNetworkTestCondition(
     timeout: Duration = .seconds(2),
     label: String = "network adapter test condition",
@@ -14,7 +22,7 @@ func waitForNetworkTestCondition(
         }
         try await Task.sleep(for: .milliseconds(5))
     }
-    Issue.record("Timed out waiting for \(label)")
+    throw NetworkTestTimeoutError(label: label)
 }
 
 extension HostSessionArbiter {
