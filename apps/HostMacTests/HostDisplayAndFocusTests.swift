@@ -247,6 +247,13 @@ extension HostDisplayAndFocusTests {
         )
         #expect(try await awaitVideoPacket(on: client).surfaceRevision == focused.surfaceRevision)
 
+        let staleReq = UUID()
+        let staleID = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 99)
+        try await sendControl(.focusWindow(requestID: staleReq, identity: staleID), on: client)
+        let staleReply = try await awaitSurfaceOutcome(matching: staleReq, on: client)
+        #expect(staleReply.rejection == .staleWindowCatalog)
+        #expect(staleReply.surfaceRevision == focused.surfaceRevision)
+
         try await captureDouble.emitActiveWindowFrame(
             geometry: makeWindowGeom(x: 140, y: 100, width: 800, height: 500),
             timestampUs: 2000

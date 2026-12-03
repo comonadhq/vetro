@@ -8,9 +8,11 @@ import RateControl
 import VirtualDisplayRuntime
 
 extension HostSessionController {
-    func beginSurfaceOperation() -> UInt64 {
+    func beginSurfaceOperation(clearsWindowStream: Bool = true) -> UInt64 {
         surfaceState.surfaceOperationEpoch &+= 1
-        surfaceState.activeWindowStreamID = nil
+        if clearsWindowStream {
+            surfaceState.activeWindowStreamID = nil
+        }
         return surfaceState.surfaceOperationEpoch
     }
 

@@ -283,8 +283,8 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        let opEpoch = beginSurfaceOperation()
         guard let identity else {
+            let opEpoch = beginSurfaceOperation()
             let fallback = DisplayFallbackRequest(
                 requestID: requestID,
                 opEpoch: opEpoch,
@@ -307,6 +307,7 @@ extension HostSessionController {
             )
             return
         }
+        let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
         let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ?? []
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
             return

@@ -374,9 +374,7 @@
             let receipt = try await coordinator.startWindowSurface(
                 WindowSurfaceStartRequest(ownerID: sessionID, entry: entry, callbacks: callbacks),
                 inputEngine: inputEngine
-            ) { packet in
-                packets.withLock { $0.append(packet) }
-            }
+            ) { packet in packets.withLock { $0.append(packet) } }
 
             #expect(await inputEngine.currentSurfaceState == .changing(receipt.token))
             let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 0)
@@ -402,8 +400,15 @@
             try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 2000, geometry: padded)
             try await Task.sleep(for: .milliseconds(30))
             #expect(await inputEngine.activeSurfaceToken == receipt.token)
+            let resized = try CapturedWindowFrameGeometry(
+                windowFrameGlobalPoints: SurfaceRect(x: 160, y: 120, width: 800, height: 480),
+                contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 800, height: 480),
+                contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
+                videoSize: ViewportPixels(width: 1280, height: 800)
+            )
+            try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 3000, geometry: resized)
+            try await Task.sleep(for: .milliseconds(30))
             #expect(packets.withLock { $0.map(\.surfaceRevision) } == [receipt.token.revision])
-
             let paddingTap = try SurfaceInput(
                 surfaceRevision: receipt.token.revision,
                 event: .pointerMove(normalizedX: 0.5, normalizedY: 0.02)

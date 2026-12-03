@@ -335,6 +335,7 @@
                     return
                 }
             } else if geometry != lastWindowGeometry {
+                let previousRevision = activeSurfaceRevision
                 isUpdatingWindowGeometry = true
                 defer {
                     if captureEpoch == context.epoch {
@@ -345,8 +346,10 @@
                 guard isCapturing,
                       captureEpoch == context.epoch,
                       activeOwnerID == context.ownerID,
-                      activeStreamID == context.streamID
+                      activeStreamID == context.streamID,
+                      activeSurfaceRevision > previousRevision
                 else {
+                    droppedFrameCount &+= 1
                     return
                 }
                 lastWindowGeometry = geometry
