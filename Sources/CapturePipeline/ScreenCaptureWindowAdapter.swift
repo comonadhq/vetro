@@ -170,31 +170,49 @@
             pixelBuffer: CVPixelBuffer,
             fallbackWindowFrame: CGRect
         ) -> CapturedWindowFrameGeometry? {
-            let pixelWidth = CVPixelBufferGetWidth(pixelBuffer)
-            let pixelHeight = CVPixelBufferGetHeight(pixelBuffer)
-            guard pixelWidth > 0, pixelHeight > 0,
-                  let videoSize = try? ViewportPixels(width: UInt32(pixelWidth), height: UInt32(pixelHeight))
-            else {
-                return nil
-            }
             let attachments = CMSampleBufferGetSampleAttachmentsArray(
                 sampleBuffer,
                 createIfNecessary: false
             ) as? [[SCStreamFrameInfo: Any]]
-            let info = attachments?.first
-            let screenRect = rectAttachment(info?[.screenRect]) ?? fallbackWindowFrame
-            let contentRect = rectAttachment(info?[.contentRect])
-                ?? CGRect(x: 0, y: 0, width: Double(pixelWidth), height: Double(pixelHeight))
-            let contentScale = (info?[.contentScale] as? NSNumber)?.doubleValue ?? 1.0
-            let scaleFactor = (info?[.scaleFactor] as? NSNumber)?.doubleValue ?? 1.0
-            let effectiveScale = max(1.0, scaleFactor * max(0.25, contentScale))
-            let videoContent = CGRect(
-                x: max(0, contentRect.origin.x * effectiveScale),
-                y: max(0, contentRect.origin.y * effectiveScale),
-                width: min(Double(pixelWidth), contentRect.size.width * effectiveScale),
-                height: min(Double(pixelHeight), contentRect.size.height * effectiveScale)
+            return extractWindowGeometry(
+                attachments: attachments?.first,
+                pixelWidth: CVPixelBufferGetWidth(pixelBuffer),
+                pixelHeight: CVPixelBufferGetHeight(pixelBuffer),
+                fallbackWindowFrame: fallbackWindowFrame
             )
-            guard let globalRect = try? SurfaceRect(
+        }
+
+        static func extractWindowGeometry(
+            attachments info: [SCStreamFrameInfo: Any]?,
+            pixelWidth: Int,
+            pixelHeight: Int,
+            fallbackWindowFrame: CGRect
+        ) -> CapturedWindowFrameGeometry? {
+            guard pixelWidth > 0, pixelHeight > 0,
+                  let videoSize = try? ViewportPixels(width: UInt32(pixelWidth), height: UInt32(pixelHeight)),
+                  let statusRaw = (info?[.status] as? NSNumber)?.intValue,
+                  statusRaw == SCFrameStatus.complete.rawValue,
+                  let contentRect = rectAttachment(info?[.contentRect])
+            else {
+                return nil
+            }
+            let screenRect = rectAttachment(info?[.screenRect]) ?? fallbackWindowFrame
+            let scaleFactor = (info?[.scaleFactor] as? NSNumber)?.doubleValue ?? 1.0
+            guard scaleFactor.isFinite, scaleFactor > 0 else {
+                return nil
+            }
+            let originX = max(0, contentRect.origin.x * scaleFactor)
+            let originY = max(0, contentRect.origin.y * scaleFactor)
+            let maxWidth = max(0, Double(pixelWidth) - originX)
+            let maxHeight = max(0, Double(pixelHeight) - originY)
+            let videoContent = CGRect(
+                x: originX,
+                y: originY,
+                width: min(maxWidth, contentRect.size.width * scaleFactor),
+                height: min(maxHeight, contentRect.size.height * scaleFactor)
+            )
+            guard videoContent.width > 0, videoContent.height > 0,
+                  let globalRect = try? SurfaceRect(
                       x: Double(screenRect.origin.x),
                       y: Double(screenRect.origin.y),
                       width: Double(screenRect.size.width),

@@ -39,6 +39,7 @@
         var activeSurfaceRevision: UInt64 = 1
         var activeWindowIdentity: WindowIdentity?
         var lastWindowGeometry: CapturedWindowFrameGeometry?
+        var isUpdatingWindowGeometry = false
 
         public internal(set) var activeDisplay: DisplayDescriptor?
         public internal(set) var isCapturing = false
@@ -211,6 +212,7 @@
             activeDisplay = setup.display
             activeWindowIdentity = setup.windowIdentity
             lastWindowGeometry = nil
+            isUpdatingWindowGeometry = false
             dropUntilKeyframe = false
             pendingForceKeyframe = true
             isEncodingFrame = false
@@ -223,6 +225,7 @@
             activeDisplay = nil
             activeWindowIdentity = nil
             lastWindowGeometry = nil
+            isUpdatingWindowGeometry = false
             packetHandler = nil
             rateController = nil
             activeOwnerID = nil

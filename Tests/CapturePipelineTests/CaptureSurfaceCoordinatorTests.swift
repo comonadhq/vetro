@@ -1,12 +1,14 @@
 #if os(macOS)
-    import CapturePipeline
+    import CoreGraphics
     import CoreProtocol
     import CoreVideo
     import Foundation
     import InputEngine
     import RateControl
+    import ScreenCaptureKit
     import Synchronization
     import Testing
+    @testable import CapturePipeline
 
     private final class StubSurfaceInjector: HIDEventInjector, @unchecked Sendable {
         private let actions = Mutex<[InjectedHIDAction]>([])
@@ -251,6 +253,15 @@
             try await Task.sleep(for: .milliseconds(30))
             #expect(inactiveTokens.withLock { $0 }.isEmpty)
 
+            let initial = try CapturedWindowFrameGeometry(
+                windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+                contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+                contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
+                videoSize: ViewportPixels(width: 1280, height: 800)
+            )
+            try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 1000, geometry: initial)
+            try await Task.sleep(for: .milliseconds(25))
+
             let resized = try CapturedWindowFrameGeometry(
                 windowFrameGlobalPoints: SurfaceRect(x: 200, y: 150, width: 900, height: 700),
                 contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 900, height: 700),
@@ -262,6 +273,108 @@
             try await Task.sleep(for: .milliseconds(40))
             #expect(geometryUpdates.withLock { $0 } == [resized])
             #expect(inactiveTokens.withLock { $0 } == [receiptB.token])
+        }
+
+        @Test("ScreenCaptureKit geometry scales contentRect by scaleFactor only and requires complete status")
+        func screenCaptureWindowGeometryUsesScaleFactorOnly() throws {
+            let contentRect = CGRect(x: 0, y: 40, width: 640, height: 320)
+            let screenRect = CGRect(x: 100, y: 120, width: 1280, height: 640)
+            let completeAttachments: [SCStreamFrameInfo: Any] = [
+                .status: NSNumber(value: SCFrameStatus.complete.rawValue),
+                .contentRect: contentRect.dictionaryRepresentation as NSDictionary,
+                .screenRect: screenRect.dictionaryRepresentation as NSDictionary,
+                .contentScale: NSNumber(value: 0.5),
+                .scaleFactor: NSNumber(value: 2.0)
+            ]
+            let extracted = try #require(ScreenCaptureKitSource.extractWindowGeometry(
+                attachments: completeAttachments,
+                pixelWidth: 1280,
+                pixelHeight: 800,
+                fallbackWindowFrame: screenRect
+            ))
+            let expectedVideo = try SurfaceRect(x: 0, y: 80, width: 1280, height: 640)
+            let expectedGlobal = try SurfaceRect(x: 100, y: 120, width: 1280, height: 640)
+            #expect(extracted.contentInVideoPixels == expectedVideo)
+            #expect(extracted.windowFrameGlobalPoints == expectedGlobal)
+
+            var idleAttachments = completeAttachments
+            idleAttachments[.status] = NSNumber(value: SCFrameStatus.idle.rawValue)
+            #expect(ScreenCaptureKitSource.extractWindowGeometry(
+                attachments: idleAttachments,
+                pixelWidth: 1280,
+                pixelHeight: 800,
+                fallbackWindowFrame: screenRect
+            ) == nil)
+
+            var missingContent = completeAttachments
+            missingContent.removeValue(forKey: .contentRect)
+            #expect(ScreenCaptureKitSource.extractWindowGeometry(
+                attachments: missingContent,
+                pixelWidth: 1280,
+                pixelHeight: 800,
+                fallbackWindowFrame: screenRect
+            ) == nil)
+        }
+
+        @Test("Focus Window keeps input closed until first complete frame geometry [control:vd-window-capture]")
+        func focusWindowKeepsInputClosedUntilFirstCompleteFrameGeometry() async throws {
+            let entry = try makeWindowEntry(
+                id: WindowIdentity(windowID: 201, ownerPID: 500, catalogRevision: 1),
+                title: "Padded Window"
+            )
+            let source = FakeSurfaceCaptureSource(displays: [], windows: [entry])
+            let coordinator = CaptureSessionCoordinator(
+                captureSource: source,
+                encoderFactory: { _ in FastStubEncoder() }
+            )
+            let inputEngine = InputEngine(injector: StubSurfaceInjector(), permissionChecker: TrustedAccess())
+            let sessionID = UUID()
+            await inputEngine.activateSession(sessionID, inputEnabled: true)
+            let callbacks = WindowSurfaceCallbacks(
+                onWindowInactive: { _, _ in },
+                onWindowGeometryChanged: { _, _, _ in }
+            )
+            let packets = Mutex<[VideoFramePacket]>([])
+            let receipt = try await coordinator.startWindowSurface(
+                WindowSurfaceStartRequest(ownerID: sessionID, entry: entry, callbacks: callbacks),
+                inputEngine: inputEngine
+            ) { packet in
+                packets.withLock { $0.append(packet) }
+            }
+
+            #expect(await inputEngine.currentSurfaceState == .changing(receipt.token))
+            let phase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 0)
+            let earlyTap = try SurfaceInput(
+                surfaceRevision: receipt.token.revision,
+                event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
+            )
+            await #expect(throws: InputEngineError.surfaceUnavailable) {
+                try await inputEngine.handleSurfaceInput(earlyTap, sessionID: sessionID, sessionPhase: phase)
+            }
+
+            try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 1000, geometry: nil)
+            try await Task.sleep(for: .milliseconds(20))
+            #expect(await inputEngine.currentSurfaceState == .changing(receipt.token))
+            #expect(packets.withLock { $0 }.isEmpty)
+
+            let padded = try CapturedWindowFrameGeometry(
+                windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 320),
+                contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 320),
+                contentInVideoPixels: SurfaceRect(x: 0, y: 80, width: 1280, height: 640),
+                videoSize: ViewportPixels(width: 1280, height: 800)
+            )
+            try await source.emitWindowFrame(makeTinyBuffer(), timestampUs: 2000, geometry: padded)
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(await inputEngine.activeSurfaceToken == receipt.token)
+            #expect(packets.withLock { $0.map(\.surfaceRevision) } == [receipt.token.revision])
+
+            let paddingTap = try SurfaceInput(
+                surfaceRevision: receipt.token.revision,
+                event: .pointerMove(normalizedX: 0.5, normalizedY: 0.02)
+            )
+            await #expect(throws: InputEngineError.pointerOutsideSurface) {
+                try await inputEngine.handleSurfaceInput(paddingTap, sessionID: sessionID, sessionPhase: phase)
+            }
         }
 
         private func makeWindowEntry(id: WindowIdentity, title: String) throws -> AdvertisedWindowEntry {

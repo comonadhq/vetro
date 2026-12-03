@@ -73,6 +73,29 @@
             }
             windowHandler = onFrame
         }
+
+        func emitInitialWindowFrame() throws {
+            var pixelBuffer: CVPixelBuffer?
+            let status = CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                800,
+                400,
+                kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                nil,
+                &pixelBuffer
+            )
+            guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
+                throw CaptureError.streamFailed("integration buffer creation failed")
+            }
+            let frame = windowEntry.windowFrameGlobalPoints
+            let geometry = try CapturedWindowFrameGeometry(
+                windowFrameGlobalPoints: frame,
+                contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: frame.width, height: frame.height),
+                contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 800, height: 400),
+                videoSize: ViewportPixels(width: 800, height: 400)
+            )
+            windowHandler?(CapturedPixelBuffer(buffer), 1000, geometry)
+        }
     }
 
     private actor IntegrationVideoEncoder: VideoFrameEncoder {
@@ -111,6 +134,7 @@
         let arbiter: HostSessionArbiter
         let server: HostDualWebSocketServer
         let port: UInt16
+        let source: IntegrationCaptureSource
         let coordinator: CaptureSessionCoordinator
         let injector: IntegrationDisplayInjector
         let windowIdentity: WindowIdentity
@@ -180,6 +204,8 @@
             #expect(focusOutcome.surfaceRevision == 2)
             #expect(rig.injector.recorded().contains(.key(scancode: 0, isDown: false, modifiers: [])))
 
+            try await rig.source.emitInitialWindowFrame()
+            try await waitUntilIntegrationCondition { await rig.coordinator.encodedFrameCount >= 1 }
             try await sendStaleAndValidWindowPointerInputs(on: client, injector: rig.injector)
             await client.close()
             try await waitUntilIntegrationCondition { await rig.arbiter.activeSessionID == nil }
@@ -279,6 +305,7 @@
             arbiter: arbiter,
             server: server,
             port: port,
+            source: source,
             coordinator: coordinator,
             injector: injector,
             windowIdentity: windowID

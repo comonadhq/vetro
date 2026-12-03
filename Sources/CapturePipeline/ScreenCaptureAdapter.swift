@@ -39,6 +39,14 @@
             else {
                 return
             }
+            if let attachments = CMSampleBufferGetSampleAttachmentsArray(
+                   sampleBuffer,
+                   createIfNecessary: false
+               ) as? [[SCStreamFrameInfo: Any]],
+               let statusRaw = (attachments.first?[.status] as? NSNumber)?.intValue,
+               statusRaw != SCFrameStatus.complete.rawValue {
+                return
+            }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
             let seconds = pts.seconds.isFinite && pts.seconds >= 0 ? pts.seconds : 0
             let timestampUs = UInt64(seconds * 1_000_000)

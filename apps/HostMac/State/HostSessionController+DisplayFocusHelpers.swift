@@ -223,7 +223,15 @@ extension HostSessionController {
     }
 
     func handleWindowInactiveEvent(ownerID: UUID, token: SurfaceToken, on host: HostSessionArbiter) async {
-        guard activeSessionID == ownerID, await inputEngine.activeSurfaceToken == token else { return }
+        let currentToken: SurfaceToken? = switch await inputEngine.currentSurfaceState {
+        case let .changing(pending):
+            pending
+        case let .ready(geometry):
+            geometry.surface
+        case .unavailable:
+            nil
+        }
+        guard activeSessionID == ownerID, currentToken == token else { return }
         let opEpoch = beginSurfaceOperation()
         let fallback = DisplayFallbackRequest(
             requestID: nil,

@@ -81,6 +81,8 @@
         let epoch: UInt64
         let ownerID: UUID
         let token: SurfaceToken
+        let windowIdentity: WindowIdentity
+        let inputEngine: InputEngine
     }
 
     private struct WindowFrameEvent: Sendable {
@@ -163,26 +165,25 @@
                 onEncodedPacket: onEncodedPacket
             )
             let dimensions = Self.windowEncoderDimensions(for: request.entry)
+            isCapturing = true
             try await launchWindowStream(
                 WindowStreamLaunch(
                     source: windowSource,
                     request: request,
-                    context: WindowStreamContext(epoch: startedEpoch, ownerID: request.ownerID, token: token),
+                    context: WindowStreamContext(
+                        epoch: startedEpoch,
+                        ownerID: request.ownerID,
+                        token: token,
+                        windowIdentity: request.entry.descriptor.identity,
+                        inputEngine: inputEngine
+                    ),
                     dimensions: dimensions
                 ),
                 inputEngine: inputEngine
             )
-            let initialGeometry = try makeInitialWindowGeometry(
-                entry: request.entry,
-                token: token,
-                dimensions: dimensions
-            )
-            let committed = await inputEngine.commitSurface(.window(initialGeometry), token: token)
-            guard committed, captureEpoch == startedEpoch else {
-                await stop(ownerID: request.ownerID)
+            guard captureEpoch == startedEpoch else {
                 throw .encoderInvalidated
             }
-            isCapturing = true
             let info = try makeWindowSurfaceInfo(request.entry, dimensions: dimensions)
             return CaptureSurfaceReceipt(surface: .window(info), token: token)
         }
@@ -300,11 +301,53 @@
             guard isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
                 return
             }
-            if let geometry = frame.geometry, geometry != lastWindowGeometry {
-                lastWindowGeometry = geometry
+            guard !isUpdatingWindowGeometry, let geometry = frame.geometry else {
+                droppedFrameCount &+= 1
+                return
+            }
+            if lastWindowGeometry == nil {
+                guard await commitInitialWindowGeometry(geometry, context: context) else {
+                    droppedFrameCount &+= 1
+                    return
+                }
+            } else if geometry != lastWindowGeometry {
+                isUpdatingWindowGeometry = true
+                defer {
+                    if captureEpoch == context.epoch {
+                        isUpdatingWindowGeometry = false
+                    }
+                }
                 await onGeometryChanged(context.ownerID, context.token, geometry)
+                guard isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+                    return
+                }
+                lastWindowGeometry = geometry
             }
             await handleCapturedFrame(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
+        }
+
+        private func commitInitialWindowGeometry(
+            _ geometry: CapturedWindowFrameGeometry,
+            context: WindowStreamContext
+        ) async -> Bool {
+            guard let initial = try? geometry.makeInputGeometry(
+                identity: context.windowIdentity,
+                surface: context.token
+            ) else {
+                return false
+            }
+            isUpdatingWindowGeometry = true
+            defer {
+                if captureEpoch == context.epoch {
+                    isUpdatingWindowGeometry = false
+                }
+            }
+            let committed = await context.inputEngine.commitSurface(.window(initial), token: context.token)
+            guard committed, isCapturing, captureEpoch == context.epoch, activeOwnerID == context.ownerID else {
+                return false
+            }
+            lastWindowGeometry = geometry
+            return true
         }
 
         private func handleWindowInactive(
@@ -348,34 +391,6 @@
                     width: UInt16(clamping: dimensions.width),
                     height: UInt16(clamping: dimensions.height),
                     scaleFactor: max(1, entry.scaleFactor)
-                )
-            } catch {
-                throw .protocolViolation(error)
-            }
-        }
-
-        private func makeInitialWindowGeometry(
-            entry: AdvertisedWindowEntry,
-            token: SurfaceToken,
-            dimensions: (width: Int, height: Int)
-        ) throws(CaptureError) -> WindowInputGeometry {
-            do {
-                let frame = entry.windowFrameGlobalPoints
-                let contentInWindow = try SurfaceRect(x: 0, y: 0, width: frame.width, height: frame.height)
-                let contentInVideo = try SurfaceRect(
-                    x: 0,
-                    y: 0,
-                    width: Double(dimensions.width),
-                    height: Double(dimensions.height)
-                )
-                let videoSize = try ViewportPixels(width: UInt32(dimensions.width), height: UInt32(dimensions.height))
-                return try WindowInputGeometry(
-                    identity: entry.descriptor.identity,
-                    surface: token,
-                    windowFrameGlobalPoints: frame,
-                    contentInWindowPoints: contentInWindow,
-                    contentInVideoPixels: contentInVideo,
-                    videoSize: videoSize
                 )
             } catch {
                 throw .protocolViolation(error)
