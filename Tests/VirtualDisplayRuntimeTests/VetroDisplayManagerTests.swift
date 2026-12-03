@@ -2,7 +2,6 @@
     import CapturePipeline
     import CoreProtocol
     import Foundation
-    import Synchronization
     import Testing
     @testable import VirtualDisplayRuntime
 
@@ -157,9 +156,7 @@
             let driver = FakeVirtualDisplayDriver()
             let manager = VetroDisplayManager(
                 driver: driver,
-                serialStore: stubStore,
-                removalTimeout: .milliseconds(80),
-                pollInterval: .milliseconds(10)
+                serialStore: stubStore
             )
             let owner = UUID()
             let request = try VirtualDisplayRequest(
@@ -191,9 +188,7 @@
             let driver = FakeVirtualDisplayDriver()
             let manager = VetroDisplayManager(
                 driver: driver,
-                serialStore: StubSerialStore(),
-                removalTimeout: .milliseconds(80),
-                pollInterval: .milliseconds(10)
+                serialStore: StubSerialStore()
             )
             let owner = UUID()
             let viewport = try ViewportPixels(width: 2360, height: 1640)
@@ -248,7 +243,7 @@
             let manager = VetroDisplayManager(
                 driver: driver,
                 serialStore: StubSerialStore(),
-                removalTimeout: .milliseconds(60),
+                removalTimeout: .seconds(5),
                 pollInterval: .milliseconds(10)
             )
             let ownerA = UUID()
@@ -279,7 +274,7 @@
             #expect(wrongOwnerRelease == .removed)
             #expect(await manager.activeVirtualDisplayID(for: ownerB) == displayIDB)
 
-            let receipt = await manager.release(ownerID: ownerB)
+            let receipt = await manager.release(ownerID: ownerB, deadline: ContinuousClock.now + .milliseconds(60))
             #expect(receipt == .pendingRemoval([displayIDB]))
             #expect(await manager.hasActiveLease == false)
         }
@@ -290,7 +285,7 @@
             let manager = VetroDisplayManager(
                 driver: driver,
                 serialStore: StubSerialStore(),
-                removalTimeout: .milliseconds(60),
+                removalTimeout: .seconds(5),
                 pollInterval: .milliseconds(10)
             )
             let owner = UUID()
@@ -327,7 +322,7 @@
             let manager = VetroDisplayManager(
                 driver: driver,
                 serialStore: StubSerialStore(),
-                removalTimeout: .milliseconds(60),
+                removalTimeout: .seconds(5),
                 pollInterval: .milliseconds(10)
             )
             let owner = UUID()
@@ -365,7 +360,7 @@
             let manager = VetroDisplayManager(
                 driver: driver,
                 serialStore: StubSerialStore(),
-                removalTimeout: .milliseconds(60),
+                removalTimeout: .seconds(5),
                 pollInterval: .milliseconds(10)
             )
             let owner = UUID()
@@ -387,17 +382,20 @@
             }
             await driver.waitForApplyEntry()
 
-            let receiptBox = Mutex<DisplayReleaseReceipt?>(nil)
             let releaseTask = Task {
-                let receipt = await manager.releaseAll(deadline: ContinuousClock.now + .milliseconds(60))
-                receiptBox.withLock { $0 = receipt }
+                await manager.releaseAll(deadline: ContinuousClock.now + .milliseconds(60))
             }
-            try await Task.sleep(for: .milliseconds(200))
-            let receiptBeforeApplyResumed = receiptBox.withLock { $0 }
+            let receiptBeforeApplyResumed = await TeardownDeadline.wait(
+                for: releaseTask,
+                until: ContinuousClock.now + .seconds(5)
+            )
             await driver.resumeApply()
             _ = await applyTask.value
-            await releaseTask.value
-            try await Task.sleep(for: .milliseconds(30))
+            _ = await releaseTask.value
+            let releaseDeadline = ContinuousClock.now + .seconds(5)
+            while await driver.releasedCount() < 1, ContinuousClock.now < releaseDeadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
 
             #expect(receiptBeforeApplyResumed == .pendingRemoval([displayID]))
             #expect(await manager.hasActiveLease == false)

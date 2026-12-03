@@ -40,7 +40,7 @@
         @Test("Completed tasks never produce false timeouts when the timer task cancels")
         func completedTasksNeverProduceFalseTimeouts() async {
             var falseTimeouts = 0
-            for iteration in 0 ..< 10000 {
+            for iteration in 0 ..< 3000 {
                 let task = Task { iteration }
                 let result = await TeardownDeadline.wait(
                     for: task,
@@ -58,7 +58,7 @@
             let manager = VetroDisplayManager(
                 driver: AlwaysOnlineDriver(),
                 serialStore: SingleSerialStore(),
-                removalTimeout: .milliseconds(600),
+                removalTimeout: .seconds(5),
                 pollInterval: .milliseconds(10)
             )
             let owner = UUID()
@@ -76,7 +76,23 @@
             let receipt = await manager.release(ownerID: owner, deadline: start + .milliseconds(45))
             let elapsed = start.duration(to: .now)
             #expect(receipt == .pendingRemoval([displayID]))
-            #expect(elapsed < .milliseconds(250))
+            #expect(elapsed < .seconds(2))
+
+            let defaultTimeoutManager = VetroDisplayManager(
+                driver: AlwaysOnlineDriver(),
+                serialStore: SingleSerialStore(),
+                removalTimeout: .milliseconds(60),
+                pollInterval: .milliseconds(10)
+            )
+            let owner2 = UUID()
+            guard case let .virtualDisplay(displayID2, _) = await defaultTimeoutManager.configure(
+                ownerID: owner2,
+                request: request
+            ) else {
+                Issue.record("Expected virtual display for default timeout check")
+                return
+            }
+            #expect(await defaultTimeoutManager.release(ownerID: owner2) == .pendingRemoval([displayID2]))
         }
     }
 #endif

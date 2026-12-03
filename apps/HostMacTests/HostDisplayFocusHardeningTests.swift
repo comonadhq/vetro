@@ -352,12 +352,16 @@ extension HostDisplayFocusHardeningTests {
             await controller.shutdownForTermination()
             finished.withLock { $0 = true }
         }
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            finished.withLock { $0 }
+        }
         let completedBeforeCreateResumed = finished.withLock { $0 }
         let receiptDuringStuckCreate = controller.lastVirtualDisplayReleaseReceipt
         await driver.resumeCreate()
         await quitTask.value
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            await driver.releasedCount() == 1
+        }
 
         #expect(completedBeforeCreateResumed == true)
         #expect(receiptDuringStuckCreate == .pendingRemoval([]))

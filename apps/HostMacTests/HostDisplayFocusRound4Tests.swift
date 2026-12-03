@@ -124,7 +124,9 @@ struct HostDisplayFocusRound4Tests {
                 )
             )
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            fixture.controller.lastVirtualDisplayReleaseReceipt == .removed
+        }
         let leaseAfterDisconnect = await fixture.manager.hasActiveLease
         let receiptAfterDisconnect = fixture.controller.lastVirtualDisplayReleaseReceipt
         await stopGate.release()
@@ -155,7 +157,9 @@ struct HostDisplayFocusRound4Tests {
         let preemptTask = Task { @MainActor in
             await fixture.controller.handleSessionEvent(.connected(replacement))
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            fixture.controller.lastVirtualDisplayReleaseReceipt == .removed
+        }
         let leaseAfterPreempt = await fixture.manager.hasActiveLease
         let receiptAfterPreempt = fixture.controller.lastVirtualDisplayReleaseReceipt
         await stopGate.release()
@@ -184,7 +188,9 @@ struct HostDisplayFocusRound4Tests {
             await fixture.controller.stopHosting(teardownDeadline: ContinuousClock.now + .milliseconds(250))
             finished.withLock { $0 = true }
         }
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            finished.withLock { $0 }
+        }
         let finishedWhileInputStalled = finished.withLock { $0 }
         let receiptWhileInputStalled = fixture.controller.lastVirtualDisplayReleaseReceipt
         let leaseWhileInputStalled = await fixture.manager.hasActiveLease
@@ -246,7 +252,9 @@ struct HostDisplayFocusRound4Tests {
                 )
             )
         }
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            fixture.controller.lastVirtualDisplayReleaseReceipt == .removed
+        }
         let leaseWhileInputStalled = await fixture.manager.hasActiveLease
         let receiptWhileInputStalled = fixture.controller.lastVirtualDisplayReleaseReceipt
         await policyGate.release()

@@ -429,7 +429,9 @@ extension HostDisplayFocusRound3Tests {
             await controller.stopHosting(teardownDeadline: ContinuousClock.now + .milliseconds(180))
             finished.withLock { $0 = true }
         }
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitUntilMain(timeout: .seconds(2)) {
+            finished.withLock { $0 }
+        }
         let finishedBeforeCaptureStopUnblocked = finished.withLock { $0 }
         let receipt = controller.lastVirtualDisplayReleaseReceipt
         await stopGate.release()
