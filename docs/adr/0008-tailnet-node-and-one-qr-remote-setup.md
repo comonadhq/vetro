@@ -45,7 +45,7 @@ inv  TN1 TailnetNode: a Client node never runs while the Client tier is Free
 inv  TN2 TailnetNode: a flow from the relay ingress reaches Noise only after whois and the saved signer policy pass
 inv  TN3 TailnetNode: the Pairing QR never carries a tailnet auth key
 inv  TN4 TailnetNode: a Host sign-in as another user ends each tailnet Session of the old identity
-cap  TailnetNodeDriver [network, fs-write] @ Sources/NetworkAdapters/TailnetNodeDriver.swift: start(write), status(read), whois(read), logout(write)
+cap  TailnetNodeDriver [network, fs-write] @ Sources/NetworkAdapters/TailnetNodeDriver.swift: start(write), status(read), whois(read), ping(read), logout(write)
 step decodePairingURI : string -> PairingPayload
 step nodeName : string -> string
 step classifyRelayFlow : string -> string
