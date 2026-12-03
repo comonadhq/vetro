@@ -197,6 +197,33 @@ struct HostDisplayFocusRound4Tests {
         #expect(leaseWhileInputStalled == false)
         await fixture.client.close()
     }
+
+    @Test("Superseding monitor switch during unplug capture stop still publishes displaysUpdated")
+    func supersedingSwitchDuringUnplugCaptureStopStillPublishesDisplaysUpdated() async throws {
+        let d1 = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let d2 = DisplayDescriptor(id: 2, name: "External", width: 1920, height: 1080, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
+
+        let selectReq = UUID()
+        try await sendControl(.selectDisplay(requestID: selectReq, displayID: 2), on: client)
+        _ = try await awaitSurfaceOutcome(matching: selectReq, on: client)
+
+        await captureDouble.setOnStopHook {
+            await MainActor.run { _ = controller.beginSurfaceOperation() }
+        }
+        await captureDouble.setDisplays([d1])
+        await controller.handleSystemDisplaysReconfigured()
+
+        let updatedDisplays = await awaitDisplaysUpdated(on: client)
+        #expect(updatedDisplays == [d1])
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 private struct VirtualSessionFixture {
@@ -331,5 +358,19 @@ extension HostDisplayFocusRound4Tests {
             return windows
         }
         throw CaptureError.streamFailed("missing windowList for \(requestID)")
+    }
+
+    func awaitDisplaysUpdated(on client: ClientQuicTransport) async -> [DisplayDescriptor]? {
+        for _ in 0 ..< 16 {
+            guard let frame = await receiveFrameWithTimeout(on: client, timeout: .milliseconds(250)) else {
+                return nil
+            }
+            if frame.channel == .control,
+               let message = try? ControlMessage.decode(frame.payload),
+               case let .displaysUpdated(displays) = message {
+                return displays
+            }
+        }
+        return nil
     }
 }

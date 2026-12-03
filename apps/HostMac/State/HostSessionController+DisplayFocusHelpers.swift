@@ -370,10 +370,12 @@ extension HostSessionController {
         let opEpoch = beginSurfaceOperation()
         let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
         await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        await captureCoordinator.stop(ownerID: sessionID)
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+        if isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) {
+            await captureCoordinator.stop(ownerID: sessionID)
+        }
+        if isHosting, activeSessionID == sessionID {
+            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+        }
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         let fallback = DisplayFallbackRequest(
             requestID: nil,
