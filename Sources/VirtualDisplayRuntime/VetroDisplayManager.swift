@@ -329,8 +329,8 @@
             effectiveDeadline: ContinuousClock.Instant
         ) async -> DisplayReleaseReceipt {
             while true {
-                var stillOnline: Set<UInt32> = []
-                for displayID in pendingRemovalDisplayIDs {
+                let snapshot = pendingRemovalDisplayIDs
+                for displayID in snapshot {
                     let checkTask = Task { [driver] in
                         await driver.isDisplayOnline(displayID)
                     }
@@ -341,11 +341,10 @@
                     ) else {
                         return .pendingRemoval(pendingRemovalDisplayIDs)
                     }
-                    if online {
-                        stillOnline.insert(displayID)
+                    if !online {
+                        pendingRemovalDisplayIDs.remove(displayID)
                     }
                 }
-                pendingRemovalDisplayIDs = stillOnline
                 let hasInFlight = hasPendingCreation(for: waitForInFlightOwner)
                 if pendingRemovalDisplayIDs.isEmpty, !hasInFlight {
                     return .removed
@@ -354,7 +353,9 @@
                 if remaining <= .zero {
                     return .pendingRemoval(pendingRemovalDisplayIDs)
                 }
-                try? await Task.sleep(for: min(pollInterval, remaining))
+                if pendingRemovalDisplayIDs.isSubset(of: snapshot) {
+                    try? await Task.sleep(for: min(pollInterval, remaining))
+                }
             }
         }
 
