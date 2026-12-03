@@ -119,6 +119,47 @@ struct HostDisplayFocusHardeningTests {
             at: GlobalPointerPoint(x: 110, y: 110)
         ) == .valid)
     }
+
+    @Test("Unplugging the active display invalidates its surface and falls back or becomes unavailable")
+    func unpluggingActiveDisplayInvalidatesSurfaceAndFallsBack() async throws {
+        let d1 = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let d2 = DisplayDescriptor(id: 2, name: "External", width: 1920, height: 1080, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreet(
+            controller: controller,
+            hostKey: hostKey,
+            expectInputEnabled: true
+        )
+
+        let selectReq = UUID()
+        try await sendControl(.selectDisplay(requestID: selectReq, displayID: 2), on: client)
+        let selected = try await awaitSurfaceOutcome(matching: selectReq, on: client)
+        guard case let .display(activeInfo) = selected.surface else {
+            Issue.record("Expected display 2 active, got \(selected)")
+            return
+        }
+        #expect(activeInfo.displayID == 2)
+
+        await captureDouble.setDisplays([d1])
+        await controller.handleSystemDisplaysReconfigured()
+        guard case let .display(fallbackInfo) = controller.activeSurfaceOutcome?.surface else {
+            Issue.record("Expected fallback to display 1 after unplug")
+            return
+        }
+        #expect(fallbackInfo.displayID == 1)
+        #expect((controller.activeSurfaceOutcome?.surfaceRevision ?? 0) > selected.surfaceRevision)
+
+        await captureDouble.setDisplays([])
+        await controller.handleSystemDisplaysReconfigured()
+        #expect(controller.activeSurfaceOutcome?.surface == .unavailable(.noDisplays))
+        #expect(await controller.inputEngine.currentSurfaceState == .unavailable)
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 extension HostDisplayFocusHardeningTests {
