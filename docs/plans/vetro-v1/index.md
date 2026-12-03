@@ -8,8 +8,8 @@ delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-02
-terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Device Group, Entitlement Mode]
+reviewed: 2026-12-03
+terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode]
 ---
 
 # Vetro ships as a secure open-source Mac remote control suite
@@ -20,7 +20,7 @@ Vetro spans four milestones across macOS 26, iOS 26, three encrypted transports,
 
 Goal. Ship Vetro as an open-source, end-to-end encrypted app to control macOS over LAN, Tailscale, and Cloudflare Tunnel.
 Decision. Is Vetro ready to ship as a public App Store and GitHub release with fast native control and strong security?
-Done when. iPhone and iPad Clients control the macOS Host over all 3 transports at 60 fps on LAN (false today, `apps/` does not exist).
+Done when. iPhone and iPad Clients control the macOS Host over all 3 transports at 60 fps on LAN (false today, M3 remains).
 
 ## Scope
 
@@ -32,7 +32,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 ## Lanes
 
 - a. Core and build configuration. Files. `Package.swift`, `project.yml`, `Config/`, `Sources/CoreProtocol/`, `Sources/CryptoNoise/`, `Sources/RateControl/`, `Sources/TransportCore/`, `.github/`.
-- b. macOS Host and adapters. Files. `Sources/NetworkAdapters/`, `Sources/CapturePipeline/`, `Sources/InputEngine/`, `apps/HostMac/`.
+- b. macOS Host and adapters. Files. `Sources/NetworkAdapters/`, `Sources/CapturePipeline/`, `Sources/InputEngine/`, `Sources/VirtualDisplaySPI/`, `Sources/VirtualDisplayRuntime/`, `apps/HostMac/`.
 - c. iOS and iPadOS Client. Files. `apps/ClientApple/`.
 - d. Release and documentation. Files. `docs/`, `scripts/`.
 - e. Cloud Pro relay and Web Client. Files. `services/relay/`, `apps/ClientWeb/`.
@@ -54,6 +54,8 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D11 | rule | Ship manual Pairing, Connection Check, Input Check, Predicted Cursor, no-Return dictation, and `releaseAllInputs()` on disconnect | QR-only Pairing and host-only pointer | two-way | user R2 | plan |
 | D12 | rule | Reject a second distinct Client with `.hostBusy` (same-key reconnect preempts stale stream); missing Accessibility falls back to forced view-only; record M3 App Review video | Silent hijacking or killing view-only stream | two-way | user R2 | plan |
 | D13 | tech | Ship `VetroHost` via SemVer tag GitHub Releases with `Sparkle` 2 EdDSA `appcast.xml`, SLSA provenance, `comonadhq/homebrew-tap` Cask, version footer, and `SMAppService` startup toggle | Manual DMG checks, in-repo Cask, or canary-on-main | one-way | user R1 | ADR 0006 D1 |
+| D14 | tech | Create `Vetro Display` via runtime-checked `CGVirtualDisplay` shim behind physical fallback, matching Client viewport aspect by default with 16:10 Retina override | Fixed 16:10 only or hard-linked private symbols | one-way | user R1 | ADR 0007 D1 |
+| D15 | tech | Upgrade `CoreProtocol` cleanly to `protocolVersion = 2` with `SurfaceToken` input gating and separated `.video`, `.audio`, and `.bulk` plaintext media queues | Dual v1/v2 state machine or single overwriting media slot | one-way | user R2 | ADR 0007 D2 |
 
 ## Milestones
 
@@ -64,24 +66,18 @@ Demo. An iPhone or iPad pairs with the macOS Host on Wi-Fi and controls macOS at
 
 ### M2 Tailscale and BYO Cloudflare Tunnel Engine
 
-State. now
+State. exited
 Demo. An iPhone switches from Wi-Fi to cellular and reconnects over Tailscale QUIC or BYO Cloudflare Tunnel Dual-WSS without stalling clicks.
-Proof. `swift test -Xswiftc -warnings-as-errors --filter TransportIntegration`
-Depends on. M1.
-Blocks.
-- B09 Add VetroHost Sparkle 2 updates, SemVer tag DMG and ZIP releases, SLSA provenance, Homebrew Cask automation, version footer, and startup toggle. Lane. d. Brief. done.
-- B03 Build Tailscale LocalAPI discovery, loopback Dual-WSS, cloudflared Named and opt-in Quick Tunnel supervisor, Cloudflare Access JWKS check, and Connection Check UI. Lane. b. Brief. done.
-- B04 Wire automatic failover (`LAN -> Tailscale -> Cloudflare`), cancelled-probe safety, Dual-WSS control-drop teardown, and adaptive tunnel congestion recovery. Lane. c. Depends on. B03. Brief. B04.md.
 
 ### M3 Power Features, Headless Mode, and v1.0 Public Release
 
-State. later
+State. now
 Demo. A user controls a headless Mac mini over cellular with Vetro Display, audio, dictation, clipboard/file drop, and signed App Store and DMG builds.
+Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO`
 Depends on. M2.
 Blocks.
-- B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar. Lane. b. Brief. stub.
+- B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus Window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar. Lane. b. Brief. B05.md.
 - B06 Complete pre-release security audit, tagged v1.0.0 notarization run with owner secrets, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05. Brief. stub.
-Fog. Exact `CGVirtualDisplay` HiDPI mode matrix on macOS 26/27 and App Store localized price display copy.
 
 ### M4 Cloud Pro E2EE Relay, OS Surfaces, and WebCodecs Client
 
@@ -95,7 +91,6 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 
 ## Not yet specified
 
-- Exact `CGVirtualDisplay` HiDPI mode presets for headless Mac mini setups on macOS 26/27.
 - Launch-week early-bird Lifetime price window and promotional code mechanics.
 - M4 multi-region VPS provider, Go versus Rust implementation, and idle relay slot timeout.
 - M4 App Intents, Control Center toggle set, and Wake-on-LAN versus signed-in Mac boundaries.
@@ -111,10 +106,9 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 ## Gates
 
 - migrate callers then delete legacy APIs. n/a. Greenfield repository with no legacy callers to migrate.
-- exhaust the design space. n/a. Transport, crypto, and billing architectures settled across ADRs 0001 to 0005.
+- exhaust the design space. n/a. Transport, crypto, billing, and virtual display architectures settled across ADRs 0001 to 0007.
 
 ## Unresolved questions
 
-1. Should `Vetro Display` default to matching the connected phone aspect ratio instead of a fixed 16:10 Retina preset? Recommended. Match the connected Client viewport aspect ratio by default with a 16:10 override, because phone-proportioned desktops stay readable without shrinking 5K text (principle experience-first). Rejected. Fixed 16:10 only, which leaves letterbox bars on phones. Binds. B05. Decide by. M3.
-2. Should v1.0 launch include a timed early-bird Lifetime offer (such as $19.99 for launch week before $49.99)? Recommended. Offer a dated 7-day early-bird Lifetime price to reward early supporters while honoring their unlock permanently, because launch-week conversion concentrates on early adopters (principle experience-first). Rejected. Static $49.99 from day one, which lowers launch-week urgency. Binds. B06. Decide by. M3.
-3. Should the M4 Comonad E2EE relay use Rust (`quinn` + `tokio-tungstenite`) instead of Go? Recommended. Use Rust for predictable memory ceilings and zero GC tail latency on high-throughput video relays (principle foundational-thinking). Rejected. Go, which builds faster but adds GC pause variance at high concurrency. Binds. B07. Decide by. M4.
+1. Should v1.0 launch include a timed early-bird Lifetime offer (such as $19.99 for launch week before $49.99)? Recommended. Offer a dated 7-day early-bird Lifetime price to reward early supporters while honoring their unlock permanently, because launch-week conversion concentrates on early adopters (principle experience-first). Rejected. Static $49.99 from day one, which lowers launch-week urgency. Binds. B06. Decide by. M3.
+2. Should the M4 Comonad E2EE relay use Rust (`quinn` + `tokio-tungstenite`) instead of Go? Recommended. Use Rust for predictable memory ceilings and zero GC tail latency on high-throughput video relays (principle foundational-thinking). Rejected. Go, which builds faster but adds GC pause variance at high concurrency. Binds. B07. Decide by. M4.
