@@ -343,7 +343,7 @@
             ) == nil)
         }
 
-        @Test("Focus Window keeps input closed until first complete frame geometry [control:vd-window-capture]")
+        @Test("Focus Window keeps input closed until first complete frame geometry")
         func focusWindowKeepsInputClosedUntilFirstCompleteFrameGeometry() async throws {
             let entry = try makeWindowEntry(
                 id: WindowIdentity(windowID: 201, ownerPID: 500, catalogRevision: 1),

@@ -273,7 +273,7 @@
             #expect(await manager.hasActiveLease == false)
         }
 
-        @Test("Lease release allows same-session re-enable until invalidated [control:vd-virtual-lifecycle]")
+        @Test("Lease release allows same-session re-enable until invalidated")
         func releaseAllowsSameOwnerReenableUntilInvalidated() async throws {
             let driver = FakeVirtualDisplayDriver()
             let manager = VetroDisplayManager(
