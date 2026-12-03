@@ -432,7 +432,12 @@ extension WorkspaceStore {
         }
     }
 
-    func tearDownDroppedSession(reason: String, token: UUID, allowAutoFailover: Bool) async {
+    func tearDownDroppedSession(
+        reason: String,
+        token: UUID,
+        allowAutoFailover: Bool,
+        preserveVirtualDisplayForFailover: Bool? = nil
+    ) async {
         guard activeSessionToken == token else {
             return
         }
@@ -458,7 +463,9 @@ extension WorkspaceStore {
         let existing = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: allowAutoFailover)
+        resetDisplayFocusStateForSessionEnd(
+            preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? allowAutoFailover
+        )
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         activeDisplayID = nil

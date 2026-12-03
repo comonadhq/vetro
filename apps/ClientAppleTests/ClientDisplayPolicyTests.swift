@@ -136,6 +136,47 @@ struct ClientDisplayPolicyTests {
         #expect(liveFixture.store.activeDisplayID == nil)
         #expect(liveFixture.store.failoverStatus == .idle)
     }
+
+    @Test("Wi-Fi loss failover preserves confirmed Vetro Display request")
+    func wifiLossFailoverPreservesVirtualDisplayRequest() async throws {
+        let hostKey = NoisePrivateKey()
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: [
+                TransportRoute.localNetwork(host: "127.0.0.1", port: 9443).canonicalString,
+                TransportRoute.tailscaleDirect(host: "100.64.0.9", port: 9443).canonicalString
+            ],
+            pairedAtUnixSeconds: 1_800_000_000,
+            lastConnectedAtUnixSeconds: 1_800_000_000
+        )
+        let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
+        let firstTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let secondTransport = try makeSessionTransport(hostName: "Studio Mac", display: primary)
+        let store = try await makeFailoverDisplayStore(
+            record: record,
+            transports: [firstTransport, secondTransport]
+        )
+        defer { Task { await store.disconnect(reason: "test end") } }
+
+        let viewport = try ViewportPixels(width: 2400, height: 1500)
+        await store.enableVirtualDisplay(aspect: .retina16by10, viewport: viewport)
+        let enableReq = try #require(store.displayFocusState.pendingRequestID)
+        let virtualInfo = try makeDisplayInfo(id: 88, isVirtual: true, aspect: .retina16by10, width: 3840, height: 2400)
+        try await enqueueSurfaceAndKeyframe(on: firstTransport, info: virtualInfo, revision: 2, requestID: enableReq)
+        try await waitForClientCondition { store.isVirtualDisplayActive }
+
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        try await waitForClientCondition(timeout: .seconds(1)) {
+            let messages = await secondTransport.sentControlMessages
+            return store.connectionState.isConnected && messages.contains {
+                if case let .configureVirtualDisplay(_, request) = $0 {
+                    return request?.aspect == .retina16by10
+                }
+                return false
+            }
+        }
+    }
 }
 
 private func makeSessionTransport(

@@ -135,12 +135,14 @@ extension WorkspaceStore {
         await tearDownDroppedSession(
             reason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
             token: token,
-            allowAutoFailover: false
+            allowAutoFailover: false,
+            preserveVirtualDisplayForFailover: true
         )
         guard failoverGeneration == expectedGeneration,
               activeConnectToken == nil,
               !connectionState.isConnected
         else {
+            pendingFailoverVirtualDisplayRequest = nil
             return
         }
         beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
