@@ -104,17 +104,19 @@ struct DualWebSocketHardeningTests {
                 sequence: seq,
                 timestampUs: seq * 16666,
                 codec: .h264,
-                isKeyframe: seq == 1 || seq == 12,
+                isKeyframe: true,
                 width: 640,
                 height: 360,
                 payload: Data(repeating: UInt8(seq), count: 4096)
             )
             try await arbiter.sendFrame(WireFrame(channel: .video, payload: media.encode()), forSession: sessionID)
-            try await Task.sleep(for: .milliseconds(10))
+            try await waitForNetworkTestCondition(label: "client inbound media \(seq)") {
+                await UInt64(client.queuedMediaFrameCount) + client.droppedInboundMediaFrameCount >= seq
+            }
         }
         let pongPayload = try ControlMessage.pong(timestampMs: 999).encode()
         try await arbiter.sendFrame(WireFrame(channel: .control, payload: pongPayload), forSession: sessionID)
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitForNetworkTestCondition(label: "control pong") { await client.queuedControlFrameCount >= 1 }
 
         let first = try await client.receiveFrame()
         #expect(first.channel == .control)
