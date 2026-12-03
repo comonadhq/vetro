@@ -138,7 +138,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CapturePipelineTests",
-            dependencies: ["CapturePipeline", "CoreProtocol", "RateControl"],
+            dependencies: ["CapturePipeline", "CoreProtocol", "RateControl", "InputEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

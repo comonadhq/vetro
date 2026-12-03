@@ -5,6 +5,9 @@ public enum CaptureError: Error, Equatable, Sendable {
     case screenRecordingPermissionDenied
     case noDisplaysAvailable
     case displayNotFound(UInt32)
+    case windowNotFound(UInt32)
+    case staleWindowCatalog
+    case surfaceRevisionExhausted
     case invalidDimensions(width: Int, height: Int)
     case invalidFrameRate(Int)
     case invalidBitrate(Int)
