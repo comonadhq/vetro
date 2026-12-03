@@ -20,7 +20,9 @@ EXTENDS Integers, FiniteSets
  *    CompleteVirtualCreate). Invalidated creations that finish after release,
  *    View-Only, or shutdown never install a lease and move straight to
  *    delayed WindowServer removal.
- * 6) Shutdown starts one bounded teardown wait (0..MaxTeardownTicks) that
+ * 6) Shutdown enters a pre-poll teardown phase ("shuttingDown") that starts
+ *    one bounded deadline (0..MaxTeardownTicks) without waiting on in-flight
+ *    creation, then transitions via EnterTeardownPoll to "waiting". Polling
  *    reports "removed" only after pendingRemoval and in-flight creation drain,
  *    and otherwise completes with "pendingRemoval" at MaxTeardownTicks.
  *)
@@ -30,7 +32,7 @@ MaxTeardownTicks == 2
 SurfaceStates == {"unavailable", "changing", "ready"}
 SurfaceKinds == {"none", "physical", "virtual", "window"}
 Aspects == {"none", "viewport", "retina16by10"}
-TeardownStates == {"idle", "waiting", "removed", "pendingRemoval"}
+TeardownStates == {"idle", "shuttingDown", "waiting", "removed", "pendingRemoval"}
 
 VARIABLES
     sessionActive,
@@ -483,7 +485,7 @@ ShutdownOrDisconnect ==
     /\ virtualCreateInvalidated' =
         IF virtualCreateAspect # "none" THEN TRUE ELSE FALSE
     /\ pendingRemoval' = (pendingRemoval \/ virtualLeaseActive)
-    /\ teardownState' = "waiting"
+    /\ teardownState' = "shuttingDown"
     /\ teardownTicks' = 0
     /\ ReleaseHeldOnGateClose
     /\ UNCHANGED <<
@@ -492,6 +494,37 @@ ShutdownOrDisconnect ==
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
+       >>
+
+PrePollWaitTick ==
+    /\ teardownState = "shuttingDown"
+    /\ teardownTicks < MaxTeardownTicks
+    /\ teardownTicks' = teardownTicks + 1
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
+        virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        heldInput, pendingRelease, staleInjectionViolations,
+        heldAcrossSwitchViolations, viewOnlyVirtualViolations,
+        virtualIdentityViolations
+       >>
+
+EnterTeardownPoll ==
+    /\ teardownState = "shuttingDown"
+    /\ teardownState' = "waiting"
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
+        virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        heldInput, pendingRelease, staleInjectionViolations,
+        heldAcrossSwitchViolations, viewOnlyVirtualViolations,
+        virtualIdentityViolations
        >>
 
 WindowServerRemovesDisplay ==
@@ -550,6 +583,8 @@ Next ==
     \/ FlushPendingRelease
     \/ \E r \in 1..MaxRev : InjectInput(r)
     \/ ShutdownOrDisconnect
+    \/ PrePollWaitTick
+    \/ EnterTeardownPoll
     \/ WindowServerRemovesDisplay
     \/ TeardownPollStep
 
@@ -557,6 +592,7 @@ Spec ==
     Init /\ [][Next]_vars
         /\ WF_vars(RestoreAccessibility)
         /\ SF_vars(FlushPendingRelease)
+        /\ WF_vars(EnterTeardownPoll)
         /\ WF_vars(TeardownPollStep)
 
 NoStaleSurfaceInjection ==
@@ -596,6 +632,6 @@ PendingReleasesEventuallyDrain ==
     [](pendingRelease => <>~pendingRelease)
 
 TeardownEventuallyCompletes ==
-    [](teardownState = "waiting" => <>(teardownState \in {"removed", "pendingRemoval"}))
+    [](teardownState \in {"shuttingDown", "waiting"} => <>(teardownState \in {"removed", "pendingRemoval"}))
 
 =============================================================================

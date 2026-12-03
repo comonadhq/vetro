@@ -265,6 +265,13 @@
           "symbol": "shutdownForTermination"
         },
         "modelAction": "ShutdownOrDisconnect"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+          "symbol": "finishHostingStop"
+        },
+        "modelAction": "EnterTeardownPoll"
       }
     ],
     "omitted": [
@@ -276,9 +283,9 @@
     "config": "formal/DisplaySurfaceSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite 3-revision monotonic surface counter (0..3), 3 InputSurfaceState phases (unavailable/changing/ready), 4 surface kinds (none/physical/virtual/window), 2 live virtual display aspects (viewport/retina16by10), non-atomic virtual creation with mid-flight invalidation, delayed WindowServer removal, one bounded teardown poll counter (0..2), live window geometry and occlusion toggles, View-Only and Accessibility loss/restore transitions, and pendingRelease persistence"
+      "Finite 3-revision monotonic surface counter (0..3), 3 InputSurfaceState phases (unavailable/changing/ready), 4 surface kinds (none/physical/virtual/window), 2 live virtual display aspects (viewport/retina16by10), non-atomic virtual creation with mid-flight invalidation, delayed WindowServer removal, pre-poll shutdown phase sharing one bounded teardown deadline counter (0..2), live window geometry and occlusion toggles, View-Only and Accessibility loss/restore transitions, and pendingRelease persistence"
     ],
-    "fairness": ["WF_vars(RestoreAccessibility)", "SF_vars(FlushPendingRelease)", "WF_vars(TeardownPollStep)"],
+    "fairness": ["WF_vars(RestoreAccessibility)", "SF_vars(FlushPendingRelease)", "WF_vars(EnterTeardownPoll)", "WF_vars(TeardownPollStep)"],
     "invariants": [
       "TypeOK",
       "NoStaleSurfaceInjection",
