@@ -69,6 +69,56 @@ struct HostDisplayFocusHardeningTests {
         await deniedClient.close()
         await deniedController.stopHosting()
     }
+
+    @Test("SystemWindowGeometryChecker detects occlusion by covering menus and floating panels")
+    func windowGeometryCheckerDetectsNonZeroLayerOcclusion() throws {
+        let identity = try WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 2)
+        let token = try SurfaceToken(sessionID: UUID(), revision: 3)
+        let geom = try WindowInputGeometry(
+            identity: identity,
+            surface: token,
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
+            videoSize: ViewportPixels(width: 1280, height: 800)
+        )
+        let floatingPanel = SystemWindowSnapshot(
+            windowID: 901,
+            ownerPID: 700,
+            layer: 3,
+            bounds: CGRect(x: 150, y: 150, width: 180, height: 180)
+        )
+        let popupMenu = SystemWindowSnapshot(
+            windowID: 902,
+            ownerPID: 420,
+            layer: 101,
+            bounds: CGRect(x: 400, y: 120, width: 200, height: 220)
+        )
+        let target = SystemWindowSnapshot(
+            windowID: 55,
+            ownerPID: 420,
+            layer: 0,
+            bounds: CGRect(x: 100, y: 100, width: 640, height: 400)
+        )
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [popupMenu, floatingPanel, target],
+            frontmostPID: 420,
+            geometry: geom,
+            at: GlobalPointerPoint(x: 200, y: 200)
+        ) == .occluded)
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [popupMenu, floatingPanel, target],
+            frontmostPID: 420,
+            geometry: geom,
+            at: GlobalPointerPoint(x: 450, y: 180)
+        ) == .occluded)
+        #expect(SystemWindowGeometryChecker.evaluate(
+            windows: [popupMenu, floatingPanel, target],
+            frontmostPID: 420,
+            geometry: geom,
+            at: GlobalPointerPoint(x: 110, y: 110)
+        ) == .valid)
+    }
 }
 
 extension HostDisplayFocusHardeningTests {

@@ -29,9 +29,10 @@ struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
         geometry: WindowInputGeometry,
         at point: GlobalPointerPoint?
     ) -> WindowInputValidation {
-        let normalWindows = windows.filter { $0.layer == 0 }
-        guard let target = normalWindows.first(where: {
-            $0.windowID == geometry.identity.windowID && $0.ownerPID == geometry.identity.ownerPID
+        guard let target = windows.first(where: {
+            $0.layer == 0
+                && $0.windowID == geometry.identity.windowID
+                && $0.ownerPID == geometry.identity.ownerPID
         }) else {
             return .unavailable
         }
@@ -40,7 +41,7 @@ struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
         }
         if let point {
             let cgPoint = CGPoint(x: point.x, y: point.y)
-            guard let topmost = normalWindows.first(where: { $0.bounds.contains(cgPoint) }),
+            guard let topmost = windows.first(where: { $0.bounds.contains(cgPoint) }),
                   topmost.windowID == geometry.identity.windowID,
                   topmost.ownerPID == geometry.identity.ownerPID
             else {
