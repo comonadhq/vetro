@@ -54,8 +54,16 @@
         "modelRef": "ViewOnlyBlocksVirtualMutation"
       },
       {
-        "name": "Disconnect, preemption, Stop Hosting, or quit invalidates retiring authority and releases the virtual display lease",
+        "name": "Disconnect, preemption, Stop Hosting, or quit invalidates retiring authority and any in-flight virtual creation without installing a lease",
         "modelRef": "NoVirtualLeaseAfterShutdown"
+      },
+      {
+        "name": "Shutdown teardown reports removed only after pending display removal and in-flight creation drain, and otherwise finishes at the bounded deadline",
+        "modelRef": "RemovedRequiresDrained"
+      },
+      {
+        "name": "Shutdown teardown stays within one bounded deadline and reports pendingRemoval only when that deadline expires",
+        "modelRef": "TeardownBounded"
       }
     ],
     "adrs": [
@@ -207,7 +215,14 @@
           "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
           "symbol": "configure"
         },
-        "modelAction": "CreateVirtualDisplay"
+        "modelAction": "StartVirtualCreate"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
+          "symbol": "createLease"
+        },
+        "modelAction": "CompleteVirtualCreate"
       },
       {
         "concrete": {
@@ -215,6 +230,20 @@
           "symbol": "applyMode"
         },
         "modelAction": "ApplyVirtualDisplayMode"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
+          "symbol": "release"
+        },
+        "modelAction": "ReleaseVirtualDisplay"
+      },
+      {
+        "concrete": {
+          "path": "Sources/VirtualDisplayRuntime/VetroDisplayManager.swift",
+          "symbol": "awaitRemoval"
+        },
+        "modelAction": "TeardownPollStep"
       },
       {
         "concrete": {
@@ -247,18 +276,20 @@
     "config": "formal/DisplaySurfaceSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Finite 3-revision monotonic surface counter (0..3), 3 InputSurfaceState phases (unavailable/changing/ready), 4 surface kinds (none/physical/virtual/window), 2 live virtual display aspects (viewport/retina16by10), live window geometry and occlusion toggles, View-Only and Accessibility loss/restore transitions, pendingRelease persistence, and clean shutdown lease release"
+      "Finite 3-revision monotonic surface counter (0..3), 3 InputSurfaceState phases (unavailable/changing/ready), 4 surface kinds (none/physical/virtual/window), 2 live virtual display aspects (viewport/retina16by10), non-atomic virtual creation with mid-flight invalidation, delayed WindowServer removal, one bounded teardown poll counter (0..2), live window geometry and occlusion toggles, View-Only and Accessibility loss/restore transitions, and pendingRelease persistence"
     ],
-    "fairness": ["WF_vars(RestoreAccessibility)", "SF_vars(FlushPendingRelease)"],
+    "fairness": ["WF_vars(RestoreAccessibility)", "SF_vars(FlushPendingRelease)", "WF_vars(TeardownPollStep)"],
     "invariants": [
       "TypeOK",
       "NoStaleSurfaceInjection",
       "NoHeldInputAcrossSurfaceChange",
       "ApplyPreservesVirtualIdentity",
       "ViewOnlyBlocksVirtualMutation",
-      "NoVirtualLeaseAfterShutdown"
+      "NoVirtualLeaseAfterShutdown",
+      "RemovedRequiresDrained",
+      "TeardownBounded"
     ],
-    "properties": ["PendingReleasesEventuallyDrain"]
+    "properties": ["PendingReleasesEventuallyDrain", "TeardownEventuallyCompletes"]
   },
   "negative": {
     "file": "formal/DisplaySurfaceSafety.tla",

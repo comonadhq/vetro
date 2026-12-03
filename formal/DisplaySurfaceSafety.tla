@@ -4,26 +4,33 @@ EXTENDS Integers, FiniteSets
 (*
  * Finite safety and liveness model for Vetro B05/S1 display surfaces,
  * Vetro Display virtual lifecycle, Focus Window geometry invalidation,
- * View-Only policy gating, and SurfaceToken input safety:
+ * View-Only policy gating, SurfaceToken input safety, and bounded teardown:
  * 1) Surface revisions advance monotonically in 1..MaxRev and retire
  *    explicitly at MaxRev without wrapping back to an earlier revision.
- * 2) Target switch, window move/close, or failed switch synchronously
- *    closes the input gate, releases held inputs, and retains pendingRelease
- *    if Accessibility is missing until a subsequent flush drains it.
+ * 2) Target switch, window move/close, failed switch, or View-Only
+ *    synchronously closes the input gate, releases held inputs, and retains
+ *    pendingRelease if Accessibility is missing until a flush drains it.
  * 3) Input injection requires an active Session, non-View-Only policy,
  *    Accessibility trust, zero pendingRelease, ready surface state,
  *    matching SurfaceToken revision, matching live window geometry,
  *    frontmost non-occluded window, and matching Client presented frame.
  * 4) Live Vetro Display mode apply preserves virtualDisplayID and Session
  *    identity, and View-Only blocks all Vetro Display mutations.
- * 5) Disconnect, preemption, Stop Hosting, or quit invalidates retiring
- *    authority and releases any virtual display lease cleanly.
+ * 5) Virtual display creation is non-atomic (StartVirtualCreate followed by
+ *    CompleteVirtualCreate). Invalidated creations that finish after release,
+ *    View-Only, or shutdown never install a lease and move straight to
+ *    delayed WindowServer removal.
+ * 6) Shutdown starts one bounded teardown wait (0..MaxTeardownTicks) that
+ *    reports "removed" only after pendingRemoval and in-flight creation drain,
+ *    and otherwise completes with "pendingRemoval" at MaxTeardownTicks.
  *)
 
 MaxRev == 3
+MaxTeardownTicks == 2
 SurfaceStates == {"unavailable", "changing", "ready"}
 SurfaceKinds == {"none", "physical", "virtual", "window"}
 Aspects == {"none", "viewport", "retina16by10"}
+TeardownStates == {"idle", "waiting", "removed", "pendingRemoval"}
 
 VARIABLES
     sessionActive,
@@ -38,6 +45,11 @@ VARIABLES
     virtualLeaseActive,
     virtualDisplayID,
     virtualAspect,
+    virtualCreateAspect,
+    virtualCreateInvalidated,
+    pendingRemoval,
+    teardownState,
+    teardownTicks,
     windowGeomEpoch,
     liveWindowGeomEpoch,
     windowFrontmostClear,
@@ -61,6 +73,11 @@ vars == <<
     virtualLeaseActive,
     virtualDisplayID,
     virtualAspect,
+    virtualCreateAspect,
+    virtualCreateInvalidated,
+    pendingRemoval,
+    teardownState,
+    teardownTicks,
     windowGeomEpoch,
     liveWindowGeomEpoch,
     windowFrontmostClear,
@@ -85,6 +102,11 @@ TypeOK ==
     /\ virtualLeaseActive \in BOOLEAN
     /\ virtualDisplayID \in 0..2
     /\ virtualAspect \in Aspects
+    /\ virtualCreateAspect \in Aspects
+    /\ virtualCreateInvalidated \in BOOLEAN
+    /\ pendingRemoval \in BOOLEAN
+    /\ teardownState \in TeardownStates
+    /\ teardownTicks \in 0..MaxTeardownTicks
     /\ windowGeomEpoch \in 0..1
     /\ liveWindowGeomEpoch \in 0..1
     /\ windowFrontmostClear \in BOOLEAN
@@ -108,6 +130,11 @@ Init ==
     /\ virtualLeaseActive = FALSE
     /\ virtualDisplayID = 0
     /\ virtualAspect = "none"
+    /\ virtualCreateAspect = "none"
+    /\ virtualCreateInvalidated = FALSE
+    /\ pendingRemoval = FALSE
+    /\ teardownState = "idle"
+    /\ teardownTicks = 0
     /\ windowGeomEpoch = 0
     /\ liveWindowGeomEpoch = 0
     /\ windowFrontmostClear = TRUE
@@ -126,6 +153,7 @@ BeginSurfaceChange ==
     /\ sessionActive
     /\ surfaceState = "ready"
     /\ activeRev < MaxRev
+    /\ virtualCreateAspect = "none"
     /\ surfaceState' = "changing"
     /\ clientPending' = TRUE
     /\ ReleaseHeldOnGateClose
@@ -133,6 +161,8 @@ BeginSurfaceChange ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceKind, activeRev, presentedRev,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -141,6 +171,7 @@ BeginSurfaceChange ==
 CommitPhysicalOrWindow(kind) ==
     /\ sessionActive
     /\ surfaceState = "changing"
+    /\ virtualCreateAspect = "none"
     /\ kind \in {"physical", "window"}
     /\ activeRev < MaxRev
     /\ surfaceState' = "ready"
@@ -151,34 +182,72 @@ CommitPhysicalOrWindow(kind) ==
     /\ UNCHANGED <<
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         presentedRev, virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         liveWindowGeomEpoch, windowFrontmostClear, heldInput, pendingRelease,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
        >>
 
-CreateVirtualDisplay(aspect) ==
+StartVirtualCreate(aspect) ==
     /\ sessionActive
     /\ surfaceState = "changing"
     /\ ~viewOnly
     /\ ~virtualLeaseActive
+    /\ virtualCreateAspect = "none"
     /\ aspect \in {"viewport", "retina16by10"}
     /\ activeRev < MaxRev
     /\ viewOnlyVirtualViolations' =
         IF (viewOnly /\ viewOnlyVirtualViolations < 2)
         THEN viewOnlyVirtualViolations + 1
         ELSE viewOnlyVirtualViolations
-    /\ surfaceState' = "ready"
-    /\ surfaceKind' = "virtual"
-    /\ activeRev' = activeRev + 1
-    /\ clientPending' = FALSE
-    /\ virtualLeaseActive' = TRUE
-    /\ virtualDisplayID' = sessionEpoch
-    /\ virtualAspect' = aspect
+    /\ virtualCreateAspect' = aspect
+    /\ virtualCreateInvalidated' = FALSE
     /\ UNCHANGED <<
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
-        presentedRev, windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
+        virtualLeaseActive, virtualDisplayID, virtualAspect,
+        pendingRemoval, teardownState, teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, pendingRelease, staleInjectionViolations,
         heldAcrossSwitchViolations, virtualIdentityViolations
+       >>
+
+CompleteVirtualCreate ==
+    /\ virtualCreateAspect # "none"
+    /\ IF (~virtualCreateInvalidated /\ ~virtualLeaseActive)
+       THEN
+           /\ surfaceState' = "ready"
+           /\ surfaceKind' = "virtual"
+           /\ activeRev' = IF activeRev < MaxRev THEN activeRev + 1 ELSE activeRev
+           /\ clientPending' = FALSE
+           /\ presentedRev' = presentedRev
+           /\ virtualLeaseActive' = TRUE
+           /\ virtualDisplayID' = sessionEpoch
+           /\ virtualAspect' = virtualCreateAspect
+           /\ virtualCreateAspect' = "none"
+           /\ virtualCreateInvalidated' = FALSE
+           /\ pendingRemoval' = pendingRemoval
+       ELSE
+           /\ IF sessionActive /\ surfaceState = "changing"
+              THEN
+                  /\ surfaceState' = "unavailable"
+                  /\ surfaceKind' = "none"
+                  /\ clientPending' = FALSE
+                  /\ presentedRev' = 0
+              ELSE
+                  /\ UNCHANGED <<surfaceState, surfaceKind, clientPending, presentedRev>>
+           /\ UNCHANGED <<activeRev, virtualLeaseActive, virtualDisplayID, virtualAspect>>
+           /\ virtualCreateAspect' = "none"
+           /\ virtualCreateInvalidated' = FALSE
+           /\ pendingRemoval' = TRUE
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        teardownState, teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        heldInput, pendingRelease, staleInjectionViolations,
+        heldAcrossSwitchViolations, viewOnlyVirtualViolations,
+        virtualIdentityViolations
        >>
 
 ApplyVirtualDisplayMode(aspect) ==
@@ -186,6 +255,7 @@ ApplyVirtualDisplayMode(aspect) ==
     /\ surfaceState = "changing"
     /\ ~viewOnly
     /\ virtualLeaseActive
+    /\ virtualCreateAspect = "none"
     /\ aspect \in {"viewport", "retina16by10"}
     /\ aspect # virtualAspect
     /\ activeRev < MaxRev
@@ -201,15 +271,42 @@ ApplyVirtualDisplayMode(aspect) ==
     /\ virtualAspect' = aspect
     /\ UNCHANGED <<
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
-        presentedRev, virtualLeaseActive, windowGeomEpoch, liveWindowGeomEpoch,
+        presentedRev, virtualLeaseActive,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch,
         windowFrontmostClear, heldInput, pendingRelease,
         staleInjectionViolations, heldAcrossSwitchViolations,
         virtualIdentityViolations
        >>
 
+ReleaseVirtualDisplay ==
+    /\ sessionActive
+    /\ ~viewOnly
+    /\ (   (surfaceState = "ready" /\ virtualLeaseActive /\ activeRev < MaxRev)
+        \/ (surfaceState = "changing" /\ virtualCreateAspect # "none" /\ ~virtualCreateInvalidated))
+    /\ surfaceState' = "changing"
+    /\ clientPending' = TRUE
+    /\ virtualLeaseActive' = FALSE
+    /\ virtualDisplayID' = 0
+    /\ virtualAspect' = "none"
+    /\ virtualCreateInvalidated' =
+        IF virtualCreateAspect # "none" THEN TRUE ELSE virtualCreateInvalidated
+    /\ pendingRemoval' = (pendingRemoval \/ virtualLeaseActive)
+    /\ ReleaseHeldOnGateClose
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        surfaceKind, activeRev, presentedRev, virtualCreateAspect,
+        teardownState, teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        staleInjectionViolations, heldAcrossSwitchViolations,
+        viewOnlyVirtualViolations, virtualIdentityViolations
+       >>
+
 FailSurfaceSwitch ==
     /\ sessionActive
     /\ surfaceState = "changing"
+    /\ virtualCreateAspect = "none"
     /\ surfaceState' = "unavailable"
     /\ surfaceKind' = "none"
     /\ clientPending' = FALSE
@@ -217,6 +314,8 @@ FailSurfaceSwitch ==
     /\ UNCHANGED <<
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         activeRev, virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, pendingRelease, staleInjectionViolations,
         heldAcrossSwitchViolations, viewOnlyVirtualViolations,
@@ -233,6 +332,8 @@ PresentMatchingVideo ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, pendingRelease, staleInjectionViolations,
         heldAcrossSwitchViolations, viewOnlyVirtualViolations,
@@ -249,6 +350,8 @@ WindowGeometryChanges ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, windowFrontmostClear, heldInput, pendingRelease,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -262,6 +365,8 @@ ToggleWindowOcclusion ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, heldInput, pendingRelease,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -271,12 +376,17 @@ ToggleViewOnly ==
     /\ sessionActive
     /\ viewOnly' = ~viewOnly
     /\ IF ~viewOnly
-       THEN ReleaseHeldOnGateClose
-       ELSE UNCHANGED <<heldInput, pendingRelease>>
+       THEN
+           /\ ReleaseHeldOnGateClose
+           /\ virtualCreateInvalidated' =
+               IF virtualCreateAspect # "none" THEN TRUE ELSE virtualCreateInvalidated
+       ELSE
+           /\ UNCHANGED <<heldInput, pendingRelease, virtualCreateInvalidated>>
     /\ UNCHANGED <<
         sessionActive, sessionEpoch, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, pendingRemoval, teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -289,6 +399,8 @@ LoseAccessibility ==
         sessionActive, sessionEpoch, viewOnly,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, pendingRelease, staleInjectionViolations,
         heldAcrossSwitchViolations, viewOnlyVirtualViolations,
@@ -302,6 +414,8 @@ RestoreAccessibility ==
         sessionActive, sessionEpoch, viewOnly,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, pendingRelease, staleInjectionViolations,
         heldAcrossSwitchViolations, viewOnlyVirtualViolations,
@@ -316,6 +430,8 @@ FlushPendingRelease ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         heldInput, staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -347,6 +463,8 @@ InjectInput(tokenRev) ==
         sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
         surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
         virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        teardownState, teardownTicks,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         pendingRelease, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
@@ -362,19 +480,66 @@ ShutdownOrDisconnect ==
     /\ virtualLeaseActive' = FALSE
     /\ virtualDisplayID' = 0
     /\ virtualAspect' = "none"
+    /\ virtualCreateInvalidated' =
+        IF virtualCreateAspect # "none" THEN TRUE ELSE FALSE
+    /\ pendingRemoval' = (pendingRemoval \/ virtualLeaseActive)
+    /\ teardownState' = "waiting"
+    /\ teardownTicks' = 0
     /\ ReleaseHeldOnGateClose
     /\ UNCHANGED <<
         sessionEpoch, viewOnly, accessibilityTrusted, activeRev,
+        virtualCreateAspect,
         windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
         staleInjectionViolations, heldAcrossSwitchViolations,
         viewOnlyVirtualViolations, virtualIdentityViolations
        >>
 
+WindowServerRemovesDisplay ==
+    /\ pendingRemoval
+    /\ pendingRemoval' = FALSE
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
+        virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated,
+        teardownState, teardownTicks,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        heldInput, pendingRelease, staleInjectionViolations,
+        heldAcrossSwitchViolations, viewOnlyVirtualViolations,
+        virtualIdentityViolations
+       >>
+
+TeardownPollStep ==
+    /\ teardownState = "waiting"
+    /\ IF (~pendingRemoval /\ virtualCreateAspect = "none")
+       THEN
+           /\ teardownState' = "removed"
+           /\ UNCHANGED teardownTicks
+       ELSE IF teardownTicks < MaxTeardownTicks
+       THEN
+           /\ teardownTicks' = teardownTicks + 1
+           /\ UNCHANGED teardownState
+       ELSE
+           /\ teardownState' = "pendingRemoval"
+           /\ UNCHANGED teardownTicks
+    /\ UNCHANGED <<
+        sessionActive, sessionEpoch, viewOnly, accessibilityTrusted,
+        surfaceState, surfaceKind, activeRev, presentedRev, clientPending,
+        virtualLeaseActive, virtualDisplayID, virtualAspect,
+        virtualCreateAspect, virtualCreateInvalidated, pendingRemoval,
+        windowGeomEpoch, liveWindowGeomEpoch, windowFrontmostClear,
+        heldInput, pendingRelease, staleInjectionViolations,
+        heldAcrossSwitchViolations, viewOnlyVirtualViolations,
+        virtualIdentityViolations
+       >>
+
 Next ==
     \/ BeginSurfaceChange
     \/ \E k \in {"physical", "window"} : CommitPhysicalOrWindow(k)
-    \/ \E a \in {"viewport", "retina16by10"} : CreateVirtualDisplay(a)
+    \/ \E a \in {"viewport", "retina16by10"} : StartVirtualCreate(a)
+    \/ CompleteVirtualCreate
     \/ \E a \in {"viewport", "retina16by10"} : ApplyVirtualDisplayMode(a)
+    \/ ReleaseVirtualDisplay
     \/ FailSurfaceSwitch
     \/ PresentMatchingVideo
     \/ WindowGeometryChanges
@@ -385,11 +550,14 @@ Next ==
     \/ FlushPendingRelease
     \/ \E r \in 1..MaxRev : InjectInput(r)
     \/ ShutdownOrDisconnect
+    \/ WindowServerRemovesDisplay
+    \/ TeardownPollStep
 
 Spec ==
     Init /\ [][Next]_vars
         /\ WF_vars(RestoreAccessibility)
         /\ SF_vars(FlushPendingRelease)
+        /\ WF_vars(TeardownPollStep)
 
 NoStaleSurfaceInjection ==
     staleInjectionViolations = 0
@@ -404,12 +572,30 @@ ApplyPreservesVirtualIdentity ==
     /\ (virtualLeaseActive => virtualDisplayID = sessionEpoch)
 
 ViewOnlyBlocksVirtualMutation ==
-    viewOnlyVirtualViolations = 0
+    /\ viewOnlyVirtualViolations = 0
+    /\ (viewOnly /\ virtualCreateAspect # "none" => virtualCreateInvalidated)
 
 NoVirtualLeaseAfterShutdown ==
-    (~sessionActive => ~virtualLeaseActive /\ virtualDisplayID = 0)
+    (~sessionActive =>
+        /\ ~virtualLeaseActive
+        /\ virtualDisplayID = 0
+        /\ (virtualCreateAspect # "none" => virtualCreateInvalidated))
+
+RemovedRequiresDrained ==
+    (teardownState = "removed" =>
+        /\ ~pendingRemoval
+        /\ virtualCreateAspect = "none"
+        /\ ~virtualLeaseActive)
+
+TeardownBounded ==
+    /\ (teardownState = "idle" <=> sessionActive)
+    /\ teardownTicks <= MaxTeardownTicks
+    /\ (teardownState = "pendingRemoval" => teardownTicks = MaxTeardownTicks)
 
 PendingReleasesEventuallyDrain ==
     [](pendingRelease => <>~pendingRelease)
+
+TeardownEventuallyCompletes ==
+    [](teardownState = "waiting" => <>(teardownState \in {"removed", "pendingRemoval"}))
 
 =============================================================================
