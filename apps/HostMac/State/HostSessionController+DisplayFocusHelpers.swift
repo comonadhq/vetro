@@ -140,11 +140,17 @@ extension HostSessionController {
                   activeSessionID == ownerID,
                   surfaceState.activeWindowStreamID == streamID
             else { return }
-            await captureCoordinator.updateSurfaceRevision(
-                nextToken.revision,
-                ownerID: ownerID,
-                streamID: streamID
-            )
+            guard await captureCoordinator.updateSurfaceRevision(
+                      nextToken.revision,
+                      ownerID: ownerID,
+                      streamID: streamID
+                  ),
+                  activeSessionID == ownerID,
+                  surfaceState.activeWindowStreamID == streamID
+            else {
+                await inputEngine.invalidateSurface(sessionID: ownerID, token: nextToken, reason: .captureFailed)
+                return
+            }
             let info = try WindowSurfaceInfo(
                 identity: entry.descriptor.identity,
                 title: entry.descriptor.title,

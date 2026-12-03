@@ -112,15 +112,18 @@
             return try await windowSource.listWindows(catalogRevision: catalogRevision)
         }
 
-        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID, streamID: UUID? = nil) {
-            guard activeOwnerID == ownerID,
+        @discardableResult
+        func updateSurfaceRevision(_ revision: UInt64, ownerID: UUID, streamID: UUID? = nil) -> Bool {
+            guard isCapturing,
+                  activeOwnerID == ownerID,
                   revision > 0,
                   streamID == nil || activeStreamID == streamID
             else {
-                return
+                return false
             }
             activeSurfaceRevision = revision
             pendingForceKeyframe = true
+            return true
         }
 
         func startDisplaySurface(

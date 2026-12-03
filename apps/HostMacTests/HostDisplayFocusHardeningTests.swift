@@ -221,6 +221,59 @@ struct HostDisplayFocusHardeningTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Stale Focus Window geometry event does not publish after updateSurfaceRevision rejects it")
+    func staleWindowGeometryEventDoesNotPublishWhenCoordinatorStreamChanged() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let entry = try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 1),
+                title: "Notes",
+                applicationName: "Notes",
+                bundleID: "com.apple.Notes",
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            scaleFactor: 2
+        )
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, sessionID) = try await pairAndGreet(
+            controller: controller,
+            hostKey: hostKey,
+            expectInputEnabled: true
+        )
+
+        let listReq = UUID()
+        try await sendControl(.listWindows(requestID: listReq), on: client)
+        let advertisedID = try #require(await awaitWindowList(matching: listReq, on: client).first?.identity)
+        let focusReq = UUID()
+        try await sendControl(.focusWindow(requestID: focusReq, identity: advertisedID), on: client)
+        let focused = try await awaitSurfaceOutcome(matching: focusReq, on: client)
+        let originalStreamID = try #require(controller.surfaceState.activeWindowStreamID)
+        let arbiter = try #require(controller.sessionArbiter)
+
+        await controller.captureCoordinator.stop(ownerID: sessionID)
+        let resized = try CapturedWindowFrameGeometry(
+            windowFrameGlobalPoints: SurfaceRect(x: 140, y: 100, width: 800, height: 500),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 800, height: 500),
+            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1600, height: 1000),
+            videoSize: ViewportPixels(width: 1600, height: 1000)
+        )
+        await controller.handleWindowGeometryEvent(
+            ownerID: sessionID,
+            streamID: originalStreamID,
+            geometry: resized,
+            entry: entry,
+            on: arbiter
+        )
+        #expect(controller.activeSurfaceOutcome?.surfaceRevision == focused.surfaceRevision)
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 extension HostDisplayFocusHardeningTests {
@@ -301,6 +354,19 @@ extension HostDisplayFocusHardeningTests {
             return enabled
         }
         throw CaptureError.streamFailed("missing setInputEnabled update")
+    }
+
+    func awaitWindowList(matching requestID: UUID, on client: ClientQuicTransport) async throws -> [WindowDescriptor] {
+        for _ in 0 ..< 16 {
+            let frame = try await client.receiveFrame()
+            guard frame.channel == .control,
+                  let message = try? ControlMessage.decode(frame.payload),
+                  case let .windowList(id, _, windows) = message,
+                  id == requestID
+            else { continue }
+            return windows
+        }
+        throw CaptureError.streamFailed("missing windowList for \(requestID)")
     }
 
     func isPhaseInputEnabled(_ phase: SessionPhase?) -> Bool {
