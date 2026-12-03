@@ -126,6 +126,8 @@ targets:
         embed: false
       - target: RateControl_macOS
         embed: false
+      - target: InputEngine
+        embed: false
 
   InputEngine:
     type: framework
@@ -141,6 +143,48 @@ targets:
         DEFINES_MODULE: YES
     dependencies:
       - target: CoreProtocol_macOS
+        embed: false
+
+  VirtualDisplaySPI:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/VirtualDisplaySPI
+        excludes:
+          - include/**
+      - path: Sources/VirtualDisplaySPI/include
+        buildPhase: headers
+        headerVisibility: public
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: VirtualDisplaySPI
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/../Sources/VirtualDisplaySPI/include"
+    dependencies:
+      - sdk: CoreGraphics.framework
+
+  VirtualDisplayRuntime:
+    type: framework
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/VirtualDisplayRuntime
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: VirtualDisplayRuntime
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+      - target: CapturePipeline
+        embed: false
+      - target: VirtualDisplaySPI
         embed: false
 
   VetroHost:
@@ -205,6 +249,10 @@ targets:
         embed: false
       - target: InputEngine
         embed: false
+      - target: VirtualDisplaySPI
+        embed: false
+      - target: VirtualDisplayRuntime
+        embed: false
       - package: Sparkle
 
   VetroHostTests:
@@ -237,6 +285,9 @@ targets:
         embed: false
         link: false
       - target: InputEngine
+        embed: false
+        link: false
+      - target: VirtualDisplayRuntime
         embed: false
         link: false
 

@@ -1,35 +1,57 @@
 #if os(macOS)
     import CoreProtocol
     import Foundation
+    import InputEngine
     import RateControl
+
+    struct ActivePipelineSetup {
+        let ownerID: UUID?
+        let streamID: UUID
+        let encoder: any VideoFrameEncoder
+        let controller: AdaptiveRateController
+        let codec: VideoCodec
+        let profile: TransportProfile
+        let surfaceRevision: UInt64
+        let display: DisplayDescriptor?
+        let windowIdentity: WindowIdentity?
+        let handler: CaptureSessionCoordinator.PacketHandler
+    }
 
     public actor CaptureSessionCoordinator {
         public typealias EncoderFactory = @Sendable (VideoEncoderConfiguration) throws(CaptureError)
             -> any VideoFrameEncoder
         public typealias PacketHandler = @Sendable (VideoFramePacket) async -> Void
 
-        private let captureSource: any DisplayCaptureSource
-        private let encoderFactory: EncoderFactory
+        let captureSource: any DisplayCaptureSource
+        let encoderFactory: EncoderFactory
 
-        private var captureEpoch: UInt64 = 0
-        private var activeOwnerID: UUID?
-        private var activeStreamID: UUID?
-        private var encoder: (any VideoFrameEncoder)?
-        private var rateController: AdaptiveRateController?
-        private var packetHandler: PacketHandler?
-        private var currentCodec: VideoCodec = .hevc
-        private var currentProfile: TransportProfile = .localNetwork
-        private var dropUntilKeyframe = false
-        private var pendingForceKeyframe = true
-        private var isEncodingFrame = false
+        var captureEpoch: UInt64 = 0
+        var activeOwnerID: UUID?
+        var activeStreamID: UUID?
+        var encoder: (any VideoFrameEncoder)?
+        var rateController: AdaptiveRateController?
+        var packetHandler: PacketHandler?
+        var currentCodec: VideoCodec = .hevc
+        var currentProfile: TransportProfile = .localNetwork
+        var dropUntilKeyframe = false
+        var pendingForceKeyframe = true
+        var isEncodingFrame = false
+        var activeSurfaceRevision: UInt64 = 1
+        var activeWindowIdentity: WindowIdentity?
+        var lastWindowGeometry: CapturedWindowFrameGeometry?
+        var isUpdatingWindowGeometry = false
 
-        public private(set) var activeDisplay: DisplayDescriptor?
-        public private(set) var isCapturing = false
-        public private(set) var encodedFrameCount: UInt64 = 0
-        public private(set) var droppedFrameCount: UInt64 = 0
+        public internal(set) var activeDisplay: DisplayDescriptor?
+        public internal(set) var isCapturing = false
+        public internal(set) var encodedFrameCount: UInt64 = 0
+        public internal(set) var droppedFrameCount: UInt64 = 0
 
         public var currentTargetBitrateBps: Int? {
             rateController?.currentBitrateBps
+        }
+
+        public var currentWindowIdentity: WindowIdentity? {
+            activeWindowIdentity
         }
 
         public init(
@@ -48,28 +70,25 @@
 
         public func start(
             ownerID: UUID? = nil,
+            streamID: UUID = UUID(),
             displayID: UInt32?,
             codec: VideoCodec = .hevc,
             profile: TransportProfile = .localNetwork,
+            surfaceRevision: UInt64 = 1,
             onEncodedPacket: @escaping PacketHandler
         ) async throws(CaptureError) -> DisplayDescriptor {
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
-            let streamID = UUID()
             let previous = detachActiveResources()
             activeOwnerID = ownerID
             if let previousStreamID = previous.streamID {
                 await captureSource.stopCapture(streamID: previousStreamID)
             }
             await previous.encoder?.invalidate()
-            guard captureEpoch == startedEpoch else {
-                throw .encoderInvalidated
-            }
+            guard captureEpoch == startedEpoch else { throw .encoderInvalidated }
 
             let displays = try await captureSource.listDisplays()
-            guard captureEpoch == startedEpoch else {
-                throw .encoderInvalidated
-            }
+            guard captureEpoch == startedEpoch else { throw .encoderInvalidated }
             let selected = try Self.selectDisplay(displayID, from: displays)
             let controller = AdaptiveRateController(profile: profile)
             let config = try VideoEncoderConfiguration(
@@ -80,17 +99,18 @@
                 targetFPS: controller.currentFPS
             )
             let newEncoder = try encoderFactory(config)
-            activeOwnerID = ownerID
-            activeStreamID = streamID
-            encoder = newEncoder
-            rateController = controller
-            packetHandler = onEncodedPacket
-            currentCodec = codec
-            currentProfile = profile
-            activeDisplay = selected
-            dropUntilKeyframe = false
-            pendingForceKeyframe = true
-            isEncodingFrame = false
+            installActivePipeline(ActivePipelineSetup(
+                ownerID: ownerID,
+                streamID: streamID,
+                encoder: newEncoder,
+                controller: controller,
+                codec: codec,
+                profile: profile,
+                surfaceRevision: surfaceRevision,
+                display: selected,
+                windowIdentity: nil,
+                handler: onEncodedPacket
+            ))
 
             do throws(CaptureError) {
                 try await captureSource.startCapture(
@@ -98,9 +118,7 @@
                     displayID: selected.id,
                     configuration: config,
                     onFrame: { [weak self] buffer, timestampUs in
-                        Task {
-                            await self?.handleCapturedFrame(buffer, timestampUs: timestampUs, epoch: startedEpoch)
-                        }
+                        Task { await self?.handleCapturedFrame(buffer, timestampUs: timestampUs, epoch: startedEpoch) }
                     }
                 )
             } catch {
@@ -123,14 +141,13 @@
             if let ownerID, activeOwnerID != ownerID {
                 throw .encoderInvalidated
             }
-            guard let handler = packetHandler else {
-                throw .streamFailed("capture is not active")
-            }
+            guard let handler = packetHandler else { throw .streamFailed("capture is not active") }
             return try await start(
                 ownerID: activeOwnerID,
                 displayID: displayID,
                 codec: currentCodec,
                 profile: currentProfile,
+                surfaceRevision: activeSurfaceRevision,
                 onEncodedPacket: handler
             )
         }
@@ -140,14 +157,10 @@
                 return
             }
             let expectedEpoch = captureEpoch
-            guard let activeEncoder = encoder else {
-                return
-            }
+            guard let activeEncoder = encoder else { return }
             pendingForceKeyframe = true
             await activeEncoder.requestNextKeyframe()
-            guard captureEpoch == expectedEpoch else {
-                return
-            }
+            guard captureEpoch == expectedEpoch else { return }
         }
 
         @discardableResult
@@ -173,56 +186,11 @@
             await applyCongestionUpdate(snapshot, requiredOwnerID: ownerID)
         }
 
-        private func applyCongestionUpdate(
-            _ snapshot: CongestionSnapshot,
-            requiredOwnerID: UUID?
-        ) async -> BitrateDecision? {
-            guard isCapturing,
-                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID,
-                  var candidate = rateController,
-                  let activeEncoder = encoder
-            else {
-                return nil
-            }
-            let startedEpoch = captureEpoch
-            let decision = candidate.evaluate(snapshot)
-            do {
-                try await activeEncoder.updateRate(
-                    bitrateBps: decision.targetBitrateBps,
-                    fps: decision.targetFPS
-                )
-            } catch {
-                return nil
-            }
-            guard isCapturing,
-                  captureEpoch == startedEpoch,
-                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID
-            else {
-                return nil
-            }
-            rateController = candidate
-            switch decision.frameAction {
-            case .dropDeltaAndWaitForKeyframe:
-                dropUntilKeyframe = true
-            case .forceKeyframe:
-                pendingForceKeyframe = true
-                await activeEncoder.requestNextKeyframe()
-                guard isCapturing,
-                      captureEpoch == startedEpoch,
-                      requiredOwnerID == nil || activeOwnerID == requiredOwnerID
-                else {
-                    return nil
-                }
-            case .send:
-                if !pendingForceKeyframe {
-                    dropUntilKeyframe = false
-                }
-            }
-            return decision
-        }
-
-        public func stop(ownerID: UUID? = nil) async {
+        public func stop(ownerID: UUID? = nil, streamID: UUID? = nil) async {
             if let ownerID, activeOwnerID != ownerID {
+                return
+            }
+            if let streamID, activeStreamID != streamID {
                 return
             }
             captureEpoch &+= 1
@@ -235,11 +203,32 @@
             await previous.encoder?.invalidate()
         }
 
-        private func detachActiveResources() -> (streamID: UUID?, encoder: (any VideoFrameEncoder)?) {
+        func installActivePipeline(_ setup: ActivePipelineSetup) {
+            activeOwnerID = setup.ownerID
+            activeStreamID = setup.streamID
+            encoder = setup.encoder
+            rateController = setup.controller
+            packetHandler = setup.handler
+            currentCodec = setup.codec
+            currentProfile = setup.profile
+            activeSurfaceRevision = max(1, setup.surfaceRevision)
+            activeDisplay = setup.display
+            activeWindowIdentity = setup.windowIdentity
+            lastWindowGeometry = nil
+            isUpdatingWindowGeometry = false
+            dropUntilKeyframe = false
+            pendingForceKeyframe = true
+            isEncodingFrame = false
+        }
+
+        func detachActiveResources() -> (streamID: UUID?, encoder: (any VideoFrameEncoder)?) {
             isCapturing = false
             isEncodingFrame = false
             dropUntilKeyframe = false
             activeDisplay = nil
+            activeWindowIdentity = nil
+            lastWindowGeometry = nil
+            isUpdatingWindowGeometry = false
             packetHandler = nil
             rateController = nil
             activeOwnerID = nil
@@ -250,7 +239,7 @@
             return (currentStreamID, currentEncoder)
         }
 
-        private func cleanupAfterStartFailure(
+        func cleanupAfterStartFailure(
             epoch: UInt64,
             streamID: UUID,
             encoder failedEncoder: any VideoFrameEncoder
@@ -262,13 +251,11 @@
             await failedEncoder.invalidate()
         }
 
-        private static func selectDisplay(
+        static func selectDisplay(
             _ displayID: UInt32?,
             from displays: [DisplayDescriptor]
         ) throws(CaptureError) -> DisplayDescriptor {
-            guard !displays.isEmpty else {
-                throw .noDisplaysAvailable
-            }
+            guard !displays.isEmpty else { throw .noDisplaysAvailable }
             if let displayID {
                 guard let match = displays.first(where: { $0.id == displayID }) else {
                     throw .displayNotFound(displayID)
@@ -277,15 +264,52 @@
             }
             return displays[0]
         }
+    }
 
-        private func handleCapturedFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
+    extension CaptureSessionCoordinator {
+        func applyCongestionUpdate(
+            _ snapshot: CongestionSnapshot,
+            requiredOwnerID: UUID?
+        ) async -> BitrateDecision? {
             guard isCapturing,
-                  captureEpoch == epoch,
-                  let activeEncoder = encoder,
-                  let handler = packetHandler
-            else {
-                return
+                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID,
+                  var candidate = rateController,
+                  let activeEncoder = encoder
+            else { return nil }
+            let startedEpoch = captureEpoch
+            let decision = candidate.evaluate(snapshot)
+            do {
+                try await activeEncoder.updateRate(bitrateBps: decision.targetBitrateBps, fps: decision.targetFPS)
+            } catch {
+                return nil
             }
+            guard isCapturing,
+                  captureEpoch == startedEpoch,
+                  requiredOwnerID == nil || activeOwnerID == requiredOwnerID
+            else { return nil }
+            rateController = candidate
+            switch decision.frameAction {
+            case .dropDeltaAndWaitForKeyframe:
+                dropUntilKeyframe = true
+            case .forceKeyframe:
+                pendingForceKeyframe = true
+                await activeEncoder.requestNextKeyframe()
+                guard isCapturing,
+                      captureEpoch == startedEpoch,
+                      requiredOwnerID == nil || activeOwnerID == requiredOwnerID
+                else { return nil }
+            case .send:
+                if !pendingForceKeyframe {
+                    dropUntilKeyframe = false
+                }
+            }
+            return decision
+        }
+
+        func handleCapturedFrame(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
+            guard isCapturing, captureEpoch == epoch,
+                  let activeEncoder = encoder, let handler = packetHandler
+            else { return }
             if isEncodingFrame || (dropUntilKeyframe && !pendingForceKeyframe) {
                 droppedFrameCount &+= 1
                 return
@@ -293,12 +317,13 @@
             isEncodingFrame = true
             let shouldForceKeyframe = pendingForceKeyframe
             pendingForceKeyframe = false
+            let frameSurfaceRevision = activeSurfaceRevision
             defer {
                 if captureEpoch == epoch {
                     isEncodingFrame = false
                 }
             }
-            guard let packet = try? await activeEncoder.encodeFrame(
+            guard let rawPacket = try? await activeEncoder.encodeFrame(
                 pixelBuffer: buffer,
                 presentationTimestampUs: timestampUs,
                 forceKeyframe: shouldForceKeyframe
@@ -309,17 +334,34 @@
                 droppedFrameCount &+= 1
                 return
             }
-            guard isCapturing, captureEpoch == epoch else {
+            guard isCapturing, captureEpoch == epoch,
+                  let packet = tagPacketRevision(rawPacket, revision: frameSurfaceRevision)
+            else {
+                droppedFrameCount &+= 1
                 return
             }
             if packet.isKeyframe {
                 dropUntilKeyframe = false
             }
             await handler(packet)
-            guard isCapturing, captureEpoch == epoch else {
-                return
-            }
+            guard isCapturing, captureEpoch == epoch else { return }
             encodedFrameCount &+= 1
+        }
+
+        private func tagPacketRevision(_ packet: VideoFramePacket, revision: UInt64) -> VideoFramePacket? {
+            if packet.surfaceRevision == revision {
+                return packet
+            }
+            return try? VideoFramePacket(
+                surfaceRevision: revision,
+                sequence: packet.sequence,
+                timestampUs: packet.timestampUs,
+                codec: packet.codec,
+                isKeyframe: packet.isKeyframe,
+                width: packet.width,
+                height: packet.height,
+                payload: packet.payload
+            )
         }
     }
 #endif

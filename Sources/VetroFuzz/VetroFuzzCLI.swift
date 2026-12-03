@@ -104,7 +104,16 @@ struct VetroFuzzCLI {
             precondition(redecoded == input, "InputEvent round-trip law failed.")
             validCount += 1
         }
-        if (try? VideoFramePacket.decode(data)) != nil {
+        if let surfaceInput = try? SurfaceInput.decode(data),
+           let reencoded = try? surfaceInput.encode(),
+           let redecoded = try? SurfaceInput.decode(reencoded) {
+            precondition(redecoded == surfaceInput, "SurfaceInput round-trip law failed.")
+            validCount += 1
+        }
+        if let video = try? VideoFramePacket.decode(data),
+           let reencoded = try? video.encode(),
+           let redecoded = try? VideoFramePacket.decode(reencoded) {
+            precondition(redecoded == video, "VideoFramePacket round-trip law failed.")
             validCount += 1
         }
         if (try? AudioFramePacket.decode(data)) != nil {

@@ -9,7 +9,7 @@ struct SessionStateMachineTests {
         var machine = SessionStateMachine()
         let inputFrame = try WireFrame(
             channel: .input,
-            payload: InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+            payload: SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)).encode()
         )
         #expect(throws: ProtocolError.invalidState(expected: "active", actual: "awaitingHandshake")) {
             _ = try machine.handleIncomingFrame(inputFrame)
@@ -21,10 +21,11 @@ struct SessionStateMachineTests {
         var machine = SessionStateMachine()
         try machine.completeHandshake(peerID: "iphone-1", inputEnabled: false, initialDisplayID: 1)
 
-        let clickFrame = try WireFrame(
-            channel: .input,
-            payload: InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.2, normalizedY: 0.3).encode()
+        let surfaceInput = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .pointerButton(button: .left, isDown: true, normalizedX: 0.2, normalizedY: 0.3)
         )
+        let clickFrame = try WireFrame(channel: .input, payload: surfaceInput.encode())
         #expect(throws: ProtocolError.inputDisabledByHost) {
             _ = try machine.handleIncomingFrame(clickFrame)
         }
@@ -33,9 +34,7 @@ struct SessionStateMachineTests {
         #expect(try machine.handleIncomingFrame(videoFrame) == .acceptMediaFrame(.video))
 
         try machine.setInputEnabled(true)
-        #expect(try machine.handleIncomingFrame(clickFrame) == .acceptInput(
-            .pointerButton(button: .left, isDown: true, normalizedX: 0.2, normalizedY: 0.3)
-        ))
+        #expect(try machine.handleIncomingFrame(clickFrame) == .acceptInput(surfaceInput))
     }
 
     @Test("Revocation closes session irreversibly")
@@ -57,17 +56,86 @@ struct SessionStateMachineTests {
         }
     }
 
-    @Test("Unsupported protocol version is rejected")
+    @Test("Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]")
     func unsupportedProtocolVersionRejected() throws {
-        var machine = SessionStateMachine()
-        try machine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
+        var hostMachine = SessionStateMachine(role: .host)
+        try hostMachine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
 
-        let badHello = try WireFrame(
+        let v1Hello = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.hello(protocolVersion: 1, deviceName: "Legacy", supportsHEVC: true).encode()
+        )
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
+            _ = try hostMachine.handleIncomingFrame(v1Hello)
+        }
+
+        let futureHello = try WireFrame(
             channel: .control,
             payload: ControlMessage.hello(protocolVersion: 99, deviceName: "Future", supportsHEVC: true).encode()
         )
         #expect(throws: ProtocolError.unsupportedProtocolVersion(99)) {
-            _ = try machine.handleIncomingFrame(badHello)
+            _ = try hostMachine.handleIncomingFrame(futureHello)
+        }
+
+        var clientMachine = SessionStateMachine(role: .client)
+        try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: true)
+        let v1Welcome = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(
+                protocolVersion: 1,
+                hostName: "Legacy Mac",
+                displays: [],
+                inputEnabled: true
+            ).encode()
+        )
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
+            _ = try clientMachine.handleIncomingFrame(v1Welcome)
+        }
+    }
+
+    @Test(
+        "Direction and negotiation phase checks reject wrong-role and pre-hello surface frames [control:vd-proto-phase]"
+    )
+    func directionAndNegotiationPhaseChecks() throws {
+        var hostMachine = SessionStateMachine(role: .host, requiresNegotiation: true)
+        try hostMachine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
+
+        let preHelloSwitch = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
+        )
+        #expect(throws: ProtocolError.invalidState(expected: "negotiated", actual: "awaitingNegotiation")) {
+            _ = try hostMachine.handleIncomingFrame(preHelloSwitch)
+        }
+
+        let wrongDirection = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.displaysUpdated([]).encode()
+        )
+        #expect(throws: ProtocolError.invalidState(expected: "clientControl", actual: "hostOnlyControl")) {
+            _ = try hostMachine.handleIncomingFrame(wrongDirection)
+        }
+
+        let validHello = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPhone",
+                supportsHEVC: true
+            ).encode()
+        )
+        _ = try hostMachine.handleIncomingFrame(validHello)
+        #expect(hostMachine.isNegotiated == true)
+        #expect(try hostMachine.handleIncomingFrame(preHelloSwitch) != .terminate(reason: ""))
+
+        var clientMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
+        try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: true)
+        let clientWrongDir = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
+        )
+        #expect(throws: ProtocolError.invalidState(expected: "hostControl", actual: "clientOnlyControl")) {
+            _ = try clientMachine.handleIncomingFrame(clientWrongDir)
         }
     }
 

@@ -49,7 +49,9 @@ actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentInputEvents: [InputEvent] = []
     private(set) var closed = false
     private let shouldPauseFirstInput: Bool
-    private var welcomeDelivered = false
+    private var initialFramesQueued = false
+    private var inboundQueue: [WireFrame] = []
+    private var nextVideoSequence: UInt64 = 1
     private var pausedFirstInput = false
     private var firstInputPauseWaiter: CheckedContinuation<Void, Never>?
     private var firstInputResumeGate: CheckedContinuation<Void, Never>?
@@ -79,10 +81,22 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
-        guard frame.channel == .input, let event = try? InputEvent.decode(frame.payload) else {
+        if frame.channel == .control,
+           let control = try? ControlMessage.decode(frame.payload),
+           case .requestKeyframe = control,
+           let keyframe = try? TestVideoEncoderHelper.makeVideoWireFrame(
+               surfaceRevision: 1,
+               sequence: nextVideoSequence,
+               isKeyframe: true
+           ) {
+            nextVideoSequence &+= 1
+            deliverInbound(keyframe)
             return
         }
-        sentInputEvents.append(event)
+        guard frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) else {
+            return
+        }
+        sentInputEvents.append(surfaceInput.event)
         if shouldPauseFirstInput, !pausedFirstInput {
             pausedFirstInput = true
             firstInputPauseWaiter?.resume()
@@ -90,6 +104,15 @@ actor GatedOrderTransport: ClientTransportSession {
             await withCheckedContinuation { continuation in
                 firstInputResumeGate = continuation
             }
+        }
+    }
+
+    private func deliverInbound(_ frame: WireFrame) {
+        if let continuation = receiveContinuation {
+            receiveContinuation = nil
+            continuation.resume(returning: frame)
+        } else {
+            inboundQueue.append(frame)
         }
     }
 
@@ -113,8 +136,8 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        if !welcomeDelivered {
-            welcomeDelivered = true
+        if !initialFramesQueued {
+            initialFramesQueued = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
                 protocolVersion: ControlMessage.currentProtocolVersion,
@@ -123,8 +146,14 @@ actor GatedOrderTransport: ClientTransportSession {
                 inputEnabled: true
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
-                return frame
+                inboundQueue.append(frame)
             }
+            if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
+                inboundQueue.append(contentsOf: surfaceFrames)
+            }
+        }
+        if !inboundQueue.isEmpty {
+            return inboundQueue.removeFirst()
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in
@@ -372,8 +401,13 @@ final class LoopbackLANHostFixture: Sendable {
                    let frame = try? WireFrame(channel: .control, payload: payload) {
                     try? await server.sendFrame(frame, forSession: sessionID)
                 }
-            case let .acceptInput(event):
-                fixture?.receivedInputs.withLock { $0.append(event) }
+                if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
+                    for surfaceFrame in surfaceFrames {
+                        try? await server.sendFrame(surfaceFrame, forSession: sessionID)
+                    }
+                }
+            case let .acceptInput(surfaceInput):
+                fixture?.receivedInputs.withLock { $0.append(surfaceInput.event) }
             default:
                 break
             }
@@ -383,6 +417,17 @@ final class LoopbackLANHostFixture: Sendable {
 
     func inputEvents() -> [InputEvent] {
         receivedInputs.withLock { $0 }
+    }
+}
+
+extension [SessionAction] {
+    func containsInput(_ expected: InputEvent) -> Bool {
+        contains { action in
+            if case let .acceptInput(input) = action {
+                return input.event == expected
+            }
+            return false
+        }
     }
 }
 

@@ -1,3 +1,4 @@
+import CoreProtocol
 import CryptoNoise
 import Foundation
 
@@ -160,12 +161,35 @@ public enum HandshakeServerResponse: Equatable, Sendable {
 
 public enum HandshakeConfirmation {
     public static let clientTag = Data("vetro-confirm-v1".utf8)
-    public static let serverReadyTag = Data("vetro-ready-v1".utf8)
+    public static let serverReadyPrefix = "vetro-ready-v"
+    public static let serverReadyTag = Data("\(serverReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
     public static let serverRejectTag = Data("vetro-reject-v1".utf8)
     public static let mediaBindTag = Data("vetro-media-bind-v1".utf8)
-    public static let mediaReadyTag = Data("vetro-media-ready-v1".utf8)
+    public static let mediaReadyPrefix = "vetro-media-ready-v"
+    public static let mediaReadyTag = Data("\(mediaReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8)
     public static let mediaProbeTag = Data("vetro-media-probe-v1".utf8)
-    public static let mediaProbeReadyTag = Data("vetro-media-probe-ok-v1".utf8)
+    public static let mediaProbeReadyPrefix = "vetro-media-probe-ok-v"
+    public static let mediaProbeReadyTag = Data(
+        "\(mediaProbeReadyPrefix)\(ControlMessage.currentProtocolVersion)".utf8
+    )
+
+    public static func verifyServerTag(
+        _ plaintext: Data,
+        expected: Data,
+        versionPrefix: String
+    ) throws(NetworkAdapterError) {
+        if plaintext == expected {
+            return
+        }
+        if let text = String(data: plaintext, encoding: .utf8),
+           text.hasPrefix(versionPrefix),
+           let version = UInt16(text.dropFirst(versionPrefix.count)),
+           version > 0,
+           version != ControlMessage.currentProtocolVersion {
+            throw .protocolViolation(.unsupportedProtocolVersion(version))
+        }
+        throw .noise(.authenticationFailed)
+    }
 }
 
 public enum DualWebSocketMediaBindMode: UInt8, Equatable, Sendable {

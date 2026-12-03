@@ -152,7 +152,10 @@ struct HostTailscaleTests {
         #expect(recordedConfigs.withLock { $0.last?.targetBitrateBps } == TransportProfile.tailscaleDirect
             .initialBitrateBps)
 
-        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: [.command]).encode()
+        let keyDown = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .key(scancode: 6, isDown: true, modifiers: [.command])
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
         try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 
@@ -248,6 +251,7 @@ private func makeTailscaleCaptureController(
         inputInjector: StubHIDInjector(),
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "127.0.0.1" },
         tailscaleLocalAPIClient: localAPI,
         tailscalePeerPolicy: .anyOnlineTailnetPeer,

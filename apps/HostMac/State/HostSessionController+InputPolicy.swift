@@ -3,6 +3,12 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 
+struct PendingInputPolicyNotification {
+    let epoch: UInt64
+    let sessionID: UUID
+    let advertisedInputEnabled: Bool
+}
+
 extension HostSessionController {
     func setViewOnly(_ enabled: Bool) async {
         if !enabled, isForcedViewOnly {
@@ -12,17 +18,19 @@ extension HostSessionController {
         }
         isViewOnly = enabled
         notifyBadgeObserver()
+        var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
             guard let self else {
                 return
             }
-            await self.applyInteractivePolicy(
+            notification = await self.applyInteractivePolicy(
                 enabled: !enabled,
                 epoch: epoch,
                 releaseReason: enabled ? .viewOnlyEnabled : nil,
                 notifyClient: true
             )
         }
+        await sendInputPolicyNotification(notification)
     }
 
     func recheckPermissions() async {
@@ -73,7 +81,7 @@ extension HostSessionController {
         epoch: UInt64,
         releaseReason: InputReleaseReason?,
         notifyClient: Bool
-    ) async {
+    ) async -> PendingInputPolicyNotification? {
         let targetSessionID = activeSessionID
         if enabled {
             await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
@@ -81,18 +89,35 @@ extension HostSessionController {
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {
-            return
-        }
-        let advertisedInputEnabled = enabled && activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
-        if notifyClient,
-           activeSessionWelcomeSent,
-           let targetSessionID,
-           activeSessionID == targetSessionID,
-           let payload = try? ControlMessage.setInputEnabled(advertisedInputEnabled).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await sessionArbiter?.sendFrame(frame, forSession: targetSessionID)
+            return nil
         }
         notifyBadgeObserver()
+        guard notifyClient,
+              activeSessionWelcomeSent,
+              let targetSessionID,
+              activeSessionID == targetSessionID
+        else {
+            return nil
+        }
+        return PendingInputPolicyNotification(
+            epoch: epoch,
+            sessionID: targetSessionID,
+            advertisedInputEnabled: enabled && advertisedInputPolicyEnabled
+        )
+    }
+
+    func sendInputPolicyNotification(_ notification: PendingInputPolicyNotification?) async {
+        guard let notification,
+              inputPolicyEpoch == notification.epoch,
+              activeSessionWelcomeSent,
+              activeSessionID == notification.sessionID,
+              let payload = try? ControlMessage.setInputEnabled(notification.advertisedInputEnabled).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        surfaceState.lastAdvertisedInputEnabled = notification.advertisedInputEnabled
+        try? await sessionArbiter?.sendFrame(frame, forSession: notification.sessionID)
     }
 
     func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
@@ -107,6 +132,7 @@ extension HostSessionController {
             isForcedViewOnly = false
             accessibilityBannerMessage = nil
             notifyBadgeObserver()
+            var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate(supersedesPrevious: wasForced) { [weak self] epoch in
                 guard let self else {
                     return
@@ -115,41 +141,44 @@ extension HostSessionController {
                 guard self.inputPolicyEpoch == epoch, wasForced else {
                     return
                 }
-                await self.applyInteractivePolicy(
+                notification = await self.applyInteractivePolicy(
                     enabled: !self.isViewOnly && !self.isForcedViewOnly,
                     epoch: epoch,
                     releaseReason: self.isViewOnly ? .viewOnlyEnabled : nil,
                     notifyClient: true
                 )
             }
+            await sendInputPolicyNotification(notification)
         } else {
             isForcedViewOnly = true
             isViewOnly = true
             accessibilityBannerMessage =
                 "Accessibility permission is missing. Vetro Host is in forced view-only mode."
             notifyBadgeObserver()
+            var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in
                 guard let self else {
                     return
                 }
-                await self.applyInteractivePolicy(
+                notification = await self.applyInteractivePolicy(
                     enabled: false,
                     epoch: epoch,
                     releaseReason: releaseHeldInputsOnLoss ? .permissionRevoked : nil,
                     notifyClient: releaseHeldInputsOnLoss
                 )
             }
+            await sendInputPolicyNotification(notification)
         }
     }
 
     func syncStableSessionInputState(for sessionID: UUID, on host: HostSessionArbiter) async -> Bool? {
         while activeSessionID == sessionID {
-            let targetInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            let targetInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
             await syncSessionInputState(targetInputEnabled, for: sessionID, on: host)
             guard activeSessionID == sessionID else {
                 return nil
             }
-            let latestInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            let latestInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
             if latestInputEnabled == targetInputEnabled {
                 return latestInputEnabled
             }
@@ -160,7 +189,7 @@ extension HostSessionController {
     func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostSessionArbiter) async {
         if enabled {
             try? await host.setInputEnabled(true, forSession: sessionID)
-            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, activeSessionHasDisplayBounds else {
+            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, hasReadySurface else {
                 return
             }
             await inputEngine.setInputEnabled(true, forSession: sessionID)
@@ -178,7 +207,7 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
             return
         }
-        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && activeSessionHasDisplayBounds
+        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && hasReadySurface
         try? await sessionArbiter?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
         guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
             return

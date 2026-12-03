@@ -424,6 +424,7 @@ extension HostCloudflareTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
             cloudflaredSupervisor: supervisor,
             clock: { 1_800_000_000 }
         )

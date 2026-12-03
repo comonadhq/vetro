@@ -2,36 +2,43 @@ import CoreProtocol
 import Foundation
 
 public actor InputEngine {
-    private let injector: any HIDEventInjector
-    private let permissionChecker: any AccessibilityPermissionChecking
-    private var tracker = HeldInputTracker()
-    private var pendingReleaseActions: [InjectedHIDAction] = []
-    private var displayBounds: DisplayBounds
-    private var activeSessionID: UUID?
-    private var isSessionInputEnabled = true
+    let injector: any HIDEventInjector
+    let permissionChecker: any AccessibilityPermissionChecking
+    var tracker = HeldInputTracker()
+    var pendingReleaseActions: [InjectedHIDAction] = []
+    var displayBounds: DisplayBounds
+    var activeSessionID: UUID?
+    var isSessionInputEnabled = true
+    var surfaceState: InputSurfaceState = .unavailable
+    var surfaceRevisionCounter = RevisionCounter()
+    var liveWindowChecker: (any LiveWindowGeometryChecking)?
 
-    public private(set) var injectedActionCount = 0
-    public private(set) var releaseInvocationCount = 0
-    public private(set) var lastReleaseReason: InputReleaseReason?
+    public internal(set) var injectedActionCount = 0
+    public internal(set) var releaseInvocationCount = 0
+    public internal(set) var lastReleaseReason: InputReleaseReason?
 
     public init(
         injector: any HIDEventInjector,
         permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
-        displayBounds: DisplayBounds = .defaultBounds
+        displayBounds: DisplayBounds = .defaultBounds,
+        liveWindowChecker: (any LiveWindowGeometryChecking)? = nil
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
         self.displayBounds = displayBounds
+        self.liveWindowChecker = liveWindowChecker
     }
 
     #if os(macOS)
         public init(
             permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
-            displayBounds: DisplayBounds = .defaultBounds
+            displayBounds: DisplayBounds = .defaultBounds,
+            liveWindowChecker: (any LiveWindowGeometryChecking)? = nil
         ) {
             injector = CGEventInjector()
             self.permissionChecker = permissionChecker
             self.displayBounds = displayBounds
+            self.liveWindowChecker = liveWindowChecker
         }
     #endif
 
@@ -62,8 +69,16 @@ public actor InputEngine {
     public func activateSession(_ sessionID: UUID, inputEnabled: Bool) {
         if let existing = activeSessionID, existing != sessionID {
             releaseAllInputs(reason: .disconnect)
-        } else if !pendingReleaseActions.isEmpty {
-            _ = flushPendingReleasesIfTrusted()
+            surfaceState = .unavailable
+            surfaceRevisionCounter = RevisionCounter()
+        } else {
+            if activeSessionID == nil {
+                surfaceState = .unavailable
+                surfaceRevisionCounter = RevisionCounter()
+            }
+            if !pendingReleaseActions.isEmpty {
+                _ = flushPendingReleasesIfTrusted()
+            }
         }
         activeSessionID = sessionID
         isSessionInputEnabled = inputEnabled
@@ -89,6 +104,7 @@ public actor InputEngine {
         }
         activeSessionID = nil
         isSessionInputEnabled = false
+        surfaceState = .unavailable
         releaseAllInputs(reason: reason)
     }
 
@@ -97,23 +113,7 @@ public actor InputEngine {
         sessionID: UUID? = nil,
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
-        if let sessionID {
-            guard activeSessionID == sessionID else {
-                throw .sessionInactive
-            }
-        }
-        guard case let .active(_, inputEnabled, _) = sessionPhase else {
-            throw .sessionInactive
-        }
-        guard inputEnabled, isSessionInputEnabled else {
-            throw .protocolViolation(.inputDisabledByHost)
-        }
-        guard permissionChecker.isAccessibilityTrusted() else {
-            isSessionInputEnabled = false
-            enqueueAndDeliverReleases(reason: .permissionRevoked, canDeliverNow: false)
-            throw .accessibilityPermissionMissing
-        }
-        try deliverPendingReleasesOrThrow()
+        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let actions = tracker.translate(event, bounds: displayBounds)
         for action in actions {
             try injector.inject(action)
@@ -138,7 +138,27 @@ public actor InputEngine {
         return deliverPendingReleases()
     }
 
-    private func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
+    func validateInputGate(sessionID: UUID?, sessionPhase: SessionPhase) throws(InputEngineError) {
+        if let sessionID {
+            guard activeSessionID == sessionID else {
+                throw .sessionInactive
+            }
+        }
+        guard case let .active(_, inputEnabled, _) = sessionPhase else {
+            throw .sessionInactive
+        }
+        guard inputEnabled, isSessionInputEnabled else {
+            throw .protocolViolation(.inputDisabledByHost)
+        }
+        guard permissionChecker.isAccessibilityTrusted() else {
+            isSessionInputEnabled = false
+            enqueueAndDeliverReleases(reason: .permissionRevoked, canDeliverNow: false)
+            throw .accessibilityPermissionMissing
+        }
+        try deliverPendingReleasesOrThrow()
+    }
+
+    func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
         let newlyReleased = tracker.releaseAllActions()
         if !newlyReleased.isEmpty {
             pendingReleaseActions.append(contentsOf: newlyReleased)
@@ -151,7 +171,7 @@ public actor InputEngine {
     }
 
     @discardableResult
-    private func deliverPendingReleases() -> Bool {
+    func deliverPendingReleases() -> Bool {
         do {
             try deliverPendingReleasesOrThrow()
             return true
@@ -160,7 +180,7 @@ public actor InputEngine {
         }
     }
 
-    private func deliverPendingReleasesOrThrow() throws(InputEngineError) {
+    func deliverPendingReleasesOrThrow() throws(InputEngineError) {
         var index = 0
         while index < pendingReleaseActions.count {
             do {

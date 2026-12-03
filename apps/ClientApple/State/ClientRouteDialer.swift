@@ -84,6 +84,9 @@ struct ClientRouteDialer: Sendable {
         }
         switch probeOutcome {
         case let .terminal(error):
+            if case let .protocolViolation(.unsupportedProtocolVersion(version)) = error {
+                return .incompatibleProtocolVersion(version)
+            }
             return .hostWideRejected(error)
         case let .exhausted(lastError):
             return .failed(lastError.map { "\($0)" })

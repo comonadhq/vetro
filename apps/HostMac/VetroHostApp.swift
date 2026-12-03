@@ -1,8 +1,29 @@
+import AppKit
+import CapturePipeline
 import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
 import SwiftUI
+import VirtualDisplayRuntime
+
+@MainActor
+final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
+    weak var controller: HostSessionController?
+    private var didCompleteShutdown = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !didCompleteShutdown, let activeController = controller else {
+            return .terminateNow
+        }
+        Task { @MainActor [weak self] in
+            await activeController.shutdownForTermination()
+            self?.didCompleteShutdown = true
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
 
 enum HostAppBootstrap {
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
@@ -20,11 +41,13 @@ enum HostAppBootstrap {
             return HostSessionController(
                 hostStaticKey: NoisePrivateKey(),
                 enableBonjour: false,
-                peerStore: InMemoryPeerStore()
+                peerStore: InMemoryPeerStore(),
+                virtualDisplayManager: PhysicalDisplayOnly()
             )
         }
         return HostSessionController(
             identityStore: identityStore(),
+            virtualDisplayManager: VetroDisplayManager(),
             tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient(),
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: HostCloudflareConfigStore()
@@ -61,6 +84,7 @@ enum HostAppBootstrap {
 
 @main
 struct VetroHostApp: App {
+    @NSApplicationDelegateAdaptor(HostApplicationDelegate.self) private var appDelegate
     @State private var controller: HostSessionController
     @State private var lifecycleStore: HostAppLifecycleStore
     private let badgeWindowController = SharingBadgeWindowController()
@@ -74,6 +98,7 @@ struct VetroHostApp: App {
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
         }
+        appDelegate.controller = initialController
     }
 
     var body: some Scene {

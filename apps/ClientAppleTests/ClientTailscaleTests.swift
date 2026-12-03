@@ -17,9 +17,12 @@ struct ClientTailscaleTests {
     func freeTierRemoteGateAndMidSessionExpiry() async throws {
         let nowState = Mutex(Date(timeIntervalSince1970: 1_700_000_000))
         let billingClient = CountingStoreKitClient()
-        let transport = try RecordingRouteTransport(
+        let defaultDisplay = DisplayDescriptor(id: 1, name: "Studio Mac", width: 320, height: 180, scaleFactor: 2)
+        let initialFrames = try [makeWelcomeFrame(hostName: "Studio Mac")]
+            + TestVideoEncoderHelper.makeInitialSurfaceFrames(display: defaultDisplay)
+        let transport = RecordingRouteTransport(
             failHosts: ["192.168.1.20": .connectionFailed("LAN unreachable")],
-            incomingFrames: [makeWelcomeFrame(hostName: "Studio Mac")]
+            incomingFrames: initialFrames
         )
         let store = makeStore(
             entitlementMode: .storeKitManaged,
@@ -293,7 +296,7 @@ private extension ClientTailscaleTests {
 
         let tsRoute = try #require(host.tailscaleRoute)
         try await store.connect(to: host, preferredRoute: tsRoute)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
         #expect(store.activeTransportRoute == tsRoute)
         await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
 
@@ -308,7 +311,7 @@ private extension ClientTailscaleTests {
             guard frame.channel == .input else {
                 return nil
             }
-            return try? InputEvent.decode(frame.payload)
+            return try? SurfaceInput.decode(frame.payload).event
         }
         #expect(sentInputs.contains(.key(scancode: 0x00, isDown: false, modifiers: [])))
 

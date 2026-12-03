@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+@testable import CoreProtocol
+
+@Suite("CaptureSurface, RetinaDisplayMode, RevisionCounter, and WindowInputGeometry")
+struct CaptureSurfaceTests {
+    @Test("RetinaDisplayMode resolves viewport aspect and 16:10 override within 5120x3200 backing")
+    func retinaDisplayModeResolution() throws {
+        let phone = try ViewportPixels(width: 1179, height: 2556)
+        let portrait = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: phone, aspect: .viewport))
+        #expect(portrait.pointWidth % 2 == 0)
+        #expect(portrait.pointHeight % 2 == 0)
+        #expect(portrait.pixelWidth <= RetinaDisplayMode.maxPixelWidth)
+        #expect(portrait.pixelHeight <= RetinaDisplayMode.maxPixelHeight)
+
+        let retina16by10 = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: phone, aspect: .retina16by10))
+        #expect(retina16by10.pointWidth == 1920)
+        #expect(retina16by10.pointHeight == 1200)
+        #expect(retina16by10.pixelWidth == 3840)
+        #expect(retina16by10.pixelHeight == 2400)
+
+        let ultrawide = try ViewportPixels(width: 6000, height: 1000)
+        let clamped = RetinaDisplayMode.resolve(VirtualDisplayRequest(viewport: ultrawide, aspect: .viewport))
+        #expect(clamped.pixelWidth <= RetinaDisplayMode.maxPixelWidth)
+        #expect(clamped.pixelHeight <= RetinaDisplayMode.maxPixelHeight)
+    }
+
+    @Test("WindowInputGeometry maps content pixels and rejects padding [control:vd-window-mapping]")
+    func windowGeometryMappingAndPaddingRejection() throws {
+        let sessionID = UUID()
+        let identity = try WindowIdentity(windowID: 44, ownerPID: 777, catalogRevision: 2)
+        let token = try SurfaceToken(sessionID: sessionID, revision: 3)
+        let geometry = try WindowInputGeometry(
+            identity: identity,
+            surface: token,
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 200, width: 800, height: 600),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 28, width: 800, height: 572),
+            contentInVideoPixels: SurfaceRect(x: 160, y: 0, width: 1600, height: 1144),
+            videoSize: ViewportPixels(width: 1920, height: 1144)
+        )
+
+        #expect(geometry.point(normalizedX: 0.05, normalizedY: 0.5) == nil)
+        #expect(geometry.point(normalizedX: 0.95, normalizedY: 0.5) == nil)
+
+        let center = try #require(geometry.point(normalizedX: 0.5, normalizedY: 0.5))
+        #expect(abs(center.x - 500.0) < 0.01)
+        #expect(abs(center.y - 514.0) < 0.01)
+
+        let topLeftNormalizedX = Float(160.0 / 1920.0)
+        let topLeft = try #require(geometry.point(normalizedX: topLeftNormalizedX, normalizedY: 0.0))
+        #expect(abs(topLeft.x - 100.0) < 0.01)
+        #expect(abs(topLeft.y - 228.0) < 0.01)
+    }
+
+    @Test(
+        "RevisionCounter and wire decoders reject zero revisions and UInt64.max wrap [control:vd-revision-exhaustion]"
+    )
+    func revisionZeroAndExhaustionSafety() throws {
+        var counter = RevisionCounter(startingAt: UInt64.max - 1)
+        #expect(try counter.next() == UInt64.max)
+        #expect(throws: ProtocolError.valueOutOfRange("revision counter exhausted")) {
+            _ = try counter.next()
+        }
+        #expect(counter.isExhausted == true)
+
+        #expect(throws: ProtocolError.valueOutOfRange("surface revision must be positive")) {
+            _ = try SurfaceToken(sessionID: UUID(), revision: 0)
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("catalog revision must be positive")) {
+            _ = try WindowIdentity(windowID: 1, ownerPID: 1, catalogRevision: 0)
+        }
+        let displayInfo = try DisplaySurfaceInfo(
+            displayID: 1,
+            isVirtual: false,
+            aspect: nil,
+            width: 1920,
+            height: 1080,
+            scaleFactor: 2
+        )
+        #expect(throws: ProtocolError.valueOutOfRange("active surface revision must be positive")) {
+            _ = try SurfaceOutcome(requestID: nil, surfaceRevision: 0, surface: .display(displayInfo))
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("unavailable surface must use revision 0")) {
+            _ = try SurfaceOutcome(
+                requestID: nil,
+                surfaceRevision: 1,
+                surface: .unavailable(.noDisplays)
+            )
+        }
+    }
+
+    @Test("v1 hello and welcome wire fixtures fail with unsupportedProtocolVersion before body decode")
+    func v1WireFixturesRejectWithUnsupportedVersion() throws {
+        var truncatedV1Hello = BinaryWriter()
+        truncatedV1Hello.writeUInt8(1)
+        truncatedV1Hello.writeUInt16(1)
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
+            _ = try ControlMessage.decode(truncatedV1Hello.data)
+        }
+
+        var truncatedV1Welcome = BinaryWriter()
+        truncatedV1Welcome.writeUInt8(2)
+        truncatedV1Welcome.writeUInt16(1)
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
+            _ = try ControlMessage.decode(truncatedV1Welcome.data)
+        }
+    }
+}

@@ -56,7 +56,10 @@ struct HostSessionControllerTests {
         #expect(packet.isKeyframe)
         #expect(packet.codec == .hevc)
 
-        let keyDownPayload = try InputEvent.key(scancode: 6, isDown: true, modifiers: [.command]).encode()
+        let keyDownPayload = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .key(scancode: 6, isDown: true, modifiers: [.command])
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDownPayload))
         try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 
@@ -66,7 +69,8 @@ struct HostSessionControllerTests {
         #expect(badgeEvents.last?.0 == true && badgeEvents.last?.1 == true)
 
         let countBeforeBlockedInput = fixture.injector.count()
-        let blockedMove = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let blockedMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: blockedMove))
         try await Task.sleep(for: .milliseconds(30))
         #expect(fixture.injector.count() == countBeforeBlockedInput)
@@ -150,7 +154,8 @@ struct HostSessionControllerTests {
             captureSource: captureSource,
             inputInjector: injector,
             accessibilityChecker: accessChecker,
-            screenRecordingChecker: screenChecker
+            screenRecordingChecker: screenChecker,
+            displayBoundsResolver: { _ in .defaultBounds }
         )
 
         try await controller.startHosting(port: 0)
@@ -179,7 +184,10 @@ struct HostSessionControllerTests {
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "ViewOnly iPhone", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
 
-        let blockedKey = try InputEvent.key(scancode: 0, isDown: true, modifiers: []).encode()
+        let blockedKey = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .key(scancode: 0, isDown: true, modifiers: [])
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: blockedKey))
         try await Task.sleep(for: .milliseconds(30))
         #expect(injector.count() == 0)

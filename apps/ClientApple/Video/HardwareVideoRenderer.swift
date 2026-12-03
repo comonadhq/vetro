@@ -26,7 +26,9 @@ enum VideoDecodeOutcome: Equatable, Sendable {
 @MainActor
 protocol VideoSampleDisplaySink: AnyObject {
     var layerStatus: DisplayLayerStatus { get }
+    var isReadyForDisplay: Bool { get }
     var onStatusDidFail: (() -> Void)? { get set }
+    var onReadyForDisplayChanged: ((Bool) -> Void)? { get set }
     func enqueue(_ sampleBuffer: CMSampleBuffer)
     func flushAndReset()
     func flushAndRemoveDisplayedImage()
@@ -48,7 +50,13 @@ private final class NotificationObserverToken: @unchecked Sendable {
 final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     let displayLayer: AVSampleBufferDisplayLayer
     var onStatusDidFail: (() -> Void)?
+    var onReadyForDisplayChanged: ((Bool) -> Void)?
     private var observerToken: NotificationObserverToken?
+    private var readyObserverToken: NotificationObserverToken?
+    private var pendingFlushGeneration: UInt64 = 0
+    private var completedFlushGeneration: UInt64 = 0
+    private var enqueuedSinceLastFlush = false
+    private var offscreenReadinessTask: Task<Void, Never>?
 
     init(displayLayer: AVSampleBufferDisplayLayer = AVSampleBufferDisplayLayer()) {
         self.displayLayer = displayLayer
@@ -64,6 +72,21 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         observerToken = NotificationObserverToken(observer)
+        let readyObserver = NotificationCenter.default.addObserver(
+            forName: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
+            object: displayLayer,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.onReadyForDisplayChanged?(self.isReadyForDisplay)
+            }
+        }
+        readyObserverToken = NotificationObserverToken(readyObserver)
+    }
+
+    deinit {
+        offscreenReadinessTask?.cancel()
     }
 
     var layerStatus: DisplayLayerStatus {
@@ -79,16 +102,78 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         }
     }
 
+    var isReadyForDisplay: Bool {
+        guard layerStatus != .failed,
+              enqueuedSinceLastFlush,
+              completedFlushGeneration == pendingFlushGeneration
+        else {
+            return false
+        }
+        if displayLayer.isReadyForDisplay {
+            return true
+        }
+        return displayLayer.superlayer == nil && displayLayer.sampleBufferRenderer.displayedPixelBuffer() != nil
+    }
+
     func enqueue(_ sampleBuffer: CMSampleBuffer) {
+        enqueuedSinceLastFlush = true
         displayLayer.sampleBufferRenderer.enqueue(sampleBuffer)
+        if isReadyForDisplay {
+            onReadyForDisplayChanged?(true)
+        } else if displayLayer.superlayer == nil {
+            scheduleOffscreenReadinessCheck()
+        }
     }
 
     func flushAndReset() {
+        offscreenReadinessTask?.cancel()
+        offscreenReadinessTask = nil
+        enqueuedSinceLastFlush = false
         displayLayer.sampleBufferRenderer.flush()
+        onReadyForDisplayChanged?(false)
     }
 
     func flushAndRemoveDisplayedImage() {
-        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+        offscreenReadinessTask?.cancel()
+        offscreenReadinessTask = nil
+        pendingFlushGeneration &+= 1
+        let generation = pendingFlushGeneration
+        enqueuedSinceLastFlush = false
+        onReadyForDisplayChanged?(false)
+        displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true) { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.handleFlushCompleted(generation: generation)
+            }
+        }
+    }
+
+    private func handleFlushCompleted(generation: UInt64) {
+        if generation > completedFlushGeneration {
+            completedFlushGeneration = generation
+        }
+        if isReadyForDisplay {
+            onReadyForDisplayChanged?(true)
+        } else if enqueuedSinceLastFlush, displayLayer.superlayer == nil {
+            scheduleOffscreenReadinessCheck()
+        }
+    }
+
+    private func scheduleOffscreenReadinessCheck() {
+        offscreenReadinessTask?.cancel()
+        let generation = pendingFlushGeneration
+        offscreenReadinessTask = Task { @MainActor [weak self] in
+            let deadline = ContinuousClock.now + .milliseconds(300)
+            while !Task.isCancelled, ContinuousClock.now < deadline {
+                guard let self, self.pendingFlushGeneration == generation else {
+                    return
+                }
+                if self.isReadyForDisplay {
+                    self.onReadyForDisplayChanged?(true)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+        }
     }
 }
 
@@ -103,6 +188,13 @@ final class HardwareVideoRenderer {
     private(set) var videoSize: CGSize = .zero
     private(set) var lastSequence: UInt64?
     private(set) var lastFrameTimestampUs: UInt64?
+    private(set) var presentedSurfaceRevision: UInt64?
+    private var pendingSurfaceRevision: UInt64?
+    private var minimumAcceptedSurfaceRevision: UInt64 = 1
+    private var lastAuthoritativeNonZeroRevision: UInt64 = 0
+    private var flushedEarlySurfaceRevision: UInt64 = 0
+    private var surfaceAuthoritativelyUnavailable = false
+    private var pendingKeyframeAfterUnavailable = false
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -117,6 +209,9 @@ final class HardwareVideoRenderer {
         self.onRequestKeyframe = onRequestKeyframe
         sink.onStatusDidFail = { [weak self] in
             self?.handleDisplayLayerFailure()
+        }
+        sink.onReadyForDisplayChanged = { [weak self] isReady in
+            self?.handleReadyForDisplayChanged(isReady)
         }
     }
 
@@ -136,31 +231,97 @@ final class HardwareVideoRenderer {
         videoSize = .zero
         lastSequence = nil
         lastFrameTimestampUs = nil
+        presentedSurfaceRevision = nil
+        pendingSurfaceRevision = nil
+        minimumAcceptedSurfaceRevision = 1
+        lastAuthoritativeNonZeroRevision = 0
+        flushedEarlySurfaceRevision = 0
+        surfaceAuthoritativelyUnavailable = false
+        pendingKeyframeAfterUnavailable = false
+    }
+
+    func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
+        if revision == 0 {
+            let nextAuthoritative = lastAuthoritativeNonZeroRevision < .max
+                ? lastAuthoritativeNonZeroRevision + 1
+                : .max
+            let floor = max(minimumAcceptedSurfaceRevision, nextAuthoritative)
+            if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current >= floor {
+                flushedEarlySurfaceRevision = max(flushedEarlySurfaceRevision, current)
+            }
+            surfaceAuthoritativelyUnavailable = true
+            minimumAcceptedSurfaceRevision = floor
+            presentedSurfaceRevision = nil
+            pendingSurfaceRevision = nil
+            sink.flushAndRemoveDisplayedImage()
+            converter.reset()
+            recoveryState = .awaitingKeyframe
+            lastSequence = nil
+            keyframeRequestInFlight = false
+            return
+        }
+        let wasUnavailable = surfaceAuthoritativelyUnavailable
+        let needsDeferredRecoveryKeyframe = pendingKeyframeAfterUnavailable
+        surfaceAuthoritativelyUnavailable = false
+        pendingKeyframeAfterUnavailable = false
+        if wasUnavailable {
+            keyframeRequestInFlight = false
+        }
+        if revision > lastAuthoritativeNonZeroRevision {
+            lastAuthoritativeNonZeroRevision = revision
+        }
+        if revision > minimumAcceptedSurfaceRevision {
+            minimumAcceptedSurfaceRevision = revision
+        }
+        if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current < revision {
+            presentedSurfaceRevision = nil
+            pendingSurfaceRevision = nil
+            sink.flushAndRemoveDisplayedImage()
+            converter.reset()
+            recoveryState = .awaitingKeyframe
+            lastSequence = nil
+            keyframeRequestInFlight = false
+        } else if pendingSurfaceRevision == nil,
+                  presentedSurfaceRevision == nil,
+                  flushedEarlySurfaceRevision >= revision || needsDeferredRecoveryKeyframe {
+            flushedEarlySurfaceRevision = 0
+            requestKeyframeIfNeeded()
+        }
     }
 
     func handleDisplayLayerFailure() {
         sink.flushAndReset()
         converter.reset()
+        presentedSurfaceRevision = nil
+        pendingSurfaceRevision = nil
         recoveryState = .recoveringAfterFailure
-        requestKeyframeIfNeeded()
+        if surfaceAuthoritativelyUnavailable {
+            pendingKeyframeAfterUnavailable = true
+        } else {
+            requestKeyframeIfNeeded()
+        }
     }
 
     func handleSceneDidEnterBackground() {
         sink.flushAndRemoveDisplayedImage()
         converter.reset()
+        presentedSurfaceRevision = nil
+        pendingSurfaceRevision = nil
         recoveryState = .awaitingKeyframe
     }
 
     func blankForPrivacy() {
         sink.flushAndRemoveDisplayedImage()
         converter.reset()
+        presentedSurfaceRevision = nil
+        pendingSurfaceRevision = nil
         recoveryState = .awaitingKeyframe
     }
 
     func handleSceneDidBecomeActive() {
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()
-        } else if recoveryState != .streaming {
+        } else if !surfaceAuthoritativelyUnavailable, recoveryState != .streaming {
             requestKeyframeIfNeeded()
         }
     }
@@ -176,7 +337,9 @@ final class HardwareVideoRenderer {
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()
         }
-
+        if shouldDropForSurfaceRevision(packet) {
+            return .droppedAwaitingKeyframe
+        }
         if let previousSequence = lastSequence,
            !packet.isKeyframe,
            packet.sequence != previousSequence &+ 1 {
@@ -185,14 +348,52 @@ final class HardwareVideoRenderer {
             requestKeyframeIfNeeded()
             return .droppedAwaitingKeyframe
         }
-
         if recoveryState != .streaming, !packet.isKeyframe {
             droppedFramesAwaitingKeyframe += 1
             return .droppedAwaitingKeyframe
         }
+        return enqueueDecodedSample(packet)
+    }
 
+    private func shouldDropForSurfaceRevision(_ packet: VideoFramePacket) -> Bool {
+        if surfaceAuthoritativelyUnavailable {
+            if packet.surfaceRevision >= minimumAcceptedSurfaceRevision {
+                flushedEarlySurfaceRevision = max(flushedEarlySurfaceRevision, packet.surfaceRevision)
+            }
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
+        if packet.surfaceRevision < minimumAcceptedSurfaceRevision {
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
+        guard let current = pendingSurfaceRevision ?? presentedSurfaceRevision else {
+            return false
+        }
+        if packet.surfaceRevision < current {
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
+        if packet.surfaceRevision > current {
+            guard packet.isKeyframe else {
+                recoveryState = .awaitingKeyframe
+                droppedFramesAwaitingKeyframe += 1
+                requestKeyframeIfNeeded()
+                return true
+            }
+            presentedSurfaceRevision = nil
+            pendingSurfaceRevision = nil
+            sink.flushAndRemoveDisplayedImage()
+            converter.reset()
+            lastSequence = nil
+        }
+        return false
+    }
+
+    private func enqueueDecodedSample(_ packet: VideoFramePacket) -> VideoDecodeOutcome {
         do {
             let sampleBuffer = try converter.convert(packet)
+            pendingSurfaceRevision = packet.surfaceRevision
             sink.enqueue(sampleBuffer)
             if sink.layerStatus == .failed {
                 handleDisplayLayerFailure()
@@ -200,16 +401,38 @@ final class HardwareVideoRenderer {
             }
             recoveryState = .streaming
             keyframeRequestInFlight = false
+            if packet.surfaceRevision >= flushedEarlySurfaceRevision {
+                flushedEarlySurfaceRevision = 0
+            }
             renderedFrameCount += 1
             activeCodec = packet.codec
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))
             lastSequence = packet.sequence
             lastFrameTimestampUs = packet.timestampUs
+            reconcilePresentedSurfaceRevision()
             return .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe)
         } catch {
             handleDisplayLayerFailure()
             return .failed(error)
         }
+    }
+
+    private func handleReadyForDisplayChanged(_ isReady: Bool) {
+        guard isReady else {
+            return
+        }
+        reconcilePresentedSurfaceRevision()
+    }
+
+    private func reconcilePresentedSurfaceRevision() {
+        guard sink.layerStatus != .failed,
+              sink.isReadyForDisplay,
+              let pending = pendingSurfaceRevision,
+              pending >= minimumAcceptedSurfaceRevision
+        else {
+            return
+        }
+        presentedSurfaceRevision = pending
     }
 
     private func requestKeyframeIfNeeded() {

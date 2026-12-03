@@ -36,6 +36,7 @@ func makeHostCFController(
         inputInjector: StubHIDInjector(),
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "192.168.1.44" },
         cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner, clock: clock),
         cloudflareConfigStore: configStore,

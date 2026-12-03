@@ -68,6 +68,7 @@ final class WorkspaceStore {
     var failoverStatus: FailoverStatus = .idle
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
+    var displayFocusState = ClientDisplayFocusState()
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
     private(set) var isSceneActive = true
     private(set) var isModalPresented = false
@@ -77,6 +78,7 @@ final class WorkspaceStore {
     var isWorkspaceFocused: Bool {
         isSceneActive
             && !isModalPresented
+            && !displayFocusState.isDisplayFocusSheetPresented
             && isResponderFocused
             && !faceIDLockController.shouldBlockVideoFrames
     }
@@ -107,13 +109,18 @@ final class WorkspaceStore {
     let faceIDLockController: FaceIDLockController
     let privacyCoverCoordinator = WindowPrivacyCoverCoordinator()
 
-    var sessionStateMachine = SessionStateMachine()
+    var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
+    @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
+    @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
+    @ObservationIgnored var pendingSurfaceWriteCompleted = false
+    @ObservationIgnored var retiredSurfaceRequestIDs: Set<UUID> = []
+    @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
@@ -140,6 +147,7 @@ final class WorkspaceStore {
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let networkPathMonitor: (any NetworkPathMonitoring)?
     let failoverConfig: FailoverConfiguration
+    let surfaceRequestTimeout: Duration
     let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
@@ -171,7 +179,8 @@ final class WorkspaceStore {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
         networkPathMonitor: (any NetworkPathMonitoring)? = SystemNetworkPathMonitor(),
-        failoverConfig: FailoverConfiguration = .default
+        failoverConfig: FailoverConfiguration = .default,
+        surfaceRequestTimeout: Duration = .seconds(5)
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -192,6 +201,7 @@ final class WorkspaceStore {
         self.hostAddressResolver = hostAddressResolver
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
+        self.surfaceRequestTimeout = surfaceRequestTimeout
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in

@@ -9,6 +9,7 @@ import Observation
 import RateControl
 import Synchronization
 import TransportCore
+import VirtualDisplayRuntime
 
 final class WelcomeFrameGate: Sendable {
     private struct GateState {
@@ -103,7 +104,8 @@ final class HostSessionController {
     let peerStore: any PeerStore
     let accessibilityChecker: any AccessibilityPermissionChecking
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
-    let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
+    let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
+    let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
     let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
@@ -146,8 +148,8 @@ final class HostSessionController {
     var accessibilityBannerMessage: String?
     var screenRecordingBannerMessage: String?
     var activeSessionID: UUID?
-    var activeSessionHasDisplayBounds = false
     var activeSessionWelcomeSent = false
+    var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
     var activeShortAuthenticationString: String?
@@ -168,7 +170,9 @@ final class HostSessionController {
         inputInjector: any HIDEventInjector = CGEventInjector(),
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
-        displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds = { DisplayBounds.forDisplay($0) },
+        displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
+        virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
+        windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
@@ -185,6 +189,7 @@ final class HostSessionController {
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
+        self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
         self.tailscalePeerPolicy = tailscalePeerPolicy
@@ -199,7 +204,11 @@ final class HostSessionController {
         self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
-        inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
+        inputEngine = InputEngine(
+            injector: inputInjector,
+            permissionChecker: accessibilityChecker,
+            liveWindowChecker: windowGeometryChecker
+        )
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
         loadSavedCloudflareDraft()
 
@@ -242,22 +251,17 @@ final class HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
+        installDisplayReconfigurationObserver()
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
-    func stopHosting() async {
-        hostingEpoch &+= 1
-        let stopEpoch = hostingEpoch
-        inputPolicyEpoch &+= 1
-        isHosting = false
-        listeningPort = nil
-        tailscaleRoute = nil
-        tailscaleStatusSummary = "Stopped"
-        activePairingOffer = nil
-        resolvePendingManualSAS(false)
+    func stopHosting(teardownDeadline: ContinuousClock.Instant? = nil) async {
+        let isBounded = teardownDeadline != nil
+        let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
+        let (stopEpoch, retiringSessionID) = markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask
         let stopTask = Task { @MainActor in
@@ -267,19 +271,17 @@ final class HostSessionController {
                     hostingStopTask = nil
                 }
             }
-            await previousStop?.value
-            stopTunnelCongestionSampler()
-            await stopCloudflareTunnel()
-            await endSessionSerialized(nil, reason: .stopHosting)
-            await captureCoordinator.stop()
-            await server?.stop()
-            if hostingEpoch == stopEpoch {
-                clearActiveSessionState()
-            }
+            await awaitPriorHostingStop(previousStop, deadline: isBounded ? deadline : nil)
+            await finishHostingStop(
+                stopEpoch: stopEpoch,
+                retiringSessionID: retiringSessionID,
+                deadline: deadline,
+                boundFullShutdown: isBounded
+            )
         }
         hostingStopToken = stopToken
         hostingStopTask = stopTask
-        await stopTask.value
+        await awaitPriorHostingStop(stopTask, deadline: isBounded ? deadline : nil)
     }
 
     @discardableResult
@@ -355,8 +357,7 @@ final class HostSessionController {
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await endSessionSerialized(revokedSessionID, reason: .revocation)
-            await captureCoordinator.stop(ownerID: revokedSessionID)
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
@@ -418,8 +419,8 @@ extension HostSessionController {
         isCaptureActive = false
         activeSessionID = nil
         activeTransportKind = .localNetwork
-        activeSessionHasDisplayBounds = false
         activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
         activePeerPublicKey = nil
         activePeerName = nil
         activeShortAuthenticationString = nil

@@ -46,7 +46,7 @@ struct WorkspaceStoreTests {
         #expect(store.pairedHosts.count == 1)
 
         try await store.connect(to: paired)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         if case let .connected(hostName, displays, inputEnabled) = store.connectionState {
             #expect(hostName == "Alex Mac")
@@ -59,7 +59,7 @@ struct WorkspaceStoreTests {
         await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [.shift])
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift])))
+                $0.containsInput(.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift]))
             }
         }
 
@@ -68,7 +68,7 @@ struct WorkspaceStoreTests {
         #expect(store.keyboardForwarder.heldScancodes.isEmpty)
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])))
+                $0.containsInput(.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: []))
             }
         }
 
@@ -93,7 +93,7 @@ struct WorkspaceStoreTests {
 
         let paired = try await store.pairWithQRURI(fixture.pairingURI)
         try await store.connect(to: paired)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         store.videoRenderer.handleDisplayLayerFailure()
         try await waitUntilMainActor {
@@ -147,7 +147,7 @@ struct WorkspaceStoreTests {
 
         let paired = try await store.pairWithQRURI(fixture.pairingURI)
         try await store.connect(to: paired)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
         await store.handleScenePhaseChange(.inactive)
@@ -245,7 +245,7 @@ struct WorkspaceStoreTests {
 
         let paired = try await store.pairWithQRURI(fixture.pairingURI)
         try await store.connect(to: paired)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         await store.handleIndirectPointerBegan(
             location: CGPoint(x: 100, y: 100),
@@ -255,12 +255,12 @@ struct WorkspaceStoreTests {
         #expect(store.physicalPointerTracker.heldButtons == [.right])
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.pointerButton(
+                $0.containsInput(.pointerButton(
                     button: .right,
                     isDown: true,
                     normalizedX: 0.25,
                     normalizedY: 0.5
-                )))
+                ))
             }
         }
 
@@ -268,12 +268,12 @@ struct WorkspaceStoreTests {
         #expect(store.physicalPointerTracker.heldButtons.isEmpty)
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.pointerButton(
+                $0.containsInput(.pointerButton(
                     button: .right,
                     isDown: false,
                     normalizedX: 0.25,
                     normalizedY: 0.5
-                )))
+                ))
             }
         }
 
@@ -290,7 +290,7 @@ struct WorkspaceStoreTests {
             transport: gatedTransport
         )
         try await store.connect(to: secondHost)
-        try await waitUntilMainActor { store.connectionState.isConnected }
+        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
 
         let dragDown = TrackpadGestureOutput(
             events: [.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)],
@@ -470,13 +470,10 @@ private extension WorkspaceStoreTests {
                 return
             }
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 320, height: 180, scaleFactor: 2)
-            if let payload = try? ControlMessage.welcome(
-                   protocolVersion: ControlMessage.currentProtocolVersion,
-                   hostName: "Alex Mac",
-                   displays: [display],
-                   inputEnabled: true
-               ).encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
+            let frames = (try? TestVideoEncoderHelper.makeWelcomeAndInitialSurfaceFrames(
+                hostName: "Alex Mac", display: display
+            )) ?? []
+            for frame in frames {
                 try? await server.sendFrame(frame, forSession: sessionID)
             }
         }

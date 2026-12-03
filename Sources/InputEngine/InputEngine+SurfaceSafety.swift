@@ -1,0 +1,196 @@
+import CoreProtocol
+import Foundation
+
+public extension InputEngine {
+    var currentSurfaceState: InputSurfaceState {
+        surfaceState
+    }
+
+    var hasReadySurface: Bool {
+        if case .ready = surfaceState {
+            return true
+        }
+        return false
+    }
+
+    var activeSurfaceToken: SurfaceToken? {
+        if case let .ready(geometry) = surfaceState {
+            return geometry.surface
+        }
+        return nil
+    }
+
+    func installSurfaceValidation(_ checker: any LiveWindowGeometryChecking) {
+        liveWindowChecker = checker
+    }
+
+    func setSurfaceRevisionCounterForTesting(_ startingAt: UInt64) {
+        surfaceRevisionCounter = RevisionCounter(startingAt: startingAt)
+    }
+
+    func beginSurfaceChange(
+        sessionID: UUID,
+        reason _: SurfaceChangeReason
+    ) throws(InputEngineError) -> SurfaceToken {
+        guard activeSessionID == sessionID else {
+            throw .sessionInactive
+        }
+        releaseAllInputs(reason: .surfaceChanged)
+        let nextRevision: UInt64
+        do {
+            nextRevision = try surfaceRevisionCounter.next()
+        } catch {
+            surfaceState = .unavailable
+            throw .surfaceRevisionExhausted
+        }
+        guard let token = try? SurfaceToken(sessionID: sessionID, revision: nextRevision) else {
+            surfaceState = .unavailable
+            throw .surfaceRevisionExhausted
+        }
+        surfaceState = .changing(token)
+        return token
+    }
+
+    @discardableResult
+    func commitSurface(_ geometry: InputSurfaceGeometry, token: SurfaceToken) -> Bool {
+        guard activeSessionID == token.sessionID,
+              surfaceState == .changing(token),
+              geometry.surface == token
+        else {
+            return false
+        }
+        if case let .display(_, _, bounds) = geometry {
+            displayBounds = bounds
+        }
+        surfaceState = .ready(geometry)
+        return true
+    }
+
+    func invalidateSurface(
+        sessionID: UUID,
+        token: SurfaceToken? = nil,
+        reason: SurfaceChangeReason
+    ) {
+        guard activeSessionID == sessionID else {
+            return
+        }
+        if let token {
+            let matches: Bool = switch surfaceState {
+            case let .changing(pending):
+                pending == token
+            case let .ready(geometry):
+                geometry.surface == token
+            case .unavailable:
+                false
+            }
+            guard matches else {
+                return
+            }
+        }
+        surfaceState = .unavailable
+        let releaseReason: InputReleaseReason = reason == .disconnect ? .disconnect : .surfaceChanged
+        releaseAllInputs(reason: releaseReason)
+    }
+
+    func handleSurfaceInput(
+        _ input: SurfaceInput,
+        sessionID: UUID,
+        sessionPhase: SessionPhase
+    ) throws(InputEngineError) {
+        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        guard case let .ready(geometry) = surfaceState else {
+            throw .surfaceUnavailable
+        }
+        guard geometry.surface.sessionID == sessionID,
+              geometry.surface.revision == input.surfaceRevision
+        else {
+            throw .staleSurfaceToken
+        }
+        let actions = try translateForSurface(input.event, geometry: geometry)
+        for action in actions {
+            try injector.inject(action)
+            injectedActionCount += 1
+        }
+    }
+
+    private func translateForSurface(
+        _ event: InputEvent,
+        geometry: InputSurfaceGeometry
+    ) throws(InputEngineError) -> [InjectedHIDAction] {
+        switch geometry {
+        case let .display(_, _, bounds):
+            tracker.translate(event, bounds: bounds)
+        case let .window(windowGeometry):
+            try translateForWindow(event, geometry: windowGeometry)
+        }
+    }
+
+    private func translateForWindow(
+        _ event: InputEvent,
+        geometry: WindowInputGeometry
+    ) throws(InputEngineError) -> [InjectedHIDAction] {
+        let mappedPoint: GlobalPointerPoint?
+        let validationTarget: WindowValidationTarget
+        switch event {
+        case let .pointerMove(x, y):
+            guard let resolved = geometry.point(normalizedX: x, normalizedY: y) else {
+                throw .pointerOutsideSurface
+            }
+            mappedPoint = resolved
+            validationTarget = .pointer(resolved)
+        case let .pointerButton(button, isDown, x, y):
+            if let resolved = geometry.point(normalizedX: x, normalizedY: y) {
+                mappedPoint = resolved
+                validationTarget = .pointer(resolved)
+            } else {
+                if !isDown, tracker.heldMouseButtons.contains(button) {
+                    releaseAllInputs(reason: .surfaceChanged)
+                }
+                throw .pointerOutsideSurface
+            }
+        case .scroll:
+            if let checker = liveWindowChecker {
+                guard let livePoint = checker.currentPointerLocation() else {
+                    if tracker.hasHeldInputs {
+                        releaseAllInputs(reason: .surfaceChanged)
+                    }
+                    throw .surfaceOccluded
+                }
+                mappedPoint = livePoint
+                validationTarget = .pointer(livePoint)
+            } else {
+                mappedPoint = nil
+                validationTarget = .frontmostApplication
+            }
+        case .key, .dictatedText, .systemAction:
+            mappedPoint = nil
+            validationTarget = .frontmostApplication
+        }
+
+        if let checker = liveWindowChecker {
+            try validateLiveWindow(checker.validateWindow(geometry, target: validationTarget))
+        }
+        return tracker.translate(event, mappedPoint: mappedPoint)
+    }
+
+    private func validateLiveWindow(_ status: WindowInputValidation) throws(InputEngineError) {
+        switch status {
+        case .valid:
+            return
+        case .geometryChanged, .unavailable:
+            surfaceState = .unavailable
+            releaseAllInputs(reason: .surfaceChanged)
+            throw .surfaceGeometryChanged
+        case .occluded:
+            if tracker.hasHeldInputs {
+                releaseAllInputs(reason: .surfaceChanged)
+            }
+            throw .surfaceOccluded
+        case .notFrontmost:
+            if tracker.hasHeldInputs {
+                releaseAllInputs(reason: .surfaceChanged)
+            }
+            throw .focusedApplicationNotFrontmost
+        }
+    }
+}

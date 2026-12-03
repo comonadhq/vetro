@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "NetworkAdapters", targets: ["NetworkAdapters"]),
         .library(name: "CapturePipeline", targets: ["CapturePipeline"]),
         .library(name: "InputEngine", targets: ["InputEngine"]),
+        .library(name: "VirtualDisplayRuntime", targets: ["VirtualDisplayRuntime"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
     targets: [
@@ -53,7 +54,7 @@ let package = Package(
         ),
         .target(
             name: "CapturePipeline",
-            dependencies: ["CoreProtocol", "RateControl"],
+            dependencies: ["CoreProtocol", "RateControl", "InputEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -61,6 +62,23 @@ let package = Package(
         .target(
             name: "InputEngine",
             dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "VirtualDisplaySPI",
+            linkerSettings: [
+                .linkedFramework("CoreGraphics", .when(platforms: [.macOS]))
+            ]
+        ),
+        .target(
+            name: "VirtualDisplayRuntime",
+            dependencies: [
+                "CoreProtocol",
+                "CapturePipeline",
+                .target(name: "VirtualDisplaySPI", condition: .when(platforms: [.macOS]))
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -120,7 +138,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CapturePipelineTests",
-            dependencies: ["CapturePipeline", "CoreProtocol", "RateControl"],
+            dependencies: ["CapturePipeline", "CoreProtocol", "RateControl", "InputEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -128,6 +146,13 @@ let package = Package(
         .testTarget(
             name: "InputEngineTests",
             dependencies: ["InputEngine", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "VirtualDisplayRuntimeTests",
+            dependencies: ["VirtualDisplayRuntime", "CapturePipeline", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

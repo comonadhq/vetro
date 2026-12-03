@@ -415,8 +415,14 @@ func installQuicClickHandlers(
             if let frame = try? makeFailoverWelcomeFrame(hostName: hostName) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-        case let .acceptInput(event):
-            inputs.modify { $0.append(event) }
+            let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
+            if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
+                for surfaceFrame in surfaceFrames {
+                    try? await host.sendFrame(surfaceFrame, forSession: sessionID)
+                }
+            }
+        case let .acceptInput(surfaceInput):
+            inputs.modify { $0.append(surfaceInput.event) }
         default:
             break
         }
@@ -434,8 +440,14 @@ func installArbiterClickHandlers(
             if let frame = try? makeFailoverWelcomeFrame(hostName: hostName) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-        case let .acceptInput(event):
-            inputs.modify { $0.append(event) }
+            let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
+            if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
+                for surfaceFrame in surfaceFrames {
+                    try? await host.sendFrame(surfaceFrame, forSession: sessionID)
+                }
+            }
+        case let .acceptInput(surfaceInput):
+            inputs.modify { $0.append(surfaceInput.event) }
         default:
             break
         }

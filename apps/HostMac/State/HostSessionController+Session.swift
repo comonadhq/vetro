@@ -89,36 +89,7 @@ extension HostSessionController {
     func handleSessionEvent(_ event: HostSessionEvent) async {
         switch event {
         case let .connected(session):
-            let previousSessionID = activeSessionID
-            stopTunnelCongestionSampler()
-            activeSessionID = session.sessionID
-            activeTransportKind = session.transportKind
-            activeSessionHasDisplayBounds = false
-            activeSessionWelcomeSent = false
-            activePeerPublicKey = session.peerPublicKey
-            activeShortAuthenticationString = session.shortAuthenticationString
-            activePairingOffer = nil
-            if let previousSessionID, previousSessionID != session.sessionID {
-                await captureCoordinator.stop(ownerID: previousSessionID)
-            }
-            guard activeSessionID == session.sessionID else { return }
-            if session.transportKind == .cloudflareQuickTunnel {
-                await recordQuickTunnelSessionActivity()
-                guard activeSessionID == session.sessionID else { return }
-            }
-            await serializeOnInputPolicyQueue { [weak self] in
-                guard let self, self.activeSessionID == session.sessionID else { return }
-                await self.inputEngine.activateSession(session.sessionID, inputEnabled: false)
-            }
-            guard activeSessionID == session.sessionID else { return }
-            let latestPeers = await (try? peerStore.loadPeers()) ?? []
-            guard activeSessionID == session.sessionID else { return }
-            pairedPeers = latestPeers
-            activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
-                .peerID
-            isSharingBadgeVisible = true
-            notifyBadgeObserver()
-            startTunnelCongestionSamplerIfNeeded(for: session.sessionID, transportKind: session.transportKind)
+            await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
@@ -126,34 +97,75 @@ extension HostSessionController {
                 stopTunnelCongestionSampler()
                 clearActiveSessionState()
             }
-            await endSessionSerialized(sessionID, reason: .disconnect)
-            await captureCoordinator.stop(ownerID: sessionID)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
         }
     }
 
+    private func handleConnectedSession(_ session: AuthenticatedPeerSession) async {
+        guard isHosting else {
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            await captureCoordinator.stop(ownerID: session.sessionID)
+            return
+        }
+        let previousSessionID = activeSessionID
+        stopTunnelCongestionSampler()
+        activeSessionID = session.sessionID
+        activeTransportKind = session.transportKind
+        activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
+        activePeerPublicKey = session.peerPublicKey
+        activeShortAuthenticationString = session.shortAuthenticationString
+        activePairingOffer = nil
+        if let previousSessionID, previousSessionID != session.sessionID {
+            await retireSessionSurface(previousSessionID, releaseInputReason: nil)
+        }
+        guard isHosting, activeSessionID == session.sessionID else {
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            return
+        }
+        if session.transportKind == .cloudflareQuickTunnel {
+            await recordQuickTunnelSessionActivity()
+            guard isHosting, activeSessionID == session.sessionID else {
+                await virtualDisplayManager.invalidateOwner(session.sessionID)
+                return
+            }
+        }
+        await serializeOnInputPolicyQueue { [weak self] in
+            guard let self, self.isHosting, self.activeSessionID == session.sessionID else { return }
+            await self.inputEngine.activateSession(session.sessionID, inputEnabled: false)
+        }
+        guard isHosting, activeSessionID == session.sessionID else {
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            return
+        }
+        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        guard isHosting, activeSessionID == session.sessionID else {
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            return
+        }
+        pairedPeers = latestPeers
+        activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
+            .peerID
+        isSharingBadgeVisible = true
+        notifyBadgeObserver()
+        startTunnelCongestionSamplerIfNeeded(for: session.sessionID, transportKind: session.transportKind)
+    }
+
     func handleSessionAction(sessionID: UUID, action: SessionAction, on host: HostSessionArbiter) async {
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         switch action {
-        case let .acceptInput(event):
-            guard activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly,
+        case let .acceptInput(surfaceInput):
+            guard hasReadySurface, !isViewOnly, !isForcedViewOnly,
                   let phase = await host.sessionPhase(for: sessionID),
-                  activeSessionID == sessionID, activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly else {
+                  isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
                 return
             }
-            do {
-                try await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
-            } catch InputEngineError.accessibilityPermissionMissing {
-                await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
-            } catch InputEngineError.protocolViolation(.inputDisabledByHost), InputEngineError.sessionInactive {
-                return
-            } catch {
-                lastErrorMessage = "\(error)"
-            }
+            await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
         case .acceptMediaFrame:
@@ -164,31 +176,63 @@ extension HostSessionController {
             }
             stopTunnelCongestionSampler()
             clearActiveSessionState()
-            await endSessionSerialized(sessionID, reason: .disconnect)
-            await captureCoordinator.stop(ownerID: sessionID)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+        }
+    }
+
+    private func dispatchSurfaceInput(
+        _ surfaceInput: SurfaceInput,
+        sessionID: UUID,
+        phase: SessionPhase,
+        on host: HostSessionArbiter
+    ) async {
+        do {
+            try await inputEngine.handleSurfaceInput(surfaceInput, sessionID: sessionID, sessionPhase: phase)
+        } catch InputEngineError.accessibilityPermissionMissing {
+            await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
+        } catch InputEngineError.surfaceGeometryChanged {
+            await handleFocusedWindowGeometryInvalidated(sessionID: sessionID, on: host)
+        } catch InputEngineError.protocolViolation(.inputDisabledByHost),
+            InputEngineError.sessionInactive,
+            InputEngineError.surfaceUnavailable,
+            InputEngineError.staleSurfaceToken,
+            InputEngineError.pointerOutsideSurface,
+            InputEngineError.surfaceOccluded,
+            InputEngineError.focusedApplicationNotFrontmost {
+            return
+        } catch {
+            lastErrorMessage = "\(error)"
         }
     }
 
     func handleControlMessage(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
-        case let .selectDisplay(displayID):
-            if let switched = try? await captureCoordinator.selectDisplay(displayID, ownerID: sessionID),
-               activeSessionID == sessionID {
-                await inputEngine.updateDisplayBounds(displayBoundsResolver(switched.id))
-            }
+        case let .selectDisplay(requestID, displayID):
+            await handleSelectDisplay(requestID: requestID, displayID: displayID, sessionID: sessionID, on: host)
+        case let .configureVirtualDisplay(requestID, request):
+            await handleConfigureVirtualDisplay(
+                requestID: requestID,
+                request: request,
+                sessionID: sessionID,
+                on: host
+            )
+        case let .listWindows(requestID):
+            await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
+        case let .focusWindow(requestID, identity):
+            await handleFocusWindow(requestID: requestID, identity: identity, sessionID: sessionID, on: host)
+        case let .requestSurfaceSync(requestID):
+            await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
-            if let payload = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
-               let frame = try? WireFrame(channel: .control, payload: payload) {
-                try? await host.sendFrame(frame, forSession: sessionID)
-            }
-        case .welcome, .focusWindow, .setInputEnabled, .pong, .clipboardText, .revokeSession:
+            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
+        case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
+             .displaysUpdated, .windowList, .surfaceChanged:
             break
         }
     }
@@ -200,35 +244,37 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         activePeerName = deviceName
-        let displays = await (try? captureCoordinator.listDisplays()) ?? []
-        guard activeSessionID == sessionID else {
+        let displays = await listAdvertisedDisplays(for: sessionID) ?? []
+        guard isHosting, activeSessionID == sessionID else {
             return
         }
         let welcomeGate = WelcomeFrameGate()
-        await startCaptureForActiveSession(
-            for: sessionID,
+        let initialOutcome = await startInitialSurfaceForSession(
+            sessionID: sessionID,
             codec: supportsHEVC ? .hevc : .h264,
             welcomeGate: welcomeGate
         )
         var preparedInputEnabled: Bool?
         await serializeOnInputPolicyQueue { [weak self] in
-            guard let self else {
+            guard let self, self.isHosting else {
                 return
             }
             preparedInputEnabled = await self.syncStableSessionInputState(for: sessionID, on: host)
         }
-        guard let effectiveInputEnabled = preparedInputEnabled, activeSessionID == sessionID else {
+        guard preparedInputEnabled != nil, isHosting, activeSessionID == sessionID else {
             return
         }
+        let welcomeInputEnabled = advertisedInputPolicyEnabled
         do {
-            let payload = try ControlMessage.welcome(
+            let welcomePayload = try ControlMessage.welcome(
                 protocolVersion: ControlMessage.currentProtocolVersion,
                 hostName: hostDisplayName,
                 displays: displays,
-                inputEnabled: effectiveInputEnabled
+                inputEnabled: welcomeInputEnabled
             ).encode()
-            let frame = try WireFrame(channel: .control, payload: payload)
-            try await host.sendFrame(frame, forSession: sessionID)
+            try await host.sendFrame(WireFrame(channel: .control, payload: welcomePayload), forSession: sessionID)
+            let surfacePayload = try ControlMessage.surfaceChanged(initialOutcome).encode()
+            try await host.sendFrame(WireFrame(channel: .control, payload: surfacePayload), forSession: sessionID)
         } catch {
             await handleWelcomeFailure(error, for: sessionID, on: host)
             return
@@ -236,15 +282,15 @@ extension HostSessionController {
         guard activeSessionID == sessionID else {
             return
         }
+        surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         }
-        let currentAdvertisedInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
-        if currentAdvertisedInputEnabled != effectiveInputEnabled,
-           let payload = try? ControlMessage.setInputEnabled(currentAdvertisedInputEnabled).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await host.sendFrame(frame, forSession: sessionID)
+        let currentAdvertisedInputEnabled = advertisedInputPolicyEnabled
+        if currentAdvertisedInputEnabled != welcomeInputEnabled {
+            surfaceState.lastAdvertisedInputEnabled = currentAdvertisedInputEnabled
+            await sendControl(.setInputEnabled(currentAdvertisedInputEnabled), sessionID: sessionID, on: host)
         }
     }
 
@@ -252,7 +298,7 @@ extension HostSessionController {
         guard activeSessionID == sessionID else {
             return
         }
-        activeSessionHasDisplayBounds = false
+        surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
         await serializeOnInputPolicyQueue { [weak self] in
@@ -267,7 +313,7 @@ extension HostSessionController {
         }
     }
 
-    private var activeCaptureProfile: TransportProfile {
+    var activeCaptureProfile: TransportProfile {
         switch activeTransportKind {
         case .localNetwork:
             .localNetwork
@@ -275,66 +321,6 @@ extension HostSessionController {
             .tailscaleDirect
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             .cloudflareTunnel
-        }
-    }
-
-    private func startCaptureForActiveSession(
-        for sessionID: UUID,
-        codec: VideoCodec,
-        welcomeGate: WelcomeFrameGate
-    ) async {
-        guard activeSessionID == sessionID, let arbiter = sessionArbiter else {
-            return
-        }
-        do {
-            let display = try await captureCoordinator.start(
-                ownerID: sessionID,
-                displayID: nil,
-                codec: codec,
-                profile: activeCaptureProfile,
-                onEncodedPacket: { packet in
-                    guard welcomeGate.shouldForwardPacket(isKeyframe: packet.isKeyframe),
-                          let encoded = try? packet.encode(),
-                          let frame = try? WireFrame(channel: .video, payload: encoded)
-                    else {
-                        return
-                    }
-                    try? await arbiter.sendFrame(frame, forSession: sessionID)
-                }
-            )
-            guard activeSessionID == sessionID, isSharingBadgeVisible else {
-                await captureCoordinator.stop(ownerID: sessionID)
-                return
-            }
-            await inputEngine.updateDisplayBounds(displayBoundsResolver(display.id))
-            guard activeSessionID == sessionID, isSharingBadgeVisible else {
-                await captureCoordinator.stop(ownerID: sessionID)
-                return
-            }
-            activeSessionHasDisplayBounds = true
-            isCaptureActive = true
-        } catch CaptureError.encoderInvalidated {
-            if activeSessionID == sessionID {
-                activeSessionHasDisplayBounds = false
-                isCaptureActive = false
-            }
-        } catch CaptureError.screenRecordingPermissionDenied {
-            if activeSessionID == sessionID {
-                activeSessionHasDisplayBounds = false
-                isCaptureActive = false
-                screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
-            }
-        } catch {
-            guard activeSessionID == sessionID else {
-                return
-            }
-            if codec == .hevc, isSharingBadgeVisible {
-                await startCaptureForActiveSession(for: sessionID, codec: .h264, welcomeGate: welcomeGate)
-                return
-            }
-            activeSessionHasDisplayBounds = false
-            isCaptureActive = false
-            lastErrorMessage = "\(error)"
         }
     }
 }

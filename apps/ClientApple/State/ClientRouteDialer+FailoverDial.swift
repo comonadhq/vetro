@@ -9,6 +9,7 @@ extension ClientRouteDialer {
         case connected(EstablishedFailoverSession)
         case revoked(String)
         case hostWideRejected(NetworkAdapterError)
+        case incompatibleProtocolVersion(UInt16)
         case cancelled
         case routeFailed(String)
     }
@@ -16,6 +17,7 @@ extension ClientRouteDialer {
     private enum WelcomeExchangeOutcome: Sendable {
         case welcome(FailoverWelcomePayload)
         case revoked(String)
+        case incompatibleProtocolVersion(UInt16)
         case failed(String)
     }
 
@@ -42,6 +44,8 @@ extension ClientRouteDialer {
                 return .revoked(reason)
             case let .hostWideRejected(error):
                 return .hostWideRejected(error)
+            case let .incompatibleProtocolVersion(version):
+                return .incompatibleProtocolVersion(version)
             case .cancelled:
                 return .cancelled
             case let .routeFailed(detail):
@@ -65,6 +69,9 @@ extension ClientRouteDialer {
             if Task.isCancelled || !stillValid {
                 return .cancelled
             }
+            if case let .protocolViolation(.unsupportedProtocolVersion(version)) = error {
+                return .incompatibleProtocolVersion(version)
+            }
             if OrderedRouteProbe.defaultHostWideTerminal(error) {
                 return .hostWideRejected(error)
             }
@@ -86,6 +93,9 @@ extension ClientRouteDialer {
         case let .revoked(reason):
             await transport.close()
             return .revoked(reason)
+        case let .incompatibleProtocolVersion(version):
+            await transport.close()
+            return .incompatibleProtocolVersion(version)
         case let .failed(detail):
             await transport.close()
             let stillValid = await context.isValid()
@@ -184,8 +194,13 @@ extension ClientRouteDialer {
                 do throws(NetworkAdapterError) {
                     try await transport.sendFrame(helloFrame)
                 } catch {
-                    if case let .revoked(reason) = try? await readWelcomeReply(on: transport) {
-                        return .revoked(reason)
+                    if let fallback = try? await readWelcomeReply(on: transport) {
+                        switch fallback {
+                        case .revoked, .incompatibleProtocolVersion:
+                            return fallback
+                        case .welcome, .failed:
+                            break
+                        }
                     }
                     throw error
                 }
@@ -214,13 +229,23 @@ extension ClientRouteDialer {
     ) async throws(NetworkAdapterError) -> WelcomeExchangeOutcome {
         while !Task.isCancelled {
             let frame = try await transport.receiveFrame()
-            guard frame.channel == .control,
-                  let message = try? ControlMessage.decode(frame.payload)
-            else {
+            guard frame.channel == .control else {
                 continue
             }
+            let message: ControlMessage
+            do {
+                message = try ControlMessage.decode(frame.payload)
+            } catch {
+                if case let .unsupportedProtocolVersion(version) = error {
+                    return .incompatibleProtocolVersion(version)
+                }
+                return .failed("Protocol error: \(error)")
+            }
             switch message {
-            case let .welcome(_, hostName, displays, inputEnabled):
+            case let .welcome(version, hostName, displays, inputEnabled):
+                guard version == ControlMessage.currentProtocolVersion else {
+                    return .incompatibleProtocolVersion(version)
+                }
                 return .welcome(
                     FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled)
                 )
@@ -231,7 +256,9 @@ extension ClientRouteDialer {
                    let pongFrame = try? WireFrame(channel: .control, payload: pongBytes) {
                     try? await transport.sendFrame(pongFrame)
                 }
-            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText:
+            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText,
+                 .configureVirtualDisplay, .displaysUpdated, .listWindows,
+                 .windowList, .surfaceChanged, .requestSurfaceSync:
                 break
             }
         }

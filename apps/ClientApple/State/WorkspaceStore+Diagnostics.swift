@@ -174,7 +174,12 @@ extension WorkspaceStore {
             activeConnectedHostPublicKeyHex = nil
             activeTransportRoute = nil
             activeHostAccessLevel = .fullControl
-            let message = (error as? ClientPairingError)?.userMessage ?? "\(error)"
+            let message: String = if let adapterError = error as? NetworkAdapterError,
+                                     case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
+                unsupportedProtocolVersionMessage(version)
+            } else {
+                (error as? ClientPairingError)?.userMessage ?? "\(error)"
+            }
             connectionState = .failed(message)
             lastErrorMessage = message
         }

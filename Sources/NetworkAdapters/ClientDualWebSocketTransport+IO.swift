@@ -287,7 +287,9 @@ extension ClientDualWebSocketTransport {
             }
             return true
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
-             .setInputEnabled, .ping, .pong, .clipboardText, .revokeSession:
+             .setInputEnabled, .ping, .pong, .clipboardText, .revokeSession,
+             .configureVirtualDisplay, .displaysUpdated, .listWindows,
+             .windowList, .surfaceChanged, .requestSurfaceSync:
             return false
         }
     }

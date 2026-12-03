@@ -49,6 +49,7 @@ extension WorkspaceStore {
         failoverTask?.cancel()
         failoverTask = nil
         failoverTargetHost = nil
+        pendingFailoverVirtualDisplayRequest = nil
         failoverStatus = .idle
         if case .reconnecting = connectionState {
             connectionState = .disconnected
@@ -134,12 +135,14 @@ extension WorkspaceStore {
         await tearDownDroppedSession(
             reason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
             token: token,
-            allowAutoFailover: false
+            allowAutoFailover: false,
+            preserveVirtualDisplayForFailover: true
         )
         guard failoverGeneration == expectedGeneration,
               activeConnectToken == nil,
               !connectionState.isConnected
         else {
+            pendingFailoverVirtualDisplayRequest = nil
             return
         }
         beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
@@ -318,6 +321,13 @@ extension WorkspaceStore {
         case let .hostWideRejected(error):
             finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
             return false
+        case let .incompatibleProtocolVersion(version):
+            finishFailoverFailure(
+                generation: generation,
+                detail: unsupportedProtocolVersionMessage(version),
+                keepTarget: false
+            )
+            return false
         case let .revoked(reason):
             finishFailoverFailure(generation: generation, detail: reason, keepTarget: false)
             return false
@@ -371,7 +381,7 @@ extension WorkspaceStore {
         record: PairedHostRecord,
         generation: UInt64
     ) {
-        var nextMachine = SessionStateMachine()
+        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: false)
         do {
             try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: session.welcome.inputEnabled)
         } catch {
@@ -395,6 +405,7 @@ extension WorkspaceStore {
         activeDisplayID = session.welcome.displays.first?.id
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
+        lastDispatchedSurfaceRevision = nil
         videoRenderer.resetForNewSession()
         isResponderFocused = true
         if isWorkspaceFocused {
@@ -416,6 +427,7 @@ extension WorkspaceStore {
                 hostName: resolvedHostName
             )
         }
+        restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: session.welcome.inputEnabled)
     }
 
     private func exhaustFailover(for record: PairedHostRecord, generation: UInt64, detail: String) {

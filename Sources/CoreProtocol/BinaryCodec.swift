@@ -25,6 +25,10 @@ public struct BinaryWriter: Sendable {
         withUnsafeBytes(of: &big) { data.append(contentsOf: $0) }
     }
 
+    public mutating func writeInt32(_ value: Int32) {
+        writeUInt32(UInt32(bitPattern: value))
+    }
+
     public mutating func writeUInt64(_ value: UInt64) {
         var big = value.bigEndian
         withUnsafeBytes(of: &big) { data.append(contentsOf: $0) }
@@ -32,6 +36,21 @@ public struct BinaryWriter: Sendable {
 
     public mutating func writeFloat(_ value: Float) {
         writeUInt32(value.bitPattern)
+    }
+
+    public mutating func writeDouble(_ value: Double) throws(ProtocolError) {
+        guard value.isFinite else {
+            throw .valueOutOfRange("non-finite double")
+        }
+        writeUInt64(value.bitPattern)
+    }
+
+    public mutating func writeUUID(_ value: UUID) {
+        withUnsafeBytes(of: value.uuid) { data.append(contentsOf: $0) }
+    }
+
+    public mutating func writeRawBytes(_ bytes: Data) {
+        data.append(bytes)
     }
 
     public mutating func writeLengthPrefixedBytes(_ bytes: Data, maxBytes: Int) throws(ProtocolError) {
@@ -106,6 +125,10 @@ public struct BinaryReader: Sendable {
         return value
     }
 
+    public mutating func readInt32() throws(ProtocolError) -> Int32 {
+        try Int32(bitPattern: readUInt32())
+    }
+
     public mutating func readUInt64() throws(ProtocolError) -> UInt64 {
         guard remainingCount >= 8 else {
             throw .truncatedFrame
@@ -125,6 +148,29 @@ public struct BinaryReader: Sendable {
             throw .valueOutOfRange("non-finite float")
         }
         return value
+    }
+
+    public mutating func readDouble() throws(ProtocolError) -> Double {
+        let bits = try readUInt64()
+        let value = Double(bitPattern: bits)
+        guard value.isFinite else {
+            throw .valueOutOfRange("non-finite double")
+        }
+        return value
+    }
+
+    public mutating func readUUID() throws(ProtocolError) -> UUID {
+        guard remainingCount >= 16 else {
+            throw .truncatedFrame
+        }
+        let raw = (
+            bytes[cursor], bytes[cursor + 1], bytes[cursor + 2], bytes[cursor + 3],
+            bytes[cursor + 4], bytes[cursor + 5], bytes[cursor + 6], bytes[cursor + 7],
+            bytes[cursor + 8], bytes[cursor + 9], bytes[cursor + 10], bytes[cursor + 11],
+            bytes[cursor + 12], bytes[cursor + 13], bytes[cursor + 14], bytes[cursor + 15]
+        )
+        cursor += 16
+        return UUID(uuid: raw)
     }
 
     public mutating func readLengthPrefixedBytes(maxBytes: Int) throws(ProtocolError) -> Data {

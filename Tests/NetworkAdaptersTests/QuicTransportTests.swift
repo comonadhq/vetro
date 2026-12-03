@@ -400,11 +400,14 @@ extension QuicTransportTests {
         let escalatePayload = try ControlMessage.setInputEnabled(true).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: escalatePayload))
 
-        let clickPayload = try InputEvent.pointerButton(
-            button: .left,
-            isDown: true,
-            normalizedX: 0.5,
-            normalizedY: 0.5
+        let clickPayload = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .pointerButton(
+                button: .left,
+                isDown: true,
+                normalizedX: 0.5,
+                normalizedY: 0.5
+            )
         ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: clickPayload))
 
