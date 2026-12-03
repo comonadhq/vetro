@@ -394,6 +394,52 @@ extension ClientDisplayAndFocusTests {
         sink.markReadyForDisplay()
         #expect(renderer.presentedSurfaceRevision == 2)
     }
+
+    @Test("Queued keyframe while surface is authoritatively unavailable cannot repaint cleared layer")
+    func queuedKeyframeWhileUnavailableStaysDroppedUntilPositiveControl() throws {
+        let (rawKey, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let sink = SpyVideoDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+
+        renderer.applyAuthoritativeSurfaceRevision(1)
+        let rev1Key = try makeH264Packet(
+            surfaceRevision: 1,
+            sequence: 0,
+            timestampUs: 1_000_000,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(renderer.presentedSurfaceRevision == 1)
+
+        renderer.applyAuthoritativeSurfaceRevision(0)
+        let enqueuedBeforeDelayed = sink.enqueuedBuffers.count
+        let delayedRev2Key = try makeH264Packet(
+            surfaceRevision: 2,
+            sequence: 0,
+            timestampUs: 1_016_667,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(delayedRev2Key) == .droppedAwaitingKeyframe)
+        #expect(sink.enqueuedBuffers.count == enqueuedBeforeDelayed)
+        #expect(renderer.presentedSurfaceRevision == nil)
+
+        let requestsBeforeRecovery = renderer.keyframeRequestCount
+        renderer.applyAuthoritativeSurfaceRevision(2)
+        #expect(renderer.keyframeRequestCount == requestsBeforeRecovery + 1)
+
+        let recoveredRev2Key = try makeH264Packet(
+            surfaceRevision: 2,
+            sequence: 1,
+            timestampUs: 1_033_333,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 1, isKeyframe: true))
+        sink.markReadyForDisplay()
+        #expect(renderer.presentedSurfaceRevision == 2)
+    }
 }
 
 private func makeH264Packet(

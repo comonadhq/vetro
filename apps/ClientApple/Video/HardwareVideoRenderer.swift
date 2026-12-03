@@ -193,6 +193,7 @@ final class HardwareVideoRenderer {
     private var minimumAcceptedSurfaceRevision: UInt64 = 1
     private var lastAuthoritativeNonZeroRevision: UInt64 = 0
     private var flushedEarlySurfaceRevision: UInt64 = 0
+    private var surfaceAuthoritativelyUnavailable = false
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -234,6 +235,7 @@ final class HardwareVideoRenderer {
         minimumAcceptedSurfaceRevision = 1
         lastAuthoritativeNonZeroRevision = 0
         flushedEarlySurfaceRevision = 0
+        surfaceAuthoritativelyUnavailable = false
     }
 
     func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
@@ -245,6 +247,7 @@ final class HardwareVideoRenderer {
             if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current >= floor {
                 flushedEarlySurfaceRevision = max(flushedEarlySurfaceRevision, current)
             }
+            surfaceAuthoritativelyUnavailable = true
             minimumAcceptedSurfaceRevision = floor
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
@@ -255,6 +258,7 @@ final class HardwareVideoRenderer {
             keyframeRequestInFlight = false
             return
         }
+        surfaceAuthoritativelyUnavailable = false
         if revision > lastAuthoritativeNonZeroRevision {
             lastAuthoritativeNonZeroRevision = revision
         }
@@ -305,7 +309,7 @@ final class HardwareVideoRenderer {
     func handleSceneDidBecomeActive() {
         if sink.layerStatus == .failed {
             handleDisplayLayerFailure()
-        } else if recoveryState != .streaming {
+        } else if !surfaceAuthoritativelyUnavailable, recoveryState != .streaming {
             requestKeyframeIfNeeded()
         }
     }
@@ -340,6 +344,13 @@ final class HardwareVideoRenderer {
     }
 
     private func shouldDropForSurfaceRevision(_ packet: VideoFramePacket) -> Bool {
+        if surfaceAuthoritativelyUnavailable {
+            if packet.surfaceRevision >= minimumAcceptedSurfaceRevision {
+                flushedEarlySurfaceRevision = max(flushedEarlySurfaceRevision, packet.surfaceRevision)
+            }
+            droppedFramesAwaitingKeyframe += 1
+            return true
+        }
         if packet.surfaceRevision < minimumAcceptedSurfaceRevision {
             droppedFramesAwaitingKeyframe += 1
             return true
