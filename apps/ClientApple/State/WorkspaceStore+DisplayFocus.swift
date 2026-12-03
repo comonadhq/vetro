@@ -195,6 +195,7 @@ extension WorkspaceStore {
     func resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: Bool) {
         pendingSurfaceRequestTask?.cancel()
         pendingSurfaceRequestTask = nil
+        pendingSurfaceWriteCompleted = false
         retiredSurfaceRequestIDs.removeAll()
         lastDispatchedSurfaceRevision = nil
         let savedVirtualRequest = preserveVirtualDisplayForFailover
@@ -307,16 +308,17 @@ extension WorkspaceStore {
         displayFocusState.pendingRequestID = requestID
         displayFocusState.pendingRequestKind = kind
         displayFocusState.surfaceNoticeBanner = nil
+        pendingSurfaceWriteCompleted = false
+        schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 
         let sent = await sendControlMessageChecked(message)
         guard activeSessionToken == token, displayFocusState.pendingRequestID == requestID else {
             return
         }
+        pendingSurfaceWriteCompleted = true
         if !sent {
             await handleSurfaceWriteFailure(for: requestID, kind: kind, token: token)
-            return
         }
-        schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
     }
 
     private func handleSurfaceWriteFailure(
@@ -336,16 +338,17 @@ extension WorkspaceStore {
         let syncID = UUID()
         displayFocusState.pendingRequestID = syncID
         displayFocusState.pendingRequestKind = .surfaceSync
+        pendingSurfaceWriteCompleted = false
+        schedulePendingSurfaceTimeout(requestID: syncID, kind: .surfaceSync, token: token)
         let syncSent = await sendControlMessageChecked(.requestSurfaceSync(requestID: syncID))
         guard activeSessionToken == token, displayFocusState.pendingRequestID == syncID else {
             return
         }
+        pendingSurfaceWriteCompleted = true
         if !syncSent {
             clearPendingSurfaceRequest()
             displayFocusState.surfaceNoticeBanner = "Display request failed. Check connection to Host."
-            return
         }
-        schedulePendingSurfaceTimeout(requestID: syncID, kind: .surfaceSync, token: token)
     }
 
     private func schedulePendingSurfaceTimeout(
@@ -364,6 +367,14 @@ extension WorkspaceStore {
             else {
                 return
             }
+            if !self.pendingSurfaceWriteCompleted {
+                await self.tearDownDroppedSession(
+                    reason: "Display request write stalled.",
+                    token: token,
+                    allowAutoFailover: true
+                )
+                return
+            }
             if kind == .surfaceSync {
                 self.clearPendingSurfaceRequest()
                 self.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
@@ -380,6 +391,7 @@ extension WorkspaceStore {
         }
         pendingSurfaceRequestTask?.cancel()
         pendingSurfaceRequestTask = nil
+        pendingSurfaceWriteCompleted = false
         displayFocusState.pendingRequestID = nil
         displayFocusState.pendingRequestKind = nil
     }

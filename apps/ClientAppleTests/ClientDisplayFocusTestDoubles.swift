@@ -16,6 +16,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
+    private var stallNextControlWrite = false
+    private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
 
     init(initialInbound: [WireFrame] = []) {
@@ -24,6 +26,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func setFailNextControlWrites(_ count: Int) {
         failControlWritesRemaining = count
+    }
+
+    func armStallNextControlWrite() {
+        stallNextControlWrite = true
     }
 
     func enqueueInbound(_ frame: WireFrame) {
@@ -69,6 +75,16 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         guard !closed else {
             throw .connectionClosed
         }
+        if frame.channel == .control, stallNextControlWrite {
+            stallNextControlWrite = false
+            do {
+                try await withCheckedThrowingContinuation { continuation in
+                    stalledWriteContinuation = continuation
+                }
+            } catch {
+                throw .connectionClosed
+            }
+        }
         if frame.channel == .control, failControlWritesRemaining > 0 {
             failControlWritesRemaining -= 1
             throw .connectionFailed("simulated control write failure")
@@ -96,6 +112,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func close() async {
         closed = true
+        stalledWriteContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
+        stalledWriteContinuation = nil
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         receiveContinuation = nil
     }

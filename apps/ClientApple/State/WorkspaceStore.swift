@@ -118,6 +118,7 @@ final class WorkspaceStore {
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
+    @ObservationIgnored var pendingSurfaceWriteCompleted = false
     @ObservationIgnored var retiredSurfaceRequestIDs: Set<UUID> = []
     @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?

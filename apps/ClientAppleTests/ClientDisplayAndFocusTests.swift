@@ -246,6 +246,26 @@ struct ClientDisplayAndFocusTests {
         try await Task.sleep(for: .milliseconds(30))
         #expect(store.displayFocusState.pendingRequestID == reqC)
     }
+
+    @Test("Stalled control write hits request deadline and closes transport for recovery")
+    func stalledControlWriteTimesOutAndClosesTransportForRecovery() async throws {
+        let fixture = try await makeDisplayFocusClientFixture(surfaceRequestTimeout: .milliseconds(80))
+        let store = fixture.store
+
+        await fixture.transport.armStallNextControlWrite()
+        let switchTask = Task { @MainActor in
+            await store.selectDisplay(2)
+        }
+        try await Task.sleep(for: .milliseconds(220))
+        let closedOnTimeout = await fixture.transport.closed
+        let pendingCleared = store.displayFocusState.pendingRequestID == nil
+        await fixture.transport.close()
+        await switchTask.value
+        await store.disconnect(reason: "test end")
+
+        #expect(closedOnTimeout)
+        #expect(pendingCleared)
+    }
 }
 
 @MainActor
