@@ -99,10 +99,43 @@ extension HostSessionController {
     }
 
     func shutdownForTermination() async {
-        if let activeID = activeSessionID {
-            await virtualDisplayManager.invalidateOwner(activeID)
+        let deadline = ContinuousClock.now + .milliseconds(750)
+        await stopHosting(teardownDeadline: deadline)
+    }
+
+    func markHostingStopped() -> (stopEpoch: UInt64, retiringSessionID: UUID?) {
+        hostingEpoch &+= 1
+        inputPolicyEpoch &+= 1
+        surfaceState.surfaceOperationEpoch &+= 1
+        surfaceState.activeWindowStreamID = nil
+        let retiringSessionID = activeSessionID
+        isHosting = false
+        listeningPort = nil
+        tailscaleRoute = nil
+        tailscaleStatusSummary = "Stopped"
+        activePairingOffer = nil
+        resolvePendingManualSAS(false)
+        return (hostingEpoch, retiringSessionID)
+    }
+
+    func finishHostingStop(
+        stopEpoch: UInt64,
+        retiringSessionID: UUID?,
+        deadline: ContinuousClock.Instant
+    ) async {
+        stopTunnelCongestionSampler()
+        stopDisplayReconfigurationObserver()
+        if let retiringSessionID {
+            await virtualDisplayManager.invalidateOwner(retiringSessionID)
         }
-        await stopHosting()
+        await endSessionSerialized(nil, reason: .stopHosting)
+        await captureCoordinator.stop()
+        surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll(deadline: deadline)
+        await stopCloudflareTunnel()
+        await server?.stop()
+        if hostingEpoch == stopEpoch {
+            clearActiveSessionState()
+        }
     }
 
     func releaseVirtualDisplayForSession(_ sessionID: UUID) async {

@@ -258,16 +258,9 @@ final class HostSessionController {
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
-    func stopHosting() async {
-        hostingEpoch &+= 1
-        let stopEpoch = hostingEpoch
-        inputPolicyEpoch &+= 1
-        isHosting = false
-        listeningPort = nil
-        tailscaleRoute = nil
-        tailscaleStatusSummary = "Stopped"
-        activePairingOffer = nil
-        resolvePendingManualSAS(false)
+    func stopHosting(teardownDeadline: ContinuousClock.Instant? = nil) async {
+        let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
+        let (stopEpoch, retiringSessionID) = markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask
         let stopTask = Task { @MainActor in
@@ -278,16 +271,7 @@ final class HostSessionController {
                 }
             }
             await previousStop?.value
-            stopTunnelCongestionSampler()
-            stopDisplayReconfigurationObserver()
-            await stopCloudflareTunnel()
-            await endSessionSerialized(nil, reason: .stopHosting)
-            await captureCoordinator.stop()
-            surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll()
-            await server?.stop()
-            if hostingEpoch == stopEpoch {
-                clearActiveSessionState()
-            }
+            await finishHostingStop(stopEpoch: stopEpoch, retiringSessionID: retiringSessionID, deadline: deadline)
         }
         hostingStopToken = stopToken
         hostingStopTask = stopTask

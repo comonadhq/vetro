@@ -24,28 +24,51 @@ enum VirtualDisplayMutationOutcome {
 }
 
 extension HostSessionController {
+    private enum VirtualMutationPrecheck {
+        case proceed(priorPhysicalID: UInt32?)
+        case superseded
+        case viewOnlyBlocked
+    }
+
+    private enum VirtualMutationPostcheck {
+        case current
+        case superseded
+        case viewOnlyBlocked
+    }
+
     func performSerializedVirtualDisplayMutation(
         request: VirtualDisplayRequest?,
         opEpoch: UInt64,
         sessionID: UUID
     ) async -> VirtualDisplayMutationOutcome {
-        var result: VirtualDisplayMutationOutcome = .superseded
+        var precheck: VirtualMutationPrecheck = .superseded
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self else { return }
-            result = await self.runVirtualDisplayMutation(request: request, opEpoch: opEpoch, sessionID: sessionID)
+            precheck = await self.prepareVirtualDisplayMutation(opEpoch: opEpoch, sessionID: sessionID)
         }
-        return result
+        let priorPhysicalID: UInt32?
+        switch precheck {
+        case .superseded:
+            return .superseded
+        case .viewOnlyBlocked:
+            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
+        case let .proceed(physicalID):
+            priorPhysicalID = physicalID
+        }
+        return await executeVirtualDisplayMutation(
+            request: request,
+            priorPhysicalID: priorPhysicalID,
+            opEpoch: opEpoch,
+            sessionID: sessionID
+        )
     }
 
-    private func runVirtualDisplayMutation(
-        request: VirtualDisplayRequest?,
+    private func prepareVirtualDisplayMutation(
         opEpoch: UInt64,
         sessionID: UUID
-    ) async -> VirtualDisplayMutationOutcome {
+    ) async -> VirtualMutationPrecheck {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
-        guard !isViewOnly, !isForcedViewOnly else {
-            return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
-        }
+        guard !isViewOnly, !isForcedViewOnly else { return .viewOnlyBlocked }
         let priorPhysicalID: UInt32? = if case let .display(info) = surfaceState.activeOutcome?.surface,
                                           !info.isVirtual {
             info.displayID
@@ -54,6 +77,15 @@ extension HostSessionController {
         }
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .selection)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
+        return .proceed(priorPhysicalID: priorPhysicalID)
+    }
+
+    private func executeVirtualDisplayMutation(
+        request: VirtualDisplayRequest?,
+        priorPhysicalID: UInt32?,
+        opEpoch: UInt64,
+        sessionID: UUID
+    ) async -> VirtualDisplayMutationOutcome {
         let existingVirtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
         let previousRequest = surfaceState.activeVirtualRequest
         let previousAspect = surfaceState.activeVirtualAspect
@@ -62,9 +94,13 @@ extension HostSessionController {
             previousAspect: previousAspect,
             priorPhysicalID: priorPhysicalID
         )
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
-        guard !isViewOnly, !isForcedViewOnly else {
+        switch await checkVirtualDisplayMutationPolicy(opEpoch: opEpoch, sessionID: sessionID) {
+        case .superseded:
+            return .superseded
+        case .viewOnlyBlocked:
             return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
+        case .current:
+            break
         }
         guard let request else {
             surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
@@ -73,26 +109,43 @@ extension HostSessionController {
             return isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) ? .disabled : .superseded
         }
         let resolution = await virtualDisplayManager.configure(ownerID: sessionID, request: request)
-        if !isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) {
+        switch await checkVirtualDisplayMutationPolicy(opEpoch: opEpoch, sessionID: sessionID) {
+        case .superseded:
             await rollbackVirtualDisplayMutation(
                 sessionID: sessionID,
                 existingVirtualID: existingVirtualID,
                 previousRequest: previousRequest
             )
             return .superseded
-        }
-        if isViewOnly || isForcedViewOnly {
+        case .viewOnlyBlocked:
             await rollbackVirtualDisplayMutation(
                 sessionID: sessionID,
                 existingVirtualID: existingVirtualID,
                 previousRequest: previousRequest
             )
             return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: true, restoreTarget: rollbackTarget))
+        case .current:
+            if case .virtualDisplay = resolution {
+                surfaceState.activeVirtualRequest = request
+            }
+            return .configured(resolution: resolution, hadVirtualBefore: existingVirtualID != nil, request: request)
         }
-        if case .virtualDisplay = resolution {
-            surfaceState.activeVirtualRequest = request
+    }
+
+    private func checkVirtualDisplayMutationPolicy(
+        opEpoch: UInt64,
+        sessionID: UUID
+    ) async -> VirtualMutationPostcheck {
+        var check: VirtualMutationPostcheck = .superseded
+        await serializeOnInputPolicyQueue { [weak self] in
+            guard let self else { return }
+            guard self.isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+                check = .superseded
+                return
+            }
+            check = (self.isViewOnly || self.isForcedViewOnly) ? .viewOnlyBlocked : .current
         }
-        return .configured(resolution: resolution, hadVirtualBefore: existingVirtualID != nil, request: request)
+        return check
     }
 
     private func makeRollbackTarget(

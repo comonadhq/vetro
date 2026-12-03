@@ -6,6 +6,7 @@ import InputEngine
 import NetworkAdapters
 import Synchronization
 import Testing
+import VirtualDisplayRuntime
 @testable import VetroHost
 
 @Suite("HostMac Display and Focus Hardening Regressions")
@@ -303,6 +304,66 @@ struct HostDisplayFocusHardeningTests {
 
         await client.close()
         await controller.stopHosting()
+    }
+}
+
+extension HostDisplayFocusHardeningTests {
+    @Test("Quit finishes within bounded deadline while virtual display creation is stuck in flight")
+    func quitFinishesWithinBoundedDeadlineWhileVirtualCreateIsInFlight() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let driver = StuckCreateVirtualDisplayDriver()
+        let manager = VetroDisplayManager(
+            driver: driver,
+            serialStore: InMemoryHostSerialStore(),
+            removalTimeout: .milliseconds(120),
+            pollInterval: .milliseconds(10)
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: captureDouble,
+            encoderFactory: { _ in ScriptedKeyframeEncoder(keyframeFlags: [true]) },
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            virtualDisplayManager: manager,
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+        )
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey, expectInputEnabled: true)
+
+        let reqCreate = UUID()
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        try await sendControl(
+            .configureVirtualDisplay(
+                requestID: reqCreate,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        await driver.waitForCreateEntry()
+
+        let finished = Mutex(false)
+        let quitTask = Task { @MainActor in
+            await controller.shutdownForTermination()
+            finished.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(350))
+        let completedBeforeCreateResumed = finished.withLock { $0 }
+        let receiptDuringStuckCreate = controller.lastVirtualDisplayReleaseReceipt
+        await driver.resumeCreate()
+        await quitTask.value
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(completedBeforeCreateResumed == true)
+        #expect(receiptDuringStuckCreate == .pendingRemoval([]))
+        #expect(await manager.hasActiveLease == false)
+        #expect(await driver.releasedCount() == 1)
+        await client.close()
     }
 }
 

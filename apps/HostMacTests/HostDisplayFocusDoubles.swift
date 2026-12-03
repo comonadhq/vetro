@@ -2,6 +2,7 @@ import CapturePipeline
 import CoreProtocol
 import CoreVideo
 import Foundation
+import VirtualDisplayRuntime
 @testable import VetroHost
 
 actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
@@ -256,5 +257,65 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     private func removeVirtualDisplay(id: UInt32) async {
         let filtered = await captureDouble.displays.filter { $0.id != id }
         await captureDouble.setDisplays(filtered)
+    }
+}
+
+final class InMemoryHostSerialStore: VirtualDisplaySerialStoring, @unchecked Sendable {
+    private var next: UInt32 = 1
+
+    func reserveNextSerial() throws(VirtualDisplaySerialError) -> UInt32 {
+        defer { next &+= 1 }
+        return next
+    }
+}
+
+actor StuckCreateVirtualDisplayDriver: VirtualDisplayDriver {
+    private var entered = false
+    private var enteredContinuation: CheckedContinuation<Void, Never>?
+    private var resumeContinuation: CheckedContinuation<Void, Never>?
+    private var releasedLeaseIDs: Set<UUID> = []
+
+    func isAvailable() async -> Bool {
+        true
+    }
+
+    func createDisplay(name _: String, mode _: RetinaDisplayMode, serial _: UInt32) async -> VirtualDisplayHandleInfo? {
+        entered = true
+        enteredContinuation?.resume()
+        enteredContinuation = nil
+        await withCheckedContinuation { continuation in
+            resumeContinuation = continuation
+        }
+        return VirtualDisplayHandleInfo(leaseID: UUID(), displayID: 991)
+    }
+
+    func applyMode(leaseID _: UUID, mode _: RetinaDisplayMode) async -> Bool {
+        true
+    }
+
+    func releaseDisplay(leaseID: UUID) async {
+        releasedLeaseIDs.insert(leaseID)
+    }
+
+    func isDisplayOnline(_: UInt32) async -> Bool {
+        false
+    }
+
+    func waitForCreateEntry() async {
+        if entered {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            enteredContinuation = continuation
+        }
+    }
+
+    func resumeCreate() {
+        resumeContinuation?.resume()
+        resumeContinuation = nil
+    }
+
+    func releasedCount() -> Int {
+        releasedLeaseIDs.count
     }
 }

@@ -329,7 +329,7 @@
             let stuckCreate = Task { await manager.configure(ownerID: owner, request: request) }
             await driver.waitForCreateEntry()
 
-            let stuckReceipt = await manager.releaseAll()
+            let stuckReceipt = await manager.releaseAll(deadline: ContinuousClock.now + .milliseconds(30))
             #expect(stuckReceipt == .pendingRemoval([]))
             await driver.resumePausedCreate()
             #expect(await stuckCreate.value == .physicalDisplayRequired(.ownerInvalidated))
