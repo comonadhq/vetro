@@ -139,14 +139,14 @@ extension HostSessionController {
             return
         }
         switch action {
-        case let .acceptInput(event):
+        case let .acceptInput(surfaceInput):
             guard activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly,
                   let phase = await host.sessionPhase(for: sessionID),
                   activeSessionID == sessionID, activeSessionHasDisplayBounds, !isViewOnly, !isForcedViewOnly else {
                 return
             }
             do {
-                try await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
+                try await inputEngine.handleInput(surfaceInput.event, sessionID: sessionID, sessionPhase: phase)
             } catch InputEngineError.accessibilityPermissionMissing {
                 await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
             } catch InputEngineError.protocolViolation(.inputDisabledByHost), InputEngineError.sessionInactive {
@@ -176,7 +176,7 @@ extension HostSessionController {
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
-        case let .selectDisplay(displayID):
+        case let .selectDisplay(_, displayID):
             if let switched = try? await captureCoordinator.selectDisplay(displayID, ownerID: sessionID),
                activeSessionID == sessionID {
                 await inputEngine.updateDisplayBounds(displayBoundsResolver(switched.id))
@@ -188,7 +188,9 @@ extension HostSessionController {
                let frame = try? WireFrame(channel: .control, payload: payload) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-        case .welcome, .focusWindow, .setInputEnabled, .pong, .clipboardText, .revokeSession:
+        case .welcome, .focusWindow, .setInputEnabled, .pong, .clipboardText, .revokeSession,
+             .configureVirtualDisplay, .displaysUpdated, .listWindows,
+             .windowList, .surfaceChanged, .requestSurfaceSync:
             break
         }
     }

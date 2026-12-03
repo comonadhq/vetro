@@ -59,7 +59,7 @@ struct WorkspaceStoreTests {
         await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [.shift])
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift])))
+                $0.containsInput(.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift]))
             }
         }
 
@@ -68,7 +68,7 @@ struct WorkspaceStoreTests {
         #expect(store.keyboardForwarder.heldScancodes.isEmpty)
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])))
+                $0.containsInput(.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: []))
             }
         }
 
@@ -255,12 +255,12 @@ struct WorkspaceStoreTests {
         #expect(store.physicalPointerTracker.heldButtons == [.right])
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.pointerButton(
+                $0.containsInput(.pointerButton(
                     button: .right,
                     isDown: true,
                     normalizedX: 0.25,
                     normalizedY: 0.5
-                )))
+                ))
             }
         }
 
@@ -268,12 +268,12 @@ struct WorkspaceStoreTests {
         #expect(store.physicalPointerTracker.heldButtons.isEmpty)
         try await waitUntilMainActor {
             fixture.receivedActions.withLock {
-                $0.contains(.acceptInput(.pointerButton(
+                $0.containsInput(.pointerButton(
                     button: .right,
                     isDown: false,
                     normalizedX: 0.25,
                     normalizedY: 0.5
-                )))
+                ))
             }
         }
 

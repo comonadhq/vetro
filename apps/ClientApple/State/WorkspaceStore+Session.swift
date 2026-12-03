@@ -164,7 +164,7 @@ extension WorkspaceStore {
 
     func selectDisplay(_ displayID: UInt32) async {
         activeDisplayID = displayID
-        await sendControlMessage(.selectDisplay(displayID: displayID))
+        await sendControlMessage(.selectDisplay(requestID: UUID(), displayID: displayID))
     }
 
     func disconnect(reason: String) async {
@@ -256,7 +256,7 @@ extension WorkspaceStore {
         }
         let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
         let entries: [OutboundFrameEntry] = events.compactMap { event in
-            guard let payload = try? event.encode(),
+            guard let payload = try? SurfaceInput(surfaceRevision: 1, event: event).encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
@@ -438,7 +438,9 @@ extension WorkspaceStore {
             }
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
-        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession:
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
+             .configureVirtualDisplay, .displaysUpdated, .listWindows, .windowList, .surfaceChanged,
+             .requestSurfaceSync:
             break
         }
     }

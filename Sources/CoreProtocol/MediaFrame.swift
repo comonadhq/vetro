@@ -11,8 +11,9 @@ public enum AudioCodec: UInt8, CaseIterable, Equatable, Sendable {
 }
 
 public struct VideoFramePacket: Equatable, Sendable {
-    public static let maxEncodedBytes = ChannelKind.video.maxPayloadBytes - 32
+    public static let maxEncodedBytes = ChannelKind.video.maxPayloadBytes - 40
 
+    public let surfaceRevision: UInt64
     public let sequence: UInt64
     public let timestampUs: UInt64
     public let codec: VideoCodec
@@ -22,6 +23,7 @@ public struct VideoFramePacket: Equatable, Sendable {
     public let payload: Data
 
     public init(
+        surfaceRevision: UInt64 = 1,
         sequence: UInt64,
         timestampUs: UInt64,
         codec: VideoCodec,
@@ -30,12 +32,16 @@ public struct VideoFramePacket: Equatable, Sendable {
         height: UInt16,
         payload: Data
     ) throws(ProtocolError) {
+        guard surfaceRevision > 0 else {
+            throw .valueOutOfRange("surface revision must be positive")
+        }
         guard width > 0, height > 0 else {
             throw .valueOutOfRange("video dimensions must be positive")
         }
         guard payload.count <= Self.maxEncodedBytes else {
             throw .payloadTooLarge(channel: .video, maxBytes: Self.maxEncodedBytes, actual: payload.count)
         }
+        self.surfaceRevision = surfaceRevision
         self.sequence = sequence
         self.timestampUs = timestampUs
         self.codec = codec
@@ -46,7 +52,8 @@ public struct VideoFramePacket: Equatable, Sendable {
     }
 
     public func encode() throws(ProtocolError) -> Data {
-        var writer = BinaryWriter(capacity: 26 + payload.count)
+        var writer = BinaryWriter(capacity: 34 + payload.count)
+        writer.writeUInt64(surfaceRevision)
         writer.writeUInt64(sequence)
         writer.writeUInt64(timestampUs)
         writer.writeUInt8(codec.rawValue)
@@ -59,6 +66,7 @@ public struct VideoFramePacket: Equatable, Sendable {
 
     public static func decode(_ data: Data) throws(ProtocolError) -> Self {
         var reader = BinaryReader(data)
+        let surfaceRevision = try reader.readUInt64()
         let sequence = try reader.readUInt64()
         let timestampUs = try reader.readUInt64()
         let rawCodec = try reader.readUInt8()
@@ -71,6 +79,7 @@ public struct VideoFramePacket: Equatable, Sendable {
         let payload = try reader.readLengthPrefixedBytes(maxBytes: Self.maxEncodedBytes)
         try reader.ensureEmpty()
         return try Self(
+            surfaceRevision: surfaceRevision,
             sequence: sequence,
             timestampUs: timestampUs,
             codec: codec,

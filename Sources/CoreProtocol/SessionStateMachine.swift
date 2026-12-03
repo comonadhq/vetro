@@ -1,5 +1,10 @@
 import Foundation
 
+public enum SessionRole: Equatable, Sendable {
+    case host
+    case client
+}
+
 public enum SessionPhase: Equatable, Sendable {
     case awaitingHandshake
     case active(peerID: String, inputEnabled: Bool, activeDisplayID: UInt32?)
@@ -19,15 +24,21 @@ public enum SessionPhase: Equatable, Sendable {
 
 public enum SessionAction: Equatable, Sendable {
     case acceptControl(ControlMessage)
-    case acceptInput(InputEvent)
+    case acceptInput(SurfaceInput)
     case acceptMediaFrame(ChannelKind)
     case terminate(reason: String)
 }
 
 public struct SessionStateMachine: Equatable, Sendable {
+    public let role: SessionRole
+    public let requiresNegotiation: Bool
+    public private(set) var isNegotiated: Bool
     public private(set) var phase: SessionPhase
 
-    public init() {
+    public init(role: SessionRole = .host, requiresNegotiation: Bool = false) {
+        self.role = role
+        self.requiresNegotiation = requiresNegotiation
+        isNegotiated = !requiresNegotiation
         phase = .awaitingHandshake
     }
 
@@ -49,6 +60,13 @@ public struct SessionStateMachine: Equatable, Sendable {
         phase = .active(peerID: peerID, inputEnabled: enabled, activeDisplayID: activeDisplayID)
     }
 
+    public mutating func setActiveDisplayID(_ displayID: UInt32?) throws(ProtocolError) {
+        guard case let .active(peerID, inputEnabled, _) = phase else {
+            throw .invalidState(expected: "active", actual: phase.label)
+        }
+        phase = .active(peerID: peerID, inputEnabled: inputEnabled, activeDisplayID: displayID)
+    }
+
     public mutating func close(reason: String) {
         phase = .closed(reason: reason)
     }
@@ -61,13 +79,19 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch frame.channel {
         case .control:
             let message = try ControlMessage.decode(frame.payload)
-            return try applyControl(message, peerID: peerID, inputEnabled: inputEnabled, displayID: activeDisplayID)
+            return try applyControl(message, peerID: peerID, displayID: activeDisplayID)
         case .input:
+            guard role == .host else {
+                throw .invalidState(expected: "hostRole", actual: "clientInput")
+            }
+            guard isNegotiated else {
+                throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
+            }
             guard inputEnabled else {
                 throw .inputDisabledByHost
             }
-            let event = try InputEvent.decode(frame.payload)
-            return .acceptInput(event)
+            let surfaceInput = try SurfaceInput.decode(frame.payload)
+            return .acceptInput(surfaceInput)
         case .video, .audio, .bulk:
             return .acceptMediaFrame(frame.channel)
         }
@@ -76,17 +100,16 @@ public struct SessionStateMachine: Equatable, Sendable {
     private mutating func applyControl(
         _ message: ControlMessage,
         peerID: String,
-        inputEnabled: Bool,
         displayID: UInt32?
     ) throws(ProtocolError) -> SessionAction {
+        try validateControlDirection(message)
+        try validateNegotiationPhase(message)
         switch message {
-        case let .hello(version, _, _):
+        case let .hello(version, _, _), let .welcome(version, _, _, _):
             guard version == ControlMessage.currentProtocolVersion else {
                 throw .unsupportedProtocolVersion(version)
             }
-            return .acceptControl(message)
-        case let .selectDisplay(nextDisplayID):
-            phase = .active(peerID: peerID, inputEnabled: inputEnabled, activeDisplayID: nextDisplayID)
+            isNegotiated = true
             return .acceptControl(message)
         case let .setInputEnabled(nextEnabled):
             phase = .active(peerID: peerID, inputEnabled: nextEnabled, activeDisplayID: displayID)
@@ -94,8 +117,59 @@ public struct SessionStateMachine: Equatable, Sendable {
         case let .revokeSession(reason):
             phase = .closed(reason: reason)
             return .terminate(reason: reason)
-        case .welcome, .focusWindow, .requestKeyframe, .ping, .pong, .clipboardText:
+        case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
+             .clipboardText, .configureVirtualDisplay, .displaysUpdated,
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
             return .acceptControl(message)
+        }
+    }
+
+    private func validateControlDirection(_ message: ControlMessage) throws(ProtocolError) {
+        switch role {
+        case .host:
+            guard isAllowedOnHost(message) else {
+                throw .invalidState(expected: "clientControl", actual: "hostOnlyControl")
+            }
+        case .client:
+            guard isAllowedOnClient(message) else {
+                throw .invalidState(expected: "hostControl", actual: "clientOnlyControl")
+            }
+        }
+    }
+
+    private func isAllowedOnHost(_ message: ControlMessage) -> Bool {
+        switch message {
+        case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
+             .listWindows, .requestSurfaceSync, .requestKeyframe,
+             .ping, .pong, .clipboardText, .revokeSession:
+            true
+        case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled:
+            false
+        }
+    }
+
+    private func isAllowedOnClient(_ message: ControlMessage) -> Bool {
+        switch message {
+        case .welcome, .setInputEnabled, .displaysUpdated, .windowList,
+             .surfaceChanged, .ping, .pong, .clipboardText, .revokeSession:
+            true
+        case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
+             .listWindows, .requestSurfaceSync, .requestKeyframe:
+            false
+        }
+    }
+
+    private func validateNegotiationPhase(_ message: ControlMessage) throws(ProtocolError) {
+        guard !isNegotiated else {
+            return
+        }
+        switch message {
+        case .hello, .welcome, .ping, .pong, .revokeSession:
+            return
+        case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
+             .clipboardText, .configureVirtualDisplay, .displaysUpdated,
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
+            throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
         }
     }
 }

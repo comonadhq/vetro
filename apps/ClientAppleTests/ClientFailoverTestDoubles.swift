@@ -415,8 +415,8 @@ func installQuicClickHandlers(
             if let frame = try? makeFailoverWelcomeFrame(hostName: hostName) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-        case let .acceptInput(event):
-            inputs.modify { $0.append(event) }
+        case let .acceptInput(surfaceInput):
+            inputs.modify { $0.append(surfaceInput.event) }
         default:
             break
         }
@@ -434,8 +434,8 @@ func installArbiterClickHandlers(
             if let frame = try? makeFailoverWelcomeFrame(hostName: hostName) {
                 try? await host.sendFrame(frame, forSession: sessionID)
             }
-        case let .acceptInput(event):
-            inputs.modify { $0.append(event) }
+        case let .acceptInput(surfaceInput):
+            inputs.modify { $0.append(surfaceInput.event) }
         default:
             break
         }

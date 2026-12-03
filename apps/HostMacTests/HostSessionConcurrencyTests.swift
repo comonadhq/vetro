@@ -42,7 +42,8 @@ struct HostSessionConcurrencyTests {
         try await waitUntilMain { controller.isCaptureActive }
         let sessionID = try #require(controller.activeSessionID)
 
-        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: []).encode()
+        let keyDown = try SurfaceInput(surfaceRevision: 1, event: .key(scancode: 6, isDown: true, modifiers: []))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
         try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 
@@ -62,7 +63,8 @@ struct HostSessionConcurrencyTests {
         let controlReply = try await client.receiveFrame()
         #expect(try ControlMessage.decode(controlReply.payload) == .setInputEnabled(true))
 
-        let move = try InputEvent.pointerMove(normalizedX: 0.25, normalizedY: 0.5).encode()
+        let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.25, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move))
         try await waitUntilMain { injector.hasMouseMoveAction() }
 
@@ -115,7 +117,8 @@ struct HostSessionConcurrencyTests {
         #expect(controller.isCaptureActive)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)))
 
-        let move = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move))
         try await waitUntilMain { injector.hasMouseMoveAction() }
 
@@ -146,7 +149,8 @@ struct HostSessionConcurrencyTests {
         )
         #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "TCC iPhone", supportsHEVC: true))
 
-        let keyDown = try InputEvent.key(scancode: 6, isDown: true, modifiers: []).encode()
+        let keyDown = try SurfaceInput(surfaceRevision: 1, event: .key(scancode: 6, isDown: true, modifiers: []))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
         try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
 

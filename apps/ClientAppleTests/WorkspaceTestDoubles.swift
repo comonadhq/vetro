@@ -79,10 +79,10 @@ actor GatedOrderTransport: ClientTransportSession {
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
-        guard frame.channel == .input, let event = try? InputEvent.decode(frame.payload) else {
+        guard frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) else {
             return
         }
-        sentInputEvents.append(event)
+        sentInputEvents.append(surfaceInput.event)
         if shouldPauseFirstInput, !pausedFirstInput {
             pausedFirstInput = true
             firstInputPauseWaiter?.resume()
@@ -372,8 +372,8 @@ final class LoopbackLANHostFixture: Sendable {
                    let frame = try? WireFrame(channel: .control, payload: payload) {
                     try? await server.sendFrame(frame, forSession: sessionID)
                 }
-            case let .acceptInput(event):
-                fixture?.receivedInputs.withLock { $0.append(event) }
+            case let .acceptInput(surfaceInput):
+                fixture?.receivedInputs.withLock { $0.append(surfaceInput.event) }
             default:
                 break
             }
@@ -383,6 +383,17 @@ final class LoopbackLANHostFixture: Sendable {
 
     func inputEvents() -> [InputEvent] {
         receivedInputs.withLock { $0 }
+    }
+}
+
+extension [SessionAction] {
+    func containsInput(_ expected: InputEvent) -> Bool {
+        contains { action in
+            if case let .acceptInput(input) = action {
+                return input.event == expected
+            }
+            return false
+        }
     }
 }
 

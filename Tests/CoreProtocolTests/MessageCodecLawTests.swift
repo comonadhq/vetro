@@ -4,24 +4,7 @@ import Testing
 
 @Suite("Control, Input, and Media Codec Round-Trip Laws")
 struct MessageCodecLawTests {
-    @Test("ControlMessage round-trip law", arguments: [
-        ControlMessage.hello(protocolVersion: 1, deviceName: "Alex iPhone", supportsHEVC: true),
-        ControlMessage.welcome(
-            protocolVersion: 1,
-            hostName: "Studio Mac",
-            displays: [DisplayDescriptor(id: 1, name: "Main", width: 2560, height: 1440, scaleFactor: 2)],
-            inputEnabled: true
-        ),
-        ControlMessage.selectDisplay(displayID: 42),
-        ControlMessage.focusWindow(windowID: nil),
-        ControlMessage.focusWindow(windowID: 99),
-        ControlMessage.setInputEnabled(false),
-        ControlMessage.requestKeyframe,
-        ControlMessage.ping(timestampMs: 1_700_000_000_000),
-        ControlMessage.pong(timestampMs: 1_700_000_000_012),
-        ControlMessage.clipboardText("copied text"),
-        ControlMessage.revokeSession(reason: "owner revoked device")
-    ])
+    @Test("ControlMessage round-trip law", arguments: Self.sampleControlMessages)
     func controlMessageRoundTrips(message: ControlMessage) throws {
         let encoded = try message.encode()
         let decoded = try ControlMessage.decode(encoded)
@@ -42,6 +25,25 @@ struct MessageCodecLawTests {
         #expect(decoded == event)
     }
 
+    @Test("SurfaceInput round-trip law and zero revision rejection")
+    func surfaceInputRoundTrips() throws {
+        let input = try SurfaceInput(
+            surfaceRevision: 7,
+            event: .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.75)
+        )
+        let encoded = try input.encode()
+        #expect(try SurfaceInput.decode(encoded) == input)
+
+        #expect(throws: ProtocolError.valueOutOfRange("surface revision must be positive")) {
+            _ = try SurfaceInput(surfaceRevision: 0, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+        }
+        var zeroRevisionBytes = Data(repeating: 0, count: 8)
+        try zeroRevisionBytes.append(InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode())
+        #expect(throws: ProtocolError.valueOutOfRange("surface revision must be positive")) {
+            _ = try SurfaceInput.decode(zeroRevisionBytes)
+        }
+    }
+
     @Test("Out-of-bounds or NaN pointer coordinates fail validation", arguments: [
         Float(-0.01),
         Float(1.01),
@@ -57,6 +59,7 @@ struct MessageCodecLawTests {
     @Test("VideoFramePacket and AudioFramePacket round-trip cleanly")
     func mediaPacketsRoundTrip() throws {
         let video = try VideoFramePacket(
+            surfaceRevision: 3,
             sequence: 7,
             timestampUs: 16666,
             codec: .hevc,
@@ -66,6 +69,18 @@ struct MessageCodecLawTests {
             payload: Data([0x00, 0x00, 0x00, 0x01, 0x40])
         )
         #expect(try VideoFramePacket.decode(video.encode()) == video)
+        #expect(throws: ProtocolError.valueOutOfRange("surface revision must be positive")) {
+            _ = try VideoFramePacket(
+                surfaceRevision: 0,
+                sequence: 1,
+                timestampUs: 1,
+                codec: .hevc,
+                isKeyframe: true,
+                width: 1920,
+                height: 1080,
+                payload: Data([0x01])
+            )
+        }
 
         let audio = try AudioFramePacket(
             sequence: 19,
@@ -76,5 +91,93 @@ struct MessageCodecLawTests {
             payload: Data([0xAA, 0xBB, 0xCC])
         )
         #expect(try AudioFramePacket.decode(audio.encode()) == audio)
+    }
+
+    private static var sampleControlMessages: [ControlMessage] {
+        let requestID = UUID(uuidString: "00000000-0000-4000-8000-000000000042") ?? UUID()
+        guard let identity = try? WindowIdentity(windowID: 99, ownerPID: 512, catalogRevision: 4),
+              let viewport = try? ViewportPixels(width: 2360, height: 1640),
+              let window = try? WindowDescriptor(
+                  identity: identity,
+                  title: "Terminal",
+                  applicationName: "Terminal",
+                  bundleID: "com.apple.Terminal",
+                  availability: .visible
+              ),
+              let displayOutcome = try? SurfaceOutcome(
+                  requestID: requestID,
+                  surfaceRevision: 5,
+                  surface: .display(DisplaySurfaceInfo(
+                      displayID: 42,
+                      isVirtual: true,
+                      aspect: .viewport,
+                      width: 1180,
+                      height: 820,
+                      scaleFactor: 2
+                  )),
+                  rejection: nil
+              ),
+              let windowOutcome = try? SurfaceOutcome(
+                  requestID: nil,
+                  surfaceRevision: 6,
+                  surface: .window(WindowSurfaceInfo(
+                      identity: identity,
+                      title: "Terminal",
+                      applicationName: "Terminal",
+                      width: 900,
+                      height: 600,
+                      scaleFactor: 2
+                  )),
+                  rejection: nil
+              ),
+              let unavailableOutcome = try? SurfaceOutcome(
+                  requestID: requestID,
+                  surfaceRevision: 0,
+                  surface: .unavailable(.noDisplays),
+                  rejection: .virtualDisplayUnavailable
+              )
+        else {
+            return []
+        }
+        return [
+            .hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "Alex iPhone",
+                supportsHEVC: true
+            ),
+            .welcome(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: "Studio Mac",
+                displays: [DisplayDescriptor(id: 1, name: "Main", width: 2560, height: 1440, scaleFactor: 2)],
+                inputEnabled: true
+            ),
+            .selectDisplay(requestID: requestID, displayID: 42),
+            .focusWindow(requestID: requestID, identity: nil),
+            .focusWindow(requestID: requestID, identity: identity),
+            .setInputEnabled(false),
+            .requestKeyframe,
+            .ping(timestampMs: 1_700_000_000_000),
+            .pong(timestampMs: 1_700_000_000_012),
+            .clipboardText("copied text"),
+            .revokeSession(reason: "owner revoked device"),
+            .configureVirtualDisplay(
+                requestID: requestID,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)
+            ),
+            .configureVirtualDisplay(requestID: requestID, request: nil),
+            .displaysUpdated([DisplayDescriptor(
+                id: 2,
+                name: "Vetro Display",
+                width: 1920,
+                height: 1200,
+                scaleFactor: 2
+            )]),
+            .listWindows(requestID: requestID),
+            .windowList(requestID: requestID, catalogRevision: 4, windows: [window]),
+            .surfaceChanged(displayOutcome),
+            .surfaceChanged(windowOutcome),
+            .surfaceChanged(unavailableOutcome),
+            .requestSurfaceSync(requestID: requestID)
+        ]
     }
 }

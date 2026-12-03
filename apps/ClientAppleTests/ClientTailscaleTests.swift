@@ -308,7 +308,7 @@ private extension ClientTailscaleTests {
             guard frame.channel == .input else {
                 return nil
             }
-            return try? InputEvent.decode(frame.payload)
+            return try? SurfaceInput.decode(frame.payload).event
         }
         #expect(sentInputs.contains(.key(scancode: 0x00, isDown: false, modifiers: [])))
 

@@ -313,9 +313,9 @@ private extension TransportIntegrationCongestionTests {
         }
         await arbiter.setFrameHandler { sessionID, action, host in
             switch action {
-            case let .acceptInput(event):
+            case let .acceptInput(surfaceInput):
                 if let phase = await host.sessionPhase(for: sessionID) {
-                    try? await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
+                    try? await inputEngine.handleInput(surfaceInput.event, sessionID: sessionID, sessionPhase: phase)
                 }
             case let .acceptControl(.ping(timestampMs)):
                 if let suppressPongTag, timestampMs == suppressPongTag {
@@ -408,17 +408,23 @@ private extension TransportIntegrationCongestionTests {
             let clickTag = UInt64(index)
             let normalizedX = Float((Double(index) + 0.5) / Double(totalClicks + 1))
             let expectedPoint = DisplayBounds.defaultBounds.point(normalizedX: normalizedX, normalizedY: 0.5)
-            let down = try InputEvent.pointerButton(
-                button: .left,
-                isDown: true,
-                normalizedX: normalizedX,
-                normalizedY: 0.5
+            let down = try SurfaceInput(
+                surfaceRevision: 1,
+                event: .pointerButton(
+                    button: .left,
+                    isDown: true,
+                    normalizedX: normalizedX,
+                    normalizedY: 0.5
+                )
             ).encode()
-            let up = try InputEvent.pointerButton(
-                button: .left,
-                isDown: false,
-                normalizedX: normalizedX,
-                normalizedY: 0.5
+            let up = try SurfaceInput(
+                surfaceRevision: 1,
+                event: .pointerButton(
+                    button: .left,
+                    isDown: false,
+                    normalizedX: normalizedX,
+                    normalizedY: 0.5
+                )
             ).encode()
             let ping = try ControlMessage.ping(timestampMs: clickTag).encode()
 

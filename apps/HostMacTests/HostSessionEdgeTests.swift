@@ -48,15 +48,17 @@ struct HostSessionEdgeTests {
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "Offset iPad", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
 
-        let move1 = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let move1 = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move1))
         try await waitUntilMain { injector.recordedActions().contains(.mouseMove(x: 500, y: 250)) }
 
-        let switchPayload = try ControlMessage.selectDisplay(displayID: 20).encode()
+        let switchPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 20).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: switchPayload))
         try await waitUntilMain { await controller.captureCoordinator.activeDisplay?.id == 20 }
 
-        let move2 = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let move2 = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move2))
         try await waitUntilMain { injector.recordedActions().contains(.mouseMove(x: 2420, y: 50)) }
 
@@ -321,7 +323,10 @@ struct HostSessionEdgeTests {
         )
         try await waitUntilMain { controller.isSharingBadgeVisible }
 
-        let prematureMove = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let prematureMove = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: prematureMove))
         try await Task.sleep(for: .milliseconds(30))
         #expect(injector.recordedActions().isEmpty)
@@ -329,7 +334,8 @@ struct HostSessionEdgeTests {
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "EarlyInput iPhone", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
 
-        let validMove = try InputEvent.pointerMove(normalizedX: 0.5, normalizedY: 0.5).encode()
+        let validMove = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+            .encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: validMove))
         try await waitUntilMain { injector.recordedActions() == [.mouseMove(x: 2420, y: 350)] }
 

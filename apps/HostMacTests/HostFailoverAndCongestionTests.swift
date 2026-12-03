@@ -179,9 +179,12 @@ struct HostFailoverAndCongestionTests {
         await controller.handleSessionEvent(
             .disconnected(sessionID: oldSession.sessionID, peerPublicKey: oldSession.peerPublicKey, wasPreempted: true)
         )
-        await controller.handleSessionAction(
+        try await controller.handleSessionAction(
             sessionID: oldSession.sessionID,
-            action: .acceptInput(.pointerMove(normalizedX: 0.9, normalizedY: 0.9)),
+            action: .acceptInput(SurfaceInput(
+                surfaceRevision: 1,
+                event: .pointerMove(normalizedX: 0.9, normalizedY: 0.9)
+            )),
             on: arbiter
         )
 
@@ -383,12 +386,18 @@ struct HostFailoverAndCongestionTests {
     }
 
     private func sendHeldKeyAndMouseDown(on client: ClientDualWebSocketTransport) async throws {
-        let keyDown = try InputEvent.key(scancode: 4, isDown: true, modifiers: [.shift]).encode()
-        let mouseDown = try InputEvent.pointerButton(
-            button: .left,
-            isDown: true,
-            normalizedX: 0.5,
-            normalizedY: 0.5
+        let keyDown = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .key(scancode: 4, isDown: true, modifiers: [.shift])
+        ).encode()
+        let mouseDown = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .pointerButton(
+                button: .left,
+                isDown: true,
+                normalizedX: 0.5,
+                normalizedY: 0.5
+            )
         ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
         try await client.sendFrame(WireFrame(channel: .input, payload: mouseDown))

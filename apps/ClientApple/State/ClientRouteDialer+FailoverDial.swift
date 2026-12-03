@@ -231,7 +231,9 @@ extension ClientRouteDialer {
                    let pongFrame = try? WireFrame(channel: .control, payload: pongBytes) {
                     try? await transport.sendFrame(pongFrame)
                 }
-            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText:
+            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText,
+                 .configureVirtualDisplay, .displaysUpdated, .listWindows,
+                 .windowList, .surfaceChanged, .requestSurfaceSync:
                 break
             }
         }

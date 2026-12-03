@@ -197,12 +197,18 @@ private extension TransportIntegrationFailoverTests {
     }
 
     func sendHeldInputs(on client: ClientDualWebSocketTransport, inputEngine: InputEngine) async throws {
-        let keyDown = try InputEvent.key(scancode: 4, isDown: true, modifiers: [.shift]).encode()
-        let mouseDown = try InputEvent.pointerButton(
-            button: .left,
-            isDown: true,
-            normalizedX: 0.5,
-            normalizedY: 0.5
+        let keyDown = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .key(scancode: 4, isDown: true, modifiers: [.shift])
+        ).encode()
+        let mouseDown = try SurfaceInput(
+            surfaceRevision: 1,
+            event: .pointerButton(
+                button: .left,
+                isDown: true,
+                normalizedX: 0.5,
+                normalizedY: 0.5
+            )
         ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
         try await client.sendFrame(WireFrame(channel: .input, payload: mouseDown))
@@ -223,9 +229,9 @@ private extension TransportIntegrationFailoverTests {
             }
         }
         await arbiter.setFrameHandler { sessionID, action, host in
-            if case let .acceptInput(event) = action,
+            if case let .acceptInput(surfaceInput) = action,
                let phase = await host.sessionPhase(for: sessionID) {
-                try? await inputEngine.handleInput(event, sessionID: sessionID, sessionPhase: phase)
+                try? await inputEngine.handleInput(surfaceInput.event, sessionID: sessionID, sessionPhase: phase)
             }
         }
     }
