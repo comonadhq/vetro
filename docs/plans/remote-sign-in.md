@@ -53,7 +53,7 @@ Cloudflare Tunnel gets the same flow in S3.
 4. The Tailscale sign-in page opens in an in-app browser sheet and closes by itself after sign-in.
 5. On the same tailnet, the Client tests the tailnet route and shows "Ready on Wi-Fi and cellular".
 6. On another tailnet, the Client names both tailnets and offers one action, "Use another account".
-7. Away from the Mac Wi-Fi, the Client runs steps 3 to 5 first and then pairs over the tailnet.
+7. Away from the Mac Wi-Fi, the Client runs steps 3 to 5 first and then pairs over the tailnet. When sign-in takes longer than 120 s, the Client asks for one scan of the renewed QR.
 8. Progress lines read "Contacting Tailscale" and "Finding a route". After 15 s, the line names the reason and offers Retry.
 9. S2 adds "Approve on this Mac". The phone sends its sign-in URL over the LAN Session, and the Mac opens it in the Mac browser.
 
@@ -135,12 +135,12 @@ Baseline. 0 tests match `Tailnet` or `PairingPayloadV2` on trunk, and 210 Swift 
 
 | # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Remove the system app client and narrow the LocalAPI seam to `TailnetPeerVerifier` | W1 | b | Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift, Sources/NetworkAdapters/TailscaleLocalAPIClient.swift | D14 | `SystemTailscaleLocalAPIClient` has no file, and each caller uses `TailnetPeerVerifier` | `swift build -Xswiftc -warnings-as-errors` | report |
+| 1 | Remove the system app client and narrow the LocalAPI seam to `TailnetPeerVerifier` | W1 | b | Sources/NetworkAdapters/TailscaleSystemLocalAPIClient.swift, Sources/NetworkAdapters/TailscaleLocalAPIClient.swift, apps/HostMac/VetroHostApp.swift#localAPIClient | D14 | `SystemTailscaleLocalAPIClient` has no file, and each caller, also the app, uses `TailnetPeerVerifier` | `xcodebuild build -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS'` | report |
 | 2 | Build the Go relay on `tsnet` first and measure it, then add the reproducible xcframework build | W1 | a | Packages/VetroTailnet/, scripts/build-tailnet-xcframework.sh, .github/workflows/, apps/ci_scripts/ | D8, D12, D13 | The relay adds under 3 ms p50 RTT at 12 Mbps with 1 percent loss, and two builds give one checksum | `scripts/build-tailnet-xcframework.sh --verify` | report |
 | 3 | Replace the Pairing QR grammar with v2 | W1 | c | Sources/CryptoNoise/PairingPayload.swift#decodePairingURI, Sources/VetroFuzz/ | D5, D11, D15, D17 | A v1 URI fails, the encoder emits no auth key field, and 25,000 fuzz runs pass | `swift test -Xswiftc -warnings-as-errors --filter PairingPayload` | approve one-way |
 | 4 | Extend the Tailscale model with relay ingress, re-auth, node tier and node start | W1 | f | formal/TailscaleTransportSafety.tla, formal/TailscaleTransportSafety.cfg, formal/TransportFailoverSafety.tla | D6, D9, D12 | Each new invariant holds, and each named mutation breaks it | `astack check proof` | report |
 | 5 | Add the node state model, node names, the driver seam and a fake driver | W2 | b | Sources/TransportCore/TailnetNodeState.swift, Sources/TransportCore/TailnetRoute.swift#nodeName, Sources/NetworkAdapters/TailnetNodeDriver.swift, Tests/NetworkAdaptersTests/ | D6, D7 | Random Unicode names give a DNS label of 63 bytes or fewer that ends in `-vetro` | `swift test -Xswiftc -warnings-as-errors --filter TailnetNode` | report |
-| 6 | Bind the Go module to the driver seam and run the relay in `HostTailnet` | W3 | integrator | project.yml, Packages/VetroTailnet/, Sources/NetworkAdapters/HostTailnet.swift#classifyRelayFlow, Sources/NetworkAdapters/TailnetNodeRuntime.swift, Sources/NetworkAdapters/HostQuicServer.swift | D12, D13, D15 | Two nodes carry 10,000 QUIC frames with 0 loss, and LAN and relay share one `PairingRegistry` | `swift test -Xswiftc -warnings-as-errors --filter TailnetRelay` | report |
+| 6 | Bind the Go module to the driver seam and run the relay in `HostTailnet` | W3 | integrator | project.yml, Packages/VetroTailnet/, Sources/NetworkAdapters/HostTailnet.swift#classifyRelayFlow, Sources/NetworkAdapters/TailnetNodeRuntime.swift, Sources/NetworkAdapters/HostQuicServer.swift | D8, D12, D13, D15 | Two nodes carry 10,000 QUIC frames with 0 loss. A flow on an unknown relay port fails before Noise. The Client dials by node ID. State on disk is ciphertext, and 0 requests go to the log service | `swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors` | report |
 | 7 | Gate node peers with `/whois`, the saved signer policy and re-auth eviction | W3 | b | Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift, Sources/TransportCore/AccessPolicy.swift | D9 | After a restart, a peer of another user fails before Noise, and a re-auth ends each tailnet Session | `swift test -Xswiftc -warnings-as-errors --filter TailnetPolicy` | report |
 | 8 | Add the Host Remote Setup window with sign-in, approval and QR states | W4 | c | apps/HostMac/UI/, apps/HostMac/State/HostSessionController+Tailscale.swift, apps/HostMac/VetroHostApp.swift | D1, D2, D4 | Each node state renders one next action in a snapshot test | `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO` | approve ui |
 | 9 | Add the Client join flow with LAN first, node sign-in and account match | W4 | d | Sources/NetworkAdapters/ClientTailnet.swift, apps/ClientApple/Pairing/, apps/ClientApple/UI/PairingSheetView.swift, apps/ClientApple/State/ | D3, D6, D10, D16, D17 | Free opens 0 node sockets, 0 OS sockets go to `100.64/10`, and a wrong account names the signer account | `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO` | approve ui |
@@ -164,6 +164,8 @@ Proof. `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -desti
 
 State. later
 Depends on. S2.
+Exit.
+- Given a Host signed in to Cloudflare, when Remote Setup ends, then the QR holds a `cf://` route. The Client reaches the Host through Access.
 Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comonad at Cloudflare. Also whether the `cert.pem` token can create an Access app. The round after S1 asks it.
 
 ## How each step runs
@@ -180,7 +182,7 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 
 ## Premises
 
-- P1. The Go relay on `tsnet` UDP adds under 3 ms p50 RTT and carries 12 Mbps with 1 percent loss. Falsifier. The S1 step 2 measurement misses either number, which reopens D12.
+- P1. The Go relay on `tsnet` UDP adds under 3 ms p50 RTT and carries 12 Mbps with 1 percent loss. Its p95 stays within 2 ms of direct loopback QUIC. Falsifier. The S1 step 2 measurement misses a number, which reopens D12.
 - P2. App Review accepts an iOS app that runs a Tailnet Node with no VPN entitlement. Falsifier. Beta App Review in S2 rejects the Client under Guideline 5.4 or 2.5.
 - P3. A Tailnet Node works on an iPhone where the Tailscale app VPN is on. Falsifier. The S2 device walk fails to dial with the system VPN on.
 - P4. The Client node runs again within 3 s after the app returns to the foreground. Falsifier. The S2 walk measures more than 3 s, or Tailscale issue 21353 shows on iOS 26.
@@ -192,6 +194,8 @@ Fog. The sign-in method, `cloudflared tunnel login` or an OAuth client of Comona
 - The tailnet MTU is 1280 bytes. QUIC through the relay must fit it, and a Mac sleep can blip the node out of `Running`.
 - Node keys expire after 180 days by default. S2 shows the date and a Renew action.
 - A tailnet with device approval holds each new node until an admin approves it. The Host and Client show "Waiting for approval", not Retry.
+- Beta builds exist, Host `v0.2.0-beta.1` and a TestFlight Client. An old Client cannot read a v2 QR, so beta users must update both apps.
+- S1 removes the system app route before Beta App Review in S2 tests premise P2.
 
 ## Gates
 
