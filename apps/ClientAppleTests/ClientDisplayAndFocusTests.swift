@@ -1,7 +1,10 @@
+import AVFoundation
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 @Suite("ClientApple Display Switcher, Vetro Display, and Focus Window Tests")
@@ -265,6 +268,47 @@ struct ClientDisplayAndFocusTests {
 
         #expect(closedOnTimeout)
         #expect(pendingCleared)
+    }
+
+    @Test("Attached AVSampleBufferDisplaySink observes ReadyForDisplayDidChange notification")
+    func attachedDisplaySinkAdvancesRevisionOnReadyForDisplayNotification() async throws {
+        let sink = AVSampleBufferDisplaySink()
+        var callbackCount = 0
+        sink.onReadyForDisplayChanged = { _ in
+            callbackCount += 1
+        }
+        NotificationCenter.default.post(
+            name: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
+            object: sink.displayLayer
+        )
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(callbackCount == 1)
+
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let (rawKey, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let rev2Key = try VideoFramePacket(
+            surfaceRevision: 2,
+            sequence: 0,
+            timestampUs: 1_000_000,
+            codec: .h264,
+            isKeyframe: true,
+            width: 320,
+            height: 180,
+            payload: rawKey.payload
+        )
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 180)) { window in
+            let host = UIHostingController(
+                rootView: VideoDisplaySurfaceView(renderer: renderer, cursorState: PredictedCursorState())
+            )
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await waitForClientCondition { sink.displayLayer.superlayer != nil }
+
+            renderer.applyAuthoritativeSurfaceRevision(2)
+            #expect(renderer.decodeFrame(rev2Key) == .rendered(sequence: 0, isKeyframe: true))
+            try await waitForClientCondition { renderer.presentedSurfaceRevision == 2 }
+        }
     }
 }
 

@@ -46,25 +46,13 @@ private final class NotificationObserverToken: @unchecked Sendable {
     }
 }
 
-private final class KVOObserverToken: @unchecked Sendable {
-    private let observation: NSKeyValueObservation
-
-    init(_ observation: NSKeyValueObservation) {
-        self.observation = observation
-    }
-
-    deinit {
-        observation.invalidate()
-    }
-}
-
 @MainActor
 final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     let displayLayer: AVSampleBufferDisplayLayer
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
     private var observerToken: NotificationObserverToken?
-    private var readyObserverToken: KVOObserverToken?
+    private var readyObserverToken: NotificationObserverToken?
     private var pendingFlushGeneration: UInt64 = 0
     private var completedFlushGeneration: UInt64 = 0
     private var enqueuedSinceLastFlush = false
@@ -84,13 +72,17 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         observerToken = NotificationObserverToken(observer)
-        let readyObservation = displayLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
+        let readyObserver = NotificationCenter.default.addObserver(
+            forName: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
+            object: displayLayer,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
                 guard let self else { return }
                 self.onReadyForDisplayChanged?(self.isReadyForDisplay)
             }
         }
-        readyObserverToken = KVOObserverToken(readyObservation)
+        readyObserverToken = NotificationObserverToken(readyObserver)
     }
 
     deinit {
