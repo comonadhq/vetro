@@ -5,10 +5,9 @@ import InputEngine
 import NetworkAdapters
 import RateControl
 
-struct VirtualDisplayRollbackTarget {
-    let displayID: UInt32
-    let isVirtual: Bool
-    let aspect: DisplayAspect?
+enum VirtualDisplayRollbackTarget {
+    case display(displayID: UInt32, isVirtual: Bool, aspect: DisplayAspect?)
+    case window(AdvertisedWindowEntry)
 }
 
 struct ViewOnlyRollbackPlan {
@@ -25,7 +24,7 @@ enum VirtualDisplayMutationOutcome {
 
 extension HostSessionController {
     private enum VirtualMutationPrecheck {
-        case proceed(priorPhysicalID: UInt32?)
+        case proceed(priorSurface: VirtualDisplayRollbackTarget?)
         case superseded
         case viewOnlyBlocked
     }
@@ -46,18 +45,18 @@ extension HostSessionController {
             guard let self else { return }
             precheck = await self.prepareVirtualDisplayMutation(opEpoch: opEpoch, sessionID: sessionID)
         }
-        let priorPhysicalID: UInt32?
+        let priorSurface: VirtualDisplayRollbackTarget?
         switch precheck {
         case .superseded:
             return .superseded
         case .viewOnlyBlocked:
             return .viewOnlyBlocked(ViewOnlyRollbackPlan(invalidatedSurface: false, restoreTarget: nil))
-        case let .proceed(physicalID):
-            priorPhysicalID = physicalID
+        case let .proceed(surface):
+            priorSurface = surface
         }
         return await executeVirtualDisplayMutation(
             request: request,
-            priorPhysicalID: priorPhysicalID,
+            priorSurface: priorSurface,
             opEpoch: opEpoch,
             sessionID: sessionID
         )
@@ -69,20 +68,23 @@ extension HostSessionController {
     ) async -> VirtualMutationPrecheck {
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
         guard !isViewOnly, !isForcedViewOnly else { return .viewOnlyBlocked }
-        let priorPhysicalID: UInt32? = if case let .display(info) = surfaceState.activeOutcome?.surface,
-                                          !info.isVirtual {
-            info.displayID
-        } else {
+        let priorSurface: VirtualDisplayRollbackTarget? = switch surfaceState.activeOutcome?.surface {
+        case let .display(info):
+            .display(displayID: info.displayID, isVirtual: info.isVirtual, aspect: info.aspect)
+        case .window:
+            surfaceState.activeWindowEntry.map { .window($0) }
+        case .unavailable, .none:
             nil
         }
+        surfaceState.activeWindowStreamID = nil
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .selection)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return .superseded }
-        return .proceed(priorPhysicalID: priorPhysicalID)
+        return .proceed(priorSurface: priorSurface)
     }
 
     private func executeVirtualDisplayMutation(
         request: VirtualDisplayRequest?,
-        priorPhysicalID: UInt32?,
+        priorSurface: VirtualDisplayRollbackTarget?,
         opEpoch: UInt64,
         sessionID: UUID
     ) async -> VirtualDisplayMutationOutcome {
@@ -92,7 +94,7 @@ extension HostSessionController {
         let rollbackTarget = makeRollbackTarget(
             existingVirtualID: existingVirtualID,
             previousAspect: previousAspect,
-            priorPhysicalID: priorPhysicalID
+            priorSurface: priorSurface
         )
         switch await checkVirtualDisplayMutationPolicy(opEpoch: opEpoch, sessionID: sessionID) {
         case .superseded:
@@ -157,13 +159,16 @@ extension HostSessionController {
     private func makeRollbackTarget(
         existingVirtualID: UInt32?,
         previousAspect: DisplayAspect?,
-        priorPhysicalID: UInt32?
+        priorSurface: VirtualDisplayRollbackTarget?
     ) -> VirtualDisplayRollbackTarget? {
-        if let existingVirtualID {
-            return VirtualDisplayRollbackTarget(displayID: existingVirtualID, isVirtual: true, aspect: previousAspect)
+        if case .window = priorSurface {
+            return priorSurface
         }
-        if let priorPhysicalID {
-            return VirtualDisplayRollbackTarget(displayID: priorPhysicalID, isVirtual: false, aspect: nil)
+        if let existingVirtualID {
+            return .display(displayID: existingVirtualID, isVirtual: true, aspect: previousAspect)
+        }
+        if case .display = priorSurface {
+            return priorSurface
         }
         return nil
     }
@@ -210,29 +215,43 @@ extension HostSessionController {
             await fallbackToAvailableDisplay(fallback, on: host)
             return
         }
-        let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
-        let options = DisplayActivationOptions(
-            displayID: restoreTarget.displayID,
-            isVirtual: restoreTarget.isVirtual,
-            aspect: restoreTarget.aspect,
-            codec: surfaceState.activeCodec,
-            welcomeGate: gate
-        )
-        let restored = await activateDisplaySurface(options, sessionID: sessionID)
-        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-        switch restored {
-        case let .success(receipt):
-            if let outcome = try? SurfaceOutcome(
-                requestID: requestID,
-                surfaceRevision: receipt.token.revision,
-                surface: receipt.surface,
-                rejection: .viewOnlyBlocked
-            ) {
-                await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+        switch restoreTarget {
+        case let .window(entry):
+            await startVerifiedWindowSurface(
+                WindowSurfaceActivation(
+                    entry: entry,
+                    requestID: requestID,
+                    opEpoch: opEpoch,
+                    sessionID: sessionID,
+                    rejection: .viewOnlyBlocked
+                ),
+                on: host
+            )
+        case let .display(displayID, isVirtual, aspect):
+            let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+            let options = DisplayActivationOptions(
+                displayID: displayID,
+                isVirtual: isVirtual,
+                aspect: aspect,
+                codec: surfaceState.activeCodec,
+                welcomeGate: gate
+            )
+            let restored = await activateDisplaySurface(options, sessionID: sessionID)
+            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+            switch restored {
+            case let .success(receipt):
+                if let outcome = try? SurfaceOutcome(
+                    requestID: requestID,
+                    surfaceRevision: receipt.token.revision,
+                    surface: receipt.surface,
+                    rejection: .viewOnlyBlocked
+                ) {
+                    await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+                }
+            case let .failure(error):
+                let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .viewOnlyBlocked)
+                await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
             }
-        case let .failure(error):
-            let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .viewOnlyBlocked)
-            await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
         }
     }
 

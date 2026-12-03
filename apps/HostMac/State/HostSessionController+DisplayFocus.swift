@@ -18,6 +18,7 @@ struct HostDisplaySurfaceState {
     var displayObserver: DisplayReconfigurationObserver?
     var surfaceOperationEpoch: UInt64 = 0
     var activeWindowStreamID: UUID?
+    var activeWindowEntry: AdvertisedWindowEntry?
     var lastAdvertisedInputEnabled: Bool?
 
     mutating func resetForNewSession() {
@@ -30,6 +31,7 @@ struct HostDisplaySurfaceState {
         surfaceStatusSummary = nil
         surfaceOperationEpoch &+= 1
         activeWindowStreamID = nil
+        activeWindowEntry = nil
         lastAdvertisedInputEnabled = nil
     }
 }
@@ -243,7 +245,7 @@ extension HostSessionController {
             )
             return
         }
-        let opEpoch = beginSurfaceOperation()
+        let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
         let mutation = await performSerializedVirtualDisplayMutation(
             request: request,
             opEpoch: opEpoch,
@@ -345,10 +347,12 @@ extension HostSessionController {
             return
         }
         await startVerifiedWindowSurface(
-            verified,
-            requestID: requestID,
-            opEpoch: opEpoch,
-            sessionID: sessionID,
+            WindowSurfaceActivation(
+                entry: verified,
+                requestID: requestID,
+                opEpoch: opEpoch,
+                sessionID: sessionID
+            ),
             on: host
         )
     }

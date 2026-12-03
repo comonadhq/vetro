@@ -160,9 +160,102 @@ struct HostDisplayFocusRound3Tests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("View-Only winning during first virtual display creation restores active Focus Window with fresh token")
+    func viewOnlyDuringFirstVirtualCreateRestoresFocusWindow() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = try HostSurfaceCaptureDouble(displays: [physical], windows: [makeNotesWindowEntry()])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
+
+        let listReq = UUID()
+        try await sendRound3Control(.listWindows(requestID: listReq), on: client)
+        let windowID = try #require(await awaitRound3WindowList(matching: listReq, on: client).first?.identity)
+        let focusReq = UUID()
+        try await sendRound3Control(.focusWindow(requestID: focusReq, identity: windowID), on: client)
+        let focused = try await awaitRound3SurfaceOutcome(matching: focusReq, on: client)
+
+        await vdProvider.armConfigurePause()
+        let reqVD = UUID()
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        try await sendRound3Control(
+            .configureVirtualDisplay(
+                requestID: reqVD,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        await vdProvider.waitForConfigureEntry()
+        await controller.setViewOnly(true)
+        await vdProvider.resumePausedConfigure()
+
+        let reply = try await awaitRound3SurfaceOutcome(matching: reqVD, on: client)
+        #expect(reply.rejection == .viewOnlyBlocked)
+        #expect(await vdProvider.activeID == nil)
+        guard case let .window(restoredInfo) = reply.surface else {
+            Issue.record("Expected Focus Window to be restored, got \(reply)")
+            return
+        }
+        #expect(restoredInfo.identity.windowID == 55)
+        #expect(reply.surfaceRevision > focused.surfaceRevision)
+
+        let windowGeom = try CapturedWindowFrameGeometry(
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            contentInWindowPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+            contentInVideoPixels: SurfaceRect(x: 0, y: 0, width: 1280, height: 800),
+            videoSize: ViewportPixels(width: 1280, height: 800)
+        )
+        try await captureDouble.emitActiveWindowFrame(geometry: windowGeom)
+        try await waitUntilMain {
+            await controller.inputEngine.activeSurfaceToken?.revision == reply.surfaceRevision
+        }
+
+        await controller.setViewOnly(false)
+        let keyDown = try SurfaceInput(
+            surfaceRevision: reply.surfaceRevision,
+            event: .key(scancode: 4, isDown: true, modifiers: [])
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .input, payload: keyDown))
+        try await waitUntilMain { await controller.inputEngine.hasHeldInputs }
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 extension HostDisplayFocusRound3Tests {
+    func makeNotesWindowEntry() throws -> AdvertisedWindowEntry {
+        try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: WindowIdentity(windowID: 55, ownerPID: 420, catalogRevision: 1),
+                title: "Notes",
+                applicationName: "Notes",
+                bundleID: "com.apple.Notes",
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 100, y: 100, width: 640, height: 400),
+            scaleFactor: 2
+        )
+    }
+
+    func awaitRound3WindowList(
+        matching requestID: UUID,
+        on client: ClientQuicTransport
+    ) async throws -> [WindowDescriptor] {
+        for _ in 0 ..< 16 {
+            let frame = try await client.receiveFrame()
+            guard frame.channel == .control,
+                  let message = try? ControlMessage.decode(frame.payload),
+                  case let .windowList(id, _, windows) = message,
+                  id == requestID
+            else { continue }
+            return windows
+        }
+        throw CaptureError.streamFailed("missing windowList for \(requestID)")
+    }
+
     func pollUntil(timeout: Duration, condition: @escaping @Sendable () async -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {

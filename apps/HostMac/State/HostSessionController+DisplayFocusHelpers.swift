@@ -7,6 +7,14 @@ import NetworkAdapters
 import RateControl
 import VirtualDisplayRuntime
 
+struct WindowSurfaceActivation {
+    let entry: AdvertisedWindowEntry
+    let requestID: UUID
+    let opEpoch: UInt64
+    let sessionID: UUID
+    var rejection: SurfaceRejectionReason?
+}
+
 extension HostSessionController {
     func beginSurfaceOperation(clearsWindowStream: Bool = true) -> UInt64 {
         surfaceState.surfaceOperationEpoch &+= 1
@@ -31,6 +39,7 @@ extension HostSessionController {
         isCaptureActive = outcome.surfaceRevision > 0
         switch outcome.surface {
         case let .display(info):
+            surfaceState.activeWindowEntry = nil
             surfaceState.activeVirtualAspect = info.isVirtual ? info.aspect : nil
             surfaceState.surfaceStatusSummary = info.isVirtual
                 ? "Vetro Display (\(info.width)x\(info.height))"
@@ -38,18 +47,18 @@ extension HostSessionController {
         case let .window(info):
             surfaceState.surfaceStatusSummary = "Focus: \(info.applicationName)"
         case let .unavailable(reason):
+            surfaceState.activeWindowEntry = nil
             surfaceState.surfaceStatusSummary = "Surface unavailable (\(reason.rawValue))"
         }
     }
 
     func startVerifiedWindowSurface(
-        _ entry: AdvertisedWindowEntry,
-        requestID: UUID,
-        opEpoch: UInt64,
-        sessionID: UUID,
+        _ activation: WindowSurfaceActivation,
         on host: HostSessionArbiter
     ) async {
         guard let arbiter = sessionArbiter else { return }
+        let entry = activation.entry
+        let sessionID = activation.sessionID
         let streamID = UUID()
         surfaceState.activeWindowStreamID = streamID
         let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
@@ -83,7 +92,7 @@ extension HostSessionController {
                 else { return }
                 try? await arbiter.sendFrame(frame, forSession: sessionID)
             }
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: sessionID) else {
                 await cleanupSupersededSurface(
                     sessionID: sessionID,
                     streamID: receipt.streamID,
@@ -91,21 +100,47 @@ extension HostSessionController {
                 )
                 return
             }
+            surfaceState.activeWindowEntry = entry
             if let outcome = try? SurfaceOutcome(
-                requestID: requestID,
+                requestID: activation.requestID,
                 surfaceRevision: receipt.token.revision,
-                surface: receipt.surface
+                surface: receipt.surface,
+                rejection: activation.rejection
             ) {
                 await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
             }
         } catch {
-            if surfaceState.activeWindowStreamID == streamID {
-                surfaceState.activeWindowStreamID = nil
-            }
-            guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
-            let unavailable = unavailableOutcome(for: error, requestID: requestID, rejection: .windowUnavailable)
-            await publishSurfaceOutcome(unavailable, sessionID: sessionID, on: host)
+            await handleWindowSurfaceStartFailure(error, activation: activation, streamID: streamID, on: host)
         }
+    }
+
+    private func handleWindowSurfaceStartFailure(
+        _ error: CaptureError,
+        activation: WindowSurfaceActivation,
+        streamID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        if surfaceState.activeWindowStreamID == streamID {
+            surfaceState.activeWindowStreamID = nil
+        }
+        guard isSurfaceOperationCurrent(activation.opEpoch, sessionID: activation.sessionID) else { return }
+        if activation.rejection == .viewOnlyBlocked {
+            let fallback = DisplayFallbackRequest(
+                requestID: activation.requestID,
+                opEpoch: activation.opEpoch,
+                reason: .windowClosed,
+                rejection: .viewOnlyBlocked,
+                sessionID: activation.sessionID
+            )
+            await fallbackToAvailableDisplay(fallback, on: host)
+            return
+        }
+        let unavailable = unavailableOutcome(
+            for: error,
+            requestID: activation.requestID,
+            rejection: activation.rejection ?? .windowUnavailable
+        )
+        await publishSurfaceOutcome(unavailable, sessionID: activation.sessionID, on: host)
     }
 
     func handleWindowInactiveEvent(ownerID: UUID, streamID: UUID, on host: HostSessionArbiter) async {
