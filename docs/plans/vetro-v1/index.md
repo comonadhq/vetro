@@ -9,7 +9,7 @@ checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
 reviewed: 2026-12-03
-terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode]
+terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode, Tailnet Node, Remote Setup]
 ---
 
 # Vetro ships as a secure open-source Mac remote control suite
@@ -77,7 +77,8 @@ Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps
 Depends on. M2.
 Blocks.
 - B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus Window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar. Lane. b. Brief. B05.md.
-- B06 Complete pre-release security audit, tagged v1.0.0 notarization run with owner secrets, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05. Brief. stub.
+- B10 Sign in to Tailscale on the Host with a Tailnet Node and pair remote Clients from one QR. Lane. b. Brief. B10.md.
+- B06 Complete pre-release security audit, tagged v1.0.0 notarization run with owner secrets, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05, B10. Brief. stub.
 
 ### M4 Cloud Pro E2EE Relay, OS Surfaces, and WebCodecs Client
 
@@ -105,8 +106,7 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 
 ## Gates
 
-- migrate callers then delete legacy APIs. n/a. Greenfield repository with no legacy callers to migrate.
-- exhaust the design space. n/a. Transport, crypto, billing, and virtual display architectures settled across ADRs 0001 to 0007.
+- exhaust the design space. n/a. Transport, crypto, billing, virtual display and Tailnet Node architectures settled across ADRs 0001 to 0008.
 
 ## Unresolved questions
 

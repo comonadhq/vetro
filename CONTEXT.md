@@ -48,6 +48,14 @@ Two loopback WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) that isolate 
 _Avoid_: Single socket, HTTP tunnel stream
 _Code_: `WebSocketLane`
 
+**Tailnet Node**:
+The Tailscale node that Vetro runs inside the Host or Client process, named `<device>-vetro`, so neither device needs the Tailscale app.
+_Avoid_: Embedded VPN, built-in Tailscale, tsnet node
+
+**Remote Setup**:
+The Host flow that signs in to a remote provider, shows one Pairing QR, and shows each Client that joins.
+_Avoid_: Onboarding wizard, sign-up
+
 **Predicted Cursor**:
 A local pointer rendered on the Client ahead of decoded video frames so hand motion feels immediate.
 _Avoid_: Remote cursor, echo cursor
