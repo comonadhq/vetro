@@ -38,6 +38,7 @@
     private actor ReentrancyRemovalDriver: VirtualDisplayDriver {
         private var nextDisplayID: UInt32 = 970
         private var onlineDisplays: Set<UInt32> = []
+        private var onlineCheckCounts: [UInt32: Int] = [:]
         private var pauseNextCreate = false
         private var createEntered = false
         private var createEnteredCont: CheckedContinuation<Void, Never>?
@@ -46,6 +47,8 @@
         private var onlineCheckEntered = false
         private var onlineCheckEnteredCont: CheckedContinuation<Void, Never>?
         private var onlineCheckResumeCont: CheckedContinuation<Void, Never>?
+        private var observedCheckID: UInt32?
+        private var observedCheckWaiter: CheckedContinuation<Void, Never>?
 
         func armCreatePause() {
             pauseNextCreate = true
@@ -87,6 +90,18 @@
             onlineCheckResumeCont = nil
         }
 
+        func waitForOnlineCheck(of displayID: UInt32) async {
+            if onlineCheckCounts[displayID, default: 0] > 0 {
+                return
+            }
+            observedCheckID = displayID
+            await withCheckedContinuation { observedCheckWaiter = $0 }
+        }
+
+        func onlineCheckCount(for displayID: UInt32) -> Int {
+            onlineCheckCounts[displayID, default: 0]
+        }
+
         func isAvailable() async -> Bool {
             true
         }
@@ -119,6 +134,12 @@
         func releaseDisplay(leaseID _: UUID) async {}
 
         func isDisplayOnline(_ displayID: UInt32) async -> Bool {
+            onlineCheckCounts[displayID, default: 0] += 1
+            if observedCheckID == displayID, let waiter = observedCheckWaiter {
+                observedCheckID = nil
+                observedCheckWaiter = nil
+                waiter.resume()
+            }
             if pauseOnlineCheckID == displayID {
                 pauseOnlineCheckID = nil
                 if let waiter = onlineCheckEnteredCont {
@@ -219,22 +240,48 @@
             let owner2 = UUID()
             await driver.armCreatePause()
             let createTask = Task { await manager.configure(ownerID: owner2, request: request) }
-            await driver.waitForCreateEntry()
+            let enteredCreate = await TeardownDeadline.wait(
+                for: Task {
+                    await driver.waitForCreateEntry()
+                    return true
+                },
+                until: ContinuousClock.now + .seconds(5)
+            )
+            #expect(enteredCreate == true)
 
             await driver.armOnlineCheckPause(for: firstID)
             let releaseAllTask = Task {
-                await manager.releaseAll(deadline: ContinuousClock.now + .milliseconds(150))
+                await manager.releaseAll(deadline: ContinuousClock.now + .seconds(5))
             }
-            await driver.waitForOnlineCheckEntry()
+            let enteredOnlineCheck = await TeardownDeadline.wait(
+                for: Task {
+                    await driver.waitForOnlineCheckEntry()
+                    return true
+                },
+                until: ContinuousClock.now + .seconds(5)
+            )
+            #expect(enteredOnlineCheck == true)
 
             await driver.resumeCreate()
             #expect(await createTask.value == .physicalDisplayRequired(.ownerInvalidated))
 
+            let secondID = firstID + 1
+            let firstChecksBeforeResume = await driver.onlineCheckCount(for: firstID)
             await driver.setDisplayOffline(firstID)
             await driver.resumeOnlineCheck()
 
-            let secondID = firstID + 1
-            #expect(await releaseAllTask.value == .pendingRemoval([secondID]))
+            let secondCheckObserved = await TeardownDeadline.wait(
+                for: Task {
+                    await driver.waitForOnlineCheck(of: secondID)
+                    return true
+                },
+                until: ContinuousClock.now + .seconds(2)
+            )
+            #expect(secondCheckObserved == true)
+            #expect(await driver.onlineCheckCount(for: firstID) == firstChecksBeforeResume)
+
+            await driver.setDisplayOffline(secondID)
+            #expect(await releaseAllTask.value == .removed)
         }
     }
 #endif
