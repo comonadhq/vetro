@@ -319,18 +319,22 @@ extension HostSessionController {
     func handleSystemDisplaysReconfigured() async {
         guard isHosting, let sessionID = activeSessionID, let arbiter = sessionArbiter,
               let displays = await listAdvertisedDisplays(for: sessionID),
-              activeSessionID == sessionID
+              isHosting, activeSessionID == sessionID
         else { return }
-        await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
         guard let activeOutcome = surfaceState.activeOutcome,
               case let .display(activeInfo) = activeOutcome.surface,
               !displays.contains(where: { $0.id == activeInfo.displayID })
-        else { return }
+        else {
+            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+            return
+        }
         let opEpoch = beginSurfaceOperation()
         let vanishedToken = try? SurfaceToken(sessionID: sessionID, revision: activeOutcome.surfaceRevision)
         await inputEngine.invalidateSurface(sessionID: sessionID, token: vanishedToken, reason: .captureFailed)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         await captureCoordinator.stop(ownerID: sessionID)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
+        await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         let fallback = DisplayFallbackRequest(
             requestID: nil,
