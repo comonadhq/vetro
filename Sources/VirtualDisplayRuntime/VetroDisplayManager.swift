@@ -3,7 +3,49 @@
     import CoreProtocol
     import Dispatch
     import Foundation
+    import Synchronization
     import VirtualDisplaySPI
+
+    public enum TeardownDeadline {
+        @discardableResult
+        public static func wait<T: Sendable>(
+            for task: Task<T, Never>,
+            until deadline: ContinuousClock.Instant,
+            cancelOnTimeout: Bool = false
+        ) async -> T? {
+            guard ContinuousClock.now < deadline else {
+                if cancelOnTimeout {
+                    task.cancel()
+                }
+                return nil
+            }
+            return await withCheckedContinuation { continuation in
+                let resumed = Mutex(false)
+                let resumeOnce: @Sendable (T?) -> Void = { value in
+                    let shouldResume = resumed.withLock { already in
+                        guard !already else { return false }
+                        already = true
+                        return true
+                    }
+                    if shouldResume {
+                        continuation.resume(returning: value)
+                    }
+                }
+                let timerTask = Task {
+                    try? await Task.sleep(until: deadline)
+                    if cancelOnTimeout {
+                        task.cancel()
+                    }
+                    resumeOnce(nil)
+                }
+                Task {
+                    let result = await task.value
+                    timerTask.cancel()
+                    resumeOnce(result)
+                }
+            }
+        }
+    }
 
     public struct VirtualDisplayHandleInfo: Equatable, Sendable {
         public let leaseID: UUID
@@ -79,8 +121,10 @@
             }
             VTReleaseVirtualDisplayHandle(handle)
         }
+    }
 
-        public func isDisplayOnline(_ displayID: UInt32) async -> Bool {
+    public extension CoreGraphicsVirtualDisplayDriver {
+        nonisolated func isDisplayOnline(_ displayID: UInt32) async -> Bool {
             VTIsDisplayOnline(displayID)
         }
     }
@@ -154,13 +198,20 @@
         }
 
         public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
+            let effectiveDeadline = ContinuousClock.now + removalTimeout
             ownerReleaseGeneration[ownerID, default: 0] &+= 1
             if let existing = activeLease, existing.ownerID == ownerID {
                 activeLease = nil
                 pendingRemovalDisplayIDs.insert(existing.displayID)
-                await driver.releaseDisplay(leaseID: existing.leaseID)
+                let leaseID = existing.leaseID
+                let releaseTask = Task { [driver] in
+                    await driver.releaseDisplay(leaseID: leaseID)
+                }
+                if await TeardownDeadline.wait(for: releaseTask, until: effectiveDeadline) == nil {
+                    return .pendingRemoval(pendingRemovalDisplayIDs)
+                }
             }
-            return await awaitRemoval(waitForInFlightOwner: ownerID)
+            return await awaitRemoval(waitForInFlightOwner: ownerID, effectiveDeadline: effectiveDeadline)
         }
 
         public func releaseAll() async -> DisplayReleaseReceipt {
@@ -168,18 +219,29 @@
         }
 
         public func releaseAll(deadline: ContinuousClock.Instant?) async -> DisplayReleaseReceipt {
+            let defaultDeadline = ContinuousClock.now + removalTimeout
+            let effectiveDeadline = deadline.map { min($0, defaultDeadline) } ?? defaultDeadline
+            var leaseToRelease: UUID?
             if let existing = activeLease {
                 retiredOwners.insert(existing.ownerID)
                 ownerReleaseGeneration[existing.ownerID, default: 0] &+= 1
                 activeLease = nil
                 pendingRemovalDisplayIDs.insert(existing.displayID)
-                await driver.releaseDisplay(leaseID: existing.leaseID)
+                leaseToRelease = existing.leaseID
             }
             for owner in inFlightCreations.values {
                 retiredOwners.insert(owner)
                 ownerReleaseGeneration[owner, default: 0] &+= 1
             }
-            return await awaitRemoval(waitForInFlightOwner: nil, deadline: deadline)
+            if let leaseToRelease {
+                let releaseTask = Task { [driver] in
+                    await driver.releaseDisplay(leaseID: leaseToRelease)
+                }
+                if await TeardownDeadline.wait(for: releaseTask, until: effectiveDeadline) == nil {
+                    return .pendingRemoval(pendingRemovalDisplayIDs)
+                }
+            }
+            return await awaitRemoval(waitForInFlightOwner: nil, effectiveDeadline: effectiveDeadline)
         }
 
         private func applyExistingLease(
@@ -254,24 +316,35 @@
 
         private func awaitRemoval(
             waitForInFlightOwner: UUID?,
-            deadline: ContinuousClock.Instant? = nil
+            effectiveDeadline: ContinuousClock.Instant
         ) async -> DisplayReleaseReceipt {
-            let defaultDeadline = ContinuousClock.now + removalTimeout
-            let effectiveDeadline = deadline.map { min($0, defaultDeadline) } ?? defaultDeadline
             while true {
                 var stillOnline: Set<UInt32> = []
-                for displayID in pendingRemovalDisplayIDs where await driver.isDisplayOnline(displayID) {
-                    stillOnline.insert(displayID)
+                for displayID in pendingRemovalDisplayIDs {
+                    let checkTask = Task { [driver] in
+                        await driver.isDisplayOnline(displayID)
+                    }
+                    guard let online = await TeardownDeadline.wait(
+                        for: checkTask,
+                        until: effectiveDeadline,
+                        cancelOnTimeout: true
+                    ) else {
+                        return .pendingRemoval(pendingRemovalDisplayIDs)
+                    }
+                    if online {
+                        stillOnline.insert(displayID)
+                    }
                 }
                 pendingRemovalDisplayIDs = stillOnline
                 let hasInFlight = hasPendingCreation(for: waitForInFlightOwner)
                 if pendingRemovalDisplayIDs.isEmpty, !hasInFlight {
                     return .removed
                 }
-                if ContinuousClock.now >= effectiveDeadline {
+                let remaining = ContinuousClock.now.duration(to: effectiveDeadline)
+                if remaining <= .zero {
                     return .pendingRemoval(pendingRemovalDisplayIDs)
                 }
-                try? await Task.sleep(for: pollInterval)
+                try? await Task.sleep(for: min(pollInterval, remaining))
             }
         }
 

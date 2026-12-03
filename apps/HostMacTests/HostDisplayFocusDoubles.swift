@@ -393,7 +393,9 @@ actor PollingVirtualDisplayDriver: VirtualDisplayDriver {
     }
 
     func releaseDisplay(leaseID: UUID) async {
-        leaseDisplays.removeValue(forKey: leaseID)
+        if let displayID = leaseDisplays.removeValue(forKey: leaseID), !pauseNextPoll {
+            onlineDisplays.remove(displayID)
+        }
     }
 
     func isDisplayOnline(_ displayID: UInt32) async -> Bool {

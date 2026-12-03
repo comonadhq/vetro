@@ -390,4 +390,54 @@ extension HostDisplayFocusRound3Tests {
         #expect(await driver.createCount == 1)
         await client.close()
     }
+
+    @Test("Bounded termination still releases virtual display when capture stop hangs")
+    func boundedTerminationReleasesVirtualDisplayWhenCaptureStopHangs() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let driver = PollingVirtualDisplayDriver(captureDouble: captureDouble)
+        let manager = VetroDisplayManager(
+            driver: driver,
+            serialStore: InMemoryHostSerialStore(),
+            removalTimeout: .milliseconds(250),
+            pollInterval: .milliseconds(10)
+        )
+        let hostKey = NoisePrivateKey()
+        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
+
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        let createReq = UUID()
+        try await sendRound3Control(
+            .configureVirtualDisplay(
+                requestID: createReq,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        _ = try await awaitRound3SurfaceOutcome(matching: createReq, on: client)
+        #expect(await manager.hasActiveLease == true)
+
+        let stopGate = ControlWritePauseGate()
+        await stopGate.armNext()
+        await captureDouble.setOnStopHook {
+            await stopGate.intercept()
+        }
+
+        let finished = Mutex(false)
+        let quitTask = Task { @MainActor in
+            await controller.stopHosting(teardownDeadline: ContinuousClock.now + .milliseconds(180))
+            finished.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(350))
+        let finishedBeforeCaptureStopUnblocked = finished.withLock { $0 }
+        let receipt = controller.lastVirtualDisplayReleaseReceipt
+        await stopGate.release()
+        await quitTask.value
+
+        #expect(finishedBeforeCaptureStopUnblocked == true)
+        #expect(receipt == .removed)
+        #expect(await manager.hasActiveLease == false)
+        await client.close()
+    }
 }

@@ -4,6 +4,7 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 import RateControl
+import VirtualDisplayRuntime
 
 struct HostDisplaySurfaceState {
     var activeOutcome: SurfaceOutcome?
@@ -119,21 +120,52 @@ extension HostSessionController {
         return (hostingEpoch, retiringSessionID)
     }
 
+    func awaitPriorHostingStop(_ task: Task<Void, Never>?, deadline: ContinuousClock.Instant?) async {
+        guard let task else { return }
+        if let deadline {
+            _ = await TeardownDeadline.wait(for: task, until: deadline)
+        } else {
+            await task.value
+        }
+    }
+
     func finishHostingStop(
         stopEpoch: UInt64,
         retiringSessionID: UUID?,
-        deadline: ContinuousClock.Instant
+        deadline: ContinuousClock.Instant,
+        boundFullShutdown: Bool
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
         if let retiringSessionID {
-            await virtualDisplayManager.invalidateOwner(retiringSessionID)
+            let invalidateTask = Task { [virtualDisplayManager] in
+                await virtualDisplayManager.invalidateOwner(retiringSessionID)
+            }
+            _ = await TeardownDeadline.wait(for: invalidateTask, until: deadline)
         }
-        await endSessionSerialized(nil, reason: .stopHosting)
-        await captureCoordinator.stop()
+        let endSessionTask = Task { @MainActor [weak self] in
+            await self?.endSessionSerialized(nil, reason: .stopHosting)
+        }
+        _ = await TeardownDeadline.wait(for: endSessionTask, until: deadline)
+        let captureStopTask = Task { [captureCoordinator] in
+            await captureCoordinator.stop()
+        }
+        let captureRemaining = ContinuousClock.now.duration(to: deadline)
+        let captureBudget = min(Duration.milliseconds(150), captureRemaining / 3)
+        let captureDeadline = ContinuousClock.now + max(.zero, captureBudget)
+        _ = await TeardownDeadline.wait(for: captureStopTask, until: captureDeadline)
         surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll(deadline: deadline)
-        await stopCloudflareTunnel()
-        await server?.stop()
+        if boundFullShutdown {
+            let networkStopTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.stopCloudflareTunnel()
+                await self.server?.stop()
+            }
+            _ = await TeardownDeadline.wait(for: networkStopTask, until: deadline)
+        } else {
+            await stopCloudflareTunnel()
+            await server?.stop()
+        }
         if hostingEpoch == stopEpoch {
             clearActiveSessionState()
         }

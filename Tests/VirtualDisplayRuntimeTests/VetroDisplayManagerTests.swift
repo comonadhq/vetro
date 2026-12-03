@@ -2,6 +2,7 @@
     import CapturePipeline
     import CoreProtocol
     import Foundation
+    import Synchronization
     import Testing
     @testable import VirtualDisplayRuntime
 
@@ -356,6 +357,132 @@
             #expect(await releaseTask.value == .removed)
             #expect(await quickCreate.value == .physicalDisplayRequired(.ownerInvalidated))
             #expect(await driver.releasedLeases.count == 2)
+        }
+
+        @Test("releaseAll stays bounded when driver is busy in live applyMode")
+        func releaseAllStaysBoundedWhenDriverBusyInLiveApplyMode() async throws {
+            let driver = BlockingApplyVirtualDisplayDriver()
+            let manager = VetroDisplayManager(
+                driver: driver,
+                serialStore: StubSerialStore(),
+                removalTimeout: .milliseconds(60),
+                pollInterval: .milliseconds(10)
+            )
+            let owner = UUID()
+            let viewport = try ViewportPixels(width: 2360, height: 1640)
+            let created = await manager.configure(
+                ownerID: owner,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            )
+            guard case let .virtualDisplay(displayID, _) = created else {
+                Issue.record("Expected virtual display, got \(created)")
+                return
+            }
+
+            let applyTask = Task {
+                await manager.configure(
+                    ownerID: owner,
+                    request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)
+                )
+            }
+            await driver.waitForApplyEntry()
+
+            let receiptBox = Mutex<DisplayReleaseReceipt?>(nil)
+            let releaseTask = Task {
+                let receipt = await manager.releaseAll(deadline: ContinuousClock.now + .milliseconds(60))
+                receiptBox.withLock { $0 = receipt }
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            let receiptBeforeApplyResumed = receiptBox.withLock { $0 }
+            await driver.resumeApply()
+            _ = await applyTask.value
+            await releaseTask.value
+            try await Task.sleep(for: .milliseconds(30))
+
+            #expect(receiptBeforeApplyResumed == .pendingRemoval([displayID]))
+            #expect(await manager.hasActiveLease == false)
+            #expect(await driver.releasedCount() == 1)
+        }
+    }
+
+    private actor BlockingApplyVirtualDisplayDriver: VirtualDisplayDriver {
+        private var leaseID: UUID?
+        private var online = false
+        private var applyInFlight = false
+        private var applyEntered = false
+        private var applyEnteredContinuation: CheckedContinuation<Void, Never>?
+        private var applyWaiters: [CheckedContinuation<Void, Never>] = []
+        private var releasedLeases: [UUID] = []
+
+        func isAvailable() async -> Bool {
+            true
+        }
+
+        func createDisplay(
+            name _: String,
+            mode _: RetinaDisplayMode,
+            serial _: UInt32
+        ) async -> VirtualDisplayHandleInfo? {
+            let id = UUID()
+            leaseID = id
+            online = true
+            return VirtualDisplayHandleInfo(leaseID: id, displayID: 951)
+        }
+
+        func applyMode(leaseID _: UUID, mode _: RetinaDisplayMode) async -> Bool {
+            applyInFlight = true
+            if let waiter = applyEnteredContinuation {
+                applyEnteredContinuation = nil
+                waiter.resume()
+            } else {
+                applyEntered = true
+            }
+            await withCheckedContinuation { continuation in
+                applyWaiters.append(continuation)
+            }
+            applyInFlight = false
+            return true
+        }
+
+        func releaseDisplay(leaseID: UUID) async {
+            if applyInFlight {
+                await withCheckedContinuation { continuation in
+                    applyWaiters.append(continuation)
+                }
+            }
+            releasedLeases.append(leaseID)
+            online = false
+        }
+
+        func isDisplayOnline(_: UInt32) async -> Bool {
+            if applyInFlight {
+                await withCheckedContinuation { continuation in
+                    applyWaiters.append(continuation)
+                }
+            }
+            return online
+        }
+
+        func waitForApplyEntry() async {
+            if applyEntered {
+                applyEntered = false
+                return
+            }
+            await withCheckedContinuation { continuation in
+                applyEnteredContinuation = continuation
+            }
+        }
+
+        func resumeApply() {
+            let waiters = applyWaiters
+            applyWaiters.removeAll()
+            for waiter in waiters {
+                waiter.resume()
+            }
+        }
+
+        func releasedCount() -> Int {
+            releasedLeases.count
         }
     }
 #endif
