@@ -42,6 +42,7 @@
         private var pauseNextCreate = false
         private var createEntered = false
         private var createResumed = false
+        private var unblocked = false
         private var createEnteredCont: CheckedContinuation<Void, Never>?
         private var createResumeCont: CheckedContinuation<Void, Never>?
         private var pauseOnlineCheckID: UInt32?
@@ -59,6 +60,9 @@
         }
 
         func waitForCreateEntry() async {
+            if unblocked {
+                return
+            }
             if createEntered {
                 createEntered = false
                 return
@@ -80,6 +84,9 @@
         }
 
         func waitForOnlineCheckEntry() async {
+            if unblocked {
+                return
+            }
             if onlineCheckEntered {
                 onlineCheckEntered = false
                 return
@@ -99,6 +106,7 @@
         }
 
         func unblockAll() {
+            unblocked = true
             createEnteredCont?.resume()
             createEnteredCont = nil
             onlineCheckEnteredCont?.resume()
@@ -112,7 +120,7 @@
         }
 
         func waitForOnlineCheck(of displayID: UInt32) async {
-            if onlineCheckCounts[displayID, default: 0] > 0 {
+            if unblocked || onlineCheckCounts[displayID, default: 0] > 0 {
                 return
             }
             observedCheckID = displayID
@@ -140,7 +148,7 @@
                 } else {
                     createEntered = true
                 }
-                if !createResumed {
+                if !unblocked, !createResumed {
                     await withCheckedContinuation { createResumeCont = $0 }
                 }
             }
@@ -171,7 +179,7 @@
                 } else {
                     onlineCheckEntered = true
                 }
-                if !onlineCheckResumed {
+                if !unblocked, !onlineCheckResumed {
                     await withCheckedContinuation { onlineCheckResumeCont = $0 }
                 }
             }
