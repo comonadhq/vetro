@@ -15,7 +15,10 @@
     { "path": "apps/HostMacTests/VetroHostSmokeTests.swift", "obligation": "REL-HOST-1" },
     { "path": "Tests/NetworkAdaptersTests/DualWebSocketTestSupport.swift", "obligation": "CF-HOL-1" },
     { "path": "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift", "obligation": "CF-HOL-1" },
-    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" }
+    { "path": "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift", "obligation": "TS-HOST-1" },
+    { "path": ".github/workflows/ci.yml", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift", "obligation": "CLI-TIER-1" },
+    { "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift", "obligation": "CLI-TIER-1" }
   ],
   "domain": {
     "context": "Vetro",
@@ -55,7 +58,7 @@
     ],
     "controls": {
       "matrix": ".astack/matrix.json",
-      "criteria": ["REL-TF-1", "REL-XC-1", "REL-HOST-1", "CLI-VID-1", "CF-HOL-1", "TS-HOST-1"]
+      "criteria": ["REL-TF-1", "REL-XC-1", "REL-HOST-1", "CLI-VID-1", "CLI-TIER-1", "CF-HOL-1", "TS-HOST-1"]
     }
   },
   "category": {

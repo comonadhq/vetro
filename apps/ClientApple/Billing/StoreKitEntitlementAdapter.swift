@@ -1,6 +1,9 @@
 import CoreProtocol
 import Foundation
 import StoreKit
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 enum ClientSubscriptionTier: String, Codable, Equatable, Sendable {
     case free
@@ -267,7 +270,7 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         guard let product = products.first else {
             return .unverified("Product \(productID) is unavailable.")
         }
-        let result = try await product.purchase()
+        let result = try await executePurchase(product)
         switch result {
         case let .success(verification):
             switch verification {
@@ -302,6 +305,23 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
             }
         }
     }
+
+    private func executePurchase(_ product: Product) async throws -> Product.PurchaseResult {
+        #if canImport(UIKit)
+            if let scene = await Self.activePurchaseScene() {
+                return try await product.purchase(confirmIn: scene)
+            }
+        #endif
+        return try await product.purchase()
+    }
+
+    #if canImport(UIKit)
+        @MainActor
+        private static func activePurchaseScene() -> UIWindowScene? {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        }
+    #endif
 }
 
 actor StoreKitEntitlementAdapter {
