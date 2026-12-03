@@ -224,6 +224,40 @@ struct HostDisplayFocusRound4Tests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Disconnect releases virtual display within shared deadline when input teardown stalls")
+    func disconnectReleasesVirtualDisplayWhenInputTeardownStalls() async throws {
+        let fixture = try await startSessionWithVirtualDisplay()
+        let policyGate = Round4PauseGate()
+        await policyGate.armNext()
+        let blockerTask = Task { @MainActor in
+            await fixture.controller.serializeOnInputPolicyQueue {
+                await policyGate.intercept()
+            }
+        }
+        await policyGate.waitForEntry()
+
+        let disconnectTask = Task { @MainActor in
+            await fixture.controller.handleSessionEvent(
+                .disconnected(
+                    sessionID: fixture.sessionID,
+                    peerPublicKey: NoisePrivateKey().publicKey,
+                    wasPreempted: false
+                )
+            )
+        }
+        try await Task.sleep(for: .milliseconds(350))
+        let leaseWhileInputStalled = await fixture.manager.hasActiveLease
+        let receiptWhileInputStalled = fixture.controller.lastVirtualDisplayReleaseReceipt
+        await policyGate.release()
+        await blockerTask.value
+        await disconnectTask.value
+
+        #expect(leaseWhileInputStalled == false)
+        #expect(receiptWhileInputStalled == .removed)
+        await fixture.client.close()
+        await fixture.controller.stopHosting()
+    }
 }
 
 private struct VirtualSessionFixture {

@@ -203,7 +203,12 @@
         }
 
         public func release(ownerID: UUID) async -> DisplayReleaseReceipt {
-            let effectiveDeadline = ContinuousClock.now + removalTimeout
+            await release(ownerID: ownerID, deadline: nil)
+        }
+
+        public func release(ownerID: UUID, deadline: ContinuousClock.Instant?) async -> DisplayReleaseReceipt {
+            let defaultDeadline = ContinuousClock.now + removalTimeout
+            let effectiveDeadline = deadline.map { min($0, defaultDeadline) } ?? defaultDeadline
             ownerReleaseGeneration[ownerID, default: 0] &+= 1
             if let existing = activeLease, existing.ownerID == ownerID {
                 activeLease = nil

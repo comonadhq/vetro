@@ -26,6 +26,7 @@ public protocol VirtualDisplayProviding: Sendable {
     func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution
     func invalidateOwner(_ ownerID: UUID) async
     func release(ownerID: UUID) async -> DisplayReleaseReceipt
+    func release(ownerID: UUID, deadline: ContinuousClock.Instant?) async -> DisplayReleaseReceipt
     func releaseAll() async -> DisplayReleaseReceipt
     func releaseAll(deadline: ContinuousClock.Instant?) async -> DisplayReleaseReceipt
     func activeVirtualDisplayID(for ownerID: UUID) async -> UInt32?
@@ -33,6 +34,10 @@ public protocol VirtualDisplayProviding: Sendable {
 }
 
 public extension VirtualDisplayProviding {
+    func release(ownerID: UUID, deadline _: ContinuousClock.Instant?) async -> DisplayReleaseReceipt {
+        await release(ownerID: ownerID)
+    }
+
     func releaseAll(deadline _: ContinuousClock.Instant?) async -> DisplayReleaseReceipt {
         await releaseAll()
     }

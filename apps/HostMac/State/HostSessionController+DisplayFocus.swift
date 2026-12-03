@@ -186,14 +186,20 @@ extension HostSessionController {
             _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
         }
         if let releaseInputReason {
-            await endSessionSerialized(sessionID, reason: releaseInputReason)
+            let inputTask = Task { @MainActor [weak self] in
+                await self?.endSessionSerialized(sessionID, reason: releaseInputReason)
+            }
+            _ = await TeardownDeadline.wait(for: inputTask, until: subDeadline(within: deadline))
         }
         let captureStopTask = Task { [captureCoordinator] in
             await captureCoordinator.stop(ownerID: sessionID)
         }
         _ = await TeardownDeadline.wait(for: captureStopTask, until: subDeadline(within: deadline))
         if let sessionID {
-            surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
+            surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(
+                ownerID: sessionID,
+                deadline: deadline
+            )
         }
     }
 
