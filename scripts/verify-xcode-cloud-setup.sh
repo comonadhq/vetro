@@ -26,11 +26,11 @@ if CI_BUILD_NUMBER=0 "$REPO_ROOT/apps/ci_scripts/ci_post_clone.sh" >/dev/null 2>
   exit 1
 fi
 
-rm -rf "$REPO_ROOT/apps/Vetro.xcodeproj"
+GENERATED_RESOLVED="$REPO_ROOT/apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+rm -f "$GENERATED_RESOLVED"
 CI_BUILD_NUMBER=42 "$REPO_ROOT/apps/ci_scripts/ci_post_clone.sh"
 
 test -f "$REPO_ROOT/apps/Vetro.xcodeproj/xcshareddata/xcschemes/VetroClient.xcscheme"
-GENERATED_RESOLVED="$REPO_ROOT/apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 test -f "$GENERATED_RESOLVED"
 cmp -s "$REPO_ROOT/Config/Package.resolved" "$GENERATED_RESOLVED"
 
