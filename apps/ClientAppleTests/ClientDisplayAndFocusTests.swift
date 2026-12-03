@@ -338,6 +338,83 @@ struct ClientDisplayAndFocusTests {
     }
 }
 
+extension ClientDisplayAndFocusTests {
+    @Test("Early recovery keyframe before unavailable outcome does not poison recovery revision floor")
+    func earlyRecoveryKeyframeDoesNotPoisonUnavailableRevisionFloor() throws {
+        let (rawKey, rawDelta) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        let sink = SpyVideoDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+
+        renderer.applyAuthoritativeSurfaceRevision(1)
+        let rev1Key = try makeH264Packet(
+            surfaceRevision: 1,
+            sequence: 0,
+            timestampUs: 1_000_000,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(renderer.presentedSurfaceRevision == 1)
+
+        let earlyRev2Key = try makeH264Packet(
+            surfaceRevision: 2,
+            sequence: 0,
+            timestampUs: 1_016_667,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(earlyRev2Key) == .rendered(sequence: 0, isKeyframe: true))
+        sink.markReadyForDisplay()
+        #expect(renderer.presentedSurfaceRevision == 2)
+
+        renderer.applyAuthoritativeSurfaceRevision(0)
+        #expect(renderer.presentedSurfaceRevision == nil)
+
+        let staleRev1Delta = try makeH264Packet(
+            surfaceRevision: 1,
+            sequence: 1,
+            timestampUs: 1_020_000,
+            isKeyframe: false,
+            payload: rawDelta.payload
+        )
+        #expect(renderer.decodeFrame(staleRev1Delta) == .droppedAwaitingKeyframe)
+
+        let requestsBeforeRecovery = renderer.keyframeRequestCount
+        renderer.applyAuthoritativeSurfaceRevision(2)
+        #expect(renderer.keyframeRequestCount == requestsBeforeRecovery + 1)
+
+        let recoveredRev2Key = try makeH264Packet(
+            surfaceRevision: 2,
+            sequence: 2,
+            timestampUs: 1_033_333,
+            isKeyframe: true,
+            payload: rawKey.payload
+        )
+        #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 2, isKeyframe: true))
+        sink.markReadyForDisplay()
+        #expect(renderer.presentedSurfaceRevision == 2)
+    }
+}
+
+private func makeH264Packet(
+    surfaceRevision: UInt64,
+    sequence: UInt64,
+    timestampUs: UInt64,
+    isKeyframe: Bool,
+    payload: Data
+) throws -> VideoFramePacket {
+    try VideoFramePacket(
+        surfaceRevision: surfaceRevision,
+        sequence: sequence,
+        timestampUs: timestampUs,
+        codec: .h264,
+        isKeyframe: isKeyframe,
+        width: 320,
+        height: 180,
+        payload: payload
+    )
+}
+
 @MainActor
 private func verifyWriteFailureAndTimeoutResync(
     store: WorkspaceStore,

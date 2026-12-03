@@ -191,6 +191,8 @@ final class HardwareVideoRenderer {
     private(set) var presentedSurfaceRevision: UInt64?
     private var pendingSurfaceRevision: UInt64?
     private var minimumAcceptedSurfaceRevision: UInt64 = 1
+    private var lastAuthoritativeNonZeroRevision: UInt64 = 0
+    private var flushedEarlySurfaceRevision: UInt64 = 0
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -230,12 +232,19 @@ final class HardwareVideoRenderer {
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
         minimumAcceptedSurfaceRevision = 1
+        lastAuthoritativeNonZeroRevision = 0
+        flushedEarlySurfaceRevision = 0
     }
 
     func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
         if revision == 0 {
-            let current = pendingSurfaceRevision ?? presentedSurfaceRevision ?? 0
-            let floor = max(minimumAcceptedSurfaceRevision, current &+ 1)
+            let nextAuthoritative = lastAuthoritativeNonZeroRevision < .max
+                ? lastAuthoritativeNonZeroRevision + 1
+                : .max
+            let floor = max(minimumAcceptedSurfaceRevision, nextAuthoritative)
+            if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current >= floor {
+                flushedEarlySurfaceRevision = max(flushedEarlySurfaceRevision, current)
+            }
             minimumAcceptedSurfaceRevision = floor
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
@@ -243,7 +252,11 @@ final class HardwareVideoRenderer {
             converter.reset()
             recoveryState = .awaitingKeyframe
             lastSequence = nil
+            keyframeRequestInFlight = false
             return
+        }
+        if revision > lastAuthoritativeNonZeroRevision {
+            lastAuthoritativeNonZeroRevision = revision
         }
         if revision > minimumAcceptedSurfaceRevision {
             minimumAcceptedSurfaceRevision = revision
@@ -255,6 +268,12 @@ final class HardwareVideoRenderer {
             converter.reset()
             recoveryState = .awaitingKeyframe
             lastSequence = nil
+            keyframeRequestInFlight = false
+        } else if pendingSurfaceRevision == nil,
+                  presentedSurfaceRevision == nil,
+                  flushedEarlySurfaceRevision >= revision {
+            flushedEarlySurfaceRevision = 0
+            requestKeyframeIfNeeded()
         }
     }
 
@@ -359,6 +378,9 @@ final class HardwareVideoRenderer {
             }
             recoveryState = .streaming
             keyframeRequestInFlight = false
+            if packet.surfaceRevision >= flushedEarlySurfaceRevision {
+                flushedEarlySurfaceRevision = 0
+            }
             renderedFrameCount += 1
             activeCodec = packet.codec
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))

@@ -9,7 +9,7 @@ import UIKit
 @testable import VetroClient
 
 @MainActor
-private final class SpyVideoDisplaySink: VideoSampleDisplaySink {
+final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     var layerStatus: DisplayLayerStatus = .rendering
     var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
