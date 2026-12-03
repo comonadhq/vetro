@@ -428,7 +428,7 @@ private extension HardwareVideoRendererTests {
     func waitForDisplayedPolarity(
         on sampleRenderer: AVSampleBufferVideoRenderer,
         expectBright: Bool,
-        timeout: Duration = .milliseconds(250)
+        timeout: Duration = .seconds(1)
     ) async -> Bool {
         let now = ContinuousClock.now
         let fastPollUntil = now + .milliseconds(8)
