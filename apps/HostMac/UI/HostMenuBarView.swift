@@ -189,6 +189,11 @@ struct HostMenuBarView: View {
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
             }
+            if let surfaceSummary = controller.surfaceStatusSummary {
+                Text("Surface: \(surfaceSummary)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -292,7 +297,7 @@ struct HostMenuBarView: View {
             Spacer()
             Button("Quit") {
                 Task {
-                    await controller.stopHosting()
+                    await controller.shutdownForTermination()
                     NSApplication.shared.terminate(nil)
                 }
             }

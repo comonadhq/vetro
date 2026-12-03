@@ -251,6 +251,7 @@ private func makeTailscaleCaptureController(
         inputInjector: StubHIDInjector(),
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "127.0.0.1" },
         tailscaleLocalAPIClient: localAPI,
         tailscalePeerPolicy: .anyOnlineTailnetPeer,

@@ -350,6 +350,7 @@ struct HostFailoverAndCongestionTests {
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
             controlHeartbeatPolicy: heartbeatPolicy,
             tunnelCongestionSampleInterval: congestionInterval
         )
@@ -377,10 +378,13 @@ struct HostFailoverAndCongestionTests {
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: payload))
         let reply = try await client.receiveFrame()
-        #expect(reply.channel == .control)
-        let message = try ControlMessage.decode(reply.payload)
-        guard case .welcome = message else {
-            Issue.record("Expected welcome reply, got \(message)")
+        guard case .welcome = try ControlMessage.decode(reply.payload) else {
+            Issue.record("Expected welcome reply")
+            return
+        }
+        let surfaceReply = try await client.receiveFrame()
+        guard case .surfaceChanged = try ControlMessage.decode(surfaceReply.payload) else {
+            Issue.record("Expected initial surfaceChanged after welcome")
             return
         }
     }

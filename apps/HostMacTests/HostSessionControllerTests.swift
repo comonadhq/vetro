@@ -154,7 +154,8 @@ struct HostSessionControllerTests {
             captureSource: captureSource,
             inputInjector: injector,
             accessibilityChecker: accessChecker,
-            screenRecordingChecker: screenChecker
+            screenRecordingChecker: screenChecker,
+            displayBoundsResolver: { _ in .defaultBounds }
         )
 
         try await controller.startHosting(port: 0)

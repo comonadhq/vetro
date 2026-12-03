@@ -32,6 +32,7 @@ func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
         inputInjector: injector,
         accessibilityChecker: accessChecker,
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        displayBoundsResolver: { _ in .defaultBounds },
         tailscaleLocalAPIClient: nil
     )
     return HostTestFixture(
@@ -353,6 +354,18 @@ func sendHelloAndAwaitWelcome(
     deviceName: String,
     supportsHEVC: Bool
 ) async throws -> Bool {
+    try await sendHelloAndAwaitWelcomeWithSurface(
+        on: client,
+        deviceName: deviceName,
+        supportsHEVC: supportsHEVC
+    ).inputEnabled
+}
+
+func sendHelloAndAwaitWelcomeWithSurface(
+    on client: ClientQuicTransport,
+    deviceName: String,
+    supportsHEVC: Bool
+) async throws -> (inputEnabled: Bool, outcome: SurfaceOutcome?) {
     let payload = try ControlMessage.hello(
         protocolVersion: ControlMessage.currentProtocolVersion,
         deviceName: deviceName,
@@ -364,9 +377,24 @@ func sendHelloAndAwaitWelcome(
     let message = try ControlMessage.decode(reply.payload)
     guard case let .welcome(_, _, _, inputEnabled) = message else {
         Issue.record("Expected welcome control reply after hello, got \(message)")
-        return false
+        return (false, nil)
     }
-    return inputEnabled
+    let surfaceReply = try await client.receiveFrame()
+    #expect(surfaceReply.channel == .control)
+    let surfaceMessage = try ControlMessage.decode(surfaceReply.payload)
+    guard case let .surfaceChanged(outcome) = surfaceMessage else {
+        Issue.record("Expected initial surfaceChanged after welcome, got \(surfaceMessage)")
+        return (inputEnabled, nil)
+    }
+    return (inputEnabled, outcome)
+}
+
+func awaitNextSurfaceRevision(on client: ClientQuicTransport) async throws -> UInt64 {
+    let reply = try await client.receiveFrame()
+    if case let .surfaceChanged(outcome) = try ControlMessage.decode(reply.payload) {
+        return outcome.surfaceRevision
+    }
+    return 0
 }
 
 func makeTestPixelBuffer(width: Int, height: Int) throws -> CapturedPixelBuffer {

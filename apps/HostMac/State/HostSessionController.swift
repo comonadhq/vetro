@@ -9,6 +9,7 @@ import Observation
 import RateControl
 import Synchronization
 import TransportCore
+import VirtualDisplayRuntime
 
 final class WelcomeFrameGate: Sendable {
     private struct GateState {
@@ -103,7 +104,8 @@ final class HostSessionController {
     let peerStore: any PeerStore
     let accessibilityChecker: any AccessibilityPermissionChecking
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
-    let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds
+    let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
+    let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
     let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
@@ -146,8 +148,8 @@ final class HostSessionController {
     var accessibilityBannerMessage: String?
     var screenRecordingBannerMessage: String?
     var activeSessionID: UUID?
-    var activeSessionHasDisplayBounds = false
     var activeSessionWelcomeSent = false
+    var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
     var activeShortAuthenticationString: String?
@@ -168,7 +170,9 @@ final class HostSessionController {
         inputInjector: any HIDEventInjector = CGEventInjector(),
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
-        displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds = { DisplayBounds.forDisplay($0) },
+        displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
+        virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
+        windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
@@ -185,6 +189,7 @@ final class HostSessionController {
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
+        self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
         self.tailscalePeerPolicy = tailscalePeerPolicy
@@ -199,7 +204,11 @@ final class HostSessionController {
         self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
-        inputEngine = InputEngine(injector: inputInjector, permissionChecker: accessibilityChecker)
+        inputEngine = InputEngine(
+            injector: inputInjector,
+            permissionChecker: accessibilityChecker,
+            liveWindowChecker: windowGeometryChecker
+        )
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
         loadSavedCloudflareDraft()
 
@@ -242,6 +251,7 @@ final class HostSessionController {
         }
         listeningPort = boundPort
         isHosting = true
+        installDisplayReconfigurationObserver()
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers
@@ -269,9 +279,11 @@ final class HostSessionController {
             }
             await previousStop?.value
             stopTunnelCongestionSampler()
+            stopDisplayReconfigurationObserver()
             await stopCloudflareTunnel()
             await endSessionSerialized(nil, reason: .stopHosting)
             await captureCoordinator.stop()
+            surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll()
             await server?.stop()
             if hostingEpoch == stopEpoch {
                 clearActiveSessionState()
@@ -357,6 +369,9 @@ final class HostSessionController {
             clearActiveSessionState()
             await endSessionSerialized(revokedSessionID, reason: .revocation)
             await captureCoordinator.stop(ownerID: revokedSessionID)
+            if let revokedSessionID {
+                await releaseVirtualDisplayForSession(revokedSessionID)
+            }
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
@@ -418,8 +433,8 @@ extension HostSessionController {
         isCaptureActive = false
         activeSessionID = nil
         activeTransportKind = .localNetwork
-        activeSessionHasDisplayBounds = false
         activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
         activePeerPublicKey = nil
         activePeerName = nil
         activeShortAuthenticationString = nil

@@ -1,0 +1,196 @@
+import CapturePipeline
+import CoreProtocol
+import CoreVideo
+import Foundation
+@testable import VetroHost
+
+actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
+    var displays: [DisplayDescriptor]
+    var windows: [AdvertisedWindowEntry]
+    var listFailure: CaptureError?
+    private var activeWindowStreamID: UUID?
+    private var windowInactiveHandlers: [UUID: @Sendable () -> Void] = [:]
+
+    init(displays: [DisplayDescriptor], windows: [AdvertisedWindowEntry] = []) {
+        self.displays = displays
+        self.windows = windows
+    }
+
+    func setDisplays(_ next: [DisplayDescriptor]) {
+        displays = next
+    }
+
+    func setWindows(_ next: [AdvertisedWindowEntry]) {
+        windows = next
+    }
+
+    func setListFailure(_ error: CaptureError?) {
+        listFailure = error
+    }
+
+    func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
+        if let listFailure {
+            throw listFailure
+        }
+        return displays
+    }
+
+    func startCapture(
+        streamID _: UUID,
+        displayID: UInt32,
+        configuration _: VideoEncoderConfiguration,
+        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void
+    ) async throws(CaptureError) {
+        if let listFailure {
+            throw listFailure
+        }
+        guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
+    }
+
+    func stopCapture(streamID _: UUID?) async {}
+
+    func listWindows(catalogRevision: UInt64) async throws(CaptureError) -> [AdvertisedWindowEntry] {
+        if let listFailure {
+            throw listFailure
+        }
+        return windows.compactMap { entry in
+            guard let id = try? WindowIdentity(
+                      windowID: entry.descriptor.identity.windowID,
+                      ownerPID: entry.descriptor.identity.ownerPID,
+                      catalogRevision: catalogRevision
+                  ),
+                  let desc = try? WindowDescriptor(
+                      identity: id,
+                      title: entry.descriptor.title,
+                      applicationName: entry.descriptor.applicationName,
+                      bundleID: entry.descriptor.bundleID,
+                      availability: entry.descriptor.availability
+                  )
+            else { return nil }
+            return AdvertisedWindowEntry(
+                descriptor: desc,
+                windowFrameGlobalPoints: entry.windowFrameGlobalPoints,
+                scaleFactor: entry.scaleFactor
+            )
+        }
+    }
+
+    func startWindowCapture(
+        streamID: UUID,
+        identity: WindowIdentity,
+        configuration _: VideoEncoderConfiguration,
+        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
+        onInactive: @escaping @Sendable () -> Void
+    ) async throws(CaptureError) {
+        guard windows.contains(where: {
+            $0.descriptor.identity.windowID == identity.windowID
+                && $0.descriptor.identity.ownerPID == identity.ownerPID
+        }) else {
+            throw .windowNotFound(identity.windowID)
+        }
+        activeWindowStreamID = streamID
+        windowInactiveHandlers[streamID] = onInactive
+    }
+
+    func triggerActiveWindowInactive() {
+        guard let id = activeWindowStreamID else { return }
+        windowInactiveHandlers[id]?()
+    }
+}
+
+actor StubVirtualDisplayProvider: VirtualDisplayProviding {
+    private let captureDouble: HostSurfaceCaptureDouble
+    var activeOwner: UUID?
+    var activeID: UInt32?
+    var activeAspect: DisplayAspect?
+    var activeMode: RetinaDisplayMode?
+    var failNextApply = false
+    var unavailable = false
+    var releaseCount = 0
+    var releaseAllCount = 0
+
+    init(captureDouble: HostSurfaceCaptureDouble) {
+        self.captureDouble = captureDouble
+    }
+
+    func setFailNextApply(_ value: Bool) {
+        failNextApply = value
+    }
+
+    func setUnavailable(_ value: Bool) {
+        unavailable = value
+    }
+
+    func configure(ownerID: UUID, request: VirtualDisplayRequest) async -> VirtualDisplayResolution {
+        if unavailable {
+            return .physicalDisplayRequired(.unavailable)
+        }
+        let mode = RetinaDisplayMode.resolve(request)
+        if activeOwner == ownerID, let existingID = activeID, let existingMode = activeMode {
+            if failNextApply {
+                failNextApply = false
+                return .unchanged(id: existingID, mode: existingMode, rejection: .applyRejected)
+            }
+            activeMode = mode
+            activeAspect = request.aspect
+            await addOrUpdateVirtualDisplay(id: existingID, mode: mode)
+            return .virtualDisplay(id: existingID, mode: mode)
+        }
+        let id: UInt32 = 777
+        activeOwner = ownerID
+        activeID = id
+        activeMode = mode
+        activeAspect = request.aspect
+        await addOrUpdateVirtualDisplay(id: id, mode: mode)
+        return .virtualDisplay(id: id, mode: mode)
+    }
+
+    func invalidateOwner(_: UUID) async {}
+
+    func release(ownerID: UUID) async -> DisplayReleaseReceipt {
+        if activeOwner == ownerID {
+            releaseCount += 1
+            activeOwner = nil
+            activeID = nil
+            activeMode = nil
+            activeAspect = nil
+            await removeVirtualDisplay(id: 777)
+        }
+        return .removed
+    }
+
+    func releaseAll() async -> DisplayReleaseReceipt {
+        releaseAllCount += 1
+        activeOwner = nil
+        activeID = nil
+        activeMode = nil
+        activeAspect = nil
+        await removeVirtualDisplay(id: 777)
+        return .removed
+    }
+
+    func activeVirtualDisplayID(for ownerID: UUID) async -> UInt32? {
+        activeOwner == ownerID ? activeID : nil
+    }
+
+    func activeVirtualDisplayAspect(for ownerID: UUID) async -> DisplayAspect? {
+        activeOwner == ownerID ? activeAspect : nil
+    }
+
+    private func addOrUpdateVirtualDisplay(id: UInt32, mode: RetinaDisplayMode) async {
+        var current = await captureDouble.displays.filter { $0.id != id }
+        current.append(DisplayDescriptor(
+            id: id,
+            name: "Vetro Display",
+            width: UInt16(clamping: mode.pointWidth),
+            height: UInt16(clamping: mode.pointHeight),
+            scaleFactor: 2
+        ))
+        await captureDouble.setDisplays(current)
+    }
+
+    private func removeVirtualDisplay(id: UInt32) async {
+        let filtered = await captureDouble.displays.filter { $0.id != id }
+        await captureDouble.setDisplays(filtered)
+    }
+}

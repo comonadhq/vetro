@@ -23,7 +23,8 @@ struct HostSessionConcurrencyTests {
             captureSource: StubDisplayCaptureSource(displays: [display]),
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -88,7 +89,8 @@ struct HostSessionConcurrencyTests {
             captureSource: captureSource,
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -113,12 +115,21 @@ struct HostSessionConcurrencyTests {
         #expect(try ControlMessage.decode(secondUpdate.payload) == .setInputEnabled(false))
 
         await captureSource.setStartFailure(nil)
-        #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "NoCapture iPhone", supportsHEVC: true))
+        let secondReply = try await sendHelloAndAwaitWelcomeWithSurface(
+            on: client,
+            deviceName: "NoCapture iPhone",
+            supportsHEVC: true
+        )
+        #expect(secondReply.inputEnabled)
+        let activeRevision = try #require(secondReply.outcome?.surfaceRevision)
+        #expect(activeRevision > 0)
         #expect(controller.isCaptureActive)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)))
 
-        let move = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
-            .encode()
+        let move = try SurfaceInput(
+            surfaceRevision: activeRevision,
+            event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move))
         try await waitUntilMain { injector.hasMouseMoveAction() }
 
@@ -140,7 +151,8 @@ struct HostSessionConcurrencyTests {
             ),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -191,7 +203,8 @@ struct HostSessionConcurrencyTests {
             captureSource: captureSource,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -302,8 +315,10 @@ struct HostSessionConcurrencyTests {
         #expect(controller.activeSessionID == replacement.sessionID)
         #expect(await controller.captureCoordinator.isCapturing == false)
     }
+}
 
-    private func makeConcurrencyPeerSession(peerID: String, transport: PeerTransportKind) -> AuthenticatedPeerSession {
+private extension HostSessionConcurrencyTests {
+    func makeConcurrencyPeerSession(peerID: String, transport: PeerTransportKind) -> AuthenticatedPeerSession {
         AuthenticatedPeerSession(
             sessionID: UUID(),
             peerID: peerID,
@@ -315,7 +330,7 @@ struct HostSessionConcurrencyTests {
         )
     }
 
-    private func pairInteractiveClient(
+    func pairInteractiveClient(
         controller: HostSessionController,
         hostKey: NoisePrivateKey,
         clientName: String
@@ -335,7 +350,7 @@ struct HostSessionConcurrencyTests {
         return try (client, #require(controller.activeSessionID))
     }
 
-    private func isSessionInputEnabled(_ phase: SessionPhase?) -> Bool {
+    func isSessionInputEnabled(_ phase: SessionPhase?) -> Bool {
         if case let .active(_, inputEnabled, _) = phase {
             return inputEnabled
         }
@@ -361,7 +376,8 @@ struct HostWelcomeGateTests {
             captureSource: captureSource,
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -419,7 +435,8 @@ struct HostWelcomeGateTests {
             encoderFactory: { _ in encoder },
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)

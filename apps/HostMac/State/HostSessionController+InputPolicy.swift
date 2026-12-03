@@ -83,7 +83,7 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch else {
             return
         }
-        let advertisedInputEnabled = enabled && activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+        let advertisedInputEnabled = enabled && hasReadySurface && !isViewOnly && !isForcedViewOnly
         if notifyClient,
            activeSessionWelcomeSent,
            let targetSessionID,
@@ -144,12 +144,12 @@ extension HostSessionController {
 
     func syncStableSessionInputState(for sessionID: UUID, on host: HostSessionArbiter) async -> Bool? {
         while activeSessionID == sessionID {
-            let targetInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            let targetInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
             await syncSessionInputState(targetInputEnabled, for: sessionID, on: host)
             guard activeSessionID == sessionID else {
                 return nil
             }
-            let latestInputEnabled = activeSessionHasDisplayBounds && !isViewOnly && !isForcedViewOnly
+            let latestInputEnabled = hasReadySurface && !isViewOnly && !isForcedViewOnly
             if latestInputEnabled == targetInputEnabled {
                 return latestInputEnabled
             }
@@ -160,7 +160,7 @@ extension HostSessionController {
     func syncSessionInputState(_ enabled: Bool, for sessionID: UUID, on host: HostSessionArbiter) async {
         if enabled {
             try? await host.setInputEnabled(true, forSession: sessionID)
-            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, activeSessionHasDisplayBounds else {
+            guard activeSessionID == sessionID, !isViewOnly, !isForcedViewOnly, hasReadySurface else {
                 return
             }
             await inputEngine.setInputEnabled(true, forSession: sessionID)
@@ -178,7 +178,7 @@ extension HostSessionController {
         guard inputPolicyEpoch == epoch, let targetSessionID, activeSessionID == targetSessionID else {
             return
         }
-        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && activeSessionHasDisplayBounds
+        let sessionInputEnabled = !isViewOnly && !isForcedViewOnly && hasReadySurface
         try? await sessionArbiter?.setInputEnabled(sessionInputEnabled, forSession: targetSessionID)
         guard inputPolicyEpoch == epoch, activeSessionID == targetSessionID else {
             return

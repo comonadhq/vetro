@@ -1,0 +1,365 @@
+import CapturePipeline
+import CoreProtocol
+import Foundation
+import InputEngine
+import NetworkAdapters
+import RateControl
+
+struct HostDisplaySurfaceState {
+    var activeOutcome: SurfaceOutcome?
+    var activeCodec: VideoCodec = .hevc
+    var activeWelcomeGate: WelcomeFrameGate?
+    var windowCatalogRevision = RevisionCounter()
+    var advertisedWindows: [WindowIdentity: AdvertisedWindowEntry] = [:]
+    var activeVirtualAspect: DisplayAspect?
+    var lastReleaseReceipt: DisplayReleaseReceipt?
+    var surfaceStatusSummary: String?
+    var displayObserver: DisplayReconfigurationObserver?
+    var surfaceOperationEpoch: UInt64 = 0
+
+    mutating func resetForNewSession() {
+        activeOutcome = nil
+        activeWelcomeGate = nil
+        windowCatalogRevision = RevisionCounter()
+        advertisedWindows.removeAll()
+        activeVirtualAspect = nil
+        surfaceStatusSummary = nil
+        surfaceOperationEpoch &+= 1
+    }
+}
+
+struct VirtualDisplayApplyContext {
+    let requestID: UUID
+    let request: VirtualDisplayRequest
+    let hadVirtualBefore: Bool
+    let opEpoch: UInt64
+    let sessionID: UUID
+}
+
+struct DisplayFallbackRequest {
+    let requestID: UUID?
+    let opEpoch: UInt64
+    let reason: SurfaceUnavailableReason
+    let rejection: SurfaceRejectionReason?
+    let sessionID: UUID
+}
+
+struct DisplayActivationOptions {
+    let displayID: UInt32?
+    let isVirtual: Bool
+    let aspect: DisplayAspect?
+    let codec: VideoCodec
+    let welcomeGate: WelcomeFrameGate
+}
+
+extension HostSessionController {
+    var hasReadySurface: Bool {
+        (surfaceState.activeOutcome?.surfaceRevision ?? 0) > 0
+    }
+
+    var activeSurfaceOutcome: SurfaceOutcome? {
+        surfaceState.activeOutcome
+    }
+
+    var surfaceStatusSummary: String? {
+        surfaceState.surfaceStatusSummary
+    }
+
+    var lastVirtualDisplayReleaseReceipt: DisplayReleaseReceipt? {
+        surfaceState.lastReleaseReceipt
+    }
+
+    func installDisplayReconfigurationObserver() {
+        guard surfaceState.displayObserver == nil else {
+            return
+        }
+        surfaceState.displayObserver = DisplayReconfigurationObserver { [weak self] in
+            Task { @MainActor [weak self] in
+                await self?.handleSystemDisplaysReconfigured()
+            }
+        }
+    }
+
+    func stopDisplayReconfigurationObserver() {
+        surfaceState.displayObserver = nil
+    }
+
+    func shutdownForTermination() async {
+        if let activeID = activeSessionID {
+            await virtualDisplayManager.invalidateOwner(activeID)
+        }
+        await stopHosting()
+        surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll()
+    }
+
+    func releaseVirtualDisplayForSession(_ sessionID: UUID) async {
+        await virtualDisplayManager.invalidateOwner(sessionID)
+        surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
+    }
+
+    func startInitialSurfaceForSession(
+        sessionID: UUID,
+        codec: VideoCodec,
+        welcomeGate: WelcomeFrameGate
+    ) async -> SurfaceOutcome {
+        surfaceState.activeCodec = codec
+        surfaceState.activeWelcomeGate = welcomeGate
+        let initialDisplayID = await listAdvertisedDisplays(for: sessionID)?.first?.id
+        let options = DisplayActivationOptions(
+            displayID: initialDisplayID,
+            isVirtual: false,
+            aspect: nil,
+            codec: codec,
+            welcomeGate: welcomeGate
+        )
+        let result = await activateDisplaySurface(options, sessionID: sessionID)
+        switch result {
+        case let .success(receipt):
+            if let outcome = try? SurfaceOutcome(
+                requestID: nil,
+                surfaceRevision: receipt.token.revision,
+                surface: receipt.surface
+            ) {
+                applyLocalSurfaceOutcome(outcome)
+                return outcome
+            }
+        case let .failure(error):
+            let unavailable = unavailableOutcome(for: error, requestID: nil, rejection: nil)
+            applyLocalSurfaceOutcome(unavailable)
+            return unavailable
+        }
+        let fallback = SurfaceOutcome.unavailable(.captureFailed)
+        applyLocalSurfaceOutcome(fallback)
+        return fallback
+    }
+
+    func handleSelectDisplay(
+        requestID: UUID,
+        displayID: UInt32,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        let opEpoch = beginSurfaceOperation()
+        let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
+        let isVirtual = virtualID == displayID
+        let aspect = isVirtual ? await virtualDisplayManager.activeVirtualDisplayAspect(for: sessionID) : nil
+        let gate = surfaceState.activeWelcomeGate ?? makeOpenWelcomeGate()
+        let options = DisplayActivationOptions(
+            displayID: displayID,
+            isVirtual: isVirtual,
+            aspect: aspect,
+            codec: surfaceState.activeCodec,
+            welcomeGate: gate
+        )
+        let result = await activateDisplaySurface(options, sessionID: sessionID)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            return
+        }
+        switch result {
+        case let .success(receipt):
+            if let outcome = try? SurfaceOutcome(
+                requestID: requestID,
+                surfaceRevision: receipt.token.revision,
+                surface: receipt.surface
+            ) {
+                await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+            }
+        case let .failure(error):
+            await pushLatestDisplays(sessionID: sessionID, on: host)
+            let rejection: SurfaceRejectionReason = switch error {
+            case .displayNotFound, .noDisplaysAvailable:
+                .displayNotFound
+            case .surfaceRevisionExhausted:
+                .revisionExhausted
+            default:
+                .captureFailed
+            }
+            let outcome = unavailableOutcome(for: error, requestID: requestID, rejection: rejection)
+            await publishSurfaceOutcome(outcome, sessionID: sessionID, on: host)
+        }
+    }
+
+    func handleConfigureVirtualDisplay(
+        requestID: UUID,
+        request: VirtualDisplayRequest?,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard !isViewOnly, !isForcedViewOnly else {
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .viewOnlyBlocked,
+                sessionID: sessionID,
+                on: host
+            )
+            return
+        }
+        let opEpoch = beginSurfaceOperation()
+        let hadVirtualBefore = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID) != nil
+        guard let request else {
+            await disableVirtualDisplay(requestID: requestID, opEpoch: opEpoch, sessionID: sessionID, on: host)
+            return
+        }
+        let resolution = await virtualDisplayManager.configure(ownerID: sessionID, request: request)
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            if !hadVirtualBefore {
+                _ = await virtualDisplayManager.release(ownerID: sessionID)
+            }
+            return
+        }
+        guard !isViewOnly, !isForcedViewOnly else {
+            if !hadVirtualBefore {
+                surfaceState.lastReleaseReceipt = await virtualDisplayManager.release(ownerID: sessionID)
+            }
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .viewOnlyBlocked,
+                sessionID: sessionID,
+                on: host
+            )
+            return
+        }
+        let context = VirtualDisplayApplyContext(
+            requestID: requestID,
+            request: request,
+            hadVirtualBefore: hadVirtualBefore,
+            opEpoch: opEpoch,
+            sessionID: sessionID
+        )
+        await applyVirtualDisplayResolution(resolution, context: context, on: host)
+    }
+
+    func handleListWindows(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        let nextRevision: UInt64
+        do {
+            nextRevision = try surfaceState.windowCatalogRevision.next()
+        } catch {
+            let exhausted = SurfaceOutcome.unavailable(
+                .revisionExhausted,
+                requestID: requestID,
+                rejection: .revisionExhausted
+            )
+            await publishSurfaceOutcome(exhausted, sessionID: sessionID, on: host)
+            return
+        }
+        let entries = await (try? captureCoordinator.listWindows(catalogRevision: nextRevision)) ?? []
+        guard activeSessionID == sessionID else {
+            return
+        }
+        surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: entries.map { ($0.descriptor.identity, $0) })
+        await sendControl(
+            .windowList(requestID: requestID, catalogRevision: nextRevision, windows: entries.map(\.descriptor)),
+            sessionID: sessionID,
+            on: host
+        )
+    }
+
+    func handleFocusWindow(
+        requestID: UUID,
+        identity: WindowIdentity?,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        let opEpoch = beginSurfaceOperation()
+        guard let identity else {
+            let fallback = DisplayFallbackRequest(
+                requestID: requestID,
+                opEpoch: opEpoch,
+                reason: .noDisplays,
+                rejection: nil,
+                sessionID: sessionID
+            )
+            await fallbackToAvailableDisplay(fallback, on: host)
+            return
+        }
+        guard identity.catalogRevision == surfaceState.windowCatalogRevision.current,
+              surfaceState.advertisedWindows[identity] != nil
+        else {
+            await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .staleWindowCatalog,
+                sessionID: sessionID,
+                on: host
+            )
+            return
+        }
+        let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ?? []
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            return
+        }
+        guard let verified = liveWindows.first(where: { $0.descriptor.identity == identity }) else {
+            await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
+            await rejectPreservingCurrentSurface(
+                requestID: requestID,
+                rejection: .windowUnavailable,
+                sessionID: sessionID,
+                on: host
+            )
+            return
+        }
+        await startVerifiedWindowSurface(
+            verified,
+            requestID: requestID,
+            opEpoch: opEpoch,
+            sessionID: sessionID,
+            on: host
+        )
+    }
+
+    func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        await pushLatestDisplays(sessionID: sessionID, on: host)
+        guard activeSessionID == sessionID else {
+            return
+        }
+        let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
+        if let synced = try? SurfaceOutcome(
+            requestID: requestID,
+            surfaceRevision: current.surfaceRevision,
+            surface: current.surface
+        ) {
+            await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
+        }
+    }
+
+    func handleFocusedWindowGeometryInvalidated(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard activeSessionID == sessionID else {
+            return
+        }
+        let opEpoch = beginSurfaceOperation()
+        let fallback = DisplayFallbackRequest(
+            requestID: nil,
+            opEpoch: opEpoch,
+            reason: .windowClosed,
+            rejection: nil,
+            sessionID: sessionID
+        )
+        await fallbackToAvailableDisplay(fallback, on: host)
+    }
+
+    func publishSurfaceOutcome(_ outcome: SurfaceOutcome, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard activeSessionID == sessionID else {
+            return
+        }
+        applyLocalSurfaceOutcome(outcome)
+        await serializeOnInputPolicyQueue { [weak self] in
+            guard let self, self.activeSessionID == sessionID else {
+                return
+            }
+            _ = await self.syncStableSessionInputState(for: sessionID, on: host)
+        }
+        guard activeSessionID == sessionID else {
+            return
+        }
+        await sendControl(.surfaceChanged(outcome), sessionID: sessionID, on: host)
+    }
+
+    func sendControl(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard let payload = try? message.encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        try? await host.sendFrame(frame, forSession: sessionID)
+    }
+}

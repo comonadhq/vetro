@@ -311,4 +311,24 @@ public struct SurfaceOutcome: Equatable, Sendable {
         self.surface = surface
         self.rejection = rejection
     }
+
+    public static func unavailable(
+        _ reason: SurfaceUnavailableReason,
+        requestID: UUID? = nil,
+        rejection: SurfaceRejectionReason? = nil
+    ) -> Self {
+        Self(uncheckedRequestID: requestID, surfaceRevision: 0, surface: .unavailable(reason), rejection: rejection)
+    }
+
+    private init(
+        uncheckedRequestID: UUID?,
+        surfaceRevision: UInt64,
+        surface: SurfaceDescriptor,
+        rejection: SurfaceRejectionReason?
+    ) {
+        requestID = uncheckedRequestID
+        self.surfaceRevision = surfaceRevision
+        self.surface = surface
+        self.rejection = rejection
+    }
 }

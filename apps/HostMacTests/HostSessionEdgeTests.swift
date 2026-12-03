@@ -56,9 +56,12 @@ struct HostSessionEdgeTests {
         let switchPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 20).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: switchPayload))
         try await waitUntilMain { await controller.captureCoordinator.activeDisplay?.id == 20 }
-
-        let move2 = try SurfaceInput(surfaceRevision: 1, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
-            .encode()
+        let switchRevision = try await awaitNextSurfaceRevision(on: client)
+        #expect(switchRevision >= 2)
+        let move2 = try SurfaceInput(
+            surfaceRevision: switchRevision,
+            event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5)
+        ).encode()
         try await client.sendFrame(WireFrame(channel: .input, payload: move2))
         try await waitUntilMain { injector.recordedActions().contains(.mouseMove(x: 2420, y: 50)) }
 
@@ -130,7 +133,8 @@ struct HostSessionEdgeTests {
             },
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -227,7 +231,8 @@ struct HostSessionEdgeTests {
             captureSource: StubDisplayCaptureSource(displays: [display]),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds }
         )
         #expect(controller.hostPublicKey == nil)
         #expect(controller.lastErrorMessage != nil)
@@ -290,7 +295,9 @@ struct HostSessionEdgeTests {
         await replacementClient.close()
         await controller.stopHosting()
     }
+}
 
+extension HostSessionEdgeTests {
     @Test("Pointer input before hello is ignored until display bounds are initialized")
     func pointerInputBeforeHelloIsBlockedUntilDisplayBoundsInitialize() async throws {
         let offsetDisplay = DisplayDescriptor(id: 30, name: "Studio", width: 640, height: 360, scaleFactor: 1)
@@ -342,9 +349,7 @@ struct HostSessionEdgeTests {
         await client.close()
         await controller.stopHosting()
     }
-}
 
-extension HostSessionEdgeTests {
     @Test("Restarting hosting during stopHosting waits for teardown so new QUIC listener stays live")
     func restartDuringStopHostingKeepsNewQUICListenerAlive() async throws {
         let runner = StubHostCloudflaredRunner(stderrLines: [])
@@ -467,20 +472,20 @@ extension HostSessionEdgeTests {
         #expect(controller.activeTransportKind == .localNetwork)
         #expect(controller.isSharingBadgeVisible)
     }
+}
 
-    private func makeEdgePeerSession(
-        peerID: String,
-        sas: String,
-        transport: PeerTransportKind
-    ) -> AuthenticatedPeerSession {
-        AuthenticatedPeerSession(
-            sessionID: UUID(),
-            peerID: peerID,
-            peerPublicKey: NoisePrivateKey().publicKey,
-            shortAuthenticationString: sas,
-            wasNewlyPaired: false,
-            sessionState: SessionStateMachine(),
-            transportKind: transport
-        )
-    }
+private func makeEdgePeerSession(
+    peerID: String,
+    sas: String,
+    transport: PeerTransportKind
+) -> AuthenticatedPeerSession {
+    AuthenticatedPeerSession(
+        sessionID: UUID(),
+        peerID: peerID,
+        peerPublicKey: NoisePrivateKey().publicKey,
+        shortAuthenticationString: sas,
+        wasNewlyPaired: false,
+        sessionState: SessionStateMachine(),
+        transportKind: transport
+    )
 }
