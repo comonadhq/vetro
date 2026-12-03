@@ -104,9 +104,76 @@ struct HostDisplayFocusRound3Tests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Post-configure View-Only rollback starts immediately while View-Only control write is stalled")
+    func postConfigureRollbackDoesNotWaitBehindStalledViewOnlyWrite() async throws {
+        let physical = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
+
+        let viewport = try ViewportPixels(width: 2360, height: 1640)
+        let createReq = UUID()
+        try await sendRound3Control(
+            .configureVirtualDisplay(
+                requestID: createReq,
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .viewport)
+            ),
+            on: client
+        )
+        _ = try await awaitRound3SurfaceOutcome(matching: createReq, on: client)
+
+        let arbiter = try #require(controller.sessionArbiter)
+        let writeGate = ControlWritePauseGate()
+        await vdProvider.armConfigurePause()
+        try await sendRound3Control(
+            .configureVirtualDisplay(
+                requestID: UUID(),
+                request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)
+            ),
+            on: client
+        )
+        await vdProvider.waitForConfigureEntry()
+
+        await writeGate.armNext()
+        await arbiter.setControlWriteInterceptorForTesting { _, submit throws(NetworkAdapterError) in
+            await writeGate.intercept()
+            try await submit()
+        }
+        let viewOnlyTask = Task { @MainActor in await controller.setViewOnly(true) }
+        await writeGate.waitForEntry()
+
+        await vdProvider.resumePausedConfigure()
+        let rolledBackWhileStalled = await pollUntil(timeout: .milliseconds(250)) {
+            await vdProvider.activeAspect == .viewport
+        }
+
+        await writeGate.release()
+        await arbiter.setControlWriteInterceptorForTesting(nil)
+        await viewOnlyTask.value
+
+        #expect(rolledBackWhileStalled == true)
+        #expect(await vdProvider.activeAspect == .viewport)
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 extension HostDisplayFocusRound3Tests {
+    func pollUntil(timeout: Duration, condition: @escaping @Sendable () async -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return await condition()
+    }
+
     func makeRound3Controller(
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,

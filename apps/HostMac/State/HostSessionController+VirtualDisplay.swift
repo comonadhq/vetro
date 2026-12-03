@@ -136,6 +136,12 @@ extension HostSessionController {
         opEpoch: UInt64,
         sessionID: UUID
     ) async -> VirtualMutationPostcheck {
+        guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
+            return .superseded
+        }
+        if isViewOnly || isForcedViewOnly {
+            return .viewOnlyBlocked
+        }
         var check: VirtualMutationPostcheck = .superseded
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self else { return }
