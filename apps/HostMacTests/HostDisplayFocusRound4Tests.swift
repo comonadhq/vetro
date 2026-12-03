@@ -258,6 +258,34 @@ struct HostDisplayFocusRound4Tests {
         await fixture.client.close()
         await fixture.controller.stopHosting()
     }
+
+    @Test("Overlapping display removal during unplug capture stop publishes refreshed display list")
+    func overlappingDisplayRemovalPublishesRefreshedDisplayList() async throws {
+        let d1 = DisplayDescriptor(id: 1, name: "Built-in", width: 1280, height: 800, scaleFactor: 2)
+        let d2 = DisplayDescriptor(id: 2, name: "Side", width: 1920, height: 1080, scaleFactor: 2)
+        let d3 = DisplayDescriptor(id: 3, name: "Top", width: 2560, height: 1440, scaleFactor: 2)
+        let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2, d3])
+        let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
+        let hostKey = NoisePrivateKey()
+        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
+
+        let selectReq = UUID()
+        try await sendControl(.selectDisplay(requestID: selectReq, displayID: 3), on: client)
+        _ = try await awaitSurfaceOutcome(matching: selectReq, on: client)
+
+        await captureDouble.setOnStopHook {
+            await captureDouble.setDisplays([d1])
+        }
+        await captureDouble.setDisplays([d1, d2])
+        await controller.handleSystemDisplaysReconfigured()
+
+        let updatedDisplays = await awaitDisplaysUpdated(on: client)
+        #expect(updatedDisplays == [d1])
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 private struct VirtualSessionFixture {

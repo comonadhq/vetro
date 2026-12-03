@@ -374,7 +374,7 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: sessionID)
         }
         if isHosting, activeSessionID == sessionID {
-            await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: arbiter)
+            await pushLatestDisplays(sessionID: sessionID, on: arbiter)
         }
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
         let fallback = DisplayFallbackRequest(
@@ -388,8 +388,8 @@ extension HostSessionController {
     }
 
     func pushLatestDisplays(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard let displays = await listAdvertisedDisplays(for: sessionID),
-              activeSessionID == sessionID
+        guard isHosting, let displays = await listAdvertisedDisplays(for: sessionID),
+              isHosting, activeSessionID == sessionID
         else { return }
         await sendControl(.displaysUpdated(displays), sessionID: sessionID, on: host)
     }
