@@ -346,23 +346,11 @@ extension ClientDisplayAndFocusTests {
         let renderer = HardwareVideoRenderer(sink: sink)
 
         renderer.applyAuthoritativeSurfaceRevision(1)
-        let rev1Key = try makeH264Packet(
-            surfaceRevision: 1,
-            sequence: 0,
-            timestampUs: 1_000_000,
-            isKeyframe: true,
-            payload: rawKey.payload
-        )
+        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: rawKey.payload)
         #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
         #expect(renderer.presentedSurfaceRevision == 1)
 
-        let earlyRev2Key = try makeH264Packet(
-            surfaceRevision: 2,
-            sequence: 0,
-            timestampUs: 1_016_667,
-            isKeyframe: true,
-            payload: rawKey.payload
-        )
+        let earlyRev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_016_667, keyframe: true, payload: rawKey.payload)
         #expect(renderer.decodeFrame(earlyRev2Key) == .rendered(sequence: 0, isKeyframe: true))
         sink.markReadyForDisplay()
         #expect(renderer.presentedSurfaceRevision == 2)
@@ -371,10 +359,10 @@ extension ClientDisplayAndFocusTests {
         #expect(renderer.presentedSurfaceRevision == nil)
 
         let staleRev1Delta = try makeH264Packet(
-            surfaceRevision: 1,
-            sequence: 1,
-            timestampUs: 1_020_000,
-            isKeyframe: false,
+            rev: 1,
+            seq: 1,
+            ts: 1_020_000,
+            keyframe: false,
             payload: rawDelta.payload
         )
         #expect(renderer.decodeFrame(staleRev1Delta) == .droppedAwaitingKeyframe)
@@ -384,10 +372,10 @@ extension ClientDisplayAndFocusTests {
         #expect(renderer.keyframeRequestCount == requestsBeforeRecovery + 1)
 
         let recoveredRev2Key = try makeH264Packet(
-            surfaceRevision: 2,
-            sequence: 2,
-            timestampUs: 1_033_333,
-            isKeyframe: true,
+            rev: 2,
+            seq: 2,
+            ts: 1_033_333,
+            keyframe: true,
             payload: rawKey.payload
         )
         #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 2, isKeyframe: true))
@@ -402,25 +390,17 @@ extension ClientDisplayAndFocusTests {
         let renderer = HardwareVideoRenderer(sink: sink)
 
         renderer.applyAuthoritativeSurfaceRevision(1)
-        let rev1Key = try makeH264Packet(
-            surfaceRevision: 1,
-            sequence: 0,
-            timestampUs: 1_000_000,
-            isKeyframe: true,
-            payload: rawKey.payload
-        )
+        let rev1Key = try makeH264Packet(rev: 1, seq: 0, ts: 1_000_000, keyframe: true, payload: rawKey.payload)
         #expect(renderer.decodeFrame(rev1Key) == .rendered(sequence: 0, isKeyframe: true))
         #expect(renderer.presentedSurfaceRevision == 1)
 
         renderer.applyAuthoritativeSurfaceRevision(0)
+        let requestsBeforeUnavailableFailure = renderer.keyframeRequestCount
+        renderer.handleDisplayLayerFailure()
+        #expect(renderer.keyframeRequestCount == requestsBeforeUnavailableFailure)
+
         let enqueuedBeforeDelayed = sink.enqueuedBuffers.count
-        let delayedRev2Key = try makeH264Packet(
-            surfaceRevision: 2,
-            sequence: 0,
-            timestampUs: 1_016_667,
-            isKeyframe: true,
-            payload: rawKey.payload
-        )
+        let delayedRev2Key = try makeH264Packet(rev: 2, seq: 0, ts: 1_016_667, keyframe: true, payload: rawKey.payload)
         #expect(renderer.decodeFrame(delayedRev2Key) == .droppedAwaitingKeyframe)
         #expect(sink.enqueuedBuffers.count == enqueuedBeforeDelayed)
         #expect(renderer.presentedSurfaceRevision == nil)
@@ -430,10 +410,10 @@ extension ClientDisplayAndFocusTests {
         #expect(renderer.keyframeRequestCount == requestsBeforeRecovery + 1)
 
         let recoveredRev2Key = try makeH264Packet(
-            surfaceRevision: 2,
-            sequence: 1,
-            timestampUs: 1_033_333,
-            isKeyframe: true,
+            rev: 2,
+            seq: 1,
+            ts: 1_033_333,
+            keyframe: true,
             payload: rawKey.payload
         )
         #expect(renderer.decodeFrame(recoveredRev2Key) == .rendered(sequence: 1, isKeyframe: true))
@@ -443,18 +423,18 @@ extension ClientDisplayAndFocusTests {
 }
 
 private func makeH264Packet(
-    surfaceRevision: UInt64,
-    sequence: UInt64,
-    timestampUs: UInt64,
-    isKeyframe: Bool,
+    rev: UInt64,
+    seq: UInt64,
+    ts: UInt64,
+    keyframe: Bool,
     payload: Data
 ) throws -> VideoFramePacket {
     try VideoFramePacket(
-        surfaceRevision: surfaceRevision,
-        sequence: sequence,
-        timestampUs: timestampUs,
+        surfaceRevision: rev,
+        sequence: seq,
+        timestampUs: ts,
         codec: .h264,
-        isKeyframe: isKeyframe,
+        isKeyframe: keyframe,
         width: 320,
         height: 180,
         payload: payload

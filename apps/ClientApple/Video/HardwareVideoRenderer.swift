@@ -258,7 +258,11 @@ final class HardwareVideoRenderer {
             keyframeRequestInFlight = false
             return
         }
+        let wasUnavailable = surfaceAuthoritativelyUnavailable
         surfaceAuthoritativelyUnavailable = false
+        if wasUnavailable {
+            keyframeRequestInFlight = false
+        }
         if revision > lastAuthoritativeNonZeroRevision {
             lastAuthoritativeNonZeroRevision = revision
         }
@@ -275,7 +279,8 @@ final class HardwareVideoRenderer {
             keyframeRequestInFlight = false
         } else if pendingSurfaceRevision == nil,
                   presentedSurfaceRevision == nil,
-                  flushedEarlySurfaceRevision >= revision {
+                  flushedEarlySurfaceRevision >= revision ||
+                  (wasUnavailable && recoveryState == .recoveringAfterFailure) {
             flushedEarlySurfaceRevision = 0
             requestKeyframeIfNeeded()
         }
@@ -287,7 +292,9 @@ final class HardwareVideoRenderer {
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
         recoveryState = .recoveringAfterFailure
-        requestKeyframeIfNeeded()
+        if !surfaceAuthoritativelyUnavailable {
+            requestKeyframeIfNeeded()
+        }
     }
 
     func handleSceneDidEnterBackground() {
