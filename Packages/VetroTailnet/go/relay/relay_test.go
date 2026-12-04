@@ -164,10 +164,11 @@ func TestEachTailnetPeerGetsItsOwnLoopbackPortAndItsReplies(t *testing.T) {
 	tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
 	target := startTarget(t, true)
 	r := startRelay(t, relay.Config{
-		Listeners:    []net.PacketConn{tailnet4, tailnet6},
-		LoopbackPort: target.port(),
-		IdleTimeout:  time.Minute,
-		MaxFlows:     8,
+		Listeners:       []net.PacketConn{tailnet4, tailnet6},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 8,
 	})
 
 	peerA := netip.MustParseAddrPort("100.101.1.1:41000")
@@ -202,10 +203,11 @@ func TestDatagramBoundariesSurviveTheRoundTrip(t *testing.T) {
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, true)
 	startRelay(t, relay.Config{
-		Listeners:    []net.PacketConn{tailnet},
-		LoopbackPort: target.port(),
-		IdleTimeout:  time.Minute,
-		MaxFlows:     8,
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 8,
 	})
 
 	sent := [][]byte{{0x01}, bytes.Repeat([]byte{0x02}, 1232), {0x03, 0x03}}
@@ -229,10 +231,11 @@ func TestIdleFlowClosesWhileTrafficKeepsItOpenAndItsPeerGetsANewFlowOnReturn(t *
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
 	r := startRelay(t, relay.Config{
-		Listeners:    []net.PacketConn{tailnet},
-		LoopbackPort: target.port(),
-		IdleTimeout:  idle,
-		MaxFlows:     8,
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     idle,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 1,
 	})
 
 	peer := netip.MustParseAddrPort("100.101.1.1:41000")
@@ -276,10 +279,11 @@ func TestFlowCapDropsANewPeer(t *testing.T) {
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
 	r := startRelay(t, relay.Config{
-		Listeners:    []net.PacketConn{tailnet},
-		LoopbackPort: target.port(),
-		IdleTimeout:  time.Minute,
-		MaxFlows:     1,
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        1,
+		MaxFlowsPerAddr: 1,
 	})
 
 	tailnet.send("100.101.1.1:41000", "a1")
@@ -295,14 +299,47 @@ func TestFlowCapDropsANewPeer(t *testing.T) {
 	}
 }
 
+func TestOneTailnetAddressCannotHoldEveryFlowSlot(t *testing.T) {
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	r := startRelay(t, relay.Config{
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        4,
+		MaxFlowsPerAddr: 2,
+	})
+
+	for _, port := range []string{"41000", "41001", "41002", "41003"} {
+		tailnet.send("100.101.9.9:"+port, "flood-"+port)
+	}
+	paired := netip.MustParseAddrPort("100.101.1.1:41000")
+	tailnet.send(paired.String(), "paired")
+
+	var seen []string
+	var pairedPort uint16
+	for range 3 {
+		d := target.next(t)
+		seen = append(seen, string(d.payload))
+		pairedPort = d.addr.Port()
+	}
+	if want := []string{"flood-41000", "flood-41001", "paired"}; strings.Join(seen, " ") != strings.Join(want, " ") {
+		t.Fatalf("target saw %q; want %q", seen, want)
+	}
+	if got, ok := r.PeerForLoopbackPort(pairedPort); !ok || got != paired {
+		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", pairedPort, got, ok, paired)
+	}
+}
+
 func TestSourceOutsideTailnetRangesIsDropped(t *testing.T) {
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
 	startRelay(t, relay.Config{
-		Listeners:    []net.PacketConn{tailnet},
-		LoopbackPort: target.port(),
-		IdleTimeout:  time.Minute,
-		MaxFlows:     8,
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 8,
 	})
 
 	for _, outside := range []string{
@@ -344,10 +381,11 @@ func TestCloseStopsEveryRelayGoroutineAndSocket(t *testing.T) {
 	tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
 	target := startTarget(t, true)
 	r := relay.Start(relay.Config{
-		Listeners:    []net.PacketConn{tailnet4, tailnet6},
-		LoopbackPort: target.port(),
-		IdleTimeout:  time.Minute,
-		MaxFlows:     8,
+		Listeners:       []net.PacketConn{tailnet4, tailnet6},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 8,
 	})
 	tailnet4.send("100.101.1.1:41000", "a")
 	tailnet6.send("[fd7a:115c:a1e0::5]:41001", "b")

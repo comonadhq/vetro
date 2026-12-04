@@ -20,29 +20,33 @@ var tailnetPrefixes = [...]netip.Prefix{
 // Config sets up a Relay. Listeners are tailnet packet listeners, one for
 // each address family. The Relay owns them and closes them on Close.
 type Config struct {
-	Listeners    []net.PacketConn
-	LoopbackPort uint16
-	IdleTimeout  time.Duration
-	MaxFlows     int
+	Listeners       []net.PacketConn
+	LoopbackPort    uint16
+	IdleTimeout     time.Duration
+	MaxFlows        int
+	MaxFlowsPerAddr int
 }
 
 // Relay copies datagrams between tailnet peers and 127.0.0.1:LoopbackPort.
 // Each peer gets its own loopback UDP socket, so the loopback listener sees
 // one local port for each peer. The Relay drops a datagram from outside the
-// tailnet ranges, and a datagram from a new peer while MaxFlows flows are open.
+// tailnet ranges, and a datagram from a new peer while MaxFlows flows are open
+// or while its tailnet address holds MaxFlowsPerAddr flows.
 type Relay struct {
-	target    *net.UDPAddr
-	idle      time.Duration
-	maxFlows  int
-	listeners []net.PacketConn
-	epoch     time.Time
-	wg        sync.WaitGroup
+	target          *net.UDPAddr
+	idle            time.Duration
+	maxFlows        int
+	maxFlowsPerAddr int
+	listeners       []net.PacketConn
+	epoch           time.Time
+	wg              sync.WaitGroup
 
-	mu       sync.Mutex
-	closed   bool
-	firstErr error
-	byPeer   map[netip.AddrPort]*flow
-	byPort   map[uint16]*flow
+	mu        sync.Mutex
+	closed    bool
+	firstErr  error
+	byPeer    map[netip.AddrPort]*flow
+	byPort    map[uint16]*flow
+	flowsAddr map[netip.Addr]int
 }
 
 type flow struct {
@@ -56,13 +60,15 @@ type flow struct {
 
 func Start(cfg Config) *Relay {
 	r := &Relay{
-		target:    net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), cfg.LoopbackPort)),
-		idle:      cfg.IdleTimeout,
-		maxFlows:  cfg.MaxFlows,
-		listeners: cfg.Listeners,
-		epoch:     time.Now(),
-		byPeer:    map[netip.AddrPort]*flow{},
-		byPort:    map[uint16]*flow{},
+		target:          net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), cfg.LoopbackPort)),
+		idle:            cfg.IdleTimeout,
+		maxFlows:        cfg.MaxFlows,
+		maxFlowsPerAddr: cfg.MaxFlowsPerAddr,
+		listeners:       cfg.Listeners,
+		epoch:           time.Now(),
+		byPeer:          map[netip.AddrPort]*flow{},
+		byPort:          map[uint16]*flow{},
+		flowsAddr:       map[netip.Addr]int{},
 	}
 	for _, listener := range cfg.Listeners {
 		r.wg.Add(1)
@@ -156,7 +162,7 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	if f, ok := r.byPeer[peer]; ok {
 		return f, true
 	}
-	if r.closed || len(r.byPeer) >= r.maxFlows {
+	if r.closed || len(r.byPeer) >= r.maxFlows || r.flowsAddr[peer.Addr()] >= r.maxFlowsPerAddr {
 		return nil, false
 	}
 	conn, err := net.DialUDP("udp4", nil, r.target)
@@ -178,6 +184,7 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	r.touch(f)
 	r.byPeer[peer] = f
 	r.byPort[f.port] = f
+	r.flowsAddr[peer.Addr()]++
 	r.wg.Add(1)
 	go r.readLoopback(f)
 	return f, true
@@ -188,6 +195,9 @@ func (r *Relay) closeFlow(f *flow) {
 	defer r.mu.Unlock()
 	if r.byPeer[f.peer] == f {
 		delete(r.byPeer, f.peer)
+		if r.flowsAddr[f.peer.Addr()]--; r.flowsAddr[f.peer.Addr()] == 0 {
+			delete(r.flowsAddr, f.peer.Addr())
+		}
 	}
 	if r.byPort[f.port] == f {
 		delete(r.byPort, f.port)
