@@ -122,6 +122,32 @@ public enum TailscalePeerPolicy: Equatable, Sendable {
     }
 }
 
+/// The peer gate of a Host tailnet route. It admits the Tailscale user who signed the Host node in.
+/// Each other user or tag passes only through `otherPeersOptIn`, which the Host owner sets.
+/// With no signer, as on a route that the Host did not sign in, only the opt-in admits a peer.
+public struct TailnetSignerPolicy: Equatable, Sendable {
+    public let signerLoginName: String?
+    public let otherPeersOptIn: TailscalePeerPolicy?
+
+    public init(signerLoginName: String?, otherPeersOptIn: TailscalePeerPolicy? = nil) {
+        self.signerLoginName = signerLoginName?.lowercased()
+        self.otherPeersOptIn = otherPeersOptIn
+    }
+
+    public func authorize(_ peer: TailscalePeerIdentity) throws(AccessPolicyError) {
+        guard peer.isOnline else {
+            throw .tailscalePeerOffline
+        }
+        if let signerLoginName, peer.loginName == signerLoginName {
+            return
+        }
+        guard let otherPeersOptIn else {
+            throw .tailscalePeerDenied
+        }
+        try otherPeersOptIn.authorize(peer)
+    }
+}
+
 public struct QuickTunnelGuard: Equatable, Sendable {
     public static let maxIdleSeconds: Int64 = 4 * 3600
 

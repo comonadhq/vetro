@@ -125,7 +125,7 @@ public actor HostTailnet {
         }
         if relayed != nil || current.relayedNode != nil {
             let verifier: (any TailnetPeerVerifier)? = relayed.map { _ in TailnetNodeVerifier(driver: driver) }
-            await current.arbiter.setTailnetPeerVerifier(verifier)
+            await current.arbiter.setTailnetPeerVerifier(verifier, signerLoginName: relayed?.loginName)
         }
         if generation == servingGeneration {
             served?.relayedNode = relayed

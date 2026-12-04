@@ -214,7 +214,8 @@ public actor HostSessionArbiter {
     var defaultInputEnabled: Bool
     var tailnetPeerVerifier: (any TailnetPeerVerifier)?
     var tailscaleLocalAPIGeneration: UInt64 = 0
-    var tailscalePeerPolicy: TailscalePeerPolicy
+    var tailnetSignerLoginName: String?
+    var tailscalePeerPolicy: TailscalePeerPolicy?
     var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval
     let handshakeTimeoutSeconds: TimeInterval
@@ -268,7 +269,7 @@ public actor HostSessionArbiter {
         manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
         quickTunnelApprovalVerifier: @escaping QuickTunnelApprovalVerifier = { _ in false },
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
-        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         handshakeTimeoutSeconds: TimeInterval = 5.0,
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default
