@@ -25,6 +25,38 @@ struct ClientTailnetJoinTests {
         #expect(store.tailnetReach(for: record) == .signIn)
     }
 
+    @Test("Away from the Mac Wi-Fi, a failed LAN Pairing keeps the QR for a tailnet Pairing on Personal only")
+    func failedLANPairingKeepsPendingTailnetPairing() async throws {
+        let uri = try Self.pairingURI(version: PairingPayload.currentVersion)
+        let unreachableLAN = ["192.168.1.20": NetworkAdapterError.connectionFailed("timed out")]
+        let personal = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            transport: RecordingRouteTransport(failHosts: unreachableLAN)
+        )
+        let free = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: CountingStoreKitClient(),
+            transport: RecordingRouteTransport(failHosts: unreachableLAN)
+        )
+
+        for store in [personal, free] {
+            await #expect(throws: ClientPairingError.self) {
+                try await store.pairWithQRURI(uri)
+            }
+        }
+
+        #expect(try personal.pendingTailnetPairing == PendingTailnetPairing(
+            uri: uri,
+            hostName: "Studio Mac",
+            route: TailnetRoute.parse(studioTailnetEndpoint),
+            signerLoginName: "alex@example.com",
+            expiresAtUnixSeconds: 2000
+        ))
+        #expect(personal.pendingTailnetPairingStep() == .waitForReach(.signIn))
+        #expect(free.pendingTailnetPairing == nil)
+    }
+
     @Test("A Free Client never starts the node, even with a saved sign-in in the foreground")
     func freeClientNeverStartsNode() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
