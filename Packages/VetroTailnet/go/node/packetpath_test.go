@@ -3,9 +3,9 @@ package node
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -37,7 +37,7 @@ func listenSink(t *testing.T) *net.UDPConn {
 
 func dialLoopback(t *testing.T, port uint16) *net.UDPConn {
 	t.Helper()
-	conn, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), port)))
+	conn, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopbackAddr, port)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,31 +76,41 @@ func TestASecondLoopbackSenderCannotTakeTheReplyPathFromTheFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(path.close)
-	app, intruder := dialLoopback(t, path.port), dialLoopback(t, path.port)
+	app := dialLoopback(t, path.port)
+	intruder := listenSink(t)
+	pathAddr := netip.AddrPortFrom(loopbackAddr, path.port)
+	sendFromIntruder := func(payload string) {
+		t.Helper()
+		if _, err := intruder.WriteToUDPAddrPort([]byte(payload), pathAddr); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	sendDatagram(t, app, "app-1")
 	got, clientPath := receiveDatagram(t, host)
 	if got != "app-1" {
 		t.Fatalf("host got %q; want %q", got, "app-1")
 	}
-	sendDatagram(t, intruder, "intruder-1")
+	sendFromIntruder("intruder-1")
 	sendDatagram(t, app, "app-2")
 	if got, _ := receiveDatagram(t, host); got != "app-2" {
 		t.Fatalf("host got %q after a second loopback sender; want only the first sender's %q", got, "app-2")
 	}
 
-	sendDatagram(t, intruder, "intruder-2")
-	if _, err := host.WriteToUDPAddrPort([]byte("reply"), clientPath); err != nil {
-		t.Fatal(err)
+	sendFromIntruder("intruder-2")
+	for i := range 50 {
+		reply := fmt.Sprintf("reply-%d", i)
+		if _, err := host.WriteToUDPAddrPort([]byte(reply), clientPath); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := receiveDatagram(t, app); got != reply {
+			t.Fatalf("first loopback sender got %q; want %q", got, reply)
+		}
 	}
-	if got, _ := receiveDatagram(t, app); got != "reply" {
-		t.Errorf("first loopback sender got %q; want %q", got, "reply")
-	}
-	if err := intruder.SetReadDeadline(time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := intruder.Read(make([]byte, maxDatagramBytes)); !errors.Is(err, os.ErrDeadlineExceeded) {
-		t.Errorf("second loopback sender read %d bytes, error %v; want no reply", n, err)
+	marker := dialLoopback(t, intruder.LocalAddr().(*net.UDPAddr).AddrPort().Port())
+	sendDatagram(t, marker, "marker")
+	if got, _ := receiveDatagram(t, intruder); got != "marker" {
+		t.Errorf("second loopback sender got %q before the marker; want no reply", got)
 	}
 }
 
