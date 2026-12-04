@@ -30,10 +30,10 @@ extension HostSessionController {
     func applyTailnetNodeState(_ state: TailnetNodeState) {
         let wasRunning = remoteSetup.nodeState.runningNode != nil
         remoteSetup.nodeState = state
+        openPendingSignInURLIfVisible()
         if isHosting {
             applyTailnetAdvert(state.runningNode)
         }
-        openPendingSignInURLIfVisible()
         if state.runningNode != nil, !wasRunning {
             Task { await refreshTailscaleRoute() }
         }

@@ -28,14 +28,14 @@ struct RemoteSetupStep: Equatable, Sendable {
     let showsProgress: Bool
 }
 
-func remoteSetupStep(for state: TailnetNodeState) -> RemoteSetupStep {
+func remoteSetupStep(for state: TailnetNodeState, openedSignInURL: URL?) -> RemoteSetupStep {
     switch state {
-    case .stopped, .signedOut(.notSignedIn):
+    case let .awaitingLogin(signInURL) where signInURL == openedSignInURL:
+        RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
+    case .stopped, .signedOut(.notSignedIn), .awaitingLogin:
         RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
     case .starting:
         RemoteSetupStep(line: "Contacting Tailscale", action: .cancel, showsProgress: true)
-    case .awaitingLogin:
-        RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
     case .awaitingApproval:
         RemoteSetupStep(line: "Waiting for approval", action: .openAdminConsole, showsProgress: false)
     case .signedOut(.keyExpired):
@@ -192,4 +192,8 @@ struct HostRemoteSetupState {
     var isWindowVisible = false
     var openedSignInURL: URL?
     var lastJoin: TailnetJoin?
+
+    var step: RemoteSetupStep {
+        remoteSetupStep(for: nodeState, openedSignInURL: openedSignInURL)
+    }
 }

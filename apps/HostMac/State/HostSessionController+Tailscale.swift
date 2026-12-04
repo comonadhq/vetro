@@ -27,7 +27,7 @@ extension HostSessionController {
 
     func applyTailnetAdvert(_ node: TailnetSelf?) {
         guard let node else {
-            clearTailnetAdvert(summary: remoteSetupStep(for: remoteSetup.nodeState).line)
+            clearTailnetAdvert(summary: remoteSetup.step.line)
             return
         }
         guard let domain = try? TailnetDomain(validating: node.account.magicDNSSuffix) else {

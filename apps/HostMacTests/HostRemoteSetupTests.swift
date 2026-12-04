@@ -53,7 +53,7 @@ struct HostRemoteSetupTests {
         ]
 
         for (state, expected) in cases {
-            #expect(remoteSetupStep(for: state) == expected, "step for \(state)")
+            #expect(remoteSetupStep(for: state, openedSignInURL: signInURL) == expected, "step for \(state)")
         }
     }
 
@@ -213,6 +213,27 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("With the window closed, the menu bar asks for sign-in until Vetro opens the sign-in page")
+    func closedWindowSummaryAsksForSignInUntilThePageOpens() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let opened = Mutex<[URL]>([])
+        let controller = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+        try await controller.startHosting(port: 0)
+
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        #expect(controller.tailscaleStatusSummary == "Sign in to your tailnet")
+        #expect(opened.withLock { $0 }.isEmpty)
+
+        await controller.remoteSetupDidOpen()
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        #expect(controller.tailscaleStatusSummary == "Finish sign-in in your browser")
+        #expect(opened.withLock { $0 } == [signInURL])
+        await controller.stopHosting()
+    }
+
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -230,7 +251,8 @@ struct HostRemoteSetupTests {
 @MainActor
 private func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
-    clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
+    clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
+    openURL: @escaping @MainActor (URL) -> Void = { _ in }
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
@@ -241,6 +263,7 @@ private func makeRemoteSetupHost(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         lanAddressResolver: { "192.168.1.42" },
         hostTailnet: hostTailnet,
-        clock: clock
+        clock: clock,
+        openURL: openURL
     )
 }

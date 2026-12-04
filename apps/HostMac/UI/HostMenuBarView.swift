@@ -87,7 +87,7 @@ struct HostMenuBarView: View {
             return "Not available"
         }
         guard controller.isHosting else {
-            return remoteSetupStep(for: controller.remoteSetup.nodeState).line
+            return controller.remoteSetup.step.line
         }
         return controller.tailscaleStatusSummary
     }
