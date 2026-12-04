@@ -142,6 +142,26 @@ struct ClientTailnetTests {
         #expect(await states.next() == .stopped)
     }
 
+    @Test("A sign-in URL that the node opens by itself at start shows as signed out until the user asks to sign in")
+    func unrequestedSignInURLShowsSignedOut() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let driver = FakeTailnetNodeDriver(status: TailnetNodeStatus(
+            backendState: .needsLogin,
+            signInURL: signInURL,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        ))
+        let configuration = Self.configuration()
+        let tailnet = ClientTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        var states = await tailnet.stateUpdates().makeAsyncIterator()
+
+        #expect(await states.next() == .signedOut(.notSignedIn))
+        try await tailnet.signIn(nodeName: configuration.nodeName)
+        #expect(await states.next() == .awaitingLogin(signInURL))
+    }
+
     @Test("A running node dials 127.0.0.1 on the packet path port, by stable node ID first, then by MagicDNS name")
     func runningNodeDialsLoopbackPacketPath() async throws {
         let renamedHostID = try TailnetStableNodeID(validating: "nStudio2CNTRL")

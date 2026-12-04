@@ -39,6 +39,7 @@ public actor ClientTailnet {
     private let now: @Sendable () -> Date
     private var nodeName: TailnetNodeName
     private var command: TailnetNodeCommand = .stop
+    private var isSignInRequested = false
 
     public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
         self.init(driver: driver, configuration: configuration, polling: .standard)
@@ -71,8 +72,27 @@ public actor ClientTailnet {
         tailnetNodeState(from: .failure(error), now: Date())
     }
 
+    /// The node states. The node opens a sign-in URL by itself at start when it has no sign-in.
+    /// That URL shows as `signedOut(.notSignedIn)` until `signIn` or `useAnotherAccount` asks for a sign-in.
     public func stateUpdates() async -> AsyncStream<TailnetNodeState> {
-        await runtime.stateUpdates()
+        let runtimeStates = await runtime.stateUpdates()
+        let (states, continuation) = AsyncStream.makeStream(
+            of: TailnetNodeState.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let forwarding = Task { [weak self] in
+            for await state in runtimeStates {
+                guard let self else {
+                    break
+                }
+                await continuation.yield(self.presented(state))
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in
+            forwarding.cancel()
+        }
+        return states
     }
 
     public func apply(
@@ -85,12 +105,14 @@ public actor ClientTailnet {
         case .run:
             try await runtime.start()
         case .stop:
+            isSignInRequested = false
             await runtime.stop()
         }
     }
 
     public func signIn(nodeName nextName: TailnetNodeName) async throws(TailnetDriverError) {
         try requireRunCommand()
+        isSignInRequested = true
         if nextName != nodeName {
             nodeName = nextName
             await runtime.stop()
@@ -111,10 +133,18 @@ public actor ClientTailnet {
 
     public func useAnotherAccount() async throws(TailnetDriverError) {
         try requireRunCommand()
+        isSignInRequested = true
         try await runtime.signOut()
         try await startWhileCommanded { () throws(TailnetDriverError) in
             try await runtime.signIn()
         }
+    }
+
+    private func presented(_ state: TailnetNodeState) -> TailnetNodeState {
+        guard case .awaitingLogin = state, !isSignInRequested else {
+            return state
+        }
+        return .signedOut(.notSignedIn)
     }
 
     private func requireRunCommand() throws(TailnetDriverError) {
