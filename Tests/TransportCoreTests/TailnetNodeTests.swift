@@ -34,11 +34,14 @@ struct TailnetNodeTests {
         }
     }
 
-    @Test("A node name rejects empty, uppercase, an edge hyphen, other characters and 64 bytes")
+    @Test("A node name rejects empty, uppercase, an edge hyphen, a non-ASCII letter, other characters and 64 bytes")
     func nodeNameValidation() throws {
         let longest = String(repeating: "a", count: 63)
         #expect(try TailnetNodeName(validating: longest).rawValue == longest)
-        for rejected in ["", "Studio-vetro", "-studio", "studio-", "stu_dio", String(repeating: "a", count: 64)] {
+        let rejectedNames = [
+            "", "Studio-vetro", "-studio", "studio-", "café-vetro", "stu_dio", String(repeating: "a", count: 64)
+        ]
+        for rejected in rejectedNames {
             #expect(throws: TailnetParseError.invalidNodeName(rejected)) {
                 try TailnetNodeName(validating: rejected)
             }
