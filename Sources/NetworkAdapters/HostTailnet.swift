@@ -53,6 +53,16 @@ public actor HostTailnet {
         try await runtime.signOut()
     }
 
+    /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.
+    public func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        try await driver.status()
+    }
+
+    /// Pings one peer by its stable node ID, so that the next status read shows its current path.
+    public func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        try await driver.ping(node)
+    }
+
     /// Starts the node from its stored sign-in and relays its tailnet port 47800 into `quicLoopbackPort`.
     /// It returns after the first status read applies. A second call replaces the listener and the arbiter.
     public func serve(quicLoopbackPort: UInt16, arbiter: HostSessionArbiter) async throws(TailnetDriverError) {

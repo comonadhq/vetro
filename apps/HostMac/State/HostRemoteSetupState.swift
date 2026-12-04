@@ -1,0 +1,195 @@
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+enum RemoteSetupAction: Equatable, Sendable {
+    case signIn
+    case cancel
+    case openAdminConsole
+    case retry
+
+    var title: String {
+        switch self {
+        case .signIn:
+            "Sign In"
+        case .cancel:
+            "Cancel"
+        case .openAdminConsole:
+            "Open Admin Console"
+        case .retry:
+            "Retry"
+        }
+    }
+}
+
+struct RemoteSetupStep: Equatable, Sendable {
+    let line: String
+    let action: RemoteSetupAction?
+    let showsProgress: Bool
+}
+
+func remoteSetupStep(for state: TailnetNodeState) -> RemoteSetupStep {
+    switch state {
+    case .stopped, .signedOut(.notSignedIn):
+        RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
+    case .starting:
+        RemoteSetupStep(line: "Contacting Tailscale", action: .cancel, showsProgress: true)
+    case .awaitingLogin:
+        RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
+    case .awaitingApproval:
+        RemoteSetupStep(line: "Waiting for approval", action: .openAdminConsole, showsProgress: false)
+    case .signedOut(.keyExpired):
+        RemoteSetupStep(line: "Sign-in expired", action: .signIn, showsProgress: false)
+    case let .running(node):
+        RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: nil, showsProgress: false)
+    case let .failed(failure):
+        RemoteSetupStep(line: failureLine(failure), action: .retry, showsProgress: false)
+    }
+}
+
+private func failureLine(_ failure: TailnetFailure) -> String {
+    switch failure {
+    case .controlUnreachable:
+        "Vetro cannot reach Tailscale. Check the internet connection."
+    case .stateUnreadable:
+        "Vetro cannot read the saved tailnet state."
+    case .library:
+        "The tailnet node stopped. Try again."
+    }
+}
+
+func tailnetFailure(from error: TailnetDriverError) -> TailnetFailure {
+    switch error {
+    case let .library(code, _):
+        .library(code: code)
+    case .notStarted, .peerNotFound, .relayFailed:
+        .stateUnreadable
+    }
+}
+
+struct RemoteSetupRow: Equatable, Sendable {
+    let title: String
+    let value: String
+}
+
+func remoteSetupConnectionRows(
+    from status: TailnetNodeStatus,
+    expiryFormat: Date.FormatStyle = Date.FormatStyle(date: .abbreviated, time: .omitted)
+) -> [RemoteSetupRow] {
+    guard let node = status.selfNode else {
+        return []
+    }
+    let address = node.addresses.first { !$0.contains(":") } ?? node.addresses.first ?? "None"
+    return [
+        RemoteSetupRow(title: "Account", value: node.account.loginName),
+        RemoteSetupRow(title: "Tailnet address", value: address),
+        RemoteSetupRow(title: "Sign-in expires", value: node.keyExpiry.map { $0.formatted(expiryFormat) } ?? "Never"),
+        RemoteSetupRow(title: "Home relay", value: status.homeRelayRegion ?? "Not chosen yet")
+    ]
+}
+
+extension TailnetPeerPath {
+    var word: String {
+        switch self {
+        case .direct:
+            "Direct"
+        case .peerRelay:
+            "Peer relay"
+        case .relay:
+            "Relay"
+        case .idle:
+            "Idle"
+        case .offline:
+            "Offline"
+        }
+    }
+}
+
+struct RemoteSetupPairedClientRow: Equatable, Identifiable, Sendable {
+    let id: String
+    let deviceName: String
+    let nodeName: String?
+    let pathWord: String?
+}
+
+func remoteSetupPairedClientRows(
+    peers: [PairedPeer],
+    status: TailnetNodeStatus?
+) -> [RemoteSetupPairedClientRow] {
+    peers.map { peer in
+        guard let nodeID = peer.tailnetNodeID, let status else {
+            return RemoteSetupPairedClientRow(
+                id: peer.publicKeyHex,
+                deviceName: peer.name,
+                nodeName: nil,
+                pathWord: nil
+            )
+        }
+        guard let peerStatus = status.peers.first(where: { $0.stableNodeID == nodeID }) else {
+            return RemoteSetupPairedClientRow(
+                id: peer.publicKeyHex,
+                deviceName: peer.name,
+                nodeName: nil,
+                pathWord: TailnetPeerPath.offline.word
+            )
+        }
+        return RemoteSetupPairedClientRow(
+            id: peer.publicKeyHex,
+            deviceName: peer.name,
+            nodeName: tailnetPeerNodeName(peerStatus),
+            pathWord: classifyPeerPath(peerStatus.pathInput).word
+        )
+    }
+}
+
+func tailnetPeerNodeName(_ peer: TailnetPeerStatus) -> String {
+    let label = peer.dnsName.split(separator: ".").first.map(String.init) ?? ""
+    return label.isEmpty ? peer.hostName : label
+}
+
+struct TailnetJoin: Equatable, Sendable {
+    let deviceName: String
+    let nodeName: String
+
+    var line: String {
+        "\(deviceName) joined as \(nodeName)"
+    }
+}
+
+func newTailnetJoin(previous: [PairedPeer], current: [PairedPeer], peerPublicKeyHex: String) -> PairedPeer? {
+    guard let joined = current.first(where: { $0.publicKeyHex == peerPublicKeyHex }),
+          let nodeID = joined.tailnetNodeID
+    else {
+        return nil
+    }
+    let previousNodeID = previous.first { $0.publicKeyHex == peerPublicKeyHex }?.tailnetNodeID
+    return previousNodeID == nodeID ? nil : joined
+}
+
+func pairingTicketFractionRemaining(expiresAtUnixSeconds: Int64, nowUnixSeconds: Int64) -> Double {
+    let remaining = Double(expiresAtUnixSeconds - nowUnixSeconds) / Double(PairingTicket.defaultTTLSeconds)
+    return min(1, max(0, remaining))
+}
+
+extension TailnetNodeState {
+    var runningNode: TailnetSelf? {
+        guard case let .running(node) = self else {
+            return nil
+        }
+        return node
+    }
+}
+
+extension TailnetNodeStatus {
+    var runningNode: TailnetSelf? {
+        backendState == .running ? selfNode : nil
+    }
+}
+
+struct HostRemoteSetupState {
+    var nodeState: TailnetNodeState = .stopped
+    var status: TailnetNodeStatus?
+    var isWindowVisible = false
+    var openedSignInURL: URL?
+    var lastJoin: TailnetJoin?
+}

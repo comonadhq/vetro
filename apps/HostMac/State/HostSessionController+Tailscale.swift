@@ -14,40 +14,52 @@ extension HostSessionController {
         guard isHosting, listeningPort != nil, hostingEpoch == epoch else {
             return
         }
-        guard let statusSource = tailnetSelfStatusSource else {
+        guard hostTailnet != nil else {
             clearTailnetAdvert(summary: "Unavailable")
             return
         }
-        do {
-            let status = try await statusSource.fetchSelfStatus()
-            guard isHosting, hostingEpoch == epoch else {
-                return
-            }
-            if let discovered = status.transportRoute() {
-                tailscaleRoute = discovered
-                tailscaleStableNodeID = status.stableNodeID
-                tailscaleStatusSummary = discovered.canonicalString
-            } else {
-                clearTailnetAdvert(summary: status.isRunning ? "No tailnet name" : status.backendState)
-            }
-        } catch {
-            guard isHosting, hostingEpoch == epoch else {
-                return
-            }
-            clearTailnetAdvert(summary: "Not running")
+        let status = await refreshTailnetStatus()
+        guard isHosting, hostingEpoch == epoch else {
+            return
         }
+        applyTailnetAdvert(status?.runningNode)
+    }
+
+    func applyTailnetAdvert(_ node: TailnetSelf?) {
+        guard let node else {
+            clearTailnetAdvert(summary: remoteSetupStep(for: remoteSetup.nodeState).line)
+            return
+        }
+        guard let domain = try? TailnetDomain(validating: node.account.magicDNSSuffix) else {
+            clearTailnetAdvert(summary: "No tailnet name")
+            return
+        }
+        let route = TransportRoute.tailnet(TailnetRoute(node: node.nodeName, domain: domain))
+        tailscaleRoute = route
+        tailscaleStableNodeID = node.stableNodeID
+        tailscaleSignerLoginName = node.account.loginName
+        tailscaleStatusSummary = route.canonicalString
     }
 
     func clearTailnetAdvert(summary: String) {
         tailscaleRoute = nil
         tailscaleStableNodeID = nil
+        tailscaleSignerLoginName = nil
         tailscaleStatusSummary = summary
     }
 
-    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
+    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
         tailscalePeerPolicy = policy
         syncTailscalePolicyDraft(from: policy)
-        await server?.setTailscalePeerPolicy(policy)
+        await sessionArbiter?.setTailscalePeerPolicy(policy)
+    }
+
+    func setAllowsOtherTailnetPeers(_ allows: Bool) async {
+        guard allows else {
+            await setTailscalePeerPolicy(nil)
+            return
+        }
+        allowsOtherTailnetPeers = true
     }
 
     func selectTailscalePolicyMode(_ nextMode: TailscalePeerPolicyMode) async {
@@ -95,7 +107,14 @@ extension HostSessionController {
         await setTailscalePeerPolicy(policy)
     }
 
-    func syncTailscalePolicyDraft(from policy: TailscalePeerPolicy) {
+    func syncTailscalePolicyDraft(from policy: TailscalePeerPolicy?) {
+        guard let policy else {
+            allowsOtherTailnetPeers = false
+            tailscalePolicyMode = .allowedLogins
+            tailscalePolicyFilterText = ""
+            return
+        }
+        allowsOtherTailnetPeers = true
         switch policy {
         case .anyOnlineTailnetPeer:
             tailscalePolicyMode = .anyPeer

@@ -5,6 +5,7 @@ import SwiftUI
 struct HostMenuBarView: View {
     @Bindable var controller: HostSessionController
     @Bindable var lifecycleStore: HostAppLifecycleStore
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,8 +22,8 @@ struct HostMenuBarView: View {
                     .foregroundStyle(.red)
             }
             controlsSection
+            remoteAccessSection
             if controller.isHosting {
-                remoteRoutesSection
                 Divider()
                 HostCloudflareSectionView(controller: controller)
                 Divider()
@@ -56,60 +57,39 @@ struct HostMenuBarView: View {
         }
     }
 
-    private var remoteRoutesSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tailscale Route")
-                        .font(.caption.weight(.semibold))
-                    Text(controller.tailscaleStatusSummary)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
-                }
-                Spacer()
-                Button("Refresh") {
-                    Task { await controller.refreshTailscaleRoute() }
-                }
-                .controlSize(.mini)
-            }
-            Picker(
-                "Peer Policy",
-                selection: Binding(
-                    get: { controller.tailscalePolicyMode },
-                    set: { nextMode in
-                        Task { await controller.selectTailscalePolicyMode(nextMode) }
-                    }
-                )
-            ) {
-                ForEach(TailscalePeerPolicyMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
+    private var remoteAccessSection: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Remote Access")
+                    .font(.caption.weight(.semibold))
+                Text(remoteAccessSummary)
+                    .font(controller.tailscaleRoute == nil ? .caption2 : .caption2.monospaced())
+                    .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let join = controller.remoteSetup.lastJoin {
+                    Text(join.line)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .font(.caption)
-            .controlSize(.mini)
-            if controller.tailscalePolicyMode != .anyPeer {
-                HStack(spacing: 6) {
-                    TextField(
-                        controller.tailscalePolicyMode == .allowedLogins
-                            ? "user@example.com, ..."
-                            : "tag:personal, ...",
-                        text: $controller.tailscalePolicyFilterText
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption2)
-                    Button("Apply") {
-                        Task {
-                            await controller.applyTailscalePeerPolicyDraft(
-                                mode: controller.tailscalePolicyMode,
-                                filterText: controller.tailscalePolicyFilterText
-                            )
-                        }
-                    }
-                    .controlSize(.mini)
-                    .disabled(!controller.canApplyTailscalePeerPolicyDraft)
-                }
+            Spacer()
+            Button("Set Up Remote Access") {
+                openWindow(id: RemoteSetupView.windowID)
+                NSApplication.shared.activate()
             }
+            .controlSize(.small)
         }
+    }
+
+    private var remoteAccessSummary: String {
+        guard controller.isTailnetAvailable else {
+            return "Not available"
+        }
+        guard controller.isHosting else {
+            return remoteSetupStep(for: controller.remoteSetup.nodeState).line
+        }
+        return controller.tailscaleStatusSummary
     }
 
     private func accessibilityBanner(_ message: String) -> some View {

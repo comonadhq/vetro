@@ -108,7 +108,8 @@ final class HostSessionController {
     let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
     let tailnetPeerVerifier: (any TailnetPeerVerifier)?
-    let tailnetSelfStatusSource: (any TailnetSelfStatusSource)?
+    let hostTailnet: HostTailnet?
+    let openURL: @MainActor (URL) -> Void
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let cloudflaredSupervisor: CloudflaredSupervisor?
     let cloudflareConfigStore: HostCloudflareConfigStore?
@@ -131,15 +132,19 @@ final class HostSessionController {
     @ObservationIgnored var hostingEpoch: UInt64 = 0
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
+    @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
     var listeningPort: UInt16?
     var tailscaleRoute: TransportRoute?
     var tailscaleStableNodeID: TailnetStableNodeID?
+    var tailscaleSignerLoginName: String?
     var tailscaleStatusSummary = "Unavailable"
-    var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
-    var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
+    var remoteSetup = HostRemoteSetupState()
+    var tailscalePeerPolicy: TailscalePeerPolicy?
+    var allowsOtherTailnetPeers = false
+    var tailscalePolicyMode: TailscalePeerPolicyMode = .allowedLogins
     var tailscalePolicyFilterText = ""
     var cloudflareState = HostCloudflareState()
     var activeTransportKind: PeerTransportKind = .localNetwork
@@ -178,15 +183,16 @@ final class HostSessionController {
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
-        tailnetSelfStatusSource: (any TailnetSelfStatusSource)? = nil,
-        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        hostTailnet: HostTailnet? = nil,
+        tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
         cloudflareConfigStore: HostCloudflareConfigStore? = nil,
         cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
-        tunnelCongestionSampleInterval: Duration = .milliseconds(250)
+        tunnelCongestionSampleInterval: Duration = .milliseconds(250),
+        openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
         self.accessibilityChecker = accessibilityChecker
@@ -195,7 +201,8 @@ final class HostSessionController {
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.tailnetPeerVerifier = tailnetPeerVerifier
-        self.tailnetSelfStatusSource = tailnetSelfStatusSource
+        self.hostTailnet = hostTailnet
+        self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
@@ -228,6 +235,7 @@ final class HostSessionController {
         } else {
             installServer(with: NoisePrivateKey())
         }
+        followTailnetNodeState()
     }
 
     func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
@@ -259,6 +267,7 @@ final class HostSessionController {
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers
+        await startTailnetServing(expectedEpoch: startedEpoch)
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
@@ -282,6 +291,8 @@ final class HostSessionController {
                 deadline: deadline,
                 boundFullShutdown: isBounded
             )
+            let tailnetStop = Task { @MainActor in await stopTailnetServing() }
+            await awaitPriorHostingStop(tailnetStop, deadline: isBounded ? deadline : nil)
         }
         hostingStopToken = stopToken
         hostingStopTask = stopTask
@@ -320,7 +331,8 @@ final class HostSessionController {
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
             endpoints: routes.map(\.canonicalString),
             hostName: hostDisplayName,
-            stableNodeID: tailscaleStableNodeID?.rawValue
+            stableNodeID: tailscaleStableNodeID?.rawValue,
+            signerLoginName: tailscaleSignerLoginName
         )
         let offer = ActivePairingOffer(
             ticket: ticket,

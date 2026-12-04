@@ -393,7 +393,7 @@ extension HostSessionEdgeTests {
     @Test("In-flight pairing request stopped during shutdown never publishes a stale offer")
     func inFlightPairingStoppedDuringShutdownNeverPublishesOffer() async throws {
         let gate = HostTestPauseGate()
-        let gatedStatus = GatedPairingSelfStatusSource(gate: gate)
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
         let controller = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
@@ -404,10 +404,10 @@ extension HostSessionEdgeTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.50" },
-            tailnetSelfStatusSource: gatedStatus
+            hostTailnet: makeFakeHostTailnet(driver: driver)
         )
         try await controller.startHosting(port: 0)
-        await gatedStatus.armPause()
+        await driver.pauseNextStatusRead(on: gate)
 
         let pairTask = Task { @MainActor in
             try await controller.beginPairing(mode: .qrCode)

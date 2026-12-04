@@ -26,7 +26,7 @@ public extension HostSessionArbiter {
         }
     }
 
-    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
+    func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
         tailscalePeerPolicy = policy
         tailscalePolicyGeneration &+= 1
         await revalidateTrackedTailscaleConnections(forPolicyGeneration: tailscalePolicyGeneration)

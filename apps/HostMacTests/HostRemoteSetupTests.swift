@@ -1,0 +1,184 @@
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+import TransportCore
+@testable import VetroHost
+
+@Suite("HostMac Remote Setup Window State")
+@MainActor
+struct HostRemoteSetupTests {
+    @Test("Each Tailnet Node state gives exactly one Remote Setup action and one plain line")
+    func eachNodeStateMapsToOneActionAndLine() throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let signIn = RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
+        let cases: [(TailnetNodeState, RemoteSetupStep)] = try [
+            (.stopped, signIn),
+            (.signedOut(.notSignedIn), signIn),
+            (.starting, RemoteSetupStep(line: "Contacting Tailscale", action: .cancel, showsProgress: true)),
+            (
+                .awaitingLogin(signInURL),
+                RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
+            ),
+            (
+                .awaitingApproval,
+                RemoteSetupStep(line: "Waiting for approval", action: .openAdminConsole, showsProgress: false)
+            ),
+            (.signedOut(.keyExpired), RemoteSetupStep(line: "Sign-in expired", action: .signIn, showsProgress: false)),
+            (
+                .running(makeTailnetSelf()),
+                RemoteSetupStep(line: "Signed in as owner@example.com", action: nil, showsProgress: false)
+            ),
+            (
+                .failed(.controlUnreachable),
+                RemoteSetupStep(
+                    line: "Vetro cannot reach Tailscale. Check the internet connection.",
+                    action: .retry,
+                    showsProgress: false
+                )
+            ),
+            (
+                .failed(.stateUnreadable),
+                RemoteSetupStep(
+                    line: "Vetro cannot read the saved tailnet state.",
+                    action: .retry,
+                    showsProgress: false
+                )
+            ),
+            (
+                .failed(.library(code: 7)),
+                RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
+            )
+        ]
+
+        for (state, expected) in cases {
+            #expect(remoteSetupStep(for: state) == expected, "step for \(state)")
+        }
+    }
+
+    @Test(
+        "Connection rows come from the node status and show Never when sign-in never expires",
+        arguments: [
+            (nil, "Never"),
+            (Date(timeIntervalSince1970: 1_811_808_000), "1 Jun 2027")
+        ] as [(Date?, String)]
+    )
+    func connectionRowsShowExpiryDateOrNever(keyExpiry: Date?, expiryText: String) throws {
+        let status = try makeRunningTailnetStatus(selfNode: makeTailnetSelf(keyExpiry: keyExpiry))
+        let expiryFormat = Date.FormatStyle(
+            date: .abbreviated,
+            time: .omitted,
+            locale: Locale(identifier: "en_GB"),
+            timeZone: .gmt
+        )
+
+        let rows = remoteSetupConnectionRows(from: status, expiryFormat: expiryFormat)
+
+        #expect(rows == [
+            RemoteSetupRow(title: "Account", value: "owner@example.com"),
+            RemoteSetupRow(title: "Tailnet address", value: "100.64.0.1"),
+            RemoteSetupRow(title: "Sign-in expires", value: expiryText),
+            RemoteSetupRow(title: "Home relay", value: "lhr")
+        ])
+    }
+
+    @Test("A paired Client shows its node name and path word from the peer status")
+    func pairedClientRowsShowNodeNameAndPath() throws {
+        let direct = try TailnetStableNodeID(validating: "CLIENTA1")
+        let missing = try TailnetStableNodeID(validating: "CLIENTB2")
+        let peers = [
+            makePairedPeer(name: "iPhone 17 Pro", tailnetNodeID: direct),
+            makePairedPeer(name: "iPad Air", tailnetNodeID: missing),
+            makePairedPeer(name: "Office iPhone", tailnetNodeID: nil)
+        ]
+        let status = try makeRunningTailnetStatus(
+            selfNode: makeTailnetSelf(),
+            peers: [
+                TailnetPeerStatus(
+                    stableNodeID: direct,
+                    hostName: "iPhone",
+                    dnsName: "iphone-17-pro-vetro.tail1a2b3.ts.net.",
+                    pathInput: TailnetPeerPathInput(
+                        isOnline: true,
+                        currentAddress: "203.0.113.5:41641",
+                        peerRelayAddress: nil,
+                        isActive: true
+                    ),
+                    lastPing: nil
+                )
+            ]
+        )
+
+        let rows = remoteSetupPairedClientRows(peers: peers, status: status)
+
+        #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
+        #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
+        #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
+    }
+
+    @Test("One open of Remote Setup pings each paired Client with a saved node ID once, then reads status")
+    func openPingsEachPairedClientOnceThenReadsStatus() async throws {
+        let clientA = try TailnetStableNodeID(validating: "CLIENTA1")
+        let clientB = try TailnetStableNodeID(validating: "CLIENTB2")
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            makePairedPeer(name: "iPhone", tailnetNodeID: clientA),
+            makePairedPeer(name: "iPad", tailnetNodeID: clientB),
+            makePairedPeer(name: "LAN iPhone", tailnetNodeID: nil)
+        ])
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: peerStore,
+            hostTailnet: makeFakeHostTailnet(driver: driver)
+        )
+
+        await controller.remoteSetupDidOpen()
+
+        let calls = await driver.calls
+        let pinged = calls.compactMap { call -> TailnetStableNodeID? in
+            guard case let .ping(node) = call else {
+                return nil
+            }
+            return node
+        }
+        #expect(pinged.sorted { $0.rawValue < $1.rawValue } == [clientA, clientB])
+        #expect(calls.last == .status)
+        #expect(controller.remoteSetup.status?.homeRelayRegion == "lhr")
+    }
+
+    @Test("A pending sign-in URL opens in the browser once, and only while the window shows")
+    func pendingSignInURLOpensOnceWhileWindowShows() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let opened = Mutex<[URL]>([])
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        #expect(opened.withLock { $0 }.isEmpty)
+
+        await controller.remoteSetupDidOpen()
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+
+        #expect(opened.withLock { $0 } == [signInURL])
+    }
+
+    @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
+    func tailnetStateKeyIsMadeOnceAndReadBack() throws {
+        let backend = StubIdentityKeychainBackend()
+        let firstLaunch = HostTailnetStateKeyStore(backend: backend)
+        let nextLaunch = HostTailnetStateKeyStore(backend: backend)
+
+        let made = try firstLaunch.loadOrCreateKey()
+        let readBack = try nextLaunch.loadOrCreateKey()
+
+        #expect(made.bitCount == 256)
+        #expect(readBack == made)
+    }
+}

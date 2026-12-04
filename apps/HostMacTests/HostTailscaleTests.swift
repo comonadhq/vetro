@@ -28,20 +28,10 @@ struct HostTailscaleTests {
         #expect(HostNetworkAddressResolver.selectPreferredIPv4(from: tailscaleOnly) == nil)
     }
 
-    @Test("Host discovers Tailscale route via LocalAPI and advertises LAN plus ts:// in QR [control:ts-host-discovery]")
+    @Test("Host advertises LAN plus the ts:// route of its running Tailnet Node in QR [control:ts-host-discovery]")
     func hostDiscoversTailscaleRouteAndAdvertisesMultiRouteQR() async throws {
         let tailnetRoute = try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
-        let statusSource = try StubHostSelfStatusSource(
-            statusResult: .success(
-                TailscaleSelfStatus(
-                    backendState: "Running",
-                    tailscaleIPs: ["100.80.12.5"],
-                    tailnetRoute: tailnetRoute,
-                    stableNodeID: TailnetStableNodeID(validating: "nStudio1CNTRL"),
-                    isOnline: true
-                )
-            )
-        )
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let controller = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
@@ -53,17 +43,19 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            tailnetSelfStatusSource: statusSource
+            hostTailnet: makeFakeHostTailnet(driver: driver)
         )
 
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
         #expect(controller.tailscaleRoute == .tailnet(tailnetRoute))
+        #expect(await driver.calls.contains(.startRelay(tailnetPort: TailnetRoute.vetroPort)))
 
         let offer = try await controller.beginPairing(mode: .qrCode)
         let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
         #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://studio-vetro.tail1a2b3.ts.net"])
         #expect(payload.stableNodeID == "nStudio1CNTRL")
+        #expect(payload.signerLoginName == "owner@example.com")
         let manualOffer = try await controller.beginPairing(mode: .manualDetails)
         #expect(
             manualOffer.manualCopyableEndpoints == [
@@ -74,11 +66,9 @@ struct HostTailscaleTests {
         await controller.stopHosting()
     }
 
-    @Test("Host keeps LAN active when Tailscale fails and supports ts://-only pairing when LAN is absent")
+    @Test("Host keeps LAN when its Tailnet Node is signed out and pairs over ts:// alone when LAN is absent")
     func hostFallsBackCleanlyBetweenLANOnlyAndTailscaleOnly() async throws {
-        let offlineStatus = StubHostSelfStatusSource(
-            statusResult: .failure(.tailscaleLocalAPIUnavailable("not running"))
-        )
+        let signedOutDriver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let lanOnlyController = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
@@ -90,7 +80,7 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            tailnetSelfStatusSource: offlineStatus
+            hostTailnet: makeFakeHostTailnet(driver: signedOutDriver)
         )
         try await lanOnlyController.startHosting(port: 0)
         #expect(lanOnlyController.isHosting)
@@ -100,15 +90,8 @@ struct HostTailscaleTests {
         await lanOnlyController.stopHosting()
 
         let remoteRoute = try TailnetRoute.parse("ts://remote-vetro.tail1a2b3.ts.net")
-        let activeStatus = StubHostSelfStatusSource(
-            statusResult: .success(
-                TailscaleSelfStatus(
-                    backendState: "Running",
-                    tailscaleIPs: ["100.80.12.9"],
-                    tailnetRoute: remoteRoute,
-                    isOnline: true
-                )
-            )
+        let runningDriver = try HostFakeTailnetDriver(
+            status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf(nodeName: "remote-vetro")))
         )
         let tsOnlyController = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
@@ -120,7 +103,7 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { nil },
-            tailnetSelfStatusSource: activeStatus
+            hostTailnet: makeFakeHostTailnet(driver: runningDriver)
         )
         try await tsOnlyController.startHosting(port: 0)
         let tsOffer = try await tsOnlyController.beginPairing(mode: .qrCode)
@@ -185,11 +168,12 @@ struct HostTailscaleTests {
         await controller.stopHosting()
     }
 
-    @Test("Host menu Tailscale peer policy selection parses logins and tags and updates live server")
+    @Test("Host allows only its signer by default, and the opt-in parses logins and tags and updates the live server")
     func hostTailscalePolicyDraftUpdatesLivePolicy() async throws {
-        let controller = makeTailscaleCaptureController(hostKey: NoisePrivateKey()) { _ in }
+        let controller = makeHostFixture(accessibilityTrusted: true).controller
         try await controller.startHosting(port: 0)
-        #expect(controller.tailscalePolicyMode == .anyPeer)
+        #expect(controller.tailscalePeerPolicy == nil)
+        #expect(controller.allowsOtherTailnetPeers == false)
 
         await controller.applyTailscalePeerPolicyDraft(
             mode: .allowedLogins,
@@ -225,6 +209,10 @@ struct HostTailscaleTests {
         #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
         controller.tailscalePolicyFilterText = " , tag:personal , "
         #expect(controller.canApplyTailscalePeerPolicyDraft == true)
+
+        await controller.setAllowsOtherTailnetPeers(false)
+        #expect(controller.tailscalePeerPolicy == nil)
+        #expect(controller.allowsOtherTailnetPeers == false)
         await controller.stopHosting()
     }
 }
@@ -261,18 +249,6 @@ private func makeTailscaleCaptureController(
         tailscalePeerPolicy: .anyOnlineTailnetPeer,
         remoteAddressExtractor: { _ in "100.80.12.10" }
     )
-}
-
-private actor StubHostSelfStatusSource: TailnetSelfStatusSource {
-    private let statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>
-
-    init(statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>) {
-        self.statusResult = statusResult
-    }
-
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
-        try statusResult.get()
-    }
 }
 
 private actor StubHostPeerVerifier: TailnetPeerVerifier {

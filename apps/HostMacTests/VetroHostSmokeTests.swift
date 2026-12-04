@@ -53,7 +53,7 @@ struct VetroHostSmokeTests {
         #expect(FileManager.default.fileExists(atPath: sparkleFrameworkURL.path))
     }
 
-    @Test("Test-host bootstrap skips system Keychain identity store")
+    @Test("Test-host bootstrap skips system Keychain identity store and makes no Tailnet Node")
     @MainActor
     func hostBootstrapSkipsSystemKeychainIdentityStore() {
         let failingBackend = StubIdentityKeychainBackend()
@@ -61,18 +61,22 @@ struct VetroHostSmokeTests {
 
         let testController = HostAppBootstrap.makeInitialController(
             environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
-            identityStore: HostIdentityStore(backend: failingBackend)
+            identityStore: HostIdentityStore(backend: failingBackend),
+            tailnetStateKeyStore: HostTailnetStateKeyStore(backend: failingBackend)
         )
         #expect(testController.identityStore == nil)
         #expect(testController.hostPublicKey != nil)
         #expect(testController.lastErrorMessage == nil)
+        #expect(testController.hostTailnet == nil)
 
         let liveController = HostAppBootstrap.makeInitialController(
             environment: [:],
-            identityStore: HostIdentityStore(backend: failingBackend)
+            identityStore: HostIdentityStore(backend: failingBackend),
+            tailnetStateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
         )
         #expect(liveController.identityStore != nil)
         #expect(liveController.hostPublicKey == nil)
         #expect(liveController.lastErrorMessage != nil)
+        #expect(liveController.hostTailnet != nil)
     }
 }

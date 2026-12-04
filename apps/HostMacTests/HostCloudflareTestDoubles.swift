@@ -394,24 +394,3 @@ final class HostSyncClockGate: @unchecked Sendable {
         condition.unlock()
     }
 }
-
-actor GatedPairingSelfStatusSource: TailnetSelfStatusSource {
-    private let gate: HostTestPauseGate
-    private var shouldPause = false
-
-    init(gate: HostTestPauseGate) {
-        self.gate = gate
-    }
-
-    func armPause() {
-        shouldPause = true
-    }
-
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
-        if shouldPause {
-            shouldPause = false
-            await gate.pauseOnce()
-        }
-        throw .connectionClosed
-    }
-}
