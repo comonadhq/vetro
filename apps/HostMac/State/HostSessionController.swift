@@ -72,7 +72,7 @@ struct ActivePairingOffer: Equatable, Sendable {
             let title = switch route {
             case .localNetwork:
                 "LAN Address"
-            case .tailscaleDirect:
+            case .tailnet:
                 "Tailscale Address"
             case .cloudflareNamedTunnel:
                 "Cloudflare Tunnel"
@@ -136,6 +136,7 @@ final class HostSessionController {
     var isHosting = false
     var listeningPort: UInt16?
     var tailscaleRoute: TransportRoute?
+    var tailscaleStableNodeID: TailnetStableNodeID?
     var tailscaleStatusSummary = "Unavailable"
     var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
     var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
@@ -318,7 +319,8 @@ final class HostSessionController {
             preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
             endpoints: routes.map(\.canonicalString),
-            hostName: hostDisplayName
+            hostName: hostDisplayName,
+            stableNodeID: tailscaleStableNodeID?.rawValue
         )
         let offer = ActivePairingOffer(
             ticket: ticket,

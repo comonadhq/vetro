@@ -27,7 +27,7 @@ struct AdaptiveRateControllerTests {
 
     @Test("Bitrate and FPS stay strictly within profile bounds under sustained extremes", arguments: [
         TransportProfile.localNetwork,
-        TransportProfile.tailscaleDirect,
+        TransportProfile.tailnet,
         TransportProfile.cloudflareTunnel
     ])
     func bitrateAndFPSStayClamped(profile: TransportProfile) {

@@ -37,7 +37,7 @@ struct ClientFailoverInvalidationTests {
         let record = PairedHostRecord(
             hostName: "Precedence Mac",
             publicKeyHex: hostKey.publicKey.hexString,
-            endpoints: ["lan://192.168.1.30:54321", "ts://100.80.12.8:54321", "cf://studio.example.com"],
+            endpoints: ["lan://192.168.1.30:54321", studioTailnetEndpoint, "cf://studio.example.com"],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -126,7 +126,7 @@ private extension ClientFailoverInvalidationTests {
         let record = PairedHostRecord(
             hostName: "Stale Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["ts://100.80.12.5:54321"],
+            endpoints: [studioTailnetEndpoint],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -176,6 +176,7 @@ private extension ClientFailoverInvalidationTests {
                 }
                 return 3
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.5", port: 54321),
             networkPathMonitor: monitor,
             failoverConfig: makeFastFailoverConfig(maxCycles: 1, staggerDelay: .milliseconds(1))
         )
@@ -310,6 +311,7 @@ private extension ClientFailoverInvalidationTests {
                 dialedLowerPriority.withLock { $0 = true }
                 return 5
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.8", port: 54321),
             networkPathMonitor: nil,
             failoverConfig: makeFastFailoverConfig(maxCycles: 3, staggerDelay: .milliseconds(80))
         )
@@ -350,13 +352,14 @@ private extension ClientFailoverInvalidationTests {
                 return 6
             },
             dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw error },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.8", port: 54321),
             networkPathMonitor: nil,
             failoverConfig: makeFastFailoverConfig(maxCycles: 2, staggerDelay: .milliseconds(1))
         )
         await store.loadPairedHosts()
         store.beginAutomaticFailover(for: record, reason: "test Access \(error)")
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "100.80.12.8", port: 54321))
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
         await store.disconnect(reason: "done")
     }
 }
@@ -443,6 +446,7 @@ extension ClientFailoverInvalidationTests {
                 try DualWebSocketEndpoint(loopbackPort: route == primary ? primaryPort : 41002)
             },
             hostAddressResolver: { _ in [] },
+            tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) },
             cloudflareAuthProvider: { _ in .none }
         )
         let context = FailoverCycleContext(

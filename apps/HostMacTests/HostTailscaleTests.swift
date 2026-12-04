@@ -30,12 +30,14 @@ struct HostTailscaleTests {
 
     @Test("Host discovers Tailscale route via LocalAPI and advertises LAN plus ts:// in QR [control:ts-host-discovery]")
     func hostDiscoversTailscaleRouteAndAdvertisesMultiRouteQR() async throws {
-        let statusSource = StubHostSelfStatusSource(
+        let tailnetRoute = try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
+        let statusSource = try StubHostSelfStatusSource(
             statusResult: .success(
                 TailscaleSelfStatus(
                     backendState: "Running",
                     tailscaleIPs: ["100.80.12.5"],
-                    dnsName: "studio.ts.net.",
+                    tailnetRoute: tailnetRoute,
+                    stableNodeID: TailnetStableNodeID(validating: "nStudio1CNTRL"),
                     isOnline: true
                 )
             )
@@ -56,16 +58,17 @@ struct HostTailscaleTests {
 
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
-        #expect(controller.tailscaleRoute == .tailscaleDirect(host: "100.80.12.5", port: port))
+        #expect(controller.tailscaleRoute == .tailnet(tailnetRoute))
 
         let offer = try await controller.beginPairing(mode: .qrCode)
         let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
-        #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://100.80.12.5:\(port)"])
+        #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://studio-vetro.tail1a2b3.ts.net"])
+        #expect(payload.stableNodeID == "nStudio1CNTRL")
         let manualOffer = try await controller.beginPairing(mode: .manualDetails)
         #expect(
             manualOffer.manualCopyableEndpoints == [
                 ManualOfferEndpoint(title: "LAN Address", value: "lan://192.168.1.42:\(port)"),
-                ManualOfferEndpoint(title: "Tailscale Address", value: "ts://100.80.12.5:\(port)")
+                ManualOfferEndpoint(title: "Tailscale Address", value: "ts://studio-vetro.tail1a2b3.ts.net")
             ]
         )
         await controller.stopHosting()
@@ -96,9 +99,15 @@ struct HostTailscaleTests {
         #expect(lanOffer.advertisedRoutes.count == 1)
         await lanOnlyController.stopHosting()
 
+        let remoteRoute = try TailnetRoute.parse("ts://remote-vetro.tail1a2b3.ts.net")
         let activeStatus = StubHostSelfStatusSource(
             statusResult: .success(
-                TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.9"], isOnline: true)
+                TailscaleSelfStatus(
+                    backendState: "Running",
+                    tailscaleIPs: ["100.80.12.9"],
+                    tailnetRoute: remoteRoute,
+                    isOnline: true
+                )
             )
         )
         let tsOnlyController = HostSessionController(
@@ -114,14 +123,13 @@ struct HostTailscaleTests {
             tailnetSelfStatusSource: activeStatus
         )
         try await tsOnlyController.startHosting(port: 0)
-        let tsPort = try #require(tsOnlyController.listeningPort)
         let tsOffer = try await tsOnlyController.beginPairing(mode: .qrCode)
-        #expect(tsOffer.advertisedRoutes == [.tailscaleDirect(host: "100.80.12.9", port: tsPort)])
-        #expect(tsOffer.manualHostAddress == "100.80.12.9")
+        #expect(tsOffer.advertisedRoutes == [.tailnet(remoteRoute)])
+        #expect(tsOffer.manualHostAddress == "remote-vetro.tail1a2b3.ts.net")
         await tsOnlyController.stopHosting()
     }
 
-    @Test("Tailscale peer uses .tailscaleDirect capture profile, probe leaves badge off, and policy tightens live")
+    @Test("Tailscale peer uses the tailnet capture profile, probe leaves badge off, and policy tightens live")
     func tailscaleSessionUsesTailscaleProfileAndRespectsPolicyTightening() async throws {
         let hostKey = NoisePrivateKey()
         let recordedConfigs = Mutex<[VideoEncoderConfiguration]>([])
@@ -146,8 +154,7 @@ struct HostTailscaleTests {
         #expect(controller.activeTransportKind == .tailscaleDirect)
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
         try await waitUntilMain { controller.isCaptureActive }
-        #expect(recordedConfigs.withLock { $0.last?.targetBitrateBps } == TransportProfile.tailscaleDirect
-            .initialBitrateBps)
+        #expect(recordedConfigs.withLock { $0.last?.targetBitrateBps } == TransportProfile.tailnet.initialBitrateBps)
 
         let keyDown = try SurfaceInput(
             surfaceRevision: 1,
@@ -162,9 +169,12 @@ struct HostTailscaleTests {
         await client.close()
 
         await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
-        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
-        let probeResult = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "127.0.0.1", port: port),
+        let engine = ConnectionCheckEngine(
+            clientStaticKey: clientKey,
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
+        )
+        let probeResult = try await engine.diagnoseRoute(
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey.publicKey,
             canUseBYORemote: true,
             timeoutSeconds: 2.0

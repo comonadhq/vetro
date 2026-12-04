@@ -38,7 +38,7 @@ struct ClientTailscaleTests {
             hostPublicKey: hostKey,
             preSharedKey: psk,
             expiresAtUnixSeconds: 2000,
-            endpoints: ["ts://100.80.0.10:54321", "lan://192.168.1.20:54321"],
+            endpoints: [studioTailnetEndpoint, "lan://192.168.1.20:54321"],
             hostName: "Studio Mac"
         ).encodeURI()
 
@@ -54,7 +54,7 @@ struct ClientTailscaleTests {
         await pairStore.refreshEntitlement()
         let paired = try await pairStore.pairWithQRURI(mixedURI)
         #expect(await lanSuccessTransport.pairAttempts == [.init(host: "192.168.1.20", port: 54321)])
-        #expect(paired.endpoints == ["ts://100.80.0.10:54321", "lan://192.168.1.20:54321"])
+        #expect(paired.endpoints == [studioTailnetEndpoint, "lan://192.168.1.20:54321"])
 
         try await store.hostStore.saveHost(paired)
         await store.loadPairedHosts()
@@ -63,7 +63,13 @@ struct ClientTailscaleTests {
         }
         #expect(await transport.connectAttempts == [.init(host: "192.168.1.20", port: 54321)])
 
-        try await verifyFreeManualAndExplicitRemoteBlocks(store: store, host: paired, hostKey: hostKey, psk: psk)
+        try await verifyFreeManualAndExplicitRemoteBlocks(
+            store: store,
+            transport: transport,
+            host: paired,
+            hostKey: hostKey,
+            psk: psk
+        )
         try await verifyMidSessionExpiryAndSelfBuiltUnlock(
             store: store,
             host: paired,
@@ -89,7 +95,7 @@ struct ClientTailscaleTests {
             transportFactory: { _ in transport }
         )
         await store.refreshEntitlement()
-        let host = makePairedHost(endpoints: ["ts://100.90.1.5:54321"])
+        let host = makePairedHost(endpoints: [studioTailnetEndpoint])
         try await store.hostStore.saveHost(host)
         await store.loadPairedHosts()
 
@@ -125,7 +131,7 @@ struct ClientTailscaleTests {
             hostPublicKey: hostPublicKey,
             preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
-            endpoints: ["lan://127.0.0.1:1", "ts://127.0.0.1:\(port)"],
+            endpoints: ["lan://127.0.0.1:1", studioTailnetEndpoint],
             hostName: "Tailscale Studio"
         ).encodeURI()
 
@@ -135,12 +141,13 @@ struct ClientTailscaleTests {
             entitlementMode: .storeKitManaged,
             billingClient: billingClient,
             now: { Date() },
-            transportFactory: { ClientQuicTransport(clientStaticKey: $0) }
+            transportFactory: { ClientQuicTransport(clientStaticKey: $0) },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "127.0.0.1", port: port)
         )
         await store.refreshEntitlement()
 
         let record = try await store.pairWithQRURI(multiRouteURI)
-        #expect(record.tailscaleRoute == .tailscaleDirect(host: "127.0.0.1", port: port))
+        #expect(try record.tailscaleRoute == studioTailnetRoute())
         let tsRoute = try #require(record.tailscaleRoute)
 
         try await store.connect(to: record, preferredRoute: tsRoute)
@@ -177,7 +184,7 @@ struct ClientTailscaleTests {
             publicKeyHex: paired.publicKeyHex,
             endpoints: [
                 "lan://127.0.0.1:\(port)",
-                "ts://100.88.2.9:54321"
+                studioTailnetEndpoint
             ],
             pairedAtUnixSeconds: paired.pairedAtUnixSeconds,
             lastConnectedAtUnixSeconds: paired.lastConnectedAtUnixSeconds,
@@ -214,15 +221,15 @@ struct ClientTailscaleTests {
         try await verifyStaleConnectionCheckCancellation(hostA: mixedHost, port: port)
     }
 
-    @Test("Legacy schemeless B02 Keychain records decode and classify routes cleanly")
-    func legacySchemelessKeychainRecordsDecodeCleanly() async throws {
+    @Test("A record saved in the old format loads with its LAN routes and drops its old ts:// address route")
+    func legacyKeychainRecordKeepsLANRoutes() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let legacyJSON = """
         [
           {
             "hostName": "Legacy Mac",
             "publicKeyHex": "\(hostKey.hexString)",
-            "endpoints": ["192.168.1.20:54321", "[fe80::24]:55100", "100.77.1.2:54321"],
+            "endpoints": ["192.168.1.20:54321", "[fe80::24]:55100", "ts://100.77.1.2:54321"],
             "pairedAtUnixSeconds": 1000,
             "lastConnectedAtUnixSeconds": 1500
           }
@@ -237,42 +244,38 @@ struct ClientTailscaleTests {
         let hostStore = PairedHostStore(backend: backend)
         let loaded = try await hostStore.loadHosts()
         let record = try #require(loaded.first)
+        #expect(loaded.count == 1)
         #expect(record.hostName == "Legacy Mac")
-        #expect(record.parsedRoutes.contains(.localNetwork(host: "192.168.1.20", port: 54321)))
-        #expect(record.parsedRoutes.contains(.localNetwork(host: "fe80::24", port: 55100)))
-        #expect(record.tailscaleRoute == .tailscaleDirect(host: "100.77.1.2", port: 54321))
+        #expect(record.parsedRoutes == [
+            .localNetwork(host: "192.168.1.20", port: 54321),
+            .localNetwork(host: "fe80::24", port: 55100)
+        ])
+        #expect(record.stableNodeID == nil)
+        #expect(record.signerLoginName == nil)
     }
 }
 
 private extension ClientTailscaleTests {
     func verifyFreeManualAndExplicitRemoteBlocks(
         store: WorkspaceStore,
+        transport: RecordingRouteTransport,
         host: PairedHostRecord,
         hostKey: NoisePublicKey,
         psk: NoisePreSharedKey
     ) async throws {
-        let manualIPv4 = ManualPairingInput(
-            hostAddress: "100.80.12.5",
-            portString: "54321",
-            hostPublicKeyBase64URL: hostKey.base64URLString,
-            preSharedKeyBase64URL: psk.base64URLString,
-            hostName: "TS IPv4 Mac"
-        )
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            _ = try await store.pairWithManualInput(manualIPv4)
+        for tailnetAddress in ["100.80.12.5", "fd7a:115c:a1e0::1"] {
+            let manualInput = ManualPairingInput(
+                hostAddress: tailnetAddress,
+                portString: "54321",
+                hostPublicKeyBase64URL: hostKey.base64URLString,
+                preSharedKeyBase64URL: psk.base64URLString,
+                hostName: "Tailnet Address Mac"
+            )
+            await #expect(throws: ClientPairingError.self) {
+                _ = try await store.pairWithManualInput(manualInput)
+            }
         }
-        #expect(store.upgradePromptReason == .remoteTransport)
-
-        let manualIPv6 = ManualPairingInput(
-            hostAddress: "fd7a:115c:a1e0::1",
-            portString: "54321",
-            hostPublicKeyBase64URL: hostKey.base64URLString,
-            preSharedKeyBase64URL: psk.base64URLString,
-            hostName: "TS IPv6 Mac"
-        )
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            _ = try await store.pairWithManualInput(manualIPv6)
-        }
+        #expect(await transport.pairAttempts.isEmpty)
 
         let tsRoute = try #require(host.tailscaleRoute)
         await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
@@ -352,7 +355,7 @@ private extension ClientTailscaleTests {
             hostPublicKey: hostKey,
             preSharedKey: psk,
             expiresAtUnixSeconds: 2000,
-            endpoints: ["lan://192.168.1.10:54321", "ts://100.80.0.10:54321"],
+            endpoints: ["lan://192.168.1.10:54321", studioTailnetEndpoint],
             hostName: "Rejected Mac"
         ).encodeURI()
         await #expect(throws: ClientPairingError.self) {
@@ -376,7 +379,8 @@ private extension ClientTailscaleTests {
                     return 99
                 }
                 return 4
-            }
+            },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.88.2.9", port: 54321)
         )
         await slowStore.refreshEntitlement()
 
@@ -397,7 +401,11 @@ private extension ClientTailscaleTests {
         billingClient: CountingStoreKitClient,
         now: @escaping @Sendable () -> Date,
         transportFactory: @escaping QRScannerAdapter.TransportFactory,
-        prober: ConnectionCheckEngine.QUICRouteProber? = nil
+        prober: ConnectionCheckEngine.QUICRouteProber? = nil,
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = fixedTailnetDialEndpoint(
+            host: "100.80.0.10",
+            port: 54321
+        )
     ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let adapter = StoreKitEntitlementAdapter(
@@ -413,7 +421,8 @@ private extension ClientTailscaleTests {
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: transportFactory,
-            connectionCheckProber: prober
+            connectionCheckProber: prober,
+            tailnetDialEndpoint: tailnetDialEndpoint
         )
     }
 

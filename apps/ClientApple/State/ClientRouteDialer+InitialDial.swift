@@ -27,28 +27,16 @@ extension ClientRouteDialer {
         case failed(Error)
     }
 
-    func resolveEffectiveRoute(_ route: TransportRoute) async -> TransportRoute {
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork {
-            return staticRoute
-        }
-        return await resolveDialTarget(route).effectiveRoute
-    }
-
-    func resolveDialTarget(
-        _ route: TransportRoute
-    ) async -> (effectiveRoute: TransportRoute, target: ResolvedDialTarget?) {
-        guard let hostPort = route.quicHostPort else {
-            return (route, nil)
+    func resolveDialTarget(_ route: TransportRoute) async -> ResolvedDialTarget? {
+        guard let endpoint = route.quicDialEndpoint(tailnet: tailnetDialEndpoint) else {
+            return nil
         }
         let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(
-            forHost: hostPort.host,
+            forHost: endpoint.host,
             timeoutSeconds: 2.0,
             using: hostAddressResolver
         )) ?? []
-        let effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
-        let target = TailscaleAddressClassifier.resolveDialTarget(for: route, resolvedIPs: resolvedIPs)
-        return (effectiveRoute, target)
+        return TailscaleAddressClassifier.resolveDialTarget(for: route, port: endpoint.port, resolvedIPs: resolvedIPs)
     }
 
     func dialInitialConnection(context: InitialDialContext) async throws -> (sas: String, route: TransportRoute) {
@@ -168,34 +156,33 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork, await !(context.canUseRemote()) {
+        if !route.isLocalNetwork, await !(context.canUseRemote()) {
             return .blockedByTier
         }
-        if staticRoute.isCloudflareTunnel {
-            let auth = await cloudflareAuthProvider(staticRoute)
+        if route.isCloudflareTunnel {
+            let auth = await cloudflareAuthProvider(route)
             guard !Task.isCancelled, await context.isActive() else {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
             guard await context.canUseRemote() else {
                 return .blockedByTier
             }
-            guard let endpoint = try? dualWSSEndpointResolver(staticRoute, auth) else {
-                return .unresolvable(staticRoute)
+            guard let endpoint = try? dualWSSEndpointResolver(route, auth) else {
+                return .unresolvable(route)
             }
-            return .readyDualWSS(staticRoute, endpoint)
+            return .readyDualWSS(route, endpoint)
         }
         let resolved = await resolveDialTarget(route)
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        if !resolved.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
+        if !route.isLocalNetwork, await !(context.canUseRemote()) {
             return .blockedByTier
         }
-        guard let target = resolved.target else {
-            return .unresolvable(resolved.effectiveRoute)
+        guard let resolved else {
+            return .unresolvable(route)
         }
-        return .ready(target)
+        return .ready(resolved)
     }
 
     private func dialDualWSSTarget(

@@ -88,7 +88,7 @@ enum FailoverStatus: Equatable, Sendable {
         switch route {
         case .localNetwork:
             "LAN"
-        case .tailscaleDirect:
+        case .tailnet:
             "Tailscale"
         case .cloudflareNamedTunnel:
             "Cloudflare"

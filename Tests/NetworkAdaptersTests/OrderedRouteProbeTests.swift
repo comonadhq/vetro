@@ -46,6 +46,12 @@ private final class TrackedFakeSocket: SocketLifetime, Sendable {
 
 @Suite("OrderedRouteProbe, SocketOperation, and QUIC Deadline Safety")
 struct OrderedRouteProbeTests {
+    private let studioTailnet: TailnetRoute
+
+    init() throws {
+        studioTailnet = try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
+    }
+
     @Test("withSocketDeadline aborts socket synchronously on timeout and awaits closure")
     func socketDeadlineAbortsAndClosesOnTimeout() async {
         let socket = TrackedFakeSocket()
@@ -68,7 +74,7 @@ struct OrderedRouteProbeTests {
     func higherPriorityWinnerCancelsAndJoinsLosers() async throws {
         let routes: [TransportRoute] = [
             .localNetwork(host: "192.168.1.20", port: 7443),
-            .tailscaleDirect(host: "100.80.12.5", port: 7443),
+            .tailnet(studioTailnet),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
         var planner = try FailoverPlanner(routes: routes)
@@ -93,7 +99,7 @@ struct OrderedRouteProbeTests {
             case .localNetwork:
                 try? await Task.sleep(for: .milliseconds(35))
                 return "lan-winner"
-            case .tailscaleDirect:
+            case .tailnet:
                 tailscaleStarted.withLock { $0 = true }
                 return try await withSocketDeadline(scheduled.deadline, lifetime: tsSocket) {
                     await tsSocket.waitUntilAborted()
@@ -123,7 +129,7 @@ struct OrderedRouteProbeTests {
     func lowerPriorityWaitsThenWinsWhenHigherFails() async throws {
         let routes: [TransportRoute] = [
             .localNetwork(host: "192.168.1.20", port: 7443),
-            .tailscaleDirect(host: "100.80.12.5", port: 7443),
+            .tailnet(studioTailnet),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
         var planner = try FailoverPlanner(routes: routes)
@@ -140,7 +146,7 @@ struct OrderedRouteProbeTests {
             case .localNetwork:
                 try? await Task.sleep(for: .milliseconds(50))
                 throw .connectionFailed("lan unreachable")
-            case .tailscaleDirect:
+            case .tailnet:
                 "ts-winner"
             case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
                 try? await Task.sleep(for: .seconds(2))
@@ -179,7 +185,7 @@ struct OrderedRouteProbeTests {
                 return "lan-winner"
             case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
                 throw .cloudflareAccessUnauthorized("401")
-            case .tailscaleDirect:
+            case .tailnet:
                 throw .connectionFailed("unused")
             }
         }
@@ -196,7 +202,7 @@ struct OrderedRouteProbeTests {
     func hostWideTerminalRejectionStopsRecovery() async throws {
         let routes: [TransportRoute] = [
             .localNetwork(host: "192.168.1.20", port: 7443),
-            .tailscaleDirect(host: "100.80.12.5", port: 7443)
+            .tailnet(studioTailnet)
         ]
         var planner = try FailoverPlanner(routes: routes)
         let cycle = try planner.nextCycle()
@@ -211,7 +217,7 @@ struct OrderedRouteProbeTests {
             switch scheduled.route {
             case .localNetwork:
                 throw .unauthorizedPeer
-            case .tailscaleDirect, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            case .tailnet, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
                 try? await Task.sleep(for: .seconds(1))
                 return "should-not-win"
             }

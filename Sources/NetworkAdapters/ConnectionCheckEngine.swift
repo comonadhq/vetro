@@ -52,6 +52,7 @@ public struct ConnectionCheckEngine: Sendable {
     private let probeQUIC: QUICRouteProber
     private let probeDualWSS: DualWSSRouteProber?
     private let hostAddressResolver: HostAddressResolver
+    private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
 
     public init(
@@ -59,9 +60,11 @@ public struct ConnectionCheckEngine: Sendable {
         hostAddressResolver: @escaping HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none }
     ) {
         self.hostAddressResolver = hostAddressResolver
+        self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
         probeQUIC = { host, port, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
@@ -89,11 +92,13 @@ public struct ConnectionCheckEngine: Sendable {
         hostAddressResolver: @escaping HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
         probeQUIC: @escaping QUICRouteProber,
         probeDualWSS: DualWSSRouteProber? = nil
     ) {
         self.hostAddressResolver = hostAddressResolver
+        self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.probeQUIC = probeQUIC
         self.probeDualWSS = probeDualWSS
@@ -166,21 +171,21 @@ public struct ConnectionCheckEngine: Sendable {
                 canUseBYORemote: canUseBYORemote,
                 timeoutSeconds: clampedTimeout
             )
-        case let .tailscaleDirect(host, _):
+        case let .tailnet(tailnetRoute):
             guard await canUseBYORemote() else {
                 return tierRestrictedResult(for: route)
             }
             return await resolveAndProbeRoute(
                 route,
-                host: host,
+                endpoint: tailnetDialEndpoint(tailnetRoute),
                 hostPublicKey: hostPublicKey,
                 canUseBYORemote: canUseBYORemote,
                 deadline: deadline
             )
-        case let .localNetwork(host, _):
+        case let .localNetwork(host, port):
             return await resolveAndProbeRoute(
                 route,
-                host: host,
+                endpoint: QuicDialEndpoint(host: host, port: port),
                 hostPublicKey: hostPublicKey,
                 canUseBYORemote: canUseBYORemote,
                 deadline: deadline
@@ -192,7 +197,7 @@ public struct ConnectionCheckEngine: Sendable {
         switch route {
         case .localNetwork:
             "Local Network"
-        case .tailscaleDirect:
+        case .tailnet:
             "Tailscale"
         case .cloudflareNamedTunnel:
             "Cloudflare Tunnel"
@@ -205,39 +210,34 @@ public struct ConnectionCheckEngine: Sendable {
 private extension ConnectionCheckEngine {
     func resolveAndProbeRoute(
         _ route: TransportRoute,
-        host: String,
+        endpoint: QuicDialEndpoint,
         hostPublicKey: NoisePublicKey,
         canUseBYORemote: @escaping @Sendable () async -> Bool,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticResult {
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if case .tailscaleDirect = staticRoute, await !canUseBYORemote() {
-            return tierRestrictedResult(for: staticRoute)
-        }
+        let label = Self.label(for: route)
         let resolvedIPs: [String]
         do {
             resolvedIPs = try await TailscaleAddressClassifier.resolveIPAddresses(
-                forHost: host,
+                forHost: endpoint.host,
                 deadline: deadline,
                 using: hostAddressResolver
             )
         } catch {
-            return RouteDiagnosticResult(
-                route: staticRoute,
-                label: Self.label(for: staticRoute),
-                status: mapProbeError(error)
-            )
+            return RouteDiagnosticResult(route: route, label: label, status: mapProbeError(error))
         }
-        let effectiveRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: resolvedIPs)
-        let label = Self.label(for: effectiveRoute)
-        if case .tailscaleDirect = effectiveRoute, await !canUseBYORemote() {
-            return tierRestrictedResult(for: effectiveRoute)
+        if case .tailnet = route, await !canUseBYORemote() {
+            return tierRestrictedResult(for: route)
         }
-        guard let target = TailscaleAddressClassifier.resolveDialTarget(for: route, resolvedIPs: resolvedIPs) else {
+        guard let target = TailscaleAddressClassifier.resolveDialTarget(
+            for: route,
+            port: endpoint.port,
+            resolvedIPs: resolvedIPs
+        ) else {
             return RouteDiagnosticResult(
-                route: effectiveRoute,
+                route: route,
                 label: label,
-                status: .unreachable(reason: "Could not resolve host \(host).")
+                status: .unreachable(reason: "Could not resolve host \(endpoint.host).")
             )
         }
         let status = await probeResolvedTarget(

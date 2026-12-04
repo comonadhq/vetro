@@ -1,6 +1,8 @@
 public enum TailnetParseError: Error, Equatable, Sendable {
     case invalidNodeName(String)
     case invalidStableNodeID(String)
+    case invalidDomain(String)
+    case invalidRoute(String)
 }
 
 /// A MagicDNS node label: 1 to 63 bytes of `a-z`, `0-9` and `-`, with no leading or trailing `-`.

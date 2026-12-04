@@ -318,7 +318,7 @@ extension HostSessionController {
         case .localNetwork:
             .localNetwork
         case .tailscaleDirect:
-            .tailscaleDirect
+            .tailnet
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             .cloudflareTunnel
         }

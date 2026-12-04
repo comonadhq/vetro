@@ -81,11 +81,11 @@ struct ClientTailscaleDialTests {
             transport: transport,
             onProbe: { _ in },
             dnsResolver: { host in
-                if host == "single.ts.net" {
+                if host == "single-vetro.tail1a2b3.ts.net" {
                     await singleGate.enterAndWait()
                     return ["100.80.12.5"]
                 }
-                if host == "recorded.ts.net" {
+                if host == "recorded-vetro.tail1a2b3.ts.net" {
                     await recordedGate.enterAndWait()
                     return ["100.80.12.6"]
                 }
@@ -97,14 +97,15 @@ struct ClientTailscaleDialTests {
         let singleHost = PairedHostRecord(
             hostName: "Single TS Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["ts://single.ts.net:54321"],
+            endpoints: ["ts://single-vetro.tail1a2b3.ts.net"],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        let singleRoute = try #require(singleHost.tailscaleRoute)
         let singleTask = Task { @MainActor in
             try await store.connect(
                 to: singleHost,
-                preferredRoute: .tailscaleDirect(host: "single.ts.net", port: 54321)
+                preferredRoute: singleRoute
             )
         }
         await singleGate.waitUntilEntered()
@@ -118,7 +119,7 @@ struct ClientTailscaleDialTests {
         let recordedHost = PairedHostRecord(
             hostName: "Recorded TS Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["ts://recorded.ts.net:54321"],
+            endpoints: ["ts://recorded-vetro.tail1a2b3.ts.net"],
             pairedAtUnixSeconds: 1001,
             lastConnectedAtUnixSeconds: nil
         )
@@ -141,7 +142,7 @@ struct ClientTailscaleDialTests {
         let fallbackRecord = PairedHostRecord(
             hostName: "Real Mac",
             publicKeyHex: hostKey.hexString,
-            endpoints: ["lan://stale.local:54321", "ts://real.ts.net:54321"],
+            endpoints: ["lan://stale.local:54321", "ts://real-vetro.tail1a2b3.ts.net"],
             pairedAtUnixSeconds: 1001,
             lastConnectedAtUnixSeconds: nil
         )
@@ -151,7 +152,7 @@ struct ClientTailscaleDialTests {
         )
 
         let deniedInput = ManualPairingInput(
-            hostAddress: "ts://denied.ts.net:54321",
+            hostAddress: "ts://denied-vetro.tail1a2b3.ts.net",
             portString: "54321",
             hostPublicKeyBase64URL: hostKey.base64URLString,
             preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString,
@@ -167,12 +168,12 @@ struct ClientTailscaleDialTests {
                 Issue.record("Unexpected pairing error: \(error)")
             }
         }
-        #expect(await transport.pairAttempts == [.init(host: "100.80.12.5", port: 54321)])
+        #expect(await transport.pairAttempts == [.init(host: "100.80.12.5", port: TailnetRoute.vetroPort)])
 
         let deniedRecord = PairedHostRecord(
             hostName: "Denied Mac",
             publicKeyHex: hostKey.hexString,
-            endpoints: ["ts://denied.ts.net:54321"],
+            endpoints: ["ts://denied-vetro.tail1a2b3.ts.net"],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -182,15 +183,15 @@ struct ClientTailscaleDialTests {
         } catch {
             #expect(error as? NetworkAdapterError == deniedError)
         }
-        #expect(await transport.connectAttempts == [.init(host: "100.80.12.5", port: 54321)])
+        #expect(await transport.connectAttempts == [.init(host: "100.80.12.5", port: TailnetRoute.vetroPort)])
 
         try await store.connect(to: fallbackRecord)
         #expect(await transport.connectAttempts == [
-            .init(host: "100.80.12.5", port: 54321),
+            .init(host: "100.80.12.5", port: TailnetRoute.vetroPort),
             .init(host: "192.168.1.99", port: 54321),
-            .init(host: "100.80.12.9", port: 54321)
+            .init(host: "100.80.12.9", port: TailnetRoute.vetroPort)
         ])
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "real.ts.net", port: 54321))
+        #expect(try store.activeTransportRoute == .tailnet(TailnetRoute.parse("ts://real-vetro.tail1a2b3.ts.net")))
         await store.disconnect(reason: "done")
     }
 
@@ -216,9 +217,9 @@ struct ClientTailscaleDialTests {
             onProbe: { _ in },
             dnsResolver: { host in
                 switch host {
-                case "denied.ts.net": ["100.80.12.5", "fd7a:115c:a1e0::5"]
+                case "denied-vetro.tail1a2b3.ts.net": ["100.80.12.5", "fd7a:115c:a1e0::5"]
                 case "stale.local": ["192.168.1.99", "192.168.1.100"]
-                case "real.ts.net": ["100.80.12.9"]
+                case "real-vetro.tail1a2b3.ts.net": ["100.80.12.9"]
                 default: []
                 }
             }

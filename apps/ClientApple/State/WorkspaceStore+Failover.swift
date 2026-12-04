@@ -15,6 +15,7 @@ extension WorkspaceStore {
             bonjourCheckProber: bonjourCheckProber,
             dualWSSEndpointResolver: dualWSSEndpointResolver,
             hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: { route in
                 if case let .cloudflareNamedTunnel(hostname) = route {
                     return await authStore.auth(forHostname: hostname)

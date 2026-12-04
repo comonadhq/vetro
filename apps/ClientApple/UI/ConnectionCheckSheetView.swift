@@ -190,7 +190,7 @@ struct ConnectionCheckSheetView: View {
         switch route {
         case .localNetwork:
             "wifi"
-        case .tailscaleDirect:
+        case .tailnet:
             "network"
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             "cloud"

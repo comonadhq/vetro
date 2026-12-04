@@ -174,6 +174,7 @@ extension WorkspaceStore {
                 }
             },
             hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
             transportFactory: transportFactory,
             cloudflareAuthProvider: { route in
                 if case let .cloudflareNamedTunnel(hostname) = route {

@@ -32,13 +32,8 @@ struct TailscaleLocalAPITests {
         #expect(TailscaleAddressClassifier.isTailscaleIPAddress(address) == expected)
     }
 
-    @Test("Bracketed IPv6 Tailscale and LAN TransportRoutes round-trip cleanly")
+    @Test("Bracketed IPv6 LAN TransportRoutes round-trip cleanly")
     func ipv6TransportRoutesRoundTrip() throws {
-        let tailscaleV6 = try TransportRoute.parse("ts://[fd7a:115c:a1e0::1]:7443")
-        #expect(tailscaleV6 == .tailscaleDirect(host: "fd7a:115c:a1e0::1", port: 7443))
-        #expect(tailscaleV6.canonicalString == "ts://[fd7a:115c:a1e0::1]:7443")
-        #expect(try TransportRoute.parse(tailscaleV6.canonicalString) == tailscaleV6)
-
         let lanV6 = try TransportRoute.parse("lan://[fe80::1]:7443")
         #expect(lanV6 == .localNetwork(host: "fe80::1", port: 7443))
         #expect(lanV6.canonicalString == "lan://[fe80::1]:7443")
@@ -92,6 +87,7 @@ struct TailscaleLocalAPITests {
             {
               "BackendState": "Running",
               "Self": {
+                "ID": "nStudio1CNTRL",
                 "TailscaleIPs": ["100.80.12.5", "fd7a:115c:a1e0::5"],
                 "DNSName": "studio-mac.tailnet.ts.net.",
                 "Online": true
@@ -115,8 +111,9 @@ struct TailscaleLocalAPITests {
         defer { Task { await server.stop() } }
 
         let client = LoopbackTailscaleLocalAPIClient(port: server.port, token: token)
-        let route = try await client.discoverTailscaleRoute(port: 7443)
-        #expect(route == .tailscaleDirect(host: "100.80.12.5", port: 7443))
+        let status = try await client.fetchSelfStatus()
+        #expect(try status.transportRoute() == .tailnet(TailnetRoute.parse("ts://studio-mac.tailnet.ts.net")))
+        #expect(try status.stableNodeID == TailnetStableNodeID(validating: "nStudio1CNTRL"))
 
         let peer = try await client.whois(remoteAddress: "100.80.12.9")
         #expect(peer == TailscalePeerIdentity(
@@ -142,6 +139,7 @@ struct TailscaleLocalAPITests {
               "BackendState": "Running",
               "Self": {
                 "TailscaleIPs": ["100.88.1.2"],
+                "DNSName": "live-mac.tailnet.ts.net.",
                 "Online": true
               }
             }
@@ -168,8 +166,8 @@ struct TailscaleLocalAPITests {
             unixSocketPaths: [],
             timeoutSeconds: 1.0
         )
-        let route = try await client.discoverTailscaleRoute(port: 7443)
-        #expect(route == .tailscaleDirect(host: "100.88.1.2", port: 7443))
+        let route = try await client.discoverTailscaleRoute()
+        #expect(try route == .tailnet(TailnetRoute.parse("ts://live-mac.tailnet.ts.net")))
     }
 }
 

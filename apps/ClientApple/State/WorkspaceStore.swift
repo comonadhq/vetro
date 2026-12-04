@@ -145,6 +145,7 @@ final class WorkspaceStore {
     let bonjourCheckProber: ClientRouteDialer.BonjourRouteProber?
     let dualWSSEndpointResolver: DualWSSEndpointResolver
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let tailnetDialEndpoint: TailnetDialEndpointResolver
     let networkPathMonitor: (any NetworkPathMonitoring)?
     let failoverConfig: FailoverConfiguration
     let surfaceRequestTimeout: Duration
@@ -178,6 +179,7 @@ final class WorkspaceStore {
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         networkPathMonitor: (any NetworkPathMonitoring)? = SystemNetworkPathMonitor(),
         failoverConfig: FailoverConfiguration = .default,
         surfaceRequestTimeout: Duration = .seconds(5)
@@ -199,6 +201,7 @@ final class WorkspaceStore {
         self.bonjourCheckProber = bonjourCheckProber
         self.dualWSSEndpointResolver = dualWSSEndpointResolver
         self.hostAddressResolver = hostAddressResolver
+        self.tailnetDialEndpoint = tailnetDialEndpoint
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
         self.surfaceRequestTimeout = surfaceRequestTimeout

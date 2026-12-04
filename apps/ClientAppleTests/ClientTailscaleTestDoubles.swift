@@ -3,7 +3,18 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import TransportCore
 @testable import VetroClient
+
+let studioTailnetEndpoint = "ts://studio-vetro.tail1a2b3.ts.net"
+
+func studioTailnetRoute() throws -> TransportRoute {
+    try .tailnet(TailnetRoute.parse(studioTailnetEndpoint))
+}
+
+func fixedTailnetDialEndpoint(host: String, port: UInt16) -> TailnetDialEndpointResolver {
+    { _ in QuicDialEndpoint(host: host, port: port) }
+}
 
 actor RecordingRouteTransport: ClientTransportSession {
     struct DialAttempt: Equatable, Sendable {

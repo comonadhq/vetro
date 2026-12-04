@@ -98,13 +98,13 @@ struct TransportIntegrationTests {
         )
         let activeSessionIDBeforeProbe = await server.activeSessionID
         let dualWSSServer = await HostDualWebSocketServer(arbiter: server.arbiter)
-        let dualWSSPort = try await dualWSSServer.listen(port: 0)
+        let wssPort = try await dualWSSServer.listen(port: 0)
         defer { Task { await dualWSSServer.stop() } }
 
-        let engine = makeLoopbackConnectionCheckEngine(clientKey: clientKey, dualWSSPort: dualWSSPort)
-        let routes: [TransportRoute] = [
+        let engine = makeLoopbackConnectionCheckEngine(clientKey: clientKey, tailnetPort: port, dualWSSPort: wssPort)
+        let routes: [TransportRoute] = try [
             .localNetwork(host: "127.0.0.1", port: port),
-            .tailscaleDirect(host: "127.0.0.1", port: port),
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
 
@@ -222,16 +222,19 @@ struct TransportIntegrationTests {
     }
 
     @Test("ConnectionCheckEngine maps stalled probes to bounded timeout unreachable status")
-    func connectionCheckMapsStalledProbeToTimeout() async {
+    func connectionCheckMapsStalledProbeToTimeout() async throws {
         let hostKey = NoisePrivateKey().publicKey
-        let engine = ConnectionCheckEngine { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
-            try await runWithTimeout(seconds: timeoutSeconds) {
-                try await Task.sleep(for: .seconds(5))
-                return 0
+        let engine = ConnectionCheckEngine(
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "100.80.12.5", port: 7443) },
+            probeQUIC: { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
+                try await runWithTimeout(seconds: timeoutSeconds) {
+                    try await Task.sleep(for: .seconds(5))
+                    return 0
+                }
             }
-        }
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "100.80.12.5", port: 7443),
+        )
+        let result = try await engine.diagnoseRoute(
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
             timeoutSeconds: 0.1
@@ -262,9 +265,12 @@ struct TransportIntegrationTests {
         let port = try await server.listen()
         defer { Task { await server.stop() } }
 
-        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "127.0.0.1", port: port),
+        let engine = ConnectionCheckEngine(
+            clientStaticKey: clientKey,
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
+        )
+        let result = try await engine.diagnoseRoute(
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey.publicKey,
             canUseBYORemote: true,
             timeoutSeconds: 2.0

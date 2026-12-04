@@ -181,9 +181,12 @@ struct VetroFuzzCLI {
     }
 
     private static func fuzzFailoverPlanner(rng: inout SplitMix64) {
+        guard let tailnetRoute = try? TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net") else {
+            preconditionFailure("Fixed tailnet route failed to parse.")
+        }
         let pool: [TransportRoute] = [
             .localNetwork(host: "192.168.1.10", port: 54321),
-            .tailscaleDirect(host: "100.80.12.5", port: 54321),
+            .tailnet(tailnetRoute),
             .cloudflareNamedTunnel(hostname: "studio.example.com"),
             .cloudflareQuickTunnel(hostname: "quick-fox.trycloudflare.com")
         ]

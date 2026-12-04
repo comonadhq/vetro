@@ -75,6 +75,7 @@ extension WorkspaceStore {
         let resolvedQUICProber = connectionCheckProber ?? makeDefaultQUICProber(identityKey: identity.key)
         return ConnectionCheckEngine(
             hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: authProvider,
             probeQUIC: resolvedQUICProber,
             probeDualWSS: resolvedDualWSSProber
@@ -112,10 +113,8 @@ extension WorkspaceStore {
         record: PairedHostRecord,
         preferredRoute: TransportRoute?
     ) async throws {
-        let dialer = makeRouteDialer()
         if let preferredRoute {
-            let effectiveRoute = await dialer.resolveEffectiveRoute(preferredRoute)
-            if !effectiveRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
+            if !preferredRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
                 upgradePromptReason = .remoteTransport
                 lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
                 throw ClientPairingError.remoteTransportRequiresPersonal
@@ -130,8 +129,7 @@ extension WorkspaceStore {
         var hasLocalRoute = false
         var hasRemoteRoute = false
         for route in record.parsedRoutes {
-            let effective = await dialer.resolveEffectiveRoute(route)
-            if effective.isLocalNetwork {
+            if route.isLocalNetwork {
                 hasLocalRoute = true
             } else {
                 hasRemoteRoute = true

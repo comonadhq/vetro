@@ -140,18 +140,21 @@ public enum TailscaleAddressClassifier {
 public struct TailscaleSelfStatus: Equatable, Sendable {
     public let backendState: String
     public let tailscaleIPs: [String]
-    public let dnsName: String?
+    public let tailnetRoute: TailnetRoute?
+    public let stableNodeID: TailnetStableNodeID?
     public let isOnline: Bool
 
     public init(
         backendState: String,
         tailscaleIPs: [String],
-        dnsName: String? = nil,
+        tailnetRoute: TailnetRoute? = nil,
+        stableNodeID: TailnetStableNodeID? = nil,
         isOnline: Bool
     ) {
         self.backendState = backendState
         self.tailscaleIPs = tailscaleIPs
-        self.dnsName = dnsName
+        self.tailnetRoute = tailnetRoute
+        self.stableNodeID = stableNodeID
         self.isOnline = isOnline
     }
 
@@ -159,21 +162,11 @@ public struct TailscaleSelfStatus: Equatable, Sendable {
         backendState == "Running"
     }
 
-    public var preferredIPAddress: String? {
-        if let ipv4 = tailscaleIPs.first(where: { TailscaleAddressClassifier.isTailscaleIPv4Address($0) }) {
-            return TailscaleAddressClassifier.normalizeIPAddress(ipv4)
-        }
-        if let ipv6 = tailscaleIPs.first(where: { TailscaleAddressClassifier.isTailscaleIPAddress($0) }) {
-            return TailscaleAddressClassifier.normalizeIPAddress(ipv6)
-        }
-        return nil
-    }
-
-    public func transportRoute(port: UInt16) -> TransportRoute? {
-        guard isRunning, isOnline, port > 0, let address = preferredIPAddress else {
+    public func transportRoute() -> TransportRoute? {
+        guard isRunning, isOnline, let tailnetRoute else {
             return nil
         }
-        return .tailscaleDirect(host: address, port: port)
+        return .tailnet(tailnetRoute)
     }
 }
 
@@ -188,11 +181,13 @@ private struct RawTailscaleStatusResponse: Decodable {
 }
 
 private struct RawTailscaleSelfNode: Decodable {
+    let stableID: String?
     let tailscaleIPs: [String]?
     let dnsName: String?
     let online: Bool?
 
     enum CodingKeys: String, CodingKey {
+        case stableID = "ID"
         case tailscaleIPs = "TailscaleIPs"
         case dnsName = "DNSName"
         case online = "Online"
@@ -253,7 +248,8 @@ public enum TailscaleLocalAPIParser {
         return TailscaleSelfStatus(
             backendState: state,
             tailscaleIPs: ips,
-            dnsName: decoded.selfNode?.dnsName,
+            tailnetRoute: decoded.selfNode?.dnsName.flatMap { try? TailnetRoute(magicDNSName: $0) },
+            stableNodeID: decoded.selfNode?.stableID.flatMap { try? TailnetStableNodeID(validating: $0) },
             isOnline: decoded.selfNode?.online ?? (state == "Running" && !ips.isEmpty)
         )
     }
@@ -297,9 +293,9 @@ public protocol TailnetSelfStatusSource: Sendable {
 }
 
 public extension TailnetSelfStatusSource {
-    func discoverTailscaleRoute(port: UInt16) async throws(NetworkAdapterError) -> TransportRoute? {
+    func discoverTailscaleRoute() async throws(NetworkAdapterError) -> TransportRoute? {
         let status = try await fetchSelfStatus()
-        return status.transportRoute(port: port)
+        return status.transportRoute()
     }
 }
 

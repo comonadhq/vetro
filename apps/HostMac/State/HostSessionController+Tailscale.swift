@@ -11,12 +11,11 @@ enum TailscalePeerPolicyMode: String, CaseIterable, Equatable, Sendable {
 extension HostSessionController {
     func refreshTailscaleRoute(expectedEpoch: UInt64? = nil) async {
         let epoch = expectedEpoch ?? hostingEpoch
-        guard isHosting, let port = listeningPort, hostingEpoch == epoch else {
+        guard isHosting, listeningPort != nil, hostingEpoch == epoch else {
             return
         }
         guard let statusSource = tailnetSelfStatusSource else {
-            tailscaleRoute = nil
-            tailscaleStatusSummary = "Unavailable"
+            clearTailnetAdvert(summary: "Unavailable")
             return
         }
         do {
@@ -24,20 +23,25 @@ extension HostSessionController {
             guard isHosting, hostingEpoch == epoch else {
                 return
             }
-            if let discovered = status.transportRoute(port: port) {
+            if let discovered = status.transportRoute() {
                 tailscaleRoute = discovered
+                tailscaleStableNodeID = status.stableNodeID
                 tailscaleStatusSummary = discovered.canonicalString
             } else {
-                tailscaleRoute = nil
-                tailscaleStatusSummary = status.isRunning ? "No Tailscale IP" : status.backendState
+                clearTailnetAdvert(summary: status.isRunning ? "No tailnet name" : status.backendState)
             }
         } catch {
             guard isHosting, hostingEpoch == epoch else {
                 return
             }
-            tailscaleRoute = nil
-            tailscaleStatusSummary = "Not running"
+            clearTailnetAdvert(summary: "Not running")
         }
+    }
+
+    func clearTailnetAdvert(summary: String) {
+        tailscaleRoute = nil
+        tailscaleStableNodeID = nil
+        tailscaleStatusSummary = summary
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
@@ -108,12 +112,7 @@ extension HostSessionController {
     func buildPairingRoutes(advertisedHost: String?, port: UInt16) throws -> [TransportRoute] {
         var routes: [TransportRoute] = []
         if let advertisedHost, !advertisedHost.isEmpty {
-            let explicitRoute: TransportRoute = if TailscaleAddressClassifier.isTailscaleIPAddress(advertisedHost) {
-                .tailscaleDirect(host: TailscaleAddressClassifier.normalizeIPAddress(advertisedHost), port: port)
-            } else {
-                try TransportRoute.parse("lan://\(formatAddressForURI(advertisedHost)):\(port)")
-            }
-            routes.append(explicitRoute)
+            try routes.append(TransportRoute.parse("lan://\(formatAddressForURI(advertisedHost)):\(port)"))
         } else if let lanHost = lanAddressResolver(), !lanHost.isEmpty {
             let lanRoute = try TransportRoute.parse("lan://\(formatAddressForURI(lanHost)):\(port)")
             routes.append(lanRoute)
@@ -131,8 +130,10 @@ extension HostSessionController {
     func manualAddress(from routes: [TransportRoute], fallback: String?) -> String? {
         if let first = routes.first {
             switch first {
-            case let .localNetwork(host, _), let .tailscaleDirect(host, _):
+            case let .localNetwork(host, _):
                 return host
+            case let .tailnet(route):
+                return route.magicDNSName
             case let .cloudflareNamedTunnel(hostname), let .cloudflareQuickTunnel(hostname):
                 return hostname
             }
