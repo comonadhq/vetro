@@ -4,42 +4,6 @@ import NetworkAdapters
 import Security
 import TransportCore
 
-enum ClientPairingError: Error, Equatable, Sendable {
-    case cameraPermissionDenied
-    case invalidQRCode(String)
-    case invalidManualInput(String)
-    case expiredPayload
-    case persistenceFailed(String)
-    case transportFailed(String)
-    case tierLimitReached
-    case remoteTransportRequiresPersonal
-    case cloudflareAccessRequired(hostname: String, reason: String)
-
-    var userMessage: String {
-        switch self {
-        case .cameraPermissionDenied:
-            "Camera access is required to scan a Mac pairing QR code."
-        case let .invalidQRCode(reason):
-            "Invalid pairing QR code: \(reason)"
-        case let .invalidManualInput(reason):
-            reason
-        case .expiredPayload:
-            "This pairing code has expired. Generate a fresh offer on your Mac."
-        case let .persistenceFailed(reason):
-            "Could not save pairing credentials in Keychain: \(reason)"
-        case let .transportFailed(reason):
-            "Could not complete pairing handshake: \(reason)"
-        case .tierLimitReached:
-            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
-        case .remoteTransportRequiresPersonal:
-            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
-                + "Your local network pairings stay active."
-        case let .cloudflareAccessRequired(hostname, reason):
-            "Cloudflare Access credentials are required for \(hostname): \(reason)"
-        }
-    }
-}
-
 struct ManualPairingInput: Equatable, Sendable {
     var hostAddress: String
     var portString: String
@@ -402,12 +366,12 @@ extension TransportRoute {
         return false
     }
 
-    func quicDialEndpoint(tailnet: TailnetDialEndpointResolver) -> QuicDialEndpoint? {
+    func quicDialEndpoint(tailnet: TailnetDialEndpointResolver) async -> QuicDialEndpoint? {
         switch self {
         case let .localNetwork(host, port):
             QuicDialEndpoint(host: host, port: port)
         case let .tailnet(route):
-            tailnet(route)
+            await tailnet(route)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             nil
         }
@@ -476,7 +440,7 @@ struct PairingExecutionContext: Sendable {
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
-        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { _ in nil },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
             LiveClientTransportSession(clientStaticKey: $0)
         },

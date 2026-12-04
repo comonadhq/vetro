@@ -96,6 +96,31 @@ struct WorkspaceLobbyView: View {
     }
 
     private func pairedHostRow(_ host: PairedHostRecord) -> some View {
+        let reach = store.tailnetReach(for: host)
+        return VStack(alignment: .leading, spacing: 10) {
+            pairedHostSummary(host)
+            if reach != .ready {
+                TailnetJoinCardView(
+                    store: store,
+                    reach: reach,
+                    hostName: host.hostName,
+                    retryHost: host,
+                    onUpgrade: { onOpenUpgrade(.remoteTransport) }
+                )
+                .buttonStyle(.borderless)
+            }
+        }
+        .contextMenu {
+            hostContextMenu(for: host)
+        }
+        .swipeActions(edge: .trailing) {
+            Button("Remove", role: .destructive) {
+                Task { await store.removeHost(host) }
+            }
+        }
+    }
+
+    private func pairedHostSummary(_ host: PairedHostRecord) -> some View {
         let accessLevel = store.accessLevel(for: host)
         return HStack(spacing: 10) {
             Button {
@@ -137,14 +162,6 @@ struct WorkspaceLobbyView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Connection Check")
-        }
-        .contextMenu {
-            hostContextMenu(for: host)
-        }
-        .swipeActions(edge: .trailing) {
-            Button("Remove", role: .destructive) {
-                Task { await store.removeHost(host) }
-            }
         }
     }
 

@@ -259,7 +259,8 @@ struct ClientTailscaleDialTests {
                 }
                 return 4
             },
-            hostAddressResolver: dnsResolver
+            hostAddressResolver: dnsResolver,
+            tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) }
         )
     }
 }

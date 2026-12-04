@@ -28,7 +28,7 @@ extension ClientRouteDialer {
     }
 
     func resolveDialTarget(_ route: TransportRoute) async -> ResolvedDialTarget? {
-        guard let endpoint = route.quicDialEndpoint(tailnet: tailnetDialEndpoint) else {
+        guard let endpoint = await route.quicDialEndpoint(tailnet: tailnetDialEndpoint) else {
             return nil
         }
         let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(

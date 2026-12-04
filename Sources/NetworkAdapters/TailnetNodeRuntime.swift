@@ -51,7 +51,7 @@ actor TailnetNodeRuntime {
     }
 
     private let driver: any TailnetNodeDriver
-    private let configuration: TailnetNodeConfiguration
+    private var configuration: TailnetNodeConfiguration
     private let polling: TailnetStatusPolling
     private let now: @Sendable () -> Date
     private(set) var state: TailnetNodeState = .stopped
@@ -107,6 +107,14 @@ actor TailnetNodeRuntime {
     func signOut() async throws(TailnetDriverError) {
         try await driver.logout()
         await readStatus(generation: generation)
+    }
+
+    func rename(to nodeName: TailnetNodeName) {
+        configuration = TailnetNodeConfiguration(
+            nodeName: nodeName,
+            stateDirectory: configuration.stateDirectory,
+            stateKey: configuration.stateKey
+        )
     }
 
     func stop() async {

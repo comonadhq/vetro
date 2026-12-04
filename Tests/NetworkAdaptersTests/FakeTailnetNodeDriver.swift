@@ -25,6 +25,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     )
 
     private(set) var calls: [Call] = []
+    private(set) var openNodeSockets = 0
     private var scriptedStatus: TailnetNodeStatus
     private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
@@ -57,6 +58,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start(configuration))
+        openNodeSockets = max(openNodeSockets, 1)
     }
 
     func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
@@ -90,6 +92,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func stop() async {
         calls.append(.stop)
+        openNodeSockets = 0
     }
 
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError) {
@@ -102,9 +105,13 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
         calls.append(.openPacketPath(node))
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
         guard let port = packetPathPorts[node] else {
             throw .peerNotFound(node)
         }
+        openNodeSockets += 1
         return port
     }
 

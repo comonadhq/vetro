@@ -1,0 +1,131 @@
+import SafariServices
+import SwiftUI
+import TransportCore
+
+struct TailnetSignInSheetView: View {
+    let store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var deviceName = ClientTailnetSettings.deviceModelName()
+    @State private var hasStarted = false
+    @State private var closedSignInURL: URL?
+
+    private var nodeName: TailnetNodeName {
+        TailnetNodeName.vetroNode(deviceName: deviceName)
+    }
+
+    private var awaitingSignInURL: URL? {
+        guard case let .awaitingLogin(url) = store.tailnetNodeState else {
+            return nil
+        }
+        return url
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Device name", text: $deviceName)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .disabled(hasStarted)
+                } header: {
+                    Text("Name on your tailnet")
+                } footer: {
+                    Text("This device joins as \(nodeName.rawValue).")
+                }
+
+                Section {
+                    if hasStarted {
+                        startedRow
+                    } else {
+                        Button("Sign in to your tailnet") {
+                            start()
+                        }
+                    }
+                } footer: {
+                    Text("The Tailscale sign-in page opens here. Vetro is not made by Tailscale.")
+                }
+            }
+            .navigationTitle("Remote Access")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") {
+                        dismiss()
+                    }
+                }
+            }
+            .sheet(item: signInPrompt) { prompt in
+                SafariSignInView(url: prompt.url)
+                    .ignoresSafeArea()
+            }
+            .onChange(of: store.tailnetNodeState) { _, state in
+                guard hasStarted else {
+                    return
+                }
+                switch state {
+                case .running, .awaitingApproval:
+                    dismiss()
+                case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
+                    break
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var startedRow: some View {
+        if awaitingSignInURL != nil, closedSignInURL == awaitingSignInURL {
+            Button("Continue Sign-In") {
+                closedSignInURL = nil
+            }
+        } else {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(awaitingSignInURL == nil ? "Contacting Tailscale" : "Finish sign-in in the browser sheet")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var signInPrompt: Binding<SafariSignInPrompt?> {
+        Binding(
+            get: {
+                guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL else {
+                    return nil
+                }
+                return SafariSignInPrompt(url: url)
+            },
+            set: { prompt in
+                if prompt == nil {
+                    closedSignInURL = awaitingSignInURL
+                }
+            }
+        )
+    }
+
+    private func start() {
+        hasStarted = true
+        closedSignInURL = nil
+        let name = deviceName
+        Task { await store.signInToTailnet(deviceName: name) }
+    }
+}
+
+struct SafariSignInPrompt: Identifiable, Equatable {
+    let url: URL
+
+    var id: URL {
+        url
+    }
+}
+
+private struct SafariSignInView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context _: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_: SFSafariViewController, context _: Context) {}
+}

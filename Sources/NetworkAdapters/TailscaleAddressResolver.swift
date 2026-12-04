@@ -30,7 +30,8 @@ public struct QuicDialEndpoint: Equatable, Sendable {
     }
 }
 
-public typealias TailnetDialEndpointResolver = @Sendable (TailnetRoute) -> QuicDialEndpoint
+/// The dial endpoint of a tailnet route, or `nil` while the route is not dialable.
+public typealias TailnetDialEndpointResolver = @Sendable (TailnetRoute) async -> QuicDialEndpoint?
 
 public extension TailscaleAddressClassifier {
     static func resolveDialTarget(

@@ -1,0 +1,339 @@
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+struct PendingTailnetPairing: Equatable, Sendable {
+    let uri: String
+    let hostName: String
+    let route: TailnetRoute
+    let signerLoginName: String?
+    let expiresAtUnixSeconds: Int64
+}
+
+enum PendingTailnetPairingStep: Equatable, Sendable {
+    case waitForReach(TailnetReach)
+    case pair
+    case rescan
+
+    static func next(reach: TailnetReach, nowUnixSeconds: Int64, expiresAtUnixSeconds: Int64) -> Self {
+        guard reach == .ready else {
+            return .waitForReach(reach)
+        }
+        return nowUnixSeconds < expiresAtUnixSeconds ? .pair : .rescan
+    }
+}
+
+extension TransportRoute {
+    var tailnetRoute: TailnetRoute? {
+        guard case let .tailnet(route) = self else {
+            return nil
+        }
+        return route
+    }
+}
+
+extension PairedHostRecord {
+    var tailnetRoute: TailnetRoute? {
+        tailscaleRoute?.tailnetRoute
+    }
+}
+
+extension WorkspaceStore {
+    static let tailnetStatusFreshnessSeconds: TimeInterval = 10
+
+    nonisolated static func tailnetPacketPathDialer(
+        node: ClientTailnet?,
+        hostStore: PairedHostStore
+    ) -> TailnetDialEndpointResolver {
+        { route in
+            guard let node else {
+                return nil
+            }
+            let savedNodeID = await (try? hostStore.loadHosts())?
+                .first { $0.tailnetRoute == route }?
+                .stableNodeID
+                .flatMap { try? TailnetStableNodeID(validating: $0) }
+            return await node.dialEndpoint(for: route, stableNodeID: savedNodeID)
+        }
+    }
+
+    var reachNodeState: TailnetNodeState {
+        tailnetCommand == .run && tailnetNodeState == .stopped ? .starting : tailnetNodeState
+    }
+
+    func tailnetReach(for host: PairedHostRecord, now: Date = Date()) -> TailnetReach {
+        let route = host.tailnetRoute
+        return reachHost(
+            TailnetReachInput(
+                tier: entitlementSnapshot.canUseBYORemote ? .personal : .free,
+                isRemoteAccessOn: isRemoteAccessOn,
+                node: reachNodeState,
+                hostSignerLoginName: host.signerLoginName,
+                hostRoute: route,
+                session: tailnetSessionRoute(for: host),
+                hostPeer: route.flatMap { route in
+                    tailnetPeerReport(
+                        stableNodeID: host.stableNodeID,
+                        route: route,
+                        routeTest: tailnetRouteTests[host.publicKeyHex] ?? .untested,
+                        now: now
+                    )
+                }
+            )
+        )
+    }
+
+    func pendingTailnetPairingStep(now: Date = Date()) -> PendingTailnetPairingStep? {
+        pendingTailnetPairing.map { pendingTailnetPairingStep(for: $0, now: now) }
+    }
+
+    func pendingTailnetPairing(
+        after error: ClientPairingError,
+        uri: String,
+        payload: PairingPayload
+    ) -> PendingTailnetPairing? {
+        guard case .transportFailed = error, effectiveEntitlement().canUseBYORemote else {
+            return nil
+        }
+        let routes = payload.endpoints.compactMap { try? QRScannerAdapter.parseTransportRoute($0) }
+        guard let route = routes.lazy.compactMap(\.tailnetRoute).first else {
+            return nil
+        }
+        let pending = PendingTailnetPairing(
+            uri: uri,
+            hostName: payload.hostName,
+            route: route,
+            signerLoginName: payload.signerLoginName,
+            expiresAtUnixSeconds: payload.expiresAtUnixSeconds
+        )
+        guard case .waitForReach = pendingTailnetPairingStep(for: pending, now: Date()) else {
+            return nil
+        }
+        return pending
+    }
+
+    private func pendingTailnetPairingStep(for pending: PendingTailnetPairing, now: Date) -> PendingTailnetPairingStep {
+        let reach = reachHost(
+            TailnetReachInput(
+                tier: entitlementSnapshot.canUseBYORemote ? .personal : .free,
+                isRemoteAccessOn: isRemoteAccessOn,
+                node: reachNodeState,
+                hostSignerLoginName: pending.signerLoginName,
+                hostRoute: pending.route,
+                session: .none,
+                hostPeer: tailnetPeerReport(stableNodeID: nil, route: pending.route, routeTest: .passed, now: now)
+            )
+        )
+        return .next(reach: reach, nowUnixSeconds: clock(), expiresAtUnixSeconds: pending.expiresAtUnixSeconds)
+    }
+
+    func tailnetHostsOnCurrentTailnet() -> [PairedHostRecord] {
+        guard case let .running(node) = tailnetNodeState else {
+            return []
+        }
+        return pairedHosts.filter { $0.tailnetRoute?.domain.rawValue == node.account.magicDNSSuffix }
+    }
+
+    @discardableResult
+    func enqueueTailnetPolicy(presence: TailnetAppPresence? = nil) -> Task<Void, Never> {
+        if let presence {
+            tailnetPresence = presence
+        }
+        let previous = tailnetPolicyTail
+        let next = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.applyTailnetPolicy()
+        }
+        tailnetPolicyTail = next
+        return next
+    }
+
+    func setRemoteAccessOn(_ isOn: Bool) async {
+        isRemoteAccessOn = isOn
+        tailnetSettings.setRemoteAccessOn(isOn)
+        await enqueueTailnetPolicy().value
+    }
+
+    func signInToTailnet(deviceName: String) async {
+        await tailnetPolicyTail?.value
+        guard let clientTailnet else {
+            lastErrorMessage = "Remote access is not available on this device."
+            return
+        }
+        let nodeName = TailnetNodeName.vetroNode(deviceName: deviceName)
+        tailnetSettings.setNodeName(nodeName)
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.signIn(nodeName: nodeName)
+        }
+    }
+
+    func useAnotherTailnetAccount() async {
+        guard let clientTailnet else {
+            return
+        }
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.useAnotherAccount()
+        }
+    }
+
+    func retryTailnetReach(for host: PairedHostRecord?) async {
+        if case .running = tailnetNodeState, let host {
+            tailnetRouteTests[host.publicKeyHex] = nil
+            await testTailnetRoute(of: host)
+            return
+        }
+        guard let clientTailnet else {
+            return
+        }
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.restart()
+        }
+    }
+
+    func receiveTailnetState(_ state: TailnetNodeState) async {
+        tailnetNodeState = state
+        guard case .running = state, let clientTailnet else {
+            forgetTailnetStatus()
+            return
+        }
+        guard let snapshot = try? await clientTailnet.statusSnapshot() else {
+            return
+        }
+        tailnetStatus = snapshot
+        testUntestedTailnetRoutes(now: snapshot.readAt)
+    }
+
+    private func applyTailnetPolicy() async {
+        guard let clientTailnet else {
+            return
+        }
+        await followTailnetIfNeeded(clientTailnet)
+        let tier: TailnetClientTier = effectiveEntitlement().canUseBYORemote ? .personal : .free
+        let presence = tailnetPresence
+        let remoteAccessOn = isRemoteAccessOn
+        tailnetCommand = ClientTailnet.command(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
+        if tailnetCommand == .stop {
+            forgetTailnetStatus()
+        }
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.apply(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
+        }
+    }
+
+    private func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
+        do throws(TailnetDriverError) {
+            try await command()
+        } catch {
+            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+        }
+    }
+
+    private func followTailnetIfNeeded(_ clientTailnet: ClientTailnet) async {
+        guard tailnetFollowTask == nil else {
+            return
+        }
+        let updates = await clientTailnet.stateUpdates()
+        guard tailnetFollowTask == nil else {
+            return
+        }
+        tailnetFollowTask = Task { @MainActor [weak self] in
+            for await state in updates {
+                await self?.receiveTailnetState(state)
+            }
+        }
+    }
+
+    private func forgetTailnetStatus() {
+        tailnetStatus = nil
+        tailnetRouteTests = [:]
+    }
+
+    private func tailnetSessionRoute(for host: PairedHostRecord) -> TailnetSessionRoute {
+        guard connectionState.isConnected,
+              activeConnectedHostPublicKeyHex == host.publicKeyHex,
+              let route = activeTransportRoute
+        else {
+            return .none
+        }
+        guard case .tailnet = route else {
+            return .otherRoute
+        }
+        return .tailnet
+    }
+
+    private func tailnetPeerReport(
+        stableNodeID: String?,
+        route: TailnetRoute,
+        routeTest: TailnetRouteTest,
+        now: Date
+    ) -> TailnetHostPeerReport? {
+        guard let status = tailnetStatus else {
+            return nil
+        }
+        let byNodeID = status.peers.first { $0.stableNodeID.rawValue == stableNodeID }
+        let byName = status.peers.first { (try? TailnetRoute(magicDNSName: $0.dnsName)) == route }
+        guard let peer = byNodeID ?? byName else {
+            return nil
+        }
+        return TailnetHostPeerReport(
+            isOnline: peer.path != .offline,
+            isFresh: now.timeIntervalSince(status.readAt) <= Self.tailnetStatusFreshnessSeconds,
+            routeTest: routeTest
+        )
+    }
+
+    private func testUntestedTailnetRoutes(now: Date) {
+        for host in pairedHosts where tailnetRouteTests[host.publicKeyHex] == nil {
+            guard !tailnetRouteTestsInFlight.contains(host.publicKeyHex),
+                  tailnetReach(for: host, now: now) == .findingRoute,
+                  let route = host.tailnetRoute,
+                  tailnetPeerReport(stableNodeID: host.stableNodeID, route: route, routeTest: .untested, now: now)?
+                      .isOnline == true
+            else {
+                continue
+            }
+            Task { @MainActor [weak self] in
+                await self?.testTailnetRoute(of: host)
+            }
+        }
+    }
+
+    private func testTailnetRoute(of host: PairedHostRecord) async {
+        guard let route = host.tailnetRoute,
+              tailnetRouteTestsInFlight.insert(host.publicKeyHex).inserted
+        else {
+            return
+        }
+        defer { tailnetRouteTestsInFlight.remove(host.publicKeyHex) }
+        let result: RouteDiagnosticResult
+        do {
+            let engine = try makeConnectionCheckEngine()
+            result = try await engine.diagnoseRoute(
+                .tailnet(route),
+                hostPublicKey: host.noisePublicKey(),
+                canUseBYORemote: { [weak self] in
+                    await MainActor.run { self?.effectiveEntitlement().canUseBYORemote ?? false }
+                }
+            )
+        } catch {
+            tailnetRouteTests[host.publicKeyHex] =
+                .failed(reason: "The saved pairing of \(host.hostName) does not open.")
+            return
+        }
+        guard tailnetStatus != nil else {
+            return
+        }
+        tailnetRouteTests[host.publicKeyHex] = Self.routeTest(from: result.status)
+    }
+
+    private static func routeTest(from status: RouteDiagnosticStatus) -> TailnetRouteTest {
+        switch status {
+        case .reachable:
+            .passed
+        case let .tierRestricted(reason), let .authFailed(reason), let .unreachable(reason),
+             let .unsupportedInRelease(reason):
+            .failed(reason: reason)
+        }
+    }
+}

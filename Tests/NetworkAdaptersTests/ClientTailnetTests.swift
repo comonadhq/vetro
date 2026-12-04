@@ -1,0 +1,212 @@
+import CryptoKit
+import Foundation
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Client Tailnet Node Lifecycle and Packet Path")
+struct ClientTailnetTests {
+    struct LifecycleRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let runsFirst: Bool
+        let tier: TailnetClientTier
+        let presence: TailnetAppPresence
+        let remoteAccessOn: Bool
+    }
+
+    @Test(
+        "Free, a drop to Free, the background and the switch off each leave 0 node sockets and make 0 logout calls",
+        arguments: [
+            LifecycleRow(
+                testDescription: "Free",
+                runsFirst: false,
+                tier: .free,
+                presence: .foreground,
+                remoteAccessOn: true
+            ),
+            LifecycleRow(
+                testDescription: "drop to Free",
+                runsFirst: true,
+                tier: .free,
+                presence: .foreground,
+                remoteAccessOn: true
+            ),
+            LifecycleRow(
+                testDescription: "background",
+                runsFirst: true,
+                tier: .personal,
+                presence: .background,
+                remoteAccessOn: true
+            ),
+            LifecycleRow(
+                testDescription: "switch off",
+                runsFirst: true,
+                tier: .personal,
+                presence: .foreground,
+                remoteAccessOn: false
+            )
+        ]
+    )
+    func stoppedNodeKeepsNoSocketsAndKeepsSignIn(row: LifecycleRow) async throws {
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        try await driver.scriptPacketPath(loopbackPort: 50001, for: Self.hostNodeID())
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        if row.runsFirst {
+            try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+            _ = try await tailnet.dialEndpoint(for: Self.hostRoute(), stableNodeID: Self.hostNodeID())
+            #expect(await driver.openNodeSockets == 2)
+        }
+
+        try await tailnet.apply(tier: row.tier, presence: row.presence, remoteAccessOn: row.remoteAccessOn)
+
+        #expect(await driver.openNodeSockets == 0)
+        #expect(await driver.calls.contains(.logout) == false)
+        #expect(await driver.calls.contains {
+            if case .start = $0 {
+                true
+            } else {
+                false
+            }
+        } == row.runsFirst)
+    }
+
+    @Test("A running node dials 127.0.0.1 on the packet path port, by stable node ID first, then by MagicDNS name")
+    func runningNodeDialsLoopbackPacketPath() async throws {
+        let renamedHostID = try TailnetStableNodeID(validating: "nStudio2CNTRL")
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus(hostPeerID: renamedHostID))
+        try await driver.scriptPacketPath(loopbackPort: 50001, for: Self.hostNodeID())
+        await driver.scriptPacketPath(loopbackPort: 50002, for: renamedHostID)
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+
+        let bySavedID = try await tailnet.dialEndpoint(for: Self.hostRoute(), stableNodeID: Self.hostNodeID())
+        let byName = try await tailnet.dialEndpoint(
+            for: Self.hostRoute(),
+            stableNodeID: TailnetStableNodeID(validating: "nGone9CNTRL")
+        )
+
+        #expect(bySavedID == QuicDialEndpoint(host: "127.0.0.1", port: 50001))
+        #expect(byName == QuicDialEndpoint(host: "127.0.0.1", port: 50002))
+    }
+
+    @Test("A tailnet route is not dialable and opens no packet path while the node does not run")
+    func stoppedNodeIsNotDialable() async throws {
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        try await driver.scriptPacketPath(loopbackPort: 50001, for: Self.hostNodeID())
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .background, remoteAccessOn: true)
+
+        let endpoint = try await tailnet.dialEndpoint(for: Self.hostRoute(), stableNodeID: Self.hostNodeID())
+
+        #expect(endpoint == nil)
+        #expect(await driver.calls.contains {
+            if case .openPacketPath = $0 {
+                true
+            } else {
+                false
+            }
+        } == false)
+    }
+
+    @Test("Sign-in starts the node with the typed name on Personal and starts nothing on Free")
+    func signInStartsOnlyOnPersonalWithTypedName() async throws {
+        let typedName = try TailnetNodeName(validating: "studio-phone-vetro")
+        let freeDriver = FakeTailnetNodeDriver()
+        let freeTailnet = ClientTailnet(
+            driver: freeDriver,
+            configuration: Self.configuration(),
+            polling: Self.slowPolling
+        )
+        try await freeTailnet.apply(tier: .free, presence: .foreground, remoteAccessOn: true)
+        await #expect(throws: TailnetDriverError.notStarted) {
+            try await freeTailnet.signIn(nodeName: typedName)
+        }
+        #expect(await freeDriver.openNodeSockets == 0)
+
+        let driver = FakeTailnetNodeDriver()
+        let configuration = Self.configuration()
+        let tailnet = ClientTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        try await tailnet.signIn(nodeName: typedName)
+
+        let renamed = TailnetNodeConfiguration(
+            nodeName: typedName,
+            stateDirectory: configuration.stateDirectory,
+            stateKey: configuration.stateKey
+        )
+        let calls = await driver.calls
+        let renamedStart = try #require(calls.lastIndex(of: .start(renamed)))
+        #expect(calls[renamedStart...].contains(.beginInteractiveLogin))
+    }
+
+    @Test("The status snapshot gives the node account and each peer path while running, and nothing while stopped")
+    func statusSnapshotWhileRunning() async throws {
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        #expect(try await tailnet.statusSnapshot() == nil)
+
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        let snapshot = try #require(try await tailnet.statusSnapshot())
+
+        #expect(snapshot.node.account.loginName == "alex@example.com")
+        #expect(snapshot.homeRelayRegion == "lhr")
+        #expect(try snapshot.peers == [
+            TailnetPeerSnapshot(
+                stableNodeID: Self.hostNodeID(),
+                dnsName: "studio-vetro.tail1a2b3.ts.net.",
+                path: .direct
+            )
+        ])
+    }
+
+    private static let slowPolling = TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+
+    private static func hostNodeID() throws -> TailnetStableNodeID {
+        try TailnetStableNodeID(validating: "nStudio1CNTRL")
+    }
+
+    private static func hostRoute() throws -> TailnetRoute {
+        try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
+    }
+
+    private static func configuration() -> TailnetNodeConfiguration {
+        TailnetNodeConfiguration(
+            nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+            stateDirectory: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("client-tailnet"),
+            stateKey: SymmetricKey(size: .bits256)
+        )
+    }
+
+    private static func runningStatus(hostPeerID: TailnetStableNodeID? = nil) throws -> TailnetNodeStatus {
+        try TailnetNodeStatus(
+            backendState: .running,
+            signInURL: nil,
+            selfNode: TailnetSelf(
+                stableNodeID: TailnetStableNodeID(validating: "nPhone1CNTRL"),
+                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
+                account: TailnetAccount(
+                    loginName: "alex@example.com",
+                    tailnetName: "example.com",
+                    magicDNSSuffix: "tail1a2b3.ts.net"
+                ),
+                addresses: ["100.80.12.20"],
+                keyExpiry: nil
+            ),
+            homeRelayRegion: "lhr",
+            peers: [
+                TailnetPeerStatus(
+                    stableNodeID: hostPeerID ?? hostNodeID(),
+                    hostName: "studio",
+                    dnsName: "studio-vetro.tail1a2b3.ts.net.",
+                    pathInput: TailnetPeerPathInput(
+                        isOnline: true,
+                        currentAddress: "203.0.113.7:41641",
+                        peerRelayAddress: nil,
+                        isActive: true
+                    ),
+                    lastPing: nil
+                )
+            ]
+        )
+    }
+}

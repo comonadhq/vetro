@@ -20,6 +20,7 @@ extension WorkspaceStore {
         entitlementSnapshot = effective
         scheduleEntitlementExpiryCheck(for: effective)
         await reconcileActiveHostAccessPolicy()
+        await enqueueTailnetPolicy().value
     }
 
     private func scheduleEntitlementExpiryCheck(for snapshot: ClientEntitlementSnapshot) {

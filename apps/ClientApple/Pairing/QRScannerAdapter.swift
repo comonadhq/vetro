@@ -12,6 +12,8 @@ struct QRScannerAdapter: Sendable {
             return try PairingPayload.decodeURI(trimmed, nowUnixSeconds: nowUnixSeconds)
         } catch NoiseError.pairingExpired {
             throw .expiredPayload
+        } catch let NoiseError.unsupportedPairingVersion(version) {
+            throw version < PairingPayload.currentVersion ? .hostAppOutdated : .clientAppOutdated
         } catch {
             throw .invalidQRCode("\(error)")
         }
@@ -361,7 +363,7 @@ extension QRScannerAdapter {
         if !route.isLocalNetwork, await !context.canUseRemoteRoutes() {
             return .blockedByTier(route)
         }
-        guard let endpoint = route.quicDialEndpoint(tailnet: context.tailnetDialEndpoint) else {
+        guard let endpoint = await route.quicDialEndpoint(tailnet: context.tailnetDialEndpoint) else {
             return .unresolvable(route)
         }
         let resolvedIPs = await (try? TailscaleAddressClassifier.resolveIPAddresses(

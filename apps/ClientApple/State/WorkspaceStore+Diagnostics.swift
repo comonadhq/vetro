@@ -62,7 +62,7 @@ extension WorkspaceStore {
         isRunningConnectionCheck = false
     }
 
-    private func makeConnectionCheckEngine() throws -> ConnectionCheckEngine {
+    func makeConnectionCheckEngine() throws -> ConnectionCheckEngine {
         let authStore = cloudflareAuthStore
         let authProvider: ConnectionCheckEngine.CloudflareAuthProvider = { route in
             if case let .cloudflareNamedTunnel(hostname) = route {

@@ -175,9 +175,16 @@ public struct ConnectionCheckEngine: Sendable {
             guard await canUseBYORemote() else {
                 return tierRestrictedResult(for: route)
             }
+            guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
+                return RouteDiagnosticResult(
+                    route: route,
+                    label: Self.label(for: route),
+                    status: .unreachable(reason: "The tailnet node of this device is not running.")
+                )
+            }
             return await resolveAndProbeRoute(
                 route,
-                endpoint: tailnetDialEndpoint(tailnetRoute),
+                endpoint: endpoint,
                 hostPublicKey: hostPublicKey,
                 canUseBYORemote: canUseBYORemote,
                 deadline: deadline
