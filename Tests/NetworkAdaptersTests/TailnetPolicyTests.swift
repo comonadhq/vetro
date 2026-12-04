@@ -29,7 +29,8 @@ struct TailnetPolicyTests {
         SignerRow(peer: onlinePeer("friend@example.com"), otherPeersOptIn: friendOptIn, expected: nil),
         SignerRow(peer: onlinePeer("guest@example.com"), otherPeersOptIn: friendOptIn, expected: .tailscalePeerDenied),
         SignerRow(peer: taggedPeer("owner@example.com"), otherPeersOptIn: nil, expected: .tailscalePeerDenied),
-        SignerRow(peer: taggedPeer("owner@example.com"), otherPeersOptIn: serverTagOptIn, expected: nil)
+        SignerRow(peer: taggedPeer("owner@example.com"), otherPeersOptIn: serverTagOptIn, expected: nil),
+        SignerRow(peer: onlinePeer(""), otherPeersOptIn: nil, expected: .tailscalePeerDenied)
     ]
 
     @Test(
@@ -46,6 +47,15 @@ struct TailnetPolicyTests {
             denial = error
         }
         #expect(denial == row.expected)
+    }
+
+    @Test("A blank signer is no signer and denies an untagged peer with the same blank login", arguments: ["", "  "])
+    func blankSignerDeniesABlankLoginPeer(blankLogin: String) {
+        let policy = TailnetSignerPolicy(signerLoginName: blankLogin)
+
+        #expect(throws: AccessPolicyError.tailscalePeerDenied) {
+            try policy.authorize(onlinePeer(blankLogin))
+        }
     }
 
     @Test("A Host that starts from its stored sign-in denies another tailnet user before Noise and admits its signer")
