@@ -212,7 +212,7 @@ public actor HostSessionArbiter {
     var manualSASVerifier: ManualSASVerifier
     var quickTunnelApprovalVerifier: QuickTunnelApprovalVerifier
     var defaultInputEnabled: Bool
-    var tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    var tailnetPeerVerifier: (any TailnetPeerVerifier)?
     var tailscaleLocalAPIGeneration: UInt64 = 0
     var tailscalePeerPolicy: TailscalePeerPolicy
     var tailscalePolicyGeneration: UInt64 = 0
@@ -267,7 +267,7 @@ public actor HostSessionArbiter {
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
         manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
         quickTunnelApprovalVerifier: @escaping QuickTunnelApprovalVerifier = { _ in false },
-        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         handshakeTimeoutSeconds: TimeInterval = 5.0,
@@ -280,7 +280,7 @@ public actor HostSessionArbiter {
         self.clock = clock
         self.manualSASVerifier = manualSASVerifier
         self.quickTunnelApprovalVerifier = quickTunnelApprovalVerifier
-        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailnetPeerVerifier = tailnetPeerVerifier
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)

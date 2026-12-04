@@ -4,7 +4,7 @@
     import Synchronization
     import TransportCore
 
-    public struct SystemTailscaleLocalAPIClient: TailscaleLocalAPIClient {
+    public struct SystemTailscaleLocalAPIClient: TailnetPeerVerifier, TailnetSelfStatusSource {
         private let endpointsProvider: @Sendable () -> [TailscaleLocalAPIEndpoint]
         private let timeoutSeconds: TimeInterval
 

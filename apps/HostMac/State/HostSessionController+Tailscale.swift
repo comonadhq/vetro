@@ -14,13 +14,13 @@ extension HostSessionController {
         guard isHosting, let port = listeningPort, hostingEpoch == epoch else {
             return
         }
-        guard let client = tailscaleLocalAPIClient else {
+        guard let statusSource = tailnetSelfStatusSource else {
             tailscaleRoute = nil
             tailscaleStatusSummary = "Unavailable"
             return
         }
         do {
-            let status = try await client.fetchSelfStatus()
+            let status = try await statusSource.fetchSelfStatus()
             guard isHosting, hostingEpoch == epoch else {
                 return
             }

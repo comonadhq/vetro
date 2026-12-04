@@ -107,7 +107,8 @@ final class HostSessionController {
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
     let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
-    let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    let tailnetPeerVerifier: (any TailnetPeerVerifier)?
+    let tailnetSelfStatusSource: (any TailnetSelfStatusSource)?
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let cloudflaredSupervisor: CloudflaredSupervisor?
     let cloudflareConfigStore: HostCloudflareConfigStore?
@@ -175,7 +176,8 @@ final class HostSessionController {
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
-        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
+        tailnetSelfStatusSource: (any TailnetSelfStatusSource)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
@@ -191,7 +193,8 @@ final class HostSessionController {
         self.displayBoundsResolver = displayBoundsResolver
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
-        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailnetPeerVerifier = tailnetPeerVerifier
+        self.tailnetSelfStatusSource = tailnetSelfStatusSource
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
@@ -381,7 +384,7 @@ final class HostSessionController {
             peerStore: peerStore,
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
-            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailnetPeerVerifier: tailnetPeerVerifier,
             tailscalePeerPolicy: tailscalePeerPolicy,
             controlHeartbeatPolicy: controlHeartbeatPolicy
         )

@@ -59,7 +59,7 @@ public actor HostQuicServer {
         pairingRegistry: PairingRegistry = PairingRegistry(),
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
         manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
-        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         remoteAddressExtractor: @escaping @Sendable (NWConnection)
@@ -72,7 +72,7 @@ public actor HostQuicServer {
             defaultInputEnabled: configuration.defaultInputEnabled,
             clock: clock,
             manualSASVerifier: manualSASVerifier,
-            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailnetPeerVerifier: tailnetPeerVerifier,
             tailscalePeerPolicy: tailscalePeerPolicy,
             whoisTimeoutSeconds: whoisTimeoutSeconds,
             handshakeTimeoutSeconds: configuration.handshakeTimeoutSeconds
@@ -175,8 +175,8 @@ public actor HostQuicServer {
         await arbiter.setDefaultInputEnabled(enabled)
     }
 
-    public func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
-        await arbiter.setTailscaleLocalAPIClient(client)
+    public func setTailnetPeerVerifier(_ verifier: (any TailnetPeerVerifier)?) async {
+        await arbiter.setTailnetPeerVerifier(verifier)
     }
 
     public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {

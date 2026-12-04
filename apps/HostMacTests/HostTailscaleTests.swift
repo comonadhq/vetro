@@ -30,7 +30,7 @@ struct HostTailscaleTests {
 
     @Test("Host discovers Tailscale route via LocalAPI and advertises LAN plus ts:// in QR [control:ts-host-discovery]")
     func hostDiscoversTailscaleRouteAndAdvertisesMultiRouteQR() async throws {
-        let localAPI = StubHostTailscaleLocalAPI(
+        let statusSource = StubHostSelfStatusSource(
             statusResult: .success(
                 TailscaleSelfStatus(
                     backendState: "Running",
@@ -38,8 +38,7 @@ struct HostTailscaleTests {
                     dnsName: "studio.ts.net.",
                     isOnline: true
                 )
-            ),
-            whoisByAddress: [:]
+            )
         )
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let controller = HostSessionController(
@@ -52,7 +51,7 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            tailscaleLocalAPIClient: localAPI
+            tailnetSelfStatusSource: statusSource
         )
 
         try await controller.startHosting(port: 0)
@@ -74,9 +73,8 @@ struct HostTailscaleTests {
 
     @Test("Host keeps LAN active when Tailscale fails and supports ts://-only pairing when LAN is absent")
     func hostFallsBackCleanlyBetweenLANOnlyAndTailscaleOnly() async throws {
-        let offlineAPI = StubHostTailscaleLocalAPI(
-            statusResult: .failure(.tailscaleLocalAPIUnavailable("not running")),
-            whoisByAddress: [:]
+        let offlineStatus = StubHostSelfStatusSource(
+            statusResult: .failure(.tailscaleLocalAPIUnavailable("not running"))
         )
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let lanOnlyController = HostSessionController(
@@ -89,7 +87,7 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            tailscaleLocalAPIClient: offlineAPI
+            tailnetSelfStatusSource: offlineStatus
         )
         try await lanOnlyController.startHosting(port: 0)
         #expect(lanOnlyController.isHosting)
@@ -98,11 +96,10 @@ struct HostTailscaleTests {
         #expect(lanOffer.advertisedRoutes.count == 1)
         await lanOnlyController.stopHosting()
 
-        let activeAPI = StubHostTailscaleLocalAPI(
+        let activeStatus = StubHostSelfStatusSource(
             statusResult: .success(
                 TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.9"], isOnline: true)
-            ),
-            whoisByAddress: [:]
+            )
         )
         let tsOnlyController = HostSessionController(
             hostStaticKey: NoisePrivateKey(),
@@ -114,7 +111,7 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { nil },
-            tailscaleLocalAPIClient: activeAPI
+            tailnetSelfStatusSource: activeStatus
         )
         try await tsOnlyController.startHosting(port: 0)
         let tsPort = try #require(tsOnlyController.listeningPort)
@@ -227,10 +224,7 @@ private func makeTailscaleCaptureController(
     hostKey: NoisePrivateKey,
     onEncoderConfig: @escaping @Sendable (VideoEncoderConfiguration) -> Void
 ) -> HostSessionController {
-    let localAPI = StubHostTailscaleLocalAPI(
-        statusResult: .success(
-            TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
-        ),
+    let verifier = StubHostPeerVerifier(
         whoisByAddress: [
             "100.80.12.10": .success(
                 TailscalePeerIdentity(nodeID: "n-1", loginName: "alex@example.com", isOnline: true)
@@ -253,26 +247,29 @@ private func makeTailscaleCaptureController(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "127.0.0.1" },
-        tailscaleLocalAPIClient: localAPI,
+        tailnetPeerVerifier: verifier,
         tailscalePeerPolicy: .anyOnlineTailnetPeer,
         remoteAddressExtractor: { _ in "100.80.12.10" }
     )
 }
 
-private actor StubHostTailscaleLocalAPI: TailscaleLocalAPIClient {
+private actor StubHostSelfStatusSource: TailnetSelfStatusSource {
     private let statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>
-    private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
 
-    init(
-        statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>,
-        whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
-    ) {
+    init(statusResult: Result<TailscaleSelfStatus, NetworkAdapterError>) {
         self.statusResult = statusResult
-        self.whoisByAddress = whoisByAddress
     }
 
     func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
         try statusResult.get()
+    }
+}
+
+private actor StubHostPeerVerifier: TailnetPeerVerifier {
+    private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
+
+    init(whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]) {
+        self.whoisByAddress = whoisByAddress
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {

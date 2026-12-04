@@ -4,8 +4,8 @@ import Foundation
 import TransportCore
 
 public extension HostSessionArbiter {
-    func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
-        tailscaleLocalAPIClient = client
+    func setTailnetPeerVerifier(_ verifier: (any TailnetPeerVerifier)?) async {
+        tailnetPeerVerifier = verifier
         tailscaleLocalAPIGeneration &+= 1
         tailscalePolicyGeneration &+= 1
         let inFlightWhois = Array(activeWhoisTasks.values)
@@ -50,18 +50,18 @@ extension HostSessionArbiter {
             )
         }
         let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
-        guard let localAPI = tailscaleLocalAPIClient else {
+        guard let verifier = tailnetPeerVerifier else {
             throw .tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host")
         }
         let localAPIGeneration = tailscaleLocalAPIGeneration
         let identity = try await performWhoisLookup(
-            localAPI: localAPI,
+            verifier: verifier,
             normalizedIP: normalizedIP,
             channelID: channelID,
             on: channel
         )
         try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
-        guard tailscaleLocalAPIClient != nil, tailscaleLocalAPIGeneration == localAPIGeneration else {
+        guard tailnetPeerVerifier != nil, tailscaleLocalAPIGeneration == localAPIGeneration else {
             throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
         }
         do {
@@ -84,7 +84,7 @@ extension HostSessionArbiter {
         guard routeContext.transportKind == .tailscaleDirect else {
             return
         }
-        guard tailscaleLocalAPIClient != nil,
+        guard tailnetPeerVerifier != nil,
               routeContext.tailscaleLocalAPIGeneration == tailscaleLocalAPIGeneration,
               let identity = routeContext.tailscalePeerIdentity
         else {
@@ -101,7 +101,7 @@ extension HostSessionArbiter {
         guard connection.transportKind == .tailscaleDirect else {
             return true
         }
-        guard tailscaleLocalAPIClient != nil,
+        guard tailnetPeerVerifier != nil,
               connection.tailscaleLocalAPIGeneration == tailscaleLocalAPIGeneration,
               let identity = connection.tailscalePeerIdentity
         else {
@@ -121,7 +121,7 @@ extension HostSessionArbiter {
     }
 
     private func performWhoisLookup(
-        localAPI: any TailscaleLocalAPIClient,
+        verifier: any TailnetPeerVerifier,
         normalizedIP: String,
         channelID: UUID,
         on channel: any HostSessionWireChannel
@@ -129,7 +129,7 @@ extension HostSessionArbiter {
         let timeout = whoisTimeoutSeconds
         let whoisTask = Task<TailscalePeerIdentity, any Error> {
             try await runWithTimeout(seconds: timeout) {
-                try await localAPI.whois(remoteAddress: normalizedIP)
+                try await verifier.whois(remoteAddress: normalizedIP)
             }
         }
         activeWhoisTasks[channelID] = whoisTask
@@ -203,7 +203,7 @@ extension HostSessionArbiter {
         _ connection: ActiveConnection,
         forPolicyGeneration policyGeneration: UInt64
     ) async {
-        guard let localAPI = tailscaleLocalAPIClient else {
+        guard let verifier = tailnetPeerVerifier else {
             await disconnectSessionIfTracked(connection.id)
             return
         }
@@ -223,7 +223,7 @@ extension HostSessionArbiter {
         let timeout = whoisTimeoutSeconds
         let whoisTask = Task<TailscalePeerIdentity, any Error> {
             try await runWithTimeout(seconds: timeout) {
-                try await localAPI.whois(remoteAddress: remoteAddress)
+                try await verifier.whois(remoteAddress: remoteAddress)
             }
         }
         activeWhoisTasks[revalidationID] = whoisTask
@@ -232,7 +232,7 @@ extension HostSessionArbiter {
         }
         do {
             let peer = try await whoisTask.value
-            guard tailscaleLocalAPIClient != nil else {
+            guard tailnetPeerVerifier != nil else {
                 await disconnectSessionIfTracked(connection.id)
                 return
             }
@@ -252,7 +252,7 @@ extension HostSessionArbiter {
                 )
             }
         } catch {
-            if tailscaleLocalAPIClient == nil
+            if tailnetPeerVerifier == nil
                 || (tailscaleLocalAPIGeneration == localAPIGeneration
                     && !connectionHasPolicyGenerationAtLeast(policyGeneration + 1, sessionID: connection.id)) {
                 await disconnectSessionIfTracked(connection.id)

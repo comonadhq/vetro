@@ -288,12 +288,15 @@ public enum TailscaleLocalAPIParser {
     }
 }
 
-public protocol TailscaleLocalAPIClient: Sendable {
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus
+public protocol TailnetPeerVerifier: Sendable {
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity
 }
 
-public extension TailscaleLocalAPIClient {
+public protocol TailnetSelfStatusSource: Sendable {
+    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus
+}
+
+public extension TailnetSelfStatusSource {
     func discoverTailscaleRoute(port: UInt16) async throws(NetworkAdapterError) -> TransportRoute? {
         let status = try await fetchSelfStatus()
         return status.transportRoute(port: port)
@@ -412,7 +415,7 @@ public enum TailscaleLocalAPIDiscovery {
     }
 }
 
-public struct LoopbackTailscaleLocalAPIClient: TailscaleLocalAPIClient {
+public struct LoopbackTailscaleLocalAPIClient: TailnetPeerVerifier, TailnetSelfStatusSource {
     public let port: UInt16
     public let token: String
     public let timeoutSeconds: TimeInterval

@@ -45,10 +45,12 @@ enum HostAppBootstrap {
                 virtualDisplayManager: PhysicalDisplayOnly()
             )
         }
+        let systemTailscale = SystemTailscaleLocalAPIClient()
         return HostSessionController(
             identityStore: identityStore(),
             virtualDisplayManager: VetroDisplayManager(),
-            tailscaleLocalAPIClient: SystemTailscaleLocalAPIClient(),
+            tailnetPeerVerifier: systemTailscale,
+            tailnetSelfStatusSource: systemTailscale,
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: HostCloudflareConfigStore()
         )
