@@ -5,6 +5,8 @@ import NetworkAdapters
 import TransportCore
 
 extension ClientRouteDialer {
+    static let maxFramesBeforeWelcome = 8
+
     private enum SingleCandidateOutcome: Sendable {
         case connected(EstablishedFailoverSession)
         case revoked(String)
@@ -237,7 +239,9 @@ extension ClientRouteDialer {
         while !Task.isCancelled {
             let frame = try await transport.receiveFrame()
             guard frame.channel == .control else {
-                framesBeforeWelcome.append(frame)
+                if framesBeforeWelcome.count < Self.maxFramesBeforeWelcome {
+                    framesBeforeWelcome.append(frame)
+                }
                 continue
             }
             let message: ControlMessage
