@@ -120,6 +120,7 @@ final class HostSessionController {
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
     let tunnelCongestionSampleInterval: Duration
     let identityStore: HostIdentityStore?
+    let pairingRegistry = PairingRegistry()
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -238,11 +239,6 @@ final class HostSessionController {
         followTailnetNodeState()
     }
 
-    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
-        onSharingBadgeChange = observer
-        observer?(isSharingBadgeVisible, isViewOnly)
-    }
-
     func startHosting(port: UInt16 = 0) async throws {
         lastErrorMessage = nil
         hostingEpoch &+= 1
@@ -322,6 +318,7 @@ final class HostSessionController {
         lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
+        await pairingRegistry.purgeExpired(nowUnixSeconds: clock())
         guard isHosting, hostingEpoch == startEpoch else {
             throw NetworkAdapterError.connectionClosed
         }
@@ -396,6 +393,7 @@ final class HostSessionController {
         let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
+            pairingRegistry: pairingRegistry,
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
             tailnetPeerVerifier: tailnetPeerVerifier,
@@ -442,6 +440,11 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+    }
+
+    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
+        onSharingBadgeChange = observer
+        observer?(isSharingBadgeVisible, isViewOnly)
     }
 
     func notifyBadgeObserver() {

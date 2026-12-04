@@ -188,6 +188,31 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("A new pairing offer drops the expired tickets of earlier offers and keeps the live one")
+    func newPairingOfferDropsExpiredTickets() async throws {
+        let now = Mutex<Int64>(1_800_000_000)
+        let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { now.withLock { $0 } })
+        try await controller.startHosting(port: 0)
+        let expired = try await controller.beginPairing(mode: .qrCode)
+        now.withLock { $0 += PairingTicket.defaultTTLSeconds }
+
+        let live = try await controller.beginPairing(mode: .qrCode)
+
+        let consumeTime = now.withLock { $0 }
+        await #expect(throws: NetworkAdapterError.pairingNotActive) {
+            try await controller.pairingRegistry.consume(
+                ticketID: expired.ticket.ticketID,
+                nowUnixSeconds: consumeTime
+            )
+        }
+        let consumed = try await controller.pairingRegistry.consume(
+            ticketID: live.ticket.ticketID,
+            nowUnixSeconds: consumeTime
+        )
+        #expect(consumed == live.ticket)
+        await controller.stopHosting()
+    }
+
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -203,7 +228,10 @@ struct HostRemoteSetupTests {
 }
 
 @MainActor
-private func makeRemoteSetupHost(hostTailnet: HostTailnet?) -> HostSessionController {
+private func makeRemoteSetupHost(
+    hostTailnet: HostTailnet?,
+    clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) }
+) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
         hostName: "Studio Mac",
@@ -212,6 +240,7 @@ private func makeRemoteSetupHost(hostTailnet: HostTailnet?) -> HostSessionContro
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         lanAddressResolver: { "192.168.1.42" },
-        hostTailnet: hostTailnet
+        hostTailnet: hostTailnet,
+        clock: clock
     )
 }
