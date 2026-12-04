@@ -224,7 +224,7 @@ func TestDatagramBoundariesSurviveTheRoundTrip(t *testing.T) {
 	}
 }
 
-func TestIdleFlowClosesAndForgetsItsLoopbackPortWhileTailnetTrafficKeepsItOpen(t *testing.T) {
+func TestIdleFlowClosesWhileTrafficKeepsItOpenAndItsPeerGetsANewFlowOnReturn(t *testing.T) {
 	const idle = 300 * time.Millisecond
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
@@ -254,12 +254,21 @@ func TestIdleFlowClosesAndForgetsItsLoopbackPortWhileTailnetTrafficKeepsItOpen(t
 	deadline := time.Now().Add(waitLimit)
 	for {
 		if _, ok := r.PeerForLoopbackPort(port); !ok {
-			return
+			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("idle flow on loopback port %d stayed open past %v", port, waitLimit)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+
+	tailnet.send(peer.String(), "after-idle")
+	reopened := target.next(t)
+	if string(reopened.payload) != "after-idle" {
+		t.Fatalf("target saw %q after the idle close; want %q", reopened.payload, "after-idle")
+	}
+	if got, ok := r.PeerForLoopbackPort(reopened.addr.Port()); !ok || got != peer {
+		t.Errorf("reopened flow: PeerForLoopbackPort(%d) = %v, %v; want %v, true", reopened.addr.Port(), got, ok, peer)
 	}
 }
 
