@@ -380,7 +380,7 @@ struct PairingSheetView: View {
 private extension PairingSheetView {
     func joinedHostSection(_ host: PairedHostRecord) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Paired with \(host.hostName) on this network", systemImage: "checkmark.circle.fill")
+            Label("Paired with \(host.hostName)", systemImage: "checkmark.circle.fill")
                 .font(.headline)
                 .foregroundStyle(.primary)
             TailnetJoinCardView(
