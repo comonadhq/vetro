@@ -9,7 +9,6 @@ PeerIdentities == Users \cup {"tag"}
 Listeners == {"none", "lan", "relay"}
 FlowBranches == {"unclassified", "lan", "tailnet"}
 FlowStages == {"idle", "accepted", "classified", "whois_passed", "signer_passed", "noise"}
-HostTailnetSessionRecords == [peer : PeerIdentities, signer : Users]
 
 VARIABLES
     clientTier,
@@ -30,7 +29,8 @@ VARIABLES
     hostAccount,
     savedSigners,
     allowsOtherPeers,
-    hostTailnetSessions,
+    tailnetSessionPeer,
+    tailnetSessionSigner,
     flowListener,
     flowTailnetPeer,
     flowBranch,
@@ -54,18 +54,23 @@ clientSessionVars == <<
 >>
 
 clientNodeVars == <<clientForeground, clientNodeRunning, clientNodeSaved>>
-hostPolicyVars == <<hostAccount, savedSigners, allowsOtherPeers, hostTailnetSessions>>
+hostPolicyVars == <<hostAccount, savedSigners, allowsOtherPeers>>
+tailnetSessionVars == <<tailnetSessionPeer, tailnetSessionSigner>>
 relayFlowVars == <<flowListener, flowTailnetPeer, flowBranch, flowStage, flowWhoisPassed, flowSignerPassed>>
 clientVars == <<clientSessionVars, clientNodeVars>>
-hostIngressVars == <<hostPolicyVars, relayFlowVars>>
+hostIngressVars == <<hostPolicyVars, tailnetSessionVars, relayFlowVars>>
 vars == <<clientVars, hostIngressVars>>
 
 SignerPolicyAllows(signers, othersAllowed, peer) ==
     peer \in signers \/ othersAllowed
 
-KeepsHostSession(signers, othersAllowed, session) ==
-    /\ session.signer \in signers
-    /\ SignerPolicyAllows(signers, othersAllowed, session.peer)
+TailnetSessionLive ==
+    \/ activeSessionRoute = "tailscale"
+    \/ (displacedRoute = "tailscale" /\ displacedTailscaleAuthorized)
+
+KeepsTailnetSession(signers, othersAllowed) ==
+    /\ tailnetSessionSigner \in signers
+    /\ SignerPolicyAllows(signers, othersAllowed, tailnetSessionPeer)
 
 Init ==
     /\ clientTier = "free"
@@ -86,7 +91,8 @@ Init ==
     /\ hostAccount = "none"
     /\ savedSigners = {}
     /\ allowsOtherPeers = FALSE
-    /\ hostTailnetSessions = {}
+    /\ tailnetSessionPeer = "none"
+    /\ tailnetSessionSigner = "none"
     /\ flowListener = "none"
     /\ flowTailnetPeer = "none"
     /\ flowBranch = "unclassified"
@@ -94,16 +100,41 @@ Init ==
     /\ flowWhoisPassed = FALSE
     /\ flowSignerPassed = FALSE
 
-StopClientNode ==
-    /\ clientNodeRunning' = FALSE
+ResetRelayFlow ==
+    /\ flowListener' = "none"
+    /\ flowTailnetPeer' = "none"
+    /\ flowBranch' = "unclassified"
+    /\ flowStage' = "idle"
+    /\ flowWhoisPassed' = FALSE
+    /\ flowSignerPassed' = FALSE
+
+EndRelayFlow ==
+    /\ ResetRelayFlow
+    /\ handshakePhase' = "idle"
+    /\ pendingWhoisVerified' = FALSE
+
+AbortRelayFlow ==
+    IF flowListener = "relay"
+    THEN EndRelayFlow
+    ELSE UNCHANGED <<relayFlowVars, handshakePhase, pendingWhoisVerified>>
+
+EndTailnetSession ==
     /\ IF activeSessionRoute = "tailscale"
        THEN /\ activeSessionRoute' = "none"
             /\ activeTailscaleAuthorized' = FALSE
             /\ activeWhoisVerified' = FALSE
        ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
     /\ displacedTailscaleAuthorized' = FALSE
-    /\ pendingWhoisVerified' = FALSE
-    /\ handshakePhase' = "idle"
+
+EndUnkeptTailnetSession(signers, othersAllowed) ==
+    IF KeepsTailnetSession(signers, othersAllowed)
+    THEN UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedTailscaleAuthorized>>
+    ELSE EndTailnetSession
+
+StopClientNode ==
+    /\ clientNodeRunning' = FALSE
+    /\ EndTailnetSession
+    /\ AbortRelayFlow
 
 UpgradeToPersonal ==
     /\ clientTier = "free"
@@ -116,7 +147,7 @@ DowngradeToFree ==
     /\ clientTier' = "free"
     /\ StopClientNode
     /\ UNCHANGED <<pairedHostsPreserved, displacedRoute, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
-    /\ UNCHANGED <<clientForeground, clientNodeSaved, hostIngressVars>>
+    /\ UNCHANGED <<clientForeground, clientNodeSaved, hostPolicyVars, tailnetSessionVars>>
 
 StartClientNode ==
     /\ clientTier = "personal"
@@ -131,7 +162,7 @@ EnterBackground ==
     /\ clientForeground' = FALSE
     /\ StopClientNode
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
-    /\ UNCHANGED <<clientNodeSaved, hostIngressVars>>
+    /\ UNCHANGED <<clientNodeSaved, hostPolicyVars, tailnetSessionVars>>
 
 EnterForeground ==
     /\ ~clientForeground
@@ -142,12 +173,7 @@ EnterForeground ==
 TightenTailscalePolicy ==
     /\ policyAllowsPeer = TRUE
     /\ policyAllowsPeer' = FALSE
-    /\ IF activeSessionRoute = "tailscale"
-       THEN /\ activeSessionRoute' = "none"
-            /\ activeTailscaleAuthorized' = FALSE
-            /\ activeWhoisVerified' = FALSE
-       ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified>>
-    /\ displacedTailscaleAuthorized' = FALSE
+    /\ EndTailnetSession
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
     /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
 
@@ -201,27 +227,35 @@ RollbackFailedLANReconnect ==
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
     /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
 
-BeginTailscaleDial ==
+BeginTailscaleDial(peer) ==
     /\ handshakePhase = "idle"
     /\ clientTier = "personal"
     /\ clientNodeRunning
+    /\ hostAccount \in Users
+    /\ flowStage = "idle"
     /\ handshakePhase' = "dialed"
     /\ pendingWhoisVerified' = FALSE
+    /\ flowStage' = "accepted"
+    /\ flowListener' = "relay"
+    /\ flowTailnetPeer' = peer
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
-    /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
+    /\ UNCHANGED <<flowBranch, flowWhoisPassed, flowSignerPassed, clientNodeVars, hostPolicyVars, tailnetSessionVars>>
 
 VerifyTailscaleWhois ==
     /\ handshakePhase = "dialed"
+    /\ flowStage = "signer_passed"
     /\ IF policyAllowsPeer
        THEN /\ handshakePhase' = "whois_passed"
             /\ pendingWhoisVerified' = TRUE
-       ELSE /\ handshakePhase' = "idle"
-            /\ pendingWhoisVerified' = FALSE
+            /\ UNCHANGED relayFlowVars
+       ELSE EndRelayFlow
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
-    /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
+    /\ UNCHANGED <<clientNodeVars, hostPolicyVars, tailnetSessionVars>>
 
 ActivateTailscaleSession ==
     /\ handshakePhase = "whois_passed"
+    /\ flowListener = "relay"
+    /\ flowStage = "noise"
     /\ handshakePhase' = "idle"
     /\ pendingWhoisVerified' = FALSE
     /\ IF clientTier = "personal" /\ policyAllowsPeer
@@ -230,9 +264,12 @@ ActivateTailscaleSession ==
             /\ activeWhoisVerified' = pendingWhoisVerified
             /\ displacedRoute' = "none"
             /\ displacedTailscaleAuthorized' = FALSE
-       ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized>>
+            /\ tailnetSessionPeer' = flowTailnetPeer
+            /\ tailnetSessionSigner' = hostAccount
+       ELSE UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, tailnetSessionVars>>
+    /\ ResetRelayFlow
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
-    /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
+    /\ UNCHANGED <<clientNodeVars, hostPolicyVars>>
 
 FreeBlockTailscaleDial ==
     /\ clientTier = "free"
@@ -256,65 +293,46 @@ DisconnectSession ==
     /\ UNCHANGED <<clientTier, pairedHostsPreserved, policyAllowsPeer, pendingWhoisVerified, freeDialedTailscale, probePreemptedSession, handshakePhase>>
     /\ UNCHANGED <<clientNodeVars, hostIngressVars>>
 
-ResetRelayFlow ==
-    /\ flowListener' = "none"
-    /\ flowTailnetPeer' = "none"
-    /\ flowBranch' = "unclassified"
-    /\ flowStage' = "idle"
-    /\ flowWhoisPassed' = FALSE
-    /\ flowSignerPassed' = FALSE
-
-AbortRelayFlow ==
-    IF flowListener = "relay"
-    THEN ResetRelayFlow
-    ELSE UNCHANGED relayFlowVars
-
 HostSignIn(user) ==
     /\ hostAccount = "none"
     /\ hostAccount' = user
     /\ savedSigners' = {user}
-    /\ UNCHANGED <<allowsOtherPeers, hostTailnetSessions, relayFlowVars, clientVars>>
+    /\ UNCHANGED <<allowsOtherPeers, tailnetSessionVars, relayFlowVars, clientVars>>
 
 HostReauth(user) ==
     /\ hostAccount \in Users
     /\ hostAccount # user
     /\ hostAccount' = user
     /\ savedSigners' = {user}
-    /\ hostTailnetSessions' = {s \in hostTailnetSessions : KeepsHostSession(savedSigners', allowsOtherPeers, s)}
+    /\ EndUnkeptTailnetSession(savedSigners', allowsOtherPeers)
     /\ AbortRelayFlow
-    /\ UNCHANGED <<allowsOtherPeers, clientVars>>
+    /\ UNCHANGED <<allowsOtherPeers, tailnetSessionVars>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, policyAllowsPeer, freeDialedTailscale, probePreemptedSession, clientNodeVars>>
 
 AllowOtherPeers ==
     /\ ~allowsOtherPeers
     /\ allowsOtherPeers' = TRUE
-    /\ UNCHANGED <<hostAccount, savedSigners, hostTailnetSessions, relayFlowVars, clientVars>>
+    /\ UNCHANGED <<hostAccount, savedSigners, tailnetSessionVars, relayFlowVars, clientVars>>
 
 RevokeOtherPeers ==
     /\ allowsOtherPeers
     /\ allowsOtherPeers' = FALSE
-    /\ hostTailnetSessions' = {s \in hostTailnetSessions : KeepsHostSession(savedSigners, FALSE, s)}
+    /\ EndUnkeptTailnetSession(savedSigners, FALSE)
     /\ AbortRelayFlow
-    /\ UNCHANGED <<hostAccount, savedSigners, clientVars>>
+    /\ UNCHANGED <<hostAccount, savedSigners, tailnetSessionVars>>
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, policyAllowsPeer, freeDialedTailscale, probePreemptedSession, clientNodeVars>>
 
 AcceptLANFlow ==
     /\ flowStage = "idle"
     /\ flowStage' = "accepted"
     /\ flowListener' = "lan"
-    /\ UNCHANGED <<flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, clientVars>>
-
-AcceptRelayFlow(peer) ==
-    /\ flowStage = "idle"
-    /\ hostAccount \in Users
-    /\ flowStage' = "accepted"
-    /\ flowListener' = "relay"
-    /\ flowTailnetPeer' = peer
-    /\ UNCHANGED <<flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, clientVars>>
+    /\ UNCHANGED <<flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, tailnetSessionVars, clientVars>>
 
 ClassifyFlow ==
     /\ flowStage = "accepted"
     /\ flowStage' = "classified"
     /\ flowBranch' = IF flowListener = "relay" THEN "tailnet" ELSE "lan"
-    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowWhoisPassed, flowSignerPassed, hostPolicyVars, clientVars>>
+    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowWhoisPassed, flowSignerPassed, hostPolicyVars, tailnetSessionVars, clientVars>>
 
 VerifyRelayWhois ==
     /\ flowStage = "classified"
@@ -322,42 +340,38 @@ VerifyRelayWhois ==
     /\ IF flowTailnetPeer # "none"
        THEN /\ flowStage' = "whois_passed"
             /\ flowWhoisPassed' = TRUE
-            /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowSignerPassed>>
-       ELSE ResetRelayFlow
-    /\ UNCHANGED <<hostPolicyVars, clientVars>>
+            /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowSignerPassed, handshakePhase, pendingWhoisVerified>>
+       ELSE EndRelayFlow
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
+    /\ UNCHANGED <<clientNodeVars, hostPolicyVars, tailnetSessionVars>>
 
 CheckRelaySigner ==
     /\ flowStage = "whois_passed"
     /\ IF SignerPolicyAllows(savedSigners, allowsOtherPeers, flowTailnetPeer)
        THEN /\ flowStage' = "signer_passed"
             /\ flowSignerPassed' = TRUE
-            /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed>>
-       ELSE ResetRelayFlow
-    /\ UNCHANGED <<hostPolicyVars, clientVars>>
+            /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed, handshakePhase, pendingWhoisVerified>>
+       ELSE EndRelayFlow
+    /\ UNCHANGED <<clientTier, pairedHostsPreserved, activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedRoute, displacedTailscaleAuthorized, policyAllowsPeer, freeDialedTailscale, probePreemptedSession>>
+    /\ UNCHANGED <<clientNodeVars, hostPolicyVars, tailnetSessionVars>>
 
 RelayFlowEntersNoise ==
     /\ flowStage = "signer_passed"
+    /\ handshakePhase = "whois_passed"
     /\ flowStage' = "noise"
-    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, clientVars>>
+    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, tailnetSessionVars, clientVars>>
 
 LANFlowEntersNoise ==
     /\ flowStage = "classified"
     /\ flowBranch = "lan"
     /\ flowStage' = "noise"
-    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, clientVars>>
+    /\ UNCHANGED <<flowListener, flowTailnetPeer, flowBranch, flowWhoisPassed, flowSignerPassed, hostPolicyVars, tailnetSessionVars, clientVars>>
 
-EstablishHostSession ==
+FinishLANFlow ==
     /\ flowStage = "noise"
-    /\ hostTailnetSessions' =
-        IF flowBranch = "tailnet"
-        THEN hostTailnetSessions \cup {[peer |-> flowTailnetPeer, signer |-> hostAccount]}
-        ELSE hostTailnetSessions
+    /\ flowBranch = "lan"
     /\ ResetRelayFlow
-    /\ UNCHANGED <<hostAccount, savedSigners, allowsOtherPeers, clientVars>>
-
-CloseHostTailnetSession(session) ==
-    /\ hostTailnetSessions' = hostTailnetSessions \ {session}
-    /\ UNCHANGED <<hostAccount, savedSigners, allowsOtherPeers, relayFlowVars, clientVars>>
+    /\ UNCHANGED <<hostPolicyVars, tailnetSessionVars, clientVars>>
 
 Next ==
     \/ UpgradeToPersonal
@@ -371,7 +385,7 @@ Next ==
     \/ BeginSameKeyLANReconnect
     \/ CompleteSameKeyLANReconnect
     \/ RollbackFailedLANReconnect
-    \/ BeginTailscaleDial
+    \/ \E peer \in PeerIdentities \cup {"none"} : BeginTailscaleDial(peer)
     \/ VerifyTailscaleWhois
     \/ ActivateTailscaleSession
     \/ FreeBlockTailscaleDial
@@ -382,14 +396,12 @@ Next ==
     \/ AllowOtherPeers
     \/ RevokeOtherPeers
     \/ AcceptLANFlow
-    \/ \E peer \in PeerIdentities \cup {"none"} : AcceptRelayFlow(peer)
     \/ ClassifyFlow
     \/ VerifyRelayWhois
     \/ CheckRelaySigner
     \/ RelayFlowEntersNoise
     \/ LANFlowEntersNoise
-    \/ EstablishHostSession
-    \/ \E session \in hostTailnetSessions : CloseHostTailnetSession(session)
+    \/ FinishLANFlow
 
 Spec == Init /\ [][Next]_vars
 
@@ -412,7 +424,8 @@ TypeOK ==
     /\ hostAccount \in Users \cup {"none"}
     /\ savedSigners \subseteq Users
     /\ allowsOtherPeers \in BOOLEAN
-    /\ hostTailnetSessions \subseteq HostTailnetSessionRecords
+    /\ tailnetSessionPeer \in PeerIdentities \cup {"none"}
+    /\ tailnetSessionSigner \in Users \cup {"none"}
     /\ flowListener \in Listeners
     /\ flowTailnetPeer \in PeerIdentities \cup {"none"}
     /\ flowBranch \in FlowBranches
@@ -443,17 +456,20 @@ FreeNeverRunsNode ==
 RelayIngressNeverLAN ==
     /\ (flowListener = "relay" => flowBranch # "lan")
     /\ (flowBranch = "tailnet" => flowListener = "relay")
+    /\ (handshakePhase # "idle" => flowListener = "relay")
 
 RelayFlowAuthorizedBeforeNoise ==
-    (flowListener = "relay" /\ flowStage = "noise") =>
-        /\ flowTailnetPeer # "none"
-        /\ flowWhoisPassed
-        /\ flowSignerPassed
-        /\ SignerPolicyAllows(savedSigners, allowsOtherPeers, flowTailnetPeer)
+    /\ ((flowListener = "relay" /\ flowStage = "noise") =>
+            /\ flowTailnetPeer # "none"
+            /\ flowWhoisPassed
+            /\ flowSignerPassed
+            /\ SignerPolicyAllows(savedSigners, allowsOtherPeers, flowTailnetPeer))
+    /\ (handshakePhase = "whois_passed" => flowSignerPassed)
 
 ReauthEvictsOldSessions ==
-    \A session \in hostTailnetSessions :
-        /\ session.signer = hostAccount
-        /\ (session.peer = hostAccount \/ allowsOtherPeers)
+    TailnetSessionLive =>
+        /\ hostAccount \in Users
+        /\ tailnetSessionSigner = hostAccount
+        /\ (tailnetSessionPeer = hostAccount \/ allowsOtherPeers)
 
 ====
