@@ -12,13 +12,19 @@ jobs:
   mac-host-core:
     name: Core, VetroHost, DMG, and Lint (macOS 26)
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Swift version
         run: swift --version
+
+      - name: Install Go for the Xcode Cloud post-clone build
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache-dependency-path: Packages/VetroTailnet/go/go.sum
 
       - name: Install CLI tools
         env:
@@ -58,6 +64,39 @@ jobs:
 
       - name: Check SwiftLint
         run: swiftlint lint --strict
+
+  tailnet-go:
+    name: VetroTailnet Go Relay and xcframework (macOS 26)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
+      - name: Check gofmt, go vet, and go test (short relay measurement)
+        working-directory: Packages/VetroTailnet/go
+        env:
+          VETRO_RELAY_MEASURE_DURATION: 3s
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "gofmt needed for: $UNFORMATTED" >&2
+            exit 1
+          fi
+          go vet ./...
+          go test -v ./...
+
+      - name: Verify reproducible VetroTailnetGo.xcframework build
+        run: ./scripts/build-tailnet-xcframework.sh --verify
+
+      - name: Run VetroTailnet package tests
+        run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
   ios-client:
     name: VetroClient iOS Tests (macOS 26)
