@@ -64,6 +64,7 @@ struct TailnetPair {
     static let hostKeyExpiry = Date(timeIntervalSince1970: 4_102_444_800)
 
     let host: LiveTailnetNodeDriver
+    let hostConfiguration: TailnetNodeConfiguration
     let client: LiveTailnetNodeDriver
     let hostSelf: TailnetSelf
 }
@@ -91,14 +92,20 @@ func withTailnetPair(_ body: (TailnetPair) async throws -> Void) async throws {
         let client = LiveTailnetNodeDriver(controlURL: control.url)
         var failure: (any Error)?
         do {
-            try await host.start(nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot))
+            let hostConfiguration = try nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot)
+            try await host.start(hostConfiguration)
             let hostSelf = try await awaitRunning(host)
             try await client.start(nodeConfiguration(TailnetPair.clientName, stateRoot: stateRoot))
             _ = try await awaitRunning(client)
             _ = try await awaitStatus(of: client) { status in
                 status.peers.contains { $0.stableNodeID == hostSelf.stableNodeID }
             }
-            try await body(TailnetPair(host: host, client: client, hostSelf: hostSelf))
+            try await body(TailnetPair(
+                host: host,
+                hostConfiguration: hostConfiguration,
+                client: client,
+                hostSelf: hostSelf
+            ))
         } catch {
             failure = error
         }

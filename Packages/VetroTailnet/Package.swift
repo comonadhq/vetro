@@ -42,6 +42,8 @@ let package = Package(
             dependencies: [
                 "VetroTailnet",
                 "TailnetLive",
+                .product(name: "CoreProtocol", package: "Vetro"),
+                .product(name: "CryptoNoise", package: "Vetro"),
                 .product(name: "NetworkAdapters", package: "Vetro"),
                 .product(name: "TransportCore", package: "Vetro")
             ],
