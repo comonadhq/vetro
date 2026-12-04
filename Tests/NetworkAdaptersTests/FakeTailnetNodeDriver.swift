@@ -19,6 +19,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     enum HeldCall: Equatable, Sendable {
         case start
+        case beginInteractiveLogin
         case logout
         case stop
     }
@@ -110,6 +111,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func beginInteractiveLogin() async throws(TailnetDriverError) {
         calls.append(.beginInteractiveLogin)
+        await pauseIfHeld(.beginInteractiveLogin)
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {

@@ -100,13 +100,18 @@ actor TailnetNodeRuntime {
 
     func signIn() async throws(TailnetDriverError) {
         try await start()
+        guard pollTask != nil else {
+            return
+        }
+        let signingIn = generation
         try await driver.beginInteractiveLogin()
-        await readStatus(generation: generation)
+        await readStatus(generation: signingIn)
     }
 
     func signOut() async throws(TailnetDriverError) {
+        let signingOut = generation
         try await driver.logout()
-        await readStatus(generation: generation)
+        await readStatus(generation: signingOut)
     }
 
     func rename(to nodeName: TailnetNodeName) {
