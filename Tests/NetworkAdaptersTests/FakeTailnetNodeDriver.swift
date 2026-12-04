@@ -16,6 +16,12 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case closeRelays
     }
 
+    enum HeldCall: Equatable, Sendable {
+        case start
+        case logout
+        case stop
+    }
+
     static let stoppedStatus = TailnetNodeStatus(
         backendState: .stopped,
         signInURL: nil,
@@ -26,6 +32,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     private(set) var calls: [Call] = []
     private(set) var openNodeSockets = 0
+    private var heldCall: HeldCall?
+    private var isHolding = false
+    private var holdArrival: CheckedContinuation<Void, Never>?
+    private var holdRelease: CheckedContinuation<Void, Never>?
     private var scriptedStatus: TailnetNodeStatus
     private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
@@ -56,8 +66,37 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         peerIdentities[remoteAddress] = identity
     }
 
+    func holdNext(_ call: HeldCall) {
+        heldCall = call
+    }
+
+    func untilHeld() async {
+        guard !isHolding else {
+            return
+        }
+        await withCheckedContinuation { holdArrival = $0 }
+    }
+
+    func releaseHeld() {
+        isHolding = false
+        holdRelease?.resume()
+        holdRelease = nil
+    }
+
+    private func pauseIfHeld(_ call: HeldCall) async {
+        guard heldCall == call else {
+            return
+        }
+        heldCall = nil
+        isHolding = true
+        holdArrival?.resume()
+        holdArrival = nil
+        await withCheckedContinuation { holdRelease = $0 }
+    }
+
     func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start(configuration))
+        await pauseIfHeld(.start)
         openNodeSockets = max(openNodeSockets, 1)
     }
 
@@ -88,10 +127,12 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func logout() async throws(TailnetDriverError) {
         calls.append(.logout)
+        await pauseIfHeld(.logout)
     }
 
     func stop() async {
         calls.append(.stop)
+        await pauseIfHeld(.stop)
         openNodeSockets = 0
     }
 

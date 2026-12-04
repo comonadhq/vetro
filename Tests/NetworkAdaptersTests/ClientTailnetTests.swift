@@ -70,6 +70,78 @@ struct ClientTailnetTests {
         } == row.runsFirst)
     }
 
+    enum NodeCommand: Sendable {
+        case signInWithNewName
+        case restart
+        case useAnotherAccount
+
+        func run(on tailnet: ClientTailnet) async throws(TailnetDriverError) {
+            switch self {
+            case .signInWithNewName:
+                try await tailnet.signIn(nodeName: .vetroNode(deviceName: "Studio Phone"))
+            case .restart:
+                try await tailnet.restart()
+            case .useAnotherAccount:
+                try await tailnet.useAnotherAccount()
+            }
+        }
+    }
+
+    struct InterruptedCommandRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let command: NodeCommand
+        let held: FakeTailnetNodeDriver.HeldCall
+        let tier: TailnetClientTier
+        let presence: TailnetAppPresence
+        let remoteAccessOn: Bool
+    }
+
+    @Test(
+        "A stop that arrives while a sign-in, restart or account switch waits on the driver leaves the node stopped",
+        arguments: [
+            InterruptedCommandRow(
+                testDescription: "account switch held in logout, then background",
+                command: .useAnotherAccount,
+                held: .logout,
+                tier: .personal,
+                presence: .background,
+                remoteAccessOn: true
+            ),
+            InterruptedCommandRow(
+                testDescription: "restart held in stop, then drop to Free",
+                command: .restart,
+                held: .stop,
+                tier: .free,
+                presence: .foreground,
+                remoteAccessOn: true
+            ),
+            InterruptedCommandRow(
+                testDescription: "sign-in held in start, then switch off",
+                command: .signInWithNewName,
+                held: .start,
+                tier: .personal,
+                presence: .foreground,
+                remoteAccessOn: false
+            )
+        ]
+    )
+    func stopDuringCommandLeavesNodeStopped(row: InterruptedCommandRow) async throws {
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        await driver.holdNext(row.held)
+        let command = Task { try? await row.command.run(on: tailnet) }
+        await driver.untilHeld()
+
+        try await tailnet.apply(tier: row.tier, presence: row.presence, remoteAccessOn: row.remoteAccessOn)
+        await driver.releaseHeld()
+        await command.value
+
+        var states = await tailnet.stateUpdates().makeAsyncIterator()
+        #expect(await driver.openNodeSockets == 0)
+        #expect(await states.next() == .stopped)
+    }
+
     @Test("A running node dials 127.0.0.1 on the packet path port, by stable node ID first, then by MagicDNS name")
     func runningNodeDialsLoopbackPacketPath() async throws {
         let renamedHostID = try TailnetStableNodeID(validating: "nStudio2CNTRL")

@@ -90,31 +90,52 @@ public actor ClientTailnet {
     }
 
     public func signIn(nodeName nextName: TailnetNodeName) async throws(TailnetDriverError) {
-        guard command == .run else {
-            throw .notStarted
-        }
+        try requireRunCommand()
         if nextName != nodeName {
             nodeName = nextName
             await runtime.stop()
             await runtime.rename(to: nextName)
         }
-        try await runtime.signIn()
+        try await startWhileCommanded { () throws(TailnetDriverError) in
+            try await runtime.signIn()
+        }
     }
 
     public func restart() async throws(TailnetDriverError) {
-        guard command == .run else {
-            throw .notStarted
-        }
+        try requireRunCommand()
         await runtime.stop()
-        try await runtime.start()
+        try await startWhileCommanded { () throws(TailnetDriverError) in
+            try await runtime.start()
+        }
     }
 
     public func useAnotherAccount() async throws(TailnetDriverError) {
+        try requireRunCommand()
+        try await runtime.signOut()
+        try await startWhileCommanded { () throws(TailnetDriverError) in
+            try await runtime.signIn()
+        }
+    }
+
+    private func requireRunCommand() throws(TailnetDriverError) {
         guard command == .run else {
             throw .notStarted
         }
-        try await runtime.signOut()
-        try await runtime.signIn()
+    }
+
+    private func startWhileCommanded(
+        _ start: () async throws(TailnetDriverError) -> Void
+    ) async throws(TailnetDriverError) {
+        try await stopUnlessCommanded()
+        try await start()
+        try await stopUnlessCommanded()
+    }
+
+    private func stopUnlessCommanded() async throws(TailnetDriverError) {
+        guard command == .run else {
+            await runtime.stop()
+            throw .notStarted
+        }
     }
 
     public func ping(_ peer: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
