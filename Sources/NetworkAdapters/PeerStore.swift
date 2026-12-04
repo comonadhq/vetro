@@ -71,6 +71,12 @@ public struct PairedPeer: Equatable, Hashable, Sendable, Codable {
 public protocol PeerStore: Sendable {
     func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer]
     func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError)
+    /// Sets the node ID of the saved Pairing with `publicKey`, with no suspension between its read and its write.
+    /// It writes nothing when that Pairing is gone, so it never writes a revoked Client back.
+    func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError)
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError)
     func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool
 }
@@ -98,6 +104,13 @@ public actor InMemoryPeerStore: PeerStore {
             throw injectedSaveError
         }
         peersByKeyHex[peer.publicKeyHex] = peer
+    }
+
+    public func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) {
+        peersByKeyHex[publicKey.hexString]?.tailnetNodeID = nodeID
     }
 
     public func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {

@@ -315,14 +315,10 @@ extension HostSessionArbiter {
         guard let nodeID = routeContext.tailnetNodeID else {
             return
         }
-        let peers = try await peerStore.loadPeers()
-        guard var peer = peers.first(where: { $0.publicKeyHex == remoteKey.hexString }),
-              peer.tailnetNodeID != nodeID
-        else {
-            return
+        guard !isPeerRevoked(remoteKey, since: revocationGeneration) else {
+            throw .unauthorizedPeer
         }
-        peer.tailnetNodeID = nodeID
-        try await peerStore.savePeer(peer)
+        try await peerStore.updateTailnetNodeID(nodeID, ofPeerWith: remoteKey)
         guard isPeerRevoked(remoteKey, since: revocationGeneration) else {
             return
         }

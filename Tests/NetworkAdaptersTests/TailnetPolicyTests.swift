@@ -192,6 +192,41 @@ struct TailnetPolicyTests {
         await host.tearDown()
     }
 
+    @Test(
+        "A Client revoked while its node ID save waits stays revoked and cannot dial, even if a later revoke fails"
+    )
+    func revokeDuringNodeIDSaveKeepsTheClientRevoked() async throws {
+        let clientKey = NoisePrivateKey()
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: clientAddress)
+        )
+        await driver.scriptWhois(onlinePeer("owner@example.com"), for: clientAddress)
+        let records = InMemoryPeerStore(initialPeers: [pairedPeer(clientKey)])
+        let store = NodeIDWriteGatedStore(records: records)
+        let host = try await PolicyHost.serve(driver: driver, records: records, arbiterStore: store)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let reconnect = Task {
+            try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+
+        await store.waitUntilNodeIDWriteHeld()
+        try await host.arbiter.revokePeer(publicKey: clientKey.publicKey)
+        await store.failNextRevoke()
+        await store.releaseNodeIDWriteAndWaitUntilFinished()
+
+        #expect(try await records.loadPeers().isEmpty)
+        let redial = ClientQuicTransport(clientStaticKey: clientKey)
+        await #expect(throws: NetworkAdapterError.unauthorizedPeer) {
+            try await redial.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+
+        _ = await reconnect.result
+        await redial.close()
+        await client.close()
+        await host.tearDown()
+    }
+
     @Test("A paired list saved before node IDs loads each Pairing, and a saved node ID loads again")
     func pairedListLoadsAcrossTheNodeIDField() throws {
         let firstKey = NoisePrivateKey().publicKey
@@ -238,16 +273,21 @@ private struct PolicyHost {
     let relayPort: UInt16
 
     static func serve(driver: FakeTailnetNodeDriver, pairedKeys: [NoisePrivateKey]) async throws -> PolicyHost {
+        let records = InMemoryPeerStore(initialPeers: pairedKeys.map(pairedPeer))
+        return try await serve(driver: driver, records: records, arbiterStore: records)
+    }
+
+    static func serve(
+        driver: FakeTailnetNodeDriver,
+        records peerStore: InMemoryPeerStore,
+        arbiterStore: any PeerStore
+    ) async throws -> PolicyHost {
         let hostKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: pairedKeys.map { key in
-            PairedPeer(
-                id: String(key.publicKey.hexString.prefix(16)),
-                name: "Alex iPhone",
-                publicKey: key.publicKey,
-                pairedAtUnixSeconds: pairedAtUnixSeconds
-            )
-        })
-        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore, clock: { pairedAtUnixSeconds })
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: arbiterStore,
+            clock: { pairedAtUnixSeconds }
+        )
         let tailnet = HostTailnet(
             driver: driver,
             configuration: TailnetNodeConfiguration(
@@ -282,6 +322,97 @@ private actor NoiseObserver {
     func markReached() {
         wasReached = true
     }
+}
+
+private actor NodeIDWriteGatedStore: PeerStore {
+    private let records: InMemoryPeerStore
+    private var isHoldArmed = true
+    private var holdEntryWaiter: CheckedContinuation<Void, Never>?
+    private var heldWrite: CheckedContinuation<Void, Never>?
+    private var writeFinishWaiter: CheckedContinuation<Void, Never>?
+    private var failsNextRevoke = false
+
+    init(records: InMemoryPeerStore) {
+        self.records = records
+    }
+
+    func waitUntilNodeIDWriteHeld() async {
+        guard heldWrite == nil else {
+            return
+        }
+        await withCheckedContinuation { holdEntryWaiter = $0 }
+    }
+
+    func releaseNodeIDWriteAndWaitUntilFinished() async {
+        await withCheckedContinuation { continuation in
+            writeFinishWaiter = continuation
+            heldWrite?.resume()
+            heldWrite = nil
+        }
+    }
+
+    func failNextRevoke() {
+        failsNextRevoke = true
+    }
+
+    func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
+        try await records.loadPeers()
+    }
+
+    func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
+        if peer.tailnetNodeID != nil {
+            await holdNodeIDWrite()
+        }
+        defer { finishNodeIDWrite() }
+        try await records.savePeer(peer)
+    }
+
+    func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) {
+        await holdNodeIDWrite()
+        defer { finishNodeIDWrite() }
+        try await records.updateTailnetNodeID(nodeID, ofPeerWith: publicKey)
+    }
+
+    func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        guard !failsNextRevoke else {
+            failsNextRevoke = false
+            throw .peerPersistenceFailed("revoke failed")
+        }
+        try await records.revokePeer(publicKey: publicKey)
+    }
+
+    func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
+        try await records.containsPeer(publicKey: publicKey)
+    }
+
+    private func holdNodeIDWrite() async {
+        guard isHoldArmed else {
+            return
+        }
+        isHoldArmed = false
+        await withCheckedContinuation { continuation in
+            heldWrite = continuation
+            holdEntryWaiter?.resume()
+            holdEntryWaiter = nil
+        }
+    }
+
+    private func finishNodeIDWrite() {
+        writeFinishWaiter?.resume()
+        writeFinishWaiter = nil
+    }
+}
+
+private func pairedPeer(_ key: NoisePrivateKey) -> PairedPeer {
+    PairedPeer(
+        id: String(key.publicKey.hexString.prefix(16)),
+        name: "Alex iPhone",
+        publicKey: key.publicKey,
+        pairedAtUnixSeconds: pairedAtUnixSeconds
+    )
 }
 
 private func onlinePeer(_ loginName: String) -> TailscalePeerIdentity {

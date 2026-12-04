@@ -2,6 +2,7 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Security
+import TransportCore
 
 protocol KeychainRecordBackend: Sendable {
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data?
@@ -174,6 +175,27 @@ actor KeychainPeerStore: PeerStore {
 
     func persistPeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
         try await savePeer(peer)
+    }
+
+    func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) {
+        var peers = try await loadPeers()
+        guard let index = peers.firstIndex(where: { $0.publicKeyHex == publicKey.hexString }),
+              peers[index].tailnetNodeID != nodeID
+        else {
+            return
+        }
+        let saved = peers[index]
+        peers[index] = PairedPeer(
+            id: saved.id,
+            name: saved.name,
+            publicKey: publicKey,
+            pairedAtUnixSeconds: saved.pairedAtUnixSeconds,
+            tailnetNodeID: nodeID
+        )
+        try writePeers(peers)
     }
 
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {

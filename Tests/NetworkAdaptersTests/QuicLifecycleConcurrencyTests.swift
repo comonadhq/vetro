@@ -3,6 +3,7 @@ import CryptoNoise
 import Foundation
 import Network
 import Testing
+import TransportCore
 @testable import NetworkAdapters
 
 actor GatedPeerStore: PeerStore {
@@ -54,6 +55,13 @@ actor GatedPeerStore: PeerStore {
     func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
         await pauseIfArmed(.savePeer)
         peersByKeyHex[peer.publicKeyHex] = peer
+    }
+
+    func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) {
+        peersByKeyHex[publicKey.hexString]?.tailnetNodeID = nodeID
     }
 
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
