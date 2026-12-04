@@ -119,6 +119,44 @@ struct ClientFailoverTests {
         await store.disconnect(reason: "done")
     }
 
+    @Test("Keyframe that arrives before the failover Welcome still makes the input surface ready")
+    func keyframeBeforeFailoverWelcomeMakesInputSurfaceReady() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://192.168.1.30:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        let candidate = try ScriptedFailoverTransport(
+            behaviorByTarget: ["192.168.1.30:54321": .succeed(welcomeHost: "Studio Mac")],
+            inboundFrames: [TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 1)]
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in candidate },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 4 },
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig()
+        )
+        await store.loadPairedHosts()
+
+        store.beginAutomaticFailover(for: record, reason: "dropped")
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        let surface = try makeDisplayInfo(id: 1, width: 320, height: 180)
+        try await candidate.enqueueInbound(
+            TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: surface, surfaceRevision: 1)
+        )
+        try await waitUntilFailoverCondition { store.readyInputSurfaceRevision == 1 }
+        await store.disconnect(reason: "done")
+    }
+
     @Test("Live Bonjour beats stale LAN, and a LAN hostname that resolves to a tailnet address is never dialed")
     func bonjourBeatsStaleLANAndTailnetAliasIsNeverDialed() async throws {
         let dialedTargets = AtomicBox<[String]>([])

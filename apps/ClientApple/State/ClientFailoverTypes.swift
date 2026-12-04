@@ -109,6 +109,7 @@ struct EstablishedFailoverSession: Sendable {
     let sas: String
     let route: TransportRoute
     let welcome: FailoverWelcomePayload
+    let framesBeforeWelcome: [WireFrame]
 }
 
 enum FailoverCycleOutcome: Sendable {

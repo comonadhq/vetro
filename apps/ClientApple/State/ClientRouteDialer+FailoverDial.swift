@@ -15,7 +15,7 @@ extension ClientRouteDialer {
     }
 
     private enum WelcomeExchangeOutcome: Sendable {
-        case welcome(FailoverWelcomePayload)
+        case welcome(FailoverWelcomePayload, framesBeforeWelcome: [WireFrame])
         case revoked(String)
         case incompatibleProtocolVersion(UInt16)
         case failed(String)
@@ -82,13 +82,19 @@ extension ClientRouteDialer {
             return .cancelled
         }
         switch await exchangeHelloAndWelcome(on: transport, context: context) {
-        case let .welcome(payload):
+        case let .welcome(payload, framesBeforeWelcome):
             guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
                 await transport.close()
                 return .cancelled
             }
             return .connected(
-                EstablishedFailoverSession(transport: transport, sas: sas, route: candidate.route, welcome: payload)
+                EstablishedFailoverSession(
+                    transport: transport,
+                    sas: sas,
+                    route: candidate.route,
+                    welcome: payload,
+                    framesBeforeWelcome: framesBeforeWelcome
+                )
             )
         case let .revoked(reason):
             await transport.close()
@@ -227,9 +233,11 @@ extension ClientRouteDialer {
     private func readWelcomeReply(
         on transport: any ClientTransportSession
     ) async throws(NetworkAdapterError) -> WelcomeExchangeOutcome {
+        var framesBeforeWelcome: [WireFrame] = []
         while !Task.isCancelled {
             let frame = try await transport.receiveFrame()
             guard frame.channel == .control else {
+                framesBeforeWelcome.append(frame)
                 continue
             }
             let message: ControlMessage
@@ -247,7 +255,8 @@ extension ClientRouteDialer {
                     return .incompatibleProtocolVersion(version)
                 }
                 return .welcome(
-                    FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled)
+                    FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled),
+                    framesBeforeWelcome: framesBeforeWelcome
                 )
             case let .revokeSession(reason):
                 return .revoked(reason)

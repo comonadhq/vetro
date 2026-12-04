@@ -425,7 +425,8 @@ extension WorkspaceStore {
             await self?.runReceiveLoop(
                 transport: session.transport,
                 token: token,
-                hostName: resolvedHostName
+                hostName: resolvedHostName,
+                framesBeforeWelcome: session.framesBeforeWelcome
             )
         }
         restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: session.welcome.inputEnabled)
