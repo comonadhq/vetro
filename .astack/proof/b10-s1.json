@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "change": "b10-s1-tailnet-node-and-pairing-qr-v2",
+  "base": "7f365f9d1648b8308ed39be154346a4429471d5f",
+  "scope": [
+    { "path": ".astack/**", "obligation": "TN-QR-1" },
+    { "path": ".github/workflows/**", "obligation": "REL-HOST-4" },
+    { "path": ".gitignore", "obligation": "REL-XC-1" },
+    { "path": "apps/ci_scripts/ci_post_clone.sh", "obligation": "REL-XC-1" },
+    { "path": "scripts/build-tailnet-xcframework.sh", "obligation": "REL-XC-1" },
+    { "path": "project.yml", "obligation": "REL-XC-1" },
+    { "path": "CONTEXT.md", "obligation": "TN-ROUTE-1" },
+    { "path": "docs/**", "obligation": "TN-ROUTE-1" },
+    { "path": "formal/TailscaleTransportSafety.*", "obligation": "TN-WHOIS-1" },
+    { "path": "Packages/VetroTailnet/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/CryptoNoise/**", "obligation": "TN-QR-1" },
+    { "path": "Sources/VetroFuzz/**", "obligation": "TN-QR-1" },
+    { "path": "Tests/CryptoNoiseTests/**", "obligation": "TN-QR-1" },
+    { "path": "Sources/TransportCore/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/RateControl/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Tests/TransportCoreTests/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Tests/RateControlTests/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/NetworkAdapters/HostSessionArbiter*.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/HostTailnet.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/PeerStore.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/Tailnet*.swift", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/NetworkAdapters/Tailscale*.swift", "obligation": "TS-HOST-1" },
+    { "path": "Sources/NetworkAdapters/ConnectionCheck*.swift", "obligation": "TS-DIAG-1" },
+    { "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift", "obligation": "TN-ROUTE-1" },
+    { "path": "Tests/NetworkAdaptersTests/**", "obligation": "TN-WHOIS-1" },
+    { "path": "apps/HostMac/**", "obligation": "TS-HOST-1" },
+    { "path": "apps/HostMacTests/**", "obligation": "TS-HOST-1" },
+    { "path": "apps/ClientApple/**", "obligation": "TS-QUIC-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "TS-QUIC-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/TailnetNodeState.swift",
+      "symbol": "TailnetNodeState"
+    },
+    "terms": ["Host", "Client", "Pairing", "Session", "Transport Route", "Tailnet Node"],
+    "invariants": [
+      {
+        "name": "A Client node never runs while the Client tier is Free or the app is in the background",
+        "modelRef": "FreeNeverRunsNode"
+      },
+      {
+        "name": "A flow from the relay ingress never takes the LAN branch",
+        "modelRef": "RelayIngressNeverLAN"
+      },
+      {
+        "name": "A flow from the relay ingress reaches Noise only after whois and the saved signer policy pass",
+        "modelRef": "RelayFlowAuthorizedBeforeNoise"
+      },
+      {
+        "name": "A Host sign-in as another user ends each tailnet Session of the old identity",
+        "modelRef": "ReauthEvictsOldSessions"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D3"
+      },
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D4"
+      },
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": ["TN-ROUTE-1", "TN-QR-1", "TN-WHOIS-1", "TS-HOST-1", "TS-QUIC-1", "TS-DIAG-1", "REL-XC-1", "REL-HOST-4"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "TailnetRoute",
+        "link": {
+          "path": "Sources/TransportCore/TailnetRoute.swift",
+          "symbol": "TailnetRoute"
+        }
+      },
+      {
+        "name": "TransportRoute",
+        "link": {
+          "path": "Sources/TransportCore/EndpointProfile.swift",
+          "symbol": "TransportRoute"
+        }
+      },
+      {
+        "name": "PairingEndpoint",
+        "link": {
+          "path": "Sources/CryptoNoise/PairingPayload.swift",
+          "symbol": "endpoints"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "tailnet",
+        "from": "TailnetRoute",
+        "to": "TransportRoute",
+        "link": {
+          "path": "Sources/TransportCore/EndpointProfile.swift",
+          "symbol": "tailnet"
+        },
+        "effects": []
+      },
+      {
+        "name": "canonicalString",
+        "from": "TransportRoute",
+        "to": "PairingEndpoint",
+        "link": {
+          "path": "Sources/TransportCore/EndpointProfile.swift",
+          "symbol": "canonicalString"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [
+      {
+        "arrows": ["canonicalString", "tailnet"],
+        "op": "o"
+      }
+    ],
+    "equality": "string equality of the QR endpoint text, which is ts://<node>.<tailnet>.ts.net with no port",
+    "laws": [
+      { "law": "id-left", "status": "witnessed", "witness": "control:ts-host-discovery" },
+      { "law": "id-right", "status": "witnessed", "witness": "control:pairing-v2-grammar" },
+      { "law": "assoc", "status": "witnessed", "witness": "control:client-tailscale-quic" }
+    ],
+    "typedWitness": "Sources/TransportCore/EndpointProfile.swift"
+  },
+  "abstraction": {
+    "hides": "the tsnet node, its sealed state file, the per-peer datagram relay on tailnet port 47800 and the loopback packet path behind the TailnetNodeDriver seam",
+    "callersKnow": [
+      "TailnetNodeDriver starts, stops and logs out the node, reads its status, runs whois, pings a peer by stable node ID and opens a packet path to a peer",
+      "HostTailnet relays tailnet port 47800 into a loopback QUIC listener and sets the whois source and the signer of the arbiter only while the node runs",
+      "HostSessionArbiter runs whois and TailnetSignerPolicy on each tailnet flow before Noise and ends each tailnet Session when the whois source or the signer changes",
+      "PairingPayload v2 carries the tailnet route, the stable node ID of the Host and the signer account, and rejects each tskey- value"
+    ],
+    "deletionTest": "Without TailnetNodeDriver, the arbiter, the Host controller and the Client store each call the C API of the Go library and parse its JSON replies.",
+    "alternatives": [
+      {
+        "name": "Run Dual-WSS over tailnet TCP",
+        "rejectedBecause": "TCP loss stalls input, and the WebSocket path needs a second whois gate"
+      },
+      {
+        "name": "Use the stock libtailscale C API",
+        "rejectedBecause": "It pipes each connection through a stream socket pair, so QUIC datagrams lose their limits"
+      },
+      {
+        "name": "Put a tailnet auth key in the QR",
+        "rejectedBecause": "The key outlives the 120 s Pairing ticket, and only an admin credential can make it"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostTailnet.swift",
+          "symbol": "classifyRelayFlow"
+        },
+        "modelAction": "ClassifyFlow"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "authorizeTailscalePeer"
+        },
+        "modelAction": "VerifyRelayWhois"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/AccessPolicy.swift",
+          "symbol": "TailnetSignerPolicy"
+        },
+        "modelAction": "CheckRelaySigner"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Tailscale.swift",
+          "symbol": "setTailnetPeerVerifier"
+        },
+        "modelAction": "HostReauth"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/TailnetNodeState.swift",
+          "symbol": "clientNodeCommand"
+        },
+        "modelAction": "StartClientNode"
+      }
+    ],
+    "omitted": [
+      "Real tsnet sockets, DERP and direct paths, the sealed state file and the log service run in the Go tests and the VetroTailnet package tests against the in-process test control plane",
+      "The Remote Setup window and the Client join flow are added by the Remote Setup and join flow changes"
+    ]
+  },
+  "model": {
+    "module": "formal/TailscaleTransportSafety.tla",
+    "config": "formal/TailscaleTransportSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two signer users and one tag, two Client tiers, foreground and background, one relay or LAN flow at a time through accept, classify, whois, signer and Noise stages, and one tailnet Session with its peer and signer"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ActiveTailscaleMatchesPolicy",
+      "TailscalePeerAuthorizedBeforeNoise",
+      "FreeTierNeverDialsOrHoldsTailscale",
+      "ProbeNeverPreemptsSession",
+      "NonDestructiveExpiryPreservesHosts",
+      "FreeNeverRunsNode",
+      "RelayIngressNeverLAN",
+      "RelayFlowAuthorizedBeforeNoise",
+      "ReauthEvictsOldSessions"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/TailscaleTransportSafety.tla",
+    "action": "HostReauth",
+    "original": "    /\\ savedSigners' = {user}\n",
+    "replacement": "    /\\ savedSigners' = savedSigners\n",
+    "defect": "A Host re-auth that keeps the old saved signer lets a tailnet Session of the old identity stay live under the new account, violating ReauthEvictsOldSessions",
+    "expect": {
+      "kind": "invariant",
+      "name": "ReauthEvictsOldSessions"
+    }
+  },
+  "limits": [
+    "The finite model proves that a Free or background Client runs no node, that relay flows never take the LAN branch, that whois and the signer policy pass before Noise, and that a re-auth ends old tailnet Sessions.",
+    "Swift Testing suites with a fake driver, the Go relay and node tests, and the VetroTailnet package tests against the in-process test control plane verify the concrete code."
+  ]
+}

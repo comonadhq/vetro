@@ -30,6 +30,13 @@ QR v2 replaces v1 with one grammar. Its tailnet route is `ts://<node>.<tailnet>.
 
 A Vetro Go relay receives `tsnet` UDP on port 47800 and sends each flow to a loopback-only QUIC listener. That listener shares the session arbiter with the LAN listener. The relay gives the real `100.y` peer address to `/whois`. Each flow from the relay is a tailnet flow by its listener, so it never takes the LAN branch. The Host saves the Tailscale user who signed it in. After each start, it allows only that user until the owner opts in to others. A sign-in as another user ends each tailnet Session of the old identity.
 
+> Note 2026-12-04: `TestRelayAddsUnderThreeMillisecondsP50AtTwelveMbpsWithOnePercentLoss` in `Packages/VetroTailnet/go/relay/measure_test.go` measured the relay on 2026-12-04.
+> The test sends 12 Mbps of 1200-byte datagrams with 1 percent random loss at the sender. Two nodes of the in-process test control plane carry them.
+> In the 10 s run, the relay route gave p50 301.25 µs and p95 577.667 µs at 11.89 Mbps. Loopback UDP gave p50 139.209 µs and p95 254.375 µs.
+> So the relay route added 162.041 µs to p50 and 323.292 µs to p95. The relay alone added 105.625 µs to p50 over direct `tsnet` UDP.
+> In the 2 s run with the Go race detector, the relay route gave p50 1.099125 ms and p95 3.183292 ms. Direct `tsnet` UDP gave p50 1.067042 ms in that run.
+> That run added 918.791 µs to p50 and 2.578376 ms to p95 over loopback UDP. Both runs stay under the 3 ms limit of the test on the added p50.
+
 ### D4. A local Swift package holds the Go module as a checksummed binary target
 
 `Packages/VetroTailnet` holds a small Vetro Go module on `tsnet` and exposes it as a `binaryTarget` with a checksum. Only `project.yml` links it into the apps. The root `Package.swift` gates use a fake driver and need no Go toolchain. CI builds the xcframework reproducibly, and self-builders can rebuild it and compare the SHA-256. Each node sets `TS_NO_LOGS_NO_SUPPORT` and keeps its state encrypted with a Keychain key.
