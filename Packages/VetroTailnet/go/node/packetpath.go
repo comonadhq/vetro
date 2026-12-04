@@ -9,6 +9,8 @@ import (
 
 const maxDatagramBytes = 65535
 
+var loopbackAddr = netip.AddrFrom4([4]byte{127, 0, 0, 1})
+
 type packetPath struct {
 	port     uint16
 	loopback *net.UDPConn
@@ -20,7 +22,7 @@ type packetPath struct {
 }
 
 func openPacketPath(tailnet net.Conn) (*packetPath, error) {
-	loopback, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), 0)))
+	loopback, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopbackAddr, 0)))
 	if err != nil {
 		return nil, err
 	}
@@ -44,13 +46,25 @@ func (p *packetPath) copyToTailnet() {
 		if err != nil {
 			return
 		}
-		p.mu.Lock()
-		p.sender = from
-		p.mu.Unlock()
+		if !p.admitSender(from) {
+			continue
+		}
 		if _, err := p.tailnet.Write(buf[:n]); errors.Is(err, net.ErrClosed) {
 			return
 		}
 	}
+}
+
+func (p *packetPath) admitSender(from netip.AddrPort) bool {
+	if from.Addr() != loopbackAddr {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.sender.IsValid() {
+		p.sender = from
+	}
+	return p.sender == from
 }
 
 func (p *packetPath) copyToLoopback() {
