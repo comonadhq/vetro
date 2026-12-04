@@ -1,2 +1,12 @@
 xcode-build 27B52
 sha256 d9b2e6ae932efee70833c98342584ae634cc974e3f92cb0c50b44f268550fa26
+file 388a45b35be69e73fb18f735bc322935399a8e4bce1b82664ab91cc808af7f56  ./Info.plist
+file a0d2c8378835651782053e784bc9b1936f3dc169994fdd700451f8cc59d05dd8  ./ios-arm64/Headers/VetroTailnetGo.h
+file aca61c709a5706163bfcf88d7991b59e4f38fb9a87c7b509977b53695b566847  ./ios-arm64/Headers/module.modulemap
+file 7c0d61c5448d0e92bd0b2a983b8922e8da26bfa735f69a1bdd062572b830b31d  ./ios-arm64/libVetroTailnetGo.a
+file a0d2c8378835651782053e784bc9b1936f3dc169994fdd700451f8cc59d05dd8  ./ios-arm64_x86_64-simulator/Headers/VetroTailnetGo.h
+file aca61c709a5706163bfcf88d7991b59e4f38fb9a87c7b509977b53695b566847  ./ios-arm64_x86_64-simulator/Headers/module.modulemap
+file 4793e036149cc2640cf0bd18514a9e431a15c5e303b0f94ce0883cb4830c0acb  ./ios-arm64_x86_64-simulator/libVetroTailnetGo.a
+file a0d2c8378835651782053e784bc9b1936f3dc169994fdd700451f8cc59d05dd8  ./macos-arm64_x86_64/Headers/VetroTailnetGo.h
+file aca61c709a5706163bfcf88d7991b59e4f38fb9a87c7b509977b53695b566847  ./macos-arm64_x86_64/Headers/module.modulemap
+file 810d03ab6bb740bd975ff6215ff794833f073f12865b706745b581367f4a6e93  ./macos-arm64_x86_64/libVetroTailnetGo.a

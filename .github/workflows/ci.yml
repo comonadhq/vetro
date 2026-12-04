@@ -97,6 +97,15 @@ jobs:
       - name: Verify reproducible VetroTailnetGo.xcframework build
         run: ./scripts/build-tailnet-xcframework.sh --verify
 
+      - name: Upload the xcframework when its checksum differs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VetroTailnetGo-xcframework
+          path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Run VetroTailnet package tests
         run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 

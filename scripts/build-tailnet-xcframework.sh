@@ -160,8 +160,19 @@ with open(sys.argv[1], "wb") as target:
 ' "$1"
 }
 
+tree_manifest() {
+  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
+}
+
 tree_hash() {
-  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d ' ' -f 1)
+  tree_manifest "$1" | shasum -a 256 | cut -d ' ' -f 1
+}
+
+write_checksum_file() {
+  {
+    printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$2"
+    tree_manifest "$1" | sed 's/^/file /'
+  } >"$CHECKSUM_FILE"
 }
 
 install_output() {
@@ -186,12 +197,12 @@ case "$MODE" in
     work=$WORK_ROOT
     build_xcframework "$work" "$("$GO_BIN" env GOCACHE)"
     hash=$(tree_hash "$work/$FRAMEWORK_NAME.xcframework")
-    install_output "$work"
-    echo "$FRAMEWORK_NAME.xcframework sha256 $hash"
     if [ "$MODE" = write-checksum ]; then
-      printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$hash" >"$CHECKSUM_FILE"
+      write_checksum_file "$work/$FRAMEWORK_NAME.xcframework" "$hash"
       echo "wrote $CHECKSUM_FILE"
     fi
+    install_output "$work"
+    echo "$FRAMEWORK_NAME.xcframework sha256 $hash"
     ;;
   verify)
     expected_xcode=$(committed_field xcode-build)
@@ -216,6 +227,8 @@ case "$MODE" in
     expected=$(committed_field sha256)
     echo "committed    sha256 $expected"
     if [ "$first_hash" != "$expected" ]; then
+      diff <(sed -n 's/^file //p' "$CHECKSUM_FILE") <(tree_manifest "$first/$FRAMEWORK_NAME.xcframework") >&2 || true
+      install_output "$first"
       fail "the build checksum differs from $CHECKSUM_FILE"
     fi
     install_output "$first"
