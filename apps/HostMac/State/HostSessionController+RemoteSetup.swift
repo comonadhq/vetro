@@ -9,6 +9,16 @@ extension HostSessionController {
         hostTailnet != nil
     }
 
+    var hasSavedRemoteRoute: Bool {
+        guard let store = cloudflareConfigStore,
+              let hostname = try? store.loadConfig()?.hostname,
+              (try? store.loadTunnelToken()) != nil
+        else {
+            return false
+        }
+        return !hostname.isEmpty
+    }
+
     var remoteSetupPairedClients: [RemoteSetupPairedClientRow] {
         remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.status)
     }

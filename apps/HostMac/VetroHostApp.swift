@@ -86,13 +86,14 @@ enum HostAppBootstrap {
         )
     }
 
+    @MainActor
     static func claimFirstLaunchRemoteSetup(
+        for controller: HostSessionController,
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        userDefaults: UserDefaults = .standard,
-        hasRemoteRoute: Bool
+        userDefaults: UserDefaults = .standard
     ) -> Bool {
         guard !isRunningUnderTests(environment: environment),
-              !hasRemoteRoute,
+              !controller.hasSavedRemoteRoute,
               !userDefaults.bool(forKey: remoteSetupOfferedKey)
         else {
             return false
@@ -142,10 +143,7 @@ struct VetroHostApp: App {
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        presentsRemoteSetupAtLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            hasRemoteRoute: initialController.tailscaleRoute != nil
-                || initialController.cloudflareState.activeRoute != nil
-        )
+        presentsRemoteSetupAtLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(for: initialController)
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)

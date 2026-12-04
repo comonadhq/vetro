@@ -234,6 +234,41 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("The first launch opens Remote Setup once, and not when a named tunnel route is saved")
+    func firstLaunchOpensRemoteSetupOnceUnlessARouteIsSaved() throws {
+        let suiteName = "remote-setup-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let savedStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
+        try savedStore.save(
+            config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
+            tunnelToken: "cf-secret-token"
+        )
+        let savedRouteHost = makeRemoteSetupHost(hostTailnet: nil, cloudflareConfigStore: savedStore)
+        let newHost = makeRemoteSetupHost(
+            hostTailnet: nil,
+            cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
+        )
+
+        let opensWithSavedRoute = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+            for: savedRouteHost,
+            environment: [:],
+            userDefaults: defaults
+        )
+        let opensOnFirstLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+            for: newHost,
+            environment: [:],
+            userDefaults: defaults
+        )
+        let opensOnNextLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+            for: newHost,
+            environment: [:],
+            userDefaults: defaults
+        )
+
+        #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
+    }
+
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -252,7 +287,8 @@ struct HostRemoteSetupTests {
 private func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
-    openURL: @escaping @MainActor (URL) -> Void = { _ in }
+    openURL: @escaping @MainActor (URL) -> Void = { _ in },
+    cloudflareConfigStore: HostCloudflareConfigStore? = nil
 ) -> HostSessionController {
     HostSessionController(
         hostStaticKey: NoisePrivateKey(),
@@ -263,6 +299,7 @@ private func makeRemoteSetupHost(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         lanAddressResolver: { "192.168.1.42" },
         hostTailnet: hostTailnet,
+        cloudflareConfigStore: cloudflareConfigStore,
         clock: clock,
         openURL: openURL
     )
