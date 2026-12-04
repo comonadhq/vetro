@@ -67,6 +67,15 @@ jobs:
             exit 1
           fi
 
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
+      - name: Build VetroTailnetGo.xcframework for VetroHost
+        run: ./scripts/build-tailnet-xcframework.sh
+
       - name: Install XcodeGen and generate project
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
