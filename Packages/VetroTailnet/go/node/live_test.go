@@ -362,44 +362,47 @@ func (r *registerRecorder) snapshot() (int, []string) {
 
 func TestAuthKeyInTheEnvironmentNeverRegistersTheNode(t *testing.T) {
 	const environmentAuthKey = "tskey-auth-kVetroTest-0123456789abcdef"
-	recorder := &registerRecorder{}
-	control := startControl(t, func(c *testcontrol.Server) {
-		c.RequireAuth = true
-		c.MaybeRejectRequest = recorder.record
-	})
-	t.Setenv("TS_AUTHKEY", environmentAuthKey)
-	t.Setenv("TS_AUTH_KEY", environmentAuthKey)
+	for _, variable := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_SECRET"} {
+		t.Run(variable, func(t *testing.T) {
+			recorder := &registerRecorder{}
+			control := startControl(t, func(c *testcontrol.Server) {
+				c.RequireAuth = true
+				c.MaybeRejectRequest = recorder.record
+			})
+			t.Setenv(variable, environmentAuthKey)
 
-	n := startNode(t, control, "iphone-17-pro-vetro")
-	st := awaitStatus(t, n, "a sign-in URL", func(st Status) bool { return st.SignInURL != nil })
+			n := startNode(t, control, "iphone-17-pro-vetro")
+			st := awaitStatus(t, n, "a sign-in URL", func(st Status) bool { return st.SignInURL != nil })
 
-	if st.BackendState != "NeedsLogin" || !strings.HasPrefix(*st.SignInURL, control.BaseURL()+"/auth/") {
-		t.Errorf("status = %s, sign-in URL %q; want NeedsLogin with a sign-in URL of the control", st.BackendState, *st.SignInURL)
-	}
-	if registers, keys := recorder.snapshot(); registers == 0 || len(keys) != 0 {
-		t.Errorf("control saw %d register requests with auth keys %q; want at least 1 with none", registers, keys)
-	}
+			if st.BackendState != "NeedsLogin" || !strings.HasPrefix(*st.SignInURL, control.BaseURL()+"/auth/") {
+				t.Errorf("status = %s, sign-in URL %q; want NeedsLogin with a sign-in URL of the control", st.BackendState, *st.SignInURL)
+			}
+			if registers, keys := recorder.snapshot(); registers == 0 || len(keys) != 0 {
+				t.Errorf("control saw %d register requests with auth keys %q; want at least 1 with none", registers, keys)
+			}
 
-	stock := &tsnet.Server{
-		Dir:        filepath.Join(t.TempDir(), "stock-auth-key"),
-		ControlURL: control.BaseURL(),
-		Hostname:   "stock-auth-key",
-		AuthKey:    environmentAuthKey,
-		Logf:       logger.Discard,
-		UserLogf:   logger.Discard,
-	}
-	t.Cleanup(func() { stock.Close() })
-	if err := stock.Start(); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(liveWaitLimit)
-	for {
-		if _, keys := recorder.snapshot(); slices.Contains(keys, environmentAuthKey) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("positive control: the recorder never saw the auth key of a stock node")
-		}
-		time.Sleep(50 * time.Millisecond)
+			t.Setenv(variable, environmentAuthKey)
+			stock := &tsnet.Server{
+				Dir:        filepath.Join(t.TempDir(), "stock-auth-key"),
+				ControlURL: control.BaseURL(),
+				Hostname:   "stock-auth-key",
+				Logf:       logger.Discard,
+				UserLogf:   logger.Discard,
+			}
+			t.Cleanup(func() { stock.Close() })
+			if err := stock.Start(); err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(liveWaitLimit)
+			for {
+				if _, keys := recorder.snapshot(); slices.Contains(keys, environmentAuthKey) {
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("positive control: the recorder never saw the %s auth key of a stock node", variable)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+		})
 	}
 }

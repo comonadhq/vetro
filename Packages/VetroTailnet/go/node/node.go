@@ -128,7 +128,7 @@ func (n *Node) Start() error {
 // tsnet, so the node sets its knobs from Go before each start.
 func prepareNodeEnvironment() error {
 	envknob.SetNoLogsNoSupport()
-	for _, name := range []string{"TS_AUTHKEY", "TS_AUTH_KEY"} {
+	for _, name := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE"} {
 		if err := os.Unsetenv(name); err != nil {
 			return err
 		}
