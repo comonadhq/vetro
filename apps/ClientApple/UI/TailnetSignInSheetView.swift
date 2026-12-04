@@ -3,14 +3,25 @@ import SwiftUI
 import TransportCore
 
 struct TailnetSignInSheetView: View {
+    private struct StallKey: Equatable {
+        let state: TailnetNodeState
+        let attempt: Int
+    }
+
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
     @State private var deviceName = ClientTailnetSettings.deviceModelName()
     @State private var hasStarted = false
     @State private var closedSignInURL: URL?
+    @State private var attempt = 0
+    @State private var stalledKey: StallKey?
 
     private var nodeName: TailnetNodeName {
         TailnetNodeName.vetroNode(deviceName: deviceName)
+    }
+
+    private var stallKey: StallKey {
+        StallKey(state: store.tailnetNodeState, attempt: attempt)
     }
 
     private var awaitingSignInURL: URL? {
@@ -59,6 +70,13 @@ struct TailnetSignInSheetView: View {
                 SafariSignInView(url: prompt.url)
                     .ignoresSafeArea()
             }
+            .task(id: stallKey) {
+                let waited = stallKey
+                guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
+                    return
+                }
+                stalledKey = waited
+            }
             .onChange(of: store.tailnetNodeState) { _, state in
                 guard hasStarted else {
                     return
@@ -75,16 +93,31 @@ struct TailnetSignInSheetView: View {
 
     @ViewBuilder
     private var startedRow: some View {
-        if awaitingSignInURL != nil, closedSignInURL == awaitingSignInURL {
+        switch TailnetSignInLine(
+            state: store.tailnetNodeState,
+            isStalled: stalledKey == stallKey,
+            isBrowserClosed: awaitingSignInURL != nil && closedSignInURL == awaitingSignInURL
+        ) {
+        case .continueSignIn:
             Button("Continue Sign-In") {
                 closedSignInURL = nil
             }
-        } else {
+        case let .progress(line):
             HStack(spacing: 10) {
                 ProgressView()
-                Text(awaitingSignInURL == nil ? "Contacting Tailscale" : "Finish sign-in in the browser sheet")
+                Text(line)
                     .foregroundStyle(.secondary)
             }
+        case let .blocked(reason):
+            VStack(alignment: .leading, spacing: 8) {
+                Label(reason, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Button("Retry") {
+                    start()
+                }
+            }
+        case nil:
+            EmptyView()
         }
     }
 
@@ -106,6 +139,7 @@ struct TailnetSignInSheetView: View {
 
     private func start() {
         hasStarted = true
+        attempt &+= 1
         closedSignInURL = nil
         let name = deviceName
         Task { await store.signInToTailnet(deviceName: name) }

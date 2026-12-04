@@ -1,0 +1,23 @@
+import Foundation
+import TransportCore
+
+enum TailnetSignInLine: Equatable, Sendable {
+    case progress(String)
+    case continueSignIn
+    case blocked(reason: String)
+
+    init?(state: TailnetNodeState, isStalled: Bool, isBrowserClosed: Bool) {
+        switch state {
+        case .running, .awaitingApproval:
+            return nil
+        case .awaitingLogin:
+            self = isBrowserClosed ? .continueSignIn : .progress("Finish sign-in in the browser sheet")
+        case let .failed(failure):
+            self = .blocked(reason: TailnetJoinCard.reason(of: .node(failure)))
+        case .stopped, .starting, .signedOut:
+            self = isStalled
+                ? .blocked(reason: TailnetJoinCard.reason(of: .node(.controlUnreachable)))
+                : .progress("Contacting Tailscale")
+        }
+    }
+}

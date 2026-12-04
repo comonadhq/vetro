@@ -2,24 +2,34 @@ import SwiftUI
 import TransportCore
 
 struct TailnetJoinCardView: View {
+    private struct StallKey: Equatable {
+        let reach: TailnetReach
+        let attempt: Int
+    }
+
     let store: WorkspaceStore
     let reach: TailnetReach
     let hostName: String
     let retryHost: PairedHostRecord?
     let onUpgrade: () -> Void
-    @State private var stalledReach: TailnetReach?
+    @State private var attempt = 0
+    @State private var stalledKey: StallKey?
     @State private var showingSignIn = false
     @State private var confirmingAccountSwitch = false
 
+    private var stallKey: StallKey {
+        StallKey(reach: reach, attempt: attempt)
+    }
+
     var body: some View {
-        if let card = TailnetJoinCard(reach: reach, hostName: hostName, isStalled: stalledReach == reach) {
+        if let card = TailnetJoinCard(reach: reach, hostName: hostName, isStalled: stalledKey == stallKey) {
             TailnetJoinCardContent(card: card, onAction: perform)
-                .task(id: reach) {
-                    stalledReach = nil
+                .task(id: stallKey) {
+                    let waited = stallKey
                     guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
                         return
                     }
-                    stalledReach = reach
+                    stalledKey = waited
                 }
                 .sheet(isPresented: $showingSignIn) {
                     TailnetSignInSheetView(store: store)
@@ -61,7 +71,7 @@ struct TailnetJoinCardView: View {
         case .useAnotherAccount:
             confirmingAccountSwitch = true
         case .retry:
-            stalledReach = nil
+            attempt &+= 1
             Task { await store.retryTailnetReach(for: retryHost) }
         }
     }

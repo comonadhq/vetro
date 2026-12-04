@@ -96,7 +96,7 @@ struct TailnetJoinCard: Equatable, Sendable {
         }
     }
 
-    private static func reason(of failure: TailnetReachFailure) -> String {
+    static func reason(of failure: TailnetReachFailure) -> String {
         switch failure {
         case .node(.controlUnreachable):
             "Tailscale did not answer. Check the network."

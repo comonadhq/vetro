@@ -1,0 +1,22 @@
+import Testing
+import TransportCore
+@testable import VetroClient
+
+@Suite("Tailnet Sign-In Sheet Progress Line")
+struct TailnetSignInLineTests {
+    @Test(
+        "After the sign-in tap, a sign-in that stalls 15 s or fails names the reason and offers Retry",
+        arguments: [
+            (TailnetNodeState.signedOut(.notSignedIn), false, TailnetSignInLine.progress("Contacting Tailscale")),
+            (.signedOut(.notSignedIn), true, .blocked(reason: "Tailscale did not answer. Check the network.")),
+            (.failed(.controlUnreachable), false, .blocked(reason: "Tailscale did not answer. Check the network."))
+        ]
+    )
+    func stalledOrFailedSignInOffersRetry(
+        state: TailnetNodeState,
+        isStalled: Bool,
+        expected: TailnetSignInLine
+    ) {
+        #expect(TailnetSignInLine(state: state, isStalled: isStalled, isBrowserClosed: false) == expected)
+    }
+}
