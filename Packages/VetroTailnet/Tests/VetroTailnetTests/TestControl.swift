@@ -14,13 +14,13 @@ final class TestControl {
     static let homeRelayRegion = "test"
 
     let url: URL
-    private let process: Process
     private let input: Pipe
+    private let exited: AsyncStream<Void>
 
-    private init(url: URL, process: Process, input: Pipe) {
+    private init(url: URL, input: Pipe, exited: AsyncStream<Void>) {
         self.url = url
-        self.process = process
         self.input = input
+        self.exited = exited
     }
 
     static func start(keyExpiryHost: String, keyExpiry: Date) async throws -> TestControl {
@@ -40,17 +40,19 @@ final class TestControl {
         let output = Pipe()
         process.standardInput = input
         process.standardOutput = output
+        let (exited, markExited) = AsyncStream<Void>.makeStream()
+        process.terminationHandler = { _ in markExited.finish() }
         try process.run()
         for try await line in output.fileHandleForReading.bytes.lines {
             let reply = try JSONDecoder().decode(ControlReply.self, from: Data(line.utf8))
-            return TestControl(url: reply.controlURL, process: process, input: input)
+            return TestControl(url: reply.controlURL, input: input, exited: exited)
         }
         throw TestControlFailure(description: "the test control closed its output before it printed its URL")
     }
 
-    func close() throws {
+    func close() async throws {
         try input.fileHandleForWriting.close()
-        process.waitUntilExit()
+        for await _ in exited {}
     }
 }
 
@@ -79,7 +81,7 @@ func withTestControl(_ body: (TestControl, URL) async throws -> Void) async thro
     } catch {
         failure = error
     }
-    try control.close()
+    try await control.close()
     try FileManager.default.removeItem(at: stateRoot)
     if let failure {
         throw failure
