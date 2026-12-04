@@ -122,8 +122,8 @@ public enum TailscalePeerPolicy: Equatable, Sendable {
     }
 }
 
-/// The peer gate of a Host tailnet route. It admits the Tailscale user who signed the Host node in.
-/// Each other user or tag passes only through `otherPeersOptIn`, which the Host owner sets.
+/// The peer gate of a Host tailnet route. It admits an untagged node of the user who signed the Host node in.
+/// A tagged node is never the signer. Each tagged node and each other user passes only through `otherPeersOptIn`.
 /// With no signer, as on a route that the Host did not sign in, only the opt-in admits a peer.
 public struct TailnetSignerPolicy: Equatable, Sendable {
     public let signerLoginName: String?
@@ -138,7 +138,7 @@ public struct TailnetSignerPolicy: Equatable, Sendable {
         guard peer.isOnline else {
             throw .tailscalePeerOffline
         }
-        if let signerLoginName, peer.loginName == signerLoginName {
+        if let signerLoginName, peer.tags.isEmpty, peer.loginName == signerLoginName {
             return
         }
         guard let otherPeersOptIn else {

@@ -27,11 +27,13 @@ struct TailnetPolicyTests {
         ),
         SignerRow(peer: onlinePeer("friend@example.com"), otherPeersOptIn: nil, expected: .tailscalePeerDenied),
         SignerRow(peer: onlinePeer("friend@example.com"), otherPeersOptIn: friendOptIn, expected: nil),
-        SignerRow(peer: onlinePeer("guest@example.com"), otherPeersOptIn: friendOptIn, expected: .tailscalePeerDenied)
+        SignerRow(peer: onlinePeer("guest@example.com"), otherPeersOptIn: friendOptIn, expected: .tailscalePeerDenied),
+        SignerRow(peer: taggedPeer("owner@example.com"), otherPeersOptIn: nil, expected: .tailscalePeerDenied),
+        SignerRow(peer: taggedPeer("owner@example.com"), otherPeersOptIn: serverTagOptIn, expected: nil)
     ]
 
     @Test(
-        "The signer policy admits the signer and opted-in peers, and denies each other peer",
+        "The signer policy admits the untagged signer and opted-in peers, and denies each other peer",
         arguments: signerRows
     )
     func signerPolicyDecision(row: SignerRow) {
@@ -220,6 +222,8 @@ struct TailnetPolicyTests {
 }
 
 private let friendOptIn = TailscalePeerPolicy.allowedLogins(["friend@example.com"])
+private let serverTag = "tag:server"
+private let serverTagOptIn = TailscalePeerPolicy.allowedTags([serverTag])
 private let clientAddress = "100.64.0.2"
 private let clientNodeID = "CLIENTNODE2"
 private let pairedAtUnixSeconds: Int64 = 100
@@ -282,6 +286,10 @@ private actor NoiseObserver {
 
 private func onlinePeer(_ loginName: String) -> TailscalePeerIdentity {
     TailscalePeerIdentity(nodeID: clientNodeID, loginName: loginName, isOnline: true)
+}
+
+private func taggedPeer(_ loginName: String) -> TailscalePeerIdentity {
+    TailscalePeerIdentity(nodeID: clientNodeID, loginName: loginName, tags: [serverTag], isOnline: true)
 }
 
 private func runningStatus(signer: String, hostNode: String) throws -> TailnetNodeStatus {
