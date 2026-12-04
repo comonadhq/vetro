@@ -188,7 +188,7 @@ public actor HostQuicServer {
         await arbiter.setTailnetPeerVerifier(verifier)
     }
 
-    public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
+    public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
         await arbiter.setTailscalePeerPolicy(policy)
     }
 
