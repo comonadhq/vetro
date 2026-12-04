@@ -169,6 +169,25 @@ struct HostRemoteSetupTests {
         #expect(opened.withLock { $0 } == [signInURL])
     }
 
+    @Test("Renewing the Remote Setup pairing code leaves a Manual Details offer from the menu bar in place")
+    func offerRenewalKeepsManualDetailsOffer() async throws {
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let controller = makeRemoteSetupHost(hostTailnet: makeFakeHostTailnet(driver: driver))
+        try await controller.startHosting(port: 0)
+        try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
+        let manual = try await controller.beginPairing(mode: .manualDetails)
+
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await controller.keepRemoteSetupOfferFresh() }
+            group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
+            await group.next()
+            group.cancelAll()
+        }
+
+        #expect(controller.activePairingOffer == manual)
+        await controller.stopHosting()
+    }
+
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -181,4 +200,18 @@ struct HostRemoteSetupTests {
         #expect(made.bitCount == 256)
         #expect(readBack == made)
     }
+}
+
+@MainActor
+private func makeRemoteSetupHost(hostTailnet: HostTailnet?) -> HostSessionController {
+    HostSessionController(
+        hostStaticKey: NoisePrivateKey(),
+        hostName: "Studio Mac",
+        enableBonjour: false,
+        peerStore: InMemoryPeerStore(),
+        accessibilityChecker: StubAccessibilityChecker(trusted: true),
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        lanAddressResolver: { "192.168.1.42" },
+        hostTailnet: hostTailnet
+    )
 }

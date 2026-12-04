@@ -88,8 +88,11 @@ extension HostSessionController {
 
     func keepRemoteSetupOfferFresh() async {
         while !Task.isCancelled, isHosting, remoteSetup.nodeState.runningNode != nil {
+            if activePairingOffer?.mode == .manualDetails {
+                return
+            }
             let current = activePairingOffer.flatMap { offer in
-                offer.mode == .qrCode && offer.ticket.expiresAtUnixSeconds > clock() ? offer : nil
+                offer.ticket.expiresAtUnixSeconds > clock() ? offer : nil
             }
             let shown: ActivePairingOffer
             if let current {

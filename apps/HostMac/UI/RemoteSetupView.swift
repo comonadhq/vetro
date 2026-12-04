@@ -165,6 +165,13 @@ struct RemoteSetupContent: View {
                         .font(.callout)
                         .multilineTextAlignment(.center)
                     PairingTicketRing(expiresAtUnixSeconds: offer.ticket.expiresAtUnixSeconds)
+                } else if controller.activePairingOffer?.mode == .manualDetails {
+                    Text("Manual pairing is open in the menu bar.")
+                        .foregroundStyle(.secondary)
+                    Button("Show QR Code") {
+                        Task { _ = try? await controller.beginPairing(mode: .qrCode) }
+                    }
+                    .buttonStyle(.borderedProminent)
                 } else {
                     ProgressView()
                 }
