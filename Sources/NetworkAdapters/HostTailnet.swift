@@ -180,7 +180,8 @@ enum HostQuicIngress: Sendable {
 }
 
 func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> TailnetEndpoint? {
-    guard case let .hostPort(_, port) = source,
+    guard case let .hostPort(.ipv4(sourceAddress), port) = source,
+          sourceAddress.isLoopback,
           let peer = driver.tailnetSource(ofLoopbackPort: port.rawValue),
           TailscaleAddressClassifier.isTailscaleIPAddress(peer.address)
     else {

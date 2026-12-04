@@ -1,6 +1,7 @@
 import CryptoKit
 import CryptoNoise
 import Foundation
+import Network
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -27,6 +28,23 @@ struct TailnetHostServingTests {
 
         await client.close()
         await host.tearDown()
+    }
+
+    @Test(
+        "Only an IPv4 loopback source can claim the tailnet peer of a relay flow port",
+        arguments: [
+            ("127.0.0.1", relayFlowPeer),
+            ("192.168.1.50", nil),
+            ("fd7a:115c:a1e0::2", nil)
+        ]
+    )
+    func onlyLoopbackSourceClaimsRelayFlowPort(sourceHost: String, expectedPeer: TailnetEndpoint?) {
+        let relayFlowPort: NWEndpoint.Port = 50123
+        let driver = FakeTailnetNodeDriver(relaySources: [relayFlowPort.rawValue: relayFlowPeer])
+
+        let peer = classifyRelayFlow(.hostPort(host: NWEndpoint.Host(sourceHost), port: relayFlowPort), driver: driver)
+
+        #expect(peer == expectedPeer)
     }
 
     @Test("A node that leaves the running state removes the verifier and ends the tailnet Session")
@@ -69,6 +87,8 @@ struct TailnetHostServingTests {
         await host.tearDown()
     }
 }
+
+private let relayFlowPeer = TailnetEndpoint(address: "100.64.0.2", port: 41641)
 
 private struct ServedHostTailnet {
     let hostKey: NoisePrivateKey
