@@ -7,8 +7,16 @@ import VetroTailnet
 
 /// The `TailnetNodeDriver` on the linked Go tailnet library. The node uses the Tailscale control plane.
 public final class LiveTailnetNodeDriver: TailnetNodeDriver {
+    private typealias NodeStart = Task<Result<TailnetLibraryNode, TailnetDriverError>, Never>
+
+    private enum Lifecycle {
+        case stopped
+        case starting(NodeStart)
+        case running(TailnetLibraryNode)
+    }
+
     private let controlURL: URL?
-    private let runningNode = Mutex<TailnetLibraryNode?>(nil)
+    private let lifecycle = Mutex(Lifecycle.stopped)
 
     public init() {
         controlURL = nil
@@ -20,29 +28,35 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
     }
 
     public func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
-        guard runningNode.withLock({ $0 == nil }) else {
+        let controlURL = controlURL
+        let pending = lifecycle.withLock { lifecycle -> NodeStart? in
+            switch lifecycle {
+            case .running:
+                return nil
+            case let .starting(pending):
+                return pending
+            case .stopped:
+                let pending = NodeStart { await openNode(configuration, controlURL: controlURL) }
+                lifecycle = .starting(pending)
+                return pending
+            }
+        }
+        guard let pending else {
             return
         }
-        let stateKey = configuration.stateKey.withUnsafeBytes { Data($0) }
-        let controlURL = controlURL
-        let node = try await offCooperativePool { () throws(TailnetLibraryError) -> TailnetLibraryNode in
-            let node = try TailnetLibraryNode(
-                hostname: configuration.nodeName.rawValue,
-                stateDirectory: configuration.stateDirectory,
-                stateKey: stateKey,
-                controlURL: controlURL
-            )
-            do throws(TailnetLibraryError) {
-                try node.start()
-            } catch {
-                try? node.close()
-                throw error
+        let opened = await pending.value
+        lifecycle.withLock { lifecycle in
+            guard case let .starting(current) = lifecycle, current == pending else {
+                return
             }
-            return node
+            switch opened {
+            case let .success(node):
+                lifecycle = .running(node)
+            case .failure:
+                lifecycle = .stopped
+            }
         }
-        .mapError { TailnetDriverError($0) }
-        .get()
-        runningNode.withLock { $0 = node }
+        _ = try opened.get()
     }
 
     public func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
@@ -61,7 +75,7 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
     }
 
     public func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
-        guard let node = runningNode.withLock({ $0 }) else {
+        guard let node = runningNode() else {
             throw .tailscaleLocalAPIUnavailable("the tailnet node is not running")
         }
         let whois = try await offCooperativePool { () throws(TailnetLibraryError) in
@@ -90,12 +104,21 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
     }
 
     public func stop() async {
-        let stopped = runningNode.withLock { node in
-            defer { node = nil }
-            return node
+        let previous = lifecycle.withLock { lifecycle in
+            defer { lifecycle = .stopped }
+            return lifecycle
         }
-        guard let stopped else {
+        let stopped: TailnetLibraryNode
+        switch previous {
+        case .stopped:
             return
+        case let .running(node):
+            stopped = node
+        case let .starting(pending):
+            guard case let .success(node) = await pending.value else {
+                return
+            }
+            stopped = node
         }
         _ = await offCooperativePool { () throws(TailnetLibraryError) in try stopped.close() }
     }
@@ -110,7 +133,7 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
     }
 
     public func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
-        guard let node = runningNode.withLock({ $0 }),
+        guard let node = runningNode(),
               let source = try? node.relaySource(loopbackPort: port)
         else {
             return nil
@@ -128,18 +151,50 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
     }
 
     public func closeRelays() async {
-        guard let node = runningNode.withLock({ $0 }) else {
+        guard let node = runningNode() else {
             return
         }
         _ = await offCooperativePool { () throws(TailnetLibraryError) in try node.closeRelays() }
     }
 
+    private func runningNode() -> TailnetLibraryNode? {
+        lifecycle.withLock { lifecycle in
+            guard case let .running(node) = lifecycle else {
+                return nil
+            }
+            return node
+        }
+    }
+
     private func requireNode() throws(TailnetDriverError) -> TailnetLibraryNode {
-        guard let node = runningNode.withLock({ $0 }) else {
+        guard let node = runningNode() else {
             throw .notStarted
         }
         return node
     }
+}
+
+private func openNode(
+    _ configuration: TailnetNodeConfiguration,
+    controlURL: URL?
+) async -> Result<TailnetLibraryNode, TailnetDriverError> {
+    let stateKey = configuration.stateKey.withUnsafeBytes { Data($0) }
+    return await offCooperativePool { () throws(TailnetLibraryError) -> TailnetLibraryNode in
+        let node = try TailnetLibraryNode(
+            hostname: configuration.nodeName.rawValue,
+            stateDirectory: configuration.stateDirectory,
+            stateKey: stateKey,
+            controlURL: controlURL
+        )
+        do throws(TailnetLibraryError) {
+            try node.start()
+        } catch {
+            try? node.close()
+            throw error
+        }
+        return node
+    }
+    .mapError { TailnetDriverError($0) }
 }
 
 private func offCooperativePool<Reply: Sendable>(

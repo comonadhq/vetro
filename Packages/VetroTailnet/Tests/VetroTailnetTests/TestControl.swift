@@ -68,31 +68,45 @@ struct TailnetPair {
     let hostSelf: TailnetSelf
 }
 
-func withTailnetPair(_ body: (TailnetPair) async throws -> Void) async throws {
+func withTestControl(_ body: (TestControl, URL) async throws -> Void) async throws {
     let control = try await TestControl.start(keyExpiryHost: TailnetPair.hostName, keyExpiry: TailnetPair.hostKeyExpiry)
     let stateRoot = FileManager.default.temporaryDirectory.appending(path: "vetro-tailnet-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: stateRoot, withIntermediateDirectories: false)
-    let host = LiveTailnetNodeDriver(controlURL: control.url)
-    let client = LiveTailnetNodeDriver(controlURL: control.url)
     var failure: (any Error)?
     do {
-        try await host.start(nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot))
-        let hostSelf = try await awaitRunning(host)
-        try await client.start(nodeConfiguration(TailnetPair.clientName, stateRoot: stateRoot))
-        _ = try await awaitRunning(client)
-        _ = try await awaitStatus(of: client) { status in
-            status.peers.contains { $0.stableNodeID == hostSelf.stableNodeID }
-        }
-        try await body(TailnetPair(host: host, client: client, hostSelf: hostSelf))
+        try await body(control, stateRoot)
     } catch {
         failure = error
     }
-    await client.stop()
-    await host.stop()
     try control.close()
     try FileManager.default.removeItem(at: stateRoot)
     if let failure {
         throw failure
+    }
+}
+
+func withTailnetPair(_ body: (TailnetPair) async throws -> Void) async throws {
+    try await withTestControl { control, stateRoot in
+        let host = LiveTailnetNodeDriver(controlURL: control.url)
+        let client = LiveTailnetNodeDriver(controlURL: control.url)
+        var failure: (any Error)?
+        do {
+            try await host.start(nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot))
+            let hostSelf = try await awaitRunning(host)
+            try await client.start(nodeConfiguration(TailnetPair.clientName, stateRoot: stateRoot))
+            _ = try await awaitRunning(client)
+            _ = try await awaitStatus(of: client) { status in
+                status.peers.contains { $0.stableNodeID == hostSelf.stableNodeID }
+            }
+            try await body(TailnetPair(host: host, client: client, hostSelf: hostSelf))
+        } catch {
+            failure = error
+        }
+        await client.stop()
+        await host.stop()
+        if let failure {
+            throw failure
+        }
     }
 }
 
@@ -123,7 +137,7 @@ private func awaitRunning(_ driver: LiveTailnetNodeDriver) async throws -> Tailn
     return selfNode
 }
 
-private func nodeConfiguration(_ name: String, stateRoot: URL) throws -> TailnetNodeConfiguration {
+func nodeConfiguration(_ name: String, stateRoot: URL) throws -> TailnetNodeConfiguration {
     try TailnetNodeConfiguration(
         nodeName: TailnetNodeName(validating: name),
         stateDirectory: stateRoot.appending(path: name),

@@ -4,7 +4,7 @@ import NetworkAdapters
 import Testing
 import TransportCore
 
-@Suite("Live tailnet node driver on a loopback test control", .timeLimit(.minutes(3)))
+@Suite("Live tailnet node driver on a loopback test control", .serialized, .timeLimit(.minutes(3)))
 struct LiveTailnetNodeDriverTests {
     private static let maxPings = 20
     private static let maxDatagramAttempts = 20
