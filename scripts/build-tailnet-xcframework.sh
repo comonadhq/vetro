@@ -79,6 +79,7 @@ run_fixed_env() {
 
 print_toolchain() {
   echo "go: $(run_fixed_env go env GOVERSION)"
+  echo "xcode build: $XCODE_BUILD"
   echo "clang: $(xcrun --sdk macosx clang --version | head -n 1)"
   local sdk
   for sdk in macosx iphoneos iphonesimulator; do
@@ -169,12 +170,14 @@ install_output() {
   mv "$1/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/"
 }
 
-committed_hash() {
+committed_field() {
   [ -f "$CHECKSUM_FILE" ] || fail "$CHECKSUM_FILE is missing; run $0 --write-checksum"
-  tr -d '[:space:]' <"$CHECKSUM_FILE"
+  sed -n "s/^$1 //p" "$CHECKSUM_FILE"
 }
 
 GOROOT_DIR=$(run_fixed_env go env GOROOT)
+XCODE_BUILD=$(run_fixed_env xcodebuild -version | sed -n 's/^Build version //p')
+[ -n "$XCODE_BUILD" ] || fail "xcodebuild -version printed no build version"
 print_toolchain
 
 case "$MODE" in
@@ -186,11 +189,15 @@ case "$MODE" in
     install_output "$work"
     echo "$FRAMEWORK_NAME.xcframework sha256 $hash"
     if [ "$MODE" = write-checksum ]; then
-      printf '%s\n' "$hash" >"$CHECKSUM_FILE"
+      printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$hash" >"$CHECKSUM_FILE"
       echo "wrote $CHECKSUM_FILE"
     fi
     ;;
   verify)
+    expected_xcode=$(committed_field xcode-build)
+    if [ "$expected_xcode" != "$XCODE_BUILD" ]; then
+      fail "$CHECKSUM_FILE belongs to Xcode build ${expected_xcode:-<none>}, but DEVELOPER_DIR $DEVELOPER_DIR_VALUE is Xcode build $XCODE_BUILD"
+    fi
     new_work_root
     first="$WORK_ROOT/first"
     new_work_root
@@ -206,7 +213,7 @@ case "$MODE" in
         <(cd "$second" && find "$FRAMEWORK_NAME.xcframework" -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) >&2 || true
       fail "two builds at different paths gave different checksums"
     fi
-    expected=$(committed_hash)
+    expected=$(committed_field sha256)
     echo "committed    sha256 $expected"
     if [ "$first_hash" != "$expected" ]; then
       fail "the build checksum differs from $CHECKSUM_FILE"
