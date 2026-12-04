@@ -11,6 +11,9 @@ let package = Package(
     products: [
         .library(name: "VetroTailnet", targets: ["VetroTailnet"])
     ],
+    dependencies: [
+        .package(name: "Vetro", path: "../..")
+    ],
     targets: [
         .binaryTarget(
             name: "VetroTailnetGo",
@@ -23,9 +26,25 @@ let package = Package(
                 .swiftLanguageMode(.v6)
             ]
         ),
+        .target(
+            name: "TailnetLive",
+            dependencies: [
+                "VetroTailnet",
+                .product(name: "NetworkAdapters", package: "Vetro"),
+                .product(name: "TransportCore", package: "Vetro")
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
         .testTarget(
             name: "VetroTailnetTests",
-            dependencies: ["VetroTailnet"],
+            dependencies: [
+                "VetroTailnet",
+                "TailnetLive",
+                .product(name: "NetworkAdapters", package: "Vetro"),
+                .product(name: "TransportCore", package: "Vetro")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

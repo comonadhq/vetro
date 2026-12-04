@@ -20,7 +20,7 @@ jobs:
       - name: Swift version
         run: swift --version
 
-      - name: Install Go for the Xcode Cloud post-clone build
+      - name: Install Go
         uses: actions/setup-go@v5
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
@@ -49,6 +49,9 @@ jobs:
 
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
+
+      - name: Build VetroTailnetGo.xcframework for the app targets
+        run: ./scripts/build-tailnet-xcframework.sh
 
       - name: Verify Xcode Cloud setup and run VetroHost tests
         run: |
@@ -106,16 +109,25 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-      - name: Run VetroTailnet package tests
+      - name: Run VetroTailnet package tests with the Go test control
         run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
   ios-client:
     name: VetroClient iOS Tests (macOS 26)
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache-dependency-path: Packages/VetroTailnet/go/go.sum
+
+      - name: Build VetroTailnetGo.xcframework for the app targets
+        run: ./scripts/build-tailnet-xcframework.sh
 
       - name: Build VetroClient schemes while booting iOS Simulator
         env:

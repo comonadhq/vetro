@@ -1,0 +1,132 @@
+import CryptoKit
+import Foundation
+import NetworkAdapters
+@_spi(Testing) import TailnetLive
+import TransportCore
+
+struct TestControlFailure: Error, CustomStringConvertible {
+    let description: String
+}
+
+final class TestControl {
+    static let tailnetName = "fake-control.example.net"
+    static let magicDNSSuffix = "tail-scale.ts.net"
+    static let homeRelayRegion = "test"
+
+    let url: URL
+    private let process: Process
+    private let input: Pipe
+
+    private init(url: URL, process: Process, input: Pipe) {
+        self.url = url
+        self.process = process
+        self.input = input
+    }
+
+    static func start(keyExpiryHost: String, keyExpiry: Date) async throws -> TestControl {
+        let goModule = URL(filePath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "go")
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/env")
+        process.arguments = [
+            "go", "-C", goModule.path(percentEncoded: false), "run", "./cmd/vetro-testcontrol",
+            "-key-expiry-host", keyExpiryHost,
+            "-key-expiry", keyExpiry.formatted(.iso8601)
+        ]
+        let input = Pipe()
+        let output = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        try process.run()
+        for try await line in output.fileHandleForReading.bytes.lines {
+            let reply = try JSONDecoder().decode(ControlReply.self, from: Data(line.utf8))
+            return TestControl(url: reply.controlURL, process: process, input: input)
+        }
+        throw TestControlFailure(description: "the test control closed its output before it printed its URL")
+    }
+
+    func close() throws {
+        try input.fileHandleForWriting.close()
+        process.waitUntilExit()
+    }
+}
+
+private struct ControlReply: Decodable {
+    let controlURL: URL
+}
+
+struct TailnetPair {
+    static let hostName = "macbook-pro-vetro"
+    static let clientName = "iphone-17-pro-vetro"
+    static let hostKeyExpiry = Date(timeIntervalSince1970: 4_102_444_800)
+
+    let host: LiveTailnetNodeDriver
+    let client: LiveTailnetNodeDriver
+    let hostSelf: TailnetSelf
+}
+
+func withTailnetPair(_ body: (TailnetPair) async throws -> Void) async throws {
+    let control = try await TestControl.start(keyExpiryHost: TailnetPair.hostName, keyExpiry: TailnetPair.hostKeyExpiry)
+    let stateRoot = FileManager.default.temporaryDirectory.appending(path: "vetro-tailnet-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: stateRoot, withIntermediateDirectories: false)
+    let host = LiveTailnetNodeDriver(controlURL: control.url)
+    let client = LiveTailnetNodeDriver(controlURL: control.url)
+    var failure: (any Error)?
+    do {
+        try await host.start(nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot))
+        let hostSelf = try await awaitRunning(host)
+        try await client.start(nodeConfiguration(TailnetPair.clientName, stateRoot: stateRoot))
+        _ = try await awaitRunning(client)
+        _ = try await awaitStatus(of: client) { status in
+            status.peers.contains { $0.stableNodeID == hostSelf.stableNodeID }
+        }
+        try await body(TailnetPair(host: host, client: client, hostSelf: hostSelf))
+    } catch {
+        failure = error
+    }
+    await client.stop()
+    await host.stop()
+    try control.close()
+    try FileManager.default.removeItem(at: stateRoot)
+    if let failure {
+        throw failure
+    }
+}
+
+func awaitStatus(
+    of driver: LiveTailnetNodeDriver,
+    until reached: (TailnetNodeStatus) -> Bool
+) async throws -> TailnetNodeStatus {
+    let deadline = ContinuousClock.now + .seconds(30)
+    while true {
+        let status = try await driver.status()
+        if reached(status) {
+            return status
+        }
+        guard ContinuousClock.now < deadline else {
+            throw TestControlFailure(description: "the node status never reached the wanted state: \(status)")
+        }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+}
+
+private func awaitRunning(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf {
+    let status = try await awaitStatus(of: driver) { status in
+        status.backendState == .running && status.selfNode?.addresses.isEmpty == false
+    }
+    guard let selfNode = status.selfNode else {
+        throw TestControlFailure(description: "a running node has no self identity: \(status)")
+    }
+    return selfNode
+}
+
+private func nodeConfiguration(_ name: String, stateRoot: URL) throws -> TailnetNodeConfiguration {
+    try TailnetNodeConfiguration(
+        nodeName: TailnetNodeName(validating: name),
+        stateDirectory: stateRoot.appending(path: name),
+        stateKey: SymmetricKey(size: .bits256)
+    )
+}

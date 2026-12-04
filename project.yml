@@ -109,6 +109,40 @@ targets:
       - target: TransportCore_${platform}
         embed: false
 
+  VetroTailnet:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Packages/VetroTailnet/Sources/VetroTailnet
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: VetroTailnet
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - framework: ../Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+        embed: false
+
+  TailnetLive:
+    type: framework
+    platform: [macOS, iOS]
+    sources:
+      - path: Packages/VetroTailnet/Sources/TailnetLive
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: TailnetLive
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: TransportCore_${platform}
+        embed: false
+      - target: NetworkAdapters_${platform}
+        embed: false
+      - target: VetroTailnet_${platform}
+        embed: false
+
   CapturePipeline:
     type: framework
     platform: macOS
@@ -245,6 +279,10 @@ targets:
         embed: false
       - target: NetworkAdapters_macOS
         embed: false
+      - target: VetroTailnet_macOS
+        embed: false
+      - target: TailnetLive_macOS
+        embed: false
       - target: CapturePipeline
         embed: false
       - target: InputEngine
@@ -357,6 +395,10 @@ targets:
       - target: TransportCore_iOS
         embed: false
       - target: NetworkAdapters_iOS
+        embed: false
+      - target: VetroTailnet_iOS
+        embed: false
+      - target: TailnetLive_iOS
         embed: false
 
   VetroClientTests:
