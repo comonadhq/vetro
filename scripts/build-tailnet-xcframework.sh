@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# ar writes the file mode of each object into its archive member header.
+umask 022
 
 readonly MIN_OS_VERSION=26.0
 readonly FRAMEWORK_NAME=VetroTailnetGo
