@@ -140,6 +140,7 @@ final class HostSessionController {
     @ObservationIgnored var hostingStopToken: UUID?
     @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
+    @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -149,6 +150,7 @@ final class HostSessionController {
     var tailscaleSignerLoginName: String?
     var tailscaleStatusSummary = "Unavailable"
     var remoteSetup = HostRemoteSetupState()
+    var signInApproval = HostSignInApproval()
     var tailscalePeerPolicy: TailscalePeerPolicy?
     var allowsOtherTailnetPeers = false
     var tailscalePolicyMode: TailscalePeerPolicyMode = .allowedLogins
@@ -448,6 +450,7 @@ extension HostSessionController {
     func clearActiveSessionState() {
         isSharingBadgeVisible = false
         isCaptureActive = false
+        endSignInApproval(of: activeSessionID)
         activeSessionID = nil
         activeTransportKind = .localNetwork
         activeSessionWelcomeSent = false

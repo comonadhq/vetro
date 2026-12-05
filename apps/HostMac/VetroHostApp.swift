@@ -140,6 +140,7 @@ struct VetroHostApp: App {
     @State private var controller: HostSessionController
     @State private var lifecycleStore: HostAppLifecycleStore
     private let badgeWindowController = SharingBadgeWindowController()
+    private let signInApprovalPanel = SignInApprovalPanelController()
     private let presentsRemoteSetupAtLaunch: Bool
 
     init() {
@@ -152,6 +153,7 @@ struct VetroHostApp: App {
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
         }
+        signInApprovalPanel.follow(initialController)
         appDelegate.controller = initialController
     }
 

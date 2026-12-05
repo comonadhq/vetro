@@ -120,6 +120,7 @@ extension HostSessionController {
         activeShortAuthenticationString = session.shortAuthenticationString
         activePairingOffer = nil
         if let previousSessionID, previousSessionID != session.sessionID {
+            endSignInApproval(of: previousSessionID)
             await retireSessionSurface(previousSessionID, releaseInputReason: nil)
         }
         guard isHosting, activeSessionID == session.sessionID else {
@@ -239,8 +240,10 @@ extension HostSessionController {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
             await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
+        case let .clientSignInRequest(url):
+            receiveSignInRequest(url: url, sessionID: sessionID)
         case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
-             .displaysUpdated, .windowList, .surfaceChanged, .clientSignInRequest:
+             .displaysUpdated, .windowList, .surfaceChanged:
             break
         }
     }
