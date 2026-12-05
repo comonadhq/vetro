@@ -84,10 +84,10 @@ extension WorkspaceStore {
     private func preparePendingConnection(
         for record: PairedHostRecord,
         token: UUID
-    ) throws -> (transport: any ClientTransportSession, hostKey: NoisePublicKey) {
+    ) throws -> (transport: TailnetPathTransportSession, hostKey: NoisePublicKey) {
         let identity = try identityStore.loadOrCreateStaticKey()
         let hostKey = try record.noisePublicKey()
-        let transport = transportFactory(identity.key)
+        let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
         lastErrorMessage = nil
         activeConnectedHostPublicKeyHex = record.publicKeyHex
         activeHostAccessLevel = accessLevel(for: record)
@@ -157,7 +157,8 @@ extension WorkspaceStore {
             await self?.runReceiveLoop(
                 transport: draft.transport,
                 token: draft.token,
-                hostName: draft.record.hostName
+                hostName: draft.record.hostName,
+                framesBeforeWelcome: []
             )
         }
         return true
@@ -338,8 +339,15 @@ extension WorkspaceStore {
     func runReceiveLoop(
         transport: any ClientTransportSession,
         token: UUID,
-        hostName: String
+        hostName: String,
+        framesBeforeWelcome: [WireFrame]
     ) async {
+        for frame in framesBeforeWelcome {
+            guard !Task.isCancelled, activeSessionToken == token else {
+                return
+            }
+            await handleIncomingFrame(frame, fallbackHostName: hostName, token: token)
+        }
         while !Task.isCancelled, activeSessionToken == token {
             let frame: WireFrame
             do {

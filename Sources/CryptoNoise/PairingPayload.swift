@@ -1,29 +1,30 @@
 import Foundation
 
 public struct PairingPayload: Equatable, Sendable {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
     public static let maxEndpoints = 8
     public static let maxEndpointLength = 256
     public static let maxHostNameLength = 64
+    public static let maxStableNodeIDLength = 64
+    public static let maxSignerLoginNameByteCount = 254
 
-    public let version: Int
     public let hostPublicKey: NoisePublicKey
     public let preSharedKey: NoisePreSharedKey
     public let expiresAtUnixSeconds: Int64
     public let endpoints: [String]
     public let hostName: String
+    public let stableNodeID: String?
+    public let signerLoginName: String?
 
     public init(
-        version: Int = PairingPayload.currentVersion,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
         expiresAtUnixSeconds: Int64,
         endpoints: [String],
-        hostName: String
+        hostName: String,
+        stableNodeID: String? = nil,
+        signerLoginName: String? = nil
     ) throws(NoiseError) {
-        guard version == Self.currentVersion else {
-            throw .invalidPairingPayload("unsupported version \(version)")
-        }
         guard !endpoints.isEmpty, endpoints.count <= Self.maxEndpoints else {
             throw .invalidPairingPayload("endpoints count must be between 1 and \(Self.maxEndpoints)")
         }
@@ -36,26 +37,47 @@ public struct PairingPayload: Equatable, Sendable {
         guard !trimmedName.isEmpty, trimmedName.count <= Self.maxHostNameLength else {
             throw .invalidPairingPayload("hostName must be 1 to \(Self.maxHostNameLength) characters")
         }
-        self.version = version
+        if let stableNodeID, !Self.isValidStableNodeID(stableNodeID) {
+            throw .invalidPairingPayload(
+                "stable node ID must be 1 to \(Self.maxStableNodeIDLength) ASCII letters or digits"
+            )
+        }
+        if let signerLoginName, !Self.isValidSignerLoginName(signerLoginName) {
+            throw .invalidPairingPayload(
+                "signer login name must be 1 to \(Self.maxSignerLoginNameByteCount) UTF-8 bytes "
+                    + "with no whitespace, control character or comma"
+            )
+        }
+        let fieldValues = [trimmedName] + endpoints + [stableNodeID, signerLoginName].compactMap(\.self)
+        guard !fieldValues.contains(where: Self.isTailnetAuthKey) else {
+            throw .invalidPairingPayload("field value must not be a tailnet auth key")
+        }
         self.hostPublicKey = hostPublicKey
         self.preSharedKey = preSharedKey
         self.expiresAtUnixSeconds = expiresAtUnixSeconds
         self.endpoints = endpoints
         self.hostName = trimmedName
+        self.stableNodeID = stableNodeID
+        self.signerLoginName = signerLoginName
     }
 
     public func encodeURI() -> String {
         var components = URLComponents()
         components.scheme = "vetro"
         components.host = "pair"
-        components.queryItems = [
-            URLQueryItem(name: "v", value: String(version)),
+        let requiredItems = [
+            URLQueryItem(name: "v", value: String(Self.currentVersion)),
             URLQueryItem(name: "k", value: hostPublicKey.base64URLString),
             URLQueryItem(name: "p", value: preSharedKey.base64URLString),
             URLQueryItem(name: "e", value: String(expiresAtUnixSeconds)),
             URLQueryItem(name: "ep", value: endpoints.joined(separator: ",")),
             URLQueryItem(name: "n", value: hostName)
         ]
+        let optionalItems = [
+            stableNodeID.map { URLQueryItem(name: "nid", value: $0) },
+            signerLoginName.map { URLQueryItem(name: "acct", value: $0) }
+        ].compactMap(\.self)
+        components.queryItems = requiredItems + optionalItems
         return components.string ?? ""
     }
 
@@ -81,6 +103,9 @@ public struct PairingPayload: Equatable, Sendable {
         guard let versionString = fields["v"], let version = Int(versionString) else {
             throw .invalidPairingPayload("missing version")
         }
+        guard version == currentVersion else {
+            throw .unsupportedPairingVersion(version)
+        }
         guard let keyString = fields["k"] else {
             throw .invalidPairingPayload("missing host key")
         }
@@ -105,12 +130,29 @@ public struct PairingPayload: Equatable, Sendable {
         let endpoints = endpointList.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
 
         return try Self(
-            version: version,
             hostPublicKey: hostKey,
             preSharedKey: psk,
             expiresAtUnixSeconds: expiresAt,
             endpoints: endpoints,
-            hostName: hostName
+            hostName: hostName,
+            stableNodeID: fields["nid"],
+            signerLoginName: fields["acct"]
         )
+    }
+
+    private static func isValidStableNodeID(_ value: String) -> Bool {
+        (1 ... maxStableNodeIDLength).contains(value.count)
+            && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
+    private static func isValidSignerLoginName(_ value: String) -> Bool {
+        (1 ... maxSignerLoginNameByteCount).contains(value.utf8.count)
+            && !value.unicodeScalars.contains { scalar in
+                scalar.properties.isWhitespace || scalar.properties.generalCategory == .control || scalar == ","
+            }
+    }
+
+    private static func isTailnetAuthKey(_ value: String) -> Bool {
+        value.lowercased().hasPrefix("tskey-")
     }
 }

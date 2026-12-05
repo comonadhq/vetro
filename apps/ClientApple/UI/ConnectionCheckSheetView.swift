@@ -14,6 +14,13 @@ struct ConnectionCheckSheetView: View {
         NavigationStack {
             List {
                 hostSummarySection
+                Section("Tailnet") {
+                    TailnetReachCard(store: store, host: host) {
+                        store.cancelConnectionCheck()
+                        dismiss()
+                        onUpgrade(.remoteTransport)
+                    }
+                }
                 routesSection
                 if let connectErrorMessage {
                     Section {
@@ -151,7 +158,7 @@ struct ConnectionCheckSheetView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-        case let .unreachable(reason), let .unsupportedInRelease(reason):
+        case let .peerDeniedByHost(reason), let .unreachable(reason), let .unsupportedInRelease(reason):
             Text(reason)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -170,6 +177,9 @@ struct ConnectionCheckSheetView: View {
             color = .orange
         case .authFailed:
             title = "Auth Failed"
+            color = .red
+        case .peerDeniedByHost:
+            title = "Denied by Host"
             color = .red
         case .unreachable:
             title = "Unreachable"
@@ -190,7 +200,7 @@ struct ConnectionCheckSheetView: View {
         switch route {
         case .localNetwork:
             "wifi"
-        case .tailscaleDirect:
+        case .tailnet:
             "network"
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             "cloud"
@@ -213,6 +223,45 @@ struct ConnectionCheckSheetView: View {
                 connectErrorMessage = error.userMessage
             } catch {
                 connectErrorMessage = "\(error)"
+            }
+        }
+    }
+}
+
+private struct TailnetReachCard: View {
+    let store: WorkspaceStore
+    let host: PairedHostRecord
+    let onUpgrade: () -> Void
+
+    var body: some View {
+        let reach = store.tailnetReach(for: host)
+        TailnetStallScope(phase: reach) { isStalled, onRetry in
+            let summary = TailnetReachSummary(reach: reach, hostName: host.hostName, isStalled: isStalled)
+            TailnetActionScope(store: store, retryHost: host, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                        .font(.title3)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28, height: 28)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(summary.word)
+                            .font(.subheadline.weight(.semibold))
+                        Text(summary.line)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let action = summary.action {
+                            Button(action.title) {
+                                perform(action)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .padding(.top, 2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 4)
             }
         }
     }

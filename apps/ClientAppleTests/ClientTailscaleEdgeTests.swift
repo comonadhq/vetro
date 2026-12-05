@@ -14,15 +14,8 @@ import TransportCore
     .timeLimit(.minutes(1))
 )
 struct ClientTailscaleEdgeTests {
-    @Test("Tailscale destinations labeled lan:// or resolved via DNS are gated on Free and disconnect on expiry")
-    func lanLabeledAndResolvedHostnameTailscaleDestinationsAreGated() async throws {
-        let lanCGNAT = try QRScannerAdapter.parseTransportRoute("lan://100.80.12.5:54321")
-        #expect(lanCGNAT == .tailscaleDirect(host: "100.80.12.5", port: 54321))
-        let lanULA = try QRScannerAdapter.parseTransportRoute("lan://[fd7a:115c:a1e0::7]:54321")
-        #expect(lanULA == .tailscaleDirect(host: "fd7a:115c:a1e0::7", port: 54321))
-        let magicDNS = try QRScannerAdapter.parseTransportRoute("lan://studio.tailnet.ts.net:54321")
-        #expect(magicDNS == .tailscaleDirect(host: "studio.tailnet.ts.net", port: 54321))
-
+    @Test("LAN routes that reach a tailnet address by literal or by DNS open zero sockets on Free and Personal")
+    func lanRoutesToTailnetAddressesNeverDial() async throws {
         let billingClient = CountingStoreKitClient()
         let transport = try RecordingRouteTransport(
             incomingFrames: [makeEdgeWelcomeFrame(hostName: "Aliased Mac")]
@@ -52,13 +45,12 @@ struct ClientTailscaleEdgeTests {
             endpoints: ["lan://100.80.12.5:54321"],
             hostName: "Spoofed LAN Mac"
         ).encodeURI()
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+        await #expect(throws: ClientPairingError.self) {
             _ = try await store.pairWithQRURI(spoofedQR)
         }
         #expect(await transport.pairAttempts.isEmpty)
-        #expect(store.upgradePromptReason == .remoteTransport)
 
-        try await verifyResolvedHostnameTailscaleGateAndExpiry()
+        try await verifyResolvedLANAliasToTailnetNeverDials()
     }
 
     @Test("Personal expiry during LAN attempt blocks subsequent Tailscale dial in reconnect, pairing, and check")
@@ -93,7 +85,7 @@ struct ClientTailscaleEdgeTests {
 
         let hostKey = NoisePrivateKey().publicKey
         let psk = NoisePreSharedKey.generate()
-        let mixedEndpoints = ["lan://192.168.1.20:54321", "ts://100.80.12.5:54321"]
+        let mixedEndpoints = ["lan://192.168.1.20:54321", studioTailnetEndpoint]
         let mixedHost = PairedHostRecord(
             hostName: "Expiry Race Mac",
             publicKeyHex: hostKey.hexString,
@@ -148,7 +140,7 @@ struct ClientTailscaleEdgeTests {
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
             endpoints: [
                 "lan://127.0.0.1:\(wrongHostFixture.port)",
-                "ts://127.0.0.1:\(realHostFixture.port)"
+                studioTailnetEndpoint
             ],
             hostName: "My Real Mac"
         ).encodeURI()
@@ -164,7 +156,8 @@ struct ClientTailscaleEdgeTests {
             entitlementAdapter: adapter,
             enableBonjour: false,
             clock: { Int64(Date().timeIntervalSince1970) },
-            transportFactory: { ClientQuicTransport(clientStaticKey: $0) }
+            transportFactory: { ClientQuicTransport(clientStaticKey: $0) },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "127.0.0.1", port: realHostFixture.port)
         )
         await store.refreshEntitlement()
 
@@ -177,7 +170,7 @@ struct ClientTailscaleEdgeTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(store.connectionState.isConnected)
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "127.0.0.1", port: realHostFixture.port))
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
         await store.disconnect(reason: "done")
     }
 
@@ -231,7 +224,7 @@ struct ClientTailscaleEdgeTests {
             try await store.connect(to: otherHost)
         }
         await dnsGate.release()
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+        await #expect(throws: ClientPairingError.transportFailed("Could not resolve route lan://slow.local:54321.")) {
             try await firstTask.value
         }
         #expect(store.operationState == .idle)
@@ -320,8 +313,7 @@ private actor AsyncTestGate {
 }
 
 private extension ClientTailscaleEdgeTests {
-    func verifyResolvedHostnameTailscaleGateAndExpiry() async throws {
-        let nowState = Mutex(Date(timeIntervalSince1970: 1_700_000_000))
+    func verifyResolvedLANAliasToTailnetNeverDials() async throws {
         let billingClient = CountingStoreKitClient()
         let probedHosts = Mutex<[String]>([])
         let transport = try RecordingRouteTransport(
@@ -329,51 +321,43 @@ private extension ClientTailscaleEdgeTests {
         )
         let store = makeAliasStore(
             billingClient: billingClient,
-            now: { nowState.withLock { $0 } },
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
             transport: transport,
             onProbe: { host in probedHosts.withLock { $0.append(host) } }
         )
-        await store.refreshEntitlement()
-
         let hostKey = NoisePrivateKey().publicKey
-        let psk = NoisePreSharedKey.generate()
         let aliasInput = ManualPairingInput(
             hostAddress: "mac.corp.internal",
             portString: "54321",
             hostPublicKeyBase64URL: hostKey.base64URLString,
-            preSharedKeyBase64URL: psk.base64URLString,
+            preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString,
             hostName: "Aliased Host"
         )
-        let legacyAliasRecord = PairedHostRecord(
+        let aliasRecord = PairedHostRecord(
             hostName: "Aliased Host",
             publicKeyHex: hostKey.hexString,
             endpoints: ["lan://mac.corp.internal:54321"],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
-        try await assertFreeBlocksResolvedAlias(
-            store: store,
-            aliasInput: aliasInput,
-            record: legacyAliasRecord,
-            transport: transport,
-            probedHosts: { probedHosts.withLock { $0 } }
-        )
-
-        let expiry = Date(timeIntervalSince1970: 1_700_000_060)
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: expiry)
-        ])
-        await store.refreshEntitlement()
-        let pairedAlias = try await store.pairWithManualInput(aliasInput)
-        #expect(pairedAlias.endpoints == ["ts://mac.corp.internal:54321"])
-
-        try await store.connect(to: legacyAliasRecord)
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "mac.corp.internal", port: 54321))
-        nowState.withLock { $0 = expiry.addingTimeInterval(1) }
-        billingClient.setVerifiedEntitlements([])
-        await store.refreshEntitlement()
-        #expect(store.connectionState == .disconnected)
-        #expect(store.upgradePromptReason == .remoteTransport)
+        let freeThenPersonal: [Set<String>] = [[], [StoreKitProductID.personalLifetime.rawValue]]
+        for productIDs in freeThenPersonal {
+            billingClient.setVerifiedProductIDs(productIDs)
+            await store.refreshEntitlement()
+            await #expect(throws: ClientPairingError.self) {
+                _ = try await store.pairWithManualInput(aliasInput)
+            }
+            await #expect(throws: ClientPairingError.self) {
+                try await store.connect(to: aliasRecord)
+            }
+            await store.runConnectionCheck(for: aliasRecord, timeoutSeconds: 1.0)
+            #expect(store.diagnosticResults.first?.status == .unreachable(
+                reason: "Could not resolve host mac.corp.internal."
+            ))
+        }
+        #expect(await transport.pairAttempts.isEmpty)
+        #expect(await transport.connectAttempts.isEmpty)
+        #expect(probedHosts.withLock { $0 }.isEmpty)
     }
 
     func makeAliasStore(
@@ -402,33 +386,9 @@ private extension ClientTailscaleEdgeTests {
             },
             hostAddressResolver: { host in
                 host == "mac.corp.internal" ? ["100.80.12.5"] : []
-            }
+            },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.5", port: 54321)
         )
-    }
-
-    func assertFreeBlocksResolvedAlias(
-        store: WorkspaceStore,
-        aliasInput: ManualPairingInput,
-        record: PairedHostRecord,
-        transport: RecordingRouteTransport,
-        probedHosts: () -> [String]
-    ) async throws {
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            _ = try await store.pairWithManualInput(aliasInput)
-        }
-        #expect(await transport.pairAttempts.isEmpty)
-
-        await store.runConnectionCheck(for: record, timeoutSeconds: 1.0)
-        #expect(probedHosts().isEmpty)
-        if case .tierRestricted = store.diagnosticResults.first?.status {
-        } else {
-            Issue.record("Expected tierRestricted for hostname resolving to Tailscale IP")
-        }
-
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            try await store.connect(to: record)
-        }
-        #expect(await transport.connectAttempts.isEmpty)
     }
 }
 

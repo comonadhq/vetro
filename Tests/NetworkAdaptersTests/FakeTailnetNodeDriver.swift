@@ -1,0 +1,181 @@
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+actor FakeTailnetNodeDriver: TailnetNodeDriver {
+    enum Call: Equatable, Sendable {
+        case start(TailnetNodeConfiguration)
+        case status
+        case beginInteractiveLogin
+        case whois(remoteAddress: String)
+        case ping(TailnetStableNodeID)
+        case logout
+        case stop
+        case startRelay(tailnetPort: UInt16, loopbackPort: UInt16)
+        case openPacketPath(TailnetStableNodeID)
+        case closePacketPath(port: UInt16)
+        case closeRelays
+    }
+
+    enum HeldCall: Equatable, Sendable {
+        case start
+        case beginInteractiveLogin
+        case logout
+        case stop
+    }
+
+    static let stoppedStatus = TailnetNodeStatus(
+        backendState: .stopped,
+        signInURL: nil,
+        selfNode: nil,
+        homeRelayRegion: nil,
+        peers: []
+    )
+
+    private(set) var calls: [Call] = []
+    private(set) var openNodeSockets = 0
+    private(set) var openPacketPathPorts: [UInt16] = []
+    private var packetPathOpens: [TailnetStableNodeID: UInt16] = [:]
+    private var heldCall: HeldCall?
+    private var isHolding = false
+    private var holdArrival: CheckedContinuation<Void, Never>?
+    private var holdRelease: CheckedContinuation<Void, Never>?
+    private var scriptedStatus: TailnetNodeStatus
+    private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
+    private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
+    private var peerIdentities: [String: TailscalePeerIdentity] = [:]
+    private let relaySources: [UInt16: TailnetEndpoint]
+
+    init(
+        status: TailnetNodeStatus = FakeTailnetNodeDriver.stoppedStatus,
+        relaySources: [UInt16: TailnetEndpoint] = [:]
+    ) {
+        scriptedStatus = status
+        self.relaySources = relaySources
+    }
+
+    func scriptStatus(_ status: TailnetNodeStatus) {
+        scriptedStatus = status
+    }
+
+    func scriptPing(_ result: TailnetPingResult, for node: TailnetStableNodeID) {
+        pingResults[node] = result
+    }
+
+    func scriptPacketPath(loopbackPort: UInt16, for node: TailnetStableNodeID) {
+        packetPathPorts[node] = loopbackPort
+    }
+
+    func scriptWhois(_ identity: TailscalePeerIdentity, for remoteAddress: String) {
+        peerIdentities[remoteAddress] = identity
+    }
+
+    func holdNext(_ call: HeldCall) {
+        heldCall = call
+    }
+
+    func untilHeld() async {
+        guard !isHolding else {
+            return
+        }
+        await withCheckedContinuation { holdArrival = $0 }
+    }
+
+    func releaseHeld() {
+        isHolding = false
+        holdRelease?.resume()
+        holdRelease = nil
+    }
+
+    private func pauseIfHeld(_ call: HeldCall) async {
+        guard heldCall == call else {
+            return
+        }
+        heldCall = nil
+        isHolding = true
+        holdArrival?.resume()
+        holdArrival = nil
+        await withCheckedContinuation { holdRelease = $0 }
+    }
+
+    func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+        calls.append(.start(configuration))
+        await pauseIfHeld(.start)
+        openNodeSockets = max(openNodeSockets, 1)
+    }
+
+    func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        calls.append(.status)
+        return scriptedStatus
+    }
+
+    func beginInteractiveLogin() async throws(TailnetDriverError) {
+        calls.append(.beginInteractiveLogin)
+        await pauseIfHeld(.beginInteractiveLogin)
+    }
+
+    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        calls.append(.whois(remoteAddress: remoteAddress))
+        guard let identity = peerIdentities[remoteAddress] else {
+            throw .tailscalePeerDenied("fake whois has no peer for \(remoteAddress)")
+        }
+        return identity
+    }
+
+    func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        calls.append(.ping(node))
+        guard let result = pingResults[node] else {
+            throw .peerNotFound(node)
+        }
+        return result
+    }
+
+    func logout() async throws(TailnetDriverError) {
+        calls.append(.logout)
+        await pauseIfHeld(.logout)
+    }
+
+    func stop() async {
+        calls.append(.stop)
+        await pauseIfHeld(.stop)
+        openNodeSockets = 0
+        openPacketPathPorts = []
+    }
+
+    func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError) {
+        calls.append(.startRelay(tailnetPort: tailnetPort, loopbackPort: loopbackPort))
+    }
+
+    nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
+        relaySources[port]
+    }
+
+    func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
+        calls.append(.openPacketPath(node))
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
+        guard let firstPort = packetPathPorts[node] else {
+            throw .peerNotFound(node)
+        }
+        let opens = packetPathOpens[node, default: 0]
+        packetPathOpens[node] = opens + 1
+        let port = firstPort + opens
+        openNodeSockets += 1
+        openPacketPathPorts.append(port)
+        return port
+    }
+
+    func closePacketPath(port: UInt16) async {
+        calls.append(.closePacketPath(port: port))
+        guard let index = openPacketPathPorts.firstIndex(of: port) else {
+            return
+        }
+        openPacketPathPorts.remove(at: index)
+        openNodeSockets -= 1
+    }
+
+    func closeRelays() async {
+        calls.append(.closeRelays)
+    }
+}

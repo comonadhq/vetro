@@ -1,4 +1,5 @@
 import CapturePipeline
+import CoreGraphics
 import CoreProtocol
 import CryptoNoise
 import Foundation
@@ -58,6 +59,7 @@ struct ActivePairingOffer: Equatable, Sendable {
     let mode: PairingChannelMode
     let qrURI: String
     let advertisedRoutes: [TransportRoute]
+    let tailnetAdvert: TailnetAdvert?
     let manualHostAddress: String
     let manualPort: UInt16
     let manualPublicKey: String
@@ -72,7 +74,7 @@ struct ActivePairingOffer: Equatable, Sendable {
             let title = switch route {
             case .localNetwork:
                 "LAN Address"
-            case .tailscaleDirect:
+            case .tailnet:
                 "Tailscale Address"
             case .cloudflareNamedTunnel:
                 "Cloudflare Tunnel"
@@ -105,9 +107,13 @@ final class HostSessionController {
     let accessibilityChecker: any AccessibilityPermissionChecking
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
+    let displayVendorNumber: @Sendable (UInt32) -> UInt32
     let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
-    let tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)?
+    let tailnetPeerVerifier: (any TailnetPeerVerifier)?
+    let hostTailnet: HostTailnet?
+    let tailnetSettings: HostTailnetSettings
+    let openURL: @MainActor (URL) -> Void
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let cloudflaredSupervisor: CloudflaredSupervisor?
     let cloudflareConfigStore: HostCloudflareConfigStore?
@@ -118,6 +124,7 @@ final class HostSessionController {
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
     let tunnelCongestionSampleInterval: Duration
     let identityStore: HostIdentityStore?
+    let pairingRegistry = PairingRegistry()
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -130,14 +137,19 @@ final class HostSessionController {
     @ObservationIgnored var hostingEpoch: UInt64 = 0
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
+    @ObservationIgnored var tailnetRelayServer: HostQuicServer?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
     var listeningPort: UInt16?
     var tailscaleRoute: TransportRoute?
+    var tailscaleStableNodeID: TailnetStableNodeID?
+    var tailscaleSignerLoginName: String?
     var tailscaleStatusSummary = "Unavailable"
-    var tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer
-    var tailscalePolicyMode: TailscalePeerPolicyMode = .anyPeer
+    var remoteSetup = HostRemoteSetupState()
+    var tailscalePeerPolicy: TailscalePeerPolicy?
+    var allowsOtherTailnetPeers = false
+    var tailscalePolicyMode: TailscalePeerPolicyMode = .allowedLogins
     var tailscalePolicyFilterText = ""
     var cloudflareState = HostCloudflareState()
     var activeTransportKind: PeerTransportKind = .localNetwork
@@ -171,27 +183,35 @@ final class HostSessionController {
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
+        displayVendorNumber: @escaping @Sendable (UInt32) -> UInt32 = { CGDisplayVendorNumber($0) },
         virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
-        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
-        tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
+        tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
+        hostTailnet: HostTailnet? = nil,
+        tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
+        tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
         cloudflareConfigStore: HostCloudflareConfigStore? = nil,
         cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
-        tunnelCongestionSampleInterval: Duration = .milliseconds(250)
+        tunnelCongestionSampleInterval: Duration = .milliseconds(250),
+        openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
+        self.displayVendorNumber = displayVendorNumber
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
-        self.tailscaleLocalAPIClient = tailscaleLocalAPIClient
+        self.tailnetPeerVerifier = tailnetPeerVerifier
+        self.hostTailnet = hostTailnet
+        self.tailnetSettings = tailnetSettings
+        self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
@@ -224,11 +244,7 @@ final class HostSessionController {
         } else {
             installServer(with: NoisePrivateKey())
         }
-    }
-
-    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
-        onSharingBadgeChange = observer
-        observer?(isSharingBadgeVisible, isViewOnly)
+        followTailnetNodeState()
     }
 
     func startHosting(port: UInt16 = 0) async throws {
@@ -255,6 +271,9 @@ final class HostSessionController {
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers
+        if tailnetSettings.hasStoredSignIn {
+            await startTailnetServing(expectedEpoch: startedEpoch)
+        }
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
@@ -278,6 +297,8 @@ final class HostSessionController {
                 deadline: deadline,
                 boundFullShutdown: isBounded
             )
+            let tailnetStop = Task { @MainActor in await stopTailnetServing() }
+            await awaitPriorHostingStop(tailnetStop, deadline: isBounded ? deadline : nil)
         }
         hostingStopToken = stopToken
         hostingStopTask = stopTask
@@ -300,6 +321,7 @@ final class HostSessionController {
             }
         }
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
+        let advert = tailnetAdvert
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
             lastErrorMessage = "No reachable LAN or Tailscale address is available for pairing."
             throw TransportError.noAvailableRoutes
@@ -307,6 +329,7 @@ final class HostSessionController {
         lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
+        await pairingRegistry.purgeExpired(nowUnixSeconds: clock())
         guard isHosting, hostingEpoch == startEpoch else {
             throw NetworkAdapterError.connectionClosed
         }
@@ -315,13 +338,16 @@ final class HostSessionController {
             preSharedKey: ticket.preSharedKey,
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
             endpoints: routes.map(\.canonicalString),
-            hostName: hostDisplayName
+            hostName: hostDisplayName,
+            stableNodeID: advert?.stableNodeID.rawValue,
+            signerLoginName: advert?.signerLoginName
         )
         let offer = ActivePairingOffer(
             ticket: ticket,
             mode: mode,
             qrURI: payload.encodeURI(),
             advertisedRoutes: routes,
+            tailnetAdvert: advert,
             manualHostAddress: primaryAddress,
             manualPort: port,
             manualPublicKey: publicKey.base64URLString,
@@ -366,7 +392,9 @@ final class HostSessionController {
         }
         pairedPeers = await (try? peerStore.loadPeers()) ?? []
     }
+}
 
+extension HostSessionController {
     private func installServer(with staticKey: NoisePrivateKey) {
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??
@@ -379,18 +407,17 @@ final class HostSessionController {
         let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
+            pairingRegistry: pairingRegistry,
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
-            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailnetPeerVerifier: tailnetPeerVerifier,
             tailscalePeerPolicy: tailscalePeerPolicy,
             controlHeartbeatPolicy: controlHeartbeatPolicy
         )
         sessionArbiter = arbiter
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
-}
 
-extension HostSessionController {
     func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
         if let existing = server {
             return existing
@@ -425,6 +452,11 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+    }
+
+    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
+        onSharingBadgeChange = observer
+        observer?(isSharingBadgeVisible, isViewOnly)
     }
 
     func notifyBadgeObserver() {

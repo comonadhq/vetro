@@ -377,7 +377,8 @@ struct HostWelcomeGateTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            displayVendorNumber: { _ in 0 }
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)

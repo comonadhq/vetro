@@ -4,42 +4,6 @@ import NetworkAdapters
 import Security
 import TransportCore
 
-enum ClientPairingError: Error, Equatable, Sendable {
-    case cameraPermissionDenied
-    case invalidQRCode(String)
-    case invalidManualInput(String)
-    case expiredPayload
-    case persistenceFailed(String)
-    case transportFailed(String)
-    case tierLimitReached
-    case remoteTransportRequiresPersonal
-    case cloudflareAccessRequired(hostname: String, reason: String)
-
-    var userMessage: String {
-        switch self {
-        case .cameraPermissionDenied:
-            "Camera access is required to scan a Mac pairing QR code."
-        case let .invalidQRCode(reason):
-            "Invalid pairing QR code: \(reason)"
-        case let .invalidManualInput(reason):
-            reason
-        case .expiredPayload:
-            "This pairing code has expired. Generate a fresh offer on your Mac."
-        case let .persistenceFailed(reason):
-            "Could not save pairing credentials in Keychain: \(reason)"
-        case let .transportFailed(reason):
-            "Could not complete pairing handshake: \(reason)"
-        case .tierLimitReached:
-            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
-        case .remoteTransportRequiresPersonal:
-            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
-                + "Your local network pairings stay active."
-        case let .cloudflareAccessRequired(hostname, reason):
-            "Cloudflare Access credentials are required for \(hostname): \(reason)"
-        }
-    }
-}
-
 struct ManualPairingInput: Equatable, Sendable {
     var hostAddress: String
     var portString: String
@@ -202,8 +166,10 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
     let publicKeyHex: String
     let endpoints: [String]
     let pairedAtUnixSeconds: Int64
-    let lastConnectedAtUnixSeconds: Int64?
-    let groupID: String?
+    private(set) var lastConnectedAtUnixSeconds: Int64?
+    private(set) var groupID: String?
+    let stableNodeID: String?
+    let signerLoginName: String?
 
     init(
         hostName: String,
@@ -211,7 +177,9 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
         endpoints: [String],
         pairedAtUnixSeconds: Int64,
         lastConnectedAtUnixSeconds: Int64?,
-        groupID: String? = nil
+        groupID: String? = nil,
+        stableNodeID: String? = nil,
+        signerLoginName: String? = nil
     ) {
         self.hostName = hostName
         self.publicKeyHex = publicKeyHex
@@ -219,6 +187,8 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
         self.pairedAtUnixSeconds = pairedAtUnixSeconds
         self.lastConnectedAtUnixSeconds = lastConnectedAtUnixSeconds
         self.groupID = groupID
+        self.stableNodeID = stableNodeID
+        self.signerLoginName = signerLoginName
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -226,25 +196,15 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
     }
 
     func updatingLastConnected(_ unixSeconds: Int64) -> Self {
-        Self(
-            hostName: hostName,
-            publicKeyHex: publicKeyHex,
-            endpoints: endpoints,
-            pairedAtUnixSeconds: pairedAtUnixSeconds,
-            lastConnectedAtUnixSeconds: unixSeconds,
-            groupID: groupID
-        )
+        var updated = self
+        updated.lastConnectedAtUnixSeconds = unixSeconds
+        return updated
     }
 
     func updatingGroupID(_ nextGroupID: String?) -> Self {
-        Self(
-            hostName: hostName,
-            publicKeyHex: publicKeyHex,
-            endpoints: endpoints,
-            pairedAtUnixSeconds: pairedAtUnixSeconds,
-            lastConnectedAtUnixSeconds: lastConnectedAtUnixSeconds,
-            groupID: nextGroupID
-        )
+        var updated = self
+        updated.groupID = nextGroupID
+        return updated
     }
 
     var parsedRoutes: [TransportRoute] {
@@ -267,7 +227,7 @@ struct PairedHostRecord: Codable, Equatable, Identifiable, Sendable {
 
     var tailscaleRoute: TransportRoute? {
         parsedRoutes.first { route in
-            if case .tailscaleDirect = route {
+            if case .tailnet = route {
                 return true
             }
             return false
@@ -406,10 +366,12 @@ extension TransportRoute {
         return false
     }
 
-    var quicHostPort: (host: String, port: UInt16)? {
+    func quicDialEndpoint(tailnet: TailnetDialEndpointResolver) async -> QuicDialEndpoint? {
         switch self {
-        case let .localNetwork(host, port), let .tailscaleDirect(host, port):
-            (host, port)
+        case let .localNetwork(host, port):
+            QuicDialEndpoint(host: host, port: port)
+        case let .tailnet(route):
+            await tailnet(route)
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             nil
         }
@@ -419,7 +381,7 @@ extension TransportRoute {
         switch self {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             true
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             false
         }
     }
@@ -428,7 +390,7 @@ extension TransportRoute {
         switch self {
         case let .cloudflareNamedTunnel(hostname), let .cloudflareQuickTunnel(hostname):
             hostname
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             nil
         }
     }
@@ -464,6 +426,7 @@ struct PairingExecutionContext: Sendable {
     let nowUnixSeconds: Int64
     let canUseRemoteRoutes: @Sendable () async -> Bool
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let tailnetDialEndpoint: TailnetDialEndpointResolver
     let transportFactory: QRScannerAdapter.TransportFactory
     let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
     let dualWSSEndpointResolver: DualWSSEndpointResolver
@@ -477,6 +440,7 @@ struct PairingExecutionContext: Sendable {
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { _ in nil },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
             LiveClientTransportSession(clientStaticKey: $0)
         },
@@ -491,6 +455,7 @@ struct PairingExecutionContext: Sendable {
         self.nowUnixSeconds = nowUnixSeconds
         self.canUseRemoteRoutes = canUseRemoteRoutes
         self.hostAddressResolver = hostAddressResolver
+        self.tailnetDialEndpoint = tailnetDialEndpoint
         self.transportFactory = transportFactory
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.dualWSSEndpointResolver = dualWSSEndpointResolver

@@ -1,6 +1,9 @@
 import CoreProtocol
 import Foundation
+import NetworkAdapters
 import SwiftUI
+import TailnetLive
+import TransportCore
 
 #if DEBUG
     private struct UITestBiometricAuthPort: BiometricAuthPort {
@@ -77,7 +80,26 @@ enum ClientAppBootstrap {
                 networkPathMonitor: nil
             )
         }
-        return WorkspaceStore()
+        let tailnetSettings = ClientTailnetSettings()
+        return WorkspaceStore(
+            clientTailnet: makeClientTailnet(settings: tailnetSettings),
+            tailnetSettings: tailnetSettings
+        )
+    }
+
+    @MainActor
+    static func makeClientTailnet(settings: ClientTailnetSettings) -> ClientTailnet? {
+        let configuration: TailnetNodeConfiguration
+        do {
+            configuration = try TailnetNodeConfiguration(
+                nodeName: settings.nodeName ?? .vetroNode(deviceName: ClientTailnetSettings.deviceModelName()),
+                stateDirectory: ClientTailnetStateKeyStore.stateDirectory(),
+                stateKey: ClientTailnetStateKeyStore().loadOrCreateKey()
+            )
+        } catch {
+            return nil
+        }
+        return ClientTailnet(driver: LiveTailnetNodeDriver(), configuration: configuration)
     }
 }
 

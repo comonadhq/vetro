@@ -51,7 +51,7 @@ struct HostTailscalePolicyRollbackTests {
         #expect(entered)
         #expect(await fixture.server.activeConnection?.transportKind == .localNetwork)
 
-        await fixture.localAPI.setIdentity(
+        await fixture.verifier.setIdentity(
             for: "100.80.12.10",
             identity: TailscalePeerIdentity(nodeID: "node-1", loginName: "owner@example.com", isOnline: false)
         )
@@ -120,13 +120,13 @@ struct HostTailscalePolicyRollbackTests {
         }
         #expect(await fixture.readyGate.waitUntilEntered())
 
-        await fixture.localAPI.armGate(for: "100.80.12.11", gate: whoisGate)
+        await fixture.verifier.armGate(for: "100.80.12.11", gate: whoisGate)
         let olderPolicyUpdate = Task {
             await fixture.server.setTailscalePeerPolicy(.allowedLogins(["alice@example.com", "bob@example.com"]))
         }
         #expect(await whoisGate.waitUntilEntered())
 
-        await fixture.localAPI.setIdentity(
+        await fixture.verifier.setIdentity(
             for: "100.80.12.10",
             identity: TailscalePeerIdentity(nodeID: "node-1", loginName: "bob@example.com", isOnline: true)
         )
@@ -145,11 +145,11 @@ struct HostTailscalePolicyRollbackTests {
         #expect(await fixture.server.activeConnection?.transportKind == .tailscaleDirect)
     }
 
-    @Test("Removing LocalAPI disconnects active Tailscale sessions and prevents displaced rollback")
-    func removingLocalAPIDisconnectsActiveAndDisplacedTailscaleSessions() async throws {
+    @Test("Removing the peer verifier disconnects active Tailscale sessions and prevents displaced rollback")
+    func removingPeerVerifierDisconnectsActiveAndDisplacedTailscaleSessions() async throws {
         let activeFixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
         defer { Task { await activeFixture.tearDown() } }
-        await activeFixture.server.setTailscaleLocalAPIClient(nil)
+        await activeFixture.server.setTailnetPeerVerifier(nil)
         #expect(await activeFixture.server.activeSessionID == nil)
         #expect(await activeFixture.server.activePeerPublicKey == nil)
 
@@ -163,15 +163,15 @@ struct HostTailscalePolicyRollbackTests {
             )
         }
         #expect(await displacedFixture.readyGate.waitUntilEntered())
-        await displacedFixture.server.setTailscaleLocalAPIClient(nil)
+        await displacedFixture.server.setTailnetPeerVerifier(nil)
         await displacedFixture.readyGate.release()
         _ = await lanReconnect.result
         #expect(await displacedFixture.server.activeSessionID == nil)
         #expect(await displacedFixture.server.activePeerPublicKey == nil)
     }
 
-    @Test("Removing LocalAPI cancels an in-flight policy revalidation whois lookup")
-    func localAPIRemovalCancelsInFlightPolicyRevalidationWhoisTask() async throws {
+    @Test("Removing the peer verifier cancels an in-flight policy revalidation whois lookup")
+    func peerVerifierRemovalCancelsInFlightPolicyRevalidationWhoisTask() async throws {
         let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
         let whoisGate = ReadyDeliveryGate()
         defer {
@@ -180,34 +180,34 @@ struct HostTailscalePolicyRollbackTests {
                 await fixture.tearDown()
             }
         }
-        await fixture.localAPI.armGate(for: "100.80.12.10", gate: whoisGate)
+        await fixture.verifier.armGate(for: "100.80.12.10", gate: whoisGate)
         let revalidation = Task {
             await fixture.server.setTailscalePeerPolicy(.allowedLogins(["owner@example.com"]))
         }
         #expect(await whoisGate.waitUntilEntered())
 
-        await fixture.server.setTailscaleLocalAPIClient(nil)
+        await fixture.server.setTailnetPeerVerifier(nil)
         #expect(await whoisGate.waitUntilCancelled())
         await revalidation.value
         #expect(await fixture.server.activeSessionID == nil)
     }
 
-    @Test("Removing and replacing LocalAPI while reconnect awaits loadPeers rejects the stale whois identity")
-    func localAPIRemovedAndReplacedDuringHandshakeSuspensionRejectsStaleIdentity() async throws {
+    @Test("Removing and replacing the peer verifier during a loadPeers wait rejects the stale whois identity")
+    func peerVerifierRemovedAndReplacedDuringHandshakeSuspensionRejectsStaleIdentity() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = GatedPeerStore(initialPeers: [
             PairedPeer(id: "c1", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         ])
         await peerStore.armGate(on: .loadPeers)
-        let firstLocalAPI = MutableWhoisLocalAPIClient(identities: [
+        let firstVerifier = MutableWhoisPeerVerifier(identities: [
             "100.80.12.10": TailscalePeerIdentity(nodeID: "node-1", loginName: "owner@example.com", isOnline: true)
         ])
-        let secondLocalAPI = MutableWhoisLocalAPIClient(identities: [:])
+        let secondVerifier = MutableWhoisPeerVerifier(identities: [:])
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            tailscaleLocalAPIClient: firstLocalAPI,
+            tailnetPeerVerifier: firstVerifier,
             tailscalePeerPolicy: .allowedLogins(["owner@example.com"]),
             remoteAddressExtractor: { _ in "100.80.12.10" }
         )
@@ -225,25 +225,25 @@ struct HostTailscalePolicyRollbackTests {
             try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         }
         await peerStore.waitUntilGateEntered()
-        await server.setTailscaleLocalAPIClient(nil)
-        await server.setTailscaleLocalAPIClient(secondLocalAPI)
+        await server.setTailnetPeerVerifier(nil)
+        await server.setTailnetPeerVerifier(secondVerifier)
         await peerStore.releaseGate()
 
         let outcome = await reconnect.result
         if case .success = outcome {
-            Issue.record("Expected reconnect with stale LocalAPI identity to be rejected")
+            Issue.record("Expected reconnect with stale verifier identity to be rejected")
         }
         #expect(await server.activeSessionID == nil)
     }
 
-    @Test("Replacing LocalAPI immediately evicts active Tailscale sessions and blocks frame exchange")
-    func replacingLocalAPIClientImmediatelyEvictsActiveTailscaleSessionBeforeFrameExchange() async throws {
+    @Test("Replacing the peer verifier immediately evicts active Tailscale sessions and blocks frame exchange")
+    func replacingPeerVerifierImmediatelyEvictsActiveTailscaleSessionBeforeFrameExchange() async throws {
         let fixture = try await makeDisplacedTailscaleFixture(loginName: "owner@example.com")
-        let replacementLocalAPI = MutableWhoisLocalAPIClient(identities: [:])
+        let replacementVerifier = MutableWhoisPeerVerifier(identities: [:])
         defer { Task { await fixture.tearDown() } }
 
-        await fixture.server.setTailscaleLocalAPIClient(replacementLocalAPI)
-        #expect(await replacementLocalAPI.whoisCallCount == 0)
+        await fixture.server.setTailnetPeerVerifier(replacementVerifier)
+        #expect(await replacementVerifier.whoisCallCount == 0)
         #expect(await fixture.server.activeSessionID == nil)
         #expect(await fixture.server.activePeerPublicKey == nil)
 
@@ -266,12 +266,12 @@ struct HostTailscalePolicyRollbackTests {
         ])
         var identities = extraIdentities
         identities["100.80.12.10"] = TailscalePeerIdentity(nodeID: "node-1", loginName: loginName, isOnline: true)
-        let localAPI = MutableWhoisLocalAPIClient(identities: identities)
+        let verifier = MutableWhoisPeerVerifier(identities: identities)
         let simulatedRemote = Mutex<String>("100.80.12.10")
         let server = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            tailscaleLocalAPIClient: localAPI,
+            tailnetPeerVerifier: verifier,
             tailscalePeerPolicy: .anyOnlineTailnetPeer,
             remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
         )
@@ -291,7 +291,7 @@ struct HostTailscalePolicyRollbackTests {
             hostKey: hostKey,
             clientKey: clientKey,
             server: server,
-            localAPI: localAPI,
+            verifier: verifier,
             tailscaleClient: tailscaleClient,
             lanClient: ClientQuicTransport(clientStaticKey: clientKey),
             readyGate: readyGate,
@@ -305,7 +305,7 @@ private struct DisplacedTailscaleFixture: Sendable {
     let hostKey: NoisePrivateKey
     let clientKey: NoisePrivateKey
     let server: HostQuicServer
-    let localAPI: MutableWhoisLocalAPIClient
+    let verifier: MutableWhoisPeerVerifier
     let tailscaleClient: ClientQuicTransport
     let lanClient: ClientQuicTransport
     let readyGate: ReadyDeliveryGate
@@ -320,7 +320,7 @@ private struct DisplacedTailscaleFixture: Sendable {
     }
 }
 
-private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
+private actor MutableWhoisPeerVerifier: TailnetPeerVerifier {
     private var identities: [String: TailscalePeerIdentity]
     private var gatedAddress: String?
     private var gate: ReadyDeliveryGate?
@@ -337,10 +337,6 @@ private actor MutableWhoisLocalAPIClient: TailscaleLocalAPIClient {
     func armGate(for address: String, gate: ReadyDeliveryGate) {
         gatedAddress = address
         self.gate = gate
-    }
-
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
-        TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {

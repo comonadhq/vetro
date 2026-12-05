@@ -88,7 +88,7 @@ enum FailoverStatus: Equatable, Sendable {
         switch route {
         case .localNetwork:
             "LAN"
-        case .tailscaleDirect:
+        case .tailnet:
             "Tailscale"
         case .cloudflareNamedTunnel:
             "Cloudflare"
@@ -109,6 +109,7 @@ struct EstablishedFailoverSession: Sendable {
     let sas: String
     let route: TransportRoute
     let welcome: FailoverWelcomePayload
+    let framesBeforeWelcome: [WireFrame]
 }
 
 enum FailoverCycleOutcome: Sendable {

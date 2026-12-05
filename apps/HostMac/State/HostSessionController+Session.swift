@@ -146,12 +146,20 @@ extension HostSessionController {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
             return
         }
+        let tailnetJoin = newTailnetJoin(
+            previous: pairedPeers,
+            current: latestPeers,
+            peerPublicKeyHex: session.peerPublicKey.hexString
+        )
         pairedPeers = latestPeers
         activePeerName = latestPeers.first { $0.publicKeyHex == session.peerPublicKey.hexString }?.name ?? session
             .peerID
         isSharingBadgeVisible = true
         notifyBadgeObserver()
         startTunnelCongestionSamplerIfNeeded(for: session.sessionID, transportKind: session.transportKind)
+        if let tailnetJoin {
+            await noteTailnetJoin(of: tailnetJoin)
+        }
     }
 
     func handleSessionAction(sessionID: UUID, action: SessionAction, on host: HostSessionArbiter) async {
@@ -318,7 +326,7 @@ extension HostSessionController {
         case .localNetwork:
             .localNetwork
         case .tailscaleDirect:
-            .tailscaleDirect
+            .tailnet
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             .cloudflareTunnel
         }

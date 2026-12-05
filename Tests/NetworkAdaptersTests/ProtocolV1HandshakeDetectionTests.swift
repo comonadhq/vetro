@@ -130,27 +130,23 @@
 
             #expect(OrderedRouteProbe.defaultHostWideTerminal(.protocolViolation(.unsupportedProtocolVersion(1))))
 
-            let schedule = [
+            let schedule = try [
                 ScheduledRouteProbe(
                     route: .localNetwork(host: "127.0.0.1", port: port),
                     startAt: .now,
                     deadline: .now + .seconds(2)
                 ),
                 ScheduledRouteProbe(
-                    route: .tailscaleDirect(host: "100.64.0.9", port: port),
+                    route: .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
                     startAt: .now + .milliseconds(250),
                     deadline: .now + .seconds(2)
                 )
             ]
             let outcome = await OrderedRouteProbe.preferred(schedule) { item throws(NetworkAdapterError) -> Int in
-                let host: String
-                let targetPort: UInt16
-                switch item.route {
-                case let .localNetwork(h, p), let .tailscaleDirect(h, p):
-                    host = h
-                    targetPort = p
-                case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                    throw .connectionClosed
+                let (host, targetPort): (String, UInt16) = switch item.route {
+                case let .localNetwork(h, p): (h, p)
+                case .tailnet: ("100.64.0.9", port)
+                case .cloudflareNamedTunnel, .cloudflareQuickTunnel: throw .connectionClosed
                 }
                 let client = ClientQuicTransport(clientStaticKey: clientKey)
                 defer { Task { await client.close() } }

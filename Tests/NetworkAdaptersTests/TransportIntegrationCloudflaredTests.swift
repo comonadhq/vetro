@@ -353,9 +353,11 @@ private actor AsyncPauseGate {
 
 func makeLoopbackConnectionCheckEngine(
     clientKey: NoisePrivateKey,
+    tailnetPort: UInt16,
     dualWSSPort: UInt16
 ) -> ConnectionCheckEngine {
     ConnectionCheckEngine(
+        tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: tailnetPort) },
         probeQUIC: { host, targetPort, hostPublicKey, timeoutSeconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientKey)
             let result = try await transport.probe(

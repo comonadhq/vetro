@@ -131,6 +131,17 @@ final class WorkspaceStore {
     @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()
+    var tailnetNodeState: TailnetNodeState = .stopped
+    var tailnetStatus: TailnetStatusSnapshot?
+    var tailnetRouteTests: [String: TailnetRouteTest] = [:]
+    var tailnetCommand: TailnetNodeCommand = .stop
+    var tailnetPresence: TailnetAppPresence = .foreground
+    var isRemoteAccessOn: Bool
+    var pendingTailnetPairing: PendingTailnetPairing?
+    var tailnetSignInPhase: TailnetSignInPhase = .idle
+    @ObservationIgnored var tailnetFollowTask: Task<Void, Never>?
+    @ObservationIgnored var tailnetPolicyTail: Task<Void, Never>?
+    @ObservationIgnored var tailnetRouteTestsInFlight: Set<String> = []
 
     let hostStore: PairedHostStore
     let identityStore: ClientIdentityStore
@@ -145,10 +156,12 @@ final class WorkspaceStore {
     let bonjourCheckProber: ClientRouteDialer.BonjourRouteProber?
     let dualWSSEndpointResolver: DualWSSEndpointResolver
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let tailnetDialEndpoint: TailnetDialEndpointResolver
+    let clientTailnet: ClientTailnet?
+    let tailnetSettings: ClientTailnetSettings
     let networkPathMonitor: (any NetworkPathMonitoring)?
     let failoverConfig: FailoverConfiguration
     let surfaceRequestTimeout: Duration
-    let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
     private var bonjourBrowser: BonjourDiscoveryBrowser?
@@ -164,7 +177,6 @@ final class WorkspaceStore {
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
         faceIDLockController: FaceIDLockController = FaceIDLockController(),
         enableBonjour: Bool = true,
-        clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
             LiveClientTransportSession(clientStaticKey: $0)
@@ -178,6 +190,9 @@ final class WorkspaceStore {
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
+        tailnetDialEndpoint: TailnetDialEndpointResolver? = nil,
+        clientTailnet: ClientTailnet? = nil,
+        tailnetSettings: ClientTailnetSettings = ClientTailnetSettings(),
         networkPathMonitor: (any NetworkPathMonitoring)? = SystemNetworkPathMonitor(),
         failoverConfig: FailoverConfiguration = .default,
         surfaceRequestTimeout: Duration = .seconds(5)
@@ -191,7 +206,6 @@ final class WorkspaceStore {
         self.videoRenderer = videoRenderer
         self.faceIDLockController = faceIDLockController
         self.enableBonjour = enableBonjour
-        self.clientDeviceName = clientDeviceName
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
@@ -199,6 +213,11 @@ final class WorkspaceStore {
         self.bonjourCheckProber = bonjourCheckProber
         self.dualWSSEndpointResolver = dualWSSEndpointResolver
         self.hostAddressResolver = hostAddressResolver
+        self.tailnetDialEndpoint = tailnetDialEndpoint
+            ?? Self.tailnetPacketPathDialer(node: clientTailnet, hostStore: hostStore)
+        self.clientTailnet = clientTailnet
+        self.tailnetSettings = tailnetSettings
+        isRemoteAccessOn = tailnetSettings.isRemoteAccessOn
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
         self.surfaceRequestTimeout = surfaceRequestTimeout
@@ -220,6 +239,10 @@ final class WorkspaceStore {
                 _ = self?.applyScenePhaseChangeSynchronously(.background, targetWindows: scene?.windows)
             }
         )
+    }
+
+    var clientDeviceName: String {
+        tailnetSettings.deviceName ?? ClientTailnetSettings.deviceModelName()
     }
 
     func startDiscoveryAndLoad() async {
@@ -272,7 +295,13 @@ final class WorkspaceStore {
     func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
         try await ensurePairingAllowed(forHostPublicKeyHex: payload.hostPublicKey.hexString)
-        return try await performPairing(request: .qr(payload))
+        pendingTailnetPairing = nil
+        do {
+            return try await performPairing(request: .qr(payload))
+        } catch {
+            pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            throw error
+        }
     }
 
     func pairWithManualInput(_ input: ManualPairingInput) async throws(ClientPairingError) -> PairedHostRecord {
@@ -375,6 +404,7 @@ extension WorkspaceStore {
     ) -> Task<Void, Never>? {
         switch phase {
         case .active:
+            enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
             faceIDLockController.handleSceneDidBecomeActive()
             let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
@@ -410,6 +440,7 @@ extension WorkspaceStore {
         case .inactive:
             return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
         case .background:
+            enqueueTailnetPolicy(presence: .background)
             return applyDeactivationPrivacy(didEnterBackground: true, targetWindows: targetWindows)
         @unknown default:
             return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
@@ -435,5 +466,6 @@ extension WorkspaceStore {
 
     func handleScenePhaseChange(_ phase: ScenePhase) async {
         await applyScenePhaseChangeSynchronously(phase)?.value
+        await tailnetPolicyTail?.value
     }
 }

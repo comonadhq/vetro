@@ -19,7 +19,7 @@ extension QRScannerAdapter {
         let auth: CloudflareTunnelAuth = switch route {
         case .cloudflareNamedTunnel:
             await context.cloudflareAuthProvider(route)
-        case .cloudflareQuickTunnel, .localNetwork, .tailscaleDirect:
+        case .cloudflareQuickTunnel, .localNetwork, .tailnet:
             .none
         }
         guard let endpoint = try? context.dualWSSEndpointResolver(route, auth) else {

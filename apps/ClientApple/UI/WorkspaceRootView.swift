@@ -372,7 +372,7 @@ private extension WorkspaceRootView {
                 Text("View-Only")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.orange)
-            } else if case .tailscaleDirect = store.activeTransportRoute {
+            } else if case .tailnet = store.activeTransportRoute {
                 Text("Tailscale")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)

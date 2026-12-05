@@ -56,20 +56,21 @@ struct TransportIntegrationFailoverTests {
             }
         }
 
-        let routes: [TransportRoute] = [
+        let routes: [TransportRoute] = try [
             .localNetwork(host: "127.0.0.1", port: lanPort),
-            .tailscaleDirect(host: "127.0.0.1", port: tsPort),
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             .cloudflareNamedTunnel(hostname: "studio.example.com")
         ]
-        #expect(try await probeWinner(routes, cfPort: cfPort, clientKey: clientKey, hostKey: hostKey) == routes[0])
+        let ports = LoopbackRoutePorts(tailnet: tsPort, dualWSS: cfPort)
+        #expect(try await probeWinner(routes, ports: ports, clientKey: clientKey, hostKey: hostKey) == routes[0])
         #expect(connectedSessions.withLock { $0 }.isEmpty)
         #expect(await arbiter.activeSessionID == nil)
 
         await lanServer.stop()
-        #expect(try await probeWinner(routes, cfPort: cfPort, clientKey: clientKey, hostKey: hostKey) == routes[1])
+        #expect(try await probeWinner(routes, ports: ports, clientKey: clientKey, hostKey: hostKey) == routes[1])
 
         await tsServer.stop()
-        #expect(try await probeWinner(routes, cfPort: cfPort, clientKey: clientKey, hostKey: hostKey) == routes[2])
+        #expect(try await probeWinner(routes, ports: ports, clientKey: clientKey, hostKey: hostKey) == routes[2])
 
         try await waitForCondition(timeout: .seconds(1)) {
             await cfServer.pendingProbeBindCount == 0
@@ -111,9 +112,14 @@ private extension TransportIntegrationFailoverTests {
         )
     }
 
+    struct LoopbackRoutePorts {
+        let tailnet: UInt16
+        let dualWSS: UInt16
+    }
+
     func probeWinner(
         _ routes: [TransportRoute],
-        cfPort: UInt16,
+        ports: LoopbackRoutePorts,
         clientKey: NoisePrivateKey,
         hostKey: NoisePrivateKey
     ) async throws -> TransportRoute? {
@@ -126,17 +132,14 @@ private extension TransportIntegrationFailoverTests {
             perRouteTimeout: .seconds(1)
         )
         let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+            let quicPort: UInt16
             switch scheduled.route {
-            case let .localNetwork(host, port), let .tailscaleDirect(host, port):
-                let probe = ClientQuicTransport(clientStaticKey: clientKey)
-                return try await probe.probe(
-                    host: host,
-                    port: port,
-                    hostPublicKey: hostPublicKey,
-                    timeoutSeconds: 1.0
-                ).latencyMs
+            case let .localNetwork(_, port):
+                quicPort = port
+            case .tailnet:
+                quicPort = ports.tailnet
             case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-                let endpoint = try DualWebSocketEndpoint(loopbackPort: cfPort)
+                let endpoint = try DualWebSocketEndpoint(loopbackPort: ports.dualWSS)
                 let probe = ClientDualWebSocketTransport(clientStaticKey: clientKey)
                 return try await probe.probe(
                     endpoint: endpoint,
@@ -144,6 +147,13 @@ private extension TransportIntegrationFailoverTests {
                     timeoutSeconds: 1.0
                 ).latencyMs
             }
+            let probe = ClientQuicTransport(clientStaticKey: clientKey)
+            return try await probe.probe(
+                host: "127.0.0.1",
+                port: quicPort,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: 1.0
+            ).latencyMs
         }
         if case let .selected(index, _, _) = outcome {
             return schedule[index].route

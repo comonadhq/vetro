@@ -36,12 +36,12 @@ struct ClientFailoverEdgeRegressionTests {
     }
 
     @Test("Multi-address QUIC probe shares one scheduled deadline so lower-priority route is not delayed")
-    func multiAddressQuicProbeSharesSingleScheduledDeadline() async {
+    func multiAddressQuicProbeSharesSingleScheduledDeadline() async throws {
         let hostKey = NoisePrivateKey()
         let record = PairedHostRecord(
             hostName: "Studio Mac",
             publicKeyHex: hostKey.publicKey.hexString,
-            endpoints: ["lan://multi.local:54321", "ts://100.80.12.9:54321"],
+            endpoints: ["lan://multi.local:54321", studioTailnetEndpoint],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -69,6 +69,7 @@ struct ClientFailoverEdgeRegressionTests {
             hostAddressResolver: { host in
                 host == "multi.local" ? ["192.168.1.10", "192.168.1.11", "192.168.1.12"] : [host]
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.9", port: 54321),
             cloudflareAuthProvider: { _ in .none }
         )
         let context = FailoverCycleContext(
@@ -93,7 +94,7 @@ struct ClientFailoverEdgeRegressionTests {
             Issue.record("Expected Tailscale fallback to connect promptly, got \(outcome)")
             return
         }
-        #expect(session.route == .tailscaleDirect(host: "100.80.12.9", port: 54321))
+        #expect(try session.route == studioTailnetRoute())
         #expect(elapsed < .milliseconds(350))
         #expect(probedHosts.withLock { $0.filter { $0.hasPrefix("192.168.1.") }.count } <= 2)
     }
@@ -174,6 +175,7 @@ struct ClientFailoverEdgeRegressionTests {
                 try DualWebSocketEndpoint(route: route, auth: auth)
             },
             hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) },
             cloudflareAuthProvider: { _ in .none }
         )
         let context = FailoverCycleContext(
@@ -327,7 +329,7 @@ private extension ClientFailoverEdgeRegressionTests {
     func makeSuspendedCloseFixture() async throws -> SuspendedCloseFixture {
         let hostA = makeTestHost(
             name: "Host A",
-            endpoints: ["lan://192.168.1.10:54321", "ts://100.80.12.10:54321"],
+            endpoints: ["lan://192.168.1.10:54321", studioTailnetEndpoint],
             pairedAt: 1000
         )
         let hostB = makeTestHost(name: "Host B", endpoints: ["lan://192.168.1.20:54321"], pairedAt: 1001)

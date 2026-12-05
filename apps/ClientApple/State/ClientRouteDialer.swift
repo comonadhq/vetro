@@ -44,6 +44,7 @@ struct ClientRouteDialer: Sendable {
     let bonjourCheckProber: BonjourRouteProber?
     let dualWSSEndpointResolver: DualWSSEndpointResolver
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
+    let tailnetDialEndpoint: TailnetDialEndpointResolver
     let cloudflareAuthProvider: ConnectionCheckEngine.CloudflareAuthProvider
 
     func runFailoverCycle(context: FailoverCycleContext) async -> FailoverCycleOutcome {
@@ -141,34 +142,33 @@ struct ClientRouteDialer: Sendable {
         allowRemoteNow: Bool,
         context: FailoverCycleContext
     ) async -> CandidateResolutionOutcome {
-        let staticRoute = TailscaleAddressClassifier.classifyRoute(route, resolvedIPs: [])
-        if !staticRoute.isLocalNetwork, !allowRemoteNow {
+        if !route.isLocalNetwork, !allowRemoteNow {
             return .skippedRemote
         }
-        if staticRoute.isCloudflareTunnel {
-            let auth = await cloudflareAuthProvider(staticRoute)
+        if route.isCloudflareTunnel {
+            let auth = await cloudflareAuthProvider(route)
             guard await context.isValid(), !Task.isCancelled else {
                 return .unavailable
             }
             guard await context.canUseRemote() else {
                 return .skippedRemote
             }
-            guard let endpoint = try? dualWSSEndpointResolver(staticRoute, auth) else {
+            guard let endpoint = try? dualWSSEndpointResolver(route, auth) else {
                 return .resolutionFailed
             }
-            return .candidate(RankedCandidate(route: staticRoute, isBonjour: false, target: .dualWSS(endpoint)))
+            return .candidate(RankedCandidate(route: route, isBonjour: false, target: .dualWSS(endpoint)))
         }
         let resolved = await resolveDialTarget(route)
         guard await context.isValid(), !Task.isCancelled else {
             return .unavailable
         }
-        if !resolved.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
+        if !route.isLocalNetwork, await !(context.canUseRemote()) {
             return .skippedRemote
         }
-        guard let target = resolved.target else {
+        guard let resolved else {
             return .resolutionFailed
         }
-        return .candidate(RankedCandidate(route: resolved.effectiveRoute, isBonjour: false, target: .quic(target)))
+        return .candidate(RankedCandidate(route: route, isBonjour: false, target: .quic(resolved)))
     }
 
     private func rankAndFilterCandidates(

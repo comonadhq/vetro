@@ -25,7 +25,7 @@ public struct DualWebSocketEndpoint: Equatable, Sendable {
             baseURL = url
             self.auth = .none
             isQuickTunnel = true
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             throw .connectionFailed("Dual-WSS endpoint requires a Cloudflare route")
         }
     }

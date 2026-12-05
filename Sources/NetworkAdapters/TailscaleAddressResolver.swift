@@ -15,29 +15,28 @@ public struct ResolvedDialTarget: Equatable, Sendable {
     }
 }
 
+public struct QuicDialEndpoint: Equatable, Sendable {
+    public let host: String
+    public let port: UInt16
+
+    public init(host: String, port: UInt16) {
+        self.host = host
+        self.port = port
+    }
+
+    /// The default dial endpoint of a tailnet route: its MagicDNS name on the Host relay port.
+    public static func vetroRelay(of route: TailnetRoute) -> Self {
+        Self(host: route.magicDNSName, port: TailnetRoute.vetroPort)
+    }
+}
+
+/// The dial endpoint of a tailnet route, or `nil` while the route is not dialable.
+public typealias TailnetDialEndpointResolver = @Sendable (TailnetRoute) async -> QuicDialEndpoint?
+
 public extension TailscaleAddressClassifier {
-    static func isTailscaleHost(_ host: String) -> Bool {
-        let normalized = normalizeIPAddress(host).lowercased()
-        if isTailscaleIPAddress(normalized) {
-            return true
-        }
-        let trimmedDot = normalized.hasSuffix(".") ? String(normalized.dropLast()) : normalized
-        return trimmedDot.hasSuffix(".ts.net")
-    }
-
-    static func classifyRoute(_ route: TransportRoute, resolvedIPs: [String]) -> TransportRoute {
-        guard case let .localNetwork(host, port) = route else {
-            return route
-        }
-        let normalized = normalizeIPAddress(host)
-        if isTailscaleHost(normalized) || resolvedIPs.contains(where: { isTailscaleIPAddress($0) }) {
-            return .tailscaleDirect(host: normalized, port: port)
-        }
-        return route
-    }
-
     static func resolveDialTarget(
         for route: TransportRoute,
+        port: UInt16,
         resolvedIPs: [String]
     ) -> ResolvedDialTarget? {
         var uniqueIPs: [String] = []
@@ -47,40 +46,18 @@ public extension TailscaleAddressClassifier {
                 uniqueIPs.append(normalized)
             }
         }
-        switch route {
-        case let .localNetwork(host, port):
-            let effectiveRoute = classifyRoute(route, resolvedIPs: uniqueIPs)
-            let normalized = normalizeIPAddress(host)
-            if isIPLiteral(normalized) {
-                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: [normalized], port: port)
-            }
-            if case .tailscaleDirect = effectiveRoute {
-                let ordered = uniqueIPs.filter { isTailscaleIPAddress($0) }
-                    + uniqueIPs.filter { !isTailscaleIPAddress($0) }
-                guard !ordered.isEmpty else {
-                    return nil
-                }
-                return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: ordered, port: port)
-            }
-            let eligible = uniqueIPs.filter { !isTailscaleIPAddress($0) }
-            guard !eligible.isEmpty else {
-                return nil
-            }
-            return ResolvedDialTarget(effectiveRoute: effectiveRoute, dialHosts: eligible, port: port)
-        case let .tailscaleDirect(host, port):
-            let normalized = normalizeIPAddress(host)
-            if isIPLiteral(normalized) {
-                return ResolvedDialTarget(effectiveRoute: route, dialHosts: [normalized], port: port)
-            }
-            let ordered = uniqueIPs.filter { isTailscaleIPAddress($0) }
-                + uniqueIPs.filter { !isTailscaleIPAddress($0) }
-            guard !ordered.isEmpty else {
-                return nil
-            }
-            return ResolvedDialTarget(effectiveRoute: route, dialHosts: ordered, port: port)
+        let dialHosts: [String] = switch route {
+        case .localNetwork:
+            uniqueIPs.filter { !isTailscaleIPAddress($0) }
+        case .tailnet:
+            uniqueIPs.filter { isTailscaleIPAddress($0) } + uniqueIPs.filter { !isTailscaleIPAddress($0) }
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            []
+        }
+        guard !dialHosts.isEmpty else {
             return nil
         }
+        return ResolvedDialTarget(effectiveRoute: route, dialHosts: dialHosts, port: port)
     }
 
     static func isIPLiteral(_ host: String) -> Bool {

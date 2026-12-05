@@ -5,6 +5,8 @@ import NetworkAdapters
 import TransportCore
 
 extension ClientRouteDialer {
+    static let maxFramesBeforeWelcome = 8
+
     private enum SingleCandidateOutcome: Sendable {
         case connected(EstablishedFailoverSession)
         case revoked(String)
@@ -15,7 +17,7 @@ extension ClientRouteDialer {
     }
 
     private enum WelcomeExchangeOutcome: Sendable {
-        case welcome(FailoverWelcomePayload)
+        case welcome(FailoverWelcomePayload, framesBeforeWelcome: [WireFrame])
         case revoked(String)
         case incompatibleProtocolVersion(UInt16)
         case failed(String)
@@ -82,13 +84,19 @@ extension ClientRouteDialer {
             return .cancelled
         }
         switch await exchangeHelloAndWelcome(on: transport, context: context) {
-        case let .welcome(payload):
+        case let .welcome(payload, framesBeforeWelcome):
             guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
                 await transport.close()
                 return .cancelled
             }
             return .connected(
-                EstablishedFailoverSession(transport: transport, sas: sas, route: candidate.route, welcome: payload)
+                EstablishedFailoverSession(
+                    transport: transport,
+                    sas: sas,
+                    route: candidate.route,
+                    welcome: payload,
+                    framesBeforeWelcome: framesBeforeWelcome
+                )
             )
         case let .revoked(reason):
             await transport.close()
@@ -126,12 +134,13 @@ extension ClientRouteDialer {
             ) { () async throws(NetworkAdapterError) -> String in
                 try await transport.connect(endpoint: discovered.endpoint, hostPublicKey: context.hostKey)
             }
-        case let .quic(target):
+        case let .quic(probedTarget):
             return try await withCandidateDeadline(
                 seconds: context.config.connectTimeoutSeconds,
                 transport: transport
             ) { () async throws(NetworkAdapterError) -> String in
-                try await openQuicTarget(target, on: transport, context: context)
+                let target = try await dialTargetForNewSender(candidate.route, probedTarget: probedTarget)
+                return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
             guard await context.canUseRemote() else {
@@ -152,6 +161,21 @@ extension ClientRouteDialer {
             } catch {
                 throw .connectionClosed
             }
+        }
+    }
+
+    private func dialTargetForNewSender(
+        _ route: TransportRoute,
+        probedTarget: ResolvedDialTarget
+    ) async throws(NetworkAdapterError) -> ResolvedDialTarget {
+        switch route {
+        case .tailnet:
+            guard let target = await resolveDialTarget(route) else {
+                throw .connectionFailed("No tailnet packet path to \(route.canonicalString)")
+            }
+            return target
+        case .localNetwork, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            return probedTarget
         }
     }
 
@@ -227,9 +251,13 @@ extension ClientRouteDialer {
     private func readWelcomeReply(
         on transport: any ClientTransportSession
     ) async throws(NetworkAdapterError) -> WelcomeExchangeOutcome {
+        var framesBeforeWelcome: [WireFrame] = []
         while !Task.isCancelled {
             let frame = try await transport.receiveFrame()
             guard frame.channel == .control else {
+                if framesBeforeWelcome.count < Self.maxFramesBeforeWelcome {
+                    framesBeforeWelcome.append(frame)
+                }
                 continue
             }
             let message: ControlMessage
@@ -247,7 +275,8 @@ extension ClientRouteDialer {
                     return .incompatibleProtocolVersion(version)
                 }
                 return .welcome(
-                    FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled)
+                    FailoverWelcomePayload(hostName: hostName, displays: displays, inputEnabled: inputEnabled),
+                    framesBeforeWelcome: framesBeforeWelcome
                 )
             case let .revokeSession(reason):
                 return .revoked(reason)

@@ -97,49 +97,23 @@ struct PairingSheetView: View {
     @State private var scanResetToken = 0
     @State private var pairingTask: Task<Void, Never>?
     @State private var authState = PairingCloudflareAuthState()
+    @State private var joinedHost: PairedHostRecord?
+    @State private var updateNotice: String?
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Picker("Pairing Method", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                if case let .pairing(provisionalSAS) = store.connectionState {
-                    provisionalSASBanner(provisionalSAS)
-                }
-
-                if let errorMessage {
-                    VStack(spacing: 6) {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                        if let pendingPrompt = authState.pendingRetryPrompt {
-                            Button("Configure Cloudflare Access (\(pendingPrompt.hostname))") {
-                                authState.openPendingRetryPrompt()
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-
-                if mode == .qrCode {
-                    qrPairingSection
+            Group {
+                if let joinedHost {
+                    joinedHostSection(joinedHost)
                 } else {
-                    manualPairingForm
+                    pairingContent
                 }
             }
             .navigationTitle("Pair Mac")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
+                    Button(joinedHost == nil ? "Close" : "Done") {
                         cancelPairing()
                         dismiss()
                     }
@@ -147,6 +121,9 @@ struct PairingSheetView: View {
             }
             .onDisappear {
                 cancelPairing()
+            }
+            .onChange(of: store.pendingTailnetPairingStep()) { _, step in
+                resumePendingTailnetPairing(step)
             }
             .sheet(
                 item: Binding(
@@ -163,6 +140,59 @@ struct PairingSheetView: View {
                 CloudflareAuthSheetView(store: store, hostname: prompt.hostname) {
                     handleCloudflareAuthSaved(for: prompt)
                 }
+            }
+        }
+    }
+
+    private var pairingContent: some View {
+        VStack(spacing: 16) {
+            Picker("Pairing Method", selection: $mode) {
+                ForEach(Mode.allCases, id: \.self) { option in
+                    Text(option.rawValue).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+
+            if case let .pairing(provisionalSAS) = store.connectionState {
+                provisionalSASBanner(provisionalSAS)
+            }
+
+            if let updateNotice {
+                PairingUpdateNoticeView(message: updateNotice)
+                    .padding(.horizontal)
+            }
+
+            if let pending = store.pendingTailnetPairing,
+               case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
+                TailnetJoinCardView(
+                    store: store,
+                    reach: reach,
+                    hostName: pending.hostName,
+                    retryHost: nil,
+                    onUpgrade: openUpgrade
+                )
+                .padding(.horizontal)
+            } else if let errorMessage {
+                VStack(spacing: 6) {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    if let pendingPrompt = authState.pendingRetryPrompt {
+                        Button("Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                            authState.openPendingRetryPrompt()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.horizontal)
+            }
+
+            if mode == .qrCode {
+                qrPairingSection
+            } else {
+                manualPairingForm
             }
         }
     }
@@ -291,6 +321,11 @@ struct PairingSheetView: View {
             dismiss()
             return
         }
+        if error == .hostAppOutdated || error == .clientAppOutdated {
+            updateNotice = error.userMessage
+            scanResetToken &+= 1
+            return
+        }
         if case let .cloudflareAccessRequired(hostname, _) = error {
             authState.recordAuthRequired(hostname: hostname, retrySource: retrySource)
         }
@@ -303,6 +338,7 @@ struct PairingSheetView: View {
             return
         }
         errorMessage = nil
+        updateNotice = nil
         authState.clearAll()
         isPairing = true
         pairingTask = Task {
@@ -311,8 +347,8 @@ struct PairingSheetView: View {
                 pairingTask = nil
             }
             do throws(ClientPairingError) {
-                _ = try await store.pairWithQRURI(rawURI)
-                dismiss()
+                let record = try await store.pairWithQRURI(rawURI)
+                finishPairing(record)
             } catch {
                 handlePairingError(error, retrySource: .qrURI(rawURI))
             }
@@ -337,6 +373,56 @@ struct PairingSheetView: View {
             } catch {
                 handlePairingError(error, retrySource: .manual(input))
             }
+        }
+    }
+}
+
+private extension PairingSheetView {
+    func joinedHostSection(_ host: PairedHostRecord) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Paired with \(host.hostName)", systemImage: "checkmark.circle.fill")
+                .font(.headline)
+                .foregroundStyle(.primary)
+            TailnetJoinCardView(
+                store: store,
+                reach: store.tailnetReach(for: host),
+                hostName: host.hostName,
+                retryHost: host,
+                onUpgrade: openUpgrade
+            )
+            Spacer()
+        }
+        .padding()
+    }
+
+    func openUpgrade() {
+        store.upgradePromptReason = .remoteTransport
+        dismiss()
+    }
+
+    func finishPairing(_ record: PairedHostRecord) {
+        let reach = store.tailnetReach(for: record)
+        guard TailnetJoinCard(reach: reach, hostName: record.hostName, isStalled: false) != nil else {
+            dismiss()
+            return
+        }
+        joinedHost = record
+    }
+
+    func resumePendingTailnetPairing(_ step: PendingTailnetPairingStep?) {
+        guard let pending = store.pendingTailnetPairing else {
+            return
+        }
+        switch step {
+        case .pair:
+            store.pendingTailnetPairing = nil
+            submitQRURI(pending.uri)
+        case .rescan:
+            store.pendingTailnetPairing = nil
+            errorMessage = "Sign-in took longer than the pairing code lasts. Scan the new code on your Mac."
+            scanResetToken &+= 1
+        case .waitForReach, nil:
+            break
         }
     }
 }
