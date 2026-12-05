@@ -76,7 +76,8 @@ public actor ClientTailnet {
 
     /// The node states. A start from the stored sign-in is the only start with no sign-in request.
     /// A sign-in URL that the node opens then shows as `signedOut(.keyExpired)`.
-    /// It shows as a URL after `signIn` or `useAnotherAccount` asks for a sign-in.
+    /// It shows as a URL after `signIn` or `useAnotherAccount` asks for a sign-in,
+    /// until the node runs. That ends the request.
     public func stateUpdates() async -> AsyncStream<TailnetNodeState> {
         let runtimeStates = await runtime.stateUpdates()
         let (states, continuation) = AsyncStream.makeStream(
@@ -88,7 +89,7 @@ public actor ClientTailnet {
                 guard let self else {
                     break
                 }
-                await continuation.yield(self.presented(state))
+                await continuation.yield(self.present(state))
             }
             continuation.finish()
         }
@@ -176,11 +177,16 @@ public actor ClientTailnet {
         }
     }
 
-    private func presented(_ state: TailnetNodeState) -> TailnetNodeState {
-        guard case .awaitingLogin = state, !isSignInRequested else {
+    private func present(_ state: TailnetNodeState) -> TailnetNodeState {
+        switch state {
+        case .running:
+            isSignInRequested = false
+            return state
+        case .awaitingLogin:
+            return isSignInRequested ? state : .signedOut(.keyExpired)
+        case .stopped, .starting, .signedOut, .awaitingApproval, .failed:
             return state
         }
-        return .signedOut(.keyExpired)
     }
 
     private func requireRunCommand() throws(TailnetDriverError) {

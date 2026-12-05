@@ -322,6 +322,23 @@ extension ClientTailnetPageTests {
         #expect(settings.hasStoredSignIn == false)
     }
 
+    @Test(
+        "A sign-in URL with no local node shows Renew with a saved sign-in and Continue Sign-In on a first sign-in",
+        arguments: [true, false]
+    )
+    func savedSignInTellsExpiryFromAFirstSignIn(hasStoredSignIn: Bool) async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/7e57c0de"))
+        let store = try Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: nil,
+            settings: makeIsolatedTailnetSettings(hasStoredSignIn: hasStoredSignIn)
+        )
+
+        await store.receiveTailnetState(.awaitingLogin(signInURL, reason: .notSignedIn))
+
+        #expect(store.tailnetPageStatus().action == (hasStoredSignIn ? .renew : .continueSignIn(signInURL)))
+    }
+
     @Test("A device name that the sign-in sheet saves reaches each observer of the device name on the page")
     func signInSheetDeviceNameReachesThePage() async throws {
         let settings = try makeIsolatedTailnetSettings()

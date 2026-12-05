@@ -379,6 +379,52 @@ extension ClientTailnetTests {
         #expect(Array(calls[logout...]) == [.logout, .stop])
     }
 
+    @Test("After a sign-in reaches Running, a later expiry with a sign-in URL and no local node shows Renew")
+    func expiryAfterASignInShowsRenew() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let expiryURL = try #require(URL(string: "https://login.tailscale.com/a/4d5e6f"))
+        let running = try Self.runningStatus()
+        let node = try #require(running.selfNode)
+        let driver = FakeTailnetNodeDriver(status: Self.awaitingSignInStatus(signInURL))
+        let configuration = Self.configuration()
+        let tailnet = ClientTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
+        try await tailnet.signIn(nodeName: configuration.nodeName)
+        var states = await tailnet.stateUpdates().makeAsyncIterator()
+        #expect(await states.next() == .awaitingLogin(signInURL, reason: .notSignedIn))
+
+        await driver.scriptStatus(running)
+        try await tailnet.restart()
+        #expect(await Self.next(skipping: .stopped, from: &states) == .running(node))
+        await driver.scriptStatus(Self.awaitingSignInStatus(expiryURL))
+        try await tailnet.restart()
+        let afterExpiry = await Self.next(skipping: .stopped, from: &states)
+
+        #expect(afterExpiry == .signedOut(.keyExpired))
+    }
+
+    private static func awaitingSignInStatus(_ signInURL: URL) -> TailnetNodeStatus {
+        TailnetNodeStatus(
+            backendState: .needsLogin,
+            signInURL: signInURL,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )
+    }
+
+    private static func next(
+        skipping skipped: TailnetNodeState,
+        from states: inout AsyncStream<TailnetNodeState>.Iterator
+    ) async -> TailnetNodeState? {
+        while let state = await states.next() {
+            if state != skipped {
+                return state
+            }
+        }
+        return nil
+    }
+
     private static func runningTailnetWithHostPath() async throws -> (ClientTailnet, FakeTailnetNodeDriver) {
         let driver = try FakeTailnetNodeDriver(status: runningStatus())
         try await driver.scriptPacketPath(loopbackPort: 50001, for: hostNodeID())
