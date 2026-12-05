@@ -270,59 +270,21 @@ enum HostQuicIngress: Sendable {
             return
         }
         switch rejection {
-        case .peerRejectedBeforeNoise:
+        case .peerRejected:
             await driver.closeFlow(loopbackPort: flow.loopbackPort, peer: flow.peer)
-        case .connectionEnded, .authenticationFailed:
+        case .handshakeFailed:
             return
         }
     }
 }
 
 enum IncomingRejection: Error, Equatable, Sendable {
-    case peerRejectedBeforeNoise(NetworkAdapterError)
-    case connectionEnded(NetworkAdapterError)
-    case authenticationFailed(NetworkAdapterError)
-
-    init(_ reason: NetworkAdapterError, hasReachedNoise: Bool) {
-        guard !hasReachedNoise else {
-            self = .authenticationFailed(reason)
-            return
-        }
-        switch reason {
-        case .connectionClosed, .connectionFailed:
-            self = .connectionEnded(reason)
-        case .identityGenerationFailed,
-             .listenerFailed,
-             .requestTimedOut,
-             .invalidHandshakeHeader,
-             .messageTooLarge,
-             .pairingNotActive,
-             .pairingTokenExpired,
-             .pairingTokenReplayed,
-             .manualVerificationDenied,
-             .unauthorizedPeer,
-             .hostBusy,
-             .unverifiedHandshakeRejection,
-             .peerPersistenceFailed,
-             .tailscaleLocalAPIUnavailable,
-             .tailscalePeerDenied,
-             .cloudflareAccessUnauthorized,
-             .cloudflareAccessForbidden,
-             .cloudflareJWKSUnavailable,
-             .quickTunnelDisabled,
-             .quickTunnelExpired,
-             .quickTunnelApprovalDenied,
-             .dualWebSocketMediaBindFailed,
-             .cloudflaredUnavailable,
-             .noise,
-             .protocolViolation:
-            self = .peerRejectedBeforeNoise(reason)
-        }
-    }
+    case peerRejected(NetworkAdapterError)
+    case handshakeFailed(NetworkAdapterError)
 
     var reason: NetworkAdapterError {
         switch self {
-        case let .peerRejectedBeforeNoise(reason), let .connectionEnded(reason), let .authenticationFailed(reason):
+        case let .peerRejected(reason), let .handshakeFailed(reason):
             reason
         }
     }

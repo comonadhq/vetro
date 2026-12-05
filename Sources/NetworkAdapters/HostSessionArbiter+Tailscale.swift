@@ -44,7 +44,7 @@ extension HostSessionArbiter {
         acceptedEpoch: UInt64,
         channelID: UUID,
         on channel: any HostSessionWireChannel
-    ) async throws(NetworkAdapterError) -> PeerRouteContext {
+    ) async throws(IncomingRejection) -> PeerRouteContext {
         guard let remoteAddress, TailscaleAddressClassifier.isTailscaleIPAddress(remoteAddress) else {
             return PeerRouteContext(
                 listenerID: listenerID,
@@ -58,7 +58,7 @@ extension HostSessionArbiter {
         }
         let normalizedIP = TailscaleAddressClassifier.normalizeIPAddress(remoteAddress)
         guard let verifier = tailnetPeerVerifier else {
-            throw .tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host")
+            throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host"))
         }
         let localAPIGeneration = tailscaleLocalAPIGeneration
         let identity = try await performWhoisLookup(
@@ -67,14 +67,18 @@ extension HostSessionArbiter {
             channelID: channelID,
             on: channel
         )
-        try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        do throws(NetworkAdapterError) {
+            try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        } catch {
+            throw .handshakeFailed(error)
+        }
         guard tailnetPeerVerifier != nil, tailscaleLocalAPIGeneration == localAPIGeneration else {
-            throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
+            throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer"))
         }
         do {
             try tailnetPeerAdmission.authorize(identity)
         } catch {
-            throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
+            throw .peerRejected(.tailscalePeerDenied("remote Tailscale peer denied by host policy"))
         }
         return PeerRouteContext(
             listenerID: listenerID,
@@ -153,7 +157,7 @@ extension HostSessionArbiter {
         normalizedIP: String,
         channelID: UUID,
         on channel: any HostSessionWireChannel
-    ) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+    ) async throws(IncomingRejection) -> TailscalePeerIdentity {
         let timeout = whoisTimeoutSeconds
         let whoisTask = Task<TailscalePeerIdentity, any Error> {
             try await runWithTimeout(seconds: timeout) {
@@ -167,21 +171,16 @@ extension HostSessionArbiter {
         defer {
             activeWhoisTasks.removeValue(forKey: channelID)
         }
+        let lookup = await whoisTask.result
+        await channel.setDisconnectHandler(nil)
         do {
-            let identity = try await whoisTask.value
-            await channel.setDisconnectHandler(nil)
-            return identity
-        } catch let adapterError as NetworkAdapterError {
-            await channel.setDisconnectHandler(nil)
-            switch adapterError {
-            case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable:
-                throw adapterError
-            default:
-                throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
-            }
+            return try lookup.get()
+        } catch let NetworkAdapterError.tailscalePeerDenied(reason) {
+            throw .peerRejected(.tailscalePeerDenied(reason))
+        } catch let NetworkAdapterError.tailscaleLocalAPIUnavailable(reason) {
+            throw .handshakeFailed(.tailscaleLocalAPIUnavailable(reason))
         } catch {
-            await channel.setDisconnectHandler(nil)
-            throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
+            throw .handshakeFailed(.tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer"))
         }
     }
 

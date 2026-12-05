@@ -106,6 +106,63 @@ struct TailnetHostServingTests {
         await host.tearDown()
     }
 
+    @Test(
+        "Only a whois or signer policy reject of the peer closes its relay flow",
+        arguments: [
+            (RelayFlowReject.clientHandshakeTimeout, nil, 0),
+            (.whoisTimeout, HandshakeRejectionCode.tailscaleLocalAPIUnavailable, 0),
+            (.whoisDenial, .tailscalePeerDenied, 1),
+            (.signerPolicyDenial, .tailscalePeerDenied, 1)
+        ]
+    )
+    func onlyAPeerRejectClosesTheRelayFlow(
+        reject: RelayFlowReject,
+        reply: HandshakeRejectionCode?,
+        flowCloses: Int
+    ) async throws {
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(),
+            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+        )
+        var whoisTimeoutSeconds: TimeInterval = 3
+        var handshakeTimeoutSeconds: TimeInterval = 5
+        switch reject {
+        case .clientHandshakeTimeout:
+            handshakeTimeoutSeconds = 0.5
+        case .whoisTimeout:
+            await driver.holdNext(.whois)
+            whoisTimeoutSeconds = 0.05
+        case .whoisDenial:
+            break
+        case .signerPolicyDenial:
+            await driver.scriptWhois(onlinePeer("intruder@example.com"), for: relayFlowPeer.address)
+        }
+        let host = try await ServedHostTailnet.start(
+            driver: driver,
+            whoisTimeoutSeconds: whoisTimeoutSeconds,
+            handshakeTimeoutSeconds: handshakeTimeoutSeconds
+        )
+        let channel = try await openRawQuicChannel(port: host.relayPort)
+        let clientHandshake = try reconnectHandshake(from: host.clientKey, to: host.hostKey.publicKey)
+
+        try await channel.sendRaw(reject == .clientHandshakeTimeout ? clientHandshake.prefix(1) : clientHandshake)
+
+        if let reply {
+            #expect(try await HandshakeServerResponse.read(from: channel) == .rejected(reply))
+        }
+
+        await #expect(throws: NetworkAdapterError.self) {
+            try await channel.readExact(count: 1)
+        }
+        let rejectedPort = try #require(driver.classifiedPorts.first)
+        let closedFlowPorts = await driver.calls.compactMap(\.closedFlowPort)
+        #expect(closedFlowPorts == Array(repeating: rejectedPort, count: flowCloses))
+
+        await driver.releaseHeld()
+        await channel.close()
+        await host.tearDown()
+    }
+
     @Test("A node that leaves the running state removes the verifier and ends the tailnet Session")
     func nodeLeavingRunningEndsTheTailnetSession() async throws {
         let driver = try FakeTailnetNodeDriver(
@@ -146,8 +203,37 @@ struct TailnetHostServingTests {
 
 private let relayFlowPeer = TailnetEndpoint(address: "100.64.0.2", port: 41641)
 
+enum RelayFlowReject: Sendable {
+    case clientHandshakeTimeout
+    case whoisTimeout
+    case whoisDenial
+    case signerPolicyDenial
+}
+
 private func onlinePeer(_ loginName: String) -> TailscalePeerIdentity {
     TailscalePeerIdentity(nodeID: "CLIENTNODE2", loginName: loginName, isOnline: true)
+}
+
+private func openRawQuicChannel(port: UInt16) async throws -> QuicStreamChannel {
+    let queue = DispatchQueue(label: "test.tailnet.relay.raw")
+    let nwPort = try #require(NWEndpoint.Port(rawValue: port))
+    let connection = NWConnection(
+        to: .hostPort(host: "127.0.0.1", port: nwPort),
+        using: makeClientQuicParameters(queue: queue)
+    )
+    try await waitUntilConnectionReady(connection, queue: queue)
+    return QuicStreamChannel(connection: connection)
+}
+
+private func reconnectHandshake(from clientKey: NoisePrivateKey, to hostKey: NoisePublicKey) throws -> Data {
+    var initiator = try HandshakeState(
+        pattern: .ik,
+        role: .initiator,
+        localStatic: clientKey,
+        remoteStatic: hostKey,
+        prologue: HostQuicConfiguration.protocolPrologue
+    )
+    return try HandshakeClientMessage.reconnect(noiseMessage1: initiator.writeMessage()).encode()
 }
 
 private struct ServedHostTailnet {
@@ -158,14 +244,19 @@ private struct ServedHostTailnet {
     let relayServer: HostQuicServer
     let relayPort: UInt16
 
-    static func start(driver: FakeTailnetNodeDriver) async throws -> ServedHostTailnet {
+    static func start(
+        driver: FakeTailnetNodeDriver,
+        whoisTimeoutSeconds: TimeInterval = 3,
+        handshakeTimeoutSeconds: TimeInterval = 5
+    ) async throws -> ServedHostTailnet {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let arbiter = HostSessionArbiter(
             hostStaticKey: hostKey,
             peerStore: InMemoryPeerStore(initialPeers: [
                 PairedPeer(id: "c1", name: "Alex iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-            ])
+            ]),
+            whoisTimeoutSeconds: whoisTimeoutSeconds
         )
         let tailnet = HostTailnet(
             driver: driver,
@@ -176,7 +267,11 @@ private struct ServedHostTailnet {
             ),
             polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
         )
-        let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
+        let relayServer = HostQuicServer(
+            arbiter: arbiter,
+            configuration: HostQuicConfiguration(handshakeTimeoutSeconds: handshakeTimeoutSeconds),
+            ingress: .tailnetRelay(driver)
+        )
         let relayPort = try await relayServer.listen()
         try await tailnet.serve(quicLoopbackPort: relayPort, arbiter: arbiter)
         return ServedHostTailnet(
