@@ -252,10 +252,8 @@ struct QuicLifecycleConcurrencyTests {
         let wire = try HandshakeClientMessage.pairing(ticketID: ticket.ticketID, noiseMessage1: msg1).encode()
         let queue = DispatchQueue(label: "test.pairing.overlap.rollback")
         let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let connection = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(connection, queue: queue)
         let channel = QuicStreamChannel(connection: connection)
         try await channel.sendRaw(wire)
@@ -285,10 +283,8 @@ extension QuicLifecycleConcurrencyTests {
 
         let queue = DispatchQueue(label: "test.prehandshake.stop")
         let nwPort = try #require(NWEndpoint.Port(rawValue: firstPort))
-        let connection = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(connection, queue: queue)
         let staleChannel = QuicStreamChannel(connection: connection)
         var initiator = try HandshakeState(

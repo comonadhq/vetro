@@ -33,7 +33,7 @@ extension ClientQuicTransport {
         lifetime: CompositeSocketLifetime,
         connectTimeoutSeconds: TimeInterval? = 5.0
     ) async throws(NetworkAdapterError) -> QuicStreamChannel {
-        let parameters = makeClientQuicParameters(queue: queue)
+        let parameters = makeClientQuicParameters(to: endpoint, queue: queue)
         let connection = NWConnection(to: endpoint, using: parameters)
         let targetQueue = queue
         pendingConnection = connection

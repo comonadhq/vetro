@@ -217,10 +217,8 @@ private func onlinePeer(_ loginName: String) -> TailscalePeerIdentity {
 private func openRawQuicChannel(port: UInt16) async throws -> QuicStreamChannel {
     let queue = DispatchQueue(label: "test.tailnet.relay.raw")
     let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-    let connection = NWConnection(
-        to: .hostPort(host: "127.0.0.1", port: nwPort),
-        using: makeClientQuicParameters(queue: queue)
-    )
+    let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+    let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
     try await waitUntilConnectionReady(connection, queue: queue)
     return QuicStreamChannel(connection: connection)
 }
