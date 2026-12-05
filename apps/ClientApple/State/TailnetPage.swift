@@ -35,7 +35,7 @@ struct TailnetPageStatus: Equatable, Sendable {
             self.init(
                 word: "Off",
                 title: "Remote access is off",
-                line: "This device keeps its sign-in. Turn on remote access to reach your Macs from anywhere.",
+                line: "Turn on remote access to reach your Macs from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )

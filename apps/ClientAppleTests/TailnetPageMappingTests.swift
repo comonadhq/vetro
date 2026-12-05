@@ -22,10 +22,10 @@ struct TailnetPageMappingTests {
             "Reach your Macs from anywhere through your own tailnet. The local network pairing stays.",
             .upgrade
         ))
-        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: false, node: running) == Self.page(
+        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: false, node: .stopped) == Self.page(
             "Off",
             "Remote access is off",
-            "This device keeps its sign-in. Turn on remote access to reach your Macs from anywhere.",
+            "Turn on remote access to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
