@@ -68,14 +68,14 @@ private enum SocketDeadlineRaceResult<Value: Sendable>: Sendable {
     case timedOut
 }
 
-private final class DeadlineTimeoutFlag: Sendable {
+private final class SocketOperationFlag: Sendable {
     private let flag = Mutex(false)
 
-    func markTimedOut() {
+    func set() {
         flag.withLock { $0 = true }
     }
 
-    var isTimedOut: Bool {
+    var isSet: Bool {
         flag.withLock { $0 }
     }
 }
@@ -112,6 +112,24 @@ public func withSocketDeadline<Value: Sendable>(
     }
 }
 
+func sendWithSocketDeadline(
+    _ deadline: ContinuousClock.Instant,
+    lifetime: any SocketLifetime,
+    send: @escaping @Sendable () async throws -> Void
+) async throws(NetworkAdapterError) {
+    let isTaken = SocketOperationFlag()
+    do throws(NetworkAdapterError) {
+        try await withSocketDeadline(deadline, lifetime: lifetime) {
+            try await send()
+            isTaken.set()
+        }
+    } catch {
+        guard isTaken.isSet else {
+            throw error
+        }
+    }
+}
+
 private func abortAndClose(_ lifetime: any SocketLifetime) async {
     lifetime.abort()
     await lifetime.waitForClosure()
@@ -122,7 +140,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
     lifetime: any SocketLifetime,
     operation: @escaping @Sendable () async throws -> Value
 ) async -> Result<Value, NetworkAdapterError> {
-    let didTimeOut = DeadlineTimeoutFlag()
+    let didTimeOut = SocketOperationFlag()
     return await withTaskCancellationHandler {
         await withTaskGroup(of: SocketDeadlineRaceResult<Value>.self) { group in
             group.addTask {
@@ -131,7 +149,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
             group.addTask {
                 do {
                     try await Task.sleep(until: deadline, clock: .continuous)
-                    didTimeOut.markTimedOut()
+                    didTimeOut.set()
                     lifetime.abort()
                 } catch {}
                 return .timedOut
@@ -139,7 +157,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
             let first = await group.next()
             group.cancelAll()
             while await group.next() != nil {}
-            return resolveDeadlineOutcome(first, didTimeOut: didTimeOut.isTimedOut)
+            return resolveDeadlineOutcome(first, didTimeOut: didTimeOut.isSet)
         }
     } onCancel: {
         lifetime.abort()
