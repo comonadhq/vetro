@@ -310,24 +310,70 @@ func TestOneTailnetAddressCannotHoldEveryFlowSlot(t *testing.T) {
 		MaxFlowsPerAddr: 2,
 	})
 
+	var seen []string
+	var floodPorts []uint16
 	for _, port := range []string{"41000", "41001", "41002", "41003"} {
 		tailnet.send("100.101.9.9:"+port, "flood-"+port)
+		d := target.next(t)
+		seen = append(seen, string(d.payload))
+		floodPorts = append(floodPorts, d.addr.Port())
 	}
 	paired := netip.MustParseAddrPort("100.101.1.1:41000")
 	tailnet.send(paired.String(), "paired")
+	d := target.next(t)
+	seen = append(seen, string(d.payload))
 
-	var seen []string
-	var pairedPort uint16
-	for range 3 {
-		d := target.next(t)
-		seen = append(seen, string(d.payload))
-		pairedPort = d.addr.Port()
-	}
-	if want := []string{"flood-41000", "flood-41001", "paired"}; strings.Join(seen, " ") != strings.Join(want, " ") {
+	if want := []string{"flood-41000", "flood-41001", "flood-41002", "flood-41003", "paired"}; strings.Join(seen, " ") != strings.Join(want, " ") {
 		t.Fatalf("target saw %q; want %q", seen, want)
 	}
-	if got, ok := r.PeerForLoopbackPort(pairedPort); !ok || got != paired {
-		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", pairedPort, got, ok, paired)
+	if got, ok := r.PeerForLoopbackPort(d.addr.Port()); !ok || got != paired {
+		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", d.addr.Port(), got, ok, paired)
+	}
+	var open int
+	for _, port := range floodPorts {
+		if _, ok := r.PeerForLoopbackPort(port); ok {
+			open++
+		}
+	}
+	if open != 2 {
+		t.Errorf("the flooding address holds %d flows; want its limit of 2", open)
+	}
+}
+
+func TestANewFlowFromAnAddressAtItsLimitReplacesItsLeastRecentlyUsedFlow(t *testing.T) {
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	r := startRelay(t, relay.Config{
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        8,
+		MaxFlowsPerAddr: 2,
+	})
+	send := func(from, payload string) uint16 {
+		t.Helper()
+		tailnet.send(from, payload)
+		d := target.next(t)
+		if string(d.payload) != payload {
+			t.Fatalf("target saw %q; want %q", d.payload, payload)
+		}
+		return d.addr.Port()
+	}
+
+	first := send("100.101.1.1:41000", "dial-1")
+	second := send("100.101.1.1:41001", "dial-2")
+	if again := send("100.101.1.1:41000", "dial-1-again"); again != first {
+		t.Fatalf("dial 1 moved from loopback port %d to %d", first, again)
+	}
+	third := send("100.101.1.1:41002", "dial-3")
+
+	if _, ok := r.PeerForLoopbackPort(second); ok {
+		t.Errorf("the least recently used flow on loopback port %d stayed open", second)
+	}
+	for port, peer := range map[uint16]string{first: "100.101.1.1:41000", third: "100.101.1.1:41002"} {
+		if got, ok := r.PeerForLoopbackPort(port); !ok || got != netip.MustParseAddrPort(peer) {
+			t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", port, got, ok, peer)
+		}
 	}
 }
 

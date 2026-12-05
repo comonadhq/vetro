@@ -30,7 +30,7 @@ const (
 	pingTimeout          = 5 * time.Second
 	relayIdleTimeout     = 60 * time.Second
 	relayMaxFlows        = 64
-	relayMaxFlowsPerAddr = 16
+	relayMaxFlowsPerAddr = 4
 )
 
 var (

@@ -30,8 +30,9 @@ type Config struct {
 // Relay copies datagrams between tailnet peers and 127.0.0.1:LoopbackPort.
 // Each peer gets its own loopback UDP socket, so the loopback listener sees
 // one local port for each peer. The Relay drops a datagram from outside the
-// tailnet ranges, and a datagram from a new peer while MaxFlows flows are open
-// or while its tailnet address holds MaxFlowsPerAddr flows.
+// tailnet ranges. When MaxFlows flows are open, or the tailnet address of a
+// new peer holds MaxFlowsPerAddr flows, the new peer replaces the least
+// recently used flow of its own address, and with none it is dropped.
 type Relay struct {
 	target          *net.UDPAddr
 	idle            time.Duration
@@ -40,6 +41,8 @@ type Relay struct {
 	listeners       []net.PacketConn
 	epoch           time.Time
 	wg              sync.WaitGroup
+
+	useClock atomic.Uint64
 
 	mu        sync.Mutex
 	closed    bool
@@ -56,6 +59,7 @@ type flow struct {
 	listener       net.PacketConn
 	conn           *net.UDPConn
 	lastActivityNs atomic.Int64
+	lastUse        atomic.Uint64
 }
 
 func Start(cfg Config) *Relay {
@@ -162,8 +166,16 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	if f, ok := r.byPeer[peer]; ok {
 		return f, true
 	}
-	if r.closed || len(r.byPeer) >= r.maxFlows || r.flowsAddr[peer.Addr()] >= r.maxFlowsPerAddr {
+	if r.closed {
 		return nil, false
+	}
+	if len(r.byPeer) >= r.maxFlows || r.flowsAddr[peer.Addr()] >= r.maxFlowsPerAddr {
+		oldest := r.leastRecentlyUsedFlowLocked(peer.Addr())
+		if oldest == nil {
+			return nil, false
+		}
+		r.forgetFlowLocked(oldest)
+		oldest.conn.Close()
 	}
 	conn, err := net.DialUDP("udp4", nil, r.target)
 	if err != nil {
@@ -193,6 +205,11 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 func (r *Relay) closeFlow(f *flow) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.forgetFlowLocked(f)
+	f.conn.Close()
+}
+
+func (r *Relay) forgetFlowLocked(f *flow) {
 	if r.byPeer[f.peer] == f {
 		delete(r.byPeer, f.peer)
 		if r.flowsAddr[f.peer.Addr()]--; r.flowsAddr[f.peer.Addr()] == 0 {
@@ -202,11 +219,21 @@ func (r *Relay) closeFlow(f *flow) {
 	if r.byPort[f.port] == f {
 		delete(r.byPort, f.port)
 	}
-	f.conn.Close()
+}
+
+func (r *Relay) leastRecentlyUsedFlowLocked(addr netip.Addr) *flow {
+	var oldest *flow
+	for _, f := range r.byPeer {
+		if f.peer.Addr() == addr && (oldest == nil || f.lastUse.Load() < oldest.lastUse.Load()) {
+			oldest = f
+		}
+	}
+	return oldest
 }
 
 func (r *Relay) touch(f *flow) {
 	f.lastActivityNs.Store(int64(time.Since(r.epoch)))
+	f.lastUse.Store(r.useClock.Add(1))
 }
 
 func (r *Relay) recordReadError(err error) {

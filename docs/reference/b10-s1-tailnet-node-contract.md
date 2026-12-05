@@ -36,9 +36,10 @@ It also maps the criteria of B10/S1 to automated controls.
 - Each tailnet peer gets its own loopback UDP socket to the QUIC port on `127.0.0.1` (`Packages/VetroTailnet/go/relay/relay.go`).
 - `PeerForLoopbackPort` maps the port of that loopback socket back to the tailnet peer.
 - The relay drops each datagram from outside `100.64.0.0/10` and `fd7a:115c:a1e0::/48`.
-- `MaxFlows` is 64 flows in total, and `MaxFlowsPerAddr` is 16 flows for each tailnet address (`relayMaxFlows` and `relayMaxFlowsPerAddr` in `node.go`).
-- So one Client can open 16 packet paths to one Host in one idle window. One address holds at most a quarter of the flows.
-- The relay drops the datagram of a new peer at each limit.
+- `MaxFlows` is 64 flows in total, and `MaxFlowsPerAddr` is 4 flows for each tailnet address (`relayMaxFlows` and `relayMaxFlowsPerAddr` in `node.go`).
+- At either limit, a new peer replaces the least recently used flow of its own tailnet address (`leastRecentlyUsedFlowLocked` in `relay.go`).
+- So a Client can dial one Host again and again, and one address never holds more than 4 of the 64 flows.
+- The relay drops the datagram of a new peer at a limit when its address holds no flow.
 - A flow closes after 60 s with no datagram in either direction, and the relay forgets its loopback port (`relayIdleTimeout` in `node.go`).
 - The QUIC listener of the relay binds `127.0.0.1` only (`HostQuicIngress.tailnetRelay` in `Sources/NetworkAdapters/HostTailnet.swift`).
 - `classifyRelayFlow` accepts a connection only from an IPv4 loopback port that maps to a relay flow with a tailnet address.
