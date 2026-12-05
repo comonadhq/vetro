@@ -46,7 +46,7 @@ struct HostSessionControllerTests {
         #expect(controller.pairedPeers.count == 1)
         #expect(controller.isCaptureActive == false)
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
-        try await waitUntilMain { controller.isCaptureActive }
+        try await waitUntilMain { controller.activeSessionWelcomeSent && controller.isCaptureActive }
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await fixture.captureSource.emit(buffer, timestampUs: 100_000)

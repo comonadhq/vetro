@@ -101,9 +101,11 @@ struct HostCloudflareTests {
         let deniedOffer = try await controller.beginPairing(mode: .qrCode)
         #expect(deniedOffer.advertisedRoutes
             .contains(.cloudflareQuickTunnel(hostname: "amber-fox-42.trycloudflare.com")))
+        let deniedClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await deniedClient.close() } }
         try await runQuickTunnelPairAttempt(
             controller: controller,
-            clientKey: clientKey,
+            client: deniedClient,
             endpoint: endpoint,
             offer: deniedOffer,
             approve: false
@@ -111,9 +113,11 @@ struct HostCloudflareTests {
         #expect(try await peerStore.loadPeers().isEmpty)
 
         let approvedOffer = try await controller.beginPairing(mode: .qrCode)
+        let approvedClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await approvedClient.close() } }
         try await runQuickTunnelPairAttempt(
             controller: controller,
-            clientKey: clientKey,
+            client: approvedClient,
             endpoint: endpoint,
             offer: approvedOffer,
             approve: true
