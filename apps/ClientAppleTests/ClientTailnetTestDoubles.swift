@@ -23,6 +23,7 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     private let addressAfterPing: String?
     private let startError: TailnetDriverError?
     private var pingedNodes: Set<TailnetStableNodeID> = []
+    private var stopGate: FailoverStepGate?
 
     init(savedStatus: TailnetNodeStatus, addressAfterPing: String? = nil, startError: TailnetDriverError? = nil) {
         self.savedStatus = savedStatus
@@ -92,9 +93,17 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         calls.append(.logout)
     }
 
+    func holdNextStop(on gate: FailoverStepGate) {
+        stopGate = gate
+    }
+
     func stop() async {
         calls.append(.stop)
         openNodeSockets = 0
+        if let gate = stopGate {
+            stopGate = nil
+            await gate.enterAndWait()
+        }
     }
 
     func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {

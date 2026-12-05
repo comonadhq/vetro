@@ -43,7 +43,16 @@ extension WorkspaceStore {
     }
 
     func signOutOfTailnet() async {
-        await tailnetPolicyTail?.value
+        let previous = tailnetPolicyTail
+        let signOut = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.runTailnetSignOut()
+        }
+        tailnetPolicyTail = signOut
+        await signOut.value
+    }
+
+    private func runTailnetSignOut() async {
         guard let clientTailnet else {
             return
         }

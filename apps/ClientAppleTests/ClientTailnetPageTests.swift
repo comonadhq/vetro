@@ -266,6 +266,34 @@ extension ClientTailnetPageTests {
         #expect(store.tailnetPageStatus().action == .signIn)
     }
 
+    @Test("A policy step that starts during Sign Out waits for it, so the node stays signed out with no stored sign-in")
+    func policyStepDuringSignOutWaitsForSignOut() async throws {
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let nodeState = try makeNodeStateDirectoryWithStateFile()
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver, stateDirectory: nodeState.directory),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+        let stopGate = FailoverStepGate()
+        await driver.holdNextStop(on: stopGate)
+
+        let signingOut = Task { await store.signOutOfTailnet() }
+        await stopGate.waitUntilEntered()
+        let policyStep = store.enqueueTailnetPolicy(presence: .foreground)
+        await stopGate.release()
+        await signingOut.value
+        await policyStep.value
+        let nodeCalls = await driver.calls
+
+        #expect(nodeCalls == [.start, .logout, .stop])
+        #expect(!FileManager.default.fileExists(atPath: nodeState.stateFile.path(percentEncoded: false)))
+        #expect(settings.hasStoredSignIn == false)
+        #expect(store.tailnetNodeState == .signedOut(.notSignedIn))
+    }
+
     @Test("A rename keeps one device name for the node and Hello, restarts the node with it and stays after a relaunch")
     func renameStaysAfterRelaunch() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
