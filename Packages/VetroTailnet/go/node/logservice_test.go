@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -76,15 +77,20 @@ func logNodeEnvironment(proxyURL string) []string {
 	return append(env, "HTTPS_PROXY="+proxyURL, "HTTP_PROXY="+proxyURL)
 }
 
-func logServiceRequests(t *testing.T, bin, mode string, control *testcontrol.Server, proxyURL string, proxy *proxyRecorder) []string {
+func runLogNode(t *testing.T, bin, mode, controlURL, proxyURL string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), logNodeRunLimit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", control.BaseURL(), "-dir", filepath.Join(t.TempDir(), mode))
+	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", controlURL, "-dir", filepath.Join(t.TempDir(), mode))
 	cmd.Env = append(logNodeEnvironment(proxyURL), "TS_DEBUG_LOGTAIL_FLUSHDELAY=0s")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("log node in mode %s: %v\n%s", mode, err, out)
 	}
+}
+
+func logServiceRequests(t *testing.T, bin, mode string, control *testcontrol.Server, proxyURL string, proxy *proxyRecorder) []string {
+	t.Helper()
+	runLogNode(t, bin, mode, control.BaseURL(), proxyURL)
 	requests := proxy.take()
 	t.Logf("a %s node sent %d requests through the proxy: %q", mode, len(requests), requests)
 	return slices.DeleteFunc(requests, func(r string) bool { return !strings.Contains(r, logtail.DefaultHost) })
@@ -103,6 +109,24 @@ func TestNodeSendsNoRequestToTheLogService(t *testing.T) {
 	stock := buildLogNode(t, "")
 	if requests := logServiceRequests(t, stock, "stock", control, proxyServer.URL, proxy); len(requests) == 0 {
 		t.Errorf("positive control: a stock tsnet node sent no request to %s through the proxy", logtail.DefaultHost)
+	}
+}
+
+func TestNodeTellsTheControlPlaneItSendsNoLogs(t *testing.T) {
+	control := startControl(t, nil)
+	proxyServer := httptest.NewServer(&proxyRecorder{})
+	t.Cleanup(proxyServer.Close)
+
+	bin := buildLogNode(t, productionBuildTags(t))
+	runLogNode(t, bin, "vetro", control.BaseURL(), proxyServer.URL)
+	runLogNode(t, bin, "stock", control.BaseURL(), proxyServer.URL)
+
+	got := map[string]bool{}
+	for _, n := range control.AllNodes() {
+		got[n.Hostinfo.Hostname()] = n.Hostinfo.NoLogsNoSupport()
+	}
+	if want := map[string]bool{"lognode-vetro": true, "lognode-stock": false}; !maps.Equal(got, want) {
+		t.Errorf("the control plane saw the no-logs flags %v; want %v, with the stock node as the positive control", got, want)
 	}
 }
 

@@ -70,7 +70,10 @@ It also maps the criteria of B10/S1 to automated controls.
 - While the node runs and after it stops, its state directory holds only `vetro-node.state` (`TestNodeStateDirectoryHoldsOnlyTheSealedStateFile` in `Packages/VetroTailnet/go/node/logservice_test.go`).
 - That test also shows that no file in the state directory holds the node name or a tailnet address in plaintext.
 - The test builds the node as a plain binary with the tags in `build-tags`, because `tsnet` writes no log buffer in a `go test` binary.
-- `TS_NO_LOGS_NO_SUPPORT` stops the log upload, so the node sends no request to the log service (`TestNodeSendsNoRequestToTheLogService` in `Packages/VetroTailnet/go/node/logservice_test.go`).
+- `ts_omit_logtail` also removes the log upload, so the node sends no request to the log service (`TestNodeSendsNoRequestToTheLogService` in `Packages/VetroTailnet/go/node/logservice_test.go`).
+- `TS_NO_LOGS_NO_SUPPORT` sets `NoLogsNoSupport` in the Hostinfo that the node sends to the control plane. So the control plane knows that the node sends no logs.
+- `TestNodeTellsTheControlPlaneItSendsNoLogs` in `logservice_test.go` reads that flag in the test control. It fails when the node start does not set the knob.
+- In that test, a stock node is the positive control, and its Hostinfo does not set the flag.
 - The runtime reads the node status each 2 s. After a failed read, it doubles the delay, up to 60 s (`Sources/NetworkAdapters/TailnetNodeRuntime.swift`).
 
 ## Peer paths
