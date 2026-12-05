@@ -1,3 +1,4 @@
+import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
@@ -175,6 +176,33 @@ struct ClientTailnetJoinTests {
 
         let sentNames = await transport.pairCalls.map(\.clientName)
         #expect(sentNames == ["Alex iPhone"])
+    }
+
+    @Test("A device name over the protocol name limit is cut on a character boundary, so the hello still goes out")
+    func longDeviceNameStillSendsTheHello() async throws {
+        let transport = RecordingRouteTransport()
+        let store = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: transport
+        )
+        await store.handleScenePhaseChange(.active)
+        await store.signInToTailnet(deviceName: "Alex " + String(repeating: "\u{E9}", count: 70))
+        let record = try await store.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
+
+        try await store.connect(to: record)
+
+        let sentHelloNames = await transport.sentFrames.compactMap { frame -> String? in
+            guard frame.channel == .control,
+                  case let .hello(_, deviceName, _)? = try? ControlMessage.decode(frame.payload)
+            else {
+                return nil
+            }
+            return deviceName
+        }
+        #expect(sentHelloNames == ["Alex " + String(repeating: "\u{E9}", count: 61)])
+        await store.disconnect(reason: "test finished")
     }
 
     @Test("A return to the foreground during the in-app sign-in starts the node again with a new sign-in request")

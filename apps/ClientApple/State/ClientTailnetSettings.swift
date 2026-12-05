@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import TransportCore
 import UIKit
@@ -31,7 +32,7 @@ struct ClientTailnetSettings {
     }
 
     var deviceName: String? {
-        defaults.string(forKey: Self.deviceNameKey)
+        defaults.string(forKey: Self.deviceNameKey).map(Self.cutToProtocolNameLimit)
     }
 
     func setDeviceName(_ name: String) {
@@ -44,6 +45,17 @@ struct ClientTailnetSettings {
 
     func setHasStoredSignIn(_ hasStoredSignIn: Bool) {
         defaults.set(hasStoredSignIn, forKey: Self.hasStoredSignInKey)
+    }
+
+    private static func cutToProtocolNameLimit(_ name: String) -> String {
+        var cut = ""
+        for character in name {
+            guard cut.utf8.count + character.utf8.count <= ControlMessage.maxNameBytes else {
+                break
+            }
+            cut.append(character)
+        }
+        return cut
     }
 
     @MainActor
