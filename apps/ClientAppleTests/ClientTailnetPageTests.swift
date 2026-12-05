@@ -31,7 +31,12 @@ struct ClientTailnetPageTests {
             settings: makeIsolatedTailnetSettings()
         )
         await store.loadPairedHosts()
-        try await clientTailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        try await clientTailnet.apply(
+            tier: .personal,
+            presence: .foreground,
+            remoteAccessOn: true,
+            hasStoredSignIn: true
+        )
 
         await store.tailnetPageDidOpen()
 
@@ -50,6 +55,7 @@ struct ClientTailnetPageTests {
     func offKeepsNodeStoppedUntilOnWithoutNewSignIn() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
         let settings = try makeIsolatedTailnetSettings()
+        settings.setHasStoredSignIn(true)
         let store = Self.makeStore(
             keychain: InMemoryClientKeychainBackend(),
             clientTailnet: makeTestClientTailnet(driver: driver),
