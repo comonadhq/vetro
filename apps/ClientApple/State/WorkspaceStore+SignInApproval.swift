@@ -34,6 +34,16 @@ extension WorkspaceStore {
         )
     }
 
+    var workspaceSignInAction: TailnetJoinAction? {
+        let action = tailnetPageStatus().action
+        switch action {
+        case .signIn, .continueSignIn, .renew:
+            return action
+        case .upgrade, .turnOn, .useAnotherAccount, .openAdminConsole, .signInAgain, .retry, .signOut, nil:
+            return nil
+        }
+    }
+
     func sendSignInApproval(_ offer: SignInApprovalOffer) async -> Bool {
         guard signInApprovalOffer == offer else {
             return false

@@ -67,6 +67,34 @@ struct SignInApprovalSenderTests {
         }
     }
 
+    @Test("A LAN Session workspace offers sign-in while the node needs it, and its sheet offers approval on that Host")
+    func lanSessionWorkspaceOffersSignInAndThenApprovalOnThatHost() throws {
+        let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
+        let signInURL = try #require(URL(string: signInText))
+        store.tailnetNodeState = .stopped
+        #expect(store.workspaceSignInAction == .signIn)
+
+        store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
+
+        #expect(store.workspaceSignInAction == .continueSignIn(signInURL))
+        #expect(store.signInApprovalOffer?.hostName == "Studio Mac")
+    }
+
+    @Test(
+        "A LAN Session workspace offers Renew for an expired key and no entry for a running node",
+        arguments: try [
+            (TailnetNodeState.signedOut(.keyExpired), TailnetJoinAction.renew),
+            (.running(#require(signedInClientStatus().selfNode)), nil)
+        ] as [(TailnetNodeState, TailnetJoinAction?)]
+    )
+    func lanSessionWorkspaceEntryFollowsTheNode(node: TailnetNodeState, action: TailnetJoinAction?) throws {
+        let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
+
+        store.tailnetNodeState = node
+
+        #expect(store.workspaceSignInAction == action)
+    }
+
     private func makeSignInStore(transport: ScriptedDisplayFocusTransport) throws -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let store = try WorkspaceStore(

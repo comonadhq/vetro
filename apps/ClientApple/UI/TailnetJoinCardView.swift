@@ -53,6 +53,7 @@ struct TailnetActionScope<Content: View>: View {
     let retryHost: PairedHostRecord?
     let onUpgrade: () -> Void
     var onRetry: () -> Void = {}
+    var onSignInSheetChange: (Bool) -> Void = { _ in }
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
     @Environment(\.openURL) private var openURL
     @State private var showingSignIn = false
@@ -63,6 +64,9 @@ struct TailnetActionScope<Content: View>: View {
         content(perform)
             .sheet(isPresented: $showingSignIn) {
                 TailnetSignInSheetView(store: store, hasStarted: isRenewing)
+            }
+            .onChange(of: showingSignIn) { _, isShown in
+                onSignInSheetChange(isShown)
             }
             .confirmationDialog(
                 confirmation?.title ?? "",

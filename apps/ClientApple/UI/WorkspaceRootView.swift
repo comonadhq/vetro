@@ -17,6 +17,7 @@ struct WorkspaceRootView: View {
     @State private var showingGroupManager = false
     @State private var connectionCheckHost: PairedHostRecord?
     @State private var cloudflareAuthHostname: String?
+    @State private var showingTailnetSignIn = false
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
@@ -24,6 +25,7 @@ struct WorkspaceRootView: View {
         showingPairingSheet
             || showingInputCheck
             || showingGroupManager
+            || showingTailnetSignIn
             || store.displayFocusState.isDisplayFocusSheetPresented
             || connectionCheckHost != nil
             || cloudflareAuthHostname != nil
@@ -251,10 +253,38 @@ struct WorkspaceRootView: View {
         hostInputEnabled: Bool,
         isCompact: Bool
     ) -> some View {
+        TailnetActionScope(
+            store: store,
+            retryHost: nil,
+            onUpgrade: { store.upgradePromptReason = .remoteTransport },
+            onSignInSheetChange: { showingTailnetSignIn = $0 },
+            content: { perform in
+                utilityStripControls(
+                    hostName: hostName,
+                    hostInputEnabled: hostInputEnabled,
+                    isCompact: isCompact,
+                    performTailnetAction: perform
+                )
+            }
+        )
+        .accessibilityIdentifier("workspace.utilityStrip")
+    }
+}
+
+private extension WorkspaceRootView {
+    func utilityStripControls(
+        hostName: String,
+        hostInputEnabled: Bool,
+        isCompact: Bool,
+        performTailnetAction: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
         HStack(spacing: isCompact ? 2 : 8) {
             hostStatusHeader(hostName: hostName, hostInputEnabled: hostInputEnabled, isCompact: isCompact)
             Spacer(minLength: 2)
             if !isCompact {
+                if let action = store.workspaceSignInAction {
+                    tailnetSignInButton(action, perform: performTailnetAction)
+                }
                 displayFocusTriggerButton
             }
             ZoomScaleControlView(
@@ -271,7 +301,7 @@ struct WorkspaceRootView: View {
             .buttonStyle(.bordered)
             .controlSize(isCompact ? .small : .regular)
             if isCompact {
-                compactToolsMenu
+                compactToolsMenu(signInAction: store.workspaceSignInAction, performTailnetAction: performTailnetAction)
             } else {
                 Button {
                     showingInputCheck = true
@@ -288,11 +318,8 @@ struct WorkspaceRootView: View {
             .buttonStyle(.bordered)
             .controlSize(isCompact ? .small : .regular)
         }
-        .accessibilityIdentifier("workspace.utilityStrip")
     }
-}
 
-private extension WorkspaceRootView {
     var displayFocusTriggerButton: some View {
         Button {
             store.displayFocusState.isDisplayFocusSheetPresented = true
@@ -303,8 +330,33 @@ private extension WorkspaceRootView {
         .accessibilityIdentifier("workspace.displayFocusButton")
     }
 
-    var compactToolsMenu: some View {
+    func tailnetSignInButton(
+        _ action: TailnetJoinAction,
+        perform: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
+        Button {
+            perform(action)
+        } label: {
+            Label(action.title, systemImage: "point.3.connected.trianglepath.dotted")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.regular)
+        .accessibilityIdentifier("workspace.tailnetSignInButton")
+    }
+
+    func compactToolsMenu(
+        signInAction: TailnetJoinAction?,
+        performTailnetAction: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
         Menu {
+            if let signInAction {
+                Button {
+                    performTailnetAction(signInAction)
+                } label: {
+                    Label(signInAction.title, systemImage: "point.3.connected.trianglepath.dotted")
+                }
+            }
             Button {
                 store.displayFocusState.isDisplayFocusSheetPresented = true
             } label: {
