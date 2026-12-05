@@ -33,7 +33,7 @@ export function Hero() {
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
             The command and disk image install Vetro Host on macOS 26 or later. The iPhone and iPad client is in
             the same repository. Local network is in the free client tier. Tailscale and your own tunnel are in
-            Vetro Personal, and in builds compiled with billing disabled.
+            Vetro Personal.
           </p>
         </div>
         <dl className="mt-14 grid grid-cols-2 border-t border-l border-border lg:grid-cols-4">

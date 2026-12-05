@@ -1,14 +1,25 @@
+import type { ReactNode } from "react";
+
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { site } from "@/lib/site";
 
-const faqs = [
+const faqs: readonly { readonly q: string; readonly a: ReactNode }[] = [
   {
     q: "What do I install on the Mac?",
     a: `Vetro Host ${site.version}, the current public pre-release. Install it with: ${site.brewCommand}. Or download ${site.dmgName}. It requires macOS 26 or later and updates through Sparkle.`,
   },
   {
     q: "Where is the iPhone and iPad app?",
-    a: "Published GitHub releases are Vetro Host disk images. The iPhone and iPad client is in the same repository, and you can compile it from source. Official client builds use StoreKit 2.",
+    a: (
+      <>
+        Published GitHub releases are Vetro Host disk images. The iPhone and iPad client is in the same repository.
+        Official client builds use StoreKit 2. Building it is documented in the{" "}
+        <a className="underline underline-offset-4" href={site.selfBuildUrl}>
+          self-building guide
+        </a>
+        .
+      </>
+    ),
   },
   {
     q: "Which systems does it require?",
@@ -38,7 +49,7 @@ const faqs = [
     q: "How do I report a security issue?",
     a: `Email ${site.securityEmail} or open a private GitHub Security Advisory. Include steps, the version, and the impact. Do not file a public issue for a vulnerability.`,
   },
-] as const;
+];
 
 export function Faq() {
   return (

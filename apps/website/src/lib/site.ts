@@ -110,6 +110,8 @@ export const plans = [
   {
     name: "Self-build",
     price: "MIT source",
-    body: "Compile with billing disabled. Local network, Tailscale, and your own tunnel stay unlocked, with no StoreKit prompts. A Comonad-hosted relay is not part of this beta.",
+    body: "Building Vetro yourself is documented separately.",
+    href: site.selfBuildUrl,
+    link: "Self-building guide",
   },
 ] as const;

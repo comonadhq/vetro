@@ -20,6 +20,11 @@ export function Plans() {
             <h3 className="text-base font-medium">{plan.name}</h3>
             <p className="mt-2 font-mono text-sm">{plan.price}</p>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">{plan.body}</p>
+            {"href" in plan && plan.href ? (
+              <a className="mt-4 inline-block text-sm underline underline-offset-4" href={plan.href}>
+                {plan.link}
+              </a>
+            ) : null}
           </li>
         ))}
       </ul>
