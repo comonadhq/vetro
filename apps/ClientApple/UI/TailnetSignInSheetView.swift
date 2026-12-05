@@ -13,6 +13,7 @@ struct TailnetSignInSheetView: View {
     @State private var deviceName: String
     @State private var hasStarted: Bool
     @State private var closedSignInURL: URL?
+    @State private var signInHereURL: URL?
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
 
@@ -37,6 +38,15 @@ struct TailnetSignInSheetView: View {
         return url
     }
 
+    private var browserURL: URL? {
+        guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL,
+              store.signInApprovalOffer == nil || signInHereURL == url
+        else {
+            return nil
+        }
+        return url
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -49,6 +59,10 @@ struct TailnetSignInSheetView: View {
                     Text("Name on your tailnet")
                 } footer: {
                     Text("This device joins as \(nodeName.rawValue).")
+                }
+
+                if hasStarted, let offer = store.signInApprovalOffer {
+                    SignInApprovalSection(store: store, offer: offer)
                 }
 
                 Section {
@@ -105,11 +119,12 @@ struct TailnetSignInSheetView: View {
         switch TailnetSignInLine(
             state: store.signInSheetNodeState,
             isStalled: stalledKey == stallKey,
-            isBrowserClosed: awaitingSignInURL != nil && closedSignInURL == awaitingSignInURL
+            isBrowserClosed: awaitingSignInURL != nil && browserURL == nil
         ) {
         case .continueSignIn:
-            Button("Continue Sign-In") {
+            Button(store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
                 closedSignInURL = nil
+                signInHereURL = awaitingSignInURL
             }
         case .signIn:
             Button(TailnetJoinAction.signIn.title) {
@@ -153,10 +168,7 @@ struct TailnetSignInSheetView: View {
     private var signInPrompt: Binding<SafariSignInPrompt?> {
         Binding(
             get: {
-                guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL else {
-                    return nil
-                }
-                return SafariSignInPrompt(url: url)
+                browserURL.map(SafariSignInPrompt.init(url:))
             },
             set: { prompt in
                 if prompt == nil {
