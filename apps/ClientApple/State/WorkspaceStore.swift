@@ -161,7 +161,6 @@ final class WorkspaceStore {
     let networkPathMonitor: (any NetworkPathMonitoring)?
     let failoverConfig: FailoverConfiguration
     let surfaceRequestTimeout: Duration
-    let clientDeviceName: String
     let clock: @Sendable () -> Int64
     private let enableBonjour: Bool
     private var bonjourBrowser: BonjourDiscoveryBrowser?
@@ -177,7 +176,6 @@ final class WorkspaceStore {
         videoRenderer: HardwareVideoRenderer = HardwareVideoRenderer(),
         faceIDLockController: FaceIDLockController = FaceIDLockController(),
         enableBonjour: Bool = true,
-        clientDeviceName: String = "Vetro Client",
         clock: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) },
         transportFactory: @escaping QRScannerAdapter.TransportFactory = {
             LiveClientTransportSession(clientStaticKey: $0)
@@ -207,7 +205,6 @@ final class WorkspaceStore {
         self.videoRenderer = videoRenderer
         self.faceIDLockController = faceIDLockController
         self.enableBonjour = enableBonjour
-        self.clientDeviceName = clientDeviceName
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
@@ -241,6 +238,10 @@ final class WorkspaceStore {
                 _ = self?.applyScenePhaseChangeSynchronously(.background, targetWindows: scene?.windows)
             }
         )
+    }
+
+    var clientDeviceName: String {
+        tailnetSettings.deviceName ?? ClientTailnetSettings.deviceModelName()
     }
 
     func startDiscoveryAndLoad() async {

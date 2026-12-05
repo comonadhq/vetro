@@ -5,6 +5,7 @@ import UIKit
 struct ClientTailnetSettings {
     static let remoteAccessOffKey = "uk.co.comonad.vetro.client.tailnet.remoteAccessOff"
     static let nodeNameKey = "uk.co.comonad.vetro.client.tailnet.nodeName"
+    static let deviceNameKey = "uk.co.comonad.vetro.client.tailnet.deviceName"
     static let hasStoredSignInKey = "uk.co.comonad.vetro.client.tailnet.hasStoredSignIn"
 
     private let defaults: UserDefaults
@@ -27,6 +28,14 @@ struct ClientTailnetSettings {
 
     func setNodeName(_ name: TailnetNodeName) {
         defaults.set(name.rawValue, forKey: Self.nodeNameKey)
+    }
+
+    var deviceName: String? {
+        defaults.string(forKey: Self.deviceNameKey)
+    }
+
+    func setDeviceName(_ name: String) {
+        defaults.set(name, forKey: Self.deviceNameKey)
     }
 
     var hasStoredSignIn: Bool {

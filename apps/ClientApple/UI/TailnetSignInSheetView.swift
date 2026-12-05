@@ -10,11 +10,16 @@ struct TailnetSignInSheetView: View {
 
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
-    @State private var deviceName = ClientTailnetSettings.deviceModelName()
+    @State private var deviceName: String
     @State private var hasStarted = false
     @State private var closedSignInURL: URL?
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
+
+    init(store: WorkspaceStore) {
+        self.store = store
+        _deviceName = State(initialValue: store.clientDeviceName)
+    }
 
     private var nodeName: TailnetNodeName {
         TailnetNodeName.vetroNode(deviceName: deviceName)

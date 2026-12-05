@@ -124,6 +124,30 @@ struct ClientTailnetJoinTests {
         #expect(store.tailnetCommand == .stop)
     }
 
+    @Test("A pairing sends the device name from the tailnet name field, so the Host can tell two phones apart")
+    func pairingSendsTheTailnetDeviceName() async throws {
+        let settings = try makeIsolatedTailnetSettings()
+        let signInStore = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: settings
+        )
+        await signInStore.handleScenePhaseChange(.active)
+        await signInStore.signInToTailnet(deviceName: "Alex iPhone")
+        let transport = FakePairingTransport()
+        let store = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
+            billing: nil,
+            tailnetSettings: settings,
+            transportFactory: { _ in transport }
+        )
+
+        _ = try await store.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
+
+        let sentNames = await transport.pairCalls.map(\.clientName)
+        #expect(sentNames == ["Alex iPhone"])
+    }
+
     @Test("A version 1 QR shows Update Vetro on this Mac and pairs nothing")
     func versionOneQRAsksForHostUpdate() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
@@ -178,6 +202,20 @@ struct ClientTailnetJoinTests {
         tailnetSettings: ClientTailnetSettings,
         transport: RecordingRouteTransport = RecordingRouteTransport()
     ) -> WorkspaceStore {
+        makeJoinStore(
+            driver: driver,
+            billing: billing,
+            tailnetSettings: tailnetSettings,
+            transportFactory: { _ in transport }
+        )
+    }
+
+    private func makeJoinStore(
+        driver: RecordingTailnetNodeDriver,
+        billing: CountingStoreKitClient?,
+        tailnetSettings: ClientTailnetSettings,
+        transportFactory: @escaping QRScannerAdapter.TransportFactory
+    ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let entitlement = billing.map {
             StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: $0)
@@ -190,7 +228,7 @@ struct ClientTailnetJoinTests {
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
             clock: { 1500 },
-            transportFactory: { _ in transport },
+            transportFactory: transportFactory,
             clientTailnet: makeTestClientTailnet(driver: driver),
             tailnetSettings: tailnetSettings,
             networkPathMonitor: nil

@@ -208,6 +208,7 @@ extension WorkspaceStore {
             return
         }
         let nodeName = TailnetNodeName.vetroNode(deviceName: deviceName)
+        tailnetSettings.setDeviceName(deviceName)
         tailnetSettings.setNodeName(nodeName)
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.signIn(nodeName: nodeName)
