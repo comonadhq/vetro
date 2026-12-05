@@ -42,9 +42,36 @@ struct TailnetHostServingTests {
         let relayFlowPort: NWEndpoint.Port = 50123
         let driver = FakeTailnetNodeDriver(relaySources: [relayFlowPort.rawValue: relayFlowPeer])
 
-        let peer = classifyRelayFlow(.hostPort(host: NWEndpoint.Host(sourceHost), port: relayFlowPort), driver: driver)
+        let flow = classifyRelayFlow(.hostPort(host: NWEndpoint.Host(sourceHost), port: relayFlowPort), driver: driver)
 
-        #expect(peer == expectedPeer)
+        #expect(flow?.peer == expectedPeer)
+    }
+
+    @Test("A rejected dial closes the relay flow of the tailnet peer that the Host saw at accept")
+    func rejectedDialClosesTheRelayFlowOfItsAcceptedPeer() async throws {
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(),
+            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+        )
+        let host = try await ServedHostTailnet.start(driver: driver)
+        let client = ClientQuicTransport(clientStaticKey: host.clientKey)
+        await driver.holdNext(.whois)
+        let dial = Task {
+            try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+        await driver.untilHeld()
+        driver.reassignRelaySources(relaySourcesForAnyClientPort(TailnetEndpoint(address: "100.64.0.3", port: 41641)))
+        await driver.releaseHeld()
+
+        await #expect(throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")) {
+            try await dial.value
+        }
+        let dialPort = try #require(driver.classifiedPorts.first)
+        #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
+        #expect(await driver.calls.filter(\.closesAFlow) == [.closeFlow(loopbackPort: dialPort, peer: relayFlowPeer)])
+
+        await client.close()
+        await host.tearDown()
     }
 
     @Test("A node that leaves the running state removes the verifier and ends the tailnet Session")

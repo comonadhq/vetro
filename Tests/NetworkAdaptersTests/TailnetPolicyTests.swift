@@ -120,7 +120,7 @@ struct TailnetPolicyTests {
         let dialPort = try #require(driver.classifiedPorts.first)
         #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
         let flowCloses = await driver.calls.filter(\.closesAFlow)
-        #expect(flowCloses == [.closeFlow(loopbackPort: dialPort)])
+        #expect(flowCloses == [.closeFlow(loopbackPort: dialPort, peer: relaySource(from: clientAddress))])
 
         await intruder.close()
         await host.tearDown()
@@ -149,7 +149,7 @@ struct TailnetPolicyTests {
 
         #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
         let flowCloses = await driver.calls.filter(\.closesAFlow)
-        #expect(flowCloses == [.closeFlow(loopbackPort: redialPort)])
+        #expect(flowCloses == [.closeFlow(loopbackPort: redialPort, peer: relaySource(from: clientAddress))])
         #expect(await host.arbiter.activeSessionID == liveSession)
 
         await driver.releaseHeld()

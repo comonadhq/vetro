@@ -282,7 +282,9 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 			len(flowPorts), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
 	}
 	for port := range flowPorts {
-		host.CloseRelayFlow(port)
+		if source, ok := host.RelaySource(port); ok {
+			host.CloseRelayFlow(port, source)
+		}
 	}
 	deadline := time.Now().Add(liveWaitLimit)
 	for len(openFlows()) != 0 && time.Now().Before(deadline) {

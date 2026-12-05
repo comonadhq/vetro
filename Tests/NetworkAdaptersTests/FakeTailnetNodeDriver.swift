@@ -13,7 +13,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case logout
         case stop
         case startRelay(tailnetPort: UInt16, loopbackPort: UInt16)
-        case closeFlow(loopbackPort: UInt16)
+        case closeFlow(loopbackPort: UInt16, peer: TailnetEndpoint)
         case openPacketPath(TailnetStableNodeID)
         case closePacketPath(port: UInt16)
         case closeRelays
@@ -59,7 +59,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var gatesStatusReads = false
     private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
     private var statusReadArrival: CheckedContinuation<Void, Never>?
-    private let relaySources: [UInt16: TailnetEndpoint]
+    private let relaySources: Mutex<[UInt16: TailnetEndpoint]>
     private let classified = Mutex<Set<UInt16>>([])
 
     init(
@@ -67,11 +67,15 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         relaySources: [UInt16: TailnetEndpoint] = [:]
     ) {
         scriptedStatus = status
-        self.relaySources = relaySources
+        self.relaySources = Mutex(relaySources)
     }
 
     nonisolated var classifiedPorts: Set<UInt16> {
         classified.withLock { $0 }
+    }
+
+    nonisolated func reassignRelaySources(_ sources: [UInt16: TailnetEndpoint]) {
+        relaySources.withLock { $0 = sources }
     }
 
     func scriptStatus(_ status: TailnetNodeStatus) {
@@ -205,11 +209,11 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
         classified.withLock { _ = $0.insert(port) }
-        return relaySources[port]
+        return relaySources.withLock { $0[port] }
     }
 
-    func closeFlow(loopbackPort: UInt16) async {
-        calls.append(.closeFlow(loopbackPort: loopbackPort))
+    func closeFlow(loopbackPort: UInt16, peer: TailnetEndpoint) async {
+        calls.append(.closeFlow(loopbackPort: loopbackPort, peer: peer))
     }
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
@@ -242,7 +246,11 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 }
 
+func relaySource(from address: String) -> TailnetEndpoint {
+    TailnetEndpoint(address: address, port: 41641)
+}
+
 func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
-    let source = TailnetEndpoint(address: address, port: 41641)
+    let source = relaySource(from: address)
     return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }

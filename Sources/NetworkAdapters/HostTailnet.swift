@@ -230,40 +230,35 @@ enum HostQuicIngress: Sendable {
         }
     }
 
-    func remoteAddress(of connection: NWConnection) -> String? {
+    func source(of connection: NWConnection) -> (remoteAddress: String?, relayFlow: RelayFlow?) {
         switch self {
         case let .network(remoteAddress):
-            remoteAddress(connection)
+            return (remoteAddress(connection), nil)
         case let .tailnetRelay(driver):
-            classifyRelayFlow(connection.endpoint, driver: driver)?.address
+            let flow = classifyRelayFlow(connection.endpoint, driver: driver)
+            return (flow?.peer.address, flow)
         }
     }
 
-    func closeRejectedFlow(of connection: NWConnection) async {
-        switch self {
-        case .network:
-            break
-        case let .tailnetRelay(driver):
-            if let port = relayFlowPort(of: connection.endpoint) {
-                await driver.closeFlow(loopbackPort: port)
-            }
+    func closeRejectedFlow(_ flow: RelayFlow?) async {
+        guard case let .tailnetRelay(driver) = self, let flow else {
+            return
         }
+        await driver.closeFlow(loopbackPort: flow.loopbackPort, peer: flow.peer)
     }
 }
 
-func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> TailnetEndpoint? {
-    guard let port = relayFlowPort(of: source),
-          let peer = driver.tailnetSource(ofLoopbackPort: port),
+struct RelayFlow: Equatable, Sendable {
+    let loopbackPort: UInt16
+    let peer: TailnetEndpoint
+}
+
+func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> RelayFlow? {
+    guard case let .hostPort(.ipv4(sourceAddress), port) = source, sourceAddress.isLoopback,
+          let peer = driver.tailnetSource(ofLoopbackPort: port.rawValue),
           TailscaleAddressClassifier.isTailscaleIPAddress(peer.address)
     else {
         return nil
     }
-    return peer
-}
-
-private func relayFlowPort(of source: NWEndpoint) -> UInt16? {
-    guard case let .hostPort(.ipv4(sourceAddress), port) = source, sourceAddress.isLoopback else {
-        return nil
-    }
-    return port.rawValue
+    return RelayFlow(loopbackPort: port.rawValue, peer: peer)
 }

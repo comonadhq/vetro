@@ -92,8 +92,8 @@ public struct TailnetLibraryNode: Sendable {
         return source.map(takeString)
     }
 
-    public func closeFlow(loopbackPort: UInt16) throws(TailnetLibraryError) {
-        try check(VetroTailnetCloseFlow(handle, loopbackPort))
+    public func closeFlow(loopbackPort: UInt16, peerAddress: String, peerPort: UInt16) throws(TailnetLibraryError) {
+        try check(peerAddress.withCString { VetroTailnetCloseFlow(handle, loopbackPort, $0, peerPort) })
     }
 
     public func closeRelays() throws(TailnetLibraryError) {

@@ -83,7 +83,7 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
         nil
     }
 
-    func closeFlow(loopbackPort _: UInt16) async {}
+    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
         throw .peerNotFound(node)

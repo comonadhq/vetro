@@ -35,6 +35,8 @@ type Config struct {
 	MaxFlows         int
 	MaxFlowsPerNode  int
 	NodeOf           func(netip.Addr) (node string, ok bool)
+
+	flowSourcePort uint16
 }
 
 // Relay copies datagrams between tailnet peers and 127.0.0.1:LoopbackPort.
@@ -46,6 +48,7 @@ type Config struct {
 // its own node. With no such flow, the Relay drops the new peer.
 type Relay struct {
 	target          *net.UDPAddr
+	flowSource      *net.UDPAddr
 	idle            time.Duration
 	deniedDelay     time.Duration
 	maxFlows        int
@@ -78,8 +81,10 @@ type flow struct {
 }
 
 func Start(cfg Config) *Relay {
+	loopback := netip.AddrFrom4([4]byte{127, 0, 0, 1})
 	r := &Relay{
-		target:          net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), cfg.LoopbackPort)),
+		target:          net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, cfg.LoopbackPort)),
+		flowSource:      net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, cfg.flowSourcePort)),
 		idle:            cfg.IdleTimeout,
 		deniedDelay:     cfg.DeniedCloseDelay,
 		maxFlows:        cfg.MaxFlows,
@@ -110,15 +115,16 @@ func (r *Relay) PeerForLoopbackPort(port uint16) (netip.AddrPort, bool) {
 	return f.peer, true
 }
 
-// CloseFlow closes the flow that uses the given local port of its loopback
-// socket DeniedCloseDelay after the first call. Until then the flow carries
-// datagrams in both directions, such as a denial reply, and that traffic does
-// not delay the close. Each other flow stays open. A port with no flow is a no-op.
-func (r *Relay) CloseFlow(port uint16) {
+// CloseFlow closes the flow of peer that uses the given local port of its
+// loopback socket DeniedCloseDelay after the first call. Until then the flow
+// carries datagrams in both directions, such as a denial reply, and that
+// traffic does not delay the close. Each other flow stays open. A port with no
+// flow, or with the flow of another peer, is a no-op.
+func (r *Relay) CloseFlow(port uint16, peer netip.AddrPort) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	f, ok := r.byPort[port]
-	if !ok {
+	if !ok || f.peer != peer {
 		return
 	}
 	if f.closeAtNs.CompareAndSwap(noCloseTime, int64(time.Since(r.epoch)+r.deniedDelay)) {
@@ -224,7 +230,7 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 		r.forgetFlowLocked(oldest)
 		oldest.conn.Close()
 	}
-	conn, err := net.DialUDP("udp4", nil, r.target)
+	conn, err := net.DialUDP("udp4", r.flowSource, r.target)
 	if err != nil {
 		return nil, false
 	}

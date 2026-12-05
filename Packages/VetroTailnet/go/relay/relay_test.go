@@ -399,7 +399,7 @@ func TestCloseFlowOfAQuietFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *test
 	}
 	time.Sleep(3 * deniedDelay)
 
-	r.CloseFlow(portOf[rejected])
+	r.CloseFlow(portOf[rejected], rejected)
 	if _, err := target.conn.WriteToUDPAddrPort([]byte("denied"), netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), portOf[rejected])); err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *te
 	tailnet.send(peer.String(), "dial")
 	port := target.next(t).addr.Port()
 
-	r.CloseFlow(port)
+	r.CloseFlow(port, peer)
 	closedBy := time.Now().Add(deniedDelay + margin)
 	for {
 		if _, ok := r.PeerForLoopbackPort(port); !ok {
@@ -450,6 +450,66 @@ func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *te
 		tailnet.send(peer.String(), "keep sending")
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+func TestCloseFlowForAnIdledOutPeerKeepsTheFlowOfTheNextPeerOnTheSameLoopbackPort(t *testing.T) {
+	const idle, deniedDelay, margin = 300 * time.Millisecond, 50 * time.Millisecond, 300 * time.Millisecond
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	port := freeLoopbackPort(t)
+	peerA := netip.MustParseAddrPort("100.101.9.9:41000")
+	peerB := netip.MustParseAddrPort("100.101.1.1:41000")
+	r := startRelay(t, relay.WithFlowSourcePort(relay.Config{
+		Listeners:        []net.PacketConn{tailnet},
+		LoopbackPort:     target.port(),
+		IdleTimeout:      idle,
+		DeniedCloseDelay: deniedDelay,
+		MaxFlows:         8,
+		MaxFlowsPerNode:  4,
+		NodeOf:           nodePerAddress,
+	}, port))
+	tailnet.send(peerA.String(), "a")
+	if got := target.next(t).addr.Port(); got != port {
+		t.Fatalf("peer A flow sends from loopback port %d; want %d", got, port)
+	}
+	acceptedPeer, ok := r.PeerForLoopbackPort(port)
+	if !ok || acceptedPeer != peerA {
+		t.Fatalf("PeerForLoopbackPort(%d) = %v, %v at accept; want %v, true", port, acceptedPeer, ok, peerA)
+	}
+	deadline := time.Now().Add(waitLimit)
+	for {
+		if _, ok := r.PeerForLoopbackPort(port); !ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("peer A flow on loopback port %d stayed open past %v", port, waitLimit)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tailnet.send(peerB.String(), "b")
+	if got := target.next(t).addr.Port(); got != port {
+		t.Fatalf("peer B flow sends from loopback port %d; want %d", got, port)
+	}
+
+	r.CloseFlow(port, acceptedPeer)
+	keepUntil := time.Now().Add(deniedDelay + margin)
+	for time.Now().Before(keepUntil) {
+		if got, ok := r.PeerForLoopbackPort(port); !ok || got != peerB {
+			t.Fatalf("after a close for peer A, PeerForLoopbackPort(%d) = %v, %v; want %v, true", port, got, ok, peerB)
+		}
+		tailnet.send(peerB.String(), "keep sending")
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func freeLoopbackPort(t *testing.T) uint16 {
+	t.Helper()
+	conn, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	return conn.LocalAddr().(*net.UDPAddr).AddrPort().Port()
 }
 
 func TestANewFlowFromANodeAtItsLimitReplacesItsLeastRecentlyUsedFlow(t *testing.T) {

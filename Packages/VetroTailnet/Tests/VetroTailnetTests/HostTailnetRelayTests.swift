@@ -186,8 +186,8 @@ private final class FlowRecordingDriver: TailnetNodeDriver {
         try await base.startRelay(tailnetPort: tailnetPort, loopbackPort: loopbackPort)
     }
 
-    func closeFlow(loopbackPort: UInt16) async {
-        await base.closeFlow(loopbackPort: loopbackPort)
+    func closeFlow(loopbackPort: UInt16, peer: TailnetEndpoint) async {
+        await base.closeFlow(loopbackPort: loopbackPort, peer: peer)
     }
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
