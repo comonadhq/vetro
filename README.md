@@ -40,7 +40,7 @@ Vetro is open-source remote control for a Mac you own. `VetroHost` is a menu bar
 
 > **Status:** Beta. The current Host pre-release is [`v0.2.0-beta.2`](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
-The macOS Host is free in every build. App Store builds of the Client check entitlements on device with StoreKit 2 and no third-party billing SDK. Compiling with `VETRO_DISABLE_BILLING` sets `EntitlementMode.buildDefault` to `.selfBuilt` and skips that check. The self-build rules are in [docs/self-building.md](./docs/self-building.md) and [ADR 0004](./docs/adr/0004-storekit-and-self-build.md).
+The macOS Host is free in every build. App Store builds of the Client check entitlements on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
 ## Features
 
@@ -103,12 +103,7 @@ The iPhone and iPad Client is not in the cask or the DMG. Build it from source. 
 
 ## Build from Source
 
-Prerequisites, from [docs/self-building.md](./docs/self-building.md):
-
-- macOS 26 or later, and Xcode 26 or later (Swift tools 6.2, Swift 6 language mode)
-- iOS 26 or iPadOS 26 or later to run the Client
-- XcodeGen (`brew install xcodegen`)
-- An Apple ID for signing. A free account signs personal builds for 7 days.
+The apps need macOS 26, Xcode 26, and XcodeGen (`brew install xcodegen`). The iPhone and iPad Client also needs iOS 26 or iPadOS 26.
 
 ```sh
 git clone https://github.com/comonadhq/vetro.git
@@ -117,16 +112,9 @@ swift test -Xswiftc -warnings-as-errors
 xcodegen generate --project apps
 ```
 
-Open `apps/Vetro.xcodeproj`. `xcodegen` reads [`project.yml`](./project.yml).
+Open `apps/Vetro.xcodeproj`. `xcodegen` reads [`project.yml`](./project.yml). Schemes `VetroHost` and `VetroClient` build the macOS Host and the iPhone and iPad Client. The generated project is gitignored.
 
-| Scheme | What it builds |
-|---|---|
-| `VetroHost` | macOS Host. Release keeps the Sparkle feed from `Config/Base.xcconfig`. |
-| `VetroHostSelfHosted` | macOS Host with `VETRO_DISABLE_BILLING` and an empty Sparkle feed (`Config/SelfHosted.xcconfig`). |
-| `VetroClient` | iPhone and iPad Client. Release uses StoreKit 2. |
-| `VetroClientSelfHosted` | Client with `VETRO_DISABLE_BILLING`. |
-
-Set your own team and bundle identifiers before you archive. The generated project is `apps/Vetro.xcodeproj` and is not committed.
+Billing-disabled builds stay in [docs/self-building.md](./docs/self-building.md). This README does not repeat that procedure.
 
 ### Verification
 
