@@ -9,6 +9,8 @@ PeerIdentities == Users \cup {"tag"}
 Listeners == {"none", "lan", "relay"}
 FlowBranches == {"unclassified", "lan", "tailnet"}
 FlowStages == {"idle", "accepted", "classified", "whois_passed", "signer_passed", "noise"}
+Sides == {"host", "client"}
+Requests == 1..2
 
 VARIABLES
     clientTier,
@@ -36,7 +38,17 @@ VARIABLES
     flowBranch,
     flowStage,
     flowWhoisPassed,
-    flowSignerPassed
+    flowSignerPassed,
+    hostKeyExpired,
+    clientKeyExpired,
+    pairings,
+    nodeLossKeptLAN,
+    nextRequest,
+    approvableRequests,
+    approvalPrompt,
+    approvalClick,
+    clickedRequests,
+    openedRequests
 
 clientSessionVars == <<
     clientTier,
@@ -59,7 +71,9 @@ tailnetSessionVars == <<tailnetSessionPeer, tailnetSessionSigner>>
 relayFlowVars == <<flowListener, flowTailnetPeer, flowBranch, flowStage, flowWhoisPassed, flowSignerPassed>>
 clientVars == <<clientSessionVars, clientNodeVars>>
 hostIngressVars == <<hostPolicyVars, tailnetSessionVars, relayFlowVars>>
-vars == <<clientVars, hostIngressVars>>
+nodeLossVars == <<hostKeyExpired, clientKeyExpired, pairings, nodeLossKeptLAN>>
+approvalVars == <<nextRequest, approvableRequests, approvalPrompt, approvalClick, clickedRequests, openedRequests>>
+vars == <<clientVars, hostIngressVars, nodeLossVars, approvalVars>>
 
 SignerPolicyAllows(signers, othersAllowed, peer) ==
     peer \in signers \/ othersAllowed
@@ -99,6 +113,16 @@ Init ==
     /\ flowStage = "idle"
     /\ flowWhoisPassed = FALSE
     /\ flowSignerPassed = FALSE
+    /\ hostKeyExpired = FALSE
+    /\ clientKeyExpired = FALSE
+    /\ pairings = Sides
+    /\ nodeLossKeptLAN = TRUE
+    /\ nextRequest = 1
+    /\ approvableRequests = {}
+    /\ approvalPrompt = 0
+    /\ approvalClick = 0
+    /\ clickedRequests = {}
+    /\ openedRequests = {}
 
 ResetRelayFlow ==
     /\ flowListener' = "none"
@@ -232,6 +256,8 @@ BeginTailscaleDial(peer) ==
     /\ clientTier = "personal"
     /\ clientNodeRunning
     /\ hostAccount \in Users
+    /\ ~hostKeyExpired
+    /\ ~clientKeyExpired
     /\ flowStage = "idle"
     /\ handshakePhase' = "dialed"
     /\ pendingWhoisVerified' = FALSE
@@ -373,7 +399,87 @@ FinishLANFlow ==
     /\ ResetRelayFlow
     /\ UNCHANGED <<hostPolicyVars, tailnetSessionVars, clientVars>>
 
-Next ==
+NodeLossUnchanged ==
+    UNCHANGED <<clientTier, pairedHostsPreserved, displacedRoute, policyAllowsPeer, freeDialedTailscale, probePreemptedSession, clientForeground, savedSigners, allowsOtherPeers, tailnetSessionVars, approvalVars>>
+
+LANKeptThroughStep ==
+    nodeLossKeptLAN /\ (activeSessionRoute = "lan" => activeSessionRoute' = "lan")
+
+SignOut(side) ==
+    /\ IF side = "host"
+       THEN /\ hostAccount \in Users
+            /\ hostAccount' = "none"
+            /\ hostKeyExpired' = FALSE
+            /\ UNCHANGED <<clientNodeRunning, clientNodeSaved, clientKeyExpired>>
+       ELSE /\ clientNodeSaved
+            /\ clientNodeSaved' = FALSE
+            /\ clientNodeRunning' = FALSE
+            /\ clientKeyExpired' = FALSE
+            /\ UNCHANGED <<hostAccount, hostKeyExpired>>
+    /\ EndTailnetSession
+    /\ AbortRelayFlow
+    /\ UNCHANGED pairings
+    /\ nodeLossKeptLAN' = LANKeptThroughStep
+    /\ NodeLossUnchanged
+
+KeyExpires(side) ==
+    /\ IF side = "host"
+       THEN /\ hostAccount \in Users
+            /\ ~hostKeyExpired
+            /\ hostKeyExpired' = TRUE
+            /\ UNCHANGED clientKeyExpired
+       ELSE /\ clientNodeSaved
+            /\ ~clientKeyExpired
+            /\ clientKeyExpired' = TRUE
+            /\ UNCHANGED hostKeyExpired
+    /\ EndTailnetSession
+    /\ AbortRelayFlow
+    /\ UNCHANGED <<hostAccount, clientNodeRunning, clientNodeSaved, pairings>>
+    /\ nodeLossKeptLAN' = LANKeptThroughStep
+    /\ NodeLossUnchanged
+
+Renew(side) ==
+    /\ IF side = "host"
+       THEN /\ hostKeyExpired
+            /\ hostKeyExpired' = FALSE
+            /\ UNCHANGED clientKeyExpired
+       ELSE /\ clientKeyExpired
+            /\ clientKeyExpired' = FALSE
+            /\ UNCHANGED hostKeyExpired
+    /\ UNCHANGED <<clientVars, hostIngressVars, pairings, nodeLossKeptLAN, approvalVars>>
+
+ReceiveSignInRequest(urlValid) ==
+    /\ nextRequest \in Requests
+    /\ activeSessionRoute \in {"lan", "tailscale"}
+    /\ IF activeSessionRoute = "lan" /\ urlValid
+       THEN /\ approvableRequests' = approvableRequests \cup {nextRequest}
+            /\ approvalPrompt' = nextRequest
+       ELSE /\ UNCHANGED approvableRequests
+            /\ approvalPrompt' = 0
+    /\ nextRequest' = nextRequest + 1
+    /\ UNCHANGED <<approvalClick, clickedRequests, openedRequests>>
+    /\ UNCHANGED <<clientVars, hostIngressVars, nodeLossVars>>
+
+ClickApprove ==
+    /\ approvalPrompt # 0
+    /\ approvalClick = 0
+    /\ approvalClick' = approvalPrompt
+    /\ clickedRequests' = clickedRequests \cup {approvalPrompt}
+    /\ UNCHANGED <<nextRequest, approvableRequests, approvalPrompt, openedRequests>>
+    /\ UNCHANGED <<clientVars, hostIngressVars, nodeLossVars>>
+
+HandleApproveClick ==
+    /\ approvalClick # 0
+    /\ LET request == approvalClick IN
+       IF request = approvalPrompt
+       THEN /\ openedRequests' = openedRequests \cup {request}
+            /\ approvalPrompt' = 0
+       ELSE UNCHANGED <<openedRequests, approvalPrompt>>
+    /\ approvalClick' = 0
+    /\ UNCHANGED <<nextRequest, approvableRequests, clickedRequests>>
+    /\ UNCHANGED <<clientVars, hostIngressVars, nodeLossVars>>
+
+TransportNext ==
     \/ UpgradeToPersonal
     \/ DowngradeToFree
     \/ StartClientNode
@@ -402,6 +508,15 @@ Next ==
     \/ RelayFlowEntersNoise
     \/ LANFlowEntersNoise
     \/ FinishLANFlow
+
+Next ==
+    \/ (TransportNext /\ UNCHANGED <<nodeLossVars, approvalVars>>)
+    \/ \E side \in Sides : SignOut(side)
+    \/ \E side \in Sides : KeyExpires(side)
+    \/ \E side \in Sides : Renew(side)
+    \/ \E urlValid \in BOOLEAN : ReceiveSignInRequest(urlValid)
+    \/ ClickApprove
+    \/ HandleApproveClick
 
 Spec == Init /\ [][Next]_vars
 
@@ -432,6 +547,16 @@ TypeOK ==
     /\ flowStage \in FlowStages
     /\ flowWhoisPassed \in BOOLEAN
     /\ flowSignerPassed \in BOOLEAN
+    /\ hostKeyExpired \in BOOLEAN
+    /\ clientKeyExpired \in BOOLEAN
+    /\ pairings \subseteq Sides
+    /\ nodeLossKeptLAN \in BOOLEAN
+    /\ nextRequest - 1 \in Requests \cup {0}
+    /\ approvableRequests \subseteq Requests
+    /\ approvalPrompt \in Requests \cup {0}
+    /\ approvalClick \in Requests \cup {0}
+    /\ clickedRequests \subseteq Requests
+    /\ openedRequests \subseteq Requests
 
 ActiveTailscaleMatchesPolicy ==
     activeSessionRoute = "tailscale" => (activeTailscaleAuthorized /\ policyAllowsPeer)
@@ -471,5 +596,24 @@ ReauthEvictsOldSessions ==
         /\ hostAccount \in Users
         /\ tailnetSessionSigner = hostAccount
         /\ (tailnetSessionPeer = hostAccount \/ allowsOtherPeers)
+
+NodeLost ==
+    \/ hostAccount = "none"
+    \/ hostKeyExpired
+    \/ ~clientNodeSaved
+    \/ ~clientNodeRunning
+    \/ clientKeyExpired
+
+NodeLossEndsTailnetSessions ==
+    NodeLost => ~TailnetSessionLive
+
+NodeLossKeepsPairingsAndLAN ==
+    /\ pairings = Sides
+    /\ nodeLossKeptLAN
+
+ApprovalOpensOnlyAfterClick ==
+    \A request \in openedRequests :
+        /\ request \in clickedRequests
+        /\ request \in approvableRequests
 
 ====
