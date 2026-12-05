@@ -31,6 +31,6 @@ Create a Vercel project from this repository with:
 - Framework preset: Next.js
 - Production domain: `vetro.comonad.co.uk`
 
-No environment variables are required. The install command, DMG URL, and version string live in `src/lib/site.ts`. Update that file when a new Vetro Host release is published.
+No environment variables are required. The install command, DMG URL, and version string live in `src/lib/site.ts`. Update that file when a new Mac release is published.
 
 GitHub Actions runs lint, type-check, and build only when `apps/website` or `.github/workflows/website.yml` changes. The macOS CI workflow ignores those paths.

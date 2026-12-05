@@ -19,7 +19,7 @@ export function softwareApplicationJsonLd() {
       price: "0",
       priceCurrency: "USD",
       description:
-        "Vetro Host for macOS is free. The official iOS client has a free local-network tier and a paid Personal tier.",
+        "Vetro for Mac is free. Vetro for iPhone and iPad has a free local-network tier and a paid Personal tier.",
     },
     featureList: [
       "Local network remote control over QUIC",
@@ -41,6 +41,7 @@ export function softwareApplicationJsonLd() {
       url: site.comonadUrl,
     },
     sameAs: [site.githubUrl],
-    softwareRequirements: "macOS 26 or later for Vetro Host. iOS 26 or iPadOS 26 or later for the client.",
+    softwareRequirements:
+      "macOS 26 or later for Vetro for Mac. iOS 26 or iPadOS 26 or later for Vetro for iPhone and iPad.",
   };
 }

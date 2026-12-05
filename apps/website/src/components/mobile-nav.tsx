@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
-import { site } from "@/lib/site";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function MobileNav({
   links,
@@ -12,11 +13,11 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="relative md:hidden">
+    <div className="relative lg:hidden">
       <button
         aria-controls="mobile-nav"
         aria-expanded={open}
-        className="h-11 px-3 text-sm"
+        className="min-h-11 px-3 text-sm"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -24,27 +25,24 @@ export function MobileNav({
       </button>
       {open ? (
         <nav
-          aria-label="On this page"
-          className="absolute right-0 z-50 mt-2 w-52 border border-border bg-background p-2 shadow-sm"
+          aria-label="Site"
+          className="absolute right-0 z-50 mt-2 w-64 border border-border bg-background p-2 shadow-sm"
           id="mobile-nav"
         >
           {links.map((link) => (
-            <a
-              className="block px-3 py-2 text-sm hover:bg-muted"
+            <Link
+              className="flex min-h-11 items-center px-3 text-sm hover:bg-muted"
               href={link.href}
               key={link.href}
               onClick={() => setOpen(false)}
             >
               {link.label}
-            </a>
+            </Link>
           ))}
-          <a
-            className="block px-3 py-2 text-sm hover:bg-muted"
-            href={site.githubUrl}
-            onClick={() => setOpen(false)}
-          >
-            GitHub
-          </a>
+          <div className="flex min-h-11 items-center justify-between px-3 md:hidden">
+            <span className="text-sm">Theme</span>
+            <ThemeToggle />
+          </div>
         </nav>
       ) : null}
     </div>

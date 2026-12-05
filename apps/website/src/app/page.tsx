@@ -1,23 +1,26 @@
-import { Closing } from "@/components/home/closing";
+import { DownloadBand } from "@/components/home/download-band";
 import { Faq } from "@/components/home/faq";
 import { Features } from "@/components/home/features";
+import { GuidesSection } from "@/components/home/guides-section";
 import { Hero } from "@/components/home/hero";
-import { HowItWorks } from "@/components/home/how-it-works";
-import { OpenSource } from "@/components/home/open-source";
 import { Plans } from "@/components/home/plans";
-import { Security } from "@/components/home/security";
+import { Privacy } from "@/components/home/privacy";
+import { Routes } from "@/components/home/routes";
+import { Steps } from "@/components/home/steps";
 
 export default function HomePage() {
   return (
     <main id="content">
       <Hero />
-      <HowItWorks />
-      <Security />
+      <Steps />
       <Features />
+      <Routes />
+      <Privacy />
       <Plans />
-      <OpenSource />
+      <DownloadBand heading="Download Vetro for Mac" />
+      <GuidesSection />
       <Faq />
-      <Closing />
+      <DownloadBand heading="Install Vetro for Mac" id="install-mac" />
     </main>
   );
 }
