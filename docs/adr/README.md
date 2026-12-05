@@ -9,3 +9,4 @@
 | [0005](0005-pricing-tiers-and-e2ee-relay.md) | Tier limits scale by Device Groups and managed relay instead of locking controls | Accepted |
 | [0006](0006-host-sparkle-releases-and-homebrew-tap.md) | Vetro Host ships signed Sparkle 2 updates, SLSA provenance, and a dedicated Homebrew tap | Accepted |
 | [0007](0007-virtual-display-and-media-channels.md) | Vetro Host isolates virtual display SPI and upgrades CoreProtocol to v2 media surfaces | Accepted |
+| [0008](0008-tailnet-node-and-one-qr-remote-setup.md) | Host and Client run their own Tailnet Node and pair remote access from one QR | Accepted |
