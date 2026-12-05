@@ -119,6 +119,42 @@ struct ClientFailoverTests {
         await store.disconnect(reason: "done")
     }
 
+    @Test("Failover connects over the tailnet when each packet path takes only its first sender")
+    func failoverConnectsOverTheTailnetWhenEachPacketPathTakesOnlyItsFirstSender() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: [studioTailnetEndpoint],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        let paths = FirstSenderPacketPaths()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in PacketPathFailoverTransport(paths: paths, hostName: "Studio Mac") },
+            connectionCheckProber: { _, port, _, _ throws(NetworkAdapterError) in
+                try paths.send(from: UUID(), toPort: port)
+                return 4
+            },
+            tailnetDialEndpoint: { _ in paths.open() },
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig(maxCycles: 1)
+        )
+        await store.loadPairedHosts()
+
+        store.beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
+
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
+        await store.disconnect(reason: "done")
+    }
+
     @Test("Keyframe that arrives before the failover Welcome still makes the input surface ready")
     func keyframeBeforeFailoverWelcomeMakesInputSurfaceReady() async throws {
         let keychain = InMemoryClientKeychainBackend()

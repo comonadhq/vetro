@@ -93,6 +93,9 @@ It also maps the criteria of B10/S1 to automated controls.
 - Each pairing, connect, failover cycle, Connection Check and route test of the Client opens its paths in one `TailnetDialScope` (`Sources/NetworkAdapters/ClientTailnet.swift`).
 - At the end of the operation, the scope closes each path that no transport took.
 - A connect or failover transport takes the path that it dials. It closes that path when its dial fails, at its next dial, or when it closes (`TailnetPathTransportSession` in `apps/ClientApple/Pairing/ClientTransportSession.swift`).
+- Each path takes only its first sender. So a failover cycle probes a tailnet candidate on one path and dials it on a new path.
+- `dialTargetForNewSender` opens that new path (`apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift`). The scope end closes the path of the probe.
+- With a fake path that takes only its first sender, a failover connects over the tailnet (`failoverConnectsOverTheTailnetWhenEachPacketPathTakesOnlyItsFirstSender` in `apps/ClientAppleTests/ClientFailoverTests.swift`).
 
 ## Client node
 

@@ -134,12 +134,13 @@ extension ClientRouteDialer {
             ) { () async throws(NetworkAdapterError) -> String in
                 try await transport.connect(endpoint: discovered.endpoint, hostPublicKey: context.hostKey)
             }
-        case let .quic(target):
+        case let .quic(probedTarget):
             return try await withCandidateDeadline(
                 seconds: context.config.connectTimeoutSeconds,
                 transport: transport
             ) { () async throws(NetworkAdapterError) -> String in
-                try await openQuicTarget(target, on: transport, context: context)
+                let target = try await dialTargetForNewSender(candidate.route, probedTarget: probedTarget)
+                return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
             guard await context.canUseRemote() else {
@@ -160,6 +161,21 @@ extension ClientRouteDialer {
             } catch {
                 throw .connectionClosed
             }
+        }
+    }
+
+    private func dialTargetForNewSender(
+        _ route: TransportRoute,
+        probedTarget: ResolvedDialTarget
+    ) async throws(NetworkAdapterError) -> ResolvedDialTarget {
+        switch route {
+        case .tailnet:
+            guard let target = await resolveDialTarget(route) else {
+                throw .connectionFailed("No tailnet packet path to \(route.canonicalString)")
+            }
+            return target
+        case .localNetwork, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            return probedTarget
         }
     }
 

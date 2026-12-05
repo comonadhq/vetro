@@ -3,6 +3,7 @@ import CryptoNoise
 import Foundation
 import Network
 import NetworkAdapters
+import Synchronization
 import TransportCore
 @testable import VetroClient
 
@@ -14,6 +15,81 @@ func studioTailnetRoute() throws -> TransportRoute {
 
 func fixedTailnetDialEndpoint(host: String, port: UInt16) -> TailnetDialEndpointResolver {
     { _ in QuicDialEndpoint(host: host, port: port) }
+}
+
+final class FirstSenderPacketPaths: Sendable {
+    private struct Paths {
+        var nextPort: UInt16 = FirstSenderPacketPaths.firstPort
+        var senders: [UInt16: UUID] = [:]
+    }
+
+    private static let firstPort: UInt16 = 50001
+    private let paths = Mutex(Paths())
+
+    func open() -> QuicDialEndpoint {
+        let port = paths.withLock { paths in
+            defer { paths.nextPort += 1 }
+            return paths.nextPort
+        }
+        return QuicDialEndpoint(host: "127.0.0.1", port: port)
+    }
+
+    func send(from sender: UUID, toPort port: UInt16) throws(NetworkAdapterError) {
+        let isAdmitted = paths.withLock { paths in
+            guard (Self.firstPort ..< paths.nextPort).contains(port) else {
+                return false
+            }
+            let first = paths.senders[port, default: sender]
+            paths.senders[port] = first
+            return first == sender
+        }
+        guard isAdmitted else {
+            throw .requestTimedOut
+        }
+    }
+}
+
+actor PacketPathFailoverTransport: ClientTransportSession {
+    private static let admittedHost = "admitted-path"
+    private let paths: FirstSenderPacketPaths
+    private let host: ScriptedFailoverTransport
+
+    init(paths: FirstSenderPacketPaths, hostName: String) {
+        self.paths = paths
+        host = ScriptedFailoverTransport(behaviorByTarget: ["\(Self.admittedHost):0": .succeed(welcomeHost: hostName)])
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionFailed("pairing is not scripted")
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        throw .connectionFailed("no Bonjour route")
+    }
+
+    func connect(
+        host _: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try paths.send(from: UUID(), toPort: port)
+        return try await host.connect(host: Self.admittedHost, port: 0, hostPublicKey: hostPublicKey)
+    }
+
+    func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        try await host.sendFrame(frame)
+    }
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        try await host.receiveFrame()
+    }
+
+    func close() async {
+        await host.close()
+    }
 }
 
 actor RecordingRouteTransport: ClientTransportSession {
