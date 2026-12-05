@@ -67,8 +67,9 @@ struct TailnetHostServingTests {
             try await dial.value
         }
         let dialPort = try #require(driver.classifiedPorts.first)
-        #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
-        #expect(await driver.calls.filter(\.closesAFlow) == [.closeFlow(loopbackPort: dialPort, peer: relayFlowPeer)])
+        #expect(try await waitUntil { await driver.calls.contains { $0.closedFlowPort != nil } })
+        let flowCloses = await driver.calls.filter { $0.closedFlowPort != nil }
+        #expect(flowCloses.allSatisfy { $0 == .closeFlow(loopbackPort: dialPort, peer: relayFlowPeer) })
 
         await client.close()
         await host.tearDown()

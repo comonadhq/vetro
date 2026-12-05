@@ -118,9 +118,8 @@ struct TailnetPolicyTests {
             )
         }
         let dialPort = try #require(driver.classifiedPorts.first)
-        #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
-        let flowCloses = await driver.calls.filter(\.closesAFlow)
-        #expect(flowCloses == [.closeFlow(loopbackPort: dialPort, peer: relaySource(from: clientAddress))])
+        #expect(try await waitUntil { await driver.calls.contains { $0.closedFlowPort != nil } })
+        #expect(await Set(driver.calls.compactMap(\.closedFlowPort)) == [dialPort])
 
         await intruder.close()
         await host.tearDown()
@@ -147,9 +146,8 @@ struct TailnetPolicyTests {
         }
         let redialPort = try #require(driver.classifiedPorts.subtracting(ownerPorts).first)
 
-        #expect(try await waitUntil { await driver.calls.contains(where: \.closesAFlow) })
-        let flowCloses = await driver.calls.filter(\.closesAFlow)
-        #expect(flowCloses == [.closeFlow(loopbackPort: redialPort, peer: relaySource(from: clientAddress))])
+        #expect(try await waitUntil { await driver.calls.contains { $0.closedFlowPort != nil } })
+        #expect(await Set(driver.calls.compactMap(\.closedFlowPort)) == [redialPort])
         #expect(await host.arbiter.activeSessionID == liveSession)
 
         await driver.releaseHeld()

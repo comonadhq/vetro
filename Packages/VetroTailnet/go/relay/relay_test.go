@@ -452,6 +452,44 @@ func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *te
 	}
 }
 
+func TestASecondCloseFlowKeepsTheCloseTimeOfTheFirst(t *testing.T) {
+	const deniedDelay, spacing = 200 * time.Millisecond, 50 * time.Millisecond
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	peer := netip.MustParseAddrPort("100.101.9.9:41000")
+	r := startRelay(t, relay.Config{
+		Listeners:        []net.PacketConn{tailnet},
+		LoopbackPort:     target.port(),
+		IdleTimeout:      time.Minute,
+		DeniedCloseDelay: deniedDelay,
+		MaxFlows:         8,
+		MaxFlowsPerNode:  4,
+		NodeOf:           nodePerAddress,
+	})
+	tailnet.send(peer.String(), "dial")
+	port := target.next(t).addr.Port()
+
+	r.CloseFlow(port, peer)
+	time.Sleep(spacing)
+	secondClose := time.Now()
+	r.CloseFlow(port, peer)
+	deadline := time.Now().Add(waitLimit)
+	for {
+		if _, ok := r.PeerForLoopbackPort(port); !ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the flow on loopback port %d stayed open past %v", port, waitLimit)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if closedAfterSecond := time.Since(secondClose); closedAfterSecond >= deniedDelay {
+		t.Errorf("the flow closed %v after the second CloseFlow; want before %v, at the first CloseFlow plus %v",
+			closedAfterSecond, deniedDelay, deniedDelay)
+	}
+}
+
 func TestCloseFlowForAnIdledOutPeerKeepsTheFlowOfTheNextPeerOnTheSameLoopbackPort(t *testing.T) {
 	const idle, deniedDelay, margin = 300 * time.Millisecond, 50 * time.Millisecond, 300 * time.Millisecond
 	tailnet := newMemPacketConn("100.100.7.1:47800")

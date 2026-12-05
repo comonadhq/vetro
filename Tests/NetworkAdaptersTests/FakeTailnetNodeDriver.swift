@@ -18,11 +18,11 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case closePacketPath(port: UInt16)
         case closeRelays
 
-        var closesAFlow: Bool {
-            if case .closeFlow = self {
-                true
+        var closedFlowPort: UInt16? {
+            if case let .closeFlow(loopbackPort, _) = self {
+                loopbackPort
             } else {
-                false
+                nil
             }
         }
     }
@@ -246,11 +246,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 }
 
-func relaySource(from address: String) -> TailnetEndpoint {
-    TailnetEndpoint(address: address, port: 41641)
-}
-
 func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
-    let source = relaySource(from: address)
+    let source = TailnetEndpoint(address: address, port: 41641)
     return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }
