@@ -15,18 +15,14 @@ struct TailnetPageView: View {
                         if let hint = store.tailnetExpiryHint {
                             TailnetExpiryHintRow(hint: hint, onAction: perform)
                         }
-                        if store.tailnetTier == .personal {
-                            remoteAccessToggle
-                        }
+                        remoteAccessToggle
                     } footer: {
                         if let failure = store.tailnetSignOutFailure {
                             Label(tailnetSignOutFailureLine(failure), systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
                     }
-                    if store.tailnetTier == .personal {
-                        deviceNameSection
-                    }
+                    deviceNameSection
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
                     }

@@ -32,11 +32,8 @@ extension ClientRouteDialer {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
             }
-            if !candidate.route.isLocalNetwork {
-                let allowed = await context.canUseRemote()
-                if !allowed {
-                    continue
-                }
+            guard await context.access(candidate.route) == .allowed else {
+                continue
             }
             await context.onAttemptingRoute(candidate.route)
             switch await dialAndAwaitWelcome(candidate: candidate, context: context) {
@@ -115,10 +112,7 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isValid() else {
             return false
         }
-        if route.isLocalNetwork {
-            return true
-        }
-        return await context.canUseRemote()
+        return await context.access(route) == .allowed
     }
 
     private func openCandidateTransport(
@@ -143,7 +137,7 @@ extension ClientRouteDialer {
                 return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
-            guard await context.canUseRemote() else {
+            guard await context.access(candidate.route) == .allowed else {
                 throw .connectionClosed
             }
             do {

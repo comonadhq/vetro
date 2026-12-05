@@ -12,111 +12,6 @@ import TransportCore
 @Suite("Client Tailscale Routes, Connection Check, and Remote Gating", .serialized, .timeLimit(.minutes(1)))
 struct ClientTailscaleTests {
     @Test(
-        "Free blocks Tailscale dials, preserves routes, and disconnects on lapse [control:client-tailscale-tier-gate]"
-    )
-    func freeTierRemoteGateAndMidSessionExpiry() async throws {
-        let nowState = Mutex(Date(timeIntervalSince1970: 1_700_000_000))
-        let billingClient = CountingStoreKitClient()
-        let defaultDisplay = DisplayDescriptor(id: 1, name: "Studio Mac", width: 320, height: 180, scaleFactor: 2)
-        let initialFrames = try [makeWelcomeFrame(hostName: "Studio Mac")]
-            + TestVideoEncoderHelper.makeInitialSurfaceFrames(display: defaultDisplay)
-        let transport = RecordingRouteTransport(
-            failHosts: ["192.168.1.20": .connectionFailed("LAN unreachable")],
-            incomingFrames: initialFrames
-        )
-        let store = makeStore(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            now: { nowState.withLock { $0 } },
-            transportFactory: { _ in transport }
-        )
-        await store.refreshEntitlement()
-
-        let hostKey = NoisePrivateKey().publicKey
-        let psk = NoisePreSharedKey.generate()
-        let mixedURI = try PairingPayload(
-            hostPublicKey: hostKey,
-            preSharedKey: psk,
-            expiresAtUnixSeconds: 2000,
-            endpoints: [studioTailnetEndpoint, "lan://192.168.1.20:54321"],
-            hostName: "Studio Mac"
-        ).encodeURI()
-
-        let lanSuccessTransport = try RecordingRouteTransport(
-            incomingFrames: [makeWelcomeFrame(hostName: "Studio Mac")]
-        )
-        let pairStore = makeStore(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            now: { nowState.withLock { $0 } },
-            transportFactory: { _ in lanSuccessTransport }
-        )
-        await pairStore.refreshEntitlement()
-        let paired = try await pairStore.pairWithQRURI(mixedURI)
-        #expect(await lanSuccessTransport.pairAttempts == [.init(host: "192.168.1.20", port: 54321)])
-        #expect(paired.endpoints == [studioTailnetEndpoint, "lan://192.168.1.20:54321"])
-
-        try await store.hostStore.saveHost(paired)
-        await store.loadPairedHosts()
-        await #expect(throws: NetworkAdapterError.self) {
-            try await store.connect(to: paired)
-        }
-        #expect(await transport.connectAttempts == [.init(host: "192.168.1.20", port: 54321)])
-
-        try await verifyFreeManualAndExplicitRemoteBlocks(
-            store: store,
-            transport: transport,
-            host: paired,
-            hostKey: hostKey,
-            psk: psk
-        )
-        try await verifyMidSessionExpiryAndSelfBuiltUnlock(
-            store: store,
-            host: paired,
-            transport: transport,
-            billingClient: billingClient,
-            setNow: { next in nowState.withLock { $0 = next } }
-        )
-    }
-
-    @Test("Entitlement lapse during suspended Tailscale handshake aborts session before activation")
-    func personalExpiryDuringSuspendedTailscaleHandshake() async throws {
-        let nowState = Mutex(Date(timeIntervalSince1970: 1_700_000_000))
-        let billingClient = CountingStoreKitClient()
-        let expiry = Date(timeIntervalSince1970: 1_700_000_060)
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: expiry)
-        ])
-        let transport = RecordingRouteTransport(holdNextConnect: true)
-        let store = makeStore(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            now: { nowState.withLock { $0 } },
-            transportFactory: { _ in transport }
-        )
-        await store.refreshEntitlement()
-        let host = makePairedHost(endpoints: [studioTailnetEndpoint])
-        try await store.hostStore.saveHost(host)
-        await store.loadPairedHosts()
-
-        let tsRoute = try #require(host.tailscaleRoute)
-        let connectTask = Task { @MainActor in
-            try await store.connect(to: host, preferredRoute: tsRoute)
-        }
-        await transport.waitForConnectEntry()
-        nowState.withLock { $0 = expiry.addingTimeInterval(1) }
-        await transport.releaseHeldConnect()
-
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            try await connectTask.value
-        }
-        #expect(store.upgradePromptReason == .remoteTransport)
-        #expect(store.activeTransportRoute == nil)
-        #expect(store.connectionState.isConnected == false)
-        #expect(await transport.closeCount >= 1)
-    }
-
-    @Test(
         "Personal pairs via ts:// fallback, reconnects on preferredRoute [control:client-tailscale-quic]"
     )
     func personalTailscaleQuicPairReconnectAndRouteFallback() async throws {
@@ -160,7 +55,7 @@ struct ClientTailscaleTests {
     }
 
     @Test(
-        "Connection Check enforces Free gate, probes real Host, drops stale [control:client-connection-check-ui]"
+        "Connection Check gates a Free extra Host, probes real Host, drops stale [control:client-connection-check-ui]"
     )
     func connectionCheckFreeGateRealProbesAndStaleCancellation() async throws {
         let fixture = try await LoopbackLANHostFixture.start(hostName: "Check Mac")
@@ -208,15 +103,16 @@ struct ClientTailscaleTests {
             }
         )
         await freeProbeStore.refreshEntitlement()
+        let includedHost = makePairedHost(name: "Included Mac", endpoints: ["lan://10.0.0.9:1"])
+        try await freeProbeStore.hostStore.saveHost(includedHost)
+        await freeProbeStore.loadPairedHosts()
         await freeProbeStore.runConnectionCheck(for: mixedHost, timeoutSeconds: 3.0)
 
         #expect(probedHosts.withLock { $0 } == ["127.0.0.1"])
         #expect(freeProbeStore.diagnosticResults.count == 2)
         #expect(freeProbeStore.diagnosticResults[0].status.isReachable)
-        if case .tierRestricted = freeProbeStore.diagnosticResults[1].status {
-        } else {
-            Issue.record("Expected Tailscale route to report tierRestricted on Free.")
-        }
+        let extraHostDenied = ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost)
+        #expect(freeProbeStore.diagnosticResults[1].status == extraHostDenied)
 
         try await verifyStaleConnectionCheckCancellation(hostA: mixedHost, port: port)
     }
@@ -255,87 +151,7 @@ struct ClientTailscaleTests {
     }
 }
 
-private extension ClientTailscaleTests {
-    func verifyFreeManualAndExplicitRemoteBlocks(
-        store: WorkspaceStore,
-        transport: RecordingRouteTransport,
-        host: PairedHostRecord,
-        hostKey: NoisePublicKey,
-        psk: NoisePreSharedKey
-    ) async throws {
-        for tailnetAddress in ["100.80.12.5", "fd7a:115c:a1e0::1"] {
-            let manualInput = ManualPairingInput(
-                hostAddress: tailnetAddress,
-                portString: "54321",
-                hostPublicKeyBase64URL: hostKey.base64URLString,
-                preSharedKeyBase64URL: psk.base64URLString,
-                hostName: "Tailnet Address Mac"
-            )
-            await #expect(throws: ClientPairingError.self) {
-                _ = try await store.pairWithManualInput(manualInput)
-            }
-        }
-        #expect(await transport.pairAttempts.isEmpty)
-
-        let tsRoute = try #require(host.tailscaleRoute)
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
-            try await store.connect(to: host, preferredRoute: tsRoute)
-        }
-        #expect(store.upgradePromptReason == .remoteTransport)
-    }
-
-    func verifyMidSessionExpiryAndSelfBuiltUnlock(
-        store: WorkspaceStore,
-        host: PairedHostRecord,
-        transport: RecordingRouteTransport,
-        billingClient: CountingStoreKitClient,
-        setNow: (Date) -> Void
-    ) async throws {
-        let expiry = Date(timeIntervalSince1970: 1_700_000_030)
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(productID: StoreKitProductID.personalYearly.rawValue, expirationDate: expiry)
-        ])
-        await store.refreshEntitlement()
-
-        let tsRoute = try #require(host.tailscaleRoute)
-        try await store.connect(to: host, preferredRoute: tsRoute)
-        try await waitUntilMainActor { store.readyInputSurfaceRevision != nil }
-        #expect(store.activeTransportRoute == tsRoute)
-        await store.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
-
-        setNow(expiry.addingTimeInterval(1))
-        billingClient.setVerifiedEntitlements([])
-        await store.refreshEntitlement()
-        #expect(store.connectionState == .disconnected)
-        #expect(store.activeTransportRoute == nil)
-        #expect(store.upgradePromptReason == .remoteTransport)
-        #expect(store.pairedHosts == [host])
-        let sentInputs = await transport.sentFrames.compactMap { frame -> InputEvent? in
-            guard frame.channel == .input else {
-                return nil
-            }
-            return try? SurfaceInput.decode(frame.payload).event
-        }
-        #expect(sentInputs.contains(.key(scancode: 0x00, isDown: false, modifiers: [])))
-
-        let selfBuiltClient = CountingStoreKitClient()
-        let selfBuiltTransport = try RecordingRouteTransport(
-            incomingFrames: [makeWelcomeFrame(hostName: "Self Built Mac")]
-        )
-        let selfBuiltStore = makeStore(
-            entitlementMode: .selfBuilt,
-            billingClient: selfBuiltClient,
-            now: { Date() },
-            transportFactory: { _ in selfBuiltTransport }
-        )
-        try await selfBuiltStore.hostStore.saveHost(host)
-        await selfBuiltStore.loadPairedHosts()
-        try await selfBuiltStore.connect(to: host, preferredRoute: tsRoute)
-        try await waitUntilMainActor { selfBuiltStore.connectionState.isConnected }
-        #expect(selfBuiltClient.callCount == 0)
-        await selfBuiltStore.disconnect(reason: "done")
-    }
-
+extension ClientTailscaleTests {
     func verifyDefinitiveRejectionStopsRetry() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let psk = NoisePreSharedKey.generate()
@@ -405,7 +221,8 @@ private extension ClientTailscaleTests {
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = fixedTailnetDialEndpoint(
             host: "100.80.0.10",
             port: 54321
-        )
+        ),
+        tailnetSettings: ClientTailnetSettings = ClientTailnetSettings()
     ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let adapter = StoreKitEntitlementAdapter(
@@ -422,7 +239,8 @@ private extension ClientTailscaleTests {
             clock: { 1500 },
             transportFactory: transportFactory,
             connectionCheckProber: prober,
-            tailnetDialEndpoint: tailnetDialEndpoint
+            tailnetDialEndpoint: tailnetDialEndpoint,
+            tailnetSettings: tailnetSettings
         )
     }
 

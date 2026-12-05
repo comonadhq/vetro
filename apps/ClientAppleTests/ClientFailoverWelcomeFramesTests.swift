@@ -56,7 +56,7 @@ struct ClientFailoverWelcomeFramesTests {
                 welcomeTimeoutSeconds: 1.0
             ),
             isValid: { true },
-            canUseRemote: { true },
+            hostAllowance: { .personal },
             onAttemptingRoute: { _ in }
         )
 

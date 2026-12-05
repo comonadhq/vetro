@@ -9,35 +9,17 @@ struct ClientTailnetTests {
     struct LifecycleRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let runsFirst: Bool
-        let tier: TailnetClientTier
         let presence: TailnetAppPresence
         let remoteAccessOn: Bool
         let hasStoredSignIn: Bool
     }
 
     @Test(
-        "Free, a drop to Free, background, switch off or no sign-in opens 0 node sockets [control:tn-client-node-gate]",
+        "Background, switch off or no sign-in opens 0 node sockets [control:tn-client-node-gate]",
         arguments: [
-            LifecycleRow(
-                testDescription: "Free",
-                runsFirst: false,
-                tier: .free,
-                presence: .foreground,
-                remoteAccessOn: true,
-                hasStoredSignIn: true
-            ),
-            LifecycleRow(
-                testDescription: "drop to Free",
-                runsFirst: true,
-                tier: .free,
-                presence: .foreground,
-                remoteAccessOn: true,
-                hasStoredSignIn: true
-            ),
             LifecycleRow(
                 testDescription: "background",
                 runsFirst: true,
-                tier: .personal,
                 presence: .background,
                 remoteAccessOn: true,
                 hasStoredSignIn: true
@@ -45,15 +27,13 @@ struct ClientTailnetTests {
             LifecycleRow(
                 testDescription: "switch off",
                 runsFirst: true,
-                tier: .personal,
                 presence: .foreground,
                 remoteAccessOn: false,
                 hasStoredSignIn: true
             ),
             LifecycleRow(
-                testDescription: "Personal in the foreground with no stored sign-in",
+                testDescription: "foreground with no stored sign-in",
                 runsFirst: false,
-                tier: .personal,
                 presence: .foreground,
                 remoteAccessOn: true,
                 hasStoredSignIn: false
@@ -71,7 +51,6 @@ struct ClientTailnetTests {
         }
 
         try await tailnet.apply(
-            tier: row.tier,
             presence: row.presence,
             remoteAccessOn: row.remoteAccessOn,
             hasStoredSignIn: row.hasStoredSignIn
@@ -109,7 +88,6 @@ struct ClientTailnetTests {
         let testDescription: String
         let command: NodeCommand
         let held: FakeTailnetNodeDriver.HeldCall
-        let tier: TailnetClientTier
         let presence: TailnetAppPresence
         let remoteAccessOn: Bool
     }
@@ -121,23 +99,20 @@ struct ClientTailnetTests {
                 testDescription: "account switch held in logout, then background",
                 command: .useAnotherAccount,
                 held: .logout,
-                tier: .personal,
                 presence: .background,
                 remoteAccessOn: true
             ),
             InterruptedCommandRow(
-                testDescription: "restart held in stop, then drop to Free",
+                testDescription: "restart held in stop, then background",
                 command: .restart,
                 held: .stop,
-                tier: .free,
-                presence: .foreground,
+                presence: .background,
                 remoteAccessOn: true
             ),
             InterruptedCommandRow(
                 testDescription: "sign-in held in start, then switch off",
                 command: .signInWithNewName,
                 held: .start,
-                tier: .personal,
                 presence: .foreground,
                 remoteAccessOn: false
             )
@@ -152,7 +127,6 @@ struct ClientTailnetTests {
         await driver.untilHeld()
 
         try await tailnet.apply(
-            tier: row.tier,
             presence: row.presence,
             remoteAccessOn: row.remoteAccessOn,
             hasStoredSignIn: true
@@ -209,7 +183,7 @@ struct ClientTailnetTests {
         let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
         try await driver.scriptPacketPath(loopbackPort: 50001, for: Self.hostNodeID())
         let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
-        try await tailnet.apply(tier: .personal, presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+        try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
 
         let endpoint = try await tailnet.dialEndpoint(for: Self.hostRoute(), stableNodeID: Self.hostNodeID())
 
@@ -223,25 +197,25 @@ struct ClientTailnetTests {
         } == false)
     }
 
-    @Test("With no stored sign-in, sign-in starts the node with the typed name on Personal and nothing on Free")
-    func signInStartsOnlyOnPersonalWithTypedName() async throws {
+    @Test("With no stored sign-in, sign-in starts the node with the typed name, and nothing with Remote access off")
+    func signInStartsOnlyWithRemoteAccessOnWithTypedName() async throws {
         let typedName = try TailnetNodeName(validating: "studio-phone-vetro")
-        let freeDriver = FakeTailnetNodeDriver()
-        let freeTailnet = ClientTailnet(
-            driver: freeDriver,
+        let offDriver = FakeTailnetNodeDriver()
+        let offTailnet = ClientTailnet(
+            driver: offDriver,
             configuration: Self.configuration(),
             polling: Self.slowPolling
         )
-        try await freeTailnet.apply(tier: .free, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        try await offTailnet.apply(presence: .foreground, remoteAccessOn: false, hasStoredSignIn: true)
         await #expect(throws: TailnetDriverError.notStarted) {
-            try await freeTailnet.signIn(nodeName: typedName)
+            try await offTailnet.signIn(nodeName: typedName)
         }
-        #expect(await freeDriver.openNodeSockets == 0)
+        #expect(await offDriver.openNodeSockets == 0)
 
         let driver = FakeTailnetNodeDriver()
         let configuration = Self.configuration()
         let tailnet = ClientTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
         try await tailnet.signIn(nodeName: typedName)
 
         let renamed = TailnetNodeConfiguration(
@@ -277,7 +251,7 @@ struct ClientTailnetTests {
     private static let slowPolling = TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
 
     private static func runFromStoredSignIn(_ tailnet: ClientTailnet) async throws(TailnetDriverError) {
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
     }
 
     private static func hostNodeID() throws -> TailnetStableNodeID {
@@ -388,7 +362,7 @@ extension ClientTailnetTests {
         let driver = FakeTailnetNodeDriver(status: Self.awaitingSignInStatus(signInURL))
         let configuration = Self.configuration()
         let tailnet = ClientTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
         try await tailnet.signIn(nodeName: configuration.nodeName)
         var states = await tailnet.stateUpdates().makeAsyncIterator()
         #expect(await states.next() == .awaitingLogin(signInURL, reason: .notSignedIn))

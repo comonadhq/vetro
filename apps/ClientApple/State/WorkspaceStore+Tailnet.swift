@@ -5,6 +5,7 @@ import TransportCore
 
 struct PendingTailnetPairing: Equatable, Sendable {
     let uri: String
+    let hostPublicKeyHex: String
     let hostName: String
     let route: TailnetRoute
     let signerLoginName: String?
@@ -92,13 +93,8 @@ extension WorkspaceStore {
         return .starting
     }
 
-    var tailnetTier: TailnetClientTier {
-        entitlementSnapshot.canUseBYORemote ? .personal : .free
-    }
-
     func tailnetPageStatus(isStalled: Bool = false) -> TailnetPageStatus {
         TailnetPageStatus(
-            tier: tailnetTier,
             isRemoteAccessOn: isRemoteAccessOn,
             node: reachNodeState,
             isStalled: isStalled
@@ -132,7 +128,7 @@ extension WorkspaceStore {
         let route = host.tailnetRoute
         return reachHost(
             TailnetReachInput(
-                tier: tailnetTier,
+                allowance: hostAllowance(forHostPublicKeyHex: host.publicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: host.signerLoginName,
@@ -159,9 +155,6 @@ extension WorkspaceStore {
         uri: String,
         payload: PairingPayload
     ) -> PendingTailnetPairing? {
-        guard effectiveEntitlement().canUseBYORemote else {
-            return nil
-        }
         let deniedNodeLoginName: String?
         if case .tailnetPeerDenied = error, case let .running(node) = tailnetNodeState {
             deniedNodeLoginName = node.account.loginName
@@ -171,11 +164,15 @@ extension WorkspaceStore {
             return nil
         }
         let routes = payload.endpoints.compactMap { try? QRScannerAdapter.parseTransportRoute($0) }
-        guard let route = routes.lazy.compactMap(\.tailnetRoute).first else {
+        let hostPublicKeyHex = payload.hostPublicKey.hexString
+        guard let route = routes.lazy.compactMap(\.tailnetRoute).first,
+              access(toHostPublicKeyHex: hostPublicKeyHex, over: .tailnet(route)) == .allowed
+        else {
             return nil
         }
         let pending = PendingTailnetPairing(
             uri: uri,
+            hostPublicKeyHex: hostPublicKeyHex,
             hostName: payload.hostName,
             route: route,
             signerLoginName: payload.signerLoginName,
@@ -191,7 +188,7 @@ extension WorkspaceStore {
     private func pendingTailnetPairingStep(for pending: PendingTailnetPairing, now: Date) -> PendingTailnetPairingStep {
         let reach = reachHost(
             TailnetReachInput(
-                tier: tailnetTier,
+                allowance: hostAllowance(forHostPublicKeyHex: pending.hostPublicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: pending.signerLoginName,
@@ -317,11 +314,10 @@ extension WorkspaceStore {
             return
         }
         await followTailnetIfNeeded(clientTailnet)
-        let tier: TailnetClientTier = effectiveEntitlement().canUseBYORemote ? .personal : .free
         let presence = tailnetPresence
         let remoteAccessOn = isRemoteAccessOn
         let hasStoredSignIn = tailnetSettings.hasStoredSignIn
-        tailnetCommand = ClientTailnet.command(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
+        tailnetCommand = clientNodeCommand(TailnetClientContext(presence: presence, isRemoteAccessOn: remoteAccessOn))
         if tailnetCommand == .stop {
             forgetTailnetStatus()
             if tailnetSignInPhase != .idle {
@@ -330,7 +326,6 @@ extension WorkspaceStore {
         }
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.apply(
-                tier: tier,
                 presence: presence,
                 remoteAccessOn: remoteAccessOn,
                 hasStoredSignIn: hasStoredSignIn
@@ -453,9 +448,7 @@ extension WorkspaceStore {
             result = try await engine.diagnoseRoute(
                 .tailnet(route),
                 hostPublicKey: host.noisePublicKey(),
-                canUseBYORemote: { [weak self] in
-                    await MainActor.run { self?.effectiveEntitlement().canUseBYORemote ?? false }
-                }
+                hostAllowance: liveHostAllowance(forHostPublicKeyHex: host.publicKeyHex)
             )
             await dials.end()
         } catch {

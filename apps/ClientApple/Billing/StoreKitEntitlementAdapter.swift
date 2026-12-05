@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import StoreKit
+import TransportCore
 #if canImport(UIKit)
     import UIKit
 #endif
@@ -179,22 +180,31 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         tier != .free
     }
 
-    var canUseBYORemote: Bool {
-        tier != .free
-    }
-
     var canUseManagedRelay: Bool {
         false
     }
 
+    func hostAllowance(forHostPublicKeyHex publicKeyHex: String, in hosts: [PairedHostRecord]) -> HostAllowance {
+        switch tier {
+        case .personalYearly, .personalLifetime:
+            return .personal
+        case .selfBuilt:
+            return .selfBuilt
+        case .free:
+            guard let included = includedHost(in: hosts), included.publicKeyHex != publicKeyHex else {
+                return .free(.included)
+            }
+            return .free(.extra)
+        }
+    }
+
     func accessLevel(for host: PairedHostRecord, in hosts: [PairedHostRecord]) -> HostAccessLevel {
-        if hasUnlimitedHosts {
-            return .fullControl
+        switch hostAllowance(forHostPublicKeyHex: host.publicKeyHex, in: hosts) {
+        case .free(.extra):
+            .readOnlyDueToTierLimit
+        case .free(.included), .personal, .selfBuilt:
+            .fullControl
         }
-        guard let primary = primaryLANHost(in: hosts) else {
-            return .fullControl
-        }
-        return host.publicKeyHex == primary.publicKeyHex ? .fullControl : .readOnlyDueToTierLimit
     }
 
     func canPairHost(publicKeyHex: String, existingHosts: [PairedHostRecord]) -> Bool {
@@ -204,7 +214,7 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         return existingHosts.contains { $0.publicKeyHex == publicKeyHex }
     }
 
-    private func primaryLANHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
+    private func includedHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
         hosts.min { lhs, rhs in
             if lhs.pairedAtUnixSeconds != rhs.pairedAtUnixSeconds {
                 return lhs.pairedAtUnixSeconds < rhs.pairedAtUnixSeconds

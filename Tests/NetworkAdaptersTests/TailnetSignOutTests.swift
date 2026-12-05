@@ -262,7 +262,7 @@ struct TailnetSignOutTests {
             ),
             polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
         )
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
         _ = try await driver.openPacketPath(to: hostNode)
 
         await #expect(throws: TailnetSignOutError.logoutFailed(offlineLogout)) {
@@ -294,7 +294,7 @@ struct TailnetSignOutTests {
             ),
             polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
         )
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
 
         await #expect(throws: TailnetSignOutError.stateFilesRemain(.stateUnreadable)) {
             try await tailnet.signOut()

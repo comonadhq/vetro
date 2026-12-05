@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Tailnet Reach of One Paired Host")
 struct TailnetReachTests {
-    @Test("Each tier, switch, node, account, session and peer state gives one reach case")
+    @Test("Each Host allowance, switch, node, account, session and peer state gives one reach case")
     func reachCasePerClass() throws {
         for (input, expected) in try Self.rows() {
             #expect(reachHost(input) == expected, "\(input)")
@@ -77,6 +77,14 @@ struct TailnetReachTests {
         #expect(try reachHost(Self.input(isRemoteAccessOn: false)) == .turnOn)
     }
 
+    @Test("On Free the included Host follows its node and peer state, and an extra Host gives Upgrade")
+    func freeReachesOnlyTheIncludedHost() throws {
+        #expect(try reachHost(Self.input(allowance: .free(.included))) == .ready)
+        #expect(try reachHost(Self.input(allowance: .free(.included), node: .stopped)) == .signIn)
+        #expect(try reachHost(Self.input(allowance: .free(.extra))) == .upgrade)
+        #expect(try reachHost(Self.input(allowance: .free(.extra), session: .tailnet)) == .upgrade)
+    }
+
     private static let tailnet = "tail1a2b3.ts.net"
 
     private static func node(login: String = "alex@example.com", tailnet: String = tailnet) throws -> TailnetSelf {
@@ -90,7 +98,7 @@ struct TailnetReachTests {
     }
 
     private static func input(
-        tier: TailnetClientTier = .personal,
+        allowance: HostAllowance = .personal,
         isRemoteAccessOn: Bool = true,
         node: TailnetNodeState? = nil,
         signer: String? = "alex@example.com",
@@ -100,7 +108,7 @@ struct TailnetReachTests {
     ) throws -> TailnetReachInput {
         let route = try TailnetRoute.parse("ts://studio-vetro.\(tailnet)")
         return try TailnetReachInput(
-            tier: tier,
+            allowance: allowance,
             isRemoteAccessOn: isRemoteAccessOn,
             node: node ?? .running(Self.node()),
             hostSignerLoginName: signer,
@@ -121,8 +129,8 @@ struct TailnetReachTests {
         )
         let otherTailnet = try node(tailnet: "tail9z9z9.ts.net")
         return try [
-            (input(tier: .free, hasRoute: false), .lanOnly),
-            (input(tier: .free, isRemoteAccessOn: false), .upgrade),
+            (input(allowance: .free(.extra), hasRoute: false), .lanOnly),
+            (input(allowance: .free(.extra), isRemoteAccessOn: false), .upgrade),
             (input(isRemoteAccessOn: false, node: .stopped), .turnOn),
             (input(node: .stopped), .signIn),
             (input(node: .signedOut(.keyExpired)), .signIn),

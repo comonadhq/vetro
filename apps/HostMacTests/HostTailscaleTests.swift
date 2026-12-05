@@ -193,7 +193,7 @@ struct HostTailscaleTests {
         let probeResult = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey.publicKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         #expect(probeResult.status.isReachable)

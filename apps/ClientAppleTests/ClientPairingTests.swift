@@ -6,6 +6,7 @@ import NetworkAdapters
 import Security
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroClient
 
 final class FakeClientKeychainBackend: ClientKeychainBackend, Sendable {
@@ -156,6 +157,7 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
+            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -199,6 +201,7 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPad",
             nowUnixSeconds: 1700,
+            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -247,6 +250,7 @@ struct ClientPairingTests {
             identityStore: ClientIdentityStore(backend: backend),
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
+            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in FakePairingTransport() }
         )
         await #expect(throws: ClientPairingError.self) {
@@ -290,6 +294,7 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
+            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -309,6 +314,95 @@ struct ClientPairingTests {
         )
         #expect(hasIdentity == false)
         #expect(backend.entryCount() == 0)
+    }
+
+    @Test("Pairing checks the payload Host: the included Host pairs over the tailnet and an extra Host does not")
+    func pairingAppliesTheRouteRuleToThePayloadHost() async throws {
+        let hostKey = NoisePrivateKey().publicKey
+        let payload = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: [studioTailnetEndpoint],
+            hostName: "Studio Mac"
+        )
+        let askedHosts = Mutex<Set<String>>([])
+        let transport = FakePairingTransport(sasToReturn: "111-222")
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
+            _ = try await QRScannerAdapter().pairHost(
+                request: .qr(payload),
+                context: Self.tailnetPairingContext(transport: transport) { key in
+                    askedHosts.withLock { _ = $0.insert(key.hexString) }
+                    return .free(.extra)
+                }
+            )
+        }
+        #expect(await transport.pairCalls.isEmpty)
+
+        let record = try await QRScannerAdapter().pairHost(
+            request: .qr(payload),
+            context: Self.tailnetPairingContext(transport: transport) { key in
+                askedHosts.withLock { _ = $0.insert(key.hexString) }
+                return .free(.included)
+            }
+        )
+        #expect(await transport.pairCalls.map(\.host) == ["100.80.0.10"])
+        #expect(record.endpoints == [studioTailnetEndpoint])
+        #expect(askedHosts.withLock { $0 } == [hostKey.hexString])
+    }
+
+    @Test("A lapse after the pairing plan stops each tailnet and Cloudflare pairing dial with 0 transports")
+    func lapseAfterThePlanStopsEachRemotePairingDial() async throws {
+        let payload = try PairingPayload(
+            hostPublicKey: NoisePrivateKey().publicKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: [studioTailnetEndpoint, "cf://mac.example.com"],
+            hostName: "Studio Mac"
+        )
+        let allowanceReads = Mutex(0)
+        let startedTransports = Mutex(0)
+        let backend = FakeClientKeychainBackend()
+        let context = PairingExecutionContext(
+            hostStore: PairedHostStore(backend: backend),
+            identityStore: ClientIdentityStore(backend: backend),
+            clientName: "Alex iPhone",
+            nowUnixSeconds: 1500,
+            hostAllowance: { _ in
+                allowanceReads.withLock { reads in
+                    defer { reads += 1 }
+                    return reads == 0 ? .personal : .free(.extra)
+                }
+            },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
+            transportFactory: { _ in
+                startedTransports.withLock { $0 += 1 }
+                return FakePairingTransport()
+            }
+        )
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
+            _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)
+        }
+        #expect(allowanceReads.withLock { $0 } == 3)
+        #expect(startedTransports.withLock { $0 } == 0)
+    }
+
+    private static func tailnetPairingContext(
+        transport: FakePairingTransport,
+        hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance
+    ) -> PairingExecutionContext {
+        let backend = FakeClientKeychainBackend()
+        return PairingExecutionContext(
+            hostStore: PairedHostStore(backend: backend),
+            identityStore: ClientIdentityStore(backend: backend),
+            clientName: "Alex iPhone",
+            nowUnixSeconds: 1500,
+            hostAllowance: hostAllowance,
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
+            transportFactory: { _ in transport }
+        )
     }
 
     @Test("SystemClientKeychainBackend saves, reloads, and deletes paired host records on iOS Simulator")

@@ -1,3 +1,5 @@
+import TransportCore
+
 enum ClientPairingError: Error, Equatable, Sendable {
     case cameraPermissionDenied
     case invalidQRCode(String)
@@ -7,7 +9,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case transportFailed(String)
     case tailnetPeerDenied
     case tierLimitReached
-    case remoteTransportRequiresPersonal
+    case routeNeedsPersonal(RouteDenial)
     case cloudflareAccessRequired(hostname: String, reason: String)
     case hostAppOutdated
     case clientAppOutdated
@@ -30,9 +32,11 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
             "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
-        case .remoteTransportRequiresPersonal:
-            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
+        case .routeNeedsPersonal(.extraHost):
+            "Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. "
                 + "Your local network pairings stay active."
+        case .routeNeedsPersonal(.cloudflareTunnel):
+            "Your own Cloudflare Tunnel requires Vetro Personal. Your local network pairings stay active."
         case let .cloudflareAccessRequired(hostname, reason):
             "Cloudflare Access credentials are required for \(hostname): \(reason)"
         case .hostAppOutdated:

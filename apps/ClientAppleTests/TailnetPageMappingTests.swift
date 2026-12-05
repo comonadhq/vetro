@@ -13,23 +13,16 @@ struct TailnetPageMappingTests {
         }
     }
 
-    @Test("Each Client node state, the switch off and Free give one page word and one page action")
+    @Test("Each Client node state and the switch off give one page word and one page action")
     func eachNodeStateGivesOnePageAction() throws {
-        let running = try TailnetNodeState.running(Self.node())
-        #expect(TailnetPageStatus(tier: .free, isRemoteAccessOn: true, node: running) == Self.page(
-            "Upgrade",
-            "Remote access needs Vetro Personal",
-            "Reach your Macs from anywhere through your own tailnet. The local network pairing stays.",
-            .upgrade
-        ))
-        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: false, node: .stopped) == Self.page(
+        #expect(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped) == Self.page(
             "Off",
             "Remote access is off",
             "Turn on remote access to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
-            #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: true, node: node) == expected, "\(node)")
+            #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node) == expected, "\(node)")
         }
     }
 
@@ -77,7 +70,7 @@ struct TailnetPageMappingTests {
         ]
     )
     func pageStall(node: TailnetNodeState, expected: TailnetPageStatus) {
-        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: true, node: node, isStalled: true) == expected)
+        #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node, isStalled: true) == expected)
     }
 
     @Test(

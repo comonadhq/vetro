@@ -34,7 +34,6 @@ struct ClientTailnetPageTests {
         )
         await store.loadPairedHosts()
         try await clientTailnet.apply(
-            tier: .personal,
             presence: .foreground,
             remoteAccessOn: true,
             hasStoredSignIn: true

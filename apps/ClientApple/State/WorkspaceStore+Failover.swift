@@ -121,8 +121,8 @@ extension WorkspaceStore {
         }
         if case let .reconnecting(_, activeRoute, _, _) = failoverStatus,
            let route = activeRoute,
-           !route.isLocalNetwork {
-            launchFailoverTask(for: target, reason: ClientPairingError.remoteTransportRequiresPersonal.userMessage)
+           case let .needsPersonal(denial) = access(to: target, over: route) {
+            launchFailoverTask(for: target, reason: ClientPairingError.routeNeedsPersonal(denial).userMessage)
         }
     }
 
@@ -293,11 +293,7 @@ extension WorkspaceStore {
                     self?.isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) ?? false
                 }
             },
-            canUseRemote: { [weak self] in
-                await MainActor.run {
-                    self?.effectiveEntitlement().canUseBYORemote ?? false
-                }
-            },
+            hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex),
             onAttemptingRoute: { [weak self] route in
                 await MainActor.run {
                     guard let self, self.failoverGeneration == generation else {
@@ -329,13 +325,12 @@ extension WorkspaceStore {
         case let .connected(session):
             await installFailoverSession(session, record: record, generation: generation)
             return false
-        case let .noEligibleRoutes(skippedRemoteForTier):
-            if skippedRemoteForTier {
-                upgradePromptReason = .remoteTransport
+        case let .noEligibleRoutes(routeDenial):
+            if let routeDenial {
+                upgradePromptReason = UpgradePromptReason(routeDenial)
             }
-            let detail = skippedRemoteForTier
-                ? ClientPairingError.remoteTransportRequiresPersonal.userMessage
-                : "No reachable routes on this network."
+            let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage }
+                ?? "No reachable routes on this network."
             exhaustFailover(for: record, generation: generation, detail: detail)
             return false
         case let .hostWideRejected(error):
@@ -371,17 +366,17 @@ extension WorkspaceStore {
             unixSeconds: clock()
         )) ?? false
         await loadPairedHosts()
-        let remoteAllowed = session.route.isLocalNetwork || effectiveEntitlement().canUseBYORemote
+        let sessionAccess = access(to: record, over: session.route)
         guard persisted,
-              remoteAllowed,
+              sessionAccess == .allowed,
               isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex)
         else {
             await session.transport.close()
-            if !remoteAllowed {
-                upgradePromptReason = .remoteTransport
+            if case let .needsPersonal(denial) = sessionAccess {
+                upgradePromptReason = UpgradePromptReason(denial)
                 finishFailoverFailure(
                     generation: generation,
-                    detail: ClientPairingError.remoteTransportRequiresPersonal.userMessage,
+                    detail: ClientPairingError.routeNeedsPersonal(denial).userMessage,
                     keepTarget: false
                 )
             } else if !persisted {

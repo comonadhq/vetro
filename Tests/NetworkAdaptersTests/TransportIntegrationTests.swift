@@ -108,21 +108,17 @@ struct TransportIntegrationTests {
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
 
-        let freeResults = await engine.diagnoseRoutes(
-            routes,
-            hostPublicKey: hostKey.publicKey,
-            canUseBYORemote: false,
-            timeoutSeconds: 2.0
-        )
-        assertFreeConnectionCheck(freeResults)
-
-        let personalResults = await engine.diagnoseRoutes(
-            routes,
-            hostPublicKey: hostKey.publicKey,
-            canUseBYORemote: true,
-            timeoutSeconds: 2.0
-        )
-        assertPersonalConnectionCheck(personalResults)
+        let diagnose: @Sendable (HostAllowance) async -> [RouteDiagnosticResult] = { allowance in
+            await engine.diagnoseRoutes(
+                routes,
+                hostPublicKey: hostKey.publicKey,
+                hostAllowance: allowance,
+                timeoutSeconds: 2.0
+            )
+        }
+        await assertFreeExtraHostConnectionCheck(diagnose(.free(.extra)))
+        await assertFreeIncludedHostConnectionCheck(diagnose(.free(.included)))
+        await assertPersonalConnectionCheck(diagnose(.personal))
 
         #expect(await server.activeSessionID == activeSessionIDBeforeProbe)
         let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 777).encode())
@@ -236,7 +232,7 @@ struct TransportIntegrationTests {
         let result = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 0.1
         )
         #expect(result.status == .unreachable(reason: "Connection timed out."))
@@ -272,7 +268,7 @@ struct TransportIntegrationTests {
         let result = try await engine.diagnoseRoute(
             .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey.publicKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         if case .unreachable = result.status {
@@ -386,21 +382,19 @@ private func installPingEchoHandler(
     }
 }
 
-private func assertFreeConnectionCheck(_ results: [RouteDiagnosticResult]) {
+private func assertFreeExtraHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
     #expect(results.count == 3)
-    guard case let .reachable(latencyMs) = results[0].status else {
-        Issue.record("Expected LAN route reachable, got \(results[0].status)")
-        return
-    }
-    #expect(latencyMs >= 0)
-    guard case .tierRestricted = results[1].status else {
-        Issue.record("Expected Tailscale route tierRestricted for Free tier, got \(results[1].status)")
-        return
-    }
-    guard case .tierRestricted = results[2].status else {
-        Issue.record("Expected Cloudflare route tierRestricted for Free tier, got \(results[2].status)")
-        return
-    }
+    #expect(results.first?.status.isReachable == true)
+    #expect(results.dropFirst().map(\.status) == [
+        ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost),
+        ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel)
+    ])
+}
+
+private func assertFreeIncludedHostConnectionCheck(_ results: [RouteDiagnosticResult]) {
+    #expect(results.count == 3)
+    #expect(results.prefix(2).map(\.status.isReachable) == [true, true])
+    #expect(results.last?.status == ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel))
 }
 
 private func assertPersonalConnectionCheck(_ results: [RouteDiagnosticResult]) {

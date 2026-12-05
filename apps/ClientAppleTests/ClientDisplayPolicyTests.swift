@@ -269,7 +269,7 @@ private func runFailoverDialAgainstV1Welcome(
         discoveredHosts: [],
         config: FailoverConfiguration(maxCycles: 2, baseBackoffSeconds: 0, maxBackoffSeconds: 0),
         isValid: { true },
-        canUseRemote: { true },
+        hostAllowance: { .personal },
         onAttemptingRoute: { _ in }
     )
     return await dialer.runFailoverCycle(context: context)
@@ -301,7 +301,7 @@ private func runFailoverDialAgainstV1HandshakeProbe(
         discoveredHosts: [],
         config: FailoverConfiguration(maxCycles: 2, baseBackoffSeconds: 0, maxBackoffSeconds: 0),
         isValid: { true },
-        canUseRemote: { true },
+        hostAllowance: { .personal },
         onAttemptingRoute: { _ in }
     )
     return await dialer.runFailoverCycle(context: context)

@@ -10,20 +10,24 @@ struct InitialDialContext: Sendable {
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
     let isActive: @Sendable () async -> Bool
-    let canUseRemote: @Sendable () async -> Bool
+    let hostAllowance: @Sendable () async -> HostAllowance
+
+    func access(_ route: TransportRoute) async -> RouteAccess {
+        await routeAccess(route, for: hostAllowance())
+    }
 }
 
 extension ClientRouteDialer {
     private enum ReconnectDialResolution {
         case ready(ResolvedDialTarget)
         case readyDualWSS(TransportRoute, DualWebSocketEndpoint)
-        case blockedByTier
+        case blockedByTier(RouteDenial)
         case unresolvable(TransportRoute)
     }
 
     private enum RecordedDialOutcome {
         case connected(String, TransportRoute)
-        case blockedByTier
+        case blockedByTier(RouteDenial)
         case failed(Error)
     }
 
@@ -70,8 +74,8 @@ extension ClientRouteDialer {
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
         switch try await resolveAuthorizedDialTarget(route, context: context) {
-        case .blockedByTier:
-            throw ClientPairingError.remoteTransportRequiresPersonal
+        case let .blockedByTier(denial):
+            throw ClientPairingError.routeNeedsPersonal(denial)
         case let .unresolvable(effectiveRoute):
             throw ClientPairingError.transportFailed(
                 "Could not resolve route \(effectiveRoute.canonicalString)."
@@ -89,12 +93,12 @@ extension ClientRouteDialer {
     ) async throws -> (sas: String, route: TransportRoute) {
         var lastError: Error?
         var attemptedAnyRoute = false
-        var skippedRemoteForTier = false
+        var routeDenial: RouteDenial?
         for route in routes {
             let resolution = try await resolveAuthorizedDialTarget(route, context: context)
             switch resolution {
-            case .blockedByTier:
-                skippedRemoteForTier = true
+            case let .blockedByTier(denial):
+                routeDenial = routeDenial ?? denial
             case let .unresolvable(effectiveRoute):
                 lastError = ClientPairingError.transportFailed(
                     "Could not resolve route \(effectiveRoute.canonicalString)."
@@ -104,15 +108,15 @@ extension ClientRouteDialer {
                 switch try await attemptResolvedDial(resolution, context: context) {
                 case let .connected(sas, activeRoute):
                     return (sas, activeRoute)
-                case .blockedByTier:
-                    skippedRemoteForTier = true
+                case let .blockedByTier(denial):
+                    routeDenial = routeDenial ?? denial
                 case let .failed(error):
                     lastError = error
                 }
             }
         }
-        if !attemptedAnyRoute, skippedRemoteForTier {
-            throw ClientPairingError.remoteTransportRequiresPersonal
+        if !attemptedAnyRoute, let routeDenial {
+            throw ClientPairingError.routeNeedsPersonal(routeDenial)
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
     }
@@ -129,11 +133,15 @@ extension ClientRouteDialer {
             case let .readyDualWSS(wssRoute, endpoint):
                 let result = try await dialDualWSSTarget(route: wssRoute, endpoint: endpoint, context: context)
                 return .connected(result.sas, result.route)
-            case .blockedByTier, .unresolvable:
-                return .blockedByTier
+            case let .blockedByTier(denial):
+                return .blockedByTier(denial)
+            case let .unresolvable(effectiveRoute):
+                return .failed(ClientPairingError.transportFailed(
+                    "Could not resolve route \(effectiveRoute.canonicalString)."
+                ))
             }
-        } catch let pairingError as ClientPairingError where pairingError == .remoteTransportRequiresPersonal {
-            return .blockedByTier
+        } catch let ClientPairingError.routeNeedsPersonal(denial) {
+            return .blockedByTier(denial)
         } catch let adapterError as NetworkAdapterError {
             let stillActive = await context.isActive()
             if !stillActive || isInitialDialFatal(adapterError) {
@@ -156,16 +164,16 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        if !route.isLocalNetwork, await !(context.canUseRemote()) {
-            return .blockedByTier
+        if case let .needsPersonal(denial) = await context.access(route) {
+            return .blockedByTier(denial)
         }
         if route.isCloudflareTunnel {
             let auth = await cloudflareAuthProvider(route)
             guard !Task.isCancelled, await context.isActive() else {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
-            guard await context.canUseRemote() else {
-                return .blockedByTier
+            if case let .needsPersonal(denial) = await context.access(route) {
+                return .blockedByTier(denial)
             }
             guard let endpoint = try? dualWSSEndpointResolver(route, auth) else {
                 return .unresolvable(route)
@@ -176,8 +184,8 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        if !route.isLocalNetwork, await !(context.canUseRemote()) {
-            return .blockedByTier
+        if case let .needsPersonal(denial) = await context.access(route) {
+            return .blockedByTier(denial)
         }
         guard let resolved else {
             return .unresolvable(route)
@@ -193,8 +201,8 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        guard await context.canUseRemote() else {
-            throw ClientPairingError.remoteTransportRequiresPersonal
+        if case let .needsPersonal(denial) = await context.access(route) {
+            throw ClientPairingError.routeNeedsPersonal(denial)
         }
         let sas = try await context.transport.connect(dualWSSEndpoint: endpoint, hostPublicKey: context.hostKey)
         return (sas, route)
@@ -209,8 +217,8 @@ extension ClientRouteDialer {
             guard !Task.isCancelled, await context.isActive() else {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
-            if !target.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
-                throw lastError ?? ClientPairingError.remoteTransportRequiresPersonal
+            if case let .needsPersonal(denial) = await context.access(target.effectiveRoute) {
+                throw lastError ?? ClientPairingError.routeNeedsPersonal(denial)
             }
             do {
                 let sas = try await context.transport.connect(

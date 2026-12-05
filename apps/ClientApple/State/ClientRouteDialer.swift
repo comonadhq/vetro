@@ -26,13 +26,13 @@ struct ClientRouteDialer: Sendable {
 
     private struct PreparedCandidates: Sendable {
         let candidates: [RankedCandidate]
-        let skippedRemoteForTier: Bool
+        let routeDenial: RouteDenial?
         let hadResolutionFailure: Bool
     }
 
     private enum CandidateResolutionOutcome: Sendable {
         case candidate(RankedCandidate)
-        case skippedRemote
+        case skippedRemote(RouteDenial)
         case resolutionFailed
         case unavailable
     }
@@ -59,7 +59,7 @@ struct ClientRouteDialer: Sendable {
             if prepared.hadResolutionFailure {
                 return .failed("Could not resolve host address")
             }
-            return .noEligibleRoutes(skippedRemoteForTier: prepared.skippedRemoteForTier)
+            return .noEligibleRoutes(routeDenial: prepared.routeDenial)
         }
         let now = ContinuousClock.now
         let timeout = Duration.milliseconds(Int64(context.config.probeTimeoutSeconds * 1000))
@@ -102,9 +102,8 @@ struct ClientRouteDialer: Sendable {
         context: FailoverCycleContext
     ) async -> PreparedCandidates {
         var collected: [RankedCandidate] = []
-        var skippedRemote = false
+        var routeDenial: RouteDenial?
         var hadResolutionFailure = false
-        let allowRemoteNow = await context.canUseRemote()
         let fingerprint = String(context.record.publicKeyHex.prefix(16))
         if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             let route = TransportRoute.localNetwork(host: discovered.serviceName, port: discovered.port)
@@ -114,44 +113,43 @@ struct ClientRouteDialer: Sendable {
             guard await context.isValid(), !Task.isCancelled else {
                 return PreparedCandidates(
                     candidates: [],
-                    skippedRemoteForTier: skippedRemote,
+                    routeDenial: routeDenial,
                     hadResolutionFailure: false
                 )
             }
-            switch await resolveFailoverCandidate(route, allowRemoteNow: allowRemoteNow, context: context) {
+            switch await resolveFailoverCandidate(route, context: context) {
             case let .candidate(candidate):
                 collected.append(candidate)
-            case .skippedRemote:
-                skippedRemote = true
+            case let .skippedRemote(denial):
+                routeDenial = routeDenial ?? denial
             case .resolutionFailed:
                 hadResolutionFailure = true
             case .unavailable:
                 break
             }
         }
-        let ranked = await rankAndFilterCandidates(collected, skippedRemote: skippedRemote, context: context)
+        let ranked = await rankAndFilterCandidates(collected, routeDenial: routeDenial, context: context)
         return PreparedCandidates(
             candidates: ranked.candidates,
-            skippedRemoteForTier: ranked.skippedRemoteForTier,
+            routeDenial: ranked.routeDenial,
             hadResolutionFailure: hadResolutionFailure
         )
     }
 
     private func resolveFailoverCandidate(
         _ route: TransportRoute,
-        allowRemoteNow: Bool,
         context: FailoverCycleContext
     ) async -> CandidateResolutionOutcome {
-        if !route.isLocalNetwork, !allowRemoteNow {
-            return .skippedRemote
+        if case let .needsPersonal(denial) = await context.access(route) {
+            return .skippedRemote(denial)
         }
         if route.isCloudflareTunnel {
             let auth = await cloudflareAuthProvider(route)
             guard await context.isValid(), !Task.isCancelled else {
                 return .unavailable
             }
-            guard await context.canUseRemote() else {
-                return .skippedRemote
+            if case let .needsPersonal(denial) = await context.access(route) {
+                return .skippedRemote(denial)
             }
             guard let endpoint = try? dualWSSEndpointResolver(route, auth) else {
                 return .resolutionFailed
@@ -162,8 +160,8 @@ struct ClientRouteDialer: Sendable {
         guard await context.isValid(), !Task.isCancelled else {
             return .unavailable
         }
-        if !route.isLocalNetwork, await !(context.canUseRemote()) {
-            return .skippedRemote
+        if case let .needsPersonal(denial) = await context.access(route) {
+            return .skippedRemote(denial)
         }
         guard let resolved else {
             return .resolutionFailed
@@ -173,13 +171,19 @@ struct ClientRouteDialer: Sendable {
 
     private func rankAndFilterCandidates(
         _ collected: [RankedCandidate],
-        skippedRemote: Bool,
+        routeDenial: RouteDenial?,
         context: FailoverCycleContext
-    ) async -> (candidates: [RankedCandidate], skippedRemoteForTier: Bool) {
-        let allowRemoteFinal = await context.canUseRemote()
-        let allowedRoutes = Set(FailoverPlanner.filterRoutes(collected.map(\.route), allowRemote: allowRemoteFinal))
-        let filtered = collected.filter { allowedRoutes.contains($0.route) }
-        let finalSkipped = skippedRemote || filtered.count < collected.count
+    ) async -> (candidates: [RankedCandidate], routeDenial: RouteDenial?) {
+        var filtered: [RankedCandidate] = []
+        var finalDenial = routeDenial
+        for candidate in collected {
+            switch await context.access(candidate.route) {
+            case .allowed:
+                filtered.append(candidate)
+            case let .needsPersonal(denial):
+                finalDenial = finalDenial ?? denial
+            }
+        }
         let sorted = filtered.enumerated().sorted { lhs, rhs in
             if lhs.element.route.priorityRank != rhs.element.route.priorityRank {
                 return lhs.element.route.priorityRank < rhs.element.route.priorityRank
@@ -191,7 +195,7 @@ struct ClientRouteDialer: Sendable {
         }.map(\.element)
         var seen: Set<TransportRoute> = []
         let deduped = sorted.filter { seen.insert($0.route).inserted }
-        return (deduped, finalSkipped)
+        return (deduped, finalDenial)
     }
 
     private func probeCandidate(
@@ -199,10 +203,7 @@ struct ClientRouteDialer: Sendable {
         deadline: ContinuousClock.Instant,
         context: FailoverCycleContext
     ) async throws(NetworkAdapterError) -> Int {
-        guard !Task.isCancelled, await context.isValid() else {
-            throw .connectionClosed
-        }
-        if !candidate.route.isLocalNetwork, await !(context.canUseRemote()) {
+        guard !Task.isCancelled, await context.isValid(), await context.access(candidate.route) == .allowed else {
             throw .connectionClosed
         }
         let lifetime = CompositeSocketLifetime()
@@ -256,10 +257,8 @@ struct ClientRouteDialer: Sendable {
     ) async throws(NetworkAdapterError) -> Int {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
         for dialHost in target.dialHosts {
-            guard !Task.isCancelled, await context.isValid() else {
-                throw .connectionClosed
-            }
-            if !target.effectiveRoute.isLocalNetwork, await !(context.canUseRemote()) {
+            guard !Task.isCancelled, await context.isValid(),
+                  await context.access(target.effectiveRoute) == .allowed else {
                 throw .connectionClosed
             }
             let remaining = try remainingProbeSeconds(until: deadline)

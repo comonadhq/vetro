@@ -215,9 +215,9 @@ struct ConnectionCheckSheetView: View {
                 try await store.connect(to: host, preferredRoute: route)
                 dismiss()
             } catch let error as ClientPairingError {
-                if error == .remoteTransportRequiresPersonal {
+                if case let .routeNeedsPersonal(denial) = error {
                     dismiss()
-                    onUpgrade(.remoteTransport)
+                    onUpgrade(UpgradePromptReason(denial))
                     return
                 }
                 connectErrorMessage = error.userMessage

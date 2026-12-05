@@ -37,7 +37,7 @@ struct ClientTierAndGroupsTests {
         #expect(afterYearly.tier == .personalYearly)
         #expect(afterYearly.hasUnlimitedHosts)
         #expect(afterYearly.canManageDeviceGroups)
-        #expect(afterYearly.canUseBYORemote)
+        #expect(afterYearly.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .personal)
         #expect(afterYearly.canUseManagedRelay == false)
 
         let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
@@ -316,7 +316,7 @@ struct ClientTierAndGroupsTests {
         #expect(snapshot.tier == .selfBuilt)
         #expect(snapshot.hasUnlimitedHosts)
         #expect(snapshot.canManageDeviceGroups)
-        #expect(snapshot.canUseBYORemote)
+        #expect(snapshot.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .selfBuilt)
         #expect(snapshot.canUseManagedRelay == false)
         _ = await selfBuiltAdapter.purchase(productID: .personalYearly)
         _ = await selfBuiltAdapter.restorePurchases()

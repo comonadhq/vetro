@@ -58,7 +58,7 @@ struct ClientCloudflareTests {
             endpoints: ["cf://mac.example.com"],
             hostName: "Cloud Mac"
         ).encodeURI()
-        await #expect(throws: ClientPairingError.remoteTransportRequiresPersonal) {
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
             _ = try await store.pairWithQRURI(cfURI)
         }
         #expect(store.upgradePromptReason == .remoteTransport)
@@ -72,6 +72,63 @@ struct ClientCloudflareTests {
         let paired = try await store.pairWithQRURI(cfURI)
         #expect(paired.cloudflareNamedRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
         try await verifyCloudflareConnectionCheckAndConnect(store: store, paired: paired, validJWT: validJWT)
+    }
+
+    @Test("A Free Cloudflare dial or pairing dial to the included Host starts 0 transports and opens the upgrade sheet")
+    func freeCloudflareDialsStartNoTransport() async throws {
+        let startedTransports = Mutex(0)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in
+                startedTransports.withLock { $0 += 1 }
+                return RecordingRouteTransport()
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let hostKey = NoisePrivateKey().publicKey
+        let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        let tunnelURI = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 2000,
+            endpoints: [tunnelRoute.canonicalString],
+            hostName: "Cloud Mac"
+        ).encodeURI()
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
+            _ = try await store.pairWithQRURI(tunnelURI)
+        }
+        #expect(store.upgradePromptReason == .remoteTransport)
+        store.upgradePromptReason = nil
+        let included = PairedHostRecord(
+            hostName: "Cloud Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: [tunnelRoute.canonicalString],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await store.hostStore.saveHost(included)
+        await store.loadPairedHosts()
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
+            try await store.connect(to: included, preferredRoute: tunnelRoute)
+        }
+        #expect(store.upgradePromptReason == .remoteTransport)
+        store.upgradePromptReason = nil
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
+            try await store.connect(to: included)
+        }
+        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(startedTransports.withLock { $0 } == 0)
     }
 
     @Test(

@@ -114,7 +114,7 @@ struct EstablishedFailoverSession: Sendable {
 
 enum FailoverCycleOutcome: Sendable {
     case connected(EstablishedFailoverSession)
-    case noEligibleRoutes(skippedRemoteForTier: Bool)
+    case noEligibleRoutes(routeDenial: RouteDenial?)
     case hostWideRejected(NetworkAdapterError)
     case incompatibleProtocolVersion(UInt16)
     case revoked(String)
@@ -129,6 +129,10 @@ struct FailoverCycleContext: Sendable {
     let discoveredHosts: [DiscoveredLocalHost]
     let config: FailoverConfiguration
     let isValid: @Sendable () async -> Bool
-    let canUseRemote: @Sendable () async -> Bool
+    let hostAllowance: @Sendable () async -> HostAllowance
     let onAttemptingRoute: @Sendable (TransportRoute) async -> Void
+
+    func access(_ route: TransportRoute) async -> RouteAccess {
+        await routeAccess(route, for: hostAllowance())
+    }
 }

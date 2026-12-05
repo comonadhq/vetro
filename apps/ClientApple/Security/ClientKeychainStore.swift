@@ -424,7 +424,7 @@ struct PairingExecutionContext: Sendable {
     let identityStore: ClientIdentityStore
     let clientName: String
     let nowUnixSeconds: Int64
-    let canUseRemoteRoutes: @Sendable () async -> Bool
+    let hostAllowance: @Sendable (NoisePublicKey) async -> HostAllowance
     let hostAddressResolver: ConnectionCheckEngine.HostAddressResolver
     let tailnetDialEndpoint: TailnetDialEndpointResolver
     let transportFactory: QRScannerAdapter.TransportFactory
@@ -436,7 +436,7 @@ struct PairingExecutionContext: Sendable {
         identityStore: ClientIdentityStore,
         clientName: String,
         nowUnixSeconds: Int64,
-        canUseRemoteRoutes: @escaping @Sendable () async -> Bool = { true },
+        hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance,
         hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
@@ -453,11 +453,15 @@ struct PairingExecutionContext: Sendable {
         self.identityStore = identityStore
         self.clientName = clientName
         self.nowUnixSeconds = nowUnixSeconds
-        self.canUseRemoteRoutes = canUseRemoteRoutes
+        self.hostAllowance = hostAllowance
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.transportFactory = transportFactory
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.dualWSSEndpointResolver = dualWSSEndpointResolver
+    }
+
+    func access(_ route: TransportRoute, toHost hostKey: NoisePublicKey) async -> RouteAccess {
+        await routeAccess(route, for: hostAllowance(hostKey))
     }
 }

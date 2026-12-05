@@ -84,7 +84,7 @@ struct ClientFailoverEdgeRegressionTests {
                 welcomeTimeoutSeconds: 1.0
             ),
             isValid: { true },
-            canUseRemote: { true },
+            hostAllowance: { .personal },
             onAttemptingRoute: { _ in }
         )
         let startedAt = ContinuousClock.now
@@ -190,7 +190,7 @@ struct ClientFailoverEdgeRegressionTests {
                 welcomeTimeoutSeconds: 1.0
             ),
             isValid: { true },
-            canUseRemote: { true },
+            hostAllowance: { .personal },
             onAttemptingRoute: { _ in }
         )
         let outcome = await dialer.runFailoverCycle(context: context)

@@ -17,20 +17,7 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(tier: TailnetClientTier, isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
-        switch tier {
-        case .free:
-            self.init(
-                word: "Upgrade",
-                title: "Remote access needs Vetro Personal",
-                line: "Reach your Macs from anywhere through your own tailnet. The local network pairing stays.",
-                action: .upgrade,
-                showsProgress: false
-            )
-            return
-        case .personal:
-            break
-        }
+    init(isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
         guard isRemoteAccessOn else {
             self.init(
                 word: "Off",
