@@ -17,6 +17,7 @@
     { "path": "Sources/CoreProtocol/**", "obligation": "VD-PROTO-1" },
     { "path": "Tests/CoreProtocolTests/**", "obligation": "VD-PROTO-1" },
     { "path": "Sources/TransportCore/TailnetApprovalURL.swift", "obligation": "APPROVE-PATH-1" },
+    { "path": "Sources/TransportCore/TailnetExpiryHint.swift", "obligation": "NODELOSS-1" },
     { "path": "Sources/TransportCore/TailnetNodeState.swift", "obligation": "NODELOSS-1" },
     { "path": "Sources/TransportCore/TailnetReach.swift", "obligation": "NODELOSS-1" },
     { "path": "Tests/TransportCoreTests/**", "obligation": "APPROVE-PATH-1" },
@@ -194,7 +195,7 @@
     "omitted": [
       "The model has no node name, so it does not model a rename. The Host and Client rename tests and the live rename test of the VetroTailnet package cover it",
       "The model has no relay quota for each peer node. The Go relay tests cover the quota and the close of a rejected flow",
-      "The Host click handler and the Client sender of the approval request are added by B10/S2 step 10"
+      "The model has no prompt view. HostSignInApprovalTests and SignInApprovalSenderTests cover the click binding and the sender"
     ]
   },
   "model": {
