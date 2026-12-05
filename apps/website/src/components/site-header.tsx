@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DownloadForMac } from "@/components/download-for-mac";
 import { MobileNav } from "@/components/mobile-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { VetroMark } from "@/components/vetro-mark";
 
 const links = [
   { href: "/#what-it-can-do", label: "What it can do" },
@@ -17,7 +18,11 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 md:px-6">
-        <Link className="text-sm font-semibold tracking-tight" href="/">
+        <Link
+          className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight"
+          href="/"
+        >
+          <VetroMark className="aspect-[752/530] h-6 w-auto" />
           Vetro
         </Link>
         <nav aria-label="Site" className="hidden items-center gap-4 lg:flex">
