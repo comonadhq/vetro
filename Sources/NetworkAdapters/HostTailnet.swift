@@ -59,6 +59,7 @@ public actor HostTailnet {
 
     /// Ends each tailnet Session, logs the node out, stops it, removes its state files and clears
     /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
+    /// A stopped node opens from its state for the logout, with no relay.
     /// A tailnet node ID save in progress ends before the logout, and no later save can start.
     /// A restart of a Rename in progress ends before the Sign Out starts.
     public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {

@@ -199,6 +199,9 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     func logout() async throws(TailnetDriverError) {
         calls.append(.logout)
         await pauseIfHeld(.logout)
+        guard openNodeSockets > 0 else {
+            throw .notStarted
+        }
         if let logoutFailure {
             throw logoutFailure
         }

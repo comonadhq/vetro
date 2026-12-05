@@ -220,6 +220,30 @@ struct TailnetSignOutTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
+    @Test("A stopped Host with saved state opens its node with no relay, logs out once and removes the state files")
+    func stoppedHostSignOut() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let configuration = TailnetNodeConfiguration(
+            nodeName: .vetroNode(deviceName: "MacBook Pro"),
+            stateDirectory: stateDirectory,
+            stateKey: SymmetricKey(size: .bits256)
+        )
+        let driver = FakeTailnetNodeDriver()
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: configuration,
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+
+        await #expect(throws: Never.self) {
+            try await tailnet.signOut(pairings: InMemoryPeerStore())
+        }
+
+        #expect(await driver.calls == [.start(configuration), .logout, .stop])
+        #expect(try stateFiles(in: stateDirectory).isEmpty)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
     @Test("Client Sign Out closes each packet path, stops the node and removes each state file, also offline")
     func clientSignOutAlsoOffline() async throws {
         let stateDirectory = try makeStateDirectory()

@@ -151,6 +151,9 @@ actor TailnetNodeRuntime {
     func signOut() async throws(TailnetSignOutError) {
         let logoutFailure: TailnetDriverError?
         do throws(TailnetDriverError) {
+            if pollTask == nil {
+                try await driver.start(configuration)
+            }
             try await driver.logout()
             logoutFailure = nil
         } catch {
