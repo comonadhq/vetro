@@ -120,6 +120,7 @@ targets:
         MACH_O_TYPE: staticlib
         GENERATE_INFOPLIST_FILE: YES
         DEFINES_MODULE: YES
+        STRIP_INSTALLED_PRODUCT: NO
     dependencies:
       - framework: ../Packages/VetroTailnet/build/VetroTailnetGo.xcframework
         embed: false
