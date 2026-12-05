@@ -24,6 +24,8 @@
     { "path": "Sources/VetroFuzz/**", "obligation": "APPROVE-PATH-1" },
     { "path": "Sources/NetworkAdapters/HostSessionArbiter*.swift", "obligation": "TN-WHOIS-1" },
     { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/QuicFraming.swift", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/NetworkAdapters/ClientQuicTransport+Handshake.swift", "obligation": "TN-ROUTE-1" },
     { "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift", "obligation": "VD-PROTO-1" },
     { "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift", "obligation": "VD-PROTO-1" },
     { "path": "Sources/NetworkAdapters/ClientTailnet.swift", "obligation": "TN-CLIENT-1" },
