@@ -65,11 +65,16 @@ It also maps the criteria of B10/S1 to automated controls.
 - Before each start, the node turns on `TS_NO_LOGS_NO_SUPPORT` (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
 - Before each start, the node also unsets `TS_AUTHKEY`, `TS_AUTH_KEY`, `TS_CLIENT_SECRET`, `TS_CLIENT_ID`, `TS_ID_TOKEN` and `TS_AUDIENCE`.
 - The node sets `Logf` and `UserLogf` of its `tsnet.Server` to `logger.Discard` (`New` in `Packages/VetroTailnet/go/node/node.go`).
-- The file `Packages/VetroTailnet/go/build-tags` holds the Go build tags of the node, `ts_omit_logtail`. The xcframework build, the Go tests and CI read the tags from that file.
+- The file `Packages/VetroTailnet/go/build-tags` holds the Go build tags of the node: `ts_omit_logtail`, `ts_omit_cachenetmap`, `ts_omit_favorites` and `ts_omit_serviceclientprefs`. The xcframework build, the Go tests and CI read the tags from that file.
 - `ts_omit_logtail` removes the logtail feature, so `tsnet` writes no log buffer (`tailscaled.log1.txt`, `tailscaled.log2.txt`) and no `tailscaled.log.conf` (`startLogger` in `tailscale.com/tsnet` v1.106.3).
-- A node start fails with `ErrLogTailLinked` when the build keeps the logtail feature (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
-- While the node runs and after it stops, its state directory holds only `vetro-node.state` (`TestNodeStateDirectoryHoldsOnlyTheSealedStateFile` in `Packages/VetroTailnet/go/node/logservice_test.go`).
-- That test also shows that no file in the state directory holds the node name or a tailnet address in plaintext.
+- `ts_omit_cachenetmap` removes the netmap disk cache. With that feature, a grant of `NodeAttrCacheNetworkMaps` makes `tsnet` write the netmap as plain JSON under `profile-data/<id>/netmap-cache/`.
+- That netmap holds the node name, the peer names, the tailnet addresses and the login names (`writeNetmapToDiskLockedWithPeers` in `tailscale.com/ipn/ipnlocal` v1.106.3).
+- It also holds the tailnet domain, the public machine key and the packet filter (`netmapcache` in `tailscale.com/ipn/ipnlocal` v1.106.3).
+- `ts_omit_favorites` and `ts_omit_serviceclientprefs` remove two features that write a file store under `profile-data/<id>/`. `tsnet` v1.106.3 does not link them. The tags also remove them from a later version that links them.
+- A node start fails with `ErrPlaintextFeatureLinked` when the build keeps one of these four features. The error names the missing tag (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
+- After the netmap with a peer arrives and after the node stops, its state directory holds only `vetro-node.state` (`TestNodeStateDirectoryHoldsOnlyTheSealedStateFileWhenTheControlPlaneAsksToCacheNetmaps` in `Packages/VetroTailnet/go/node/logservice_test.go`).
+- In that test, the test control grants `NodeAttrCacheNetworkMaps` and a second node joins. No file in the state directory holds a node name or a tailnet address in plaintext.
+- In that test, a stock node is the positive control. Its netmap cache holds the name of the peer.
 - The test builds the node as a plain binary with the tags in `build-tags`, because `tsnet` writes no log buffer in a `go test` binary.
 - `ts_omit_logtail` also removes the log upload, so the node sends no request to the log service (`TestNodeSendsNoRequestToTheLogService` in `Packages/VetroTailnet/go/node/logservice_test.go`).
 - `TS_NO_LOGS_NO_SUPPORT` sets `NoLogsNoSupport` in the Hostinfo that the node sends to the control plane. So the control plane knows that the node sends no logs.

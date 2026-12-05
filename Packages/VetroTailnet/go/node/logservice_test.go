@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"tailscale.com/logtail"
+	"tailscale.com/tailcfg"
 	"tailscale.com/tstest/integration/testcontrol"
 )
 
@@ -135,7 +136,7 @@ type stateDirectoryScan struct {
 	plaintext []string
 }
 
-func scanStateDirectory(t *testing.T, dir, nodeName string) stateDirectoryScan {
+func scanStateDirectory(t *testing.T, dir string, nodeNames ...string) stateDirectoryScan {
 	t.Helper()
 	var scan stateDirectoryScan
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -151,8 +152,10 @@ func scanStateDirectory(t *testing.T, dir, nodeName string) stateDirectoryScan {
 		if err != nil {
 			return err
 		}
-		if bytes.Contains(content, []byte(nodeName)) {
-			scan.plaintext = append(scan.plaintext, rel+" holds the node name")
+		for _, name := range nodeNames {
+			if bytes.Contains(content, []byte(name)) {
+				scan.plaintext = append(scan.plaintext, rel+" holds the node name "+name)
+			}
 		}
 		if address := tailnetAddressText.Find(content); address != nil {
 			scan.plaintext = append(scan.plaintext, rel+" holds the tailnet address "+string(address))
@@ -165,14 +168,14 @@ func scanStateDirectory(t *testing.T, dir, nodeName string) stateDirectoryScan {
 	return scan
 }
 
-func scanWhileRunningAndAfterExit(t *testing.T, bin, mode, controlURL, nodeName string) (running, exited stateDirectoryScan) {
+func scanWithPeerAndAfterExit(t *testing.T, bin, mode, controlURL string, nodeNames ...string) (withPeer, exited stateDirectoryScan) {
 	t.Helper()
 	proxyServer := httptest.NewServer(&proxyRecorder{})
 	defer proxyServer.Close()
 	dir := filepath.Join(t.TempDir(), mode)
 	ctx, cancel := context.WithTimeout(t.Context(), logNodeRunLimit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", controlURL, "-dir", dir)
+	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", controlURL, "-dir", dir, "-peers", "1")
 	cmd.Env = logNodeEnvironment(proxyServer.URL)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -191,25 +194,31 @@ func scanWhileRunningAndAfterExit(t *testing.T, bin, mode, controlURL, nodeName 
 		stdin.Close()
 		t.Fatalf("log node in mode %s printed %q, %v; want running\nwait: %v\n%s", mode, line, err, cmd.Wait(), stderr.Bytes())
 	}
-	running = scanStateDirectory(t, dir, nodeName)
+	withPeer = scanStateDirectory(t, dir, nodeNames...)
 	stdin.Close()
 	if err := cmd.Wait(); err != nil {
 		t.Fatalf("log node in mode %s: %v\n%s", mode, err, stderr.Bytes())
 	}
-	return running, scanStateDirectory(t, dir, nodeName)
+	return withPeer, scanStateDirectory(t, dir, nodeNames...)
 }
 
-func TestNodeStateDirectoryHoldsOnlyTheSealedStateFile(t *testing.T) {
-	control := startControl(t, nil)
+func TestNodeStateDirectoryHoldsOnlyTheSealedStateFileWhenTheControlPlaneAsksToCacheNetmaps(t *testing.T) {
+	const peerName = "statedir-peer-vetro"
+	control := startControl(t, func(c *testcontrol.Server) {
+		c.DefaultNodeCapabilities = &tailcfg.NodeCapMap{tailcfg.NodeAttrCacheNetworkMaps: nil}
+	})
+	startNode(t, control, peerName)
 
-	running, exited := scanWhileRunningAndAfterExit(t, buildLogNode(t, productionBuildTags(t)), "vetro", control.BaseURL(), "lognode-vetro")
-	for phase, scan := range map[string]stateDirectoryScan{"while the node runs": running, "after the node exits": exited} {
+	bin := buildLogNode(t, productionBuildTags(t))
+	withPeer, exited := scanWithPeerAndAfterExit(t, bin, "vetro", control.BaseURL(), "lognode-vetro", peerName)
+	for phase, scan := range map[string]stateDirectoryScan{"with a peer in the netmap": withPeer, "after the node exits": exited} {
 		if !slices.Equal(scan.files, []string{stateFileName}) || len(scan.plaintext) != 0 {
 			t.Errorf("%s, the state directory holds %q with plaintext %q; want only %s with none", phase, scan.files, scan.plaintext, stateFileName)
 		}
 	}
 
-	if stock, _ := scanWhileRunningAndAfterExit(t, buildLogNode(t, ""), "stock", control.BaseURL(), "lognode-stock"); len(stock.plaintext) == 0 {
-		t.Errorf("positive control: the scan finds no node name or tailnet address in %q of a running stock node", stock.files)
+	stock, _ := scanWithPeerAndAfterExit(t, buildLogNode(t, ""), "stock", control.BaseURL(), "lognode-stock", peerName)
+	if !slices.ContainsFunc(stock.plaintext, func(hit string) bool { return strings.HasSuffix(hit, " holds the node name "+peerName) }) {
+		t.Errorf("positive control: the state directory of a stock node with a peer holds %q with plaintext %q; want the peer name %s", stock.files, stock.plaintext, peerName)
 	}
 }

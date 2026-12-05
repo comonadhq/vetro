@@ -34,14 +34,24 @@ const (
 )
 
 var (
-	ErrInvalidConfig    = errors.New("node: invalid config")
-	ErrLogTailLinked    = errors.New("node: this build keeps the tsnet log buffer, which writes plaintext node logs; build with the tags in Packages/VetroTailnet/go/build-tags")
-	ErrNotStarted       = errors.New("node: not started")
-	ErrClosed           = errors.New("node: closed")
-	ErrPeerNotFound     = errors.New("node: no peer has this stable node ID")
-	ErrRelayRunning     = errors.New("node: relay already runs")
-	ErrNoTailnetAddress = errors.New("node: no tailnet address yet")
+	ErrInvalidConfig          = errors.New("node: invalid config")
+	ErrPlaintextFeatureLinked = errors.New("node: this build keeps a tsnet feature that writes plaintext to the state directory; build with the tags in Packages/VetroTailnet/go/build-tags")
+	ErrNotStarted             = errors.New("node: not started")
+	ErrClosed                 = errors.New("node: closed")
+	ErrPeerNotFound           = errors.New("node: no peer has this stable node ID")
+	ErrRelayRunning           = errors.New("node: relay already runs")
+	ErrNoTailnetAddress       = errors.New("node: no tailnet address yet")
 )
+
+var plaintextDiskFeatures = []struct {
+	omitTag string
+	linked  bool
+}{
+	{"ts_omit_logtail", buildfeatures.HasLogTail},
+	{"ts_omit_cachenetmap", buildfeatures.HasCacheNetMap},
+	{"ts_omit_favorites", buildfeatures.HasFavorites},
+	{"ts_omit_serviceclientprefs", buildfeatures.HasServiceClientPrefs},
+}
 
 // Config sets up a Node. An empty ControlURL selects the Tailscale control plane.
 type Config struct {
@@ -130,8 +140,10 @@ func (n *Node) Start() error {
 // A setenv from Swift after the Go runtime loads never reaches os.Getenv in
 // tsnet, so the node sets its knobs from Go before each start.
 func prepareNodeEnvironment() error {
-	if buildfeatures.HasLogTail {
-		return ErrLogTailLinked
+	for _, feature := range plaintextDiskFeatures {
+		if feature.linked {
+			return fmt.Errorf("%w: the build has no %s tag", ErrPlaintextFeatureLinked, feature.omitTag)
+		}
 	}
 	envknob.SetNoLogsNoSupport()
 	for _, name := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE"} {
