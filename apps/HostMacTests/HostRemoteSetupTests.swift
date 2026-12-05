@@ -218,6 +218,25 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("A Manual Details offer from the menu bar stays in place when the node signs in after it shows")
+    func manualDetailsOfferStaysWhenTheNodeSignsIn() async throws {
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        let manual = try await controller.beginPairing(mode: .manualDetails)
+        try await driver.setStatus(.success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+
+        await controller.performRemoteSetupAction(.signIn)
+        try await waitUntilMain { controller.tailnetAdvert != nil }
+        await controller.renewStaleQRCodeOffer()
+
+        #expect(controller.activePairingOffer == manual)
+        await controller.stopHosting()
+    }
+
     @Test("A new pairing offer drops the expired tickets of earlier offers and keeps the live one")
     func newPairingOfferDropsExpiredTickets() async throws {
         let now = Mutex<Int64>(1_800_000_000)
