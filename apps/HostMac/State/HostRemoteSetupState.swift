@@ -277,7 +277,7 @@ struct HostRemoteSetupState {
     var lastJoin: TailnetJoin?
     var signOutConfirmation: TailnetSignOutConfirmation?
     var signOutFailure: TailnetSignOutError?
-    var isSigningOut = false
+    var signOutsInProgress = 0
 
     var runningStatus: TailnetNodeStatus? {
         nodeState.runningNode == nil ? nil : status

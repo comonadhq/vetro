@@ -113,6 +113,46 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     }
 }
 
+actor HostLoadGatedPeerStore: PeerStore {
+    private let peers = InMemoryPeerStore()
+    private var loadGate: HostTestPauseGate?
+
+    func pauseNextLoad(on gate: HostTestPauseGate) {
+        loadGate = gate
+    }
+
+    func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
+        if let gate = loadGate {
+            loadGate = nil
+            await gate.pauseOnce()
+        }
+        return try await peers.loadPeers()
+    }
+
+    func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
+        try await peers.savePeer(peer)
+    }
+
+    func updateTailnetNodeID(
+        _ nodeID: TailnetStableNodeID,
+        ofPeerWith publicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) {
+        try await peers.updateTailnetNodeID(nodeID, ofPeerWith: publicKey)
+    }
+
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
+        try await peers.clearTailnetNodeIDs()
+    }
+
+    func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        try await peers.revokePeer(publicKey: publicKey)
+    }
+
+    func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
+        try await peers.containsPeer(publicKey: publicKey)
+    }
+}
+
 func makeFakeHostTailnet(
     driver: HostFakeTailnetDriver,
     stateDirectory: URL = FileManager.default.temporaryDirectory

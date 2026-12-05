@@ -217,6 +217,31 @@ extension HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("A queued Running state that lands at the last step of Sign Out leaves no stored sign-in")
+    func queuedRunningStateAtTheLastSignOutStepLeavesNoStoredSignIn() async throws {
+        let settings = try makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        let peerStore = HostLoadGatedPeerStore()
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let stateDirectory = try makeHostTailnetStateDirectory()
+        let controller = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver, stateDirectory: stateDirectory),
+            tailnetSettings: settings,
+            peerStore: peerStore
+        )
+        let queuedRunning = try TailnetNodeState.running(makeTailnetSelf())
+        let lastStep = HostTestPauseGate()
+        await peerStore.pauseNextLoad(on: lastStep)
+
+        let signOut = Task { await controller.confirmTailnetSignOut() }
+        await lastStep.waitUntilPaused()
+        controller.applyTailnetNodeState(queuedRunning)
+        await lastStep.release()
+        await signOut.value
+
+        #expect(settings.hasStoredSignIn == false)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
     @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
     func nodeNameDraftFollowsTheNodeNameRules() throws {
         let current = try TailnetNodeName(validating: "studio-vetro")
