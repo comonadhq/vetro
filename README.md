@@ -1,47 +1,189 @@
-# Vetro
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme-banner-light.svg" />
+    <img src="./docs/assets/readme-banner-dark.svg" alt="Vetro. End-to-end encrypted remote control for macOS." width="100%" />
+  </picture>
+</p>
 
-Vetro is an open-source, security-first remote control suite for macOS.
+<h1 align="center"><b>Vetro</b></h1>
 
-You control your Mac from iPhone, iPad, or a modern browser across three transports: Local Network, Tailscale, and Cloudflare Tunnel. Every byte of video, audio, clipboard data, and input uses application-layer `Noise_IKpsk2` encryption on Apple `CryptoKit`.
+<p align="center">
+  End-to-end encrypted remote control for macOS.
+  <br />
+  From iPhone and iPad, over LAN, Tailscale, and a Cloudflare Tunnel you run.
+  <br />
+  <br />
+  <a href="https://vetro.comonad.co.uk">Website</a>
+  ·
+  <a href="https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2">v0.2.0-beta.2</a>
+  ·
+  <a href="https://github.com/comonadhq/vetro/issues">Issues</a>
+  ·
+  <a href="./docs/architecture.md">Architecture</a>
+  ·
+  <a href="./SECURITY.md">Security</a>
+  ·
+  <a href="./LICENSE">Licence</a>
+</p>
 
-## Core Principles
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/Licence-MIT-111111?style=for-the-badge" alt="MIT Licence" /></a>
+  <a href="https://www.swift.org"><img src="https://img.shields.io/badge/Swift-6.2-111111?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6.2" /></a>
+  <a href="https://developer.apple.com/macos"><img src="https://img.shields.io/badge/macOS-26-111111?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 26" /></a>
+  <a href="https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1"><img src="https://img.shields.io/badge/Sparkle-2.10.1-111111?style=for-the-badge" alt="Sparkle 2.10.1" /></a>
+</p>
 
-- **Zero relay servers**: Connect directly on LAN, over your own Tailscale mesh, or through your own Cloudflare Tunnel.
-- **End-to-end encryption everywhere**: Even when traffic crosses a Cloudflare Tunnel, Cloudflare edge servers see only opaque ciphertext.
-- **Anti-stalkerware transparency**: Active sessions always display a visible macOS sharing indicator and an instant view-only kill switch.
-- **Open-source and auditable**: Pure Swift 6 core packages with zero third-party crypto dependencies, official Noise test vectors, law tests, and parser fuzzing.
-- **MIT licensed with transparent distribution**: The macOS host is free. Official App Store builds fund maintenance through an optional subscription, and you can build the complete app from source with billing disabled. See [docs/self-building.md](docs/self-building.md).
+## About Vetro
 
-## Architecture Overview
+Vetro is open-source remote control for a Mac you own. `VetroHost` is a menu bar app on macOS 26. `VetroClient` runs on iPhone and iPad (iOS 26 and iPadOS 26). Pairing handshakes use `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Later connections to a paired Host use `Noise_IK_25519_ChaChaPoly_SHA256` with the pinned static keys. Both run on Apple `CryptoKit`, including loopback and tunnels. Frame payloads are ChaChaPoly ciphertext.
 
-See [docs/architecture.md](docs/architecture.md) and the ADRs under [docs/adr/](docs/adr/).
+> **Status:** Beta. The current Host pre-release is [`v0.2.0-beta.2`](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
-| Module | Role |
+The macOS Host is free in every build. App Store builds of the Client check entitlements on device with StoreKit 2 and no third-party billing SDK. Compiling with `VETRO_DISABLE_BILLING` sets `EntitlementMode.buildDefault` to `.selfBuilt` and skips that check. The self-build rules are in [docs/self-building.md](./docs/self-building.md) and [ADR 0004](./docs/adr/0004-storekit-and-self-build.md).
+
+## Features
+
+- **Three routes**: Direct QUIC on the local network and on Tailscale. Dual WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) through a Cloudflare Named Tunnel, or through a Quick Tunnel that stays off until the Host approves it. Failover tries local network, then Tailscale, then the Named Tunnel, then the Quick Tunnel.
+- **Noise on CryptoKit**: `CryptoNoise` has no third-party cryptographic dependencies. Pairing exchanges static X25519 keys and a one-time 256-bit pre-shared key. Manual pairing waits until the Host approves a matching 6-digit SAS. Tests check the Cacophony `Noise_IK` and `Noise_IKpsk2` vectors in `Tests/CryptoNoiseTests/Resources/cacophony-ik-vectors.json`.
+- **Menu bar Host**: `VetroHost` captures with ScreenCaptureKit, encodes with VideoToolbox, and injects input with `CGEvent`. A sharing indicator is visible during a session. View-only mode drops input and keeps the picture. Missing Accessibility permission forces view-only. Each paired device can be revoked.
+- **Displays**: Vetro Display creates a virtual display on the Host. The Client can switch monitors or capture one window with Focus Window, mapping pointer input into that window.
+- **iPhone and iPad Client**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
+- **Signed Host updates**: Sparkle 2 (`2.10.1`) reads the `beta` channel of an Ed25519-signed appcast. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
+
+## How It Works
+
+| Route | Transport | Order |
+|---|---|---|
+| Local network | Direct QUIC | 1 |
+| Tailscale | Direct QUIC | 2 |
+| Cloudflare Named Tunnel | Dual-WSS on loopback, fronted by `cloudflared` | 3 |
+| Cloudflare Quick Tunnel | Dual-WSS on loopback, after Host approval | 4 |
+
+`TransportRoute.priorityRank` sorts those four cases in that order. Local network and Tailscale do not use the WebSocket lanes. A Cloudflare Tunnel terminates outer TLS at the edge, so the Host accepts Dual-WSS on `127.0.0.1` and still requires a finished Noise handshake. A configured tunnel can require `Cf-Access-Jwt-Assertion`, checked against Cloudflare JWKS, before the WebSocket upgrade. A Tailscale session can pin the peer with LocalAPI `GET /localapi/v0/whois`.
+
+The wire envelope is one channel byte, one flags byte, a 4-byte big-endian length, then the payload. Size caps, enforced before allocation: control 64 KiB, input 16 KiB, video 4 MiB, audio 128 KiB, bulk 1 MiB. `SessionStateMachine` rejects input and media until the handshake succeeds and the peer static key is allowed.
+
+`CryptoNoise`, `CoreProtocol`, `RateControl`, and `TransportCore` are pure Swift 6 packages with no UI or capture imports. `RateControl` is AIMD bitrate and frame-rate control. When the media queue is full it drops a delta frame and waits for a keyframe.
+
+LAN discovery uses Bonjour service `_vetro._udp`.
+
+## Security Model
+
+Vetro treats local Wi-Fi, routers, and tunnel providers as untrusted. Details and the reporting policy are in [SECURITY.md](./SECURITY.md).
+
+1. Pairing uses `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Reconnects use `Noise_IK_25519_ChaChaPoly_SHA256`. Outer TLS and WireGuard sit outside that handshake.
+2. An unknown client static key fails handshake message 1. That attempt does not add a paired device.
+3. A monotonic 64-bit nonce accepts only the next counter value. Encryption stops before the counter wraps (`UInt64.max`).
+4. Loopback on `127.0.0.1` still requires a completed handshake with a paired client key.
+5. The Host asks for Screen Recording and Accessibility. It does not bypass the Lock Screen, Secure Input, or FileVault.
+6. An active session shows a sharing indicator and a view-only switch, and the menu bar can revoke a paired device.
+
+## Install
+
+The Host requires macOS 26 or later. The published cask today is the beta cask. `Casks/vetro-host.rb` is written when a stable `v*` tag is released. It is not in [`comonadhq/homebrew-tap`](https://github.com/comonadhq/homebrew-tap) yet.
+
+A local Xcode build uses `MARKETING_VERSION` `0.2.0` from `Config/Base.xcconfig`. The release script replaces that with the git tag, which is why the published Host is `0.2.0-beta.2`.
+
+### Homebrew
+
+```sh
+brew install --cask "comonadhq/tap/vetro-host@beta"
+```
+
+That installs `VetroHost.app` from [`Casks/vetro-host@beta.rb`](https://github.com/comonadhq/homebrew-tap/blob/main/Casks/vetro-host@beta.rb) (version `0.2.0-beta.2`, macOS Tahoe / 26 or later). The cask sets `auto_updates true` because Sparkle updates the app.
+
+### DMG
+
+Download [VetroHost-0.2.0-beta.2.dmg](https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.dmg) from the [v0.2.0-beta.2 release](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). The image contains `VetroHost.app` and a link to `/Applications`.
+
+`VetroHost` has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
+
+The iPhone and iPad Client is not in the cask or the DMG. Build it from source. TestFlight and Xcode Cloud setup for `uk.co.comonad.vetro.client` is the owner checklist in [docs/reference/testflight-xcode-cloud.md](./docs/reference/testflight-xcode-cloud.md). This README has no public TestFlight or App Store URL.
+
+## Build from Source
+
+Prerequisites, from [docs/self-building.md](./docs/self-building.md):
+
+- macOS 26 or later, and Xcode 26 or later (Swift tools 6.2, Swift 6 language mode)
+- iOS 26 or iPadOS 26 or later to run the Client
+- XcodeGen (`brew install xcodegen`)
+- An Apple ID for signing. A free account signs personal builds for 7 days.
+
+```sh
+git clone https://github.com/comonadhq/vetro.git
+cd vetro
+swift test -Xswiftc -warnings-as-errors
+xcodegen generate --project apps
+```
+
+Open `apps/Vetro.xcodeproj`. `xcodegen` reads [`project.yml`](./project.yml).
+
+| Scheme | What it builds |
 |---|---|
-| `CryptoNoise` | Pure `Noise_IK` and `Noise_IKpsk2` on Apple `CryptoKit`, QR pairing payloads, and SAS codes |
-| `CoreProtocol` | Bounded binary framing, control/input/media codecs, and deterministic session state machine |
-| `RateControl` | Pure AIMD bitrate/FPS estimator and single-frame congestion drop policy |
-| `TransportCore` | Ordered `LAN -> Tailscale -> Cloudflare Tunnel` failover and Cloudflare Access / Tailscale peer policies |
-| `VetroFuzz` | Deterministic fuzz runner for binary framing, pairing parsers, and Noise decryption |
+| `VetroHost` | macOS Host. Release keeps the Sparkle feed from `Config/Base.xcconfig`. |
+| `VetroHostSelfHosted` | macOS Host with `VETRO_DISABLE_BILLING` and an empty Sparkle feed (`Config/SelfHosted.xcconfig`). |
+| `VetroClient` | iPhone and iPad Client. Release uses StoreKit 2. |
+| `VetroClientSelfHosted` | Client with `VETRO_DISABLE_BILLING`. |
 
-## Quick Verification
+Set your own team and bundle identifiers before you archive. The generated project is `apps/Vetro.xcodeproj` and is not committed.
+
+### Verification
+
+These commands are the package gates in [AGENTS.md](./AGENTS.md) and in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`CI`, jobs `mac-host-core` and `ios-client`, `runs-on: macos-26`):
 
 ```sh
 swift build -Xswiftc -warnings-as-errors
 swift test -Xswiftc -warnings-as-errors
-swift run -c release VetroFuzz --iterations 25000
+swift test -Xswiftc -warnings-as-errors -Xswiftc -DVETRO_DISABLE_BILLING
+swift run -c release -Xswiftc -warnings-as-errors VetroFuzz --iterations 25000 --seed 20261130
 swiftlint lint --strict
 swiftformat --lint .
 ```
 
-## Documentation
+`VetroFuzz` fuzzes binary framing, pairing parsers, and Noise decryption. The same workflow also runs `xcodebuild test` for `VetroHost`, `VetroHostSelfHosted`, `VetroClient`, and `VetroClientSelfHosted`.
 
-- [Architecture](docs/architecture.md)
-- [Self-Building Guide (Billing Disabled)](docs/self-building.md)
-- [Security Model](SECURITY.md)
-- [Programme Plan](docs/plans/vetro-v1/index.md)
-- [Contributing](CONTRIBUTING.md)
+## Project Structure
 
-## License
+| Path | Role |
+|---|---|
+| `apps/HostMac` | `VetroHost` menu bar app (`uk.co.comonad.vetro.host`) |
+| `apps/ClientApple` | `VetroClient` for iPhone and iPad (`uk.co.comonad.vetro.client`) |
+| `Sources/CryptoNoise` | `Noise_IK` and `Noise_IKpsk2` on CryptoKit, pairing payloads, SAS |
+| `Sources/CoreProtocol` | Framing, codecs, `SessionStateMachine`, `EntitlementMode` |
+| `Sources/RateControl` | AIMD bitrate and frame-rate control |
+| `Sources/TransportCore` | Route order, Cloudflare Access and Tailscale peer policy |
+| `Sources/NetworkAdapters` | QUIC, Dual-WSS, Bonjour, handshake I/O |
+| `Sources/CapturePipeline` | ScreenCaptureKit capture and VideoToolbox encode (macOS) |
+| `Sources/InputEngine` | `CGEvent` injection (macOS) |
+| `Sources/VirtualDisplaySPI` | `CGVirtualDisplay` shim (macOS) |
+| `Sources/VirtualDisplayRuntime` | Vetro Display lifecycle (macOS) |
+| `Sources/VetroFuzz` | Deterministic fuzz executable |
+| `formal/` | TLA+ models |
+| `scripts/` | DMG packaging, appcast, Homebrew cask generation, tag parse |
+| `docs/` | Architecture, ADRs, the v1 plan, self-build and release contracts |
 
-MIT. Copyright (c) 2026 Comonad Limited. See [LICENSE](LICENSE).
+| Need | Read |
+|---|---|
+| Commands and engineering rules | [AGENTS.md](./AGENTS.md). [CLAUDE.md](./CLAUDE.md) references it. |
+| Domain terms | [CONTEXT.md](./CONTEXT.md) |
+| Architecture | [docs/architecture.md](./docs/architecture.md) |
+| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001–0007) |
+| Programme plan | [docs/plans/vetro-v1/index.md](./docs/plans/vetro-v1/index.md) |
+| Self-build | [docs/self-building.md](./docs/self-building.md) |
+| Contribution rules | [CONTRIBUTING.md](./CONTRIBUTING.md) |
+| Vulnerability reports | [SECURITY.md](./SECURITY.md) |
+
+## Contributing
+
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) before a pull request. Swift 6 language mode, strict concurrency, and `-warnings-as-errors` are required. Do not use `!`, `as!`, `try!`, or implicitly unwrapped optionals. Keep `CryptoNoise`, `CoreProtocol`, `RateControl`, and `TransportCore` free of UI and capture imports. Run the verification commands above. Contributions are under the MIT License in [LICENSE](./LICENSE).
+
+## Security
+
+Do not open a public GitHub issue for a vulnerability.
+
+Report it through [GitHub Security Advisories](https://github.com/comonadhq/vetro/security/advisories/new) on `comonadhq/vetro`, or email [security@comonad.co.uk](mailto:security@comonad.co.uk). Include reproduction steps, the affected commit or release, and the impact. Reports are acknowledged within 48 hours. Disclosure is coordinated after a fix is available.
+
+## Licence
+
+Vetro is licensed under the [MIT License](./LICENSE). Copyright (c) 2026 Comonad Limited.
