@@ -336,6 +336,32 @@ extension TailnetSignOutTests {
         #expect(retryCalls == [.stop])
         try FileManager.default.removeItem(at: stateDirectory)
     }
+
+    @Test("A Sign Out with only an OS hidden file in the state folder opens no fresh node and keeps the logout warning")
+    func signOutWithOnlyAHiddenFileOpensNoFreshNode() async throws {
+        let stateDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-sign-out-hidden-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: stateDirectory, withIntermediateDirectories: false)
+        try Data("Finder view settings".utf8).write(to: stateDirectory.appending(path: ".DS_Store"))
+        let driver = FakeTailnetNodeDriver()
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "MacBook Pro"),
+                stateDirectory: stateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+
+        await #expect(throws: TailnetSignOutError.logoutFailed(.notStarted)) {
+            try await tailnet.signOut(pairings: InMemoryPeerStore())
+        }
+        let calls = await driver.calls
+
+        #expect(calls == [.stop])
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
 }
 
 private let tailnetClientAddress = "100.64.0.2"

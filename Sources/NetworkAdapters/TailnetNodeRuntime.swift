@@ -222,12 +222,16 @@ actor TailnetNodeRuntime {
     }
 
     private func mayHoldSavedState() -> Bool {
-        let path = configuration.stateDirectory.path(percentEncoded: false)
-        guard FileManager.default.fileExists(atPath: path) else {
+        let directory = configuration.stateDirectory
+        guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else {
             return false
         }
         do {
-            return try !FileManager.default.contentsOfDirectory(atPath: path).isEmpty
+            return try !FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: .skipsHiddenFiles
+            ).isEmpty
         } catch {
             return true
         }
