@@ -126,6 +126,7 @@ extension HostSessionController {
             applyTailnetAdvert(state.runningNode)
         }
         if state.runningNode != nil, !wasRunning {
+            remoteSetup.signInPage = .notAsked
             tailnetSettings.setHasStoredSignIn(true)
             Task { await refreshTailscaleRoute() }
         }
@@ -172,6 +173,7 @@ extension HostSessionController {
         case .signInAgain:
             await resetTailnetAndSignIn()
         case .cancel:
+            remoteSetup.signInPage = .notAsked
             await stopTailnetServing()
         case .openAdminConsole:
             if let adminConsole = tailnetDeviceAdminURL {

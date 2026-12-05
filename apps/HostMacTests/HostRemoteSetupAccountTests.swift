@@ -46,6 +46,54 @@ extension HostRemoteSetupTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
+    @Test(
+        "A sign-in ask ends with its attempt, so a later expired-key URL does not open by itself",
+        arguments: [
+            EndedSignInAskRow(
+                testDescription: "Retry reaches Running from the stored sign-in",
+                backendState: .running,
+                actions: [.retry],
+                reachesRunning: true
+            ),
+            EndedSignInAskRow(
+                testDescription: "Cancel ends a Renew before its URL comes",
+                backendState: .starting,
+                actions: [.renew, .cancel],
+                reachesRunning: false
+            )
+        ]
+    )
+    func endedSignInAskOpensNoExpiredKeyURL(row: EndedSignInAskRow) async throws {
+        let expiredKeyURL = try #require(URL(string: "https://login.tailscale.com/a/5e4d3c"))
+        let opened = Mutex<[URL]>([])
+        let driver = try HostFakeTailnetDriver(status: .success(TailnetNodeStatus(
+            backendState: row.backendState,
+            signInURL: nil,
+            selfNode: makeTailnetSelf(),
+            homeRelayRegion: nil,
+            peers: []
+        )))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true),
+            remoteSetupClock: HostManualClock(),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+        await controller.remoteSetupDidOpen()
+
+        for action in row.actions {
+            await controller.performRemoteSetupAction(action)
+        }
+        if row.reachesRunning {
+            try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
+        }
+        controller.applyTailnetNodeState(.awaitingLogin(expiredKeyURL, reason: .keyExpired))
+
+        #expect(opened.withLock { $0 }.isEmpty)
+        await controller.remoteSetupDidClose()
+        await controller.stopHosting()
+    }
+
     @Test("Sign Out first names the paired Clients on the tailnet, then keeps each Pairing with no node ID")
     func signOutNamesTailnetClientsFirstAndKeepsEachPairing() async throws {
         let tailnetPeers = try ["CLIENTA1", "CLIENTB2", "CLIENTC3"].map { nodeID in
@@ -212,6 +260,13 @@ extension HostRemoteSetupTests {
             "https://login.tailscale.com/admin/machines?q=studio-mac-vetro"
         ])
     }
+}
+
+struct EndedSignInAskRow: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let backendState: TailnetBackendState
+    let actions: [RemoteSetupAction]
+    let reachesRunning: Bool
 }
 
 private func makePeerStatus(_ nodeID: TailnetStableNodeID, currentAddress: String?) -> TailnetPeerStatus {
