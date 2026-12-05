@@ -81,14 +81,33 @@ public actor HostTailnet {
     /// so it keeps its stable node ID. Each tailnet Session ends during the restart.
     public func rename(to nodeName: TailnetNodeName) async throws(TailnetDriverError) {
         await runtime.rename(to: nodeName)
-        guard served != nil else {
+        guard let current = served else {
             return
         }
+        servingGeneration &+= 1
+        let generation = servingGeneration
+        followTask?.cancel()
+        followTask = nil
+        served?.relayedNode = nil
+        await driver.closeRelays()
+        await current.arbiter.setTailnetPeerVerifier(nil)
         await runtime.stop()
-        guard served != nil else {
+        guard generation == servingGeneration else {
             return
         }
-        try await runtime.start()
+        let restartFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            try await runtime.start()
+            restartFailure = nil
+        } catch {
+            restartFailure = error
+        }
+        if generation == servingGeneration {
+            await followStates(generation: generation)
+        }
+        if let restartFailure {
+            throw restartFailure
+        }
     }
 
     /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.
@@ -118,16 +137,7 @@ public actor HostTailnet {
         guard generation == servingGeneration else {
             return
         }
-        let updates = await runtime.stateUpdates()
-        await follow(runtime.state, generation: generation)
-        guard generation == servingGeneration else {
-            return
-        }
-        followTask = Task { [weak self] in
-            for await state in updates {
-                await self?.follow(state, generation: generation)
-            }
-        }
+        await followStates(generation: generation)
     }
 
     public func stopServing() async {
@@ -160,6 +170,19 @@ public actor HostTailnet {
         await driver.closeRelays()
         await detached.arbiter.setTailnetPeerVerifier(nil)
         await detached.arbiter.untilTailnetNodeIDWritesEnd()
+    }
+
+    private func followStates(generation: UInt64) async {
+        let updates = await runtime.stateUpdates()
+        await follow(runtime.state, generation: generation)
+        guard generation == servingGeneration else {
+            return
+        }
+        followTask = Task { [weak self] in
+            for await state in updates {
+                await self?.follow(state, generation: generation)
+            }
+        }
     }
 
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {

@@ -37,6 +37,32 @@ struct TailnetRenameTests {
     }
 
     @Test(
+        "A Host rename while a relay start waits gives the restarted node a relay on the loopback port",
+        .timeLimit(.minutes(1))
+    )
+    func hostRenameGivesTheRestartedNodeItsRelay() async throws {
+        let configuration = Self.configuration(deviceName: "MacBook Pro")
+        let renamed = try Self.renamed(configuration, to: "studio-vetro")
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        let tailnet = HostTailnet(driver: driver, configuration: configuration, polling: Self.slowPolling)
+        let arbiter = HostSessionArbiter(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
+        try await tailnet.serve(quicLoopbackPort: 50100, arbiter: arbiter)
+        try await driver.scriptStatus(Self.runningStatus(addresses: ["100.64.0.1", "fd7a:115c:a1e0::1"]))
+        await driver.holdNext(.startRelay)
+        try await tailnet.signIn()
+        await driver.untilHeld()
+
+        try await tailnet.rename(to: renamed.nodeName)
+        await driver.releaseHeld()
+
+        let calls = await driver.calls
+        let restart = try #require(calls.lastIndex(of: .start(renamed)))
+        let relay = FakeTailnetNodeDriver.Call.startRelay(tailnetPort: TailnetRoute.vetroPort, loopbackPort: 50100)
+        #expect(calls[restart...].contains(relay))
+        await tailnet.stopServing()
+    }
+
+    @Test(
         "A Client rename restarts a started node with the new name, and a stopped node starts with it at the next run"
     )
     func clientRenameRestartsOnlyAStartedNode() async throws {
@@ -85,7 +111,7 @@ struct TailnetRenameTests {
         )
     }
 
-    private static func runningStatus() throws -> TailnetNodeStatus {
+    private static func runningStatus(addresses: [String] = ["100.64.0.1"]) throws -> TailnetNodeStatus {
         try TailnetNodeStatus(
             backendState: .running,
             signInURL: nil,
@@ -97,7 +123,7 @@ struct TailnetRenameTests {
                     tailnetName: "example.com",
                     magicDNSSuffix: "tail1a2b3.ts.net"
                 ),
-                addresses: ["100.64.0.1"],
+                addresses: addresses,
                 keyExpiry: nil
             ),
             homeRelayRegion: "lhr",

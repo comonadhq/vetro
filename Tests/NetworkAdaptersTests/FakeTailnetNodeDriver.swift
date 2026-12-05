@@ -33,6 +33,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case whois
         case logout
         case stop
+        case startRelay
     }
 
     static let stoppedStatus = TailnetNodeStatus(
@@ -206,6 +207,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError) {
         calls.append(.startRelay(tailnetPort: tailnetPort, loopbackPort: loopbackPort))
+        await pauseIfHeld(.startRelay)
     }
 
     nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
