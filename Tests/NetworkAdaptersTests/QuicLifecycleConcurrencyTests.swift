@@ -6,101 +6,6 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-actor GatedPeerStore: PeerStore {
-    enum GateOperation {
-        case loadPeers
-        case containsPeer
-        case savePeer
-    }
-
-    private var peersByKeyHex: [String: PairedPeer] = [:]
-    private var armedGate: GateOperation?
-    private var hasEnteredGate = false
-    private var releaseWaiter: CheckedContinuation<Void, Never>?
-    private var hasReleasedGate = false
-
-    init(initialPeers: [PairedPeer] = []) {
-        for peer in initialPeers {
-            peersByKeyHex[peer.publicKeyHex] = peer
-        }
-    }
-
-    func armGate(on operation: GateOperation) {
-        armedGate = operation
-        hasEnteredGate = false
-        hasReleasedGate = false
-    }
-
-    func waitUntilGateEntered() async {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !hasEnteredGate, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-    }
-
-    func releaseGate() {
-        hasReleasedGate = true
-        if let waiter = releaseWaiter {
-            releaseWaiter = nil
-            waiter.resume()
-        }
-    }
-
-    func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
-        let snapshot = peersByKeyHex.values.sorted { $0.pairedAtUnixSeconds < $1.pairedAtUnixSeconds }
-        await pauseIfArmed(.loadPeers)
-        return snapshot
-    }
-
-    func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
-        await pauseIfArmed(.savePeer)
-        peersByKeyHex[peer.publicKeyHex] = peer
-    }
-
-    func updateTailnetNodeID(
-        _ nodeID: TailnetStableNodeID,
-        ofPeerWith publicKey: NoisePublicKey
-    ) async throws(NetworkAdapterError) {
-        peersByKeyHex[publicKey.hexString]?.tailnetNodeID = nodeID
-    }
-
-    func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
-        peersByKeyHex = peersByKeyHex.mapValues(\.withoutTailnetNodeID)
-    }
-
-    func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
-        peersByKeyHex.removeValue(forKey: publicKey.hexString)
-    }
-
-    func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
-        let matched = peersByKeyHex[publicKey.hexString] != nil
-        await pauseIfArmed(.containsPeer)
-        return matched
-    }
-
-    private func pauseIfArmed(_ operation: GateOperation) async {
-        guard armedGate == operation else {
-            return
-        }
-        armedGate = nil
-        hasEnteredGate = true
-        guard !hasReleasedGate else {
-            return
-        }
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                if hasReleasedGate || Task.isCancelled {
-                    continuation.resume()
-                } else {
-                    releaseWaiter = continuation
-                }
-            }
-        } onCancel: {
-            Task { await self.releaseGate() }
-        }
-    }
-}
-
 @Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite", .timeLimit(.minutes(1)))
 struct QuicLifecycleConcurrencyTests {
     @Test("Revocation during suspended reconnect loadPeers rejects the stale allowlist result")
@@ -201,13 +106,14 @@ struct QuicLifecycleConcurrencyTests {
         await peerStore.waitUntilGateEntered()
         try await server.revokePeer(publicKey: clientKey.publicKey)
         await peerStore.releaseGate()
+        await peerStore.waitUntilGatedSaveEnds()
 
         let outcome = await pairTask.result
         if case .success = outcome {
             Issue.record("Pairing must fail when the peer is revoked while savePeer is suspended")
         }
         #expect(await server.activePeerPublicKey == nil)
-        #expect(try await peerStore.loadPeers().isEmpty)
+        #expect(await peerStore.hasNoRecord(of: clientKey.publicKey, within: .seconds(5)))
 
         await client.close()
         await server.stop()
@@ -252,13 +158,14 @@ struct QuicLifecycleConcurrencyTests {
         #expect(try await peerStore.loadPeers().isEmpty)
 
         await peerStore.releaseGate()
+        await peerStore.waitUntilGatedSaveEnds()
 
         let firstOutcome = await firstPairTask.result
         if case .success = firstOutcome {
             Issue.record("Earlier suspended pairing must fail after peer revocation")
         }
         #expect(await server.activePeerPublicKey == nil)
-        #expect(try await peerStore.loadPeers().isEmpty)
+        #expect(await peerStore.hasNoRecord(of: clientKey.publicKey, within: .seconds(5)))
 
         let reconnectClient = ClientQuicTransport(clientStaticKey: clientKey)
         let reconnectOutcome: Result<String, any Error>
