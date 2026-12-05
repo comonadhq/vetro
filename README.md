@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/vetro-mark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./docs/assets/vetro-mark-ink.svg" />
-    <img src="./docs/assets/vetro-mark-ink.svg" alt="Vetro" width="240" height="169" />
+    <img src="./docs/assets/vetro-mark-ink.svg" alt="Vetro" width="180" height="180" />
   </picture>
 </p>
 
