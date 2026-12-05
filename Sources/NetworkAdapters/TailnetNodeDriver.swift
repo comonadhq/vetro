@@ -4,6 +4,7 @@ import TransportCore
 
 public enum TailnetDriverError: Error, Equatable, Sendable {
     case notStarted
+    case stateUnreadable
     case peerNotFound(TailnetStableNodeID)
     case relayFailed(String)
     case library(code: Int32, message: String)

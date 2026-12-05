@@ -13,12 +13,12 @@ func tailnetNodeState(from read: Result<TailnetNodeStatus, TailnetDriverError>, 
     switch read {
     case let .success(success):
         status = success
-    case .failure(.notStarted):
+    case .failure(.notStarted), .failure(.peerNotFound), .failure(.relayFailed):
         return .stopped
+    case .failure(.stateUnreadable):
+        return .failed(.stateUnreadable)
     case let .failure(.library(code, _)):
         return .failed(.library(code: code))
-    case .failure(.peerNotFound), .failure(.relayFailed):
-        return .failed(.stateUnreadable)
     }
     switch status.backendState {
     case .noState, .stopped:
@@ -128,6 +128,34 @@ actor TailnetNodeRuntime {
         pollTask = nil
         await driver.stop()
         publish(.stopped)
+    }
+
+    func reset() async throws(TailnetDriverError) {
+        generation &+= 1
+        let resetting = generation
+        pollTask?.cancel()
+        pollTask = nil
+        await driver.stop()
+        guard resetting == generation else {
+            return
+        }
+        try removeStateFiles()
+        publish(.signedOut(.notSignedIn))
+    }
+
+    private func removeStateFiles() throws(TailnetDriverError) {
+        let fileManager = FileManager.default
+        let directory = configuration.stateDirectory
+        guard fileManager.fileExists(atPath: directory.path(percentEncoded: false)) else {
+            return
+        }
+        do {
+            for file in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                try fileManager.removeItem(at: file)
+            }
+        } catch {
+            throw .stateUnreadable
+        }
     }
 
     private func makePollTask(generation polled: UInt64) -> Task<Void, Never> {

@@ -137,6 +137,12 @@ public actor ClientTailnet {
         }
     }
 
+    /// Stops the node and removes the files in its state directory. The node is then signed out,
+    /// so the next sign-in makes a new node with a new stable node ID.
+    public func resetState() async throws(TailnetDriverError) {
+        try await runtime.reset()
+    }
+
     public func useAnotherAccount() async throws(TailnetDriverError) {
         try requireRunCommand()
         isSignInRequested = true

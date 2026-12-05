@@ -88,6 +88,8 @@ extension HostSessionController {
         switch action {
         case .signIn, .retry:
             await signInToTailnet()
+        case .signInAgain:
+            await resetTailnetAndSignIn()
         case .cancel:
             await stopTailnetServing()
         case .openAdminConsole:
@@ -160,7 +162,7 @@ extension HostSessionController {
             try await tailnet.serve(quicLoopbackPort: relayPort, arbiter: arbiter)
         } catch {
             await discardTailnetRelay(relayServer)
-            remoteSetup.nodeState = .failed(tailnetFailure(from: error))
+            remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
         }
     }
 
@@ -196,8 +198,23 @@ extension HostSessionController {
         do throws(TailnetDriverError) {
             try await tailnet.signIn()
         } catch {
-            remoteSetup.nodeState = .failed(tailnetFailure(from: error))
+            remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
         }
+    }
+
+    private func resetTailnetAndSignIn() async {
+        guard let tailnet = hostTailnet else {
+            return
+        }
+        tailnetSettings.setHasStoredSignIn(false)
+        await stopTailnetServing()
+        do throws(TailnetDriverError) {
+            try await tailnet.resetState()
+        } catch {
+            remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
+            return
+        }
+        await signInToTailnet()
     }
 
     private func openPendingSignInURLIfVisible() {

@@ -97,6 +97,17 @@ public actor HostTailnet {
         await runtime.stop()
     }
 
+    /// Stops the node and removes the files in its state directory. The node is then signed out,
+    /// so the next sign-in makes a new node with a new stable node ID.
+    public func resetState() async throws(TailnetDriverError) {
+        await detach()
+        try await runtime.reset()
+    }
+
+    public static func state(afterFailedStart error: TailnetDriverError) -> TailnetNodeState {
+        tailnetNodeState(from: .failure(error), now: Date())
+    }
+
     private func detach() async {
         servingGeneration &+= 1
         let following = followTask

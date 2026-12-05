@@ -87,12 +87,16 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     }
 }
 
-func makeFakeHostTailnet(driver: HostFakeTailnetDriver) -> HostTailnet {
+func makeFakeHostTailnet(
+    driver: HostFakeTailnetDriver,
+    stateDirectory: URL = FileManager.default.temporaryDirectory
+        .appending(path: "vetro-host-tailnet-\(UUID().uuidString)")
+) -> HostTailnet {
     HostTailnet(
         driver: driver,
         configuration: TailnetNodeConfiguration(
             nodeName: .vetroNode(deviceName: "Studio Mac"),
-            stateDirectory: FileManager.default.temporaryDirectory,
+            stateDirectory: stateDirectory,
             stateKey: SymmetricKey(size: .bits256)
         )
     )

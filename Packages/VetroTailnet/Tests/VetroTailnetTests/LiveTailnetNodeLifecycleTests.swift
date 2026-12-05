@@ -1,7 +1,9 @@
+import CryptoKit
 import Foundation
 import NetworkAdapters
 @_spi(Testing) import TailnetLive
 import Testing
+import TransportCore
 
 extension LiveTailnetNodeDriverTests {
     @Test("Two concurrent starts run one node, and stop then closes each node socket")
@@ -39,6 +41,46 @@ extension LiveTailnetNodeDriverTests {
             #expect(openIPDatagramSockets() == before)
         }
     }
+
+    @Test("A state file sealed with a lost key fails the start as unreadable state until a reset starts a new node")
+    func lostStateKeyFailsTheStartUntilAReset() async throws {
+        try await withTestControl { control, stateRoot in
+            let driver = LiveTailnetNodeDriver(controlURL: control.url)
+            let sealed = try nodeConfiguration(TailnetPair.hostName, stateRoot: stateRoot)
+            try await driver.start(sealed)
+            let firstNode = try #require(await awaitRunningNode(driver))
+            await driver.stop()
+            let lostKey = TailnetNodeConfiguration(
+                nodeName: sealed.nodeName,
+                stateDirectory: sealed.stateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            )
+            let tailnet = ClientTailnet(driver: driver, configuration: lostKey)
+
+            var failedStart: TailnetNodeState?
+            do throws(TailnetDriverError) {
+                try await runFromStoredSignIn(tailnet)
+            } catch {
+                failedStart = ClientTailnet.state(afterFailedStart: error)
+            }
+
+            try await tailnet.resetState()
+            try await runFromStoredSignIn(tailnet)
+            let nextNode = try #require(await awaitRunningNode(driver))
+            try await tailnet.apply(tier: .free, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+
+            #expect(failedStart == .failed(.stateUnreadable))
+            #expect(nextNode.stableNodeID != firstNode.stableNodeID)
+        }
+    }
+}
+
+private func runFromStoredSignIn(_ tailnet: ClientTailnet) async throws(TailnetDriverError) {
+    try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+}
+
+private func awaitRunningNode(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf? {
+    try await awaitStatus(of: driver) { $0.backendState == .running && $0.selfNode != nil }.selfNode
 }
 
 private func awaitDirectory(_ directory: URL) async throws {

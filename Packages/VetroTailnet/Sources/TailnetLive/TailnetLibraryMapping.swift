@@ -11,9 +11,11 @@ extension TailnetDriverError {
         case .peerNotFound:
             self = peer.map(TailnetDriverError.peerNotFound)
                 ?? .library(code: failure.code.number, message: failure.message)
+        case .stateUnreadable:
+            self = .stateUnreadable
         case .relayFailed:
             self = .relayFailed(failure.message)
-        case .invalidConfig, .stateUnreadable, .failed:
+        case .invalidConfig, .failed:
             self = .library(code: failure.code.number, message: failure.message)
         }
     }

@@ -33,7 +33,9 @@ struct TailnetNodeStateMapTests {
             (.success(status(.needsMachineAuth)), .awaitingApproval),
             (.success(status(.running, selfNode: node)), .running(node)),
             (.success(status(.running)), .starting),
-            (.failure(.library(code: 5, message: "sealed with another key")), .failed(.library(code: 5)))
+            (.failure(.stateUnreadable), .failed(.stateUnreadable)),
+            (.failure(.relayFailed("tailnet port in use")), .stopped),
+            (.failure(.library(code: 7, message: "the node failed")), .failed(.library(code: 7)))
         ]
     }
 

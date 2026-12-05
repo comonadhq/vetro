@@ -42,7 +42,7 @@ struct HostRemoteSetupTests {
                 .failed(.stateUnreadable),
                 RemoteSetupStep(
                     line: "Vetro cannot read the saved tailnet state.",
-                    action: .retry,
+                    action: .signInAgain,
                     showsProgress: false
                 )
             ),
@@ -334,7 +334,7 @@ struct HostRemoteSetupTests {
 }
 
 @MainActor
-private func makeRemoteSetupHost(
+func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
     tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },

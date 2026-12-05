@@ -4,6 +4,7 @@ import TransportCore
 
 enum RemoteSetupAction: Equatable, Sendable {
     case signIn
+    case signInAgain
     case cancel
     case openAdminConsole
     case retry
@@ -12,6 +13,8 @@ enum RemoteSetupAction: Equatable, Sendable {
         switch self {
         case .signIn:
             "Sign In"
+        case .signInAgain:
+            "Sign In Again"
         case .cancel:
             "Cancel"
         case .openAdminConsole:
@@ -42,28 +45,16 @@ func remoteSetupStep(for state: TailnetNodeState, openedSignInURL: URL?) -> Remo
         RemoteSetupStep(line: "Sign-in expired", action: .signIn, showsProgress: false)
     case let .running(node):
         RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: nil, showsProgress: false)
-    case let .failed(failure):
-        RemoteSetupStep(line: failureLine(failure), action: .retry, showsProgress: false)
-    }
-}
-
-private func failureLine(_ failure: TailnetFailure) -> String {
-    switch failure {
-    case .controlUnreachable:
-        "Vetro cannot reach Tailscale. Check the internet connection."
-    case .stateUnreadable:
-        "Vetro cannot read the saved tailnet state."
-    case .library:
-        "The tailnet node stopped. Try again."
-    }
-}
-
-func tailnetFailure(from error: TailnetDriverError) -> TailnetFailure {
-    switch error {
-    case let .library(code, _):
-        .library(code: code)
-    case .notStarted, .peerNotFound, .relayFailed:
-        .stateUnreadable
+    case .failed(.controlUnreachable):
+        RemoteSetupStep(
+            line: "Vetro cannot reach Tailscale. Check the internet connection.",
+            action: .retry,
+            showsProgress: false
+        )
+    case .failed(.stateUnreadable):
+        RemoteSetupStep(line: "Vetro cannot read the saved tailnet state.", action: .signInAgain, showsProgress: false)
+    case .failed(.library):
+        RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
     }
 }
 
