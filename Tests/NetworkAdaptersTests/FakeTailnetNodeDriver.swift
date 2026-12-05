@@ -27,13 +27,14 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         }
     }
 
-    enum HeldCall: Equatable, Sendable {
+    enum HeldCall: Hashable, Sendable {
         case start
         case beginInteractiveLogin
         case whois
         case logout
         case stop
         case startRelay
+        case closeRelays
     }
 
     static let stoppedStatus = TailnetNodeStatus(
@@ -48,10 +49,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private(set) var openNodeSockets = 0
     private(set) var openPacketPathPorts: [UInt16] = []
     private var packetPathOpens: [TailnetStableNodeID: UInt16] = [:]
-    private var heldCall: HeldCall?
-    private var isHolding = false
-    private var holdArrival: CheckedContinuation<Void, Never>?
-    private var holdRelease: CheckedContinuation<Void, Never>?
+    private var armedHolds: Set<HeldCall> = []
+    private var lastArmedHold: HeldCall?
+    private var holdArrivals: [HeldCall: CheckedContinuation<Void, Never>] = [:]
+    private var holdReleases: [HeldCall: CheckedContinuation<Void, Never>] = [:]
     private var scriptedStatus: TailnetNodeStatus
     private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
@@ -119,31 +120,39 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 
     func holdNext(_ call: HeldCall) {
-        heldCall = call
+        armedHolds.insert(call)
+        lastArmedHold = call
     }
 
     func untilHeld() async {
-        guard !isHolding else {
+        if let lastArmedHold {
+            await untilHeld(lastArmedHold)
+        }
+    }
+
+    func untilHeld(_ call: HeldCall) async {
+        guard holdReleases[call] == nil else {
             return
         }
-        await withCheckedContinuation { holdArrival = $0 }
+        await withCheckedContinuation { holdArrivals[call] = $0 }
     }
 
     func releaseHeld() {
-        isHolding = false
-        holdRelease?.resume()
-        holdRelease = nil
+        if let lastArmedHold {
+            releaseHeld(lastArmedHold)
+        }
+    }
+
+    func releaseHeld(_ call: HeldCall) {
+        holdReleases.removeValue(forKey: call)?.resume()
     }
 
     private func pauseIfHeld(_ call: HeldCall) async {
-        guard heldCall == call else {
+        guard armedHolds.remove(call) != nil else {
             return
         }
-        heldCall = nil
-        isHolding = true
-        holdArrival?.resume()
-        holdArrival = nil
-        await withCheckedContinuation { holdRelease = $0 }
+        holdArrivals.removeValue(forKey: call)?.resume()
+        await withCheckedContinuation { holdReleases[call] = $0 }
     }
 
     func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
@@ -256,6 +265,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func closeRelays() async {
         calls.append(.closeRelays)
+        await pauseIfHeld(.closeRelays)
     }
 }
 

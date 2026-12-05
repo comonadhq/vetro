@@ -176,6 +176,50 @@ struct TailnetSignOutTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
+    @Test("A Host Sign Out that starts while a Rename closes relays removes the state files and stops the node")
+    func hostSignOutDuringRename() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1")
+        )
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "MacBook Pro"),
+                stateDirectory: stateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+        let arbiter = HostSessionArbiter(hostStaticKey: NoisePrivateKey(), peerStore: InMemoryPeerStore())
+        try await tailnet.serve(quicLoopbackPort: 50100, arbiter: arbiter)
+        let renamed = try TailnetNodeName(validating: "studio-vetro")
+        await driver.holdNext(.closeRelays)
+        let renaming = Task {
+            try await tailnet.rename(to: renamed)
+        }
+        await driver.untilHeld(.closeRelays)
+        await driver.holdNext(.stop)
+        let signingOut = Task { () async -> TailnetSignOutError? in
+            do throws(TailnetSignOutError) {
+                try await tailnet.signOut(pairings: InMemoryPeerStore())
+                return nil
+            } catch {
+                return error
+            }
+        }
+        await driver.untilHeld(.stop)
+
+        await driver.releaseHeld(.closeRelays)
+        _ = await renaming.result
+        await driver.releaseHeld(.stop)
+
+        #expect(await signingOut.value == nil)
+        #expect(try stateFiles(in: stateDirectory).isEmpty)
+        #expect(await driver.openNodeSockets == 0)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
     @Test("Client Sign Out closes each packet path, stops the node and removes each state file, also offline")
     func clientSignOutAlsoOffline() async throws {
         let stateDirectory = try makeStateDirectory()

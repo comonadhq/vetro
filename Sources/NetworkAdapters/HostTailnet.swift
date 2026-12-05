@@ -31,6 +31,8 @@ public actor HostTailnet {
     private var served: Served?
     private var servingGeneration: UInt64 = 0
     private var followTask: Task<Void, Never>?
+    private var isChangingNode = false
+    private var nodeChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
     public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
         self.init(driver: driver, configuration: configuration, polling: .standard)
@@ -58,7 +60,12 @@ public actor HostTailnet {
     /// Ends each tailnet Session, logs the node out, stops it, removes its state files and clears
     /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
     /// A tailnet node ID save in progress ends before the logout, and no later save can start.
+    /// A restart of a Rename in progress ends before the Sign Out starts.
     public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
         await detach()
         let nodeFailure: TailnetSignOutError?
         do throws(TailnetSignOutError) {
@@ -91,6 +98,16 @@ public actor HostTailnet {
         served?.relayedNode = nil
         await driver.closeRelays()
         await current.arbiter.setTailnetPeerVerifier(nil)
+        guard generation == servingGeneration else {
+            return
+        }
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
+        guard generation == servingGeneration else {
+            return
+        }
         await runtime.stop()
         guard generation == servingGeneration else {
             return
@@ -154,6 +171,22 @@ public actor HostTailnet {
 
     public static func state(afterFailedStart error: TailnetDriverError) -> TailnetNodeState {
         tailnetNodeState(from: .failure(error), now: Date())
+    }
+
+    private func beginNodeChange() async {
+        guard isChangingNode else {
+            isChangingNode = true
+            return
+        }
+        await withCheckedContinuation { nodeChangeWaiters.append($0) }
+    }
+
+    private func endNodeChange() {
+        guard nodeChangeWaiters.isEmpty else {
+            nodeChangeWaiters.removeFirst().resume()
+            return
+        }
+        isChangingNode = false
     }
 
     private func detach() async {
