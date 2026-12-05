@@ -9,6 +9,7 @@ struct PendingTailnetPairing: Equatable, Sendable {
     let route: TailnetRoute
     let signerLoginName: String?
     let expiresAtUnixSeconds: Int64
+    let deniedNodeLoginName: String?
 }
 
 enum TailnetSignInPhase: Equatable, Sendable {
@@ -153,7 +154,15 @@ extension WorkspaceStore {
         uri: String,
         payload: PairingPayload
     ) -> PendingTailnetPairing? {
-        guard case .transportFailed = error, effectiveEntitlement().canUseBYORemote else {
+        guard effectiveEntitlement().canUseBYORemote else {
+            return nil
+        }
+        let deniedNodeLoginName: String?
+        if case .tailnetPeerDenied = error, case let .running(node) = tailnetNodeState {
+            deniedNodeLoginName = node.account.loginName
+        } else if case .transportFailed = error {
+            deniedNodeLoginName = nil
+        } else {
             return nil
         }
         let routes = payload.endpoints.compactMap { try? QRScannerAdapter.parseTransportRoute($0) }
@@ -165,7 +174,8 @@ extension WorkspaceStore {
             hostName: payload.hostName,
             route: route,
             signerLoginName: payload.signerLoginName,
-            expiresAtUnixSeconds: payload.expiresAtUnixSeconds
+            expiresAtUnixSeconds: payload.expiresAtUnixSeconds,
+            deniedNodeLoginName: deniedNodeLoginName
         )
         guard case .waitForReach = pendingTailnetPairingStep(for: pending, now: Date()) else {
             return nil
@@ -182,10 +192,22 @@ extension WorkspaceStore {
                 hostSignerLoginName: pending.signerLoginName,
                 hostRoute: pending.route,
                 session: .none,
-                hostPeer: tailnetPeerReport(stableNodeID: nil, route: pending.route, routeTest: .passed, now: now)
+                hostPeer: tailnetPeerReport(
+                    stableNodeID: nil,
+                    route: pending.route,
+                    routeTest: pendingRouteTest(of: pending),
+                    now: now
+                )
             )
         )
         return .next(reach: reach, nowUnixSeconds: clock(), expiresAtUnixSeconds: pending.expiresAtUnixSeconds)
+    }
+
+    private func pendingRouteTest(of pending: PendingTailnetPairing) -> TailnetRouteTest {
+        guard case let .running(node) = tailnetNodeState, node.account.loginName == pending.deniedNodeLoginName else {
+            return .passed
+        }
+        return .deniedByHost(reason: "\(pending.hostName) does not allow this device on its tailnet.")
     }
 
     func tailnetHostsOnCurrentTailnet() -> [PairedHostRecord] {

@@ -5,6 +5,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case expiredPayload
     case persistenceFailed(String)
     case transportFailed(String)
+    case tailnetPeerDenied
     case tierLimitReached
     case remoteTransportRequiresPersonal
     case cloudflareAccessRequired(hostname: String, reason: String)
@@ -25,6 +26,8 @@ enum ClientPairingError: Error, Equatable, Sendable {
             "Could not save pairing credentials in Keychain: \(reason)"
         case let .transportFailed(reason):
             "Could not complete pairing handshake: \(reason)"
+        case .tailnetPeerDenied:
+            "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
             "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
         case .remoteTransportRequiresPersonal:

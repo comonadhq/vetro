@@ -10,6 +10,7 @@ public enum TailnetRouteTest: Equatable, Sendable {
     case untested
     case passed
     case failed(reason: String)
+    case deniedByHost(reason: String)
 }
 
 /// The tailnet peer of one Host, as the last node status read saw it.
@@ -125,19 +126,9 @@ private func reachRunningNode(_ node: TailnetSelf, hostRoute: TailnetRoute, inpu
     if input.session == .tailnet {
         return .connected
     }
+    let mismatch = accountMismatch(of: node, hostRoute: hostRoute, hostSignerLoginName: input.hostSignerLoginName)
     guard let peer = input.hostPeer, peer.isFresh else {
-        let signerMatches = input.hostSignerLoginName.map { $0 == node.account.loginName } ?? true
-        guard signerMatches, hostRoute.domain.rawValue == node.account.magicDNSSuffix else {
-            return .wrongAccount(
-                TailnetAccountMismatch(
-                    nodeLoginName: node.account.loginName,
-                    nodeTailnet: node.account.magicDNSSuffix,
-                    hostSignerLoginName: input.hostSignerLoginName,
-                    hostTailnet: hostRoute.domain.rawValue
-                )
-            )
-        }
-        return .findingRoute
+        return mismatch.map(TailnetReach.wrongAccount) ?? .findingRoute
     }
     guard peer.isOnline else {
         return .offline
@@ -149,5 +140,24 @@ private func reachRunningNode(_ node: TailnetSelf, hostRoute: TailnetRoute, inpu
         return .ready
     case let .failed(reason):
         return .failed(.route(reason: reason))
+    case let .deniedByHost(reason):
+        return mismatch.map(TailnetReach.wrongAccount) ?? .failed(.route(reason: reason))
     }
+}
+
+private func accountMismatch(
+    of node: TailnetSelf,
+    hostRoute: TailnetRoute,
+    hostSignerLoginName: String?
+) -> TailnetAccountMismatch? {
+    let signerMatches = hostSignerLoginName.map { $0 == node.account.loginName } ?? true
+    guard signerMatches, hostRoute.domain.rawValue == node.account.magicDNSSuffix else {
+        return TailnetAccountMismatch(
+            nodeLoginName: node.account.loginName,
+            nodeTailnet: node.account.magicDNSSuffix,
+            hostSignerLoginName: hostSignerLoginName,
+            hostTailnet: hostRoute.domain.rawValue
+        )
+    }
+    return nil
 }

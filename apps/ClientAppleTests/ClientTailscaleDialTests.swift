@@ -158,15 +158,8 @@ struct ClientTailscaleDialTests {
             preSharedKeyBase64URL: NoisePreSharedKey.generate().base64URLString,
             hostName: "Denied Mac"
         )
-        do {
-            _ = try await store.pairWithManualInput(deniedInput)
-            Issue.record("Expected pairing to fail with tailscalePeerDenied")
-        } catch {
-            if case let .transportFailed(detail) = error {
-                #expect(detail.contains("tailscalePeerDenied"))
-            } else {
-                Issue.record("Unexpected pairing error: \(error)")
-            }
+        await #expect(throws: ClientPairingError.tailnetPeerDenied) {
+            try await store.pairWithManualInput(deniedInput)
         }
         #expect(await transport.pairAttempts == [.init(host: "100.80.12.5", port: TailnetRoute.vetroPort)])
 

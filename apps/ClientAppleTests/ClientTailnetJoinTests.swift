@@ -58,10 +58,39 @@ struct ClientTailnetJoinTests {
             hostName: "Studio Mac",
             route: TailnetRoute.parse(studioTailnetEndpoint),
             signerLoginName: "alex@example.com",
-            expiresAtUnixSeconds: 2000
+            expiresAtUnixSeconds: 2000,
+            deniedNodeLoginName: nil
         ))
         #expect(personal.pendingTailnetPairingStep() == .waitForReach(.signIn))
         #expect(free.pendingTailnetPairing == nil)
+    }
+
+    @Test("A Host that refuses a node of another user keeps the QR and names both accounts")
+    func hostRefusalOfAnotherUserNamesBothAccounts() async throws {
+        let refusingHost = [
+            "192.168.1.20": NetworkAdapterError.connectionFailed("timed out"),
+            "127.0.0.1": NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+        ]
+        let store = try makeJoinStore(
+            driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus(loginName: "sam@example.com")),
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(hasStoredSignIn: true),
+            transport: RecordingRouteTransport(failHosts: refusingHost)
+        )
+        await store.startDiscoveryAndLoad()
+        try await waitUntilStatusArrives(in: store)
+
+        await #expect(throws: ClientPairingError.self) {
+            try await store.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
+        }
+
+        let mismatch = TailnetAccountMismatch(
+            nodeLoginName: "sam@example.com",
+            nodeTailnet: "tail1a2b3.ts.net",
+            hostSignerLoginName: "alex@example.com",
+            hostTailnet: "tail1a2b3.ts.net"
+        )
+        #expect(store.pendingTailnetPairingStep() == .waitForReach(.wrongAccount(mismatch)))
     }
 
     @Test("A Personal Client starts no node before the sign-in tap, and after one run the next launch starts it")
@@ -215,6 +244,14 @@ struct ClientTailnetJoinTests {
                 return
             }
             try #require(ContinuousClock.now < deadline, "The Tailnet Node did not reach running")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func waitUntilStatusArrives(in store: WorkspaceStore) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while store.tailnetStatus == nil {
+            try #require(ContinuousClock.now < deadline, "The Tailnet Node status did not arrive")
             try await Task.sleep(for: .milliseconds(10))
         }
     }

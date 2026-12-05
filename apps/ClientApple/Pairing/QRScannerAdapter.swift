@@ -267,6 +267,7 @@ extension QRScannerAdapter {
     ) async throws(ClientPairingError) -> any ClientTransportSession {
         var lastError: NetworkAdapterError?
         var blockedRemoteByTier = false
+        var isDeniedByTailnetHost = false
         var cloudflareAuthFailure: (hostname: String, reason: String)?
         for route in plan.dialRoutes {
             if Task.isCancelled {
@@ -291,6 +292,9 @@ extension QRScannerAdapter {
                 throw .transportFailed("\(error)")
             case let .retryableFailure(error):
                 lastError = error ?? lastError
+                if case .tailscalePeerDenied? = error {
+                    isDeniedByTailnetHost = true
+                }
                 if let failure = extractCloudflareAccessFailure(from: error, route: route) {
                     cloudflareAuthFailure = failure
                 }
@@ -302,6 +306,9 @@ extension QRScannerAdapter {
                 hostname: cloudflareAuthFailure.hostname,
                 reason: cloudflareAuthFailure.reason
             )
+        }
+        if isDeniedByTailnetHost {
+            throw .tailnetPeerDenied
         }
         if lastError == nil, blockedRemoteByTier {
             throw .remoteTransportRequiresPersonal

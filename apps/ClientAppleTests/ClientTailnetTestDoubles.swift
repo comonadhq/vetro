@@ -122,7 +122,7 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     func closeRelays() async {}
 }
 
-func signedInClientStatus() throws -> TailnetNodeStatus {
+func signedInClientStatus(loginName: String = "alex@example.com") throws -> TailnetNodeStatus {
     try TailnetNodeStatus(
         backendState: .running,
         signInURL: nil,
@@ -130,7 +130,7 @@ func signedInClientStatus() throws -> TailnetNodeStatus {
             stableNodeID: TailnetStableNodeID(validating: "nPhone1CNTRL"),
             nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
             account: TailnetAccount(
-                loginName: "alex@example.com",
+                loginName: loginName,
                 tailnetName: "example.com",
                 magicDNSSuffix: "tail1a2b3.ts.net"
             ),

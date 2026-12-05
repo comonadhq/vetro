@@ -36,18 +36,39 @@ struct TailnetReachTests {
     @Test("A node of another user that sees the Host node lets the route test decide")
     func visibleHostOfAnotherAccountUsesTheRouteTest() throws {
         let otherUser = try TailnetNodeState.running(Self.node(login: "sam@example.com"))
-        let denied = TailnetHostPeerReport(
+        let timedOut = TailnetHostPeerReport(
             isOnline: true,
             isFresh: true,
-            routeTest: .failed(reason: "Studio Mac refused this device.")
+            routeTest: .failed(reason: "Connection timed out.")
         )
         let untested = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .untested)
         let passed = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .passed)
         #expect(try reachHost(Self.input(node: otherUser, peer: untested)) == .findingRoute)
         #expect(try reachHost(Self.input(node: otherUser, peer: passed)) == .ready)
         #expect(
-            try reachHost(Self.input(node: otherUser, peer: denied))
-                == .failed(.route(reason: "Studio Mac refused this device."))
+            try reachHost(Self.input(node: otherUser, peer: timedOut))
+                == .failed(.route(reason: "Connection timed out."))
+        )
+    }
+
+    @Test("A Host denial names both accounts for a node of another user and gives its reason for the signer node")
+    func hostDenialNamesBothAccountsOnlyWhenTheAccountDiffers() throws {
+        let denied = TailnetHostPeerReport(
+            isOnline: true,
+            isFresh: true,
+            routeTest: .deniedByHost(reason: "Studio Mac does not allow this device on its tailnet.")
+        )
+        let otherUser = try TailnetNodeState.running(Self.node(login: "sam@example.com"))
+        let expected = TailnetAccountMismatch(
+            nodeLoginName: "sam@example.com",
+            nodeTailnet: Self.tailnet,
+            hostSignerLoginName: "alex@example.com",
+            hostTailnet: Self.tailnet
+        )
+        #expect(try reachHost(Self.input(node: otherUser, peer: denied)) == .wrongAccount(expected))
+        #expect(
+            try reachHost(Self.input(peer: denied))
+                == .failed(.route(reason: "Studio Mac does not allow this device on its tailnet."))
         )
     }
 
