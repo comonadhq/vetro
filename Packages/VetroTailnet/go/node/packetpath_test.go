@@ -114,6 +114,39 @@ func TestASecondLoopbackSenderCannotTakeTheReplyPathFromTheFirst(t *testing.T) {
 	}
 }
 
+func TestOneHundredPacketPathOpensAndClosesLeaveNoPathInTheNode(t *testing.T) {
+	const hostID tailcfg.StableNodeID = "nHost"
+	sink := listenSink(t)
+	n := &Node{
+		readStatus: func(context.Context) (*ipnstate.Status, error) {
+			return statusWithPeer(hostID, netip.MustParseAddr("100.64.0.7")), nil
+		},
+		dialTailnet: func(context.Context, string, string) (net.Conn, error) {
+			return net.DialUDP("udp4", nil, sink.LocalAddr().(*net.UDPAddr))
+		},
+	}
+	t.Cleanup(n.closePacketPaths)
+
+	for i := range 100 {
+		port, err := n.OpenPacketPath(t.Context(), hostID)
+		if err != nil {
+			t.Fatalf("open %d: OpenPacketPath(%q) = %v", i, hostID, err)
+		}
+		n.ClosePacketPath(port)
+		rebound, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopbackAddr, port)))
+		if err != nil {
+			t.Fatalf("close %d: the loopback port %d of the closed path is still bound: %v", i, port, err)
+		}
+		rebound.Close()
+	}
+
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(n.paths) != 0 {
+		t.Errorf("after 100 opens and closes the node holds %d packet paths; want 0", len(n.paths))
+	}
+}
+
 func TestPacketPathResolvesTheHostAddressFromItsNodeIDAtEachOpen(t *testing.T) {
 	const hostID tailcfg.StableNodeID = "nHost"
 	statusReads := []*ipnstate.Status{

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,7 +30,7 @@ const (
 	pingTimeout          = 5 * time.Second
 	relayIdleTimeout     = 60 * time.Second
 	relayMaxFlows        = 64
-	relayMaxFlowsPerAddr = 4
+	relayMaxFlowsPerAddr = 16
 )
 
 var (
@@ -308,6 +309,20 @@ func (n *Node) OpenPacketPath(ctx context.Context, id tailcfg.StableNodeID) (uin
 	}
 	n.paths = append(n.paths, path)
 	return path.port, nil
+}
+
+// ClosePacketPath closes the packet path on loopbackPort. A port with no path is a no-op.
+func (n *Node) ClosePacketPath(loopbackPort uint16) {
+	n.mu.Lock()
+	i := slices.IndexFunc(n.paths, func(p *packetPath) bool { return p.port == loopbackPort })
+	if i < 0 {
+		n.mu.Unlock()
+		return
+	}
+	path := n.paths[i]
+	n.paths = slices.Delete(n.paths, i, i+1)
+	n.mu.Unlock()
+	path.close()
 }
 
 func (n *Node) peerAddress(ctx context.Context, id tailcfg.StableNodeID) (netip.Addr, error) {

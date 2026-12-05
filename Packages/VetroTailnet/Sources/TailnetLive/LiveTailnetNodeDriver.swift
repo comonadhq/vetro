@@ -150,6 +150,13 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
         .get()
     }
 
+    public func closePacketPath(port: UInt16) async {
+        guard let node = runningNode() else {
+            return
+        }
+        _ = await offCooperativePool { () throws(TailnetLibraryError) in try node.closePacketPath(loopbackPort: port) }
+    }
+
     public func closeRelays() async {
         guard let node = runningNode() else {
             return

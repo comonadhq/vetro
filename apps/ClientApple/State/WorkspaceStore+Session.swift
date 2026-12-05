@@ -84,10 +84,10 @@ extension WorkspaceStore {
     private func preparePendingConnection(
         for record: PairedHostRecord,
         token: UUID
-    ) throws -> (transport: any ClientTransportSession, hostKey: NoisePublicKey) {
+    ) throws -> (transport: TailnetPathTransportSession, hostKey: NoisePublicKey) {
         let identity = try identityStore.loadOrCreateStaticKey()
         let hostKey = try record.noisePublicKey()
-        let transport = transportFactory(identity.key)
+        let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
         lastErrorMessage = nil
         activeConnectedHostPublicKeyHex = record.publicKeyHex
         activeHostAccessLevel = accessLevel(for: record)

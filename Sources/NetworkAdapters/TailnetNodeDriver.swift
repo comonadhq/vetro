@@ -89,6 +89,7 @@ public struct TailnetEndpoint: Hashable, Sendable {
 /// - The Host relay sends each tailnet UDP flow on `tailnetPort` from its own loopback socket to `loopbackPort`.
 ///   `tailnetSource` maps that socket port back to the tailnet peer, with no suspension point.
 /// - `openPacketPath` returns a loopback UDP port that sends to the peer on the Host relay port.
+///   `closePacketPath` closes the path on that port. `stop` closes each path.
 public protocol TailnetNodeDriver: Sendable {
     func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError)
     func status() async throws(TailnetDriverError) -> TailnetNodeStatus
@@ -100,5 +101,6 @@ public protocol TailnetNodeDriver: Sendable {
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError)
     func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint?
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16
+    func closePacketPath(port: UInt16) async
     func closeRelays() async
 }

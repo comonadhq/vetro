@@ -121,6 +121,112 @@ extension ClientQuicTransport: ClientTransportSession {
     }
 }
 
+actor TailnetPathTransportSession: ClientTransportSession {
+    nonisolated let dials: TailnetDialScope
+    private let base: any ClientTransportSession
+    private let path: TailnetTransportPath
+
+    init(base: any ClientTransportSession, dials: TailnetDialScope) {
+        self.base = base
+        self.dials = dials
+        path = dials.transportPath()
+    }
+
+    func pair(
+        parameters: TransportPairingParameters,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        let endpoint = QuicDialEndpoint(host: parameters.host, port: parameters.port)
+        return try await dial(endpoint) { () async throws(NetworkAdapterError) -> String in
+            try await base.pair(parameters: parameters, onProvisionalSAS: onProvisionalSAS)
+        }
+    }
+
+    func pair(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        preSharedKey: NoisePreSharedKey,
+        clientName: String,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        try await dial(nil) { () async throws(NetworkAdapterError) -> String in
+            try await base.pair(
+                dualWSSEndpoint: dualWSSEndpoint,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: preSharedKey,
+                clientName: clientName,
+                onProvisionalSAS: onProvisionalSAS
+            )
+        }
+    }
+
+    func connect(endpoint: NWEndpoint, hostPublicKey: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        try await dial(nil) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(endpoint: endpoint, hostPublicKey: hostPublicKey)
+        }
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        let endpoint = QuicDialEndpoint(host: host, port: port)
+        return try await dial(endpoint) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+        }
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try await dial(nil) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(dualWSSEndpoint: dualWSSEndpoint, hostPublicKey: hostPublicKey)
+        }
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        try await dial(nil) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(
+                dualWSSEndpoint: dualWSSEndpoint,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
+        }
+    }
+
+    func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        try await base.sendFrame(frame)
+    }
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        try await base.receiveFrame()
+    }
+
+    func close() async {
+        await base.close()
+        await path.release()
+    }
+
+    private func dial(
+        _ endpoint: QuicDialEndpoint?,
+        _ open: () async throws(NetworkAdapterError) -> String
+    ) async throws(NetworkAdapterError) -> String {
+        await path.use(endpoint)
+        do throws(NetworkAdapterError) {
+            return try await open()
+        } catch {
+            await path.release()
+            throw error
+        }
+    }
+}
+
 actor LiveClientTransportSession: ClientTransportSession {
     private enum ActiveBackend {
         case quic(ClientQuicTransport)

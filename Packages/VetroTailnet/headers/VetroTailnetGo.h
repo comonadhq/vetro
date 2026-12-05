@@ -45,8 +45,11 @@ char *_Nullable VetroTailnetRelaySource(int64_t handle, uint16_t loopbackPort, c
 char *_Nullable VetroTailnetCloseRelays(int64_t handle);
 
 /// Opens a loopback UDP port that sends to the peer on tailnet port 47800 and returns its replies
-/// to the last sender. Each call finds the peer address from a new status read.
+/// to the first sender. Each call finds the peer address from a new status read.
 char *_Nullable VetroTailnetOpenPacketPath(int64_t handle, const char *_Nonnull stableNodeID, uint16_t *_Nonnull loopbackPort);
+
+/// Closes the packet path on loopbackPort and its tailnet socket. A port with no path is a no-op.
+char *_Nullable VetroTailnetClosePacketPath(int64_t handle, uint16_t loopbackPort);
 
 /// Returns the linked tailscale.com module as "tailscale.com@<version>".
 /// Free the result with VetroTailnetFreeString.

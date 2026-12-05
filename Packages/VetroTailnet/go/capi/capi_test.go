@@ -21,17 +21,18 @@ func TestEveryCallRefusesAHandleWithNoNode(t *testing.T) {
 
 	for _, handle := range []int64{0, opened} {
 		calls := map[string]error{
-			"start":            startNode(handle),
-			"begin login":      beginLogin(handle),
-			"logout":           logout(handle),
-			"close":            closeNode(handle),
-			"start relay":      startRelay(handle, node.HostRelayPort, 50000),
-			"close relays":     closeRelays(handle),
-			"status":           second(nodeStatus(handle)),
-			"whois":            second(whois(handle, "100.64.0.2:41641")),
-			"ping":             second(ping(handle, "nHost1")),
-			"open packet path": second(openPacketPath(handle, "nHost1")),
-			"relay source":     third(relaySource(handle, 50000)),
+			"start":             startNode(handle),
+			"begin login":       beginLogin(handle),
+			"logout":            logout(handle),
+			"close":             closeNode(handle),
+			"start relay":       startRelay(handle, node.HostRelayPort, 50000),
+			"close relays":      closeRelays(handle),
+			"close packet path": closePacketPath(handle, 50000),
+			"status":            second(nodeStatus(handle)),
+			"whois":             second(whois(handle, "100.64.0.2:41641")),
+			"ping":              second(ping(handle, "nHost1")),
+			"open packet path":  second(openPacketPath(handle, "nHost1")),
+			"relay source":      third(relaySource(handle, 50000)),
 		}
 		for name, err := range calls {
 			if !errors.Is(err, errUnknownHandle) {

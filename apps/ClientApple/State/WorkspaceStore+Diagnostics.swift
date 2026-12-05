@@ -18,10 +18,11 @@ extension WorkspaceStore {
         isRunningConnectionCheck = true
 
         let routes = host.parsedRoutes
+        let dials = makeTailnetDials()
         let engine: ConnectionCheckEngine
         let hostKey: NoisePublicKey
         do {
-            engine = try makeConnectionCheckEngine()
+            engine = try makeConnectionCheckEngine(dials: dials)
             hostKey = try host.noisePublicKey()
         } catch {
             if connectionCheckGeneration == generation {
@@ -42,6 +43,7 @@ extension WorkspaceStore {
                 },
                 timeoutSeconds: timeoutSeconds
             )
+            await dials.end()
             guard let self,
                   !Task.isCancelled,
                   self.connectionCheckGeneration == generation
@@ -62,7 +64,7 @@ extension WorkspaceStore {
         isRunningConnectionCheck = false
     }
 
-    func makeConnectionCheckEngine() throws -> ConnectionCheckEngine {
+    func makeConnectionCheckEngine(dials: TailnetDialScope) throws -> ConnectionCheckEngine {
         let authStore = cloudflareAuthStore
         let authProvider: ConnectionCheckEngine.CloudflareAuthProvider = { route in
             if case let .cloudflareNamedTunnel(hostname) = route {
@@ -75,7 +77,7 @@ extension WorkspaceStore {
         let resolvedQUICProber = connectionCheckProber ?? makeDefaultQUICProber(identityKey: identity.key)
         return ConnectionCheckEngine(
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: tailnetDialEndpoint,
+            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
             cloudflareAuthProvider: authProvider,
             probeQUIC: resolvedQUICProber,
             probeDualWSS: resolvedDualWSSProber
@@ -184,13 +186,13 @@ extension WorkspaceStore {
     }
 
     func openTransportConnection(
-        transport: any ClientTransportSession,
+        transport: TailnetPathTransportSession,
         record: PairedHostRecord,
         hostKey: NoisePublicKey,
         preferredRoute: TransportRoute?,
         token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
-        let dialer = makeRouteDialer()
+        let dialer = makeRouteDialer(dials: transport.dials)
         let context = InitialDialContext(
             transport: transport,
             record: record,
@@ -208,6 +210,13 @@ extension WorkspaceStore {
                 }
             }
         )
-        return try await dialer.dialInitialConnection(context: context)
+        do {
+            let dialed = try await dialer.dialInitialConnection(context: context)
+            await transport.dials.end()
+            return dialed
+        } catch {
+            await transport.dials.end()
+            throw error
+        }
     }
 }

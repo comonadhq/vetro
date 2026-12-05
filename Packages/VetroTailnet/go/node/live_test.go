@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -208,6 +209,31 @@ func TestClientPacketPathCarriesDatagramsThroughTheHostRelay(t *testing.T) {
 	if who.Node.StableID != clientSelf.StableNodeID || who.UserProfile.LoginName != clientSelf.LoginName {
 		t.Errorf("Whois(%s) = node %q, login %q; want node %q, login %q",
 			source, who.Node.StableID, who.UserProfile.LoginName, clientSelf.StableNodeID, clientSelf.LoginName)
+	}
+}
+
+func TestSixteenClientPacketPathsInARowToOneHostEachGetTheirReply(t *testing.T) {
+	const burstDials = 16
+	control := startControl(t, nil)
+	host := startNode(t, control, "macbook-pro-vetro")
+	client := startNode(t, control, "iphone-17-pro-vetro")
+	hostID := awaitRunning(t, host).StableNodeID
+	awaitRunning(t, client)
+	awaitPeer(t, client, hostID)
+	echo := startLoopbackEcho(t)
+	if err := host.StartRelay(HostRelayPort, echo.port); err != nil {
+		t.Fatalf("StartRelay = %v", err)
+	}
+
+	for dial := range burstDials {
+		port, err := client.OpenPacketPath(t.Context(), tailcfg.StableNodeID(hostID))
+		if err != nil {
+			t.Fatalf("dial %d: OpenPacketPath(%s) = %v", dial, hostID, err)
+		}
+		app := dialLoopback(t, port)
+		roundTrip(t, app, fmt.Sprintf("dial-%d", dial))
+		app.Close()
+		client.ClosePacketPath(port)
 	}
 }
 

@@ -13,6 +13,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case stop
         case startRelay(tailnetPort: UInt16, loopbackPort: UInt16)
         case openPacketPath(TailnetStableNodeID)
+        case closePacketPath(port: UInt16)
         case closeRelays
     }
 
@@ -32,6 +33,8 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     private(set) var calls: [Call] = []
     private(set) var openNodeSockets = 0
+    private(set) var openPacketPathPorts: [UInt16] = []
+    private var packetPathOpens: [TailnetStableNodeID: UInt16] = [:]
     private var heldCall: HeldCall?
     private var isHolding = false
     private var holdArrival: CheckedContinuation<Void, Never>?
@@ -134,6 +137,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         calls.append(.stop)
         await pauseIfHeld(.stop)
         openNodeSockets = 0
+        openPacketPathPorts = []
     }
 
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError) {
@@ -149,11 +153,24 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         guard openNodeSockets > 0 else {
             throw .notStarted
         }
-        guard let port = packetPathPorts[node] else {
+        guard let firstPort = packetPathPorts[node] else {
             throw .peerNotFound(node)
         }
+        let opens = packetPathOpens[node, default: 0]
+        packetPathOpens[node] = opens + 1
+        let port = firstPort + opens
         openNodeSockets += 1
+        openPacketPathPorts.append(port)
         return port
+    }
+
+    func closePacketPath(port: UInt16) async {
+        calls.append(.closePacketPath(port: port))
+        guard let index = openPacketPathPorts.firstIndex(of: port) else {
+            return
+        }
+        openPacketPathPorts.remove(at: index)
+        openNodeSockets -= 1
     }
 
     func closeRelays() async {

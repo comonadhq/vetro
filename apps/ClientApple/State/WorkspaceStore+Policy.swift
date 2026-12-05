@@ -164,6 +164,7 @@ extension WorkspaceStore {
         lastErrorMessage = nil
         connectionState = .pairing(provisionalSAS: nil)
         let authStore = cloudflareAuthStore
+        let dials = makeTailnetDials()
         let context = PairingExecutionContext(
             hostStore: hostStore,
             identityStore: identityStore,
@@ -175,7 +176,7 @@ extension WorkspaceStore {
                 }
             },
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: tailnetDialEndpoint,
+            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
             transportFactory: transportFactory,
             cloudflareAuthProvider: { route in
                 if case let .cloudflareNamedTunnel(hostname) = route {
@@ -195,10 +196,12 @@ extension WorkspaceStore {
                     }
                 }
             )
+            await dials.end()
             await loadPairedHosts()
             connectionState = .disconnected
             return record
         } catch {
+            await dials.end()
             if Task.isCancelled {
                 connectionState = .disconnected
                 throw error

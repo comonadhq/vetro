@@ -214,6 +214,15 @@ func openPacketPath(handle int64, stableNodeID string) (uint16, error) {
 	return n.OpenPacketPath(ctx, tailcfg.StableNodeID(stableNodeID))
 }
 
+func closePacketPath(handle int64, loopbackPort uint16) error {
+	n, err := nodes.get(handle)
+	if err != nil {
+		return err
+	}
+	n.ClosePacketPath(loopbackPort)
+	return nil
+}
+
 func marshal(v any) (string, error) {
 	b, err := json.Marshal(v)
 	return string(b), err
@@ -342,6 +351,11 @@ func VetroTailnetOpenPacketPath(handle C.int64_t, stableNodeID *C.char, loopback
 		*loopbackPort = C.uint16_t(port)
 	}
 	return cError(err)
+}
+
+//export VetroTailnetClosePacketPath
+func VetroTailnetClosePacketPath(handle C.int64_t, loopbackPort C.uint16_t) *C.char {
+	return cError(closePacketPath(int64(handle), uint16(loopbackPort)))
 }
 
 func linkedTailnetVersion() string {

@@ -36,7 +36,8 @@ It also maps the criteria of B10/S1 to automated controls.
 - Each tailnet peer gets its own loopback UDP socket to the QUIC port on `127.0.0.1` (`Packages/VetroTailnet/go/relay/relay.go`).
 - `PeerForLoopbackPort` maps the port of that loopback socket back to the tailnet peer.
 - The relay drops each datagram from outside `100.64.0.0/10` and `fd7a:115c:a1e0::/48`.
-- `MaxFlows` is 64 flows in total, and `MaxFlowsPerAddr` is 4 flows for each tailnet address (`relayMaxFlows` and `relayMaxFlowsPerAddr` in `node.go`).
+- `MaxFlows` is 64 flows in total, and `MaxFlowsPerAddr` is 16 flows for each tailnet address (`relayMaxFlows` and `relayMaxFlowsPerAddr` in `node.go`).
+- So one Client can open 16 packet paths to one Host in one idle window. One address holds at most a quarter of the flows.
 - The relay drops the datagram of a new peer at each limit.
 - A flow closes after 60 s with no datagram in either direction, and the relay forgets its loopback port (`relayIdleTimeout` in `node.go`).
 - The QUIC listener of the relay binds `127.0.0.1` only (`HostQuicIngress.tailnetRelay` in `Sources/NetworkAdapters/HostTailnet.swift`).
@@ -86,6 +87,12 @@ It also maps the criteria of B10/S1 to automated controls.
 - `OpenPacketPath` finds the address of the peer by its stable node ID in a new status read (`Packages/VetroTailnet/go/node/node.go`).
 - It dials that address on port 47800 and returns a loopback UDP port on `127.0.0.1` (`Packages/VetroTailnet/go/node/packetpath.go`).
 - The first loopback sender locks the path. The path drops each datagram from another sender and sends each reply to the first sender only.
+- `ClosePacketPath` closes the loopback socket and the tailnet socket of one path. A port with no path is a no-op (`Packages/VetroTailnet/go/node/node.go`).
+- `TailnetNodeDriver.closePacketPath(port:)` calls it through `VetroTailnetClosePacketPath`. A node stop closes each path.
+- One Client can open, use and close 16 paths in a row to one Host, and each path gets its reply (`TestSixteenClientPacketPathsInARowToOneHostEachGetTheirReply` in `live_test.go`).
+- Each pairing, connect, failover cycle, Connection Check and route test of the Client opens its paths in one `TailnetDialScope` (`Sources/NetworkAdapters/ClientTailnet.swift`).
+- At the end of the operation, the scope closes each path that no transport took.
+- A connect or failover transport takes the path that it dials. It closes that path when its dial fails, at its next dial, or when it closes (`TailnetPathTransportSession` in `apps/ClientApple/Pairing/ClientTransportSession.swift`).
 
 ## Client node
 

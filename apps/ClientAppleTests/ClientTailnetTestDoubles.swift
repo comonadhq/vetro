@@ -12,6 +12,7 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         case logout
         case stop
         case openPacketPath(TailnetStableNodeID)
+        case closePacketPath(port: UInt16)
     }
 
     private(set) var calls: [Call] = []
@@ -70,6 +71,13 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         calls.append(.openPacketPath(node))
         openNodeSockets += 1
         return 50001
+    }
+
+    func closePacketPath(port: UInt16) async {
+        calls.append(.closePacketPath(port: port))
+        if openNodeSockets > 1 {
+            openNodeSockets -= 1
+        }
     }
 
     func closeRelays() async {}

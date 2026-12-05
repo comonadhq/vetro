@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import TransportCore
 
 public struct TailnetPeerSnapshot: Equatable, Sendable {
@@ -215,6 +216,11 @@ public actor ClientTailnet {
         return await packetPath(to: named.stableNodeID)
     }
 
+    /// Closes the packet path of an endpoint that `dialEndpoint` gave.
+    public func closeDialEndpoint(_ endpoint: QuicDialEndpoint) async {
+        await driver.closePacketPath(port: endpoint.port)
+    }
+
     private func packetPath(to peer: TailnetStableNodeID) async -> QuicDialEndpoint? {
         do throws(TailnetDriverError) {
             let port = try await driver.openPacketPath(to: peer)
@@ -222,5 +228,101 @@ public actor ClientTailnet {
         } catch {
             return nil
         }
+    }
+}
+
+/// The tailnet packet paths of one pairing, connect, failover cycle, Connection Check or route test.
+/// A transport takes the path that it dials through `transportPath`. `end` closes each path that
+/// no transport took, and each path that opens after `end`.
+public final class TailnetDialScope: Sendable {
+    private struct Paths {
+        var open: [QuicDialEndpoint] = []
+        var isEnded = false
+    }
+
+    private let resolve: TailnetDialEndpointResolver
+    private let close: @Sendable (QuicDialEndpoint) async -> Void
+    private let paths = Mutex(Paths())
+
+    public init(
+        resolve: @escaping TailnetDialEndpointResolver,
+        close: @escaping @Sendable (QuicDialEndpoint) async -> Void
+    ) {
+        self.resolve = resolve
+        self.close = close
+    }
+
+    public func dialEndpoint(for route: TailnetRoute) async -> QuicDialEndpoint? {
+        guard let endpoint = await resolve(route) else {
+            return nil
+        }
+        let isOpen = paths.withLock { paths in
+            guard !paths.isEnded else {
+                return false
+            }
+            paths.open.append(endpoint)
+            return true
+        }
+        guard isOpen else {
+            await close(endpoint)
+            return nil
+        }
+        return endpoint
+    }
+
+    public func transportPath() -> TailnetTransportPath {
+        TailnetTransportPath(dials: self)
+    }
+
+    public func end() async {
+        let left = paths.withLock { paths in
+            paths.isEnded = true
+            defer { paths.open = [] }
+            return paths.open
+        }
+        for endpoint in left {
+            await close(endpoint)
+        }
+    }
+
+    fileprivate func take(_ endpoint: QuicDialEndpoint) -> Bool {
+        paths.withLock { paths in
+            guard let index = paths.open.firstIndex(of: endpoint) else {
+                return false
+            }
+            paths.open.remove(at: index)
+            return true
+        }
+    }
+
+    fileprivate func closeTaken(_ endpoint: QuicDialEndpoint) async {
+        await close(endpoint)
+    }
+}
+
+/// The packet path that one transport dials. `use` closes the path of the previous dial and takes
+/// the scope path of the next endpoint. `release` closes it when the dial fails or the transport closes.
+public actor TailnetTransportPath {
+    private let dials: TailnetDialScope
+    private var taken: QuicDialEndpoint?
+
+    fileprivate init(dials: TailnetDialScope) {
+        self.dials = dials
+    }
+
+    public func use(_ endpoint: QuicDialEndpoint?) async {
+        await release()
+        guard let endpoint, dials.take(endpoint) else {
+            return
+        }
+        taken = endpoint
+    }
+
+    public func release() async {
+        guard let endpoint = taken else {
+            return
+        }
+        taken = nil
+        await dials.closeTaken(endpoint)
     }
 }

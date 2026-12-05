@@ -5,17 +5,18 @@ import NetworkAdapters
 import TransportCore
 
 extension WorkspaceStore {
-    func makeRouteDialer() -> ClientRouteDialer {
+    func makeRouteDialer(dials: TailnetDialScope) -> ClientRouteDialer {
         let authStore = cloudflareAuthStore
+        let transportFactory = transportFactory
         return ClientRouteDialer(
             clientDeviceName: clientDeviceName,
-            transportFactory: transportFactory,
+            transportFactory: { TailnetPathTransportSession(base: transportFactory($0), dials: dials) },
             connectionCheckProber: connectionCheckProber,
             dualWSSCheckProber: dualWSSCheckProber,
             bonjourCheckProber: bonjourCheckProber,
             dualWSSEndpointResolver: dualWSSEndpointResolver,
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: tailnetDialEndpoint,
+            tailnetDialEndpoint: { await dials.dialEndpoint(for: $0) },
             cloudflareAuthProvider: { route in
                 if case let .cloudflareNamedTunnel(hostname) = route {
                     return await authStore.auth(forHostname: hostname)
@@ -189,7 +190,6 @@ extension WorkspaceStore {
             exhaustFailover(for: record, generation: generation, detail: "No reachable routes on this network.")
             return
         }
-        let dialer = makeRouteDialer()
         var cycleNumber = 0
         while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
             let cycle: FailoverCycle
@@ -217,7 +217,9 @@ extension WorkspaceStore {
                 cycleNumber: cycleNumber,
                 generation: generation
             )
-            let outcome = await dialer.runFailoverCycle(context: cycleContext)
+            let dials = makeTailnetDials()
+            let outcome = await makeRouteDialer(dials: dials).runFailoverCycle(context: cycleContext)
+            await dials.end()
             if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
                 return
             }

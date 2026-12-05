@@ -58,6 +58,13 @@ extension WorkspaceStore {
         }
     }
 
+    func makeTailnetDials() -> TailnetDialScope {
+        let node = clientTailnet
+        return TailnetDialScope(resolve: tailnetDialEndpoint) { endpoint in
+            await node?.closeDialEndpoint(endpoint)
+        }
+    }
+
     var reachNodeState: TailnetNodeState {
         tailnetCommand == .run && tailnetNodeState == .stopped ? .starting : tailnetNodeState
     }
@@ -307,8 +314,9 @@ extension WorkspaceStore {
         }
         defer { tailnetRouteTestsInFlight.remove(host.publicKeyHex) }
         let result: RouteDiagnosticResult
+        let dials = makeTailnetDials()
         do {
-            let engine = try makeConnectionCheckEngine()
+            let engine = try makeConnectionCheckEngine(dials: dials)
             result = try await engine.diagnoseRoute(
                 .tailnet(route),
                 hostPublicKey: host.noisePublicKey(),
@@ -316,6 +324,7 @@ extension WorkspaceStore {
                     await MainActor.run { self?.effectiveEntitlement().canUseBYORemote ?? false }
                 }
             )
+            await dials.end()
         } catch {
             tailnetRouteTests[host.publicKeyHex] =
                 .failed(reason: "The saved pairing of \(host.hostName) does not open.")

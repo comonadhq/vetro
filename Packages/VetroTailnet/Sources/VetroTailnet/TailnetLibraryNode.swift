@@ -101,6 +101,10 @@ public struct TailnetLibraryNode: Sendable {
         try check(stableNodeID.withCString { VetroTailnetOpenPacketPath(handle, $0, &loopbackPort) })
         return loopbackPort
     }
+
+    public func closePacketPath(loopbackPort: UInt16) throws(TailnetLibraryError) {
+        try check(VetroTailnetClosePacketPath(handle, loopbackPort))
+    }
 }
 
 private struct LibraryConfiguration: Encodable {
