@@ -94,7 +94,7 @@ struct TailnetPolicyTests {
     }
 
     @Test(
-        "A dial that whois or the signer policy denies gets the denial before Noise, and then its relay flow closes",
+        "A denied dial gets the denial before Noise, and then its relay flow closes [control:relay-denied-flow-closes]",
         arguments: [nil, onlinePeer("intruder@example.com")]
     )
     func deniedDialClosesTheRelayFlowOfItsPeer(whoisAnswer: TailscalePeerIdentity?) async throws {

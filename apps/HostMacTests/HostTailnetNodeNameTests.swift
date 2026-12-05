@@ -59,7 +59,7 @@ struct HostTailnetNodeNameTests {
     }
 
     @Test(
-        "A saved Host name wins over the device name at the next launch",
+        "A saved Host name wins over the device name at the next launch [control:rename-saved-name-wins]",
         arguments: [("office-vetro", "office-vetro"), (nil, "studio-mac-vetro")] as [(String?, String)]
     )
     func savedNameWinsAtTheNextLaunch(saved: String?, started: String) async throws {
@@ -88,7 +88,7 @@ struct HostTailnetNodeNameTests {
     }
 
     @Test(
-        "A returned node name unlike the saved name shows one line on the admin console setting",
+        "A returned name unlike the saved name shows one admin console line [control:rename-returned-name-line]",
         arguments: [
             ReturnedNameRow(testDescription: "no saved name", saved: nil, returned: "studio-mac-vetro", line: nil),
             ReturnedNameRow(testDescription: "same name", saved: "office-vetro", returned: "office-vetro", line: nil),

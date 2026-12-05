@@ -24,7 +24,7 @@ struct TailnetExpiryFailoverTests {
     }
 
     @Test(
-        "A lost node ends the tailnet Session and starts failover in that update, and each paired Host stays",
+        "A lost node ends the Session, fails over at once and keeps each Host [control:nodeloss-client-failover]",
         arguments: try [
             NodeLossRow(
                 testDescription: "expired key with a LAN route",

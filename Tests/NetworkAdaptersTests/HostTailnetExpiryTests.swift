@@ -15,7 +15,9 @@ struct HostTailnetExpiryTests {
         let endsSession: Bool
     }
 
-    @Test("One failed status read keeps the node state, and a second failed read in a row reports the failure")
+    @Test(
+        "One failed read keeps the state, and a second one in a row reports it [control:nodeloss-one-failed-read]"
+    )
     func failedReadsInARow() async throws {
         let node = try hostNode()
         let driver = FakeTailnetNodeDriver(status: runningStatus(node))
@@ -49,7 +51,7 @@ struct HostTailnetExpiryTests {
     }
 
     @Test(
-        "Node loss ends the tailnet Session of the Host, a node that starts again keeps it, and each Pairing stays",
+        "Node loss ends the Host tailnet Session and keeps each Pairing [control:nodeloss-host-session-ends]",
         arguments: try [
             NodeLossRow(
                 testDescription: "signed out with an expired key",
