@@ -3,7 +3,7 @@ import Network
 import TransportCore
 
 /// The Tailnet Node of the Host. It relays tailnet port 47800 into a loopback QUIC listener.
-/// The served arbiter has a peer verifier only while the node runs. Each other state ends each tailnet Session.
+/// The served arbiter has a peer verifier while the node runs. A node loss ends each tailnet Session.
 public actor HostTailnet {
     private struct Served {
         let arbiter: HostSessionArbiter
@@ -155,7 +155,10 @@ public actor HostTailnet {
     }
 
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {
-        guard generation == servingGeneration, let current = served else {
+        guard generation == servingGeneration,
+              let current = served,
+              state.endsTailnetSessions || RelayedNode(state) != nil
+        else {
             return
         }
         let target = RelayedNode(state)

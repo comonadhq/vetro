@@ -293,6 +293,9 @@ extension WorkspaceStore {
 
     func receiveTailnetState(_ state: TailnetNodeState) async {
         tailnetNodeState = state
+        if state.endsTailnetSessions {
+            await failOverFromTailnetNodeLoss()
+        }
         guard case .running = state, let clientTailnet else {
             forgetTailnetStatus()
             return

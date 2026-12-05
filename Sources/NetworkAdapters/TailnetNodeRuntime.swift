@@ -9,6 +9,18 @@ public enum TailnetSignOutError: Error, Equatable, Sendable {
     case nodeIDsRemain(NetworkAdapterError)
 }
 
+public extension TailnetNodeState {
+    /// A node that starts again or waits on device approval keeps each tailnet Session.
+    var endsTailnetSessions: Bool {
+        switch self {
+        case .stopped, .signedOut, .awaitingLogin, .failed:
+            true
+        case .starting, .awaitingApproval, .running:
+            false
+        }
+    }
+}
+
 struct TailnetStatusPolling: Sendable {
     static let standard = TailnetStatusPolling(interval: .seconds(2), maxBackoff: .seconds(60))
 
@@ -65,6 +77,8 @@ actor TailnetNodeRuntime {
     private var subscribers: [UUID: AsyncStream<TailnetNodeState>.Continuation] = [:]
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
+    private var failedReadsInARow = 0
+    private static let failedReadsInARowThatLoseTheNode = 2
 
     init(
         driver: any TailnetNodeDriver,
@@ -96,8 +110,7 @@ actor TailnetNodeRuntime {
         guard pollTask == nil else {
             return
         }
-        generation &+= 1
-        let started = generation
+        let started = nextGeneration()
         try await driver.start(configuration)
         guard await readStatus(generation: started) != .superseded, pollTask == nil else {
             return
@@ -170,12 +183,17 @@ actor TailnetNodeRuntime {
     }
 
     private func stopDriver() async -> UInt64 {
-        generation &+= 1
-        let stopping = generation
+        let stopping = nextGeneration()
         pollTask?.cancel()
         pollTask = nil
         await driver.stop()
         return stopping
+    }
+
+    private func nextGeneration() -> UInt64 {
+        generation &+= 1
+        failedReadsInARow = 0
+        return generation
     }
 
     private func removeStateFiles() throws(TailnetDriverError) {
@@ -229,11 +247,16 @@ actor TailnetNodeRuntime {
         guard reading == generation else {
             return .superseded
         }
-        publish(tailnetNodeState(from: statusRead, now: now()))
         switch statusRead {
         case .success:
+            failedReadsInARow = 0
+            publish(tailnetNodeState(from: statusRead, now: now()))
             return .succeeded
         case .failure:
+            failedReadsInARow += 1
+            if failedReadsInARow >= Self.failedReadsInARowThatLoseTheNode {
+                publish(tailnetNodeState(from: statusRead, now: now()))
+            }
             return .failed
         }
     }

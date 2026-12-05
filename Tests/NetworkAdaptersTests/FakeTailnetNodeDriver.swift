@@ -46,6 +46,9 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
     private var peerIdentities: [String: TailscalePeerIdentity] = [:]
     private var logoutFailure: TailnetDriverError?
+    private var gatesStatusReads = false
+    private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
+    private var statusReadArrival: CheckedContinuation<Void, Never>?
     private let relaySources: [UInt16: TailnetEndpoint]
 
     init(
@@ -74,6 +77,24 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func scriptLogoutFailure(_ error: TailnetDriverError) {
         logoutFailure = error
+    }
+
+    func gateStatusReads() {
+        gatesStatusReads = true
+    }
+
+    func untilStatusReadWaits() async {
+        guard waitingStatusRead == nil else {
+            return
+        }
+        await withCheckedContinuation { statusReadArrival = $0 }
+    }
+
+    func answerStatusRead(_ answer: Result<TailnetNodeStatus, TailnetDriverError>) async {
+        await untilStatusReadWaits()
+        let read = waitingStatusRead
+        waitingStatusRead = nil
+        read?.resume(returning: answer)
     }
 
     func holdNext(_ call: HeldCall) {
@@ -112,7 +133,15 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
         calls.append(.status)
-        return scriptedStatus
+        guard gatesStatusReads else {
+            return scriptedStatus
+        }
+        let answer = await withCheckedContinuation { read in
+            waitingStatusRead = read
+            statusReadArrival?.resume()
+            statusReadArrival = nil
+        }
+        return try answer.get()
     }
 
     func beginInteractiveLogin() async throws(TailnetDriverError) {
@@ -149,6 +178,9 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         await pauseIfHeld(.stop)
         openNodeSockets = 0
         openPacketPathPorts = []
+        gatesStatusReads = false
+        waitingStatusRead?.resume(returning: .failure(.notStarted))
+        waitingStatusRead = nil
     }
 
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError) {
