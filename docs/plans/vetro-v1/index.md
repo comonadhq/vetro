@@ -42,23 +42,23 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | # | Kind | Decision | Rejected | Door | Settled | Record |
 |---|---|---|---|---|---|---|
 | D1 | goal | Project brand is `Vetro` under `comonadhq/vetro` with MIT license and clean-room docs | Apache-2.0 or copyleft | two-way | user R1 | plan |
-| D2 | | Graduated to ADR 0001 D1 | | | | |
-| D3 | | Graduated to ADR 0002 D2 | | | | |
+| D2 | tech | Pairing uses single-use 2-min `Noise_IKpsk2` (SAS required on manual Pairing only); reconnects use pinned `Noise_IK` | Persisting PSKs and forcing SAS on QR | one-way | user R2 | ADR 0001 D1 |
+| D3 | tech | LAN and Tailscale use Direct QUIC; Cloudflare Named and opt-in Quick Tunnels use Dual-WSS with JWKS check | Single WebSocket over tunnel | one-way | user R1 | ADR 0002 D2 |
 | D4 | | Graduated to ADR 0003 D1 | | | | |
 | D5 | rule | Native apps require macOS 26+ and iOS/iPadOS 26+, with foldable poses on iOS 27.1+ via an iOS 26 adapter | macOS 15 and iOS 18 baseline | one-way | user R1 | ADR 0005 D3 |
 | D6 | goal | v1.0 (M1 to M3) ships full control loop and 3 BYO transports; Widgets, Siri, Relay, and PWA ship in M4 | Widgets or Cloud Pro in v1.0 | two-way | user R1 | plan |
 | D7 | | Superseded by D16 | | | | |
-| D8 | tech | Managed Cloud Pro tunnels in M4 use a Comonad open-source E2EE relay instead of Comonad Cloudflare accounts | $4.50/tunnel Cloudflare Tunnels for Platforms | one-way | user R1 | ADR 0005 D2 |
+| D8 | | Graduated to ADR 0005 D2 | | | | |
 | D9 | rule | `VETRO_DISABLE_BILLING` unlocks local, BYO, and self-hosted relay features only; Comonad relay nodes require Cloud Pro; App Store binaries omit self-build links | Free Comonad relay quota for self-builds | one-way | user R2 | ADR 0004 D2 |
 | D10 | tech | Generate `apps/Vetro.xcodeproj` with XcodeGen (`project.yml`) next to SwiftPM core packages | Hand-edited `.xcodeproj` | two-way | user R1 | plan |
 | D11 | rule | Ship manual Pairing, Connection Check, Input Check, Predicted Cursor, no-Return dictation, and `releaseAllInputs()` on disconnect | QR-only Pairing and host-only pointer | two-way | user R2 | plan |
 | D12 | rule | Reject a second distinct Client with `.hostBusy` (same-key reconnect preempts stale stream); missing Accessibility falls back to forced view-only; record M3 App Review video | Silent hijacking or killing view-only stream | two-way | user R2 | plan |
 | D13 | tech | Ship `VetroHost` via SemVer tag GitHub Releases with `Sparkle` 2 EdDSA `appcast.xml`, SLSA provenance, `comonadhq/homebrew-tap` Cask, version footer, and `SMAppService` startup toggle | Manual DMG checks, in-repo Cask, or canary-on-main | one-way | user R1 | ADR 0006 D1 |
 | D14 | tech | Create `Vetro Display` via runtime-checked `CGVirtualDisplay` shim behind physical fallback, matching Client viewport aspect by default with 16:10 Retina override | Fixed 16:10 only or hard-linked private symbols | one-way | user R1 | ADR 0007 D1 |
-| D15 | tech | Upgrade `CoreProtocol` cleanly to `protocolVersion = 2` with `SurfaceToken` input gating and separated `.video`, `.audio`, and `.bulk` plaintext media queues | Dual v1/v2 state machine or single overwriting media slot | one-way | user R2 | ADR 0007 D2 |
+| D15 | | Graduated to ADR 0007 D2 | | | | |
 | D16 | rule | Free gives 1 Host over the local network or Tailscale, and the Client Tailnet Node runs on Free for that Host. A lapse keeps each Pairing, and each extra Host stays read-only | Free on the local network only | one-way | user R1 | ADR 0010 D1 |
 | D17 | rule | Personal costs $15.99 a year or $39.99 once, for unlimited Hosts on the local network and Tailscale, Device Groups and the own Cloudflare Tunnel of the user | $24.99 a year or $49.99 once | one-way | user R1 | ADR 0010 D2 |
-| D18 | rule | A Tunnels plan costs $9.99 a month for all of Personal, plus one-click tunnels through the Comonad E2EE relay, for unlimited Hosts. It ships in M4, never in the one-time purchase, and replaces Cloud Pro in D6, D8 and D9 | Cloud Pro at $7.99 for 2 Macs or $14.99 for 5 Macs | one-way | user R1 | ADR 0010 D3 |
+| D18 | rule | A Tunnels plan costs $9.99 a month for all of Personal, plus one-click tunnels through the Comonad E2EE relay, for unlimited Hosts. It ships in M4, never in the one-time purchase, and replaces Cloud Pro in D6, D9 and ADR 0005 D2 | Cloud Pro at $7.99 for 2 Macs or $14.99 for 5 Macs | one-way | user R1 | ADR 0010 D3 |
 | D19 | rule | The Tunnels plan is one higher tier that holds all of Personal, not an add-on | An add-on that needs Personal first | one-way | user R1 | ADR 0010 D4 |
 
 ## Milestones

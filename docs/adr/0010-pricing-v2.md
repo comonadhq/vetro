@@ -21,7 +21,9 @@ v1.0 is not public. The only purchases are sandbox purchases in TestFlight, so n
 
 ### D1. Free gives one Host over the local network or Tailscale
 
-A Free Client controls one paired Host over the local network or over its Tailnet Node. On Free, the Client Tailnet Node runs in the foreground for that one Host. Each other paired Host stays read-only, as ADR 0005 D1 says for a lapse, and the Client dials it over no remote route. An own Cloudflare Tunnel stays in Personal.
+A Free Client controls one paired Host, its included Host, over the local network or over its Tailnet Node. On Free, the Client Tailnet Node runs in the foreground for that one Host. Each other paired Host stays read-only, and the Client dials it over no remote route. An own Cloudflare Tunnel stays in Personal.
+
+A lapse from Personal to Free keeps each Pairing and applies the Free rule at once. The Client still has full control of the included Host. Each other paired Host becomes read-only, and a remote Session to it ends.
 
 ### D2. Personal costs $15.99 a year or $39.99 once
 
@@ -58,7 +60,10 @@ rung R4
 - `NodeRunsOnlyInForeground` and `FreeTailnetReachesOnlyIncludedHost` replace `FreeNeverRunsNode` and `FreeTierNeverDialsOrHoldsTailscale`. TN8 and L10 replace TN1 and L1 of ADR 0008.
 - The IDs of the yearly and one-time products stay. Only their prices change, and the owner sets them in App Store Connect.
 - Each Personal sale earns $9.00 less a year, or $10.00 less once. Personal and Free still use no Comonad infrastructure.
-- The Client, the website and the self-build guide show the new prices and the name of the Tunnels plan. Until B07 sells the plan, no Client build offers it.
+- Before B07 sells the Tunnels plan, the Client apps show the new Free limit and the Personal prices. They show no Tunnels name, price or purchase path.
+- Before B07, the upgrade sheet shows Personal at $15.99 a year and $39.99 once. It shows no Tunnels string and no self-build link.
+- Before B07, the website shows the new Free limit and the Personal prices. It shows no Tunnels name or price, and it keeps the line that a hosted relay from Comonad comes later.
+- Before B07, only the docs in the repo name the Tunnels plan and give its price.
 
 ## Alternatives considered
 
