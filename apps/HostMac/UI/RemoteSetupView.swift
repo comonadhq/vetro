@@ -81,7 +81,7 @@ struct RemoteSetupContent: View {
 
     private var statusCard: some View {
         let step = controller.isTailnetAvailable
-            ? controller.remoteSetup.step
+            ? controller.remoteSetupStep
             : RemoteSetupStep(line: "Remote access is not available on this Mac.", action: nil, showsProgress: false)
         let glyph = statusGlyph
         return RemoteSetupCard(header: "Your Tailnet") {

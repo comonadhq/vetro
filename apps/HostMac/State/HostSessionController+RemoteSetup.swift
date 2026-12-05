@@ -23,6 +23,15 @@ extension HostSessionController {
         remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.status)
     }
 
+    var remoteSetupStep: RemoteSetupStep {
+        VetroHost.remoteSetupStep(
+            for: remoteSetup.nodeState,
+            openedSignInURL: remoteSetup.openedSignInURL,
+            hasStoredSignIn: tailnetSettings.hasStoredSignIn,
+            isHosting: isHosting
+        )
+    }
+
     func followTailnetNodeState() {
         guard let tailnet = hostTailnet else {
             return
@@ -86,6 +95,8 @@ extension HostSessionController {
 
     func performRemoteSetupAction(_ action: RemoteSetupAction) async {
         switch action {
+        case .startHosting:
+            try? await startHosting()
         case .signIn, .retry:
             await signInToTailnet()
         case .signInAgain:

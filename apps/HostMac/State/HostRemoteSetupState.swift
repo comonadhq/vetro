@@ -3,6 +3,7 @@ import NetworkAdapters
 import TransportCore
 
 enum RemoteSetupAction: Equatable, Sendable {
+    case startHosting
     case signIn
     case signInAgain
     case cancel
@@ -11,6 +12,8 @@ enum RemoteSetupAction: Equatable, Sendable {
 
     var title: String {
         switch self {
+        case .startHosting:
+            "Start Hosting"
         case .signIn:
             "Sign In"
         case .signInAgain:
@@ -31,8 +34,15 @@ struct RemoteSetupStep: Equatable, Sendable {
     let showsProgress: Bool
 }
 
-func remoteSetupStep(for state: TailnetNodeState, openedSignInURL: URL?) -> RemoteSetupStep {
+func remoteSetupStep(
+    for state: TailnetNodeState,
+    openedSignInURL: URL?,
+    hasStoredSignIn: Bool,
+    isHosting: Bool
+) -> RemoteSetupStep {
     switch state {
+    case .stopped where hasStoredSignIn && !isHosting:
+        RemoteSetupStep(line: "Starts when hosting starts", action: .startHosting, showsProgress: false)
     case let .awaitingLogin(signInURL) where signInURL == openedSignInURL:
         RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin:
@@ -183,8 +193,4 @@ struct HostRemoteSetupState {
     var isWindowVisible = false
     var openedSignInURL: URL?
     var lastJoin: TailnetJoin?
-
-    var step: RemoteSetupStep {
-        remoteSetupStep(for: nodeState, openedSignInURL: openedSignInURL)
-    }
 }

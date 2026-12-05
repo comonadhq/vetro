@@ -29,4 +29,40 @@ struct HostTailnetRecoveryTests {
         await controller.stopHosting()
         try FileManager.default.removeItem(at: stateDirectory)
     }
+
+    @Test(
+        "A stopped node asks to start hosting only when a sign-in is stored and hosting is off",
+        arguments: [
+            (false, startHostingStep),
+            (true, RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false))
+        ] as [(Bool, RemoteSetupStep)]
+    )
+    func storedSignInAsksToStartHostingOnlyWhileHostingIsOff(isHosting: Bool, expected: RemoteSetupStep) {
+        let step = remoteSetupStep(for: .stopped, openedSignInURL: nil, hasStoredSignIn: true, isHosting: isHosting)
+
+        #expect(step == expected)
+    }
+
+    @Test("After a relaunch with a stored sign-in, Start Hosting in Remote Setup starts hosting and the node")
+    func storedSignInWithHostingOffOffersStartHosting() async throws {
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
+        let offered = controller.remoteSetupStep
+
+        await controller.performRemoteSetupAction(.startHosting)
+
+        #expect(offered == startHostingStep)
+        #expect(controller.isHosting)
+        #expect(await driver.calls.contains(.start))
+        await controller.stopHosting()
+    }
 }
+
+private let startHostingStep = RemoteSetupStep(
+    line: "Starts when hosting starts",
+    action: .startHosting,
+    showsProgress: false
+)

@@ -53,7 +53,8 @@ struct HostRemoteSetupTests {
         ]
 
         for (state, expected) in cases {
-            #expect(remoteSetupStep(for: state, openedSignInURL: signInURL) == expected, "step for \(state)")
+            let step = remoteSetupStep(for: state, openedSignInURL: signInURL, hasStoredSignIn: false, isHosting: false)
+            #expect(step == expected, "step for \(state)")
         }
     }
 
