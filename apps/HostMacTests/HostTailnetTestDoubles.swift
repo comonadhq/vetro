@@ -30,6 +30,10 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
         statusGate = gate
     }
 
+    func setStatus(_ status: Result<TailnetNodeStatus, TailnetDriverError>) {
+        statusResult = status
+    }
+
     func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start)
     }

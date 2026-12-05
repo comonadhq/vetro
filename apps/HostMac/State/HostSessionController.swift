@@ -59,6 +59,7 @@ struct ActivePairingOffer: Equatable, Sendable {
     let mode: PairingChannelMode
     let qrURI: String
     let advertisedRoutes: [TransportRoute]
+    let tailnetAdvert: TailnetAdvert?
     let manualHostAddress: String
     let manualPort: UInt16
     let manualPublicKey: String
@@ -320,6 +321,7 @@ final class HostSessionController {
             }
         }
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
+        let advert = tailnetAdvert
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
             lastErrorMessage = "No reachable LAN or Tailscale address is available for pairing."
             throw TransportError.noAvailableRoutes
@@ -337,14 +339,15 @@ final class HostSessionController {
             expiresAtUnixSeconds: ticket.expiresAtUnixSeconds,
             endpoints: routes.map(\.canonicalString),
             hostName: hostDisplayName,
-            stableNodeID: tailscaleStableNodeID?.rawValue,
-            signerLoginName: tailscaleSignerLoginName
+            stableNodeID: advert?.stableNodeID.rawValue,
+            signerLoginName: advert?.signerLoginName
         )
         let offer = ActivePairingOffer(
             ticket: ticket,
             mode: mode,
             qrURI: payload.encodeURI(),
             advertisedRoutes: routes,
+            tailnetAdvert: advert,
             manualHostAddress: primaryAddress,
             manualPort: port,
             manualPublicKey: publicKey.base64URLString,

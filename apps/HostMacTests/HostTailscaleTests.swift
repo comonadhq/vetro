@@ -115,6 +115,37 @@ struct HostTailscaleTests {
         await tsOnlyController.stopHosting()
     }
 
+    @Test("A QR shown before sign-in is replaced by one with the ts:// route, node ID and signer when the node runs")
+    func qrShownBeforeSignInIsReplacedWhenTheNodeRuns() async throws {
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            lanAddressResolver: { "192.168.1.42" },
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let lanOnlyOffer = try await controller.beginPairing(mode: .qrCode)
+        try await driver.setStatus(.success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+
+        await controller.performRemoteSetupAction(.signIn)
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != lanOnlyOffer.ticket.ticketID }
+
+        let offer = try #require(controller.activePairingOffer)
+        let payload = try PairingPayload.decodeURI(offer.qrURI, nowUnixSeconds: Int64(Date().timeIntervalSince1970))
+        #expect(offer.mode == .qrCode)
+        #expect(payload.endpoints == ["lan://192.168.1.42:\(port)", "ts://studio-vetro.tail1a2b3.ts.net"])
+        #expect(payload.stableNodeID == "nStudio1CNTRL")
+        #expect(payload.signerLoginName == "owner@example.com")
+        await controller.stopHosting()
+    }
+
     @Test("Tailscale peer uses the tailnet capture profile, probe leaves badge off, and policy tightens live")
     func tailscaleSessionUsesTailscaleProfileAndRespectsPolicyTightening() async throws {
         let hostKey = NoisePrivateKey()

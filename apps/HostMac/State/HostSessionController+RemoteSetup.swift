@@ -103,7 +103,7 @@ extension HostSessionController {
                 return
             }
             let current = activePairingOffer.flatMap { offer in
-                offer.ticket.expiresAtUnixSeconds > clock() ? offer : nil
+                offer.ticket.expiresAtUnixSeconds > clock() && offer.tailnetAdvert == tailnetAdvert ? offer : nil
             }
             let shown: ActivePairingOffer
             if let current {
@@ -120,6 +120,13 @@ extension HostSessionController {
                 return
             }
         }
+    }
+
+    func renewStaleQRCodeOffer() async {
+        guard let offer = activePairingOffer, offer.mode == .qrCode, offer.tailnetAdvert != tailnetAdvert else {
+            return
+        }
+        _ = try? await beginPairing(mode: .qrCode)
     }
 
     func noteTailnetJoin(of peer: PairedPeer) async {

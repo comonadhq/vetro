@@ -8,7 +8,24 @@ enum TailscalePeerPolicyMode: String, CaseIterable, Equatable, Sendable {
     case allowedTags = "Allowed Tags"
 }
 
+struct TailnetAdvert: Equatable, Sendable {
+    let route: TransportRoute
+    let stableNodeID: TailnetStableNodeID
+    let signerLoginName: String
+}
+
 extension HostSessionController {
+    var tailnetAdvert: TailnetAdvert? {
+        guard let tailscaleRoute, let tailscaleStableNodeID, let tailscaleSignerLoginName else {
+            return nil
+        }
+        return TailnetAdvert(
+            route: tailscaleRoute,
+            stableNodeID: tailscaleStableNodeID,
+            signerLoginName: tailscaleSignerLoginName
+        )
+    }
+
     func refreshTailscaleRoute(expectedEpoch: UInt64? = nil) async {
         let epoch = expectedEpoch ?? hostingEpoch
         guard isHosting, listeningPort != nil, hostingEpoch == epoch else {
@@ -35,17 +52,27 @@ extension HostSessionController {
             return
         }
         let route = TransportRoute.tailnet(TailnetRoute(node: node.nodeName, domain: domain))
-        tailscaleRoute = route
-        tailscaleStableNodeID = node.stableNodeID
-        tailscaleSignerLoginName = node.account.loginName
-        tailscaleStatusSummary = route.canonicalString
+        let advert = TailnetAdvert(
+            route: route,
+            stableNodeID: node.stableNodeID,
+            signerLoginName: node.account.loginName
+        )
+        setTailnetAdvert(advert, summary: route.canonicalString)
     }
 
     func clearTailnetAdvert(summary: String) {
-        tailscaleRoute = nil
-        tailscaleStableNodeID = nil
-        tailscaleSignerLoginName = nil
+        setTailnetAdvert(nil, summary: summary)
+    }
+
+    private func setTailnetAdvert(_ advert: TailnetAdvert?, summary: String) {
+        let isChanged = advert != tailnetAdvert
+        tailscaleRoute = advert?.route
+        tailscaleStableNodeID = advert?.stableNodeID
+        tailscaleSignerLoginName = advert?.signerLoginName
         tailscaleStatusSummary = summary
+        if isChanged {
+            Task { await renewStaleQRCodeOffer() }
+        }
     }
 
     func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
