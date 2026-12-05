@@ -34,7 +34,7 @@ struct TailnetExpiryFailoverTests {
             ),
             NodeLossRow(
                 testDescription: "awaiting a sign-in",
-                state: .awaitingLogin(signInURL()),
+                state: .awaitingLogin(signInURL(), reason: .notSignedIn),
                 hasLANRoute: true,
                 outcome: .lanSession
             ),
