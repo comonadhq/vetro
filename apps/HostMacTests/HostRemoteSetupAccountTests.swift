@@ -244,6 +244,34 @@ extension HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("A paired Client row drops its path word and node name when the node stops")
+    func pairedClientRowDropsItsPathWhenTheNodeStops() async throws {
+        let clientID = try TailnetStableNodeID(validating: "CLIENTA1")
+        let pairing = makePairedPeer(name: "iPhone 17 Pro", tailnetNodeID: clientID)
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true),
+            peerStore: InMemoryPeerStore(initialPeers: [pairing])
+        )
+        await controller.remoteSetupDidOpen()
+        try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
+        controller.remoteSetup.status = try makeRunningTailnetStatus(
+            selfNode: makeTailnetSelf(),
+            peers: [makePeerStatus(clientID, currentAddress: "203.0.113.5:41641")]
+        )
+        let whileRunning = controller.remoteSetupPairedClients.map(\.pathWord)
+
+        controller.applyTailnetNodeState(.failed(.library(code: 1)))
+
+        #expect(whileRunning == ["Direct"])
+        #expect(controller.remoteSetupPairedClients == [RemoteSetupPairedClientRow(
+            id: pairing.publicKeyHex,
+            deviceName: "iPhone 17 Pro",
+            nodeName: nil,
+            pathWord: nil
+        )])
+    }
+
     @Test("Waiting for approval opens the Machines page of the admin console filtered to the node name")
     func approvalOpensTheMachinesPageFilteredToTheNodeName() async throws {
         let opened = Mutex<[URL]>([])

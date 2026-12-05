@@ -306,6 +306,10 @@ struct HostRemoteSetupState {
     var signOutConfirmation: TailnetSignOutConfirmation?
     var signOutFailure: TailnetSignOutError?
 
+    var runningStatus: TailnetNodeStatus? {
+        nodeState.runningNode == nil ? nil : status
+    }
+
     var openedSignInURL: URL? {
         guard case let .opened(signInURL) = signInPage else {
             return nil

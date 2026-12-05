@@ -41,7 +41,7 @@ struct RemoteSetupContent: View {
                 addressCard(node)
                 pairingCard(node)
                 accessCard(node)
-                if let status = controller.remoteSetup.status {
+                if let status = controller.remoteSetup.runningStatus {
                     connectionCard(status)
                 }
             }

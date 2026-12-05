@@ -77,7 +77,7 @@ extension HostSessionController {
     }
 
     var remoteSetupPairedClients: [RemoteSetupPairedClientRow] {
-        remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.status)
+        remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.runningStatus)
     }
 
     var remoteSetupStep: RemoteSetupStep {
