@@ -412,7 +412,9 @@ private extension ClientFailoverTests {
             )
         )
         await store.startDiscoveryAndLoad()
-        monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        let cellular = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
+        monitor.emit(cellular)
+        try await waitUntilFailoverCondition { store.lastNetworkPathSnapshot == cellular }
         store.beginAutomaticFailover(for: record, reason: "all unreachable")
         try await waitUntilFailoverCondition {
             if case .exhausted = store.failoverStatus {

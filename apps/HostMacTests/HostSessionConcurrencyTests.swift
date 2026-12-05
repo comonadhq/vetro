@@ -103,6 +103,7 @@ struct HostSessionConcurrencyTests {
             deviceName: "NoCapture iPhone",
             supportsHEVC: true
         )
+        try await waitUntilMain { controller.activeSessionWelcomeSent }
         #expect(welcomeInputEnabled == false)
         #expect(controller.isCaptureActive == false)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)) == false)
@@ -452,6 +453,7 @@ struct HostWelcomeGateTests {
         )
         try await waitUntilMain { controller.isSharingBadgeVisible }
         #expect(try await sendHelloAndAwaitWelcome(on: client, deviceName: "Keyframe iPhone", supportsHEVC: true))
+        try await waitUntilMain { controller.activeSessionWelcomeSent }
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)
         await captureSource.emit(buffer, timestampUs: 100)
