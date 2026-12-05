@@ -156,7 +156,10 @@ struct TailnetPageMappingTests {
                 .finishSignIn(signInURL),
                 summary("Sign in", "Finish sign-in in the browser sheet.", .continueSignIn(signInURL))
             ),
-            (.awaitingApproval, summary("Sign in", "Waiting for approval. A tailnet admin must approve this device.")),
+            (
+                .awaitingApproval,
+                summary("Waiting for approval", "Waiting for approval. A tailnet admin must approve this device.")
+            ),
             (
                 .wrongAccount(mismatch),
                 summary(
@@ -168,7 +171,10 @@ struct TailnetPageMappingTests {
             (.contactingTailscale, summary("Finding a route", "Contacting Tailscale")),
             (.findingRoute, summary("Finding a route", "Finding a route")),
             (.offline, summary("Offline", "Studio Mac is offline on the tailnet.", .retry)),
-            (.failed(.route(reason: "Connection timed out.")), summary("Offline", "Connection timed out.", .retry)),
+            (
+                .failed(.route(reason: "Connection timed out.")),
+                summary("Route failed", "Connection timed out.", .retry)
+            ),
             (
                 .failed(.node(.controlUnreachable)),
                 summary("Offline", "Tailscale did not answer. Check the network.", .retry)

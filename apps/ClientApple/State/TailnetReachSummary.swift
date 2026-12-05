@@ -40,7 +40,7 @@ struct TailnetReachSummary: Equatable, Sendable {
             self.init(word: "Sign in", line: "Finish sign-in in the browser sheet.", action: .continueSignIn(url))
         case .awaitingApproval:
             self.init(
-                word: "Sign in",
+                word: "Waiting for approval",
                 line: "Waiting for approval. A tailnet admin must approve this device.",
                 action: nil
             )
@@ -56,7 +56,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .offline:
             self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
         case let .failed(failure):
-            self.init(word: "Offline", line: Self.reason(of: failure), action: .retry)
+            self.init(word: Self.word(of: failure), line: Self.reason(of: failure), action: .retry)
         case .ready:
             self.init(word: "Ready", line: "Ready on Wi-Fi and cellular", action: nil)
         case .connected:
@@ -75,6 +75,15 @@ struct TailnetReachSummary: Equatable, Sendable {
             line: isStalled ? stalledLine : progressLine,
             action: isStalled ? .retry : nil
         )
+    }
+
+    private static func word(of failure: TailnetReachFailure) -> String {
+        switch failure {
+        case .node:
+            "Offline"
+        case .route:
+            "Route failed"
+        }
     }
 
     static func reason(of failure: TailnetReachFailure) -> String {
