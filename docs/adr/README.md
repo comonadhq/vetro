@@ -10,3 +10,4 @@
 | [0006](0006-host-sparkle-releases-and-homebrew-tap.md) | Vetro Host ships signed Sparkle 2 updates, SLSA provenance, and a dedicated Homebrew tap | Accepted |
 | [0007](0007-virtual-display-and-media-channels.md) | Vetro Host isolates virtual display SPI and upgrades CoreProtocol to v2 media surfaces | Accepted |
 | [0008](0008-tailnet-node-and-one-qr-remote-setup.md) | Host and Client run their own Tailnet Node and pair remote access from one QR | Accepted |
+| [0009](0009-protocol-v3-client-sign-in-request.md) | CoreProtocol upgrades to version 3 for the Client sign-in request | Accepted |
