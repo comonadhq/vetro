@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"io/fs"
 	"maps"
 	"net/http"
@@ -20,6 +21,8 @@ import (
 
 	"tailscale.com/logtail"
 	"tailscale.com/tailcfg"
+	"tailscale.com/tailcfg/nodecap"
+	"tailscale.com/tka"
 	"tailscale.com/tstest/integration/testcontrol"
 )
 
@@ -202,18 +205,47 @@ func scanWithPeerAndAfterExit(t *testing.T, bin, mode, controlURL string, nodeNa
 	return withPeer, scanStateDirectory(t, dir, nodeNames...)
 }
 
-func TestNodeStateDirectoryHoldsOnlyTheSealedStateFileWhenTheControlPlaneAsksToCacheNetmaps(t *testing.T) {
+func lockTailnet(t *testing.T, signer *Node) {
+	t.Helper()
+	awaitRunning(t, signer)
+	lc, err := signer.localClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := lc.TailnetLockStatus(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disablementSecret [32]byte
+	rand.Read(disablementSecret[:])
+	signingKey := tka.Key{Kind: tka.Key25519, Public: st.PublicKey.Verifier(), Votes: 1}
+	if _, err := lc.TailnetLockInit(t.Context(), []tka.Key{signingKey}, [][]byte{tka.DisablementKDF(disablementSecret[:])}, nil); err != nil {
+		t.Fatalf("lock the tailnet: %v", err)
+	}
+}
+
+const tailnetLockDir = "tka-profiles"
+
+func isTailnetLockFile(rel string) bool {
+	return strings.HasPrefix(rel, tailnetLockDir+string(filepath.Separator))
+}
+
+func TestNodeStateDirectoryHoldsOnlyTheSealedStateFileAndPublicTailnetLockData(t *testing.T) {
 	const peerName = "statedir-peer-vetro"
 	control := startControl(t, func(c *testcontrol.Server) {
-		c.DefaultNodeCapabilities = &tailcfg.NodeCapMap{tailcfg.NodeAttrCacheNetworkMaps: nil}
+		c.DefaultNodeCapabilities = &tailcfg.NodeCapMap{tailcfg.NodeAttrCacheNetworkMaps: nil, nodecap.TailnetLock: nil}
 	})
-	startNode(t, control, peerName)
+	lockTailnet(t, startNode(t, control, peerName))
 
 	bin := buildLogNode(t, productionBuildTags(t))
 	withPeer, exited := scanWithPeerAndAfterExit(t, bin, "vetro", control.BaseURL(), "lognode-vetro", peerName)
 	for phase, scan := range map[string]stateDirectoryScan{"with a peer in the netmap": withPeer, "after the node exits": exited} {
-		if !slices.Equal(scan.files, []string{stateFileName}) || len(scan.plaintext) != 0 {
-			t.Errorf("%s, the state directory holds %q with plaintext %q; want only %s with none", phase, scan.files, scan.plaintext, stateFileName)
+		otherFiles := slices.DeleteFunc(slices.Clone(scan.files), isTailnetLockFile)
+		if !slices.Equal(otherFiles, []string{stateFileName}) || len(scan.plaintext) != 0 {
+			t.Errorf("%s, the state directory holds %q with plaintext %q; want only %s and files under %s/, with none", phase, scan.files, scan.plaintext, stateFileName, tailnetLockDir)
+		}
+		if len(otherFiles) == len(scan.files) {
+			t.Errorf("%s, the state directory holds %q; want Tailnet Lock files under %s/ for the scan to read", phase, scan.files, tailnetLockDir)
 		}
 	}
 

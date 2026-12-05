@@ -72,8 +72,13 @@ It also maps the criteria of B10/S1 to automated controls.
 - It also holds the tailnet domain, the public machine key and the packet filter (`netmapcache` in `tailscale.com/ipn/ipnlocal` v1.106.3).
 - `ts_omit_favorites` and `ts_omit_serviceclientprefs` remove two features that write a file store under `profile-data/<id>/`. `tsnet` v1.106.3 does not link them. The tags also remove them from a later version that links them.
 - A node start fails with `ErrPlaintextFeatureLinked` when the build keeps one of these four features. The error names the missing tag (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
-- After the netmap with a peer arrives and after the node stops, its state directory holds only `vetro-node.state` (`TestNodeStateDirectoryHoldsOnlyTheSealedStateFileWhenTheControlPlaneAsksToCacheNetmaps` in `Packages/VetroTailnet/go/node/logservice_test.go`).
-- In that test, the test control grants `NodeAttrCacheNetworkMaps` and a second node joins. No file in the state directory holds a node name or a tailnet address in plaintext.
+- The build keeps Tailnet Lock, so on a locked tailnet the node examines the key signature of each peer.
+- On a locked tailnet, `tsnet` writes the Tailnet Lock state in plaintext under `tka-profiles/<profile id>/` in the state directory (`chonkPathLocked` and `tkaBootstrapFromGenesisLocked` in `tailscale.com/ipn/ipnlocal` v1.106.3).
+- Those files hold only public Tailnet Lock data. The AUMs hold the public lock keys, the disablement values and the state IDs. One file holds the hash of the last active AUM.
+- After the netmap with a peer arrives, the state directory holds only `vetro-node.state` and the Tailnet Lock files. The same is true after the node stops.
+- `TestNodeStateDirectoryHoldsOnlyTheSealedStateFileAndPublicTailnetLockData` in `Packages/VetroTailnet/go/node/logservice_test.go` shows this.
+- In that test, the test control grants `NodeAttrCacheNetworkMaps` and Tailnet Lock. A second node joins and locks the tailnet with its own lock key.
+- No file in the state directory holds a node name or a tailnet address in plaintext. The test also fails when no Tailnet Lock file appears.
 - In that test, a stock node is the positive control. Its netmap cache holds the name of the peer.
 - The test builds the node as a plain binary with the tags in `build-tags`, because `tsnet` writes no log buffer in a `go test` binary.
 - `ts_omit_logtail` also removes the log upload, so the node sends no request to the log service (`TestNodeSendsNoRequestToTheLogService` in `Packages/VetroTailnet/go/node/logservice_test.go`).
