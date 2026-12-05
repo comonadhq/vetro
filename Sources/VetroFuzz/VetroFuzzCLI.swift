@@ -44,6 +44,27 @@ struct SplitMix64 {
         let length = 1 + nextIndex(below: maxLength)
         return String((0 ..< length).map { _ in alphabet[nextIndex(below: alphabet.count)] })
     }
+
+    mutating func mutate(_ seed: [UInt8], alphabet: [UInt8]) -> [UInt8] {
+        var bytes = seed
+        for _ in 0 ... nextIndex(below: 4) {
+            let position = nextIndex(below: bytes.count + 1)
+            let byte = next() & 1 == 0
+                ? alphabet[nextIndex(below: alphabet.count)]
+                : UInt8(truncatingIfNeeded: next())
+            switch nextIndex(below: 3) {
+            case 0 where position < bytes.count:
+                bytes[position] = byte
+            case 1:
+                bytes.insert(byte, at: position)
+            case 2 where position < bytes.count:
+                bytes.remove(at: position)
+            default:
+                break
+            }
+        }
+        return bytes
+    }
 }
 
 private struct FuzzConfig {
@@ -76,13 +97,17 @@ struct VetroFuzzCLI {
         let config = FuzzConfig.parse(arguments: CommandLine.arguments)
         var rng = SplitMix64(seed: config.seed)
         var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
+        var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
         var session = try makeSession(hostStatic: hostStatic, psk: psk)
         let pairingFuzz = try PairingFuzz(rng: &pairingRNG)
+        let signInFuzz = try SignInRequestFuzz()
         var acceptedDecodings = 0
         var seededPairingDecodes = 0
+        var seededSignInDecodes = 0
+        var approvalURLPasses = 0
 
         for iteration in 0 ..< config.iterations {
             let randomData = rng.nextBytes(maxLength: 256)
@@ -92,12 +117,16 @@ struct VetroFuzzCLI {
             fuzzFailoverPlanner(rng: &rng)
             pairingFuzz.roundTripGeneratedPayload(rng: &pairingRNG)
             seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
+            signInFuzz.roundTripGeneratedRequest(rng: &signInRNG)
+            seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
+            approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
         }
 
         print(
             "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
                 + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0), "
-                + "seededPairingDecodes=\(seededPairingDecodes)"
+                + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
+                + "approvalURLPasses=\(approvalURLPasses)"
         )
     }
 
@@ -137,6 +166,7 @@ struct VetroFuzzCLI {
         if let text = String(bytes: data, encoding: .utf8) {
             _ = try? PairingPayload.decodeURI(text, nowUnixSeconds: 1_700_000_000)
             _ = try? TransportRoute.parse(text)
+            _ = SignInRequestFuzz.checkApprovalURLLaw(text)
         }
         return validCount
     }

@@ -428,7 +428,7 @@ func makeHostQuicParameters() throws(NetworkAdapterError) -> NWParameters {
     return NWParameters(quic: quicOptions)
 }
 
-func makeClientQuicParameters(queue: DispatchQueue) -> NWParameters {
+func makeClientQuicParameters(to endpoint: NWEndpoint, queue: DispatchQueue) -> NWParameters {
     let quicOptions = NWProtocolQUIC.Options(alpn: [HostQuicConfiguration.alpn])
     quicOptions.direction = .bidirectional
     // Outer QUIC TLS carries an ephemeral self-signed host identity; CryptoNoise authenticates peers.
@@ -439,5 +439,25 @@ func makeClientQuicParameters(queue: DispatchQueue) -> NWParameters {
         },
         queue
     )
-    return NWParameters(quic: quicOptions)
+    let parameters = NWParameters(quic: quicOptions)
+    parameters.requiredLocalEndpoint = freshEphemeralLocalEndpoint(toward: endpoint)
+    return parameters
+}
+
+/// Network.framework can give a dial the local port of an earlier flow with the swapped port pair.
+/// Then a second dial to the same Host fails with EADDRINUSE. A required local endpoint stops this.
+private func freshEphemeralLocalEndpoint(toward endpoint: NWEndpoint) -> NWEndpoint? {
+    guard case let .hostPort(host, _) = endpoint else {
+        return nil
+    }
+    switch host {
+    case .ipv4:
+        return .hostPort(host: .ipv4(.any), port: .any)
+    case .ipv6:
+        return .hostPort(host: .ipv6(.any), port: .any)
+    case .name:
+        return nil
+    @unknown default:
+        return nil
+    }
 }

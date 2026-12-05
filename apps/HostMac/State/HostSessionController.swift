@@ -123,6 +123,7 @@ final class HostSessionController {
     let clock: HostQuicServer.Clock
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
     let tunnelCongestionSampleInterval: Duration
+    let remoteSetupClock: any Clock<Duration>
     let identityStore: HostIdentityStore?
     let pairingRegistry = PairingRegistry()
 
@@ -138,6 +139,8 @@ final class HostSessionController {
     @ObservationIgnored var hostingStopTask: Task<Void, Never>?
     @ObservationIgnored var hostingStopToken: UUID?
     @ObservationIgnored var tailnetRelayServer: HostQuicServer?
+    @ObservationIgnored var remoteSetupWatch: Task<Void, Never>?
+    @ObservationIgnored var signInApprovalExpiry: Task<Void, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
     var isHosting = false
@@ -147,6 +150,7 @@ final class HostSessionController {
     var tailscaleSignerLoginName: String?
     var tailscaleStatusSummary = "Unavailable"
     var remoteSetup = HostRemoteSetupState()
+    var signInApproval = HostSignInApproval()
     var tailscalePeerPolicy: TailscalePeerPolicy?
     var allowsOtherTailnetPeers = false
     var tailscalePolicyMode: TailscalePeerPolicyMode = .allowedLogins
@@ -199,6 +203,7 @@ final class HostSessionController {
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
         tunnelCongestionSampleInterval: Duration = .milliseconds(250),
+        remoteSetupClock: any Clock<Duration> = ContinuousClock(),
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -222,6 +227,7 @@ final class HostSessionController {
         self.clock = clock
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
         self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
+        self.remoteSetupClock = remoteSetupClock
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
@@ -444,6 +450,7 @@ extension HostSessionController {
     func clearActiveSessionState() {
         isSharingBadgeVisible = false
         isCaptureActive = false
+        endSignInApproval(of: activeSessionID)
         activeSessionID = nil
         activeTransportKind = .localNetwork
         activeSessionWelcomeSent = false

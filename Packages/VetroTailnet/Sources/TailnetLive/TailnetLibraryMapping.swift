@@ -42,9 +42,9 @@ private extension TailnetLibraryError.Code {
 extension NetworkAdapterError {
     init(whoisFailure failure: TailnetLibraryError) {
         switch failure.code {
-        case .unknownHandle, .notStarted, .invalidConfig, .stateUnreadable:
+        case .unknownHandle, .notStarted, .invalidConfig, .stateUnreadable, .relayFailed, .failed:
             self = .tailscaleLocalAPIUnavailable(failure.message)
-        case .peerNotFound, .relayFailed, .failed:
+        case .peerNotFound:
             self = .tailscalePeerDenied(failure.message)
         }
     }

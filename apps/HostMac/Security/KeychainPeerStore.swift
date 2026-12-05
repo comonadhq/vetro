@@ -198,6 +198,14 @@ actor KeychainPeerStore: PeerStore {
         try writePeers(peers)
     }
 
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
+        let peers = try await loadPeers()
+        guard peers.contains(where: { $0.tailnetNodeID != nil }) else {
+            return
+        }
+        try writePeers(peers.map(\.withoutTailnetNodeID))
+    }
+
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
         var peers = try await loadPeers()
         let beforeCount = peers.count

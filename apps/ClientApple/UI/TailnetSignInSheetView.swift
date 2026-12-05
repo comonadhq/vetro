@@ -11,14 +11,16 @@ struct TailnetSignInSheetView: View {
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
     @State private var deviceName: String
-    @State private var hasStarted = false
+    @State private var hasStarted: Bool
     @State private var closedSignInURL: URL?
+    @State private var signInHereURL: URL?
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, hasStarted: Bool = false) {
         self.store = store
         _deviceName = State(initialValue: store.clientDeviceName)
+        _hasStarted = State(initialValue: hasStarted)
     }
 
     private var nodeName: TailnetNodeName {
@@ -30,7 +32,16 @@ struct TailnetSignInSheetView: View {
     }
 
     private var awaitingSignInURL: URL? {
-        guard case let .awaitingLogin(url) = store.signInSheetNodeState else {
+        guard case let .awaitingLogin(url, _) = store.signInSheetNodeState else {
+            return nil
+        }
+        return url
+    }
+
+    private var browserURL: URL? {
+        guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL,
+              store.signInApprovalOffer == nil || signInHereURL == url
+        else {
             return nil
         }
         return url
@@ -48,6 +59,10 @@ struct TailnetSignInSheetView: View {
                     Text("Name on your tailnet")
                 } footer: {
                     Text("This device joins as \(nodeName.rawValue).")
+                }
+
+                if hasStarted, let offer = store.signInApprovalOffer {
+                    SignInApprovalSection(store: store, offer: offer)
                 }
 
                 Section {
@@ -104,11 +119,12 @@ struct TailnetSignInSheetView: View {
         switch TailnetSignInLine(
             state: store.signInSheetNodeState,
             isStalled: stalledKey == stallKey,
-            isBrowserClosed: awaitingSignInURL != nil && closedSignInURL == awaitingSignInURL
+            isBrowserClosed: awaitingSignInURL != nil && browserURL == nil
         ) {
         case .continueSignIn:
-            Button("Continue Sign-In") {
+            Button(store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
                 closedSignInURL = nil
+                signInHereURL = awaitingSignInURL
             }
         case .signIn:
             Button(TailnetJoinAction.signIn.title) {
@@ -152,10 +168,7 @@ struct TailnetSignInSheetView: View {
     private var signInPrompt: Binding<SafariSignInPrompt?> {
         Binding(
             get: {
-                guard hasStarted, let url = awaitingSignInURL, url != closedSignInURL else {
-                    return nil
-                }
-                return SafariSignInPrompt(url: url)
+                browserURL.map(SafariSignInPrompt.init(url:))
             },
             set: { prompt in
                 if prompt == nil {

@@ -143,12 +143,6 @@ struct TailnetPageMappingTests {
 
     private static func reachRows() throws -> [(TailnetReach, TailnetReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
-        let mismatch = TailnetAccountMismatch(
-            nodeLoginName: "sam@example.com",
-            nodeTailnet: "tail9z9z9.ts.net",
-            hostSignerLoginName: "alex@example.com",
-            hostTailnet: "tail1a2b3.ts.net"
-        )
         return [
             (.lanOnly, summary("LAN only", "Studio Mac has no tailnet route. Scan its Remote Setup code to add one.")),
             (
@@ -169,14 +163,6 @@ struct TailnetPageMappingTests {
                     .openAdminConsole
                 )
             ),
-            (
-                .wrongAccount(mismatch),
-                summary(
-                    "Sign in",
-                    "This device uses sam@example.com on tail9z9z9.ts.net. Studio Mac uses alex@example.com.",
-                    .useAnotherAccount
-                )
-            ),
             (.contactingTailscale, summary("Finding a route", "Contacting Tailscale")),
             (.findingRoute, summary("Finding a route", "Finding a route")),
             (.offline, summary("Offline", "Studio Mac is offline on the tailnet.", .retry)),
@@ -195,6 +181,39 @@ struct TailnetPageMappingTests {
             (.failed(.node(.library(code: 7))), summary("Offline", "The tailnet node stopped. Try again.", .retry)),
             (.ready, summary("Ready", "Ready on Wi-Fi and cellular")),
             (.connected, summary("Connected", "Connected over the tailnet"))
+        ] + wrongAccountRows()
+    }
+
+    private static func wrongAccountRows() -> [(TailnetReach, TailnetReachSummary)] {
+        let mismatch = TailnetAccountMismatch(
+            nodeLoginName: "sam@example.com",
+            nodeTailnet: "tail9z9z9.ts.net",
+            hostSignerLoginName: "alex@example.com",
+            hostTailnet: "tail1a2b3.ts.net"
+        )
+        return [
+            (
+                .wrongAccount(mismatch),
+                summary(
+                    "Sign in",
+                    "This device uses sam@example.com on tail9z9z9.ts.net. "
+                        + "Studio Mac uses alex@example.com on tail1a2b3.ts.net.",
+                    .useAnotherAccount
+                )
+            ),
+            (
+                .wrongAccount(TailnetAccountMismatch(
+                    nodeLoginName: "sam@example.com",
+                    nodeTailnet: "tail9z9z9.ts.net",
+                    hostSignerLoginName: nil,
+                    hostTailnet: "tail1a2b3.ts.net"
+                )),
+                summary(
+                    "Sign in",
+                    "This device uses sam@example.com on tail9z9z9.ts.net. Studio Mac is on tail1a2b3.ts.net.",
+                    .useAnotherAccount
+                )
+            )
         ]
     }
 
@@ -206,15 +225,19 @@ struct TailnetPageMappingTests {
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )
+        let renew = page(
+            "Expired",
+            "Sign-in expired",
+            "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
+            .renew
+        )
         return try [
             (.stopped, signIn),
             (.signedOut(.notSignedIn), signIn),
+            (.signedOut(.keyExpired), renew),
+            (.awaitingLogin(signInURL, reason: .keyExpired), renew),
             (
-                .signedOut(.keyExpired),
-                page("Signed out", "Sign-in expired", "Sign in again to keep remote access on this device.", .signIn)
-            ),
-            (
-                .awaitingLogin(signInURL),
+                .awaitingLogin(signInURL, reason: .notSignedIn),
                 page("Signed out", "Finish sign-in", "Finish sign-in in the browser sheet.", .continueSignIn(signInURL))
             ),
             (
@@ -295,5 +318,26 @@ struct TailnetPageMappingTests {
             lastConnectedAtUnixSeconds: nil,
             stableNodeID: stableNodeID
         )
+    }
+}
+
+extension TailnetPageMappingTests {
+    @Test(
+        "The device name footer names the admin console setting only for a returned name unlike the saved name",
+        arguments: [
+            (nil, "Your tailnet shows this device as iphone-17-pro-vetro."),
+            ("iphone-17-pro-vetro", "Your tailnet shows this device as iphone-17-pro-vetro."),
+            (
+                "studio-phone-vetro",
+                "The admin console keeps the name iphone-17-pro-vetro. "
+                    + "Turn on \"Auto-generate from OS hostname\" there to use studio-phone-vetro."
+            )
+        ] as [(String?, String)]
+    )
+    func deviceNameFooterNamesTheAdminConsoleSetting(saved: String?, footer: String) throws {
+        let returned = try TailnetNodeName(validating: "iphone-17-pro-vetro")
+        let savedName = try saved.map { try TailnetNodeName(validating: $0) }
+
+        #expect(tailnetDeviceNameFooter(savedName: savedName, returnedName: returned) == footer)
     }
 }

@@ -79,6 +79,7 @@ final class WorkspaceStore {
         isSceneActive
             && !isModalPresented
             && !displayFocusState.isDisplayFocusSheetPresented
+            && tailnetSignInSheet == nil
             && isResponderFocused
             && !faceIDLockController.shouldBlockVideoFrames
     }
@@ -137,8 +138,11 @@ final class WorkspaceStore {
     var tailnetCommand: TailnetNodeCommand = .stop
     var tailnetPresence: TailnetAppPresence = .foreground
     var isRemoteAccessOn: Bool
+    private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
+    var tailnetSignInSheet: TailnetSignInSheet?
+    var tailnetSignOutFailure: TailnetSignOutError?
     @ObservationIgnored var tailnetFollowTask: Task<Void, Never>?
     @ObservationIgnored var tailnetPolicyTail: Task<Void, Never>?
     @ObservationIgnored var tailnetRouteTestsInFlight: Set<String> = []
@@ -218,6 +222,7 @@ final class WorkspaceStore {
         self.clientTailnet = clientTailnet
         self.tailnetSettings = tailnetSettings
         isRemoteAccessOn = tailnetSettings.isRemoteAccessOn
+        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
         self.surfaceRequestTimeout = surfaceRequestTimeout
@@ -241,8 +246,13 @@ final class WorkspaceStore {
         )
     }
 
-    var clientDeviceName: String {
-        tailnetSettings.deviceName ?? ClientTailnetSettings.deviceModelName()
+    func setClientDeviceName(_ name: String) {
+        tailnetSettings.setDeviceName(name)
+        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
+    }
+
+    private static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
+        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
     }
 
     func startDiscoveryAndLoad() async {

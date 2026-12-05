@@ -126,7 +126,24 @@ extension WorkspaceStore {
         }
     }
 
+    func failOverFromTailnetNodeLoss() async {
+        guard connectionState.isConnected, case .tailnet = activeTransportRoute else {
+            return
+        }
+        await failOverFromActiveSession(
+            dropReason: "The tailnet connection of this device ended",
+            failoverReason: "The tailnet connection of this device ended"
+        )
+    }
+
     private func triggerLANLossFailover(pathSnapshot: NetworkPathSnapshot) async {
+        await failOverFromActiveSession(
+            dropReason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
+            failoverReason: "Wi-Fi connection lost"
+        )
+    }
+
+    private func failOverFromActiveSession(dropReason: String, failoverReason: String) async {
         guard let activeKey = activeConnectedHostPublicKeyHex,
               let record = pairedHosts.first(where: { $0.publicKeyHex == activeKey })
         else {
@@ -135,7 +152,7 @@ extension WorkspaceStore {
         let token = activeSessionToken
         let expectedGeneration = failoverGeneration
         await tearDownDroppedSession(
-            reason: pathSnapshot.isSatisfied ? "Wi-Fi connection lost" : "Network unavailable",
+            reason: dropReason,
             token: token,
             allowAutoFailover: false,
             preserveVirtualDisplayForFailover: true
@@ -147,7 +164,7 @@ extension WorkspaceStore {
             pendingFailoverVirtualDisplayRequest = nil
             return
         }
-        beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
+        beginAutomaticFailover(for: record, reason: failoverReason)
     }
 
     private func launchFailoverTask(for record: PairedHostRecord, reason: String) {

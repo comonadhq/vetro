@@ -303,7 +303,8 @@ func TestRelayAddsUnderThreeMillisecondsP50AtTwelveMbpsWithOnePercentLoss(t *tes
 		LoopbackPort:    target.port(),
 		IdleTimeout:     time.Minute,
 		MaxFlows:        64,
-		MaxFlowsPerAddr: 4,
+		MaxFlowsPerNode: 4,
+		NodeOf:          nodePerAddress,
 	})
 	defer r.Close()
 	relayConn, err := client.Dial(ctx, "udp", netip.AddrPortFrom(hostIP4, hostRelayPort).String())

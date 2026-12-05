@@ -17,11 +17,13 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     }
 
     private(set) var calls: [Call] = []
+    private(set) var startedNodeNames: [String] = []
     private(set) var openNodeSockets = 0
-    private let savedStatus: TailnetNodeStatus
+    private var savedStatus: TailnetNodeStatus
     private let addressAfterPing: String?
     private let startError: TailnetDriverError?
     private var pingedNodes: Set<TailnetStableNodeID> = []
+    private var stopGate: FailoverStepGate?
 
     init(savedStatus: TailnetNodeStatus, addressAfterPing: String? = nil, startError: TailnetDriverError? = nil) {
         self.savedStatus = savedStatus
@@ -29,8 +31,9 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         self.startError = startError
     }
 
-    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+    func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start)
+        startedNodeNames.append(configuration.nodeName.rawValue)
         if let startError {
             throw startError
         }
@@ -90,9 +93,21 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         calls.append(.logout)
     }
 
+    func report(_ status: TailnetNodeStatus) {
+        savedStatus = status
+    }
+
+    func holdNextStop(on gate: FailoverStepGate) {
+        stopGate = gate
+    }
+
     func stop() async {
         calls.append(.stop)
         openNodeSockets = 0
+        if let gate = stopGate {
+            stopGate = nil
+            await gate.enterAndWait()
+        }
     }
 
     func startRelay(tailnetPort _: UInt16, loopbackPort _: UInt16) async throws(TailnetDriverError) {
@@ -102,6 +117,8 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     nonisolated func tailnetSource(ofLoopbackPort _: UInt16) -> TailnetEndpoint? {
         nil
     }
+
+    func closeFlow(loopbackPort _: UInt16, peer _: TailnetEndpoint) async {}
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
         guard openNodeSockets > 0 else {
@@ -155,14 +172,43 @@ func signedInClientStatus(loginName: String = "alex@example.com") throws -> Tail
     )
 }
 
-func makeTestClientTailnet(driver: RecordingTailnetNodeDriver) -> ClientTailnet {
+func makeTestClientTailnet(
+    driver: RecordingTailnetNodeDriver,
+    stateDirectory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-tests")
+) -> ClientTailnet {
     ClientTailnet(
         driver: driver,
         configuration: TailnetNodeConfiguration(
             nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-            stateDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-tests"),
+            stateDirectory: stateDirectory,
             stateKey: SymmetricKey(size: .bits256)
         )
+    )
+}
+
+func makeNodeStateDirectoryWithStateFile() throws -> (directory: URL, stateFile: URL) {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let stateFile = directory.appendingPathComponent("tailscaled.state")
+    try Data("sealed node state".utf8).write(to: stateFile)
+    return (directory, stateFile)
+}
+
+func expiredClientStatus(signInURL: URL) throws -> TailnetNodeStatus {
+    let signedIn = try signedInClientStatus()
+    let node = try #require(signedIn.selfNode)
+    return TailnetNodeStatus(
+        backendState: .needsLogin,
+        signInURL: signInURL,
+        selfNode: TailnetSelf(
+            stableNodeID: node.stableNodeID,
+            nodeName: node.nodeName,
+            account: node.account,
+            addresses: node.addresses,
+            keyExpiry: Date(timeIntervalSince1970: 1_700_000_000)
+        ),
+        homeRelayRegion: signedIn.homeRelayRegion,
+        peers: signedIn.peers
     )
 }
 

@@ -32,13 +32,16 @@ public enum SessionAction: Equatable, Sendable {
 public struct SessionStateMachine: Equatable, Sendable {
     public let role: SessionRole
     public let requiresNegotiation: Bool
-    public private(set) var isNegotiated: Bool
+    public private(set) var hasExchangedHello = false
     public private(set) var phase: SessionPhase
+
+    public var isNegotiated: Bool {
+        hasExchangedHello || !requiresNegotiation
+    }
 
     public init(role: SessionRole = .host, requiresNegotiation: Bool = false) {
         self.role = role
         self.requiresNegotiation = requiresNegotiation
-        isNegotiated = !requiresNegotiation
         phase = .awaitingHandshake
     }
 
@@ -109,7 +112,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             guard version == ControlMessage.currentProtocolVersion else {
                 throw .unsupportedProtocolVersion(version)
             }
-            isNegotiated = true
+            hasExchangedHello = true
             return .acceptControl(message)
         case let .setInputEnabled(nextEnabled):
             phase = .active(peerID: peerID, inputEnabled: nextEnabled, activeDisplayID: displayID)
@@ -119,7 +122,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             return .terminate(reason: reason)
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardText, .configureVirtualDisplay, .displaysUpdated,
-             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
+             .clientSignInRequest:
             return .acceptControl(message)
         }
     }
@@ -141,7 +145,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch message {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled:
             false
@@ -154,21 +158,23 @@ public struct SessionStateMachine: Equatable, Sendable {
              .surfaceChanged, .ping, .pong, .clipboardText, .revokeSession:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
-             .listWindows, .requestSurfaceSync, .requestKeyframe:
+             .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest:
             false
         }
     }
 
     private func validateNegotiationPhase(_ message: ControlMessage) throws(ProtocolError) {
-        guard !isNegotiated else {
-            return
-        }
-        switch message {
+        let isAllowedNow = switch message {
         case .hello, .welcome, .ping, .pong, .revokeSession:
-            return
+            true
+        case .clientSignInRequest:
+            hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .clipboardText, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
+            isNegotiated
+        }
+        guard isAllowedNow else {
             throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
         }
     }

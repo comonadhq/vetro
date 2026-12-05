@@ -10,6 +10,7 @@
     "docs/reference/b04-s1-failover-contract.md",
     "docs/reference/b05-s1-display-focus-contract.md",
     "docs/reference/b10-s1-tailnet-node-contract.md",
+    "docs/reference/b10-s2-remote-setup-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -29,6 +30,8 @@
     "Tests/NetworkAdaptersTests/TransportIntegrationCongestionTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationDisplayFocusTests.swift",
     "Tests/TransportCoreTests/FailoverPlannerTests.swift",
+    "Tests/TransportCoreTests/TailnetApprovalURLTests.swift",
+    "Tests/NetworkAdaptersTests/HostTailnetExpiryTests.swift",
     "Tests/CapturePipelineTests/CapturePipelineTests.swift",
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
@@ -43,6 +46,8 @@
     "apps/HostMacTests/HostDisplayAndFocusTests.swift",
     "apps/HostMacTests/HostReleaseLifecycleTests.swift",
     "apps/HostMacTests/VetroHostSmokeTests.swift",
+    "apps/HostMacTests/HostTailnetNodeNameTests.swift",
+    "apps/HostMacTests/HostSignInApprovalTests.swift",
     "apps/ClientAppleTests/ClientPairingTests.swift",
     "apps/ClientAppleTests/ClientTailscaleTests.swift",
     "apps/ClientAppleTests/ClientCloudflareTests.swift",
@@ -56,6 +61,8 @@
     "apps/ClientAppleTests/ClientTierAndGroupsTests.swift",
     "apps/ClientAppleTests/FaceIDLockTests.swift",
     "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+    "apps/ClientAppleTests/TailnetExpiryFailoverTests.swift",
+    "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh"
   ],
@@ -398,6 +405,34 @@
       "criterion": "TN-CLIENT-1",
       "controls": [
         "tn-client-node-gate"
+      ]
+    },
+    {
+      "criterion": "APPROVE-PATH-1",
+      "controls": [
+        "approval-url-allowlist"
+      ]
+    },
+    {
+      "criterion": "APPROVE-BIND-1",
+      "controls": [
+        "approve-bind-host-click",
+        "approve-bind-client-sender"
+      ]
+    },
+    {
+      "criterion": "NODELOSS-1",
+      "controls": [
+        "nodeloss-one-failed-read",
+        "nodeloss-host-session-ends",
+        "nodeloss-client-failover"
+      ]
+    },
+    {
+      "criterion": "RENAME-2",
+      "controls": [
+        "rename-returned-name-line",
+        "rename-saved-name-wins"
       ]
     }
   ],

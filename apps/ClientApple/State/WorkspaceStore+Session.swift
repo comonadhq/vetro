@@ -435,7 +435,7 @@ extension WorkspaceStore {
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
-             .configureVirtualDisplay, .listWindows, .requestSurfaceSync:
+             .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest:
             break
         }
     }

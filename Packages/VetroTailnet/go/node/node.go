@@ -26,11 +26,13 @@ import (
 )
 
 const (
-	HostRelayPort        = 47800
-	pingTimeout          = 5 * time.Second
-	relayIdleTimeout     = 60 * time.Second
-	relayMaxFlows        = 64
-	relayMaxFlowsPerAddr = 4
+	HostRelayPort         = 47800
+	pingTimeout           = 5 * time.Second
+	relayIdleTimeout      = 60 * time.Second
+	relayDeniedCloseDelay = 2 * time.Second
+	relayMaxFlows         = 64
+	relayMaxFlowsPerNode  = 4
+	relayNodeWhoisTimeout = 2 * time.Second
 )
 
 var (
@@ -38,7 +40,7 @@ var (
 	ErrPlaintextFeatureLinked = errors.New("node: this build keeps a tsnet feature that writes plaintext to the state directory; build with the tags in Packages/VetroTailnet/go/build-tags")
 	ErrNotStarted             = errors.New("node: not started")
 	ErrClosed                 = errors.New("node: closed")
-	ErrPeerNotFound           = errors.New("node: no peer has this stable node ID")
+	ErrPeerNotFound           = errors.New("node: no such peer")
 	ErrRelayRunning           = errors.New("node: relay already runs")
 	ErrNoTailnetAddress       = errors.New("node: no tailnet address yet")
 )
@@ -199,7 +201,10 @@ func (n *Node) Whois(ctx context.Context, remoteAddress string) (Whois, error) {
 		return Whois{}, err
 	}
 	res, err := lc.WhoIs(ctx, remoteAddress)
-	if err != nil {
+	switch {
+	case errors.Is(err, local.ErrPeerNotFound):
+		return Whois{}, fmt.Errorf("%w: %s", ErrPeerNotFound, remoteAddress)
+	case err != nil:
 		return Whois{}, err
 	}
 	return whoisFromAPI(res)
@@ -266,13 +271,37 @@ func (n *Node) StartRelay(tailnetPort, loopbackPort uint16) error {
 		return ErrNoTailnetAddress
 	}
 	n.relay = relay.Start(relay.Config{
-		Listeners:       listeners,
-		LoopbackPort:    loopbackPort,
-		IdleTimeout:     relayIdleTimeout,
-		MaxFlows:        relayMaxFlows,
-		MaxFlowsPerAddr: relayMaxFlowsPerAddr,
+		Listeners:        listeners,
+		LoopbackPort:     loopbackPort,
+		IdleTimeout:      relayIdleTimeout,
+		DeniedCloseDelay: relayDeniedCloseDelay,
+		MaxFlows:         relayMaxFlows,
+		MaxFlowsPerNode:  relayMaxFlowsPerNode,
+		NodeOf:           n.peerNodeOf,
 	})
 	return nil
+}
+
+func (n *Node) peerNodeOf(addr netip.Addr) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), relayNodeWhoisTimeout)
+	defer cancel()
+	who, err := n.Whois(ctx, addr.String())
+	if err != nil || who.Node.StableID == "" {
+		return "", false
+	}
+	return who.Node.StableID, true
+}
+
+// CloseRelayFlow closes the relay flow of peer that sends from loopbackPort at relayDeniedCloseDelay after the call,
+// so the Host denial reply still reaches the peer. Traffic does not delay the close. Each other flow stays open,
+// also a flow of another peer that now sends from loopbackPort.
+func (n *Node) CloseRelayFlow(loopbackPort uint16, peer netip.AddrPort) {
+	n.mu.Lock()
+	r := n.relay
+	n.mu.Unlock()
+	if r != nil {
+		r.CloseFlow(loopbackPort, peer)
+	}
 }
 
 // RelaySource returns the tailnet peer whose relay flow sends from the given loopback port.

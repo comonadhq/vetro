@@ -17,12 +17,13 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 2
+    public static let currentProtocolVersion: UInt16 = 3
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
     public static let maxClipboardBytes = 32 * 1024
     public static let maxReasonBytes = 256
+    public static let maxSignInURLBytes = 2048
 
     case hello(protocolVersion: UInt16, deviceName: String, supportsHEVC: Bool)
     case welcome(protocolVersion: UInt16, hostName: String, displays: [DisplayDescriptor], inputEnabled: Bool)
@@ -40,6 +41,7 @@ public enum ControlMessage: Equatable, Sendable {
     case windowList(requestID: UUID, catalogRevision: UInt64, windows: [WindowDescriptor])
     case surfaceChanged(SurfaceOutcome)
     case requestSurfaceSync(requestID: UUID)
+    case clientSignInRequest(url: String)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -58,6 +60,7 @@ public enum ControlMessage: Equatable, Sendable {
         case windowList = 14
         case surfaceChanged = 15
         case requestSurfaceSync = 16
+        case clientSignInRequest = 17
     }
 
     public func encode() throws(ProtocolError) -> Data {

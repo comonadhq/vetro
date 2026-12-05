@@ -96,7 +96,7 @@ public struct ControlHeartbeat: Sendable {
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
              .setInputEnabled, .ping, .pong, .clipboardText, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
-             .windowList, .surfaceChanged, .requestSurfaceSync:
+             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
             return .none
         }
     }

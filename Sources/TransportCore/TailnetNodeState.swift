@@ -63,10 +63,26 @@ public enum TailnetNodeState: Equatable, Sendable {
     case stopped
     case starting
     case signedOut(TailnetSignedOutReason)
-    case awaitingLogin(URL)
+    case awaitingLogin(URL, reason: TailnetSignedOutReason)
     case awaitingApproval
     case running(TailnetSelf)
     case failed(TailnetFailure)
+}
+
+public extension TailnetNodeState {
+    func expiredWhenSignInIsStored(_ hasStoredSignIn: Bool) -> TailnetNodeState {
+        guard hasStoredSignIn else {
+            return self
+        }
+        switch self {
+        case .signedOut:
+            return .signedOut(.keyExpired)
+        case let .awaitingLogin(signInURL, _):
+            return .awaitingLogin(signInURL, reason: .keyExpired)
+        case .stopped, .starting, .awaitingApproval, .running, .failed:
+            return self
+        }
+    }
 }
 
 public enum TailnetClientTier: Equatable, Sendable {
