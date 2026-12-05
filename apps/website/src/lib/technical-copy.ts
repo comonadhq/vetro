@@ -1,0 +1,26 @@
+import { coming, link, text, type TextRun } from "@/lib/rich-text";
+import { site } from "@/lib/site";
+
+export const encryptionRuns: readonly TextRun[] = [
+  text(
+    "Pairing uses Noise_IKpsk2_25519_ChaChaPoly_SHA256. Later connections to a paired Mac use Noise_IK_25519_ChaChaPoly_SHA256. They run on Apple CryptoKit. Every route uses them, including a connection on the Mac itself. Outer TLS or WireGuard is extra, and the session doesn't trust it. Pairing exchanges static X25519 keys and a one-time 256-bit pre-shared key. An unknown phone fails the first handshake message, and the Mac keeps no state for that attempt. Replayed frames are rejected, and encryption stops before the nonce counter would wrap.",
+  ),
+];
+
+export const routeRuns: readonly TextRun[] = [
+  text("Home: Bonjour finds the Mac, and the session runs over QUIC. Tailscale: "),
+  coming("sign in on the Mac, in Vetro, and scan a code. You don't install the Tailscale app. "),
+  text(
+    "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel is part of Vetro Personal, stays off until you turn it on, needs approval on the Mac, and closes when idle.",
+  ),
+];
+
+export const reportingRuns: readonly TextRun[] = [
+  text("Email "),
+  link(site.securityEmail, `mailto:${site.securityEmail}`),
+  text(", or open a private "),
+  link("GitHub Security Advisory", site.advisoriesUrl),
+  text(
+    ". Don't file a public issue for a vulnerability. Reports get a reply within 48 hours, and details stay private until a fix is out.",
+  ),
+];

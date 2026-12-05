@@ -1,60 +1,95 @@
-import { guidePath } from "@/lib/guides";
-import { site } from "@/lib/site";
-
-const features = [
-  {
-    title: "Trackpad and a Mac keyboard",
-    body: "Drive the Mac with an on-screen trackpad, or with a Mac keyboard layout on the phone or iPad. Both work in the same session.",
-  },
-  {
-    title: "A pointer that stays with your hand",
-    body: "The pointer is drawn on the phone, ahead of the picture, so it stays with your hand while the screen catches up. Pinch to zoom, or step from 1× to 8×.",
-  },
-  {
-    title: "Pick a display, or follow one window",
-    body: "Choose which attached display the session shows. You can also follow a single window. If that window moves, resizes, or closes, or the switch fails, the Mac lets go of the click instead of hitting whatever is underneath. When you switch display, input closes first, then opens on the new screen.",
-  },
-  {
-    title: "A Mac with no screen",
-    body: "If the Mac has no screen attached, it can open a sharp virtual display sized to the phone or iPad, with a 16:10 Retina mode. If that option is not available, it stays on a physical display.",
-  },
-  {
-    title: "Face ID on the phone or iPad",
-    body: "You can lock Vetro for iPhone and iPad with Face ID, so the desktop stays hidden until you unlock it.",
-  },
-  {
-    title: "Watch without controlling",
-    body: "View-only keeps the picture and rejects input. If Accessibility permission is missing on the Mac, view-only is forced.",
-  },
-] as const;
+import { ComingIn10 } from "@/components/coming-in-10";
+import { RichText } from "@/components/rich-text";
+import { curious, featureGroups, featuresHeading, plans, plansHeading, standouts } from "@/lib/features";
 
 export function Features() {
   return (
-    <section className="border-b border-border" id="what-it-can-do">
+    <section className="border-b border-border" id="what-you-can-do">
       <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-20">
-        <p className="font-mono text-xs text-muted-foreground">What this beta can do</p>
-        <h2 className="mt-3 max-w-xl text-3xl tracking-tight md:text-4xl">See the screen. Control the Mac.</h2>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-          Version {site.version} is the public pre-release. This is what that build can do. Updates arrive through a
-          signed Sparkle feed, and tagged releases are notarised.
-        </p>
-        <p className="mt-4 text-base leading-7">
-          <a className="underline underline-offset-4" href={guidePath("vetro-display-and-windows")}>
-            Displays, windows, and a Mac with no screen
-          </a>
-        </p>
+        <h2 className="max-w-xl text-3xl tracking-tight md:text-4xl">{featuresHeading}</h2>
       </div>
-      <ul className="mx-auto grid max-w-6xl border-t border-border sm:grid-cols-2">
-        {features.map((feature) => (
+      <ul className="mx-auto grid max-w-6xl border-t border-border md:grid-cols-3">
+        {standouts.map((card) => (
           <li
-            className="border-b border-border px-4 py-8 last:border-b-0 sm:[&:nth-child(odd)]:border-r sm:[&:nth-last-child(-n+2)]:border-b-0 md:px-6"
-            key={feature.title}
+            className="border-b border-border px-4 py-10 md:border-r md:border-b-0 md:px-6 md:py-12 md:last:border-r-0"
+            key={card.title}
           >
-            <h3 className="text-base font-medium">{feature.title}</h3>
-            <p className="mt-2 text-base leading-7 text-muted-foreground">{feature.body}</p>
+            <h3 className="text-2xl tracking-tight">
+              {card.title}
+              {card.coming ? <ComingIn10 className="ml-2" /> : null}
+            </h3>
+            <p className="mt-4 text-base leading-7 text-muted-foreground">
+              <RichText runs={card.body} />
+            </p>
           </li>
         ))}
       </ul>
+      {featureGroups.map((group) => (
+        <div id={group.id} key={group.heading}>
+          <div className="mx-auto max-w-6xl border-t border-border px-4 py-10 md:px-6">
+            <h3 className="text-2xl tracking-tight">{group.heading}</h3>
+          </div>
+          <ul className="mx-auto max-w-6xl border-t border-border">
+            {group.items.map((item) => (
+              <li className="border-b border-border px-4 py-6 md:px-6" key={item.title}>
+                <h4 className="text-base font-medium">
+                  {item.title}
+                  {item.coming ? <ComingIn10 className="ml-2" /> : null}
+                </h4>
+                {item.body ? (
+                  <p className="mt-2 text-base leading-7 text-muted-foreground">
+                    <RichText runs={item.body} />
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function Plans() {
+  return (
+    <section className="border-b border-border" id="plans">
+      <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-20">
+        <h2 className="max-w-xl text-3xl tracking-tight md:text-4xl">{plansHeading}</h2>
+      </div>
+      <ul className="mx-auto grid max-w-6xl border-t border-border md:grid-cols-2">
+        {plans.map((plan) => (
+          <li className="border-b border-border px-4 py-8 md:border-r md:px-6 md:[&:nth-child(2n)]:border-r-0" key={plan.title}>
+            <h3 className="text-base font-medium">{plan.title}</h3>
+            {plan.body.length > 0 ? (
+              <p className="mt-3 text-base leading-7 text-muted-foreground">
+                <RichText runs={plan.body} />
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Curious() {
+  return (
+    <section className="border-b border-border">
+      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6">
+        <details>
+          <summary className="cursor-pointer text-base font-medium">For the curious</summary>
+          <div className="mt-6 space-y-6">
+            {curious.map((section) => (
+              <div key={section.heading}>
+                <p className="text-base font-medium">{section.heading}</p>
+                <p className="mt-2 text-base leading-7 text-muted-foreground">
+                  <RichText runs={section.runs} />
+                </p>
+              </div>
+            ))}
+          </div>
+        </details>
+      </div>
     </section>
   );
 }

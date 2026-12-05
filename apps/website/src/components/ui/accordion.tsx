@@ -49,8 +49,9 @@ function AccordionContent({
 }: ComponentProps<typeof AccordionPrimitive.Content>) {
   return (
     <AccordionPrimitive.Content
-      className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+      className="overflow-hidden data-[state=closed]:hidden data-[state=open]:animate-accordion-down"
       data-slot="accordion-content"
+      forceMount
       {...props}
     >
       <div className={cn("pb-5 text-sm leading-6 text-muted-foreground", className)}>{children}</div>

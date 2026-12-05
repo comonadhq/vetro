@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { VetroMark } from "@/components/vetro-mark";
 
 const links = [
-  { href: "/#what-it-can-do", label: "What it can do" },
+  { href: "/#what-you-can-do", label: "What you can do" },
   { href: "/#at-home-or-away", label: "At home or away" },
   { href: "/#privacy", label: "Privacy" },
   { href: "/#plans", label: "Plans" },

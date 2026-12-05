@@ -97,7 +97,7 @@
   }
 }
 
-section[id] {
+:where(section, div)[id] {
   scroll-margin-top: 4.5rem;
 }
 
