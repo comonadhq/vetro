@@ -19,7 +19,7 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     private(set) var calls: [Call] = []
     private(set) var startedNodeNames: [String] = []
     private(set) var openNodeSockets = 0
-    private let savedStatus: TailnetNodeStatus
+    private var savedStatus: TailnetNodeStatus
     private let addressAfterPing: String?
     private let startError: TailnetDriverError?
     private var pingedNodes: Set<TailnetStableNodeID> = []
@@ -91,6 +91,10 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
 
     func logout() async throws(TailnetDriverError) {
         calls.append(.logout)
+    }
+
+    func report(_ status: TailnetNodeStatus) {
+        savedStatus = status
     }
 
     func holdNextStop(on gate: FailoverStepGate) {

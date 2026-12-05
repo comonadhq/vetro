@@ -164,7 +164,7 @@ struct ClientTailnetPageTests {
         )
     }
 
-    private static func makeStore(
+    static func makeStore(
         keychain: InMemoryClientKeychainBackend,
         clientTailnet: ClientTailnet?,
         settings: ClientTailnetSettings,

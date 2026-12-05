@@ -11,7 +11,7 @@ extension WorkspaceStore {
     }
 
     var isTailnetSignOutOffered: Bool {
-        tailnetSettings.hasStoredSignIn || tailnetSignOutFailure != nil
+        tailnetSettings.hasStoredSignIn || tailnetSignOutFailure != nil || tailnetNodeState == .awaitingApproval
     }
 
     var tailnetExpiryHint: TailnetExpiryHint? {
