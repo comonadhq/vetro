@@ -4,6 +4,7 @@ import TransportCore
 enum TailnetSignInLine: Equatable, Sendable {
     case progress(String)
     case continueSignIn
+    case signIn
     case blocked(reason: String)
 
     init?(state: TailnetNodeState, isStalled: Bool, isBrowserClosed: Bool) {
@@ -14,7 +15,9 @@ enum TailnetSignInLine: Equatable, Sendable {
             self = isBrowserClosed ? .continueSignIn : .progress("Finish sign-in in the browser sheet")
         case let .failed(failure):
             self = .blocked(reason: TailnetReachSummary.reason(of: .node(failure)))
-        case .stopped, .starting, .signedOut:
+        case .stopped:
+            self = .signIn
+        case .starting, .signedOut:
             self = isStalled
                 ? .blocked(reason: TailnetReachSummary.reason(of: .node(.controlUnreachable)))
                 : .progress("Contacting Tailscale")

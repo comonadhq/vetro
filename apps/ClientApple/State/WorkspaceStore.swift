@@ -138,6 +138,7 @@ final class WorkspaceStore {
     var tailnetPresence: TailnetAppPresence = .foreground
     var isRemoteAccessOn: Bool
     var pendingTailnetPairing: PendingTailnetPairing?
+    var tailnetSignInPhase: TailnetSignInPhase = .idle
     @ObservationIgnored var tailnetFollowTask: Task<Void, Never>?
     @ObservationIgnored var tailnetPolicyTail: Task<Void, Never>?
     @ObservationIgnored var tailnetRouteTestsInFlight: Set<String> = []

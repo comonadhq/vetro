@@ -11,6 +11,13 @@ struct PendingTailnetPairing: Equatable, Sendable {
     let expiresAtUnixSeconds: Int64
 }
 
+enum TailnetSignInPhase: Equatable, Sendable {
+    case idle
+    case starting
+    case waiting
+    case interrupted
+}
+
 enum PendingTailnetPairingStep: Equatable, Sendable {
     case waitForReach(TailnetReach)
     case pair
@@ -67,6 +74,13 @@ extension WorkspaceStore {
 
     var reachNodeState: TailnetNodeState {
         guard tailnetCommand == .run, tailnetNodeState == .stopped, tailnetSettings.hasStoredSignIn else {
+            return tailnetNodeState
+        }
+        return .starting
+    }
+
+    var signInSheetNodeState: TailnetNodeState {
+        guard tailnetSignInPhase == .starting, tailnetNodeState == .stopped else {
             return tailnetNodeState
         }
         return .starting
@@ -207,12 +221,12 @@ extension WorkspaceStore {
             lastErrorMessage = "Remote access is not available on this device."
             return
         }
-        let nodeName = TailnetNodeName.vetroNode(deviceName: deviceName)
         tailnetSettings.setDeviceName(deviceName)
-        tailnetSettings.setNodeName(nodeName)
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.signIn(nodeName: nodeName)
-        }
+        await runTailnetSignIn(clientTailnet)
+    }
+
+    func endTailnetSignIn() {
+        tailnetSignInPhase = .idle
     }
 
     func useAnotherTailnetAccount() async {
@@ -265,6 +279,9 @@ extension WorkspaceStore {
         tailnetCommand = ClientTailnet.command(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
         if tailnetCommand == .stop {
             forgetTailnetStatus()
+            if tailnetSignInPhase != .idle {
+                tailnetSignInPhase = .interrupted
+            }
         }
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.apply(
@@ -273,6 +290,21 @@ extension WorkspaceStore {
                 remoteAccessOn: remoteAccessOn,
                 hasStoredSignIn: hasStoredSignIn
             )
+        }
+        if tailnetCommand == .run, tailnetSignInPhase == .interrupted {
+            await runTailnetSignIn(clientTailnet)
+        }
+    }
+
+    private func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
+        let nodeName = TailnetNodeName.vetroNode(deviceName: clientDeviceName)
+        tailnetSettings.setNodeName(nodeName)
+        tailnetSignInPhase = .starting
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.signIn(nodeName: nodeName)
+        }
+        if tailnetSignInPhase == .starting {
+            tailnetSignInPhase = .waiting
         }
     }
 

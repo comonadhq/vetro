@@ -148,6 +148,29 @@ struct ClientTailnetJoinTests {
         #expect(sentNames == ["Alex iPhone"])
     }
 
+    @Test("A return to the foreground during the in-app sign-in starts the node again with a new sign-in request")
+    func foregroundReturnRestartsTheInterruptedSignIn() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        let driver = RecordingTailnetNodeDriver(
+            savedStatus: TailnetNodeStatus(
+                backendState: .needsLogin,
+                signInURL: signInURL,
+                selfNode: nil,
+                homeRelayRegion: nil,
+                peers: []
+            )
+        )
+        let store = try makeJoinStore(driver: driver, billing: nil, tailnetSettings: makeIsolatedTailnetSettings())
+        await store.handleScenePhaseChange(.active)
+        await store.signInToTailnet(deviceName: "iPhone 17 Pro")
+
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+
+        let calls = await driver.calls
+        #expect(calls == [.start, .beginInteractiveLogin, .stop, .start, .beginInteractiveLogin])
+    }
+
     @Test("A version 1 QR shows Update Vetro on this Mac and pairs nothing")
     func versionOneQRAsksForHostUpdate() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())

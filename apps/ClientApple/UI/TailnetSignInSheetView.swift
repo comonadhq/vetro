@@ -26,11 +26,11 @@ struct TailnetSignInSheetView: View {
     }
 
     private var stallKey: StallKey {
-        StallKey(state: store.tailnetNodeState, attempt: attempt)
+        StallKey(state: store.signInSheetNodeState, attempt: attempt)
     }
 
     private var awaitingSignInURL: URL? {
-        guard case let .awaitingLogin(url) = store.tailnetNodeState else {
+        guard case let .awaitingLogin(url) = store.signInSheetNodeState else {
             return nil
         }
         return url
@@ -93,19 +93,26 @@ struct TailnetSignInSheetView: View {
                     break
                 }
             }
+            .onDisappear {
+                store.endTailnetSignIn()
+            }
         }
     }
 
     @ViewBuilder
     private var startedRow: some View {
         switch TailnetSignInLine(
-            state: store.tailnetNodeState,
+            state: store.signInSheetNodeState,
             isStalled: stalledKey == stallKey,
             isBrowserClosed: awaitingSignInURL != nil && closedSignInURL == awaitingSignInURL
         ) {
         case .continueSignIn:
             Button("Continue Sign-In") {
                 closedSignInURL = nil
+            }
+        case .signIn:
+            Button(TailnetJoinAction.signIn.title) {
+                start()
             }
         case let .progress(line):
             HStack(spacing: 10) {

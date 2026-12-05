@@ -19,4 +19,12 @@ struct TailnetSignInLineTests {
     ) {
         #expect(TailnetSignInLine(state: state, isStalled: isStalled, isBrowserClosed: false) == expected)
     }
+
+    @Test(
+        "A stopped node in the sign-in sheet offers the sign-in again and never says Contacting Tailscale",
+        arguments: [false, true]
+    )
+    func stoppedNodeOffersSignInAgain(isStalled: Bool) {
+        #expect(TailnetSignInLine(state: .stopped, isStalled: isStalled, isBrowserClosed: false) == .signIn)
+    }
 }
