@@ -28,11 +28,11 @@ export function softwareApplicationJsonLd() {
       {
         "@type": "Offer",
         name: "Vetro Personal, yearly",
-        price: "24.99",
+        price: "15.99",
         priceCurrency: "USD",
         priceSpecification: {
           "@type": "UnitPriceSpecification",
-          price: "24.99",
+          price: "15.99",
           priceCurrency: "USD",
           billingDuration: "P1Y",
           unitCode: "ANN",
@@ -41,7 +41,7 @@ export function softwareApplicationJsonLd() {
       {
         "@type": "Offer",
         name: "Vetro Personal, one-off",
-        price: "49.99",
+        price: "39.99",
         priceCurrency: "USD",
       },
     ],

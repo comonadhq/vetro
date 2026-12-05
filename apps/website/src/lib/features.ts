@@ -200,7 +200,7 @@ export const featureGroups: readonly FeatureGroup[] = [
         coming: true,
         body: [
           text(
-            "You don't need the Tailscale app. You can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel is part of Vetro Personal, not the free tier. These away routes are part of Vetro Personal.",
+            "You don't need the Tailscale app. The free tier reaches one Mac over Tailscale. You can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. Both tunnels are part of Vetro Personal.",
           ),
         ],
       },
@@ -268,10 +268,10 @@ export const plansHeading = "Free for Mac, with a Personal plan";
 export const plans: readonly { readonly title: string; readonly body: readonly TextRun[] }[] = [
   { title: "Vetro for Mac is free.", body: [] },
   {
-    title: "Free at home.",
+    title: "Free for one Mac.",
     body: [
       text(
-        "Vetro for iPhone and iPad is free for one paired Mac on your home network, with full controls.",
+        "Vetro for iPhone and iPad is free for one paired Mac, with full controls. Reach it at home on your Wi-Fi, or away from home over Tailscale.",
       ),
     ],
   },
@@ -279,7 +279,7 @@ export const plans: readonly { readonly title: string; readonly body: readonly T
     title: "Vetro Personal.",
     body: [
       text(
-        "$24.99 a year, or $49.99 once. It adds more than one Mac, Device Groups that you name yourself, and the away-from-home routes, including Tailscale and a Cloudflare Tunnel. A Quick Tunnel is part of Personal, not the free tier. Prices are in US dollars.",
+        "$15.99 a year, or $39.99 once. It adds more than one Mac, at home or over Tailscale, Device Groups that you name yourself, and your own Cloudflare Tunnel or a Quick Tunnel. Prices are in US dollars.",
       ),
     ],
   },

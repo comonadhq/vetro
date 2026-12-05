@@ -68,7 +68,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "This is a public beta, and the iPhone and iPad app isn't on the App Store yet. The free tier is one paired Mac on your home network, with full controls. The next time you open Vetro for Mac, click Start Hosting again before a paired phone can connect. After a restart, sign in on the Mac first. Vetro doesn't sign in for you.",
+            "This is a public beta, and the iPhone and iPad app isn't on the App Store yet. The free tier is one paired Mac, with full controls, at home or over Tailscale. The next time you open Vetro for Mac, click Start Hosting again before a paired phone can connect. After a restart, sign in on the Mac first. Vetro doesn't sign in for you.",
           ),
         ],
       },
@@ -92,7 +92,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            "You don't need to open a port on your router to use Vetro. At home, your iPhone or iPad finds your Mac on your Wi-Fi. Away from home, Vetro Personal reaches the Mac through Tailscale, or through a Cloudflare Tunnel that makes an outbound connection. The Mac doesn't wait for connections from the open internet.",
+            "You don't need to open a port on your router to use Vetro. At home, your iPhone or iPad finds your Mac on your Wi-Fi. Away from home, Vetro reaches the Mac through Tailscale. With Vetro Personal, it can also go through a Cloudflare Tunnel that makes an outbound connection. The Mac doesn't wait for connections from the open internet.",
           ),
         ],
       },
@@ -105,12 +105,11 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            text("Away from home you need Vetro Personal. "),
             coming(
-              "Sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app. ",
+              "Away from home, sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
             ),
             text(
-              "Or use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy.",
+              "With Vetro Personal, you can also use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy.",
             ),
           ],
           [
@@ -137,7 +136,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "The free tier stays on your home network. After a restart, sign in on the Mac first. The iPhone and iPad app isn't on the App Store yet.",
+            "The free tier is one Mac, at home or over Tailscale. After a restart, sign in on the Mac first. The iPhone and iPad app isn't on the App Store yet.",
           ),
         ],
       },
@@ -176,7 +175,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             coming(
-              "If you want the Mac when you're out, use Vetro Personal. Sign in to Tailscale once on the Mac and scan a code. You don't install the Tailscale app on the Mac or on the phone.",
+              "If you want the Mac when you're out, sign in to Tailscale once on the Mac and scan a code. The free tier reaches one Mac this way. You don't install the Tailscale app on the Mac or on the phone.",
             ),
           ],
           [
@@ -190,7 +189,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "Away-from-home routes are part of Vetro Personal, not the free tier. After a restart, sign in on the Mac first.",
+            "The free tier reaches one Mac over Tailscale. More Macs and a Cloudflare Tunnel are part of Vetro Personal. After a restart, sign in on the Mac first.",
           ),
         ],
       },
@@ -355,7 +354,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "The free tier is one paired Mac on your home network. Reaching the Mac away from home is Vetro Personal. If you leave Accessibility off, Vetro stays view-only. The iPhone and iPad app isn't on the App Store yet.",
+            "The free tier is one paired Mac, at home or over Tailscale. More Macs and a Cloudflare Tunnel are part of Vetro Personal. If you leave Accessibility off, Vetro stays view-only. The iPhone and iPad app isn't on the App Store yet.",
           ),
         ],
       },
@@ -376,15 +375,16 @@ export const guides: readonly Guide[] = [
     title: "Reach your Mac when you're not at home",
     documentTitle: "Reach your Mac when you're not at home | Vetro for Mac",
     description:
-      "Away from home, Vetro Personal reaches your Mac through Tailscale or a Cloudflare Tunnel. A Quick Tunnel stays off until you turn it on.",
+      "Away from home, the free tier reaches one Mac over Tailscale. Vetro Personal adds more Macs and a Cloudflare Tunnel. A Quick Tunnel stays off until you turn it on.",
     blocks: [
       {
         kind: "answer",
         runs: [
-          text("Away from home, you need Vetro Personal. "),
-          coming("Sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
+          coming(
+            "Away from home, sign in to Tailscale in Vetro. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
+          ),
           text(
-            "You can also use a Cloudflare Tunnel, or switch on a Quick Tunnel, which is part of Personal.",
+            "Vetro Personal adds more Macs, your own Cloudflare Tunnel, and a Quick Tunnel.",
           ),
         ],
       },
@@ -397,14 +397,14 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            text("Away from home you need Vetro Personal. Personal is $24.99 a year or $49.99 once, in US dollars. "),
             coming(
-              "Sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app.",
+              "Away from home, sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
             ),
+            text("For more Macs, use Vetro Personal. Personal is $15.99 a year or $39.99 once, in US dollars."),
           ],
           [
             text(
-              "Or use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. A Quick Tunnel is part of Vetro Personal, not the free tier. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
+              "With Vetro Personal, you can also use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. A Quick Tunnel is part of Vetro Personal, not the free tier. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
             ),
           ],
           [
@@ -417,7 +417,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "The free tier stays on your home network. Away-from-home routes are part of Vetro Personal. There's no Vetro account. A hosted relay from Comonad is planned for later and isn't in this beta.",
+            "The free tier is one Mac, at home or over Tailscale. More Macs and a Cloudflare Tunnel are part of Vetro Personal. There's no Vetro account. A hosted relay from Comonad is planned for later and isn't in this beta.",
           ),
         ],
       },

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { RichText } from "@/components/rich-text";
-import { featureGroups, standouts } from "@/lib/features";
+import { featureGroups, plans, standouts } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
@@ -64,12 +64,19 @@ test("software application offers match the on-page prices", () => {
   assert.equal(data.name, "Vetro for Mac");
   assert.equal(data.operatingSystem, "macOS 26 or later");
   assert.equal(data.softwareVersion, "0.2.0-beta.2");
-  assert.deepEqual(
-    data.offers.map((offer) => offer.price),
-    ["0", "24.99", "49.99"],
-  );
+  const prices = data.offers.map((offer) => offer.price);
+  assert.deepEqual(prices, ["0", "15.99", "39.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
   assert.equal("aggregateRating" in data, false);
+  const personalPlan = plans.find((plan) => plan.title === "Vetro Personal.");
+  const freeAnswer = faqs.find((item) => item.question === "Is Vetro free?");
+  assert.ok(personalPlan);
+  assert.ok(freeAnswer);
+  for (const visible of [plainText(personalPlan.body), faqAnswerText(freeAnswer)]) {
+    for (const price of prices.filter((price) => price !== "0")) {
+      assert.ok(visible.includes(`$${price}`), `${price} in ${visible}`);
+    }
+  }
 });
 
 test("faq json-ld matches the visible answer text", () => {
@@ -158,7 +165,16 @@ test("the four guides are in the sitemap with their own titles", () => {
 
 test("visible copy leaves out the unsettled lines and the old technical wording", () => {
   const files = walk("src").filter((file) => file.endsWith(".ts") || file.endsWith(".tsx"));
-  const banned = [/StoreKit/, /fallback prices/i, /Jump Desktop/, /Chrome Remote Desktop/, /AssistiveTouch/i, /plug in a screen/i];
+  const banned = [
+    /StoreKit/,
+    /fallback prices/i,
+    /Jump Desktop/,
+    /Chrome Remote Desktop/,
+    /AssistiveTouch/i,
+    /plug in a screen/i,
+    /24\.99|49\.99|[^0-9]7\.99|14\.99/,
+    /[^0-9]9\.99|Tunnels plan/i,
+  ];
   for (const file of files) {
     if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {
       continue;
