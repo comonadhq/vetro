@@ -1,0 +1,230 @@
+import CryptoKit
+import Foundation
+import Synchronization
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+@testable import VetroHost
+
+extension HostRemoteSetupTests {
+    @Test("After a restart, Renew shows for an expired key with a waiting URL and opens it with no logout or reset")
+    func renewOpensTheWaitingSignInURLOnTheSameState() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/9z8y7x"))
+        let stateDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-host-renew-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: stateDirectory, withIntermediateDirectories: false)
+        let stateFile = stateDirectory.appending(path: "vetro-node.state")
+        try Data("VTS1 sealed".utf8).write(to: stateFile)
+        let opened = Mutex<[URL]>([])
+        let driver = HostFakeTailnetDriver(status: .success(TailnetNodeStatus(
+            backendState: .needsLogin,
+            signInURL: signInURL,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver, stateDirectory: stateDirectory),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true),
+            remoteSetupClock: HostManualClock(),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+        await controller.remoteSetupDidOpen()
+
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
+        let offered = controller.remoteSetupStep
+        let openedBeforeRenew = opened.withLock { $0 }
+        await controller.performRemoteSetupAction(.renew)
+
+        #expect(offered == RemoteSetupStep(line: "Sign-in expired", action: .renew, showsProgress: false))
+        #expect(openedBeforeRenew.isEmpty)
+        #expect(opened.withLock { $0 } == [signInURL])
+        #expect(await driver.calls.contains(.logout) == false)
+        #expect(FileManager.default.fileExists(atPath: stateFile.path(percentEncoded: false)))
+        await controller.remoteSetupDidClose()
+        await controller.stopHosting()
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
+    @Test("Sign Out first names the paired Clients on the tailnet, then keeps each Pairing with no node ID")
+    func signOutNamesTailnetClientsFirstAndKeepsEachPairing() async throws {
+        let tailnetPeers = try ["CLIENTA1", "CLIENTB2", "CLIENTC3"].map { nodeID in
+            try makePairedPeer(name: "iPhone", tailnetNodeID: TailnetStableNodeID(validating: nodeID))
+        }
+        let pairings = tailnetPeers + [makePairedPeer(name: "LAN iPad", tailnetNodeID: nil)]
+        let peerStore = InMemoryPeerStore(initialPeers: pairings)
+        let settings = try makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let controller = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: settings,
+            peerStore: peerStore
+        )
+        try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
+
+        await controller.performRemoteSetupAction(controller.remoteSetupStep.action ?? .retry)
+        let confirmation = controller.remoteSetup.signOutConfirmation
+        let logoutsBeforeConfirm = await driver.calls.filter { $0 == .logout }.count
+        await controller.confirmTailnetSignOut()
+        let kept = try await peerStore.loadPeers()
+
+        #expect(confirmation?.message == "3 paired devices will lose remote access to this Mac. "
+            + "They stay paired and still connect on the same Wi-Fi.")
+        #expect(logoutsBeforeConfirm == 0)
+        #expect(await driver.calls.filter { $0 == .logout }.count == 1)
+        #expect(Set(kept.map(\.publicKeyHex)) == Set(pairings.map(\.publicKeyHex)))
+        #expect(kept.compactMap(\.tailnetNodeID).isEmpty)
+        #expect(settings.hasStoredSignIn == false)
+        #expect(controller.remoteSetupStep == RemoteSetupStep(
+            line: "Not signed in",
+            action: .signIn,
+            showsProgress: false
+        ))
+    }
+
+    @Test(
+        "The expiry hint shows from 14 days before the key expires, not at 15, and never for a key with no expiry",
+        arguments: [
+            (15 * 86400, nil),
+            (14 * 86400, 14),
+            (nil, nil)
+        ] as [(TimeInterval?, Int?)]
+    )
+    func expiryHintShowsFromFourteenDaysBeforeExpiry(secondsToExpiry: TimeInterval?, daysLeft: Int?) {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let hint = tailnetExpiryHint(keyExpiry: secondsToExpiry.map { now.addingTimeInterval($0) }, now: now)
+
+        #expect(hint?.daysLeft == daysLeft)
+    }
+
+    @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
+    func nodeNameDraftFollowsTheNodeNameRules() throws {
+        let current = try TailnetNodeName(validating: "studio-vetro")
+        let longest = String(repeating: "a", count: 57) + "-vetro"
+        let rows: [(String, TailnetNodeNameDraft)] = try [
+            ("office-vetro", .valid(TailnetNodeName(validating: "office-vetro"))),
+            (" \(longest) ", .valid(TailnetNodeName(validating: longest))),
+            ("a" + longest, .invalid),
+            ("Office-vetro", .invalid),
+            ("office", .invalid),
+            ("studio-vetro", .unchanged)
+        ]
+
+        for (draft, expected) in rows {
+            #expect(parseTailnetNodeNameDraft(draft, current: current) == expected, "draft \(draft)")
+        }
+    }
+
+    @Test(
+        "While Remote Setup shows, each paired Client gets 1 ping in 30 s. A closed window makes 0 pings and 0 reads",
+        .timeLimit(.minutes(1))
+    )
+    func openWindowPingsEachPairedClientEveryThirtySeconds() async throws {
+        let clientIDs = try ["CLIENTA1", "CLIENTB2", "CLIENTC3"].map(TailnetStableNodeID.init(validating:))
+        let peerStore = InMemoryPeerStore(
+            initialPeers: clientIDs.map { makePairedPeer(name: "iPhone", tailnetNodeID: $0) }
+                + [makePairedPeer(name: "LAN iPad", tailnetNodeID: nil)]
+        )
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let clock = HostManualClock()
+        let controller = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            peerStore: peerStore,
+            remoteSetupClock: clock
+        )
+        let interval = Duration.seconds(30)
+
+        await controller.remoteSetupDidOpen()
+        await clock.waitForSleeps(1)
+        let atOpen = await driver.pingCounts(of: clientIDs)
+        let firstWake = clock.pendingDeadlines
+        clock.advance(by: interval)
+        await clock.waitForSleeps(2)
+        let afterInterval = await driver.pingCounts(of: clientIDs)
+        await controller.remoteSetupDidClose()
+        let sleepsAfterClose = clock.pendingDeadlines
+        clock.advance(by: interval * 2)
+
+        #expect(atOpen == [1, 1, 1])
+        #expect(firstWake == [interval])
+        #expect(afterInterval == [2, 2, 2])
+        #expect(sleepsAfterClose.isEmpty)
+        #expect(await driver.pingCounts(of: clientIDs) == [2, 2, 2])
+        #expect(await driver.calls.contains(.status) == false)
+    }
+
+    @Test("While Remote Setup shows, a paired Client row follows the node status read from Idle to Direct")
+    func pairedClientRowFollowsTheNodeStatusRead() async throws {
+        let clientID = try TailnetStableNodeID(validating: "CLIENTA1")
+        let peerStore = InMemoryPeerStore(initialPeers: [makePairedPeer(
+            name: "iPhone 17 Pro",
+            tailnetNodeID: clientID
+        )])
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(
+            selfNode: makeTailnetSelf(),
+            peers: [makePeerStatus(clientID, currentAddress: nil)]
+        )))
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "Studio Mac"),
+                stateDirectory: FileManager.default.temporaryDirectory
+                    .appending(path: "vetro-host-rows-\(UUID().uuidString)"),
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
+        )
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: tailnet,
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true),
+            peerStore: peerStore,
+            remoteSetupClock: HostManualClock()
+        )
+        try await controller.startHosting(port: 0)
+        await controller.remoteSetupDidOpen()
+
+        try await waitUntilMain { controller.remoteSetupPairedClients.first?.pathWord == "Idle" }
+        try await driver.setStatus(.success(makeRunningTailnetStatus(
+            selfNode: makeTailnetSelf(),
+            peers: [makePeerStatus(clientID, currentAddress: "203.0.113.5:41641")]
+        )))
+        try await waitUntilMain { controller.remoteSetupPairedClients.first?.pathWord == "Direct" }
+
+        #expect(controller.remoteSetupPairedClients.map(\.pathWord) == ["Direct"])
+        await controller.remoteSetupDidClose()
+        await controller.stopHosting()
+    }
+
+    @Test("Waiting for approval opens the Machines page of the admin console filtered to the node name")
+    func approvalOpensTheMachinesPageFilteredToTheNodeName() async throws {
+        let opened = Mutex<[URL]>([])
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            openURL: { url in opened.withLock { $0.append(url) } }
+        )
+        controller.applyTailnetNodeState(.awaitingApproval)
+
+        await controller.performRemoteSetupAction(controller.remoteSetupStep.action ?? .retry)
+
+        #expect(opened.withLock { $0 }.map(\.absoluteString) == [
+            "https://login.tailscale.com/admin/machines?q=studio-mac-vetro"
+        ])
+    }
+}
+
+private func makePeerStatus(_ nodeID: TailnetStableNodeID, currentAddress: String?) -> TailnetPeerStatus {
+    TailnetPeerStatus(
+        stableNodeID: nodeID,
+        hostName: "iPhone",
+        dnsName: "iphone-17-pro-vetro.tail1a2b3.ts.net.",
+        pathInput: TailnetPeerPathInput(
+            isOnline: true,
+            currentAddress: currentAddress,
+            peerRelayAddress: nil,
+            isActive: false
+        ),
+        lastPing: nil
+    )
+}

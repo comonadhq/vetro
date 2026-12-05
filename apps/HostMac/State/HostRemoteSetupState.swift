@@ -5,17 +5,21 @@ import TransportCore
 enum RemoteSetupAction: Equatable, Sendable {
     case startHosting
     case signIn
+    case renew
     case signInAgain
     case cancel
     case openAdminConsole
     case retry
+    case signOut
 
     var title: String {
         switch self {
         case .startHosting:
             "Start Hosting"
         case .signIn:
-            "Sign In"
+            "Sign in to your tailnet"
+        case .renew:
+            "Renew Sign-In"
         case .signInAgain:
             "Sign In Again"
         case .cancel:
@@ -24,6 +28,8 @@ enum RemoteSetupAction: Equatable, Sendable {
             "Open Admin Console"
         case .retry:
             "Retry"
+        case .signOut:
+            "Sign Out…"
         }
     }
 }
@@ -45,16 +51,16 @@ func remoteSetupStep(
         RemoteSetupStep(line: "Starts when hosting starts", action: .startHosting, showsProgress: false)
     case let .awaitingLogin(signInURL, _) where signInURL == openedSignInURL:
         RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
-    case .stopped, .signedOut(.notSignedIn), .awaitingLogin:
-        RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
+    case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn):
+        RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false)
+    case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+        RemoteSetupStep(line: "Sign-in expired", action: .renew, showsProgress: false)
     case .starting:
         RemoteSetupStep(line: "Contacting Tailscale", action: .cancel, showsProgress: true)
     case .awaitingApproval:
         RemoteSetupStep(line: "Waiting for approval", action: .openAdminConsole, showsProgress: false)
-    case .signedOut(.keyExpired):
-        RemoteSetupStep(line: "Sign-in expired", action: .signIn, showsProgress: false)
     case let .running(node):
-        RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: nil, showsProgress: false)
+        RemoteSetupStep(line: "Signed in as \(node.account.loginName)", action: .signOut, showsProgress: false)
     case .failed(.controlUnreachable):
         RemoteSetupStep(
             line: "Vetro cannot reach Tailscale. Check the internet connection.",
@@ -209,10 +215,101 @@ extension TailnetNodeStatus {
     }
 }
 
+enum TailnetSignInPage: Equatable, Sendable {
+    case notAsked
+    case asked
+    case opened(URL)
+
+    func opensByItself(_ signInURL: URL, reason: TailnetSignedOutReason) -> Bool {
+        switch self {
+        case .asked:
+            true
+        case .notAsked:
+            reason == .notSignedIn
+        case let .opened(openedURL):
+            openedURL != signInURL && reason == .notSignedIn
+        }
+    }
+}
+
+struct TailnetSignOutConfirmation: Equatable, Sendable {
+    let remoteClientCount: Int
+
+    init(pairedPeers: [PairedPeer]) {
+        remoteClientCount = pairedPeers.count(where: { $0.tailnetNodeID != nil })
+    }
+
+    var message: String {
+        let stay = "stay paired and still connect on the same Wi-Fi."
+        switch remoteClientCount {
+        case 0:
+            return "No paired device uses remote access. Each device stays paired."
+        case 1:
+            return "1 paired device will lose remote access to this Mac. It \(stay)"
+        default:
+            return "\(remoteClientCount) paired devices will lose remote access to this Mac. They \(stay)"
+        }
+    }
+}
+
+func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
+    switch failure {
+    case .logoutFailed:
+        "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
+    case .stateFilesRemain:
+        "Vetro could not remove the saved tailnet state. Sign out again."
+    case .nodeIDsRemain:
+        "Vetro could not update the paired devices. Sign out again."
+    }
+}
+
+struct TailnetExpiryHint: Equatable, Sendable {
+    static let window: TimeInterval = 14 * 86400
+
+    let daysLeft: Int
+
+    var title: String {
+        daysLeft == 1 ? "Sign-in expires in 1 day" : "Sign-in expires in \(daysLeft) days"
+    }
+}
+
+func tailnetExpiryHint(keyExpiry: Date?, now: Date) -> TailnetExpiryHint? {
+    guard let secondsLeft = keyExpiry?.timeIntervalSince(now),
+          secondsLeft > 0,
+          secondsLeft <= TailnetExpiryHint.window
+    else {
+        return nil
+    }
+    return TailnetExpiryHint(daysLeft: max(1, Int((secondsLeft / 86400).rounded())))
+}
+
+enum TailnetNodeNameDraft: Equatable, Sendable {
+    case unchanged
+    case invalid
+    case valid(TailnetNodeName)
+}
+
+func parseTailnetNodeNameDraft(_ draft: String, current: TailnetNodeName) -> TailnetNodeNameDraft {
+    let trimmed = draft.trimmingCharacters(in: .whitespaces)
+    guard trimmed.hasSuffix("-vetro"), let name = try? TailnetNodeName(validating: trimmed) else {
+        return .invalid
+    }
+    return name == current ? .unchanged : .valid(name)
+}
+
 struct HostRemoteSetupState {
     var nodeState: TailnetNodeState = .stopped
     var status: TailnetNodeStatus?
     var isWindowVisible = false
-    var openedSignInURL: URL?
+    var signInPage: TailnetSignInPage = .notAsked
     var lastJoin: TailnetJoin?
+    var signOutConfirmation: TailnetSignOutConfirmation?
+    var signOutFailure: TailnetSignOutError?
+
+    var openedSignInURL: URL? {
+        guard case let .opened(signInURL) = signInPage else {
+            return nil
+        }
+        return signInURL
+    }
 }

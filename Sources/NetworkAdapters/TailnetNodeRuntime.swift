@@ -75,6 +75,7 @@ actor TailnetNodeRuntime {
     private let now: @Sendable () -> Date
     private(set) var state: TailnetNodeState = .stopped
     private var subscribers: [UUID: AsyncStream<TailnetNodeState>.Continuation] = [:]
+    private var statusSubscribers: [UUID: AsyncStream<TailnetNodeStatus>.Continuation] = [:]
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
     private var failedReadsInARow = 0
@@ -102,6 +103,19 @@ actor TailnetNodeRuntime {
         subscribers[subscriberID] = continuation
         continuation.onTermination = { [weak self] _ in
             Task { await self?.removeSubscriber(subscriberID) }
+        }
+        return stream
+    }
+
+    func statusUpdates() -> AsyncStream<TailnetNodeStatus> {
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: TailnetNodeStatus.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let subscriberID = UUID()
+        statusSubscribers[subscriberID] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeStatusSubscriber(subscriberID) }
         }
         return stream
     }
@@ -248,9 +262,12 @@ actor TailnetNodeRuntime {
             return .superseded
         }
         switch statusRead {
-        case .success:
+        case let .success(status):
             failedReadsInARow = 0
             publish(tailnetNodeState(from: statusRead, now: now()))
+            for subscriber in statusSubscribers.values {
+                subscriber.yield(status)
+            }
             return .succeeded
         case .failure:
             failedReadsInARow += 1
@@ -270,5 +287,9 @@ actor TailnetNodeRuntime {
 
     private func removeSubscriber(_ subscriberID: UUID) {
         subscribers.removeValue(forKey: subscriberID)
+    }
+
+    private func removeStatusSubscriber(_ subscriberID: UUID) {
+        statusSubscribers.removeValue(forKey: subscriberID)
     }
 }

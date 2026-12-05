@@ -45,6 +45,12 @@ public actor HostTailnet {
         await runtime.stateUpdates()
     }
 
+    /// Yields the status of each later node status read, every 2 s while the node runs.
+    /// A failed read and a read that a stop or a reset supersedes yield nothing.
+    public func statusUpdates() async -> AsyncStream<TailnetNodeStatus> {
+        await runtime.statusUpdates()
+    }
+
     public func signIn() async throws(TailnetDriverError) {
         try await runtime.signIn()
     }

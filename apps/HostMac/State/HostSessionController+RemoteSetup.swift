@@ -4,6 +4,63 @@ import TransportCore
 
 extension HostSessionController {
     static let tailnetAdminConsoleURL = URL(string: "https://login.tailscale.com/admin/machines")
+    static let remoteSetupPingInterval: Duration = .seconds(30)
+
+    var tailnetDeviceAdminURL: URL? {
+        let nodeName = remoteSetup.nodeState.runningNode?.nodeName
+            ?? tailnetSettings.nodeName
+            ?? .vetroNode(deviceName: hostDisplayName)
+        return Self.tailnetAdminConsoleURL.flatMap { console in
+            var components = URLComponents(url: console, resolvingAgainstBaseURL: false)
+            components?.queryItems = [URLQueryItem(name: "q", value: nodeName.rawValue)]
+            return components?.url
+        }
+    }
+
+    var remoteSetupExpiryHint: TailnetExpiryHint? {
+        tailnetExpiryHint(
+            keyExpiry: remoteSetup.nodeState.runningNode?.keyExpiry,
+            now: Date(timeIntervalSince1970: TimeInterval(clock()))
+        )
+    }
+
+    var tailnetNodeNameForRename: TailnetNodeName? {
+        tailnetSettings.nodeName ?? remoteSetup.nodeState.runningNode?.nodeName
+    }
+
+    func requestTailnetSignOut() async {
+        if let savedPeers = try? await peerStore.loadPeers() {
+            pairedPeers = savedPeers
+        }
+        remoteSetup.signOutConfirmation = TailnetSignOutConfirmation(pairedPeers: pairedPeers)
+    }
+
+    func cancelTailnetSignOut() {
+        remoteSetup.signOutConfirmation = nil
+    }
+
+    func confirmTailnetSignOut() async {
+        remoteSetup.signOutConfirmation = nil
+        guard let tailnet = hostTailnet else {
+            return
+        }
+        tailnetSettings.setHasStoredSignIn(false)
+        let relayServer = tailnetRelayServer
+        tailnetRelayServer = nil
+        remoteSetup.status = nil
+        remoteSetup.lastJoin = nil
+        do throws(TailnetSignOutError) {
+            try await tailnet.signOut(pairings: peerStore)
+            remoteSetup.signOutFailure = nil
+        } catch {
+            remoteSetup.signOutFailure = error
+        }
+        await relayServer?.stop()
+        applyTailnetNodeState(.signedOut(.notSignedIn))
+        if let savedPeers = try? await peerStore.loadPeers() {
+            pairedPeers = savedPeers
+        }
+    }
 
     var isTailnetAvailable: Bool {
         hostTailnet != nil
@@ -80,22 +137,18 @@ extension HostSessionController {
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
-        guard let tailnet = hostTailnet else {
+        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, let tailnet = hostTailnet else {
             return
         }
-        var pingedNodes: Set<TailnetStableNodeID> = []
-        await withTaskGroup(of: Void.self) { group in
-            for nodeID in pairedPeers.compactMap(\.tailnetNodeID) where pingedNodes.insert(nodeID).inserted {
-                group.addTask {
-                    _ = try? await tailnet.ping(nodeID)
-                }
-            }
-        }
-        await refreshTailnetStatus()
+        remoteSetupWatch = watchRemoteSetup(tailnet)
     }
 
-    func remoteSetupDidClose() {
+    func remoteSetupDidClose() async {
         remoteSetup.isWindowVisible = false
+        let watch = remoteSetupWatch
+        remoteSetupWatch = nil
+        watch?.cancel()
+        await watch?.value
     }
 
     @discardableResult
@@ -112,14 +165,16 @@ extension HostSessionController {
         switch action {
         case .startHosting:
             try? await startHosting()
-        case .signIn, .retry:
+        case .signIn, .renew, .retry:
             await signInToTailnet()
+        case .signOut:
+            await requestTailnetSignOut()
         case .signInAgain:
             await resetTailnetAndSignIn()
         case .cancel:
             await stopTailnetServing()
         case .openAdminConsole:
-            if let adminConsole = Self.tailnetAdminConsoleURL {
+            if let adminConsole = tailnetDeviceAdminURL {
                 openURL(adminConsole)
             }
         }
@@ -205,7 +260,9 @@ extension HostSessionController {
         guard let tailnet = hostTailnet else {
             return
         }
-        remoteSetup.openedSignInURL = nil
+        remoteSetup.signInPage = .asked
+        remoteSetup.signOutFailure = nil
+        openPendingSignInURLIfVisible()
         if !isHosting {
             do {
                 try await startHosting()
@@ -245,13 +302,39 @@ extension HostSessionController {
 
     private func openPendingSignInURLIfVisible() {
         guard remoteSetup.isWindowVisible,
-              case let .awaitingLogin(signInURL, _) = remoteSetup.nodeState,
-              signInURL != remoteSetup.openedSignInURL
+              case let .awaitingLogin(signInURL, reason) = remoteSetup.nodeState,
+              remoteSetup.signInPage.opensByItself(signInURL, reason: reason)
         else {
             return
         }
-        remoteSetup.openedSignInURL = signInURL
+        remoteSetup.signInPage = .opened(signInURL)
         openURL(signInURL)
+    }
+
+    private func watchRemoteSetup(_ tailnet: HostTailnet) -> Task<Void, Never> {
+        Task {
+            let statuses = await tailnet.statusUpdates()
+            async let followed: Void = followRemoteSetupStatuses(statuses)
+            await pingPairedClientsUntilCancelled(through: tailnet)
+            await followed
+        }
+    }
+
+    private func followRemoteSetupStatuses(_ statuses: AsyncStream<TailnetNodeStatus>) async {
+        for await status in statuses {
+            remoteSetup.status = status
+        }
+    }
+
+    private func pingPairedClientsUntilCancelled(through tailnet: HostTailnet) async {
+        while !Task.isCancelled {
+            await ping(Set(pairedPeers.compactMap(\.tailnetNodeID)), through: tailnet)
+            do {
+                try await remoteSetupClock.sleep(for: Self.remoteSetupPingInterval)
+            } catch {
+                return
+            }
+        }
     }
 
     private func discardTailnetRelay(_ relayServer: HostQuicServer) async {
@@ -259,5 +342,15 @@ extension HostSessionController {
             tailnetRelayServer = nil
         }
         await relayServer.stop()
+    }
+}
+
+private func ping(_ nodeIDs: Set<TailnetStableNodeID>, through tailnet: HostTailnet) async {
+    await withTaskGroup(of: Void.self) { group in
+        for nodeID in nodeIDs {
+            group.addTask {
+                _ = try? await tailnet.ping(nodeID)
+            }
+        }
     }
 }

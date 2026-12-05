@@ -2,6 +2,7 @@ import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroHost
@@ -33,6 +34,10 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
 
     func setStatus(_ status: Result<TailnetNodeStatus, TailnetDriverError>) {
         statusResult = status
+    }
+
+    func pingCounts(of nodes: [TailnetStableNodeID]) -> [Int] {
+        nodes.map { node in calls.filter { $0 == .ping(node) }.count }
     }
 
     func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
@@ -161,3 +166,123 @@ let signedOutTailnetStatus = TailnetNodeStatus(
     homeRelayRegion: nil,
     peers: []
 )
+
+final class HostManualClock: Clock {
+    struct Instant: InstantProtocol {
+        let offset: Duration
+
+        func advanced(by duration: Duration) -> Self {
+            Self(offset: offset + duration)
+        }
+
+        func duration(to other: Self) -> Duration {
+            other.offset - offset
+        }
+
+        static func < (lhs: Self, rhs: Self) -> Bool {
+            lhs.offset < rhs.offset
+        }
+    }
+
+    private struct Sleeper {
+        let id: UUID
+        let deadline: Instant
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
+    private struct SleepCountWaiter {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private enum Registration {
+        case cancelled
+        case due([SleepCountWaiter])
+        case waiting([SleepCountWaiter])
+    }
+
+    private struct State {
+        var now = Instant(offset: .zero)
+        var sleepers: [Sleeper] = []
+        var sleepCount = 0
+        var sleepCountWaiters: [SleepCountWaiter] = []
+    }
+
+    private let state = Mutex(State())
+
+    var now: Instant {
+        state.withLock { $0.now }
+    }
+
+    var minimumResolution: Duration {
+        .zero
+    }
+
+    var pendingDeadlines: [Duration] {
+        state.withLock { $0.sleepers.map(\.deadline.offset) }
+    }
+
+    func sleep(until deadline: Instant, tolerance _: Duration?) async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let registration = state.withLock { state -> Registration in
+                    guard !Task.isCancelled else {
+                        return .cancelled
+                    }
+                    state.sleepCount += 1
+                    let reached = state.sleepCountWaiters.filter { $0.count <= state.sleepCount }
+                    state.sleepCountWaiters.removeAll { $0.count <= state.sleepCount }
+                    guard deadline > state.now else {
+                        return .due(reached)
+                    }
+                    state.sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
+                    return .waiting(reached)
+                }
+                switch registration {
+                case .cancelled:
+                    continuation.resume(throwing: CancellationError())
+                case let .due(reached):
+                    reached.forEach { $0.continuation.resume() }
+                    continuation.resume()
+                case let .waiting(reached):
+                    reached.forEach { $0.continuation.resume() }
+                }
+            }
+        } onCancel: {
+            let cancelled = state.withLock { state -> Sleeper? in
+                guard let index = state.sleepers.firstIndex(where: { $0.id == id }) else {
+                    return nil
+                }
+                return state.sleepers.remove(at: index)
+            }
+            cancelled?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    func advance(by duration: Duration) {
+        let due = state.withLock { state -> [Sleeper] in
+            state.now = state.now.advanced(by: duration)
+            let now = state.now
+            let due = state.sleepers.filter { $0.deadline <= now }
+            state.sleepers.removeAll { $0.deadline <= now }
+            return due
+        }
+        due.forEach { $0.continuation.resume() }
+    }
+
+    func waitForSleeps(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isReached = state.withLock { state -> Bool in
+                guard state.sleepCount < count else {
+                    return true
+                }
+                state.sleepCountWaiters.append(SleepCountWaiter(count: count, continuation: continuation))
+                return false
+            }
+            if isReached {
+                continuation.resume()
+            }
+        }
+    }
+}

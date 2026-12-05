@@ -12,7 +12,9 @@ struct HostRemoteSetupTests {
     @Test("Each Tailnet Node state gives exactly one Remote Setup action and one plain line")
     func eachNodeStateMapsToOneActionAndLine() throws {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
-        let signIn = RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
+        let waitingURL = try #require(URL(string: "https://login.tailscale.com/a/4d5e6f"))
+        let signIn = RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false)
+        let renew = RemoteSetupStep(line: "Sign-in expired", action: .renew, showsProgress: false)
         let cases: [(TailnetNodeState, RemoteSetupStep)] = try [
             (.stopped, signIn),
             (.signedOut(.notSignedIn), signIn),
@@ -25,10 +27,11 @@ struct HostRemoteSetupTests {
                 .awaitingApproval,
                 RemoteSetupStep(line: "Waiting for approval", action: .openAdminConsole, showsProgress: false)
             ),
-            (.signedOut(.keyExpired), RemoteSetupStep(line: "Sign-in expired", action: .signIn, showsProgress: false)),
+            (.signedOut(.keyExpired), renew),
+            (.awaitingLogin(waitingURL, reason: .keyExpired), renew),
             (
                 .running(makeTailnetSelf()),
-                RemoteSetupStep(line: "Signed in as owner@example.com", action: nil, showsProgress: false)
+                RemoteSetupStep(line: "Signed in as owner@example.com", action: .signOut, showsProgress: false)
             ),
             (
                 .failed(.controlUnreachable),
@@ -116,37 +119,6 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
         #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
-    }
-
-    @Test("One open of Remote Setup pings each paired Client with a saved node ID once, then reads status")
-    func openPingsEachPairedClientOnceThenReadsStatus() async throws {
-        let clientA = try TailnetStableNodeID(validating: "CLIENTA1")
-        let clientB = try TailnetStableNodeID(validating: "CLIENTB2")
-        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            makePairedPeer(name: "iPhone", tailnetNodeID: clientA),
-            makePairedPeer(name: "iPad", tailnetNodeID: clientB),
-            makePairedPeer(name: "LAN iPhone", tailnetNodeID: nil)
-        ])
-        let controller = HostSessionController(
-            hostStaticKey: NoisePrivateKey(),
-            enableBonjour: false,
-            peerStore: peerStore,
-            hostTailnet: makeFakeHostTailnet(driver: driver)
-        )
-
-        await controller.remoteSetupDidOpen()
-
-        let calls = await driver.calls
-        let pinged = calls.compactMap { call -> TailnetStableNodeID? in
-            guard case let .ping(node) = call else {
-                return nil
-            }
-            return node
-        }
-        #expect(pinged.sorted { $0.rawValue < $1.rawValue } == [clientA, clientB])
-        #expect(calls.last == .status)
-        #expect(controller.remoteSetup.status?.homeRelayRegion == "lhr")
     }
 
     @Test("A pending sign-in URL opens in the browser once, and only while the window shows")
@@ -263,8 +235,8 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
-    @Test("With the window closed, the menu bar asks for sign-in until Vetro opens the sign-in page")
-    func closedWindowSummaryAsksForSignInUntilThePageOpens() async throws {
+    @Test("With the window closed, the menu bar says Not signed in until Vetro opens the sign-in page")
+    func closedWindowSummarySaysNotSignedInUntilThePageOpens() async throws {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let opened = Mutex<[URL]>([])
         let controller = try makeRemoteSetupHost(
@@ -275,13 +247,14 @@ struct HostRemoteSetupTests {
         try await controller.startHosting(port: 0)
 
         controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
-        #expect(controller.tailscaleStatusSummary == "Sign in to your tailnet")
+        #expect(controller.tailscaleStatusSummary == "Not signed in")
         #expect(opened.withLock { $0 }.isEmpty)
 
         await controller.remoteSetupDidOpen()
         controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
         #expect(controller.tailscaleStatusSummary == "Finish sign-in in your browser")
         #expect(opened.withLock { $0 } == [signInURL])
+        await controller.remoteSetupDidClose()
         await controller.stopHosting()
     }
 
@@ -338,7 +311,9 @@ struct HostRemoteSetupTests {
 func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
     tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
+    peerStore: any PeerStore = InMemoryPeerStore(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
+    remoteSetupClock: any Clock<Duration> = ContinuousClock(),
     openURL: @escaping @MainActor (URL) -> Void = { _ in },
     cloudflareConfigStore: HostCloudflareConfigStore? = nil
 ) -> HostSessionController {
@@ -346,7 +321,7 @@ func makeRemoteSetupHost(
         hostStaticKey: NoisePrivateKey(),
         hostName: "Studio Mac",
         enableBonjour: false,
-        peerStore: InMemoryPeerStore(),
+        peerStore: peerStore,
         accessibilityChecker: StubAccessibilityChecker(trusted: true),
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         lanAddressResolver: { "192.168.1.42" },
@@ -354,6 +329,7 @@ func makeRemoteSetupHost(
         tailnetSettings: tailnetSettings,
         cloudflareConfigStore: cloudflareConfigStore,
         clock: clock,
+        remoteSetupClock: remoteSetupClock,
         openURL: openURL
     )
 }
