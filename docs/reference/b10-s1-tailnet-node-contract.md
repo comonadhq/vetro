@@ -106,14 +106,21 @@ It also maps the criteria of B10/S1 to automated controls.
 - `clientNodeCommand` gives `run` only for the Personal tier in the foreground (`Sources/TransportCore/TailnetNodeState.swift`).
 - It gives `stop` for the Free tier, and for the Personal tier in the background.
 - `stop` closes each node socket and keeps the sign-in. `logout` removes the sign-in (`TailnetNodeDriver` in `Sources/NetworkAdapters/TailnetNodeDriver.swift`).
+- The Remote access switch also gives `stop` when it is off (`ClientTailnet.apply` in `Sources/NetworkAdapters/ClientTailnet.swift`).
+- With `run`, the node starts at launch or at foreground return only when the device has a stored sign-in (`hasStoredSignIn` in `apps/ClientApple/State/ClientTailnetSettings.swift`).
+- With no stored sign-in, the node starts only when the user starts the join flow. So the device contacts Tailscale only after the user asks.
+- The Host follows the same rule at hosting start (`hasStoredSignIn` in `apps/HostMac/State/HostTailnetSettings.swift`). Its node starts on Sign in to your tailnet.
+- Each app sets the stored sign-in when its node runs. The Client clears it before Use another account signs the node out (`useAnotherTailnetAccount` in `apps/ClientApple/State/WorkspaceStore+Tailnet.swift`).
 
 ## Remote Setup and Client join
 
-- Remote Setup window: added by the Remote Setup and join flow changes.
-- Client join flow: added by the Remote Setup and join flow changes.
+- `remoteSetupStep` maps each node state to one Remote Setup action and one plain line (`apps/HostMac/State/HostRemoteSetupState.swift`). The window is `RemoteSetupView` in `apps/HostMac/UI/RemoteSetupView.swift`.
+- `reachHost` maps the tier, the switch, the node state, the signer account, the Session and the peer status to one reach case (`Sources/TransportCore/TailnetReach.swift`).
+- The join card, the Host row word, the Tailscale page and the Connection Check reach card read that reach case (`apps/ClientApple/UI/TailnetJoinCardView.swift` and `apps/ClientApple/UI/TailnetPageView.swift`).
 
 ## Acceptance criteria
 
 - The QR of the Host advertises `ts://<node>.<tailnet>.ts.net` with no port and with the `nid` field. The Client pairs and reconnects on that route [criterion:TN-ROUTE-1].
 - The encoded QR keys are equal to the v2 allowlist, and no field value starts with `tskey-` [criterion:TN-QR-1].
 - When whois denies a tailnet peer, its dial fails before Noise with 0 saved Pairings. A dial from the LAN does no whois [criterion:TN-WHOIS-1].
+- A Free Client, a Client in the background and a Client with the Remote access switch off run no node. A device with no stored sign-in starts its node only after the user asks [criterion:TN-CLIENT-1].

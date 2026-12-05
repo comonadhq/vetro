@@ -16,7 +16,7 @@ struct ClientTailnetTests {
     }
 
     @Test(
-        "Free, a drop to Free, the background, the switch off and no stored sign-in each leave 0 node sockets",
+        "Free, a drop to Free, the background, the switch off and no stored sign-in each leave 0 node sockets [control:tn-client-node-gate]",
         arguments: [
             LifecycleRow(
                 testDescription: "Free",

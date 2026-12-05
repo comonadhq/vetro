@@ -20,6 +20,7 @@
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
+    "Tests/NetworkAdaptersTests/ClientTailnetTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
     "Tests/NetworkAdaptersTests/OrderedRouteProbeTests.swift",
@@ -391,6 +392,12 @@
       "criterion": "TN-WHOIS-1",
       "controls": [
         "ts-whois-policy-gate"
+      ]
+    },
+    {
+      "criterion": "TN-CLIENT-1",
+      "controls": [
+        "tn-client-node-gate"
       ]
     }
   ],

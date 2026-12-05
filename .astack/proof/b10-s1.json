@@ -24,6 +24,7 @@
     { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TN-WHOIS-1" },
     { "path": "Sources/NetworkAdapters/HostTailnet.swift", "obligation": "TN-WHOIS-1" },
     { "path": "Sources/NetworkAdapters/PeerStore.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/ClientTailnet.swift", "obligation": "TN-CLIENT-1" },
     { "path": "Sources/NetworkAdapters/Tailnet*.swift", "obligation": "TN-ROUTE-1" },
     { "path": "Sources/NetworkAdapters/Tailscale*.swift", "obligation": "TS-HOST-1" },
     { "path": "Sources/NetworkAdapters/ConnectionCheck*.swift", "obligation": "TS-DIAG-1" },
@@ -80,7 +81,7 @@
     ],
     "controls": {
       "matrix": ".astack/matrix.json",
-      "criteria": ["TN-ROUTE-1", "TN-QR-1", "TN-WHOIS-1", "TS-HOST-1", "TS-QUIC-1", "TS-DIAG-1", "REL-XC-1", "REL-HOST-4"]
+      "criteria": ["TN-ROUTE-1", "TN-QR-1", "TN-WHOIS-1", "TN-CLIENT-1", "TS-HOST-1", "TS-QUIC-1", "TS-DIAG-1", "REL-XC-1", "REL-HOST-4"]
     }
   },
   "category": {
