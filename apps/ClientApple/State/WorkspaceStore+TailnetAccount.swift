@@ -30,7 +30,7 @@ extension WorkspaceStore {
         guard !deviceName.isEmpty, deviceName != clientDeviceName else {
             return
         }
-        tailnetSettings.setDeviceName(deviceName)
+        setClientDeviceName(deviceName)
         let nodeName = TailnetNodeName.vetroNode(deviceName: clientDeviceName)
         tailnetSettings.setNodeName(nodeName)
         await tailnetPolicyTail?.value

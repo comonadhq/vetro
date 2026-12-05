@@ -1,5 +1,7 @@
 import Foundation
 import NetworkAdapters
+import Observation
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -292,6 +294,29 @@ extension ClientTailnetPageTests {
         #expect(!FileManager.default.fileExists(atPath: nodeState.stateFile.path(percentEncoded: false)))
         #expect(settings.hasStoredSignIn == false)
         #expect(store.tailnetNodeState == .signedOut(.notSignedIn))
+    }
+
+    @Test("A device name that the sign-in sheet saves reaches each observer of the device name on the page")
+    func signInSheetDeviceNameReachesThePage() async throws {
+        let settings = try makeIsolatedTailnetSettings()
+        settings.setDeviceName("iPhone 17 Pro")
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver),
+            settings: settings
+        )
+        let pageSawNewName = Mutex(false)
+        withObservationTracking {
+            _ = store.clientDeviceName
+        } onChange: {
+            pageSawNewName.withLock { $0 = true }
+        }
+
+        await store.signInToTailnet(deviceName: "Studio Phone")
+
+        #expect(pageSawNewName.withLock { $0 })
+        #expect(store.clientDeviceName == "Studio Phone")
     }
 
     @Test("A rename keeps one device name for the node and Hello, restarts the node with it and stays after a relaunch")

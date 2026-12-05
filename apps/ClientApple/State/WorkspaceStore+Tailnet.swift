@@ -236,7 +236,7 @@ extension WorkspaceStore {
             lastErrorMessage = "Remote access is not available on this device."
             return
         }
-        tailnetSettings.setDeviceName(deviceName)
+        setClientDeviceName(deviceName)
         await runTailnetSignIn(clientTailnet)
     }
 

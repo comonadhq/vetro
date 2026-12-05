@@ -137,6 +137,11 @@ private struct TailnetDeviceNameRow: View {
                 save()
             }
         }
+        .onChange(of: store.clientDeviceName) { _, name in
+            if !isEditing {
+                draft = name
+            }
+        }
     }
 
     private func save() {
