@@ -63,12 +63,13 @@ It also maps the criteria of B10/S1 to automated controls.
 - Before each start, the node turns on `TS_NO_LOGS_NO_SUPPORT` (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
 - Before each start, the node also unsets `TS_AUTHKEY`, `TS_AUTH_KEY`, `TS_CLIENT_SECRET`, `TS_CLIENT_ID`, `TS_ID_TOKEN` and `TS_AUDIENCE`.
 - The node sets `Logf` and `UserLogf` of its `tsnet.Server` to `logger.Discard` (`New` in `Packages/VetroTailnet/go/node/node.go`).
-- `tsnet` still writes each backend log line to a log buffer in the state directory, because the build keeps the logtail feature (`scripts/build-tailnet-xcframework.sh`).
-- The log buffer is the files `tailscaled.log1.txt` and `tailscaled.log2.txt`, with mode `0600` and 50 MiB or less together (`startLogger` in `tailscale.com/tsnet` v1.106.3).
-- AES-256-GCM does not seal the log buffer. Its plaintext lines hold the tailnet addresses, the MagicDNS name and the node name.
-- `tsnet` also writes the plaintext file `tailscaled.log.conf` in the state directory. It holds the `Collection`, `PublicID` and `PrivateID` of the node log.
+- The file `Packages/VetroTailnet/go/build-tags` holds the Go build tags of the node, `ts_omit_logtail`. The xcframework build, the Go tests and CI read the tags from that file.
+- `ts_omit_logtail` removes the logtail feature, so `tsnet` writes no log buffer (`tailscaled.log1.txt`, `tailscaled.log2.txt`) and no `tailscaled.log.conf` (`startLogger` in `tailscale.com/tsnet` v1.106.3).
+- A node start fails with `ErrLogTailLinked` when the build keeps the logtail feature (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
+- While the node runs and after it stops, its state directory holds only `vetro-node.state` (`TestNodeStateDirectoryHoldsOnlyTheSealedStateFile` in `Packages/VetroTailnet/go/node/logservice_test.go`).
+- That test also shows that no file in the state directory holds the node name or a tailnet address in plaintext.
+- The test builds the node as a plain binary with the tags in `build-tags`, because `tsnet` writes no log buffer in a `go test` binary.
 - `TS_NO_LOGS_NO_SUPPORT` stops the log upload, so the node sends no request to the log service (`TestNodeSendsNoRequestToTheLogService` in `Packages/VetroTailnet/go/node/logservice_test.go`).
-- `tsnet` writes no log buffer in a `go test` binary, so a Go test of the node does not see these files.
 - The runtime reads the node status each 2 s. After a failed read, it doubles the delay, up to 60 s (`Sources/NetworkAdapters/TailnetNodeRuntime.swift`).
 
 ## Peer paths

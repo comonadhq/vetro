@@ -40,6 +40,14 @@ The script builds the macOS, iOS and iOS Simulator slices into `Packages/VetroTa
 
 `project.yml` links that path into both apps. So the xcframework must exist before you run `xcodegen generate --project apps`. The package tests (`swift test --package-path Packages/VetroTailnet`) also need it.
 
+The script builds with the Go build tags in `Packages/VetroTailnet/go/build-tags`. That file holds one comma-separated line, `ts_omit_logtail`. The tag removes the node log buffer, which writes plaintext node logs to the state directory. A node from a build without the tag does not start.
+
+Run the Go tests with the same tags:
+
+```sh
+go -C Packages/VetroTailnet/go test -tags "$(tr -d '[:space:]' < Packages/VetroTailnet/go/build-tags)" ./...
+```
+
 The script runs Go in a fixed environment, so two builds give the same bytes:
 
 - It sets `umask 022`, because `ar` writes the file mode of each object into its archive member header.

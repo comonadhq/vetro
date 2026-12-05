@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -42,6 +43,14 @@ func run(ctx context.Context, mode, controlURL, dir string) error {
 	}
 }
 
+func holdWhileStdinIsOpen() error {
+	if _, err := fmt.Println("running"); err != nil {
+		return err
+	}
+	_, err := io.Copy(io.Discard, os.Stdin)
+	return err
+}
+
 func runVetroNode(ctx context.Context, controlURL, dir string) error {
 	n, err := node.New(node.Config{Hostname: "lognode-vetro", Dir: dir, StateKey: [32]byte{0x4c}, ControlURL: controlURL})
 	if err != nil {
@@ -53,7 +62,7 @@ func runVetroNode(ctx context.Context, controlURL, dir string) error {
 	for {
 		st, err := n.Status(ctx)
 		if err == nil && st.BackendState == "Running" {
-			return n.Close()
+			return errors.Join(holdWhileStdinIsOpen(), n.Close())
 		}
 		select {
 		case <-ctx.Done():
@@ -68,5 +77,5 @@ func runStockNode(ctx context.Context, controlURL, dir string) error {
 	if _, err := s.Up(ctx); err != nil {
 		return errors.Join(err, s.Close())
 	}
-	return s.Close()
+	return errors.Join(holdWhileStdinIsOpen(), s.Close())
 }

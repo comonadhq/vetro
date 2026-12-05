@@ -1,12 +1,16 @@
 package node
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +22,8 @@ import (
 )
 
 const logNodeRunLimit = 2 * time.Minute
+
+var tailnetAddressText = regexp.MustCompile(`100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}|fd7a:115c:a1e0:`)
 
 type proxyRecorder struct {
 	mu       sync.Mutex
@@ -39,11 +45,20 @@ func (p *proxyRecorder) take() []string {
 	return requests
 }
 
-func buildLogNode(t *testing.T) string {
+func productionBuildTags(t *testing.T) string {
+	t.Helper()
+	tags, err := os.ReadFile(filepath.Join("..", "build-tags"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(tags))
+}
+
+func buildLogNode(t *testing.T, tags string) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "lognode")
-	if out, err := exec.Command("go", "build", "-o", bin, "./testdata/lognode").CombinedOutput(); err != nil {
-		t.Fatalf("build the log node: %v\n%s", err, out)
+	if out, err := exec.Command("go", "build", "-tags", tags, "-o", bin, "./testdata/lognode").CombinedOutput(); err != nil {
+		t.Fatalf("build the log node with tags %q: %v\n%s", tags, err, out)
 	}
 	return bin
 }
@@ -53,12 +68,12 @@ func logNodeEnvironment(proxyURL string) []string {
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
-		case "TS_NO_LOGS_NO_SUPPORT", "TS_LOG_TARGET", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY":
+		case "TS_NO_LOGS_NO_SUPPORT", "TS_LOG_TARGET", "TS_DEBUG_LOGTAIL_FLUSHDELAY", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY":
 			continue
 		}
 		env = append(env, entry)
 	}
-	return append(env, "HTTPS_PROXY="+proxyURL, "HTTP_PROXY="+proxyURL, "TS_DEBUG_LOGTAIL_FLUSHDELAY=0s")
+	return append(env, "HTTPS_PROXY="+proxyURL, "HTTP_PROXY="+proxyURL)
 }
 
 func logServiceRequests(t *testing.T, bin, mode string, control *testcontrol.Server, proxyURL string, proxy *proxyRecorder) []string {
@@ -66,7 +81,7 @@ func logServiceRequests(t *testing.T, bin, mode string, control *testcontrol.Ser
 	ctx, cancel := context.WithTimeout(t.Context(), logNodeRunLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", control.BaseURL(), "-dir", filepath.Join(t.TempDir(), mode))
-	cmd.Env = logNodeEnvironment(proxyURL)
+	cmd.Env = append(logNodeEnvironment(proxyURL), "TS_DEBUG_LOGTAIL_FLUSHDELAY=0s")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("log node in mode %s: %v\n%s", mode, err, out)
 	}
@@ -80,12 +95,97 @@ func TestNodeSendsNoRequestToTheLogService(t *testing.T) {
 	proxy := &proxyRecorder{}
 	proxyServer := httptest.NewServer(proxy)
 	t.Cleanup(proxyServer.Close)
-	bin := buildLogNode(t)
 
-	if requests := logServiceRequests(t, bin, "vetro", control, proxyServer.URL, proxy); len(requests) != 0 {
+	vetro := buildLogNode(t, productionBuildTags(t))
+	if requests := logServiceRequests(t, vetro, "vetro", control, proxyServer.URL, proxy); len(requests) != 0 {
 		t.Errorf("a Vetro node sent %q to the log service; want 0 requests", requests)
 	}
-	if requests := logServiceRequests(t, bin, "stock", control, proxyServer.URL, proxy); len(requests) == 0 {
+	stock := buildLogNode(t, "")
+	if requests := logServiceRequests(t, stock, "stock", control, proxyServer.URL, proxy); len(requests) == 0 {
 		t.Errorf("positive control: a stock tsnet node sent no request to %s through the proxy", logtail.DefaultHost)
+	}
+}
+
+type stateDirectoryScan struct {
+	files     []string
+	plaintext []string
+}
+
+func scanStateDirectory(t *testing.T, dir, nodeName string) stateDirectoryScan {
+	t.Helper()
+	var scan stateDirectoryScan
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		scan.files = append(scan.files, rel)
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(content, []byte(nodeName)) {
+			scan.plaintext = append(scan.plaintext, rel+" holds the node name")
+		}
+		if address := tailnetAddressText.Find(content); address != nil {
+			scan.plaintext = append(scan.plaintext, rel+" holds the tailnet address "+string(address))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scan
+}
+
+func scanWhileRunningAndAfterExit(t *testing.T, bin, mode, controlURL, nodeName string) (running, exited stateDirectoryScan) {
+	t.Helper()
+	proxyServer := httptest.NewServer(&proxyRecorder{})
+	defer proxyServer.Close()
+	dir := filepath.Join(t.TempDir(), mode)
+	ctx, cancel := context.WithTimeout(t.Context(), logNodeRunLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-mode", mode, "-control", controlURL, "-dir", dir)
+	cmd.Env = logNodeEnvironment(proxyServer.URL)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := bufio.NewReader(stdout).ReadString('\n'); line != "running\n" {
+		stdin.Close()
+		t.Fatalf("log node in mode %s printed %q, %v; want running\nwait: %v\n%s", mode, line, err, cmd.Wait(), stderr.Bytes())
+	}
+	running = scanStateDirectory(t, dir, nodeName)
+	stdin.Close()
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("log node in mode %s: %v\n%s", mode, err, stderr.Bytes())
+	}
+	return running, scanStateDirectory(t, dir, nodeName)
+}
+
+func TestNodeStateDirectoryHoldsOnlyTheSealedStateFile(t *testing.T) {
+	control := startControl(t, nil)
+
+	running, exited := scanWhileRunningAndAfterExit(t, buildLogNode(t, productionBuildTags(t)), "vetro", control.BaseURL(), "lognode-vetro")
+	for phase, scan := range map[string]stateDirectoryScan{"while the node runs": running, "after the node exits": exited} {
+		if !slices.Equal(scan.files, []string{stateFileName}) || len(scan.plaintext) != 0 {
+			t.Errorf("%s, the state directory holds %q with plaintext %q; want only %s with none", phase, scan.files, scan.plaintext, stateFileName)
+		}
+	}
+
+	if stock, _ := scanWhileRunningAndAfterExit(t, buildLogNode(t, ""), "stock", control.BaseURL(), "lognode-stock"); len(stock.plaintext) == 0 {
+		t.Errorf("positive control: the scan finds no node name or tailnet address in %q of a running stock node", stock.files)
 	}
 }

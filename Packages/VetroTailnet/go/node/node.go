@@ -14,6 +14,7 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/envknob"
+	"tailscale.com/feature/buildfeatures"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tailcfg"
@@ -33,6 +34,7 @@ const (
 
 var (
 	ErrInvalidConfig    = errors.New("node: invalid config")
+	ErrLogTailLinked    = errors.New("node: this build keeps the tsnet log buffer, which writes plaintext node logs; build with the tags in Packages/VetroTailnet/go/build-tags")
 	ErrNotStarted       = errors.New("node: not started")
 	ErrClosed           = errors.New("node: closed")
 	ErrPeerNotFound     = errors.New("node: no peer has this stable node ID")
@@ -127,6 +129,9 @@ func (n *Node) Start() error {
 // A setenv from Swift after the Go runtime loads never reaches os.Getenv in
 // tsnet, so the node sets its knobs from Go before each start.
 func prepareNodeEnvironment() error {
+	if buildfeatures.HasLogTail {
+		return ErrLogTailLinked
+	}
 	envknob.SetNoLogsNoSupport()
 	for _, name := range []string{"TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_SECRET", "TS_CLIENT_ID", "TS_ID_TOKEN", "TS_AUDIENCE"} {
 		if err := os.Unsetenv(name); err != nil {

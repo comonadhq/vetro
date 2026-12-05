@@ -44,6 +44,10 @@ esac
 GO_BIN=$(command -v go) || fail "go is not on PATH"
 GO_DIRECTIVE=$(sed -n 's/^go //p' "$PACKAGE_DIR/go/go.mod")
 [ -n "$GO_DIRECTIVE" ] || fail "$PACKAGE_DIR/go/go.mod has no go directive"
+GO_TAGS_FILE="$PACKAGE_DIR/go/build-tags"
+[ -f "$GO_TAGS_FILE" ] || fail "$GO_TAGS_FILE is missing"
+GO_TAGS=$(tr -d '[:space:]' <"$GO_TAGS_FILE")
+[ -n "$GO_TAGS" ] || fail "$GO_TAGS_FILE has no build tags"
 TOOLCHAIN="go$GO_DIRECTIVE"
 GOMODCACHE_DIR=$("$GO_BIN" env GOMODCACHE)
 GOPROXY_VALUE=$("$GO_BIN" env GOPROXY)
@@ -81,6 +85,7 @@ run_fixed_env() {
 
 print_toolchain() {
   echo "go: $(run_fixed_env go env GOVERSION)"
+  echo "go build tags: $GO_TAGS"
   echo "xcode build: $XCODE_BUILD"
   echo "clang: $(xcrun --sdk macosx clang --version | head -n 1)"
   local sdk
@@ -110,6 +115,7 @@ build_slice() {
     CGO_LDFLAGS="-isysroot $sysroot -target $target" \
     go -C "$src" build \
     -buildmode=c-archive \
+    -tags "$GO_TAGS" \
     -trimpath \
     -buildvcs=false \
     -ldflags='-buildid= -s -w' \
