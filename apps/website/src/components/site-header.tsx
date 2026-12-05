@@ -22,7 +22,7 @@ export function SiteHeader() {
           className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight"
           href="/"
         >
-          <VetroMark className="aspect-[752/530] h-6 w-auto" />
+          <VetroMark className="size-8" />
           Vetro
         </Link>
         <nav aria-label="Site" className="hidden items-center gap-4 lg:flex">
