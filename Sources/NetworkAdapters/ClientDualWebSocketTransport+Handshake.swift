@@ -338,10 +338,7 @@ extension ClientDualWebSocketTransport {
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
         do throws(NetworkAdapterError) {
-            try await withSocketDeadline(
-                deadline,
-                lifetime: lifetime
-            ) {
+            try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
                 try await task.send(.data(data))
             }
         } catch {
