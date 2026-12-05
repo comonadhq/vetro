@@ -15,7 +15,7 @@ struct TransportIntegrationTests {
     func hostQuicServerEnforcesTailscaleWhoisBeforeNoiseHandshake() async throws {
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
-        let fakeLocalAPI = StubTailscaleLocalAPIClient(
+        let fakeVerifier = StubTailnetPeerVerifier(
             whoisByAddress: [
                 "100.80.12.99": .success(
                     TailscalePeerIdentity(nodeID: "n-denied", loginName: "intruder@example.com", isOnline: true)
@@ -31,7 +31,7 @@ struct TransportIntegrationTests {
             hostStaticKey: hostKey,
             peerStore: peerStore,
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailscaleLocalAPIClient: fakeLocalAPI,
+            tailnetPeerVerifier: fakeVerifier,
             tailscalePeerPolicy: .allowedLogins(["alex@example.com"]),
             remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
         )
@@ -46,7 +46,7 @@ struct TransportIntegrationTests {
         let ticket = await server.beginPairing(mode: .qrCode)
         try await expectTailscaleDeniedPairing(port: port, hostKey: hostKey.publicKey, psk: ticket.preSharedKey)
         #expect(try await peerStore.loadPeers().isEmpty)
-        #expect(await fakeLocalAPI.whoisCallCount == 1)
+        #expect(await fakeVerifier.whoisCallCount == 1)
 
         simulatedRemote.withLock { $0 = "100.80.12.10" }
         let authorizedClient = ClientQuicTransport()
@@ -63,9 +63,9 @@ struct TransportIntegrationTests {
         await authorizedClient.close()
 
         simulatedRemote.withLock { $0 = "192.168.1.25" }
-        let whoisBeforeLAN = await fakeLocalAPI.whoisCallCount
+        let whoisBeforeLAN = await fakeVerifier.whoisCallCount
         _ = try await authorizedClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        #expect(await fakeLocalAPI.whoisCallCount == whoisBeforeLAN)
+        #expect(await fakeVerifier.whoisCallCount == whoisBeforeLAN)
         try await waitForNetworkTestCondition(label: "LAN") { connectedKinds.withLock { $0.count >= 2 } }
         #expect(connectedKinds.withLock { $0.last } == .localNetwork)
         await authorizedClient.close()
@@ -98,13 +98,13 @@ struct TransportIntegrationTests {
         )
         let activeSessionIDBeforeProbe = await server.activeSessionID
         let dualWSSServer = await HostDualWebSocketServer(arbiter: server.arbiter)
-        let dualWSSPort = try await dualWSSServer.listen(port: 0)
+        let wssPort = try await dualWSSServer.listen(port: 0)
         defer { Task { await dualWSSServer.stop() } }
 
-        let engine = makeLoopbackConnectionCheckEngine(clientKey: clientKey, dualWSSPort: dualWSSPort)
-        let routes: [TransportRoute] = [
+        let engine = makeLoopbackConnectionCheckEngine(clientKey: clientKey, tailnetPort: port, dualWSSPort: wssPort)
+        let routes: [TransportRoute] = try [
             .localNetwork(host: "127.0.0.1", port: port),
-            .tailscaleDirect(host: "127.0.0.1", port: port),
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
 
@@ -136,7 +136,7 @@ struct TransportIntegrationTests {
     @Test("Tightening TailscalePeerPolicy disconnects an active unauthorized Tailscale session")
     func tighteningTailscalePolicyDisconnectsActiveTailscaleSession() async throws {
         let hostKey = NoisePrivateKey()
-        let fakeLocalAPI = StubTailscaleLocalAPIClient(
+        let fakeVerifier = StubTailnetPeerVerifier(
             whoisByAddress: [
                 "100.80.12.10": .success(
                     TailscalePeerIdentity(nodeID: "n-1", loginName: "guest@example.com", isOnline: true)
@@ -147,7 +147,7 @@ struct TransportIntegrationTests {
             hostStaticKey: hostKey,
             peerStore: InMemoryPeerStore(),
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailscaleLocalAPIClient: fakeLocalAPI,
+            tailnetPeerVerifier: fakeVerifier,
             tailscalePeerPolicy: .anyOnlineTailnetPeer,
             remoteAddressExtractor: { _ in "100.80.12.10" }
         )
@@ -178,7 +178,7 @@ struct TransportIntegrationTests {
             hostStaticKey: hostKey,
             peerStore: peerStore,
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailscaleLocalAPIClient: nil,
+            tailnetPeerVerifier: nil,
             remoteAddressExtractor: { _ in "100.80.12.50" }
         )
         let unconfiguredPort = try await unconfiguredServer.listen()
@@ -191,12 +191,12 @@ struct TransportIntegrationTests {
         )
         #expect(try await peerStore.loadPeers().isEmpty)
 
-        let gatedLocalAPI = GatedWhoisLocalAPIClient()
+        let gatedVerifier = GatedWhoisPeerVerifier()
         let gatedServer = HostQuicServer(
             hostStaticKey: hostKey,
             peerStore: peerStore,
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailscaleLocalAPIClient: gatedLocalAPI,
+            tailnetPeerVerifier: gatedVerifier,
             remoteAddressExtractor: { _ in "100.80.12.51" }
         )
         let gatedPort = try await gatedServer.listen()
@@ -211,9 +211,9 @@ struct TransportIntegrationTests {
                 clientName: "Stop Race Phone"
             )
         }
-        await gatedLocalAPI.waitUntilWhoisEntered()
+        await gatedVerifier.waitUntilWhoisEntered()
         await gatedServer.stop()
-        await gatedLocalAPI.releaseWhois()
+        await gatedVerifier.releaseWhois()
         await #expect(throws: NetworkAdapterError.self) {
             _ = try await pairTask.value
         }
@@ -222,16 +222,19 @@ struct TransportIntegrationTests {
     }
 
     @Test("ConnectionCheckEngine maps stalled probes to bounded timeout unreachable status")
-    func connectionCheckMapsStalledProbeToTimeout() async {
+    func connectionCheckMapsStalledProbeToTimeout() async throws {
         let hostKey = NoisePrivateKey().publicKey
-        let engine = ConnectionCheckEngine { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
-            try await runWithTimeout(seconds: timeoutSeconds) {
-                try await Task.sleep(for: .seconds(5))
-                return 0
+        let engine = ConnectionCheckEngine(
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "100.80.12.5", port: 7443) },
+            probeQUIC: { _, _, _, timeoutSeconds throws(NetworkAdapterError) in
+                try await runWithTimeout(seconds: timeoutSeconds) {
+                    try await Task.sleep(for: .seconds(5))
+                    return 0
+                }
             }
-        }
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "100.80.12.5", port: 7443),
+        )
+        let result = try await engine.diagnoseRoute(
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey,
             canUseBYORemote: true,
             timeoutSeconds: 0.1
@@ -256,15 +259,18 @@ struct TransportIntegrationTests {
             hostStaticKey: hostKey,
             peerStore: peerStore,
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
-            tailscaleLocalAPIClient: nil,
+            tailnetPeerVerifier: nil,
             remoteAddressExtractor: { _ in "100.80.12.77" }
         )
         let port = try await server.listen()
         defer { Task { await server.stop() } }
 
-        let engine = ConnectionCheckEngine(clientStaticKey: clientKey)
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "127.0.0.1", port: port),
+        let engine = ConnectionCheckEngine(
+            clientStaticKey: clientKey,
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: port) }
+        )
+        let result = try await engine.diagnoseRoute(
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
             hostPublicKey: hostKey.publicKey,
             canUseBYORemote: true,
             timeoutSeconds: 2.0
@@ -279,7 +285,7 @@ struct TransportIntegrationTests {
     func tighteningPolicyDuringManualSASWaitRejectsActivation() async throws {
         let hostKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
-        let fakeLocalAPI = StubTailscaleLocalAPIClient(
+        let fakeVerifier = StubTailnetPeerVerifier(
             whoisByAddress: [
                 "100.80.12.10": .success(
                     TailscalePeerIdentity(nodeID: "n-1", loginName: "guest@example.com", isOnline: true)
@@ -292,7 +298,7 @@ struct TransportIntegrationTests {
             peerStore: peerStore,
             configuration: HostQuicConfiguration(hostName: "Studio Mac", defaultInputEnabled: true),
             manualSASVerifier: { _ in await approvalGate.waitForDecision() },
-            tailscaleLocalAPIClient: fakeLocalAPI,
+            tailnetPeerVerifier: fakeVerifier,
             tailscalePeerPolicy: .anyOnlineTailnetPeer,
             remoteAddressExtractor: { _ in "100.80.12.10" }
         )
@@ -408,16 +414,12 @@ private func assertPersonalConnectionCheck(_ results: [RouteDiagnosticResult]) {
     }
 }
 
-private actor StubTailscaleLocalAPIClient: TailscaleLocalAPIClient {
+private actor StubTailnetPeerVerifier: TailnetPeerVerifier {
     private let whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]
     private(set) var whoisCallCount = 0
 
     init(whoisByAddress: [String: Result<TailscalePeerIdentity, NetworkAdapterError>]) {
         self.whoisByAddress = whoisByAddress
-    }
-
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
-        TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
     }
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
@@ -430,7 +432,7 @@ private actor StubTailscaleLocalAPIClient: TailscaleLocalAPIClient {
     }
 }
 
-private actor GatedWhoisLocalAPIClient: TailscaleLocalAPIClient {
+private actor GatedWhoisPeerVerifier: TailnetPeerVerifier {
     private var entered = false
     private var enteredWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
@@ -449,10 +451,6 @@ private actor GatedWhoisLocalAPIClient: TailscaleLocalAPIClient {
         released = true
         releaseWaiter?.resume()
         releaseWaiter = nil
-    }
-
-    func fetchSelfStatus() async throws(NetworkAdapterError) -> TailscaleSelfStatus {
-        TailscaleSelfStatus(backendState: "Running", tailscaleIPs: ["100.80.12.5"], isOnline: true)
     }
 
     func whois(remoteAddress _: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {

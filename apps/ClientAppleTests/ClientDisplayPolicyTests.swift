@@ -92,7 +92,7 @@ struct ClientDisplayPolicyTests {
             publicKeyHex: hostKey.publicKey.hexString,
             endpoints: [
                 TransportRoute.localNetwork(host: "127.0.0.1", port: 9443).canonicalString,
-                TransportRoute.tailscaleDirect(host: "100.64.0.9", port: 9443).canonicalString
+                studioTailnetEndpoint
             ],
             pairedAtUnixSeconds: 1_800_000_000,
             lastConnectedAtUnixSeconds: 1_800_000_000
@@ -152,7 +152,7 @@ struct ClientDisplayPolicyTests {
             publicKeyHex: hostKey.publicKey.hexString,
             endpoints: [
                 TransportRoute.localNetwork(host: "127.0.0.1", port: 9443).canonicalString,
-                TransportRoute.tailscaleDirect(host: "100.64.0.9", port: 9443).canonicalString
+                studioTailnetEndpoint
             ],
             pairedAtUnixSeconds: 1_800_000_000,
             lastConnectedAtUnixSeconds: 1_800_000_000
@@ -259,6 +259,7 @@ private func runFailoverDialAgainstV1Welcome(
             try DualWebSocketEndpoint(route: route, auth: auth)
         },
         hostAddressResolver: { _ in ["100.64.0.9"] },
+        tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: { _ in .none }
     )
     let context = FailoverCycleContext(
@@ -290,6 +291,7 @@ private func runFailoverDialAgainstV1HandshakeProbe(
             try DualWebSocketEndpoint(route: route, auth: auth)
         },
         hostAddressResolver: { _ in ["100.64.0.9"] },
+        tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: { _ in .none }
     )
     let context = FailoverCycleContext(

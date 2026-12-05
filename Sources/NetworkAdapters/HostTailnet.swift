@@ -1,0 +1,212 @@
+import Foundation
+import Network
+import TransportCore
+
+/// The Tailnet Node of the Host. It relays tailnet port 47800 into a loopback QUIC listener.
+/// The served arbiter has a peer verifier only while the node runs. Each other state ends each tailnet Session.
+public actor HostTailnet {
+    private struct Served {
+        let arbiter: HostSessionArbiter
+        let loopbackPort: UInt16
+        var relayedNode: RelayedNode?
+    }
+
+    private struct RelayedNode: Equatable {
+        let stableNodeID: TailnetStableNodeID
+        let loginName: String
+        let addresses: [String]
+
+        init?(_ state: TailnetNodeState) {
+            guard case let .running(node) = state else {
+                return nil
+            }
+            stableNodeID = node.stableNodeID
+            loginName = node.account.loginName
+            addresses = node.addresses
+        }
+    }
+
+    let driver: any TailnetNodeDriver
+    private let runtime: TailnetNodeRuntime
+    private var served: Served?
+    private var servingGeneration: UInt64 = 0
+    private var followTask: Task<Void, Never>?
+
+    public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
+        self.init(driver: driver, configuration: configuration, polling: .standard)
+    }
+
+    init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration, polling: TailnetStatusPolling) {
+        self.driver = driver
+        runtime = TailnetNodeRuntime(driver: driver, configuration: configuration, polling: polling)
+    }
+
+    public func stateUpdates() async -> AsyncStream<TailnetNodeState> {
+        await runtime.stateUpdates()
+    }
+
+    public func signIn() async throws(TailnetDriverError) {
+        try await runtime.signIn()
+    }
+
+    public func signOut() async throws(TailnetDriverError) {
+        try await runtime.signOut()
+    }
+
+    /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.
+    public func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
+        try await driver.status()
+    }
+
+    /// Pings one peer by its stable node ID, so that the next status read shows its current path.
+    public func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
+        try await driver.ping(node)
+    }
+
+    /// Starts the node from its stored sign-in and relays its tailnet port 47800 into `quicLoopbackPort`.
+    /// It returns after the first status read applies. A second call replaces the listener and the arbiter.
+    public func serve(quicLoopbackPort: UInt16, arbiter: HostSessionArbiter) async throws(TailnetDriverError) {
+        await detach()
+        let generation = servingGeneration
+        served = Served(arbiter: arbiter, loopbackPort: quicLoopbackPort, relayedNode: nil)
+        do throws(TailnetDriverError) {
+            try await runtime.start()
+        } catch {
+            if generation == servingGeneration {
+                served = nil
+            }
+            throw error
+        }
+        guard generation == servingGeneration else {
+            return
+        }
+        let updates = await runtime.stateUpdates()
+        await follow(runtime.state, generation: generation)
+        guard generation == servingGeneration else {
+            return
+        }
+        followTask = Task { [weak self] in
+            for await state in updates {
+                await self?.follow(state, generation: generation)
+            }
+        }
+    }
+
+    public func stopServing() async {
+        await detach()
+        await runtime.stop()
+    }
+
+    /// Stops the node and removes the files in its state directory. The node is then signed out,
+    /// so the next sign-in makes a new node with a new stable node ID.
+    public func resetState() async throws(TailnetDriverError) {
+        await detach()
+        try await runtime.reset()
+    }
+
+    public static func state(afterFailedStart error: TailnetDriverError) -> TailnetNodeState {
+        tailnetNodeState(from: .failure(error), now: Date())
+    }
+
+    private func detach() async {
+        servingGeneration &+= 1
+        let following = followTask
+        let detached = served
+        followTask = nil
+        served = nil
+        following?.cancel()
+        await following?.value
+        guard let detached else {
+            return
+        }
+        await driver.closeRelays()
+        await detached.arbiter.setTailnetPeerVerifier(nil)
+    }
+
+    private func follow(_ state: TailnetNodeState, generation: UInt64) async {
+        guard generation == servingGeneration, let current = served else {
+            return
+        }
+        let target = RelayedNode(state)
+        guard target != current.relayedNode else {
+            return
+        }
+        await driver.closeRelays()
+        var relayed: RelayedNode?
+        if let target, generation == servingGeneration {
+            do throws(TailnetDriverError) {
+                try await driver.startRelay(tailnetPort: TailnetRoute.vetroPort, loopbackPort: current.loopbackPort)
+                relayed = target
+            } catch {
+                relayed = nil
+            }
+        }
+        guard generation == servingGeneration else {
+            return
+        }
+        if relayed != nil || current.relayedNode != nil {
+            let verifier: (any TailnetPeerVerifier)? = relayed.map { _ in TailnetNodeVerifier(driver: driver) }
+            await current.arbiter.setTailnetPeerVerifier(verifier, signerLoginName: relayed?.loginName)
+        }
+        if generation == servingGeneration {
+            served?.relayedNode = relayed
+        }
+    }
+}
+
+private struct TailnetNodeVerifier: TailnetPeerVerifier {
+    let driver: any TailnetNodeDriver
+
+    func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
+        try await driver.whois(remoteAddress: remoteAddress)
+    }
+}
+
+public extension HostQuicServer {
+    /// A listener on `127.0.0.1` for the relay flows of `tailnetRelay`. Each connection is a tailnet flow.
+    /// A connection whose loopback port has no relay flow fails before Noise.
+    init(arbiter: HostSessionArbiter, tailnetRelay: HostTailnet) {
+        self.init(arbiter: arbiter, configuration: HostQuicConfiguration(), ingress: .tailnetRelay(tailnetRelay.driver))
+    }
+}
+
+enum HostQuicIngress: Sendable {
+    case network(remoteAddress: @Sendable (NWConnection) -> String?)
+    case tailnetRelay(any TailnetNodeDriver)
+
+    func makeListener(port: UInt16) throws(NetworkAdapterError) -> NWListener {
+        switch self {
+        case .network:
+            return try makeHostNWListener(port: port)
+        case .tailnetRelay:
+            let parameters = try makeHostQuicParameters()
+            let localPort: NWEndpoint.Port = port == 0 ? .any : NWEndpoint.Port(integerLiteral: port)
+            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: localPort)
+            do {
+                return try NWListener(using: parameters)
+            } catch {
+                throw .listenerFailed(error.localizedDescription)
+            }
+        }
+    }
+
+    func remoteAddress(of connection: NWConnection) -> String? {
+        switch self {
+        case let .network(remoteAddress):
+            remoteAddress(connection)
+        case let .tailnetRelay(driver):
+            classifyRelayFlow(connection.endpoint, driver: driver)?.address
+        }
+    }
+}
+
+func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> TailnetEndpoint? {
+    guard case let .hostPort(.ipv4(sourceAddress), port) = source,
+          sourceAddress.isLoopback,
+          let peer = driver.tailnetSource(ofLoopbackPort: port.rawValue),
+          TailscaleAddressClassifier.isTailscaleIPAddress(peer.address)
+    else {
+        return nil
+    }
+    return peer
+}

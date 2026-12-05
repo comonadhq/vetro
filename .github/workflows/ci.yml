@@ -3,7 +3,13 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "apps/website/**"
+      - ".github/workflows/website.yml"
   pull_request:
+    paths-ignore:
+      - "apps/website/**"
+      - ".github/workflows/website.yml"
 
 permissions:
   contents: read
@@ -12,13 +18,19 @@ jobs:
   mac-host-core:
     name: Core, VetroHost, DMG, and Lint (macOS 26)
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Swift version
         run: swift --version
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache-dependency-path: Packages/VetroTailnet/go/go.sum
 
       - name: Install CLI tools
         env:
@@ -44,6 +56,9 @@ jobs:
       - name: Run deterministic fuzz smoke (25k iterations)
         run: swift run -c release VetroFuzz --iterations 25000 --seed 20261130
 
+      - name: Build VetroTailnetGo.xcframework for the app targets
+        run: ./scripts/build-tailnet-xcframework.sh
+
       - name: Verify Xcode Cloud setup and run VetroHost tests
         run: |
           ./scripts/verify-xcode-cloud-setup.sh
@@ -59,13 +74,67 @@ jobs:
       - name: Check SwiftLint
         run: swiftlint lint --strict
 
+  tailnet-go:
+    name: VetroTailnet Go Relay and xcframework (Xcode 27.2)
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
+      - name: Check gofmt, go vet, and go test (short relay measurement)
+        working-directory: Packages/VetroTailnet/go
+        env:
+          VETRO_RELAY_MEASURE_DURATION: 3s
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "gofmt needed for: $UNFORMATTED" >&2
+            exit 1
+          fi
+          GO_TAGS=$(tr -d '[:space:]' < build-tags)
+          go vet -tags "$GO_TAGS" ./...
+          go test -tags "$GO_TAGS" -v ./...
+
+      - name: Verify reproducible VetroTailnetGo.xcframework build
+        run: ./scripts/build-tailnet-xcframework.sh --verify
+
+      - name: Upload the xcframework when its checksum differs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: VetroTailnetGo-xcframework
+          path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Run VetroTailnet package tests with the Go test control
+        run: swift test --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
+
   ios-client:
     name: VetroClient iOS Tests (macOS 26)
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache-dependency-path: Packages/VetroTailnet/go/go.sum
+
+      - name: Build VetroTailnetGo.xcframework for the app targets
+        run: ./scripts/build-tailnet-xcframework.sh
 
       - name: Build VetroClient schemes while booting iOS Simulator
         env:
@@ -90,7 +159,7 @@ jobs:
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
           xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
           INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
-          if printf '%s\n' "$INSTALLED_APPS" | grep -Fq '"uk.co.comonad.vetro.client"'; then
+          if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then
             echo "uk.co.comonad.vetro.client is still installed on simulator $SIM_UDID" >&2
             exit 1
           fi

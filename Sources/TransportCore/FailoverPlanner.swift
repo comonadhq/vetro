@@ -59,7 +59,7 @@ public struct FailoverPlanner: Equatable, Sendable {
             switch route {
             case .localNetwork:
                 true
-            case .tailscaleDirect, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            case .tailnet, .cloudflareNamedTunnel, .cloudflareQuickTunnel:
                 false
             }
         }

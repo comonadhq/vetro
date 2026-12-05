@@ -2,14 +2,14 @@ import Foundation
 
 public enum TransportProfile: Equatable, Sendable {
     case localNetwork
-    case tailscaleDirect
+    case tailnet
     case cloudflareTunnel
 
     public var minBitrateBps: Int {
         switch self {
         case .localNetwork:
             2_000_000
-        case .tailscaleDirect:
+        case .tailnet:
             1_000_000
         case .cloudflareTunnel:
             500_000
@@ -20,7 +20,7 @@ public enum TransportProfile: Equatable, Sendable {
         switch self {
         case .localNetwork:
             12_000_000
-        case .tailscaleDirect:
+        case .tailnet:
             6_000_000
         case .cloudflareTunnel:
             3_000_000
@@ -31,7 +31,7 @@ public enum TransportProfile: Equatable, Sendable {
         switch self {
         case .localNetwork:
             20_000_000
-        case .tailscaleDirect:
+        case .tailnet:
             12_000_000
         case .cloudflareTunnel:
             6_000_000
@@ -40,7 +40,7 @@ public enum TransportProfile: Equatable, Sendable {
 
     public var maxFPS: Int {
         switch self {
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             60
         case .cloudflareTunnel:
             45
@@ -49,7 +49,7 @@ public enum TransportProfile: Equatable, Sendable {
 
     public var maxPendingMediaFrames: Int {
         switch self {
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             2
         case .cloudflareTunnel:
             1
@@ -60,7 +60,7 @@ public enum TransportProfile: Equatable, Sendable {
         switch self {
         case .localNetwork:
             40
-        case .tailscaleDirect:
+        case .tailnet:
             120
         case .cloudflareTunnel:
             180

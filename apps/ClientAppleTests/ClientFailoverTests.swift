@@ -19,7 +19,7 @@ struct ClientFailoverTests {
         let record = PairedHostRecord(
             hostName: "Studio Mac",
             publicKeyHex: fixture.hostKey.publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:\(fixture.lanPort)", "ts://127.0.0.1:\(tsPort)"],
+            endpoints: ["lan://127.0.0.1:\(fixture.lanPort)", studioTailnetEndpoint],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -39,6 +39,7 @@ struct ClientFailoverTests {
                 return try await probe.probe(host: host, port: port, hostPublicKey: pubKey, timeoutSeconds: timeout)
                     .latencyMs
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "127.0.0.1", port: tsPort),
             networkPathMonitor: monitor,
             failoverConfig: makeFastFailoverConfig()
         )
@@ -49,15 +50,15 @@ struct ClientFailoverTests {
 
         lanReachable.set(false)
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        let tailnetRoute = try studioTailnetRoute()
         try await waitUntilFailoverCondition(timeout: .seconds(5)) {
-            store.connectionState.isConnected
-                && store.activeTransportRoute == .tailscaleDirect(host: "127.0.0.1", port: tsPort)
+            store.connectionState.isConnected && store.activeTransportRoute == tailnetRoute
         }
         try await verifyClickAndWiFiReturn(
             store: store,
             monitor: monitor,
             lanReachable: lanReachable,
-            tsPort: tsPort,
+            tailnetRoute: tailnetRoute,
             fixture: fixture
         )
     }
@@ -72,7 +73,7 @@ struct ClientFailoverTests {
             publicKeyHex: fixture.hostKey.publicKey.hexString,
             endpoints: [
                 "lan://127.0.0.1:\(fixture.lanPort)",
-                "ts://100.80.12.9:54321",
+                studioTailnetEndpoint,
                 "cfq://quick-fox.trycloudflare.com",
                 "cf://studio.example.com"
             ],
@@ -97,6 +98,7 @@ struct ClientFailoverTests {
                 }
                 return try DualWebSocketEndpoint(loopbackPort: cfPort, auth: auth, isQuickTunnel: isQuick)
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.9", port: 54321),
             networkPathMonitor: monitor,
             failoverConfig: makeFastFailoverConfig()
         )
@@ -117,8 +119,82 @@ struct ClientFailoverTests {
         await store.disconnect(reason: "done")
     }
 
-    @Test("Live Bonjour beats stale LAN and Tailscale-resolved LAN hostname classifies as Tailscale")
-    func bonjourBeatsStaleLANAndAliasClassifiesAsTailscale() async throws {
+    @Test("Failover connects over the tailnet when each packet path takes only its first sender")
+    func failoverConnectsOverTheTailnetWhenEachPacketPathTakesOnlyItsFirstSender() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: [studioTailnetEndpoint],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        let paths = FirstSenderPacketPaths()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in PacketPathFailoverTransport(paths: paths, hostName: "Studio Mac") },
+            connectionCheckProber: { _, port, _, _ throws(NetworkAdapterError) in
+                try paths.send(from: UUID(), toPort: port)
+                return 4
+            },
+            tailnetDialEndpoint: { _ in paths.open() },
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig(maxCycles: 1)
+        )
+        await store.loadPairedHosts()
+
+        store.beginAutomaticFailover(for: record, reason: "Wi-Fi connection lost")
+
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
+        await store.disconnect(reason: "done")
+    }
+
+    @Test("Keyframe that arrives before the failover Welcome still makes the input surface ready")
+    func keyframeBeforeFailoverWelcomeMakesInputSurfaceReady() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://192.168.1.30:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        let candidate = try ScriptedFailoverTransport(
+            behaviorByTarget: ["192.168.1.30:54321": .succeed(welcomeHost: "Studio Mac")],
+            inboundFrames: [TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 1)]
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in candidate },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 4 },
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig()
+        )
+        await store.loadPairedHosts()
+
+        store.beginAutomaticFailover(for: record, reason: "dropped")
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        let surface = try makeDisplayInfo(id: 1, width: 320, height: 180)
+        try await candidate.enqueueInbound(
+            TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: surface, surfaceRevision: 1)
+        )
+        try await waitUntilFailoverCondition { store.readyInputSurfaceRevision == 1 }
+        await store.disconnect(reason: "done")
+    }
+
+    @Test("Live Bonjour beats stale LAN, and a LAN hostname that resolves to a tailnet address is never dialed")
+    func bonjourBeatsStaleLANAndTailnetAliasIsNeverDialed() async throws {
         let dialedTargets = AtomicBox<[String]>([])
         let bonjourAvailable = AtomicBox(true)
         let (store, record) = try await makeBonjourAliasStore(
@@ -133,7 +209,8 @@ struct ClientFailoverTests {
         bonjourAvailable.set(false)
         store.beginAutomaticFailover(for: record, reason: "test alias")
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "alias.corp.internal", port: 54321))
+        #expect(store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "alias.example.com"))
+        #expect(!dialedTargets.get().contains("100.80.12.7:54321"))
         await store.disconnect(reason: "done")
     }
 
@@ -181,7 +258,8 @@ private extension ClientFailoverTests {
                     behaviorByTarget: [
                         "bonjour": .succeed(welcomeHost: "Alias Mac"),
                         "192.168.1.99:54321": .succeed(welcomeHost: "Alias Mac"),
-                        "100.80.12.7:54321": .succeed(welcomeHost: "Alias Mac")
+                        "100.80.12.7:54321": .succeed(welcomeHost: "Alias Mac"),
+                        "cf-named": .succeed(welcomeHost: "Alias Mac")
                     ],
                     onDialTarget: { target in dialedTargets.modify { $0.append(target) } }
                 )
@@ -221,7 +299,7 @@ private extension ClientFailoverTests {
         store: WorkspaceStore,
         monitor: ScriptedNetworkPathMonitor,
         lanReachable: AtomicBox<Bool>,
-        tsPort: UInt16,
+        tailnetRoute: TransportRoute,
         fixture: LiveMultiRouteHostFixture
     ) async throws {
         let remoteToken = store.activeSessionToken
@@ -237,7 +315,7 @@ private extension ClientFailoverTests {
 
         #expect(store.connectionState.isConnected)
         #expect(store.activeSessionToken == remoteToken)
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "127.0.0.1", port: tsPort))
+        #expect(store.activeTransportRoute == tailnetRoute)
         #expect(fixture.remoteSessions.get().count == remoteHostSessionCount)
         await store.disconnect(reason: "done")
     }
@@ -251,7 +329,7 @@ private extension ClientFailoverTests {
         let record = PairedHostRecord(
             hostName: "Suffix Mac \(label)",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://192.168.1.10:54321", "ts://100.80.12.5:54321"],
+            endpoints: ["lan://192.168.1.10:54321", studioTailnetEndpoint],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -273,6 +351,7 @@ private extension ClientFailoverTests {
                 return candidate
             },
             connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 2 },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.5", port: 54321),
             networkPathMonitor: nil,
             failoverConfig: FailoverConfiguration(
                 maxCycles: 1,
@@ -286,7 +365,7 @@ private extension ClientFailoverTests {
         await store.loadPairedHosts()
         store.beginAutomaticFailover(for: record, reason: "test \(label)")
         try await waitUntilFailoverCondition(timeout: .seconds(3)) { store.connectionState.isConnected }
-        #expect(store.activeTransportRoute == .tailscaleDirect(host: "100.80.12.5", port: 54321))
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
         let transports = created.withLock { $0 }
         #expect(transports.count == 2)
         #expect(await transports[0].closed)
@@ -359,7 +438,7 @@ private extension ClientFailoverTests {
         let remoteRecord = PairedHostRecord(
             hostName: "Remote Only Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["ts://100.80.12.9:54321", "cf://remote.example.com"],
+            endpoints: [studioTailnetEndpoint, "cf://remote.example.com"],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -382,6 +461,7 @@ private extension ClientFailoverTests {
                 remoteProbes.withLock { $0 += 1 }
                 return 5
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.9", port: 54321),
             networkPathMonitor: nil
         )
         await freeStore.startDiscoveryAndLoad()

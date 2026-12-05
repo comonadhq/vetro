@@ -8,7 +8,7 @@ public enum TransportError: Error, Equatable, Sendable {
 
 public enum TransportRoute: Equatable, Hashable, Sendable {
     case localNetwork(host: String, port: UInt16)
-    case tailscaleDirect(host: String, port: UInt16)
+    case tailnet(TailnetRoute)
     case cloudflareNamedTunnel(hostname: String)
     case cloudflareQuickTunnel(hostname: String)
 
@@ -16,7 +16,7 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
         switch self {
         case .localNetwork:
             0
-        case .tailscaleDirect:
+        case .tailnet:
             1
         case .cloudflareNamedTunnel:
             2
@@ -27,7 +27,7 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
 
     public var usesDualWebSocket: Bool {
         switch self {
-        case .localNetwork, .tailscaleDirect:
+        case .localNetwork, .tailnet:
             false
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             true
@@ -38,8 +38,8 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
         switch self {
         case let .localNetwork(host, port):
             "lan://\(Self.formatHostForURI(host)):\(port)"
-        case let .tailscaleDirect(host, port):
-            "ts://\(Self.formatHostForURI(host)):\(port)"
+        case let .tailnet(route):
+            route.canonicalString
         case let .cloudflareNamedTunnel(hostname):
             "cf://\(hostname)"
         case let .cloudflareQuickTunnel(hostname):
@@ -67,9 +67,12 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
         case "lan":
             let port = try validatedPort(components.port)
             return .localNetwork(host: host, port: port)
-        case "ts":
-            let port = try validatedPort(components.port)
-            return .tailscaleDirect(host: host, port: port)
+        case TailnetRoute.scheme:
+            do {
+                return try .tailnet(TailnetRoute.parse(trimmed))
+            } catch {
+                throw .invalidEndpoint("tailnet route must be ts://<node>.<tailnet>.ts.net")
+            }
         case "cf":
             guard components.port == nil, !host.contains(":") else {
                 throw .invalidEndpoint("cloudflare tunnel endpoints must not include custom ports")

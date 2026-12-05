@@ -4,7 +4,7 @@ import Foundation
 import RateControl
 import TransportCore
 
-private struct SplitMix64 {
+struct SplitMix64 {
     private var state: UInt64
 
     init(seed: UInt64) {
@@ -34,6 +34,15 @@ private struct SplitMix64 {
             remaining -= take
         }
         return Data(bytes)
+    }
+
+    mutating func nextIndex(below count: Int) -> Int {
+        Int(next() % UInt64(count))
+    }
+
+    mutating func nextString(from alphabet: [Character], maxLength: Int) -> String {
+        let length = 1 + nextIndex(below: maxLength)
+        return String((0 ..< length).map { _ in alphabet[nextIndex(below: alphabet.count)] })
     }
 }
 
@@ -66,11 +75,14 @@ struct VetroFuzzCLI {
     static func main() throws {
         let config = FuzzConfig.parse(arguments: CommandLine.arguments)
         var rng = SplitMix64(seed: config.seed)
+        var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
         var session = try makeSession(hostStatic: hostStatic, psk: psk)
+        let pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         var acceptedDecodings = 0
+        var seededPairingDecodes = 0
 
         for iteration in 0 ..< config.iterations {
             let randomData = rng.nextBytes(maxLength: 256)
@@ -78,11 +90,14 @@ struct VetroFuzzCLI {
             fuzzNoise(randomData, hostStatic: hostStatic, psk: psk, session: &session, iteration: iteration)
             fuzzRateControl(rng: &rng)
             fuzzFailoverPlanner(rng: &rng)
+            pairingFuzz.roundTripGeneratedPayload(rng: &pairingRNG)
+            seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
         }
 
         print(
             "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
-                + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0)"
+                + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0), "
+                + "seededPairingDecodes=\(seededPairingDecodes)"
         )
     }
 
@@ -166,9 +181,12 @@ struct VetroFuzzCLI {
     }
 
     private static func fuzzFailoverPlanner(rng: inout SplitMix64) {
+        guard let tailnetRoute = try? TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net") else {
+            preconditionFailure("Fixed tailnet route failed to parse.")
+        }
         let pool: [TransportRoute] = [
             .localNetwork(host: "192.168.1.10", port: 54321),
-            .tailscaleDirect(host: "100.80.12.5", port: 54321),
+            .tailnet(tailnetRoute),
             .cloudflareNamedTunnel(hostname: "studio.example.com"),
             .cloudflareQuickTunnel(hostname: "quick-fox.trycloudflare.com")
         ]

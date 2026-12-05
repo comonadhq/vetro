@@ -95,13 +95,13 @@ struct ConnectionCheckEngineTests {
     }
 
     @Test("ConnectionCheckEngine rechecks Personal entitlement before each Tailscale address probe")
-    func rechecksPersonalEntitlementBeforeEachTailscaleAddressProbe() async {
+    func rechecksPersonalEntitlementBeforeEachTailscaleAddressProbe() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let hasPersonal = Mutex(true)
         let probedHosts = Mutex<[String]>([])
         let engine = ConnectionCheckEngine(
             hostAddressResolver: { host in
-                host == "dual-ts.ts.net" ? ["100.80.12.5", "100.80.12.6"] : []
+                host == "dual-vetro.tail1a2b3.ts.net" ? ["100.80.12.5", "100.80.12.6"] : []
             },
             probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
                 probedHosts.withLock { $0.append(host) }
@@ -112,8 +112,8 @@ struct ConnectionCheckEngineTests {
                 return 4
             }
         )
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "dual-ts.ts.net", port: 54321),
+        let result = try await engine.diagnoseRoute(
+            tailnetRoute("dual-vetro"),
             hostPublicKey: hostKey,
             canUseBYORemote: { hasPersonal.withLock { $0 } },
             timeoutSeconds: 2.0
@@ -186,7 +186,7 @@ struct ConnectionCheckEngineTests {
 @Suite("ConnectionCheckEngine Entitlement and Parallel Cancellation")
 struct ConnectionCheckConcurrencyTests {
     @Test("Pending fallback entitlement check does not block first probe success")
-    func pendingFallbackEntitlementDoesNotBlockFirstProbeSuccess() async {
+    func pendingFallbackEntitlementDoesNotBlockFirstProbeSuccess() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let successFirstStarted = Mutex(false)
         let fallbackAuthEnteredGate = ProbeCheckGate()
@@ -205,8 +205,8 @@ struct ConnectionCheckConcurrencyTests {
                 throw .connectionFailed("down")
             }
         )
-        let successResult = await successEngine.diagnoseRoute(
-            .tailscaleDirect(host: "slow-auth.ts.net", port: 54321),
+        let successResult = try await successEngine.diagnoseRoute(
+            tailnetRoute("slow-auth-vetro"),
             hostPublicKey: hostKey,
             canUseBYORemote: {
                 if successFirstStarted.withLock({ $0 }) {
@@ -223,7 +223,7 @@ struct ConnectionCheckConcurrencyTests {
     }
 
     @Test("Host denial settles while fallback entitlement is held and never starts second probe")
-    func hostDenialSettlesWhileFallbackEntitlementIsPending() async {
+    func hostDenialSettlesWhileFallbackEntitlementIsPending() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let denialFirstStarted = Mutex(false)
         let authEnteredGate = ProbeCheckGate()
@@ -247,8 +247,8 @@ struct ConnectionCheckConcurrencyTests {
                 return 3
             }
         )
-        let denialResult = await denialEngine.diagnoseRoute(
-            .tailscaleDirect(host: "denied-during-auth.ts.net", port: 54321),
+        let denialResult = try await denialEngine.diagnoseRoute(
+            tailnetRoute("denied-vetro"),
             hostPublicKey: hostKey,
             canUseBYORemote: {
                 if denialFirstStarted.withLock({ $0 }) {
@@ -262,9 +262,9 @@ struct ConnectionCheckConcurrencyTests {
             timeoutSeconds: 2.0
         )
         #expect(authReturnedBeforeSettle.withLock { $0 } == false)
-        if case .authFailed = denialResult.status {
+        if case .peerDeniedByHost = denialResult.status {
         } else {
-            Issue.record("Expected .authFailed while fallback authorization was still held")
+            Issue.record("Expected .peerDeniedByHost while fallback authorization was still held")
         }
         releaseAuthLatch.release()
         let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)
@@ -275,7 +275,7 @@ struct ConnectionCheckConcurrencyTests {
     }
 
     @Test("Slow synchronous cancellation on first probe does not delay cancellation of second probe")
-    func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async {
+    func slowCancellationOnFirstProbeDoesNotDelaySecondProbeCancellation() async throws {
         let hostKey = NoisePrivateKey().publicKey
         let secondStarted = Mutex(false)
         let firstCancelRelease = DispatchSemaphore(value: 0)
@@ -306,8 +306,8 @@ struct ConnectionCheckConcurrencyTests {
                 return 3
             }
         )
-        let result = await engine.diagnoseRoute(
-            .tailscaleDirect(host: "parallel-cancel.ts.net", port: 54321),
+        let result = try await engine.diagnoseRoute(
+            tailnetRoute("parallel-cancel-vetro"),
             hostPublicKey: hostKey,
             canUseBYORemote: { !secondStarted.withLock { $0 } },
             timeoutSeconds: 2.0
@@ -321,6 +321,10 @@ struct ConnectionCheckConcurrencyTests {
         #expect(didCancelSecond == true)
         #expect(firstCancelFinished.withLock { $0 } == false)
     }
+}
+
+private func tailnetRoute(_ node: String) throws -> TransportRoute {
+    try .tailnet(TailnetRoute.parse("ts://\(node).tail1a2b3.ts.net"))
 }
 
 private final class ProbeGateWaiterBox: Sendable {

@@ -3,6 +3,7 @@ import Foundation
 import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroHost
 
 private final class FakeKeychainBackend: KeychainRecordBackend, Sendable {
@@ -71,6 +72,34 @@ struct KeychainPeerStoreTests {
         }
         #expect(try await store.loadPeers().isEmpty)
         #expect(try await store.containsPeer(publicKey: key) == false)
+    }
+
+    @Test("A node ID update sets it on a saved Pairing and writes nothing back for a revoked Client")
+    func nodeIDUpdateChangesOnlyASavedPairing() async throws {
+        let store = KeychainPeerStore(backend: FakeKeychainBackend())
+        let savedKey = NoisePrivateKey().publicKey
+        let revokedKey = NoisePrivateKey().publicKey
+        let nodeID = try TailnetStableNodeID(validating: "CLIENTNODE2")
+        try await store.persistPeer(
+            PairedPeer(id: "iphone-1", name: "Alex iPhone", publicKey: savedKey, pairedAtUnixSeconds: 1700)
+        )
+        try await store.persistPeer(
+            PairedPeer(id: "ipad-1", name: "Alex iPad", publicKey: revokedKey, pairedAtUnixSeconds: 1701)
+        )
+        try await store.revokePeer(publicKey: revokedKey)
+
+        try await store.updateTailnetNodeID(nodeID, ofPeerWith: savedKey)
+        try await store.updateTailnetNodeID(nodeID, ofPeerWith: revokedKey)
+
+        #expect(try await store.loadPeers() == [
+            PairedPeer(
+                id: "iphone-1",
+                name: "Alex iPhone",
+                publicKey: savedKey,
+                pairedAtUnixSeconds: 1700,
+                tailnetNodeID: nodeID
+            )
+        ])
     }
 
     @Test("SystemKeychainRecordBackend saves, reloads, and revokes a peer on ad-hoc Host builds")

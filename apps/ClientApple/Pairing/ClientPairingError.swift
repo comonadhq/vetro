@@ -1,0 +1,44 @@
+enum ClientPairingError: Error, Equatable, Sendable {
+    case cameraPermissionDenied
+    case invalidQRCode(String)
+    case invalidManualInput(String)
+    case expiredPayload
+    case persistenceFailed(String)
+    case transportFailed(String)
+    case tailnetPeerDenied
+    case tierLimitReached
+    case remoteTransportRequiresPersonal
+    case cloudflareAccessRequired(hostname: String, reason: String)
+    case hostAppOutdated
+    case clientAppOutdated
+
+    var userMessage: String {
+        switch self {
+        case .cameraPermissionDenied:
+            "Camera access is required to scan a Mac pairing QR code."
+        case let .invalidQRCode(reason):
+            "Invalid pairing QR code: \(reason)"
+        case let .invalidManualInput(reason):
+            reason
+        case .expiredPayload:
+            "This pairing code has expired. Generate a fresh offer on your Mac."
+        case let .persistenceFailed(reason):
+            "Could not save pairing credentials in Keychain: \(reason)"
+        case let .transportFailed(reason):
+            "Could not complete pairing handshake: \(reason)"
+        case .tailnetPeerDenied:
+            "This Mac does not allow this device on its tailnet."
+        case .tierLimitReached:
+            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
+        case .remoteTransportRequiresPersonal:
+            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
+                + "Your local network pairings stay active."
+        case let .cloudflareAccessRequired(hostname, reason):
+            "Cloudflare Access credentials are required for \(hostname): \(reason)"
+        case .hostAppOutdated:
+            "Update Vetro on this Mac"
+        case .clientAppOutdated:
+            "Update Vetro on this device"
+        }
+    }
+}

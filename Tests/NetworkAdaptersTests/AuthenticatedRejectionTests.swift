@@ -27,9 +27,9 @@ struct AuthenticatedRejectionTests {
         let spoofed = try await startSpoofedPlaintextQuicRejector(code: .unauthorizedPeer)
         defer { spoofed.cancel() }
 
-        let routes: [TransportRoute] = [
+        let routes: [TransportRoute] = try [
             .localNetwork(host: "127.0.0.1", port: spoofed.port),
-            .tailscaleDirect(host: "127.0.0.1", port: realPort)
+            .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net"))
         ]
         var planner = try FailoverPlanner(routes: routes, allowRemote: true)
         let schedule = try ScheduledRouteProbe.schedule(
@@ -38,15 +38,16 @@ struct AuthenticatedRejectionTests {
             perRouteTimeout: .seconds(2)
         )
         let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
-            guard case let .localNetwork(host, port) = scheduled.route else {
-                guard case let .tailscaleDirect(tsHost, tsPort) = scheduled.route else {
-                    throw .connectionFailed("unexpected route")
-                }
-                return try await ClientQuicTransport(clientStaticKey: clientKey)
-                    .probe(host: tsHost, port: tsPort, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
+            let port: UInt16 = switch scheduled.route {
+            case let .localNetwork(_, lanPort):
+                lanPort
+            case .tailnet:
+                realPort
+            case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+                throw .connectionFailed("unexpected route")
             }
             return try await ClientQuicTransport(clientStaticKey: clientKey)
-                .probe(host: host, port: port, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
+                .probe(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0).latencyMs
         }
         guard case let .selected(index, _, _) = outcome else {
             Issue.record("Expected healthy fallback route 1 to win, got \(outcome)")

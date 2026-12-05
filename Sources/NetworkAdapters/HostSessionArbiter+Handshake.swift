@@ -3,6 +3,12 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
+private extension PeerRouteContext {
+    var tailnetNodeID: TailnetStableNodeID? {
+        tailscalePeerIdentity.flatMap { try? TailnetStableNodeID(validating: $0.nodeID) }
+    }
+}
+
 struct MediaRegistrationHooks: Sendable {
     let sessionRegistrar: HostSessionArbiter.MediaSubsessionRegistrar?
     let probeRegistrar: HostSessionArbiter.MediaProbeRegistrar?
@@ -171,7 +177,13 @@ extension HostSessionArbiter {
 
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
-        let peer = PairedPeer(id: peerID, name: peerName, publicKey: remoteKey, pairedAtUnixSeconds: clock())
+        let peer = PairedPeer(
+            id: peerID,
+            name: peerName,
+            publicKey: remoteKey,
+            pairedAtUnixSeconds: clock(),
+            tailnetNodeID: routeContext.tailnetNodeID
+        )
         pendingHandshakes[attemptID]?.isPersistingPeer = true
         try await peerStore.savePeer(peer)
         do throws(NetworkAdapterError) {
@@ -187,7 +199,7 @@ extension HostSessionArbiter {
             )
             return try await installActiveSession(installRequest, transport: &transport)
         } catch {
-            await rollbackFailedPairingSave(
+            await rollbackPeerSave(
                 attemptID: attemptID,
                 remoteKey: remoteKey,
                 attemptRevocationGeneration: attemptRevocationGeneration,
@@ -197,7 +209,7 @@ extension HostSessionArbiter {
         }
     }
 
-    private func rollbackFailedPairingSave(
+    private func rollbackPeerSave(
         attemptID: UUID,
         remoteKey: NoisePublicKey,
         attemptRevocationGeneration: UInt64,
@@ -270,6 +282,12 @@ extension HostSessionArbiter {
         try verifyClientHandshakeConfirmationBytes(confirmationBytes, transport: &transport)
         do throws(NetworkAdapterError) {
             try ensurePendingAttemptValid(attemptID)
+            try await saveTailnetNodeID(
+                of: remoteKey,
+                routeContext: routeContext,
+                attemptID: attemptID,
+                revocationGeneration: expectedRevocationGeneration
+            )
             let peerID = String(remoteKey.hexString.prefix(16))
             let request = SessionInstallRequest(
                 attemptID: attemptID,
@@ -286,6 +304,31 @@ extension HostSessionArbiter {
             }
             throw error
         }
+    }
+
+    private func saveTailnetNodeID(
+        of remoteKey: NoisePublicKey,
+        routeContext: PeerRouteContext,
+        attemptID: UUID,
+        revocationGeneration: UInt64
+    ) async throws(NetworkAdapterError) {
+        guard let nodeID = routeContext.tailnetNodeID else {
+            return
+        }
+        guard !isPeerRevoked(remoteKey, since: revocationGeneration) else {
+            throw .unauthorizedPeer
+        }
+        try await peerStore.updateTailnetNodeID(nodeID, ofPeerWith: remoteKey)
+        guard isPeerRevoked(remoteKey, since: revocationGeneration) else {
+            return
+        }
+        await rollbackPeerSave(
+            attemptID: attemptID,
+            remoteKey: remoteKey,
+            attemptRevocationGeneration: revocationGeneration,
+            wasAlreadyPaired: true
+        )
+        throw .unauthorizedPeer
     }
 
     private func authenticateProbePeer(

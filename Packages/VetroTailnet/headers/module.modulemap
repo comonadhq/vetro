@@ -1,0 +1,6 @@
+module VetroTailnetGo {
+    header "VetroTailnetGo.h"
+    link framework "CoreFoundation"
+    link framework "Security"
+    export *
+}

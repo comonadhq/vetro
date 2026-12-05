@@ -9,15 +9,18 @@
     "docs/reference/b03-s2-cloudflare-contract.md",
     "docs/reference/b04-s1-failover-contract.md",
     "docs/reference/b05-s1-display-focus-contract.md",
+    "docs/reference/b10-s1-tailnet-node-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
     "Tests/CoreProtocolTests/CaptureSurfaceTests.swift",
+    "Tests/CryptoNoiseTests/PairingPayloadV2Tests.swift",
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
     "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationTests.swift",
+    "Tests/NetworkAdaptersTests/ClientTailnetTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflareTests.swift",
     "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
     "Tests/NetworkAdaptersTests/OrderedRouteProbeTests.swift",
@@ -370,6 +373,31 @@
         "vd-client-proto-v2",
         "vd-integration-proto-v1-reject",
         "vd-ios-zero-spi"
+      ]
+    },
+    {
+      "criterion": "TN-ROUTE-1",
+      "controls": [
+        "ts-host-discovery",
+        "client-tailscale-quic"
+      ]
+    },
+    {
+      "criterion": "TN-QR-1",
+      "controls": [
+        "pairing-v2-grammar"
+      ]
+    },
+    {
+      "criterion": "TN-WHOIS-1",
+      "controls": [
+        "ts-whois-policy-gate"
+      ]
+    },
+    {
+      "criterion": "TN-CLIENT-1",
+      "controls": [
+        "tn-client-node-gate"
       ]
     }
   ],

@@ -105,7 +105,7 @@ struct StaggeredProbeRunner {
         if Task.isCancelled {
             return .unreachable(reason: "Connection closed before handshake completed.")
         }
-        if case .tailscaleDirect = target.effectiveRoute {
+        if case .tailnet = target.effectiveRoute {
             let expectedIndex = nextIndex
             pendingAuthIndex = expectedIndex
             let checkRemote = canUseBYORemote

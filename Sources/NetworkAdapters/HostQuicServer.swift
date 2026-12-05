@@ -37,8 +37,9 @@ public actor HostQuicServer {
     public let hostStaticKey: NoisePrivateKey
     public let configuration: HostQuicConfiguration
 
-    let remoteAddressExtractor: @Sendable (NWConnection) -> String?
     let queue: DispatchQueue
+
+    private let ingress: HostQuicIngress
 
     private let listenerID = UUID()
     private let ownsArbiter: Bool
@@ -59,7 +60,7 @@ public actor HostQuicServer {
         pairingRegistry: PairingRegistry = PairingRegistry(),
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
         manualSASVerifier: @escaping ManualSASVerifier = { _ in false },
-        tailscaleLocalAPIClient: (any TailscaleLocalAPIClient)? = nil,
+        tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         tailscalePeerPolicy: TailscalePeerPolicy = .anyOnlineTailnetPeer,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         remoteAddressExtractor: @escaping @Sendable (NWConnection)
@@ -72,7 +73,7 @@ public actor HostQuicServer {
             defaultInputEnabled: configuration.defaultInputEnabled,
             clock: clock,
             manualSASVerifier: manualSASVerifier,
-            tailscaleLocalAPIClient: tailscaleLocalAPIClient,
+            tailnetPeerVerifier: tailnetPeerVerifier,
             tailscalePeerPolicy: tailscalePeerPolicy,
             whoisTimeoutSeconds: whoisTimeoutSeconds,
             handshakeTimeoutSeconds: configuration.handshakeTimeoutSeconds
@@ -80,7 +81,7 @@ public actor HostQuicServer {
         ownsArbiter = true
         self.hostStaticKey = hostStaticKey
         self.configuration = configuration
-        self.remoteAddressExtractor = remoteAddressExtractor
+        ingress = .network(remoteAddress: remoteAddressExtractor)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
 
@@ -90,11 +91,19 @@ public actor HostQuicServer {
         remoteAddressExtractor: @escaping @Sendable (NWConnection)
             -> String? = { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
     ) {
+        self.init(
+            arbiter: arbiter,
+            configuration: configuration,
+            ingress: .network(remoteAddress: remoteAddressExtractor)
+        )
+    }
+
+    init(arbiter: HostSessionArbiter, configuration: HostQuicConfiguration, ingress: HostQuicIngress) {
         self.arbiter = arbiter
         ownsArbiter = false
         hostStaticKey = arbiter.hostStaticKey
         self.configuration = configuration
-        self.remoteAddressExtractor = remoteAddressExtractor
+        self.ingress = ingress
         queue = DispatchQueue(label: "uk.co.comonad.vetro.host.quic")
     }
 
@@ -175,11 +184,11 @@ public actor HostQuicServer {
         await arbiter.setDefaultInputEnabled(enabled)
     }
 
-    public func setTailscaleLocalAPIClient(_ client: (any TailscaleLocalAPIClient)?) async {
-        await arbiter.setTailscaleLocalAPIClient(client)
+    public func setTailnetPeerVerifier(_ verifier: (any TailnetPeerVerifier)?) async {
+        await arbiter.setTailnetPeerVerifier(verifier)
     }
 
-    public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy) async {
+    public func setTailscalePeerPolicy(_ policy: TailscalePeerPolicy?) async {
         await arbiter.setTailscalePeerPolicy(policy)
     }
 
@@ -222,7 +231,7 @@ public actor HostQuicServer {
             return port
         }
         let startStopCount = stopCount
-        let nwListener = try makeHostNWListener(port: port)
+        let nwListener = try ingress.makeListener(port: port)
         nextServerEpoch &+= 1
         let listenEpoch = nextServerEpoch
         nwListener.newConnectionHandler = { [weak self] incomingConnection in
@@ -325,7 +334,7 @@ private extension HostQuicServer {
         guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
             return
         }
-        let remoteAddress = remoteAddressExtractor(connection)
+        let remoteAddress = ingress.remoteAddress(of: connection)
         guard let session = await authenticateOrRejectIncoming(
             on: channel,
             remoteAddress: remoteAddress,
@@ -410,6 +419,9 @@ private extension HostQuicServer {
                 try await channel.readClientHandshake()
             }
             try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+            if case .tailnetRelay = ingress, remoteAddress == nil {
+                throw .tailscalePeerDenied("the relay flow has no tailnet peer")
+            }
 
             let routeContext = try await arbiter.authorizeTailscalePeer(
                 remoteAddress: remoteAddress,

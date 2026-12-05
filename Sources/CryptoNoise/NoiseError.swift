@@ -17,5 +17,6 @@ public enum NoiseError: Error, Equatable, Sendable {
     case keyAgreementFailed
     case missingRemoteStaticKey
     case invalidPairingPayload(String)
+    case unsupportedPairingVersion(Int)
     case pairingExpired
 }

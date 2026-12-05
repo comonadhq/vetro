@@ -112,8 +112,7 @@ extension HostSessionController {
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
-        tailscaleRoute = nil
-        tailscaleStatusSummary = "Stopped"
+        clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
         clearActiveSessionState()

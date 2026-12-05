@@ -3,9 +3,15 @@ import Testing
 
 @Suite("FailoverPlanner and EndpointProfile Laws")
 struct FailoverPlannerTests {
+    private let studioTailnet: TailnetRoute
+
+    init() throws {
+        studioTailnet = try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
+    }
+
     @Test("EndpointProfile parse/canonical round-trip law", arguments: [
         "lan://192.168.1.42:7443",
-        "ts://100.80.12.5:7443",
+        "ts://studio-vetro.tail1a2b3.ts.net",
         "cf://mac.example.com",
         "cfq://amber-fox.trycloudflare.com"
     ])
@@ -17,6 +23,7 @@ struct FailoverPlannerTests {
     @Test("Malformed or unsafe endpoints are rejected", arguments: [
         "http://192.168.1.42:7443",
         "lan://192.168.1.42:0",
+        "ts://100.80.12.5:7443",
         "cf://mac.example.com:8443",
         "cfq://evil.example.com",
         "lan://bad host:7443"
@@ -34,7 +41,7 @@ struct FailoverPlannerTests {
         let routes: [TransportRoute] = [
             .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
             .cloudflareNamedTunnel(hostname: "mac.example.com"),
-            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .tailnet(studioTailnet),
             .localNetwork(host: "192.168.1.10", port: 7443)
         ]
 
@@ -46,7 +53,7 @@ struct FailoverPlannerTests {
             delayBeforeAttemptMs: 0,
             cycleNumber: 0
         ))
-        #expect(try planner.nextAttempt().route == .tailscaleDirect(host: "100.64.0.10", port: 7443))
+        #expect(try planner.nextAttempt().route == .tailnet(studioTailnet))
         #expect(try planner.nextAttempt().route == .cloudflareNamedTunnel(hostname: "mac.example.com"))
         #expect(try planner.nextAttempt().route == .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"))
 
@@ -72,7 +79,7 @@ struct FailoverPlannerTests {
         let mixed: [TransportRoute] = [
             .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
             .cloudflareNamedTunnel(hostname: "mac.example.com"),
-            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .tailnet(studioTailnet),
             .localNetwork(host: "192.168.1.10", port: 7443)
         ]
 
@@ -80,7 +87,7 @@ struct FailoverPlannerTests {
         #expect(planner.orderedRoutes == [.localNetwork(host: "192.168.1.10", port: 7443)])
 
         let remoteOnly: [TransportRoute] = [
-            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .tailnet(studioTailnet),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
         #expect(throws: TransportError.noAvailableRoutes) {
@@ -96,7 +103,7 @@ struct FailoverPlannerTests {
     func failoverNextCycleOrderingAndBackoff() throws {
         let routes: [TransportRoute] = [
             .cloudflareNamedTunnel(hostname: "mac.example.com"),
-            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .tailnet(studioTailnet),
             .localNetwork(host: "192.168.1.10", port: 7443)
         ]
         var planner = try FailoverPlanner(routes: routes, baseBackoffMs: 400, maxBackoffMs: 800, maxCycles: 2)
@@ -106,7 +113,7 @@ struct FailoverPlannerTests {
         #expect(cycle0.cycleDelayMs == 0)
         #expect(cycle0.attempts.map(\.route) == [
             .localNetwork(host: "192.168.1.10", port: 7443),
-            .tailscaleDirect(host: "100.64.0.10", port: 7443),
+            .tailnet(studioTailnet),
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ])
         #expect(cycle0.attempts.map(\.delayBeforeAttemptMs) == [0, 150, 150])
