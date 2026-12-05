@@ -102,6 +102,12 @@ struct TailnetActionScope<Content: View>: View {
             if let adminConsole = TailnetJoinAction.adminConsoleURL {
                 openURL(adminConsole)
             }
+        case .signInAgain:
+            Task {
+                if await store.resetTailnetState() {
+                    showingSignIn = true
+                }
+            }
         case .retry:
             onRetry()
             Task { await store.retryTailnetReach(for: retryHost) }

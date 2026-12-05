@@ -5,11 +5,16 @@ import TransportCore
 @Suite("Tailnet Sign-In Sheet Progress Line")
 struct TailnetSignInLineTests {
     @Test(
-        "After the sign-in tap, a sign-in that stalls 15 s or fails names the reason and offers Retry",
+        "After the sign-in tap, a sign-in that stalls 15 s or fails names the reason and offers one next action",
         arguments: [
             (TailnetNodeState.signedOut(.notSignedIn), false, TailnetSignInLine.progress("Contacting Tailscale")),
             (.signedOut(.notSignedIn), true, .blocked(reason: "Tailscale did not answer. Check the network.")),
-            (.failed(.controlUnreachable), false, .blocked(reason: "Tailscale did not answer. Check the network."))
+            (.failed(.controlUnreachable), false, .blocked(reason: "Tailscale did not answer. Check the network.")),
+            (
+                .failed(.stateUnreadable),
+                false,
+                .signInAgain(reason: "The tailnet state on this device does not open. Sign in again.")
+            )
         ]
     )
     func stalledOrFailedSignInOffersRetry(

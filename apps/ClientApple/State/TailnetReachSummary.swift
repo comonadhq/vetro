@@ -56,7 +56,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .offline:
             self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
         case let .failed(failure):
-            self.init(word: Self.word(of: failure), line: Self.reason(of: failure), action: .retry)
+            self.init(word: Self.word(of: failure), line: Self.reason(of: failure), action: Self.action(for: failure))
         case .ready:
             self.init(word: "Ready", line: "Ready on Wi-Fi and cellular", action: nil)
         case .connected:
@@ -92,10 +92,19 @@ struct TailnetReachSummary: Equatable, Sendable {
             "Tailscale did not answer. Check the network."
         case .node(.stateUnreadable):
             "The tailnet state on this device does not open. Sign in again."
-        case let .node(.library(code)):
-            "The tailnet node stopped with code \(code)."
+        case .node(.library):
+            "The tailnet node stopped. Try again."
         case let .route(reason):
             reason
+        }
+    }
+
+    static func action(for failure: TailnetReachFailure) -> TailnetJoinAction {
+        switch failure {
+        case .node(.stateUnreadable):
+            .signInAgain
+        case .node(.controlUnreachable), .node(.library), .route:
+            .retry
         }
     }
 }

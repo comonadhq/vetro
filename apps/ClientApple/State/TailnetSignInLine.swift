@@ -6,6 +6,7 @@ enum TailnetSignInLine: Equatable, Sendable {
     case continueSignIn
     case signIn
     case blocked(reason: String)
+    case signInAgain(reason: String)
 
     init?(state: TailnetNodeState, isStalled: Bool, isBrowserClosed: Bool) {
         switch state {
@@ -13,6 +14,8 @@ enum TailnetSignInLine: Equatable, Sendable {
             return nil
         case .awaitingLogin:
             self = isBrowserClosed ? .continueSignIn : .progress("Finish sign-in in the browser sheet")
+        case .failed(.stateUnreadable):
+            self = .signInAgain(reason: TailnetReachSummary.reason(of: .node(.stateUnreadable)))
         case let .failed(failure):
             self = .blocked(reason: TailnetReachSummary.reason(of: .node(failure)))
         case .stopped:

@@ -20,15 +20,20 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     private(set) var openNodeSockets = 0
     private let savedStatus: TailnetNodeStatus
     private let addressAfterPing: String?
+    private let startError: TailnetDriverError?
     private var pingedNodes: Set<TailnetStableNodeID> = []
 
-    init(savedStatus: TailnetNodeStatus, addressAfterPing: String? = nil) {
+    init(savedStatus: TailnetNodeStatus, addressAfterPing: String? = nil, startError: TailnetDriverError? = nil) {
         self.savedStatus = savedStatus
         self.addressAfterPing = addressAfterPing
+        self.startError = startError
     }
 
     func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start)
+        if let startError {
+            throw startError
+        }
         openNodeSockets = max(openNodeSockets, 1)
     }
 

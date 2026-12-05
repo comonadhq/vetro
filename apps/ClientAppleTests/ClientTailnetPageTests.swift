@@ -87,6 +87,26 @@ struct ClientTailnetPageTests {
         #expect(await driver.openNodeSockets == 1)
     }
 
+    @Test("Sign In Again on an unreadable state resets the node and clears the stored sign-in")
+    func signInAgainResetsTheNodeAndClearsTheStoredSignIn() async throws {
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus(), startError: .stateUnreadable)
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+
+        let didReset = await store.resetTailnetState()
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+
+        #expect(didReset)
+        #expect(settings.hasStoredSignIn == false)
+        #expect(await driver.calls == [.start, .stop, .stop])
+    }
+
     private static func statusWithIdlePeers(_ peers: [(TailnetStableNodeID, String)]) throws -> TailnetNodeStatus {
         let signedIn = try signedInClientStatus()
         return TailnetNodeStatus(

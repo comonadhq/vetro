@@ -121,15 +121,31 @@ struct TailnetSignInSheetView: View {
                     .foregroundStyle(.secondary)
             }
         case let .blocked(reason):
-            VStack(alignment: .leading, spacing: 8) {
-                Label(reason, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                Button("Retry") {
-                    start()
+            blockedRow(reason: reason, action: .retry) {
+                start()
+            }
+        case let .signInAgain(reason):
+            blockedRow(reason: reason, action: .signInAgain) {
+                Task {
+                    if await store.resetTailnetState() {
+                        start()
+                    }
                 }
             }
         case nil:
             EmptyView()
+        }
+    }
+
+    private func blockedRow(
+        reason: String,
+        action: TailnetJoinAction,
+        perform: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(reason, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Button(action.title, action: perform)
         }
     }
 

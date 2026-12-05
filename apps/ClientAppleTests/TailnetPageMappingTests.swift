@@ -188,6 +188,11 @@ struct TailnetPageMappingTests {
                 .failed(.node(.controlUnreachable)),
                 summary("Offline", "Tailscale did not answer. Check the network.", .retry)
             ),
+            (
+                .failed(.node(.stateUnreadable)),
+                summary("Offline", "The tailnet state on this device does not open. Sign in again.", .signInAgain)
+            ),
+            (.failed(.node(.library(code: 7))), summary("Offline", "The tailnet node stopped. Try again.", .retry)),
             (.ready, summary("Ready", "Ready on Wi-Fi and cellular")),
             (.connected, summary("Connected", "Connected over the tailnet"))
         ]
@@ -232,6 +237,19 @@ struct TailnetPageMappingTests {
             (
                 .failed(.controlUnreachable),
                 page("Offline", "Remote access stopped", "Tailscale did not answer. Check the network.", .retry)
+            ),
+            (
+                .failed(.stateUnreadable),
+                page(
+                    "Offline",
+                    "Remote access stopped",
+                    "The tailnet state on this device does not open. Sign in again.",
+                    .signInAgain
+                )
+            ),
+            (
+                .failed(.library(code: 7)),
+                page("Offline", "Remote access stopped", "The tailnet node stopped. Try again.", .retry)
             )
         ]
     }

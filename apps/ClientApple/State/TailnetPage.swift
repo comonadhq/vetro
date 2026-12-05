@@ -100,7 +100,7 @@ struct TailnetPageStatus: Equatable, Sendable {
                 word: "Offline",
                 title: "Remote access stopped",
                 line: TailnetReachSummary.reason(of: .node(failure)),
-                action: .retry,
+                action: TailnetReachSummary.action(for: .node(failure)),
                 showsProgress: false
             )
         }

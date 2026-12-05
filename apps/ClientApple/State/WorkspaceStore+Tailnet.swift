@@ -229,6 +229,22 @@ extension WorkspaceStore {
         tailnetSignInPhase = .idle
     }
 
+    func resetTailnetState() async -> Bool {
+        await tailnetPolicyTail?.value
+        guard let clientTailnet else {
+            return false
+        }
+        tailnetSettings.setHasStoredSignIn(false)
+        forgetTailnetStatus()
+        do throws(TailnetDriverError) {
+            try await clientTailnet.resetState()
+        } catch {
+            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+            return false
+        }
+        return true
+    }
+
     func useAnotherTailnetAccount() async {
         guard let clientTailnet else {
             return

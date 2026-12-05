@@ -8,6 +8,7 @@ enum TailnetJoinAction: Equatable, Sendable {
     case continueSignIn(URL)
     case useAnotherAccount
     case openAdminConsole
+    case signInAgain
     case retry
 
     static let adminConsoleURL = URL(string: "https://login.tailscale.com/admin/machines")
@@ -26,6 +27,8 @@ enum TailnetJoinAction: Equatable, Sendable {
             "Use another account"
         case .openAdminConsole:
             "Open Admin Console"
+        case .signInAgain:
+            "Sign In Again"
         case .retry:
             "Retry"
         }
