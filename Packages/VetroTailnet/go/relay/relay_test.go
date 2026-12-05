@@ -362,15 +362,22 @@ func TestEightFloodingNodesLeaveAFlowForANewPeerAndEachHoldsItsLimitOverBothFami
 	if got, ok := r.PeerForLoopbackPort(d.addr.Port()); !ok || got != allowed {
 		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", d.addr.Port(), got, ok, allowed)
 	}
-	for name, ports := range portsOf {
-		var open int
+	held := map[string]int{}
+	seen := map[uint16]bool{}
+	for _, ports := range portsOf {
 		for _, port := range ports {
-			if _, ok := r.PeerForLoopbackPort(port); ok {
-				open++
+			if seen[port] {
+				continue
+			}
+			seen[port] = true
+			if peer, ok := r.PeerForLoopbackPort(port); ok {
+				held[owner[peer.Addr()]]++
 			}
 		}
-		if open != 4 {
-			t.Errorf("node %s holds %d flows over IPv4 and IPv6; want its limit of 4", name, open)
+	}
+	for name := range portsOf {
+		if held[name] != 4 {
+			t.Errorf("node %s holds %d flows over IPv4 and IPv6; want its limit of 4", name, held[name])
 		}
 	}
 }
