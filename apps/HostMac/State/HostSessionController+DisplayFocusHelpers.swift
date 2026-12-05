@@ -401,7 +401,7 @@ extension HostSessionController {
         let ownedVirtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
         return displays.filter { display in
             display.id == ownedVirtualID
-                || CGDisplayVendorNumber(display.id) != CoreGraphicsVirtualDisplayDriver.vendorID
+                || displayVendorNumber(display.id) != CoreGraphicsVirtualDisplayDriver.vendorID
         }
     }
 

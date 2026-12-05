@@ -1,4 +1,5 @@
 import CapturePipeline
+import CoreGraphics
 import CoreProtocol
 import CryptoNoise
 import Foundation
@@ -105,6 +106,7 @@ final class HostSessionController {
     let accessibilityChecker: any AccessibilityPermissionChecking
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
+    let displayVendorNumber: @Sendable (UInt32) -> UInt32
     let virtualDisplayManager: any VirtualDisplayProviding
     let lanAddressResolver: @Sendable () -> String?
     let tailnetPeerVerifier: (any TailnetPeerVerifier)?
@@ -180,6 +182,7 @@ final class HostSessionController {
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
+        displayVendorNumber: @escaping @Sendable (UInt32) -> UInt32 = { CGDisplayVendorNumber($0) },
         virtualDisplayManager: any VirtualDisplayProviding = PhysicalDisplayOnly(),
         windowGeometryChecker: (any LiveWindowGeometryChecking)? = SystemWindowGeometryChecker(),
         lanAddressResolver: @escaping @Sendable ()
@@ -201,6 +204,7 @@ final class HostSessionController {
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
+        self.displayVendorNumber = displayVendorNumber
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.tailnetPeerVerifier = tailnetPeerVerifier
