@@ -262,9 +262,9 @@ struct ConnectionCheckConcurrencyTests {
             timeoutSeconds: 2.0
         )
         #expect(authReturnedBeforeSettle.withLock { $0 } == false)
-        if case .authFailed = denialResult.status {
+        if case .peerDeniedByHost = denialResult.status {
         } else {
-            Issue.record("Expected .authFailed while fallback authorization was still held")
+            Issue.record("Expected .peerDeniedByHost while fallback authorization was still held")
         }
         releaseAuthLatch.release()
         let authCompleted = await authCompletedGate.waitUntilEntered(timeoutSeconds: 1.5)

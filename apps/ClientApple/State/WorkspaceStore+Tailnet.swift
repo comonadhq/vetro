@@ -453,6 +453,8 @@ extension WorkspaceStore {
         switch status {
         case .reachable:
             .passed
+        case let .peerDeniedByHost(reason):
+            .deniedByHost(reason: reason)
         case let .tierRestricted(reason), let .authFailed(reason), let .unreachable(reason),
              let .unsupportedInRelease(reason):
             .failed(reason: reason)

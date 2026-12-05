@@ -158,7 +158,7 @@ struct ConnectionCheckSheetView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-        case let .unreachable(reason), let .unsupportedInRelease(reason):
+        case let .peerDeniedByHost(reason), let .unreachable(reason), let .unsupportedInRelease(reason):
             Text(reason)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -177,6 +177,9 @@ struct ConnectionCheckSheetView: View {
             color = .orange
         case .authFailed:
             title = "Auth Failed"
+            color = .red
+        case .peerDeniedByHost:
+            title = "Denied by Host"
             color = .red
         case .unreachable:
             title = "Unreachable"

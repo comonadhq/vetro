@@ -6,6 +6,7 @@ public enum RouteDiagnosticStatus: Equatable, Sendable {
     case reachable(latencyMs: Int)
     case tierRestricted(reason: String)
     case authFailed(reason: String)
+    case peerDeniedByHost(reason: String)
     case unreachable(reason: String)
     case unsupportedInRelease(reason: String)
 
@@ -383,7 +384,7 @@ private extension ConnectionCheckEngine {
         }
         switch error {
         case let .tailscalePeerDenied(reason):
-            return .authFailed(reason: "Tailscale access denied: \(reason)")
+            return .peerDeniedByHost(reason: "Tailscale access denied: \(reason)")
         case let .tailscaleLocalAPIUnavailable(reason):
             return .unreachable(reason: "Tailscale LocalAPI unavailable: \(reason)")
         case .unauthorizedPeer, .noise:
