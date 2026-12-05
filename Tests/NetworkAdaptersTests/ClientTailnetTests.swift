@@ -16,7 +16,7 @@ struct ClientTailnetTests {
     }
 
     @Test(
-        "Free, a drop to Free, the background, the switch off and no stored sign-in each leave 0 node sockets [control:tn-client-node-gate]",
+        "Free, a drop to Free, background, switch off or no sign-in opens 0 node sockets [control:tn-client-node-gate]",
         arguments: [
             LifecycleRow(
                 testDescription: "Free",
@@ -204,39 +204,6 @@ struct ClientTailnetTests {
         #expect(byName == QuicDialEndpoint(host: "127.0.0.1", port: 50002))
     }
 
-    @Test("A dial scope end closes each packet path that no transport took, and each path that opens after the end")
-    func dialScopeEndClosesEachUntakenPath() async throws {
-        let (tailnet, driver) = try await Self.runningTailnetWithHostPath()
-        let dials = try Self.dialScope(on: tailnet)
-        let route = try Self.hostRoute()
-        let probe = try #require(await dials.dialEndpoint(for: route))
-        let check = try #require(await dials.dialEndpoint(for: route))
-        #expect(await driver.openPacketPathPorts == [probe.port, check.port])
-
-        await dials.end()
-        let late = await dials.dialEndpoint(for: route)
-
-        #expect(late == nil)
-        #expect(await driver.openPacketPathPorts.isEmpty)
-        #expect(await driver.calls.contains(.closePacketPath(port: 50003)))
-    }
-
-    @Test("A transport keeps the packet path it dials past the scope end and closes it at its next dial")
-    func transportPathOutlivesTheScopeUntilItsNextDial() async throws {
-        let (tailnet, driver) = try await Self.runningTailnetWithHostPath()
-        let dials = try Self.dialScope(on: tailnet)
-        let route = try Self.hostRoute()
-        let session = try #require(await dials.dialEndpoint(for: route))
-        let transportPath = dials.transportPath()
-        await transportPath.use(session)
-
-        await dials.end()
-        #expect(await driver.openPacketPathPorts == [session.port])
-
-        await transportPath.use(nil)
-        #expect(await driver.openPacketPathPorts.isEmpty)
-    }
-
     @Test("A tailnet route is not dialable and opens no packet path while the node does not run")
     func stoppedNodeIsNotDialable() async throws {
         let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
@@ -363,16 +330,49 @@ struct ClientTailnetTests {
     }
 }
 
-private extension ClientTailnetTests {
-    static func runningTailnetWithHostPath() async throws -> (ClientTailnet, FakeTailnetNodeDriver) {
+extension ClientTailnetTests {
+    @Test("A dial scope end closes each packet path that no transport took, and each path that opens after the end")
+    func dialScopeEndClosesEachUntakenPath() async throws {
+        let (tailnet, driver) = try await Self.runningTailnetWithHostPath()
+        let dials = try Self.dialScope(on: tailnet)
+        let route = try Self.hostRoute()
+        let probe = try #require(await dials.dialEndpoint(for: route))
+        let check = try #require(await dials.dialEndpoint(for: route))
+        #expect(await driver.openPacketPathPorts == [probe.port, check.port])
+
+        await dials.end()
+        let late = await dials.dialEndpoint(for: route)
+
+        #expect(late == nil)
+        #expect(await driver.openPacketPathPorts.isEmpty)
+        #expect(await driver.calls.contains(.closePacketPath(port: 50003)))
+    }
+
+    @Test("A transport keeps the packet path it dials past the scope end and closes it at its next dial")
+    func transportPathOutlivesTheScopeUntilItsNextDial() async throws {
+        let (tailnet, driver) = try await Self.runningTailnetWithHostPath()
+        let dials = try Self.dialScope(on: tailnet)
+        let route = try Self.hostRoute()
+        let session = try #require(await dials.dialEndpoint(for: route))
+        let transportPath = dials.transportPath()
+        await transportPath.use(session)
+
+        await dials.end()
+        #expect(await driver.openPacketPathPorts == [session.port])
+
+        await transportPath.use(nil)
+        #expect(await driver.openPacketPathPorts.isEmpty)
+    }
+
+    private static func runningTailnetWithHostPath() async throws -> (ClientTailnet, FakeTailnetNodeDriver) {
         let driver = try FakeTailnetNodeDriver(status: runningStatus())
         try await driver.scriptPacketPath(loopbackPort: 50001, for: hostNodeID())
         let tailnet = ClientTailnet(driver: driver, configuration: configuration(), polling: slowPolling)
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true)
+        try await runFromStoredSignIn(tailnet)
         return (tailnet, driver)
     }
 
-    static func dialScope(on tailnet: ClientTailnet) throws -> TailnetDialScope {
+    private static func dialScope(on tailnet: ClientTailnet) throws -> TailnetDialScope {
         let hostID = try hostNodeID()
         return TailnetDialScope(
             resolve: { await tailnet.dialEndpoint(for: $0, stableNodeID: hostID) },
