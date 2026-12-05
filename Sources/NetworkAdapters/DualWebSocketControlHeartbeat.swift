@@ -82,7 +82,6 @@ public struct ControlHeartbeat: Sendable {
     public mutating func receive(_ message: ControlMessage, at now: ContinuousClock.Instant) -> ControlHeartbeatAction {
         switch message {
         case let .ping(timestampMs) where Self.isHeartbeatTag(timestampMs):
-            lastActivityAt = now
             return .sendPong(timestampMs: timestampMs)
         case let .pong(timestampMs) where Self.isHeartbeatTag(timestampMs):
             guard let expected = outstandingTag, expected == timestampMs, let sentAt = outstandingSentAt else {

@@ -354,4 +354,23 @@ extension DualWebSocketTeardownAndHeartbeatTests {
         }
         #expect(expiredAt < .milliseconds(2500))
     }
+
+    @Test("Peer heartbeat pings that always arrive first never postpone the local ping or its expiry")
+    func peerHeartbeatPingsDoNotPostponeLocalExpiry() {
+        let policy = ControlHeartbeatPolicy.default
+        let t0 = ContinuousClock.now
+        var heartbeat = ControlHeartbeat(policy: policy, now: t0)
+        let cadence = heartbeat.tickCadence
+        let peerPing = ControlMessage.ping(timestampMs: ControlHeartbeat.correlationBit | 1)
+        var expiredAt: Duration?
+        for step in 1 ... 200 {
+            let now = t0 + cadence * step
+            _ = heartbeat.receive(peerPing, at: now - .milliseconds(1))
+            if heartbeat.tick(at: now) == .expired {
+                expiredAt = now - t0
+                break
+            }
+        }
+        #expect(expiredAt == policy.interval + policy.timeout)
+    }
 }
