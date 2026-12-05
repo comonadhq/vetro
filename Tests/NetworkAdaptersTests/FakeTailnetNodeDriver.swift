@@ -12,6 +12,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case logout
         case stop
         case startRelay(tailnetPort: UInt16, loopbackPort: UInt16)
+        case closeFlow(remoteAddress: String)
         case openPacketPath(TailnetStableNodeID)
         case closePacketPath(port: UInt16)
         case closeRelays
@@ -148,6 +149,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
         relaySources[port]
+    }
+
+    func closeFlow(remoteAddress: String) async {
+        calls.append(.closeFlow(remoteAddress: remoteAddress))
     }
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {

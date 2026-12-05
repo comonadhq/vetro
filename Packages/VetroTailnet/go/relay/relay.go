@@ -19,25 +19,33 @@ var tailnetPrefixes = [...]netip.Prefix{
 
 // Config sets up a Relay. Listeners are tailnet packet listeners, one for
 // each address family. The Relay owns them and closes them on Close.
+// NodeOf names the tailnet node that owns a peer address, or reports false.
+// The Relay calls it outside its lock for each datagram of a peer with no flow.
+// A flow that CloseNodeFlows closes uses DeniedIdleTimeout in place of IdleTimeout.
 type Config struct {
-	Listeners       []net.PacketConn
-	LoopbackPort    uint16
-	IdleTimeout     time.Duration
-	MaxFlows        int
-	MaxFlowsPerAddr int
+	Listeners         []net.PacketConn
+	LoopbackPort      uint16
+	IdleTimeout       time.Duration
+	DeniedIdleTimeout time.Duration
+	MaxFlows          int
+	MaxFlowsPerNode   int
+	NodeOf            func(netip.Addr) (node string, ok bool)
 }
 
 // Relay copies datagrams between tailnet peers and 127.0.0.1:LoopbackPort.
 // Each peer gets its own loopback UDP socket, so the loopback listener sees
 // one local port for each peer. The Relay drops a datagram from outside the
-// tailnet ranges. When MaxFlows flows are open, or the tailnet address of a
-// new peer holds MaxFlowsPerAddr flows, the new peer replaces the least
-// recently used flow of its own address, and with none it is dropped.
+// tailnet ranges or from an address that no node owns. A node holds at most
+// MaxFlowsPerNode flows over all of its addresses, and the Relay holds at most
+// MaxFlows. At a limit, a new peer replaces the least recently used flow of
+// its own node. With no such flow, the Relay drops the new peer.
 type Relay struct {
 	target          *net.UDPAddr
 	idle            time.Duration
+	deniedIdle      time.Duration
 	maxFlows        int
-	maxFlowsPerAddr int
+	maxFlowsPerNode int
+	nodeOf          func(netip.Addr) (string, bool)
 	listeners       []net.PacketConn
 	epoch           time.Time
 	wg              sync.WaitGroup
@@ -49,15 +57,17 @@ type Relay struct {
 	firstErr  error
 	byPeer    map[netip.AddrPort]*flow
 	byPort    map[uint16]*flow
-	flowsAddr map[netip.Addr]int
+	flowsNode map[string]int
 }
 
 type flow struct {
 	peer           netip.AddrPort
+	node           string
 	peerAddr       net.Addr
 	port           uint16
 	listener       net.PacketConn
 	conn           *net.UDPConn
+	idleNs         atomic.Int64
 	lastActivityNs atomic.Int64
 	lastUse        atomic.Uint64
 }
@@ -66,13 +76,15 @@ func Start(cfg Config) *Relay {
 	r := &Relay{
 		target:          net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), cfg.LoopbackPort)),
 		idle:            cfg.IdleTimeout,
+		deniedIdle:      cfg.DeniedIdleTimeout,
 		maxFlows:        cfg.MaxFlows,
-		maxFlowsPerAddr: cfg.MaxFlowsPerAddr,
+		maxFlowsPerNode: cfg.MaxFlowsPerNode,
+		nodeOf:          cfg.NodeOf,
 		listeners:       cfg.Listeners,
 		epoch:           time.Now(),
 		byPeer:          map[netip.AddrPort]*flow{},
 		byPort:          map[uint16]*flow{},
-		flowsAddr:       map[netip.Addr]int{},
+		flowsNode:       map[string]int{},
 	}
 	for _, listener := range cfg.Listeners {
 		r.wg.Add(1)
@@ -91,6 +103,32 @@ func (r *Relay) PeerForLoopbackPort(port uint16) (netip.AddrPort, bool) {
 		return netip.AddrPort{}, false
 	}
 	return f.peer, true
+}
+
+// CloseNodeFlows closes each flow of the node that holds a flow from addr,
+// over all of its addresses, once the flow is quiet for DeniedIdleTimeout.
+// Until then the flow carries the last datagrams in both directions, such as
+// a denial reply. An address with no flow is a no-op.
+func (r *Relay) CloseNodeFlows(addr netip.Addr) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var node string
+	found := false
+	for _, f := range r.byPeer {
+		if f.peer.Addr() == addr {
+			node, found = f.node, true
+			break
+		}
+	}
+	if !found {
+		return
+	}
+	for _, f := range r.byPeer {
+		if f.node == node {
+			f.idleNs.Store(int64(r.deniedIdle))
+			_ = f.conn.SetReadDeadline(time.Now())
+		}
+	}
 }
 
 // Close closes each listener and loopback socket and waits for each relay
@@ -139,12 +177,16 @@ func (r *Relay) readLoopback(f *flow) {
 	defer r.closeFlow(f)
 	buf := make([]byte, maxDatagramBytes)
 	for {
-		idleAt := r.epoch.Add(time.Duration(f.lastActivityNs.Load()) + r.idle)
+		idle := f.idleNs.Load()
+		idleAt := r.epoch.Add(time.Duration(f.lastActivityNs.Load() + idle))
 		if !time.Now().Before(idleAt) {
 			return
 		}
 		if err := f.conn.SetReadDeadline(idleAt); err != nil {
 			return
+		}
+		if f.idleNs.Load() != idle {
+			continue
 		}
 		n, err := f.conn.Read(buf)
 		if errors.Is(err, os.ErrDeadlineExceeded) {
@@ -162,6 +204,16 @@ func (r *Relay) readLoopback(f *flow) {
 
 func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bool) {
 	r.mu.Lock()
+	open, ok := r.byPeer[peer]
+	r.mu.Unlock()
+	if ok {
+		return open, true
+	}
+	node, ok := r.nodeOf(peer.Addr())
+	if !ok {
+		return nil, false
+	}
+	r.mu.Lock()
 	defer r.mu.Unlock()
 	if f, ok := r.byPeer[peer]; ok {
 		return f, true
@@ -169,8 +221,8 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	if r.closed {
 		return nil, false
 	}
-	if len(r.byPeer) >= r.maxFlows || r.flowsAddr[peer.Addr()] >= r.maxFlowsPerAddr {
-		oldest := r.leastRecentlyUsedFlowLocked(peer.Addr())
+	if len(r.byPeer) >= r.maxFlows || r.flowsNode[node] >= r.maxFlowsPerNode {
+		oldest := r.leastRecentlyUsedFlowLocked(node)
 		if oldest == nil {
 			return nil, false
 		}
@@ -188,15 +240,17 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	}
 	f := &flow{
 		peer:     peer,
+		node:     node,
 		peerAddr: net.UDPAddrFromAddrPort(peer),
 		port:     local.AddrPort().Port(),
 		listener: listener,
 		conn:     conn,
 	}
+	f.idleNs.Store(int64(r.idle))
 	r.touch(f)
 	r.byPeer[peer] = f
 	r.byPort[f.port] = f
-	r.flowsAddr[peer.Addr()]++
+	r.flowsNode[node]++
 	r.wg.Add(1)
 	go r.readLoopback(f)
 	return f, true
@@ -212,8 +266,8 @@ func (r *Relay) closeFlow(f *flow) {
 func (r *Relay) forgetFlowLocked(f *flow) {
 	if r.byPeer[f.peer] == f {
 		delete(r.byPeer, f.peer)
-		if r.flowsAddr[f.peer.Addr()]--; r.flowsAddr[f.peer.Addr()] == 0 {
-			delete(r.flowsAddr, f.peer.Addr())
+		if r.flowsNode[f.node]--; r.flowsNode[f.node] == 0 {
+			delete(r.flowsNode, f.node)
 		}
 	}
 	if r.byPort[f.port] == f {
@@ -221,10 +275,10 @@ func (r *Relay) forgetFlowLocked(f *flow) {
 	}
 }
 
-func (r *Relay) leastRecentlyUsedFlowLocked(addr netip.Addr) *flow {
+func (r *Relay) leastRecentlyUsedFlowLocked(node string) *flow {
 	var oldest *flow
 	for _, f := range r.byPeer {
-		if f.peer.Addr() == addr && (oldest == nil || f.lastUse.Load() < oldest.lastUse.Load()) {
+		if f.node == node && (oldest == nil || f.lastUse.Load() < oldest.lastUse.Load()) {
 			oldest = f
 		}
 	}

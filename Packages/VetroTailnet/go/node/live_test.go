@@ -149,7 +149,7 @@ func startLoopbackEcho(t *testing.T) loopbackEcho {
 	return echo
 }
 
-func roundTrip(t *testing.T, conn *net.UDPConn, frame string) {
+func roundTrip(t *testing.T, conn net.Conn, frame string) {
 	t.Helper()
 	buf := make([]byte, maxDatagramBytes)
 	for range 20 {
@@ -234,6 +234,60 @@ func TestSixteenClientPacketPathsInARowToOneHostEachGetTheirReply(t *testing.T) 
 		roundTrip(t, app, fmt.Sprintf("dial-%d", dial))
 		app.Close()
 		client.ClosePacketPath(port)
+	}
+}
+
+func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t *testing.T) {
+	const socketsPerFamily = 4
+	control := startControl(t, nil)
+	host := startNode(t, control, "macbook-pro-vetro")
+	client := startNode(t, control, "iphone-17-pro-vetro")
+	hostSelf, clientSelf := awaitRunning(t, host), awaitRunning(t, client)
+	awaitPeer(t, client, hostSelf.StableNodeID)
+	if len(hostSelf.Addresses) != 2 || len(clientSelf.Addresses) != 2 {
+		t.Fatalf("host addresses %q, client addresses %q; want an IPv4 and an IPv6 address each", hostSelf.Addresses, clientSelf.Addresses)
+	}
+	echo := startLoopbackEcho(t)
+	if err := host.StartRelay(HostRelayPort, echo.port); err != nil {
+		t.Fatalf("StartRelay = %v", err)
+	}
+
+	flowPorts := map[uint16]bool{}
+	for socket := range socketsPerFamily {
+		for _, hostAddr := range hostSelf.Addresses {
+			conn, err := client.dialTailnet(t.Context(), "udp", netip.AddrPortFrom(netip.MustParseAddr(hostAddr), HostRelayPort).String())
+			if err != nil {
+				t.Fatalf("dial %s: %v", hostAddr, err)
+			}
+			defer conn.Close()
+			roundTrip(t, conn, fmt.Sprintf("%s-%d", hostAddr, socket))
+			for len(echo.sources) > 0 {
+				flowPorts[<-echo.sources] = true
+			}
+		}
+	}
+	openFlows := func() (open []netip.Addr) {
+		for port := range flowPorts {
+			if source, ok := host.RelaySource(port); ok {
+				open = append(open, source.Addr())
+			}
+		}
+		return open
+	}
+	open := openFlows()
+
+	if len(flowPorts) != 2*socketsPerFamily || len(open) != relayMaxFlowsPerNode ||
+		!slices.ContainsFunc(open, netip.Addr.Is4) || !slices.ContainsFunc(open, netip.Addr.Is6) {
+		t.Fatalf("the client node opened %d flows and holds %d from %v; want %d opened and %d held over both families",
+			len(flowPorts), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
+	}
+	host.CloseRelayFlows(netip.MustParseAddr(clientSelf.Addresses[0]))
+	deadline := time.Now().Add(liveWaitLimit)
+	for len(openFlows()) != 0 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if open := openFlows(); len(open) != 0 {
+		t.Errorf("after CloseRelayFlows(%s) the client node holds flows from %v; want none", clientSelf.Addresses[0], open)
 	}
 }
 

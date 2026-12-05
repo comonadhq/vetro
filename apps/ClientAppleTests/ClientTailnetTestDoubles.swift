@@ -103,6 +103,8 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         nil
     }
 
+    func closeFlow(remoteAddress _: String) async {}
+
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
         guard openNodeSockets > 0 else {
             throw .notStarted

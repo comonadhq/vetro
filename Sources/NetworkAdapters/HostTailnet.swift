@@ -154,11 +154,15 @@ public actor HostTailnet {
     }
 }
 
-private struct TailnetNodeVerifier: TailnetPeerVerifier {
+private struct TailnetNodeVerifier: TailnetPeerVerifier, TailnetRelayFlows {
     let driver: any TailnetNodeDriver
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
         try await driver.whois(remoteAddress: remoteAddress)
+    }
+
+    func closeFlow(remoteAddress: String) async {
+        await driver.closeFlow(remoteAddress: remoteAddress)
     }
 }
 

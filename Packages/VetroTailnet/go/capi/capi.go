@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -196,6 +197,19 @@ func relaySource(handle int64, loopbackPort uint16) (string, bool, error) {
 	return source.String(), true, nil
 }
 
+func closeFlow(handle int64, remoteAddress string) error {
+	n, err := nodes.get(handle)
+	if err != nil {
+		return err
+	}
+	addr, err := netip.ParseAddr(remoteAddress)
+	if err != nil {
+		return fmt.Errorf("capi: close flow: %w", err)
+	}
+	n.CloseRelayFlows(addr.Unmap())
+	return nil
+}
+
 func closeRelays(handle int64) error {
 	n, err := nodes.get(handle)
 	if err != nil {
@@ -337,6 +351,11 @@ func VetroTailnetRelaySource(handle C.int64_t, loopbackPort C.uint16_t, source *
 		*source = C.CString(address)
 	}
 	return nil
+}
+
+//export VetroTailnetCloseFlow
+func VetroTailnetCloseFlow(handle C.int64_t, remoteAddress *C.char) *C.char {
+	return cError(closeFlow(int64(handle), C.GoString(remoteAddress)))
 }
 
 //export VetroTailnetCloseRelays

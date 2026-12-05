@@ -93,6 +93,36 @@ struct TailnetPolicyTests {
         await host.tearDown()
     }
 
+    @Test(
+        "A dial that whois or the signer policy denies gets the denial before Noise, and then its relay flow closes",
+        arguments: [nil, onlinePeer("intruder@example.com")]
+    )
+    func deniedDialClosesTheRelayFlowOfItsPeer(whoisAnswer: TailscalePeerIdentity?) async throws {
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: clientAddress)
+        )
+        if let whoisAnswer {
+            await driver.scriptWhois(whoisAnswer, for: clientAddress)
+        }
+        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [])
+        let ticket = await host.arbiter.beginPairing(mode: .qrCode)
+        let intruder = ClientQuicTransport()
+
+        await #expect(throws: deniedBeforeNoise) {
+            try await intruder.pair(
+                host: "127.0.0.1",
+                port: host.relayPort,
+                hostPublicKey: host.hostKey.publicKey,
+                preSharedKey: ticket.preSharedKey
+            )
+        }
+        #expect(try await waitUntil { await driver.calls.contains(.closeFlow(remoteAddress: clientAddress)) })
+
+        await intruder.close()
+        await host.tearDown()
+    }
+
     @Test("A re-auth as another user ends the old user Session, denies its new dial and admits the new user")
     func reauthAsAnotherUserEvictsTheOldUser() async throws {
         let aliceKey = NoisePrivateKey()
