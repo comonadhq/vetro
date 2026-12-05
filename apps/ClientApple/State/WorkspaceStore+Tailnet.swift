@@ -72,11 +72,42 @@ extension WorkspaceStore {
         return .starting
     }
 
+    var tailnetTier: TailnetClientTier {
+        entitlementSnapshot.canUseBYORemote ? .personal : .free
+    }
+
+    var tailnetPageStatus: TailnetPageStatus {
+        TailnetPageStatus(tier: tailnetTier, isRemoteAccessOn: isRemoteAccessOn, node: reachNodeState)
+    }
+
+    var tailnetPageHosts: [TailnetPageHostRow] {
+        tailnetStatus.map { tailnetPageHostRows(hosts: pairedHosts, status: $0) } ?? []
+    }
+
+    func tailnetPageDidOpen() async {
+        guard let clientTailnet else {
+            return
+        }
+        let nodeIDs = Set(
+            pairedHosts.compactMap { $0.stableNodeID.flatMap { try? TailnetStableNodeID(validating: $0) } }
+        )
+        await withTaskGroup(of: Void.self) { group in
+            for nodeID in nodeIDs {
+                group.addTask {
+                    _ = try? await clientTailnet.ping(nodeID)
+                }
+            }
+        }
+        if let snapshot = try? await clientTailnet.statusSnapshot() {
+            tailnetStatus = snapshot
+        }
+    }
+
     func tailnetReach(for host: PairedHostRecord, now: Date = Date()) -> TailnetReach {
         let route = host.tailnetRoute
         return reachHost(
             TailnetReachInput(
-                tier: entitlementSnapshot.canUseBYORemote ? .personal : .free,
+                tier: tailnetTier,
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: host.signerLoginName,
@@ -126,7 +157,7 @@ extension WorkspaceStore {
     private func pendingTailnetPairingStep(for pending: PendingTailnetPairing, now: Date) -> PendingTailnetPairingStep {
         let reach = reachHost(
             TailnetReachInput(
-                tier: entitlementSnapshot.canUseBYORemote ? .personal : .free,
+                tier: tailnetTier,
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: pending.signerLoginName,
@@ -286,12 +317,7 @@ extension WorkspaceStore {
         routeTest: TailnetRouteTest,
         now: Date
     ) -> TailnetHostPeerReport? {
-        guard let status = tailnetStatus else {
-            return nil
-        }
-        let byNodeID = status.peers.first { $0.stableNodeID.rawValue == stableNodeID }
-        let byName = status.peers.first { (try? TailnetRoute(magicDNSName: $0.dnsName)) == route }
-        guard let peer = byNodeID ?? byName else {
+        guard let status = tailnetStatus, let peer = status.peer(stableNodeID: stableNodeID, route: route) else {
             return nil
         }
         return TailnetHostPeerReport(

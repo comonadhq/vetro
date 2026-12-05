@@ -1,4 +1,5 @@
 import SwiftUI
+import TransportCore
 
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
@@ -27,6 +28,7 @@ struct WorkspaceLobbyView: View {
                     discoveredHostsSection
                 }
 
+                RemoteAccessSection(store: store, onUpgrade: { onOpenUpgrade(.remoteTransport) })
                 securityAndTierSection
             }
             .navigationTitle("Vetro")
@@ -98,7 +100,7 @@ struct WorkspaceLobbyView: View {
     private func pairedHostRow(_ host: PairedHostRecord) -> some View {
         let reach = store.tailnetReach(for: host)
         return VStack(alignment: .leading, spacing: 10) {
-            pairedHostSummary(host)
+            pairedHostSummary(host, reach: reach)
             if reach != .ready {
                 TailnetJoinCardView(
                     store: store,
@@ -120,7 +122,7 @@ struct WorkspaceLobbyView: View {
         }
     }
 
-    private func pairedHostSummary(_ host: PairedHostRecord) -> some View {
+    private func pairedHostSummary(_ host: PairedHostRecord, reach: TailnetReach) -> some View {
         let accessLevel = store.accessLevel(for: host)
         return HStack(spacing: 10) {
             Button {
@@ -140,16 +142,21 @@ struct WorkspaceLobbyView: View {
                                     .foregroundStyle(.orange)
                             }
                         }
+                        Text(host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? "Local Network")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                         HStack(spacing: 6) {
                             routeTags(for: host)
-                            Text(host.endpoints.first ?? "Local Network")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
                         }
                     }
                     Spacer()
+                    Text(TailnetReachSummary(reach: reach, hostName: host.hostName).word)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
             .buttonStyle(.plain)

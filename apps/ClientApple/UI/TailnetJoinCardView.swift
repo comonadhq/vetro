@@ -14,8 +14,6 @@ struct TailnetJoinCardView: View {
     let onUpgrade: () -> Void
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
-    @State private var showingSignIn = false
-    @State private var confirmingAccountSwitch = false
 
     private var stallKey: StallKey {
         StallKey(reach: reach, attempt: attempt)
@@ -23,32 +21,54 @@ struct TailnetJoinCardView: View {
 
     var body: some View {
         if let card = TailnetJoinCard(reach: reach, hostName: hostName, isStalled: stalledKey == stallKey) {
-            TailnetJoinCardContent(card: card, onAction: perform)
-                .task(id: stallKey) {
-                    let waited = stallKey
-                    guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
-                        return
-                    }
-                    stalledKey = waited
+            TailnetActionScope(
+                store: store,
+                retryHost: retryHost,
+                onUpgrade: onUpgrade,
+                onRetry: { attempt &+= 1 },
+                content: { perform in
+                    TailnetJoinCardContent(card: card, onAction: perform)
                 }
-                .sheet(isPresented: $showingSignIn) {
-                    TailnetSignInSheetView(store: store)
+            )
+            .task(id: stallKey) {
+                let waited = stallKey
+                guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
+                    return
                 }
-                .confirmationDialog(
-                    "Use another account",
-                    isPresented: $confirmingAccountSwitch,
-                    titleVisibility: .visible
-                ) {
-                    Button("Sign Out and Use Another Account", role: .destructive) {
-                        Task {
-                            await store.useAnotherTailnetAccount()
-                            showingSignIn = true
-                        }
-                    }
-                } message: {
-                    Text(accountSwitchMessage)
-                }
+                stalledKey = waited
+            }
         }
+    }
+}
+
+struct TailnetActionScope<Content: View>: View {
+    let store: WorkspaceStore
+    let retryHost: PairedHostRecord?
+    let onUpgrade: () -> Void
+    var onRetry: () -> Void = {}
+    @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
+    @State private var showingSignIn = false
+    @State private var confirmingAccountSwitch = false
+
+    var body: some View {
+        content(perform)
+            .sheet(isPresented: $showingSignIn) {
+                TailnetSignInSheetView(store: store)
+            }
+            .confirmationDialog(
+                "Use another account",
+                isPresented: $confirmingAccountSwitch,
+                titleVisibility: .visible
+            ) {
+                Button("Sign Out and Use Another Account", role: .destructive) {
+                    Task {
+                        await store.useAnotherTailnetAccount()
+                        showingSignIn = true
+                    }
+                }
+            } message: {
+                Text(accountSwitchMessage)
+            }
     }
 
     private var accountSwitchMessage: String {
@@ -71,7 +91,7 @@ struct TailnetJoinCardView: View {
         case .useAnotherAccount:
             confirmingAccountSwitch = true
         case .retry:
-            attempt &+= 1
+            onRetry()
             Task { await store.retryTailnetReach(for: retryHost) }
         }
     }

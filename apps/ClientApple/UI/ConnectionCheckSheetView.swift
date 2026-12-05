@@ -14,6 +14,13 @@ struct ConnectionCheckSheetView: View {
         NavigationStack {
             List {
                 hostSummarySection
+                Section("Tailnet") {
+                    TailnetReachCard(store: store, host: host) {
+                        store.cancelConnectionCheck()
+                        dismiss()
+                        onUpgrade(.remoteTransport)
+                    }
+                }
                 routesSection
                 if let connectErrorMessage {
                     Section {
@@ -214,6 +221,42 @@ struct ConnectionCheckSheetView: View {
             } catch {
                 connectErrorMessage = "\(error)"
             }
+        }
+    }
+}
+
+private struct TailnetReachCard: View {
+    let store: WorkspaceStore
+    let host: PairedHostRecord
+    let onUpgrade: () -> Void
+
+    var body: some View {
+        let summary = TailnetReachSummary(reach: store.tailnetReach(for: host), hostName: host.hostName)
+        TailnetActionScope(store: store, retryHost: host, onUpgrade: onUpgrade) { perform in
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 28, height: 28)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(summary.word)
+                        .font(.subheadline.weight(.semibold))
+                    Text(summary.line)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let action = summary.action {
+                        Button(action.title) {
+                            perform(action)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .padding(.top, 2)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 4)
         }
     }
 }

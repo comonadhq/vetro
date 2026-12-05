@@ -1,0 +1,78 @@
+import Foundation
+import TransportCore
+
+struct TailnetReachSummary: Equatable, Sendable {
+    let word: String
+    let line: String
+    let action: TailnetJoinAction?
+
+    init(word: String, line: String, action: TailnetJoinAction?) {
+        self.word = word
+        self.line = line
+        self.action = action
+    }
+
+    init(reach: TailnetReach, hostName: String) {
+        switch reach {
+        case .lanOnly:
+            self.init(
+                word: "LAN only",
+                line: "\(hostName) has no tailnet route. Scan its Remote Setup code to add one.",
+                action: nil
+            )
+        case .upgrade:
+            self.init(
+                word: "Upgrade",
+                line: "Vetro Personal adds remote access. The local network pairing stays.",
+                action: .upgrade
+            )
+        case .turnOn:
+            self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
+        case .signIn:
+            self.init(
+                word: "Sign in",
+                line: "Sign in once on this device to join the tailnet of \(hostName).",
+                action: .signIn
+            )
+        case let .finishSignIn(url):
+            self.init(word: "Sign in", line: "Finish sign-in in the browser sheet.", action: .continueSignIn(url))
+        case .awaitingApproval:
+            self.init(
+                word: "Sign in",
+                line: "Waiting for approval. A tailnet admin must approve this device.",
+                action: nil
+            )
+        case let .wrongAccount(mismatch):
+            self.init(
+                word: "Sign in",
+                line: "This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). "
+                    + "\(hostName) uses \(mismatch.hostSignerLoginName ?? mismatch.hostTailnet).",
+                action: .useAnotherAccount
+            )
+        case .contactingTailscale, .findingRoute:
+            let line = reach == .contactingTailscale ? "Contacting Tailscale" : "Finding a route"
+            self.init(word: "Finding a route", line: line, action: nil)
+        case .offline:
+            self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
+        case let .failed(failure):
+            self.init(word: "Offline", line: Self.reason(of: failure), action: .retry)
+        case .ready:
+            self.init(word: "Ready", line: "Ready on Wi-Fi and cellular", action: nil)
+        case .connected:
+            self.init(word: "Connected", line: "Connected over the tailnet", action: nil)
+        }
+    }
+
+    static func reason(of failure: TailnetReachFailure) -> String {
+        switch failure {
+        case .node(.controlUnreachable):
+            "Tailscale did not answer. Check the network."
+        case .node(.stateUnreadable):
+            "The tailnet state on this device does not open. Sign in again."
+        case let .node(.library(code)):
+            "The tailnet node stopped with code \(code)."
+        case let .route(reason):
+            reason
+        }
+    }
+}

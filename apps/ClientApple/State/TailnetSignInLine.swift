@@ -13,10 +13,10 @@ enum TailnetSignInLine: Equatable, Sendable {
         case .awaitingLogin:
             self = isBrowserClosed ? .continueSignIn : .progress("Finish sign-in in the browser sheet")
         case let .failed(failure):
-            self = .blocked(reason: TailnetJoinCard.reason(of: .node(failure)))
+            self = .blocked(reason: TailnetReachSummary.reason(of: .node(failure)))
         case .stopped, .starting, .signedOut:
             self = isStalled
-                ? .blocked(reason: TailnetJoinCard.reason(of: .node(.controlUnreachable)))
+                ? .blocked(reason: TailnetReachSummary.reason(of: .node(.controlUnreachable)))
                 : .progress("Contacting Tailscale")
         }
     }

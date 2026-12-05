@@ -13,14 +13,18 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         case stop
         case openPacketPath(TailnetStableNodeID)
         case closePacketPath(port: UInt16)
+        case ping(TailnetStableNodeID)
     }
 
     private(set) var calls: [Call] = []
     private(set) var openNodeSockets = 0
     private let savedStatus: TailnetNodeStatus
+    private let addressAfterPing: String?
+    private var pingedNodes: Set<TailnetStableNodeID> = []
 
-    init(savedStatus: TailnetNodeStatus) {
+    init(savedStatus: TailnetNodeStatus, addressAfterPing: String? = nil) {
         self.savedStatus = savedStatus
+        self.addressAfterPing = addressAfterPing
     }
 
     func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
@@ -32,7 +36,32 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         guard openNodeSockets > 0 else {
             throw .notStarted
         }
-        return savedStatus
+        guard let addressAfterPing else {
+            return savedStatus
+        }
+        return TailnetNodeStatus(
+            backendState: savedStatus.backendState,
+            signInURL: savedStatus.signInURL,
+            selfNode: savedStatus.selfNode,
+            homeRelayRegion: savedStatus.homeRelayRegion,
+            peers: savedStatus.peers.map { peer in
+                guard pingedNodes.contains(peer.stableNodeID) else {
+                    return peer
+                }
+                return TailnetPeerStatus(
+                    stableNodeID: peer.stableNodeID,
+                    hostName: peer.hostName,
+                    dnsName: peer.dnsName,
+                    pathInput: TailnetPeerPathInput(
+                        isOnline: peer.pathInput.isOnline,
+                        currentAddress: addressAfterPing,
+                        peerRelayAddress: peer.pathInput.peerRelayAddress,
+                        isActive: peer.pathInput.isActive
+                    ),
+                    lastPing: .reply(latency: .milliseconds(12))
+                )
+            }
+        )
     }
 
     func beginInteractiveLogin() async throws(TailnetDriverError) {
@@ -44,7 +73,12 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     }
 
     func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {
-        throw .peerNotFound(node)
+        calls.append(.ping(node))
+        guard savedStatus.peers.contains(where: { $0.stableNodeID == node }) else {
+            throw .peerNotFound(node)
+        }
+        pingedNodes.insert(node)
+        return .reply(latency: .milliseconds(12))
     }
 
     func logout() async throws(TailnetDriverError) {
