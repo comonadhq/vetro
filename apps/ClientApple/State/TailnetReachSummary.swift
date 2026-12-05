@@ -45,10 +45,12 @@ struct TailnetReachSummary: Equatable, Sendable {
                 action: .openAdminConsole
             )
         case let .wrongAccount(mismatch):
+            let hostAccount = mismatch.hostSignerLoginName.map { "uses \($0) on \(mismatch.hostTailnet)" }
+                ?? "is on \(mismatch.hostTailnet)"
             self.init(
                 word: "Sign in",
                 line: "This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). "
-                    + "\(hostName) uses \(mismatch.hostSignerLoginName ?? mismatch.hostTailnet).",
+                    + "\(hostName) \(hostAccount).",
                 action: .useAnotherAccount
             )
         case .contactingTailscale, .findingRoute:

@@ -210,13 +210,6 @@ extension WorkspaceStore {
         return .deniedByHost(reason: "\(pending.hostName) does not allow this device on its tailnet.")
     }
 
-    func tailnetHostsOnCurrentTailnet() -> [PairedHostRecord] {
-        guard case let .running(node) = tailnetNodeState else {
-            return []
-        }
-        return pairedHosts.filter { $0.tailnetRoute?.domain.rawValue == node.account.magicDNSSuffix }
-    }
-
     @discardableResult
     func enqueueTailnetPolicy(presence: TailnetAppPresence? = nil) -> Task<Void, Never> {
         if let presence {
@@ -337,9 +330,10 @@ extension WorkspaceStore {
         }
     }
 
-    private func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
+    func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
         let nodeName = TailnetNodeName.vetroNode(deviceName: clientDeviceName)
         tailnetSettings.setNodeName(nodeName)
+        tailnetSignOutFailure = nil
         tailnetSignInPhase = .starting
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.signIn(nodeName: nodeName)
@@ -349,7 +343,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
+    func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
         do throws(TailnetDriverError) {
             try await command()
         } catch {
@@ -357,7 +351,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func followTailnetIfNeeded(_ clientTailnet: ClientTailnet) async {
+    func followTailnetIfNeeded(_ clientTailnet: ClientTailnet) async {
         guard tailnetFollowTask == nil else {
             return
         }

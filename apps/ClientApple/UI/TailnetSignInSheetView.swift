@@ -11,14 +11,15 @@ struct TailnetSignInSheetView: View {
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
     @State private var deviceName: String
-    @State private var hasStarted = false
+    @State private var hasStarted: Bool
     @State private var closedSignInURL: URL?
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, hasStarted: Bool = false) {
         self.store = store
         _deviceName = State(initialValue: store.clientDeviceName)
+        _hasStarted = State(initialValue: hasStarted)
     }
 
     private var nodeName: TailnetNodeName {

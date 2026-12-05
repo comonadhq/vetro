@@ -107,6 +107,26 @@ struct ClientTailnetPageTests {
         #expect(await driver.calls == [.start, .stop, .stop])
     }
 
+    @discardableResult
+    private static func saveStudioOfficeAndDen(in hostStore: PairedHostStore) async throws -> [PairedHostRecord] {
+        let hosts = [
+            PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: "Studio Mac",
+                endpoints: ["lan://192.168.1.20:54321", "ts://studio-vetro.tail1a2b3.ts.net"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: nil,
+                stableNodeID: "nStudio1CNTRL"
+            ),
+            host("Office Mac", endpoint: "ts://office-vetro.tail1a2b3.ts.net", id: nil),
+            host("Den Mac", endpoint: "lan://192.168.1.30:54321", id: nil)
+        ]
+        for host in hosts {
+            try await hostStore.saveHost(host)
+        }
+        return try await hostStore.loadHosts()
+    }
+
     private static func statusWithIdlePeers(_ peers: [(TailnetStableNodeID, String)]) throws -> TailnetNodeStatus {
         let signedIn = try signedInClientStatus()
         return TailnetNodeStatus(
@@ -144,8 +164,9 @@ struct ClientTailnetPageTests {
 
     private static func makeStore(
         keychain: InMemoryClientKeychainBackend,
-        clientTailnet: ClientTailnet,
-        settings: ClientTailnetSettings
+        clientTailnet: ClientTailnet?,
+        settings: ClientTailnetSettings,
+        clock: @escaping @Sendable () -> Int64 = { 1500 }
     ) -> WorkspaceStore {
         WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -154,10 +175,147 @@ struct ClientTailnetPageTests {
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
-            clock: { 1500 },
+            clock: clock,
             clientTailnet: clientTailnet,
             tailnetSettings: settings,
             networkPathMonitor: nil
         )
+    }
+}
+
+extension ClientTailnetPageTests {
+    @Test("Renew on a key that expired before a restart signs in again on the same state with 0 logout and 0 resets")
+    func renewSignsInAgainOnTheSameState() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/7e57c0de"))
+        let driver = try RecordingTailnetNodeDriver(savedStatus: expiredClientStatus(signInURL: signInURL))
+        let nodeState = try makeNodeStateDirectoryWithStateFile()
+        let clientTailnet = makeTestClientTailnet(driver: driver, stateDirectory: nodeState.directory)
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        settings.setDeviceName("iPhone 17 Pro")
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: clientTailnet,
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+        var states = await clientTailnet.stateUpdates().makeAsyncIterator()
+        try await store.receiveTailnetState(#require(await states.next()))
+        #expect(store.tailnetPageStatus().action == .renew)
+
+        await store.renewTailnetSignIn()
+
+        #expect(await driver.calls == [.start, .beginInteractiveLogin])
+        #expect(FileManager.default.fileExists(atPath: nodeState.stateFile.path(percentEncoded: false)))
+        #expect(settings.hasStoredSignIn)
+    }
+
+    @Test(
+        "With the node expired or stopped, Sign Out and Use another account first name 2 of 2 tailnet Hosts",
+        arguments: [TailnetNodeState.signedOut(.keyExpired), .stopped]
+    )
+    func confirmationsNameEachHostWithASavedTailnetRoute(node: TailnetNodeState) async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        try await Self.saveStudioOfficeAndDen(in: PairedHostStore(backend: keychain))
+        let store = try Self.makeStore(
+            keychain: keychain,
+            clientTailnet: nil,
+            settings: makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        )
+        await store.loadPairedHosts()
+        await store.receiveTailnetState(node)
+
+        let signOut = store.tailnetAccountChangeConfirmation(.signOut)
+        let useAnotherAccount = store.tailnetAccountChangeConfirmation(.useAnotherAccount)
+
+        #expect(signOut.hostNames == ["Office Mac", "Studio Mac"])
+        #expect(
+            signOut.message
+                == "This device loses remote access to Office Mac, Studio Mac. "
+                + "Each Mac stays paired and still connects on the same Wi-Fi."
+        )
+        #expect(useAnotherAccount.hostNames == ["Office Mac", "Studio Mac"])
+        #expect(
+            useAnotherAccount.message
+                == "This device loses remote access to Office Mac, Studio Mac until each Mac joins the new tailnet. "
+                + "Each Mac stays paired and still connects on the same Wi-Fi."
+        )
+    }
+
+    @Test("Sign Out signs the node out, clears the stored sign-in and keeps each Pairing with its LAN route")
+    func signOutKeepsEachPairingAndLANRoute() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let saved = try await Self.saveStudioOfficeAndDen(in: hostStore)
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let nodeState = try makeNodeStateDirectoryWithStateFile()
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let store = Self.makeStore(
+            keychain: keychain,
+            clientTailnet: makeTestClientTailnet(driver: driver, stateDirectory: nodeState.directory),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+
+        await store.signOutOfTailnet()
+
+        #expect(await driver.calls == [.start, .logout, .stop])
+        #expect(!FileManager.default.fileExists(atPath: nodeState.stateFile.path(percentEncoded: false)))
+        #expect(settings.hasStoredSignIn == false)
+        #expect(try await hostStore.loadHosts() == saved)
+        #expect(store.pairedHosts == saved)
+        #expect(store.tailnetPageStatus().action == .signIn)
+    }
+
+    @Test("A rename keeps one device name for the node and Hello, restarts the node with it and stays after a relaunch")
+    func renameStaysAfterRelaunch() async throws {
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+
+        await store.renameTailnetDevice(to: " Studio Phone ")
+        let relaunched = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: nil,
+            settings: settings
+        )
+
+        #expect(relaunched.clientDeviceName == "Studio Phone")
+        #expect(relaunched.tailnetSettings.nodeName?.rawValue == "studio-phone-vetro")
+        #expect(await driver.startedNodeNames == ["iphone-17-pro-vetro", "studio-phone-vetro"])
+        #expect(await driver.calls == [.start, .stop, .start])
+    }
+
+    @Test(
+        "The expiry hint shows from 14 days before the key expires, not at 15",
+        arguments: [
+            (14 * 86400, "Sign-in expires in 14 days"),
+            (15 * 86400, nil),
+            (3600, "Sign-in expires in 1 day")
+        ] as [(Int64, String?)]
+    )
+    func expiryHintShowsFrom14Days(secondsLeft: Int64, hint: String?) async throws {
+        let now: Int64 = 1_800_000_000
+        let store = try Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: nil,
+            settings: makeIsolatedTailnetSettings(),
+            clock: { now }
+        )
+        let node = try #require(signedInClientStatus().selfNode)
+
+        await store.receiveTailnetState(.running(TailnetSelf(
+            stableNodeID: node.stableNodeID,
+            nodeName: node.nodeName,
+            account: node.account,
+            addresses: node.addresses,
+            keyExpiry: Date(timeIntervalSince1970: TimeInterval(now + secondsLeft))
+        )))
+
+        #expect(store.tailnetExpiryHint?.title == hint)
     }
 }

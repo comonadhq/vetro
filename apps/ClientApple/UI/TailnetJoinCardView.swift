@@ -56,36 +56,50 @@ struct TailnetActionScope<Content: View>: View {
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
     @Environment(\.openURL) private var openURL
     @State private var showingSignIn = false
-    @State private var confirmingAccountSwitch = false
+    @State private var isRenewing = false
+    @State private var confirmation: TailnetAccountChangeConfirmation?
 
     var body: some View {
         content(perform)
             .sheet(isPresented: $showingSignIn) {
-                TailnetSignInSheetView(store: store)
+                TailnetSignInSheetView(store: store, hasStarted: isRenewing)
             }
             .confirmationDialog(
-                "Use another account",
-                isPresented: $confirmingAccountSwitch,
-                titleVisibility: .visible
-            ) {
-                Button("Sign Out and Use Another Account", role: .destructive) {
-                    Task {
-                        await store.useAnotherTailnetAccount()
-                        showingSignIn = true
+                confirmation?.title ?? "",
+                isPresented: Binding(
+                    get: { confirmation != nil },
+                    set: { isPresented in
+                        if !isPresented {
+                            confirmation = nil
+                        }
                     }
+                ),
+                titleVisibility: .visible,
+                presenting: confirmation
+            ) { confirmation in
+                Button(confirmation.confirmTitle, role: .destructive) {
+                    confirm(confirmation.change)
                 }
-            } message: {
-                Text(accountSwitchMessage)
+            } message: { confirmation in
+                Text(confirmation.message)
             }
     }
 
-    private var accountSwitchMessage: String {
-        let names = store.tailnetHostsOnCurrentTailnet().map(\.hostName)
-        guard !names.isEmpty else {
-            return "This device signs out of its tailnet and starts a new sign-in."
+    private func confirm(_ change: TailnetAccountChange) {
+        switch change {
+        case .signOut:
+            Task { await store.signOutOfTailnet() }
+        case .useAnotherAccount:
+            Task {
+                await store.useAnotherTailnetAccount()
+                showSignIn(renewing: false)
+            }
         }
-        return "These Macs lose their remote route until they join the new tailnet: "
-            + names.joined(separator: ", ") + "."
+    }
+
+    private func showSignIn(renewing: Bool) {
+        isRenewing = renewing
+        showingSignIn = true
     }
 
     private func perform(_ action: TailnetJoinAction) {
@@ -95,9 +109,11 @@ struct TailnetActionScope<Content: View>: View {
         case .turnOn:
             Task { await store.setRemoteAccessOn(true) }
         case .signIn, .continueSignIn:
-            showingSignIn = true
+            showSignIn(renewing: false)
         case .useAnotherAccount:
-            confirmingAccountSwitch = true
+            confirmation = store.tailnetAccountChangeConfirmation(.useAnotherAccount)
+        case .signOut:
+            confirmation = store.tailnetAccountChangeConfirmation(.signOut)
         case .openAdminConsole:
             if let adminConsole = TailnetJoinAction.adminConsoleURL {
                 openURL(adminConsole)
@@ -105,9 +121,12 @@ struct TailnetActionScope<Content: View>: View {
         case .signInAgain:
             Task {
                 if await store.resetTailnetState() {
-                    showingSignIn = true
+                    showSignIn(renewing: false)
                 }
             }
+        case .renew:
+            showSignIn(renewing: true)
+            Task { await store.renewTailnetSignIn() }
         case .retry:
             onRetry()
             Task { await store.retryTailnetReach(for: retryHost) }

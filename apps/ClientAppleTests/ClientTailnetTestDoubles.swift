@@ -17,6 +17,7 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
     }
 
     private(set) var calls: [Call] = []
+    private(set) var startedNodeNames: [String] = []
     private(set) var openNodeSockets = 0
     private let savedStatus: TailnetNodeStatus
     private let addressAfterPing: String?
@@ -29,8 +30,9 @@ actor RecordingTailnetNodeDriver: TailnetNodeDriver {
         self.startError = startError
     }
 
-    func start(_: TailnetNodeConfiguration) async throws(TailnetDriverError) {
+    func start(_ configuration: TailnetNodeConfiguration) async throws(TailnetDriverError) {
         calls.append(.start)
+        startedNodeNames.append(configuration.nodeName.rawValue)
         if let startError {
             throw startError
         }
@@ -157,14 +159,43 @@ func signedInClientStatus(loginName: String = "alex@example.com") throws -> Tail
     )
 }
 
-func makeTestClientTailnet(driver: RecordingTailnetNodeDriver) -> ClientTailnet {
+func makeTestClientTailnet(
+    driver: RecordingTailnetNodeDriver,
+    stateDirectory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-tests")
+) -> ClientTailnet {
     ClientTailnet(
         driver: driver,
         configuration: TailnetNodeConfiguration(
             nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-            stateDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-tests"),
+            stateDirectory: stateDirectory,
             stateKey: SymmetricKey(size: .bits256)
         )
+    )
+}
+
+func makeNodeStateDirectoryWithStateFile() throws -> (directory: URL, stateFile: URL) {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("client-tailnet-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let stateFile = directory.appendingPathComponent("tailscaled.state")
+    try Data("sealed node state".utf8).write(to: stateFile)
+    return (directory, stateFile)
+}
+
+func expiredClientStatus(signInURL: URL) throws -> TailnetNodeStatus {
+    let signedIn = try signedInClientStatus()
+    let node = try #require(signedIn.selfNode)
+    return TailnetNodeStatus(
+        backendState: .needsLogin,
+        signInURL: signInURL,
+        selfNode: TailnetSelf(
+            stableNodeID: node.stableNodeID,
+            nodeName: node.nodeName,
+            account: node.account,
+            addresses: node.addresses,
+            keyExpiry: Date(timeIntervalSince1970: 1_700_000_000)
+        ),
+        homeRelayRegion: signedIn.homeRelayRegion,
+        peers: signedIn.peers
     )
 }
 
