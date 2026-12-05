@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { RichText } from "@/components/rich-text";
+import { featureGroups, standouts } from "@/lib/features";
+import { faqAnswerText, faqs } from "@/lib/faq";
+import { guides } from "@/lib/guides";
+import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
+import { socialMetadata } from "@/lib/metadata";
+import { heroBeta, heroFinePrint, scenes } from "@/lib/page-copy";
+import { plainText } from "@/lib/rich-text";
+import { site } from "@/lib/site";
+import sitemap from "@/app/sitemap";
+
+const p1Slugs = [
+  "use-mac-without-opening-router-ports",
+  "do-i-need-tailscale",
+  "control-mac-from-ipad",
+  "control-mac-mini-without-a-monitor",
+] as const;
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    return statSync(path).isDirectory() ? walk(path) : [path];
+  });
+}
+
+function visibleText(markup: string) {
+  return markup
+    .replaceAll(/<[^>]+>/g, "")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&#39;", "'")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
+test("home title, description, and h1", () => {
+  assert.equal(site.title, "Remote control your Mac from iPhone or iPad | Vetro for Mac");
+  assert.ok(site.title.length <= 60);
+  assert.equal(
+    site.description,
+    "Vetro for Mac is free remote control from iPhone or iPad, at home or from anywhere, over Wi-Fi, Tailscale or a Cloudflare Tunnel. Encrypted, open source.",
+  );
+  assert.ok(site.description.length <= 155);
+  assert.equal(site.h1, "Control your Mac from anywhere, with your iPhone or iPad");
+});
+
+test("download name stays in the url and cask, not in the fine print", () => {
+  assert.match(site.dmgUrl, /VetroHost-0\.2\.0-beta\.2\.dmg$/);
+  assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
+  assert.doesNotMatch(heroFinePrint, /VetroHost/);
+  assert.match(heroBeta, /isn't on the App Store yet/);
+});
+
+test("software application offers match the on-page prices", () => {
+  const data = softwareApplicationJsonLd();
+  assert.equal(data.name, "Vetro for Mac");
+  assert.equal(data.operatingSystem, "macOS 26 or later");
+  assert.equal(data.softwareVersion, "0.2.0-beta.2");
+  assert.deepEqual(
+    data.offers.map((offer) => offer.price),
+    ["0", "24.99", "49.99"],
+  );
+  assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
+  assert.equal("aggregateRating" in data, false);
+});
+
+test("faq json-ld matches the visible answer text", () => {
+  const entity = faqPageJsonLd().mainEntity;
+  assert.equal(entity.length, faqs.length);
+  for (const item of faqs) {
+    const markup = renderToStaticMarkup(
+      <p>
+        <RichText runs={item.answer} />
+      </p>,
+    );
+    const visible = visibleText(markup);
+    assert.equal(visible, faqAnswerText(item));
+    assert.equal(visible, plainText(item.answer));
+    const question = entity.find((entry) => entry.name === item.question);
+    assert.ok(question);
+    assert.equal(question.acceptedAnswer.text, visible);
+  }
+});
+
+test("coming in 1.0 is only on the tagged answers", () => {
+  const tagged = [
+    "Do I need Tailscale?",
+    "Can I use Vetro away from home?",
+    "Can I see how busy my Mac is?",
+    "Can it delete things without asking?",
+    "Can I dictate into the Mac?",
+    "Can I hear the Mac?",
+    "Can I send files?",
+    "Does the clipboard work between the devices?",
+    "Can I wake, sleep or lock the Mac?",
+    "Does it keep the Mac awake?",
+    "Does my Mac need to be on?",
+  ];
+  for (const item of faqs) {
+    const answer = faqAnswerText(item);
+    if (tagged.includes(item.question)) {
+      assert.match(answer, /Coming in 1\.0/);
+    } else {
+      assert.doesNotMatch(answer, /Coming in 1\.0/);
+    }
+  }
+  const launch = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Launch at Startup.");
+  assert.equal(launch?.coming, undefined);
+  const dictate = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Dictate into the Mac.");
+  assert.equal(dictate?.coming, true);
+  assert.equal(standouts[0]?.coming, true);
+  assert.equal(standouts[1]?.coming, undefined);
+  assert.equal(standouts[2]?.coming, undefined);
+  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.coming, true);
+  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.coming, undefined);
+  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.coming, undefined);
+  const sofa = scenes.find((scene) => scene.title === "From the sofa");
+  assert.ok(sofa);
+  assert.match(plainText(sofa.body), /Coming in 1\.0 Vetro can keep the Mac awake/);
+  const keyboard = scenes.find((scene) => scene.title === "A keyboard on the iPad");
+  assert.ok(keyboard);
+  assert.doesNotMatch(plainText(keyboard.body), /Coming in 1\.0/);
+});
+
+test("the four guides are in the sitemap with their own titles", () => {
+  const urls = sitemap().map((entry) => entry.url);
+  for (const slug of p1Slugs) {
+    const guide = guides.find((item) => item.slug === slug);
+    assert.ok(guide);
+    assert.ok(urls.includes(`${site.url}/guides/${slug}`));
+    const meta = socialMetadata({
+      title: guide.documentTitle,
+      description: guide.description,
+      path: `/guides/${slug}`,
+      type: "article",
+    });
+    assert.equal(meta.openGraph && "title" in meta.openGraph ? meta.openGraph.title : undefined, guide.documentTitle);
+    assert.equal(meta.twitter?.title, guide.documentTitle);
+    assert.notEqual(guide.documentTitle, site.title);
+  }
+  assert.equal(
+    guides.find((guide) => guide.slug === "use-mac-without-opening-router-ports")?.documentTitle,
+    "Remote control your Mac without opening a router port | Vetro for Mac",
+  );
+  assert.equal(
+    guides.find((guide) => guide.slug === "do-i-need-tailscale")?.description,
+    "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro, or use a Cloudflare Tunnel.",
+  );
+});
+
+test("visible copy leaves out the unsettled lines and the old technical wording", () => {
+  const files = walk("src").filter((file) => file.endsWith(".ts") || file.endsWith(".tsx"));
+  const banned = [/StoreKit/, /fallback prices/i, /Jump Desktop/, /Chrome Remote Desktop/, /AssistiveTouch/i, /plug in a screen/i];
+  for (const file of files) {
+    if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {
+      continue;
+    }
+    const source = readFileSync(file, "utf8");
+    for (const pattern of banned) {
+      assert.doesNotMatch(source, pattern, file);
+    }
+    if (!file.endsWith("site.ts")) {
+      assert.doesNotMatch(source, /VetroHost/, file);
+    }
+  }
+  const layout = readFileSync("src/app/layout.tsx", "utf8");
+  assert.doesNotMatch(layout, /ld\+json|softwareApplicationJsonLd/);
+  const home = readFileSync("src/app/page.tsx", "utf8");
+  assert.match(home, /homeJsonLd/);
+  const guidePage = readFileSync("src/app/guides/[slug]/page.tsx", "utf8");
+  assert.match(guidePage, /guideJsonLd/);
+  assert.doesNotMatch(guidePage, /softwareApplicationJsonLd/);
+});

@@ -2,10 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Page not found",
+  title: { absolute: "Page not found | Vetro for Mac" },
+  description: "This page is not on the site.",
   robots: { index: false, follow: false },
+  openGraph: {
+    title: "Page not found | Vetro for Mac",
+    description: "This page is not on the site.",
+    siteName: site.productName,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Page not found | Vetro for Mac",
+    description: "This page is not on the site.",
+  },
 };
 
 export default function NotFound() {

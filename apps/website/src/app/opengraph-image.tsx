@@ -1,10 +1,18 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { ImageResponse } from "next/og";
 
-export const alt = "Vetro — end-to-end encrypted remote control for your Mac";
+import { site } from "@/lib/site";
+
+export const alt = site.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  const mark = await readFile(join(process.cwd(), "assets/vetro-mark.png"));
+  const markSrc = `data:image/png;base64,${mark.toString("base64")}`;
+
   return new ImageResponse(
     <div
       style={{
@@ -18,13 +26,14 @@ export default function OpenGraphImage() {
         padding: "72px",
       }}
     >
-      <div style={{ display: "flex", fontSize: 22, letterSpacing: 6 }}>VETRO</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <img alt="" height={72} src={markSrc} width={102} />
+        <div style={{ display: "flex", fontSize: 22, letterSpacing: 6 }}>VETRO</div>
+      </div>
       <div style={{ display: "flex", flexDirection: "column", maxWidth: 920 }}>
-        <div style={{ fontSize: 64, lineHeight: 1.05, letterSpacing: -2 }}>
-          End-to-end encrypted remote control for your Mac.
-        </div>
+        <div style={{ fontSize: 52, lineHeight: 1.1, letterSpacing: -1 }}>{site.h1}</div>
         <div style={{ marginTop: 28, fontSize: 28, color: "#c4c4c4" }}>
-          iPhone and iPad. LAN, Tailscale, Cloudflare Tunnel.
+          Free remote control, at home or from anywhere.
         </div>
       </div>
       <div
