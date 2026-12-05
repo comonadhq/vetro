@@ -30,7 +30,14 @@ extension WorkspaceStore {
 
     func renameTailnetDevice(to draft: String) async {
         let deviceName = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !deviceName.isEmpty, deviceName != clientDeviceName else {
+        guard !deviceName.isEmpty else {
+            return
+        }
+        await enqueueTailnetStep { await $0.runTailnetRename(to: deviceName) }.value
+    }
+
+    private func runTailnetRename(to deviceName: String) async {
+        guard deviceName != clientDeviceName else {
             return
         }
         setClientDeviceName(deviceName)
@@ -39,11 +46,9 @@ extension WorkspaceStore {
         guard let clientTailnet else {
             return
         }
-        await enqueueTailnetStep { store in
-            await store.runTailnetCommand { () throws(TailnetDriverError) in
-                try await clientTailnet.rename(to: nodeName)
-            }
-        }.value
+        await runTailnetCommand { () throws(TailnetDriverError) in
+            try await clientTailnet.rename(to: nodeName)
+        }
     }
 
     func signOutOfTailnet() async {

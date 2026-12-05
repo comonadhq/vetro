@@ -410,6 +410,34 @@ extension ClientTailnetPageTests {
         #expect(await driver.calls == [.start, .stop, .start])
     }
 
+    @Test("A Sign In queued before a Rename keeps the renamed name for the node and Hello")
+    func signInQueuedBeforeRenameKeepsTheRenamedName() async throws {
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        settings.setDeviceName("iPhone 17 Pro")
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+        let retryGate = FailoverStepGate()
+        await driver.holdNextStop(on: retryGate)
+
+        let retrying = Task { await store.retryTailnetReach(for: nil) }
+        await retryGate.waitUntilEntered()
+        let signingIn = Task { await store.signInToTailnet(deviceName: "Den Phone") }
+        let renaming = Task { await store.renameTailnetDevice(to: "Studio Phone") }
+        await retryGate.release()
+        await retrying.value
+        await signingIn.value
+        await renaming.value
+
+        #expect(store.clientDeviceName == "Studio Phone")
+        #expect(settings.nodeName?.rawValue == "studio-phone-vetro")
+        #expect(await driver.startedNodeNames.last == "studio-phone-vetro")
+    }
+
     @Test(
         "The expiry hint of a running node counts days by the store clock, with 1 day for the last day",
         arguments: [
