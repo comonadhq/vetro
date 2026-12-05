@@ -30,7 +30,7 @@ struct TailnetPageView: View {
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
                     }
-                    if store.tailnetSettings.hasStoredSignIn {
+                    if store.isTailnetSignOutOffered {
                         Section {
                             Button(TailnetJoinAction.signOut.title, role: .destructive) {
                                 perform(.signOut)

@@ -339,6 +339,30 @@ extension ClientTailnetPageTests {
         #expect(store.tailnetPageStatus().action == (hasStoredSignIn ? .renew : .continueSignIn(signInURL)))
     }
 
+    @Test("With an expired key, Sign Out is offered, and it stays offered after a Sign Out whose state files stay")
+    func signOutStaysOfferedWhileStateFilesStay() async throws {
+        let signInURL = try #require(URL(string: "https://login.tailscale.com/a/7e57c0de"))
+        let driver = try RecordingTailnetNodeDriver(savedStatus: expiredClientStatus(signInURL: signInURL))
+        let unremovable = try makeNodeStateDirectoryWithStateFile().stateFile
+        let clientTailnet = makeTestClientTailnet(driver: driver, stateDirectory: unremovable)
+        let store = try Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: clientTailnet,
+            settings: makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        )
+        await store.startDiscoveryAndLoad()
+        var states = await clientTailnet.stateUpdates().makeAsyncIterator()
+        try await store.receiveTailnetState(#require(await states.next()))
+        #expect(store.tailnetPageStatus().action == .renew)
+        #expect(store.isTailnetSignOutOffered)
+
+        await store.signOutOfTailnet()
+
+        #expect(store.tailnetSignOutFailure == .stateFilesRemain(.stateUnreadable))
+        #expect(FileManager.default.fileExists(atPath: unremovable.path(percentEncoded: false)))
+        #expect(store.isTailnetSignOutOffered)
+    }
+
     @Test("A device name that the sign-in sheet saves reaches each observer of the device name on the page")
     func signInSheetDeviceNameReachesThePage() async throws {
         let settings = try makeIsolatedTailnetSettings()

@@ -10,6 +10,10 @@ extension WorkspaceStore {
         )
     }
 
+    var isTailnetSignOutOffered: Bool {
+        tailnetSettings.hasStoredSignIn || tailnetSignOutFailure != nil
+    }
+
     var tailnetExpiryHint: TailnetExpiryHint? {
         guard case let .running(node) = tailnetNodeState else {
             return nil
