@@ -45,6 +45,7 @@ extension HostSessionController {
             applyTailnetAdvert(state.runningNode)
         }
         if state.runningNode != nil, !wasRunning {
+            tailnetSettings.setHasStoredSignIn(true)
             Task { await refreshTailscaleRoute() }
         }
     }
@@ -170,15 +171,14 @@ extension HostSessionController {
             return
         }
         remoteSetup.openedSignInURL = nil
-        if isHosting {
-            await startTailnetServing(expectedEpoch: hostingEpoch)
-        } else {
+        if !isHosting {
             do {
                 try await startHosting()
             } catch {
                 return
             }
         }
+        await startTailnetServing(expectedEpoch: hostingEpoch)
         guard tailnetRelayServer != nil,
               let status = try? await tailnet.status(),
               status.backendState == .needsLogin,

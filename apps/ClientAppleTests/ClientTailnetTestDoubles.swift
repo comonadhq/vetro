@@ -127,8 +127,10 @@ func makeTestClientTailnet(driver: RecordingTailnetNodeDriver) -> ClientTailnet 
     )
 }
 
-func makeIsolatedTailnetSettings() throws -> ClientTailnetSettings {
+func makeIsolatedTailnetSettings(hasStoredSignIn: Bool = false) throws -> ClientTailnetSettings {
     let suiteName = "vetro-tailnet-tests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
-    return ClientTailnetSettings(defaults: defaults)
+    let settings = ClientTailnetSettings(defaults: defaults)
+    settings.setHasStoredSignIn(hasStoredSignIn)
+    return settings
 }

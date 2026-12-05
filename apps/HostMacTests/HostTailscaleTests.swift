@@ -33,7 +33,7 @@ struct HostTailscaleTests {
         let tailnetRoute = try TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")
         let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -43,7 +43,8 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            hostTailnet: makeFakeHostTailnet(driver: driver)
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
         )
 
         try await controller.startHosting(port: 0)
@@ -70,7 +71,7 @@ struct HostTailscaleTests {
     func hostFallsBackCleanlyBetweenLANOnlyAndTailscaleOnly() async throws {
         let signedOutDriver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let lanOnlyController = HostSessionController(
+        let lanOnlyController = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "LAN Only Mac",
             enableBonjour: false,
@@ -80,7 +81,8 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.42" },
-            hostTailnet: makeFakeHostTailnet(driver: signedOutDriver)
+            hostTailnet: makeFakeHostTailnet(driver: signedOutDriver),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await lanOnlyController.startHosting(port: 0)
         #expect(lanOnlyController.isHosting)
@@ -93,7 +95,7 @@ struct HostTailscaleTests {
         let runningDriver = try HostFakeTailnetDriver(
             status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf(nodeName: "remote-vetro")))
         )
-        let tsOnlyController = HostSessionController(
+        let tsOnlyController = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Remote Mac",
             enableBonjour: false,
@@ -103,7 +105,8 @@ struct HostTailscaleTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { nil },
-            hostTailnet: makeFakeHostTailnet(driver: runningDriver)
+            hostTailnet: makeFakeHostTailnet(driver: runningDriver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
         )
         try await tsOnlyController.startHosting(port: 0)
         let tsOffer = try await tsOnlyController.beginPairing(mode: .qrCode)

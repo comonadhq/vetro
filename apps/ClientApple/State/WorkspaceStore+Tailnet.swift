@@ -66,7 +66,10 @@ extension WorkspaceStore {
     }
 
     var reachNodeState: TailnetNodeState {
-        tailnetCommand == .run && tailnetNodeState == .stopped ? .starting : tailnetNodeState
+        guard tailnetCommand == .run, tailnetNodeState == .stopped, tailnetSettings.hasStoredSignIn else {
+            return tailnetNodeState
+        }
+        return .starting
     }
 
     func tailnetReach(for host: PairedHostRecord, now: Date = Date()) -> TailnetReach {
@@ -179,6 +182,7 @@ extension WorkspaceStore {
         guard let clientTailnet else {
             return
         }
+        tailnetSettings.setHasStoredSignIn(false)
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.useAnotherAccount()
         }
@@ -204,6 +208,7 @@ extension WorkspaceStore {
             forgetTailnetStatus()
             return
         }
+        tailnetSettings.setHasStoredSignIn(true)
         guard let snapshot = try? await clientTailnet.statusSnapshot() else {
             return
         }
@@ -219,12 +224,18 @@ extension WorkspaceStore {
         let tier: TailnetClientTier = effectiveEntitlement().canUseBYORemote ? .personal : .free
         let presence = tailnetPresence
         let remoteAccessOn = isRemoteAccessOn
+        let hasStoredSignIn = tailnetSettings.hasStoredSignIn
         tailnetCommand = ClientTailnet.command(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
         if tailnetCommand == .stop {
             forgetTailnetStatus()
         }
         await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.apply(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
+            try await clientTailnet.apply(
+                tier: tier,
+                presence: presence,
+                remoteAccessOn: remoteAccessOn,
+                hasStoredSignIn: hasStoredSignIn
+            )
         }
     }
 

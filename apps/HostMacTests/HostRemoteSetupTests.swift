@@ -169,10 +169,40 @@ struct HostRemoteSetupTests {
         #expect(opened.withLock { $0 } == [signInURL])
     }
 
+    @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")
+    func hostingStartsNodeOnlyAfterItRanOnce() async throws {
+        let settings = try makeIsolatedHostTailnetSettings()
+        let runningStatus = try makeRunningTailnetStatus(selfNode: makeTailnetSelf())
+        let firstDriver = HostFakeTailnetDriver(status: .success(runningStatus))
+        let firstLaunch = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: firstDriver),
+            tailnetSettings: settings
+        )
+        try await firstLaunch.startHosting(port: 0)
+        let callsBeforeSignIn = await firstDriver.calls
+
+        await firstLaunch.performRemoteSetupAction(.signIn)
+        try await waitUntilMain { firstLaunch.remoteSetup.nodeState.runningNode != nil }
+        await firstLaunch.stopHosting()
+        let nextDriver = HostFakeTailnetDriver(status: .success(runningStatus))
+        let nextLaunch = makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: nextDriver),
+            tailnetSettings: settings
+        )
+        try await nextLaunch.startHosting(port: 0)
+
+        #expect(callsBeforeSignIn.contains(.start) == false)
+        #expect(await nextDriver.calls.filter { $0 == .start }.count == 1)
+        await nextLaunch.stopHosting()
+    }
+
     @Test("Renewing the Remote Setup pairing code leaves a Manual Details offer from the menu bar in place")
     func offerRenewalKeepsManualDetailsOffer() async throws {
         let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
-        let controller = makeRemoteSetupHost(hostTailnet: makeFakeHostTailnet(driver: driver))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
         try await controller.startHosting(port: 0)
         try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
         let manual = try await controller.beginPairing(mode: .manualDetails)
@@ -217,8 +247,9 @@ struct HostRemoteSetupTests {
     func closedWindowSummaryAsksForSignInUntilThePageOpens() async throws {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let opened = Mutex<[URL]>([])
-        let controller = makeRemoteSetupHost(
+        let controller = try makeRemoteSetupHost(
             hostTailnet: makeFakeHostTailnet(driver: HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             openURL: { url in opened.withLock { $0.append(url) } }
         )
         try await controller.startHosting(port: 0)
@@ -286,6 +317,7 @@ struct HostRemoteSetupTests {
 @MainActor
 private func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
+    tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     openURL: @escaping @MainActor (URL) -> Void = { _ in },
     cloudflareConfigStore: HostCloudflareConfigStore? = nil
@@ -299,6 +331,7 @@ private func makeRemoteSetupHost(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         lanAddressResolver: { "192.168.1.42" },
         hostTailnet: hostTailnet,
+        tailnetSettings: tailnetSettings,
         cloudflareConfigStore: cloudflareConfigStore,
         clock: clock,
         openURL: openURL

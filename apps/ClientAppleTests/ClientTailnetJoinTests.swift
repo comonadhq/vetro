@@ -12,7 +12,12 @@ struct ClientTailnetJoinTests {
     func lanPairingCompletesWithoutSignIn() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
         let transport = RecordingRouteTransport()
-        let store = try makeJoinStore(driver: driver, billing: nil, transport: transport)
+        let store = try makeJoinStore(
+            driver: driver,
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: transport
+        )
 
         let record = try await store.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
 
@@ -32,11 +37,13 @@ struct ClientTailnetJoinTests {
         let personal = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
         let free = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: CountingStoreKitClient(),
+            tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
 
@@ -57,10 +64,36 @@ struct ClientTailnetJoinTests {
         #expect(free.pendingTailnetPairing == nil)
     }
 
+    @Test("A Personal Client starts no node before the sign-in tap, and after one run the next launch starts it")
+    func nodeStartsAtLaunchOnlyAfterItRanOnce() async throws {
+        let settings = try makeIsolatedTailnetSettings()
+        let firstDriver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let firstLaunch = makeJoinStore(driver: firstDriver, billing: nil, tailnetSettings: settings)
+        await firstLaunch.startDiscoveryAndLoad()
+        await firstLaunch.handleScenePhaseChange(.active)
+        let record = try await firstLaunch.pairWithQRURI(Self.pairingURI(version: PairingPayload.currentVersion))
+        let callsBeforeSignIn = await firstDriver.calls
+        let reachBeforeSignIn = firstLaunch.tailnetReach(for: record)
+
+        await firstLaunch.signInToTailnet(deviceName: "iPhone 17 Pro")
+        try await waitUntilNodeRuns(in: firstLaunch)
+        let nextDriver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let nextLaunch = makeJoinStore(driver: nextDriver, billing: nil, tailnetSettings: settings)
+        await nextLaunch.startDiscoveryAndLoad()
+
+        #expect(callsBeforeSignIn.contains(.start) == false)
+        #expect(reachBeforeSignIn == .signIn)
+        #expect(await nextDriver.calls == [.start])
+    }
+
     @Test("A Free Client never starts the node, even with a saved sign-in in the foreground")
     func freeClientNeverStartsNode() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
-        let store = try makeJoinStore(driver: driver, billing: CountingStoreKitClient())
+        let store = try makeJoinStore(
+            driver: driver,
+            billing: CountingStoreKitClient(),
+            tailnetSettings: makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        )
 
         await store.startDiscoveryAndLoad()
         await store.handleScenePhaseChange(.active)
@@ -74,7 +107,11 @@ struct ClientTailnetJoinTests {
     @Test("A Personal Client stops the node in the background with 0 node sockets and 0 logout calls")
     func backgroundStopsNode() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
-        let store = try makeJoinStore(driver: driver, billing: nil)
+        let store = try makeJoinStore(
+            driver: driver,
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        )
         await store.startDiscoveryAndLoad()
         #expect(await driver.openNodeSockets == 1)
         let endpoint = try await store.tailnetDialEndpoint(TailnetRoute.parse(studioTailnetEndpoint))
@@ -91,7 +128,12 @@ struct ClientTailnetJoinTests {
     func versionOneQRAsksForHostUpdate() async throws {
         let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
         let transport = RecordingRouteTransport()
-        let store = try makeJoinStore(driver: driver, billing: nil, transport: transport)
+        let store = try makeJoinStore(
+            driver: driver,
+            billing: nil,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            transport: transport
+        )
 
         let versionOneURI = try Self.pairingURI(version: 1)
         var thrown: ClientPairingError?
@@ -119,16 +161,28 @@ struct ClientTailnetJoinTests {
         return payload.encodeURI().replacingOccurrences(of: "v=\(PairingPayload.currentVersion)", with: "v=\(version)")
     }
 
+    private func waitUntilNodeRuns(in store: WorkspaceStore) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while true {
+            if case .running = store.tailnetNodeState {
+                return
+            }
+            try #require(ContinuousClock.now < deadline, "The Tailnet Node did not reach running")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     private func makeJoinStore(
         driver: RecordingTailnetNodeDriver,
         billing: CountingStoreKitClient?,
+        tailnetSettings: ClientTailnetSettings,
         transport: RecordingRouteTransport = RecordingRouteTransport()
-    ) throws -> WorkspaceStore {
+    ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let entitlement = billing.map {
             StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: $0)
         } ?? StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
-        return try WorkspaceStore(
+        return WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
@@ -138,7 +192,7 @@ struct ClientTailnetJoinTests {
             clock: { 1500 },
             transportFactory: { _ in transport },
             clientTailnet: makeTestClientTailnet(driver: driver),
-            tailnetSettings: makeIsolatedTailnetSettings(),
+            tailnetSettings: tailnetSettings,
             networkPathMonitor: nil
         )
     }

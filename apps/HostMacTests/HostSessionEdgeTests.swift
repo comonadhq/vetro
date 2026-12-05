@@ -394,7 +394,7 @@ extension HostSessionEdgeTests {
     func inFlightPairingStoppedDuringShutdownNeverPublishesOffer() async throws {
         let gate = HostTestPauseGate()
         let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -404,7 +404,8 @@ extension HostSessionEdgeTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             lanAddressResolver: { "192.168.1.50" },
-            hostTailnet: makeFakeHostTailnet(driver: driver)
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         await driver.pauseNextStatusRead(on: gate)

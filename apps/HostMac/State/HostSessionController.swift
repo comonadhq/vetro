@@ -109,6 +109,7 @@ final class HostSessionController {
     let lanAddressResolver: @Sendable () -> String?
     let tailnetPeerVerifier: (any TailnetPeerVerifier)?
     let hostTailnet: HostTailnet?
+    let tailnetSettings: HostTailnetSettings
     let openURL: @MainActor (URL) -> Void
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let cloudflaredSupervisor: CloudflaredSupervisor?
@@ -185,6 +186,7 @@ final class HostSessionController {
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
+        tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
         tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
@@ -203,6 +205,7 @@ final class HostSessionController {
         self.lanAddressResolver = lanAddressResolver
         self.tailnetPeerVerifier = tailnetPeerVerifier
         self.hostTailnet = hostTailnet
+        self.tailnetSettings = tailnetSettings
         self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.remoteAddressExtractor = remoteAddressExtractor
@@ -263,7 +266,9 @@ final class HostSessionController {
         let latestPeers = await (try? peerStore.loadPeers()) ?? []
         guard hostingEpoch == startedEpoch else { return }
         pairedPeers = latestPeers
-        await startTailnetServing(expectedEpoch: startedEpoch)
+        if tailnetSettings.hasStoredSignIn {
+            await startTailnetServing(expectedEpoch: startedEpoch)
+        }
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 
@@ -380,7 +385,9 @@ final class HostSessionController {
         }
         pairedPeers = await (try? peerStore.loadPeers()) ?? []
     }
+}
 
+extension HostSessionController {
     private func installServer(with staticKey: NoisePrivateKey) {
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??
@@ -403,9 +410,7 @@ final class HostSessionController {
         sessionArbiter = arbiter
         server = HostQuicServer(arbiter: arbiter, configuration: config, remoteAddressExtractor: extractor)
     }
-}
 
-extension HostSessionController {
     func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
         if let existing = server {
             return existing

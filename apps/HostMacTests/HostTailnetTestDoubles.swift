@@ -2,7 +2,9 @@ import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Testing
 import TransportCore
+@testable import VetroHost
 
 actor HostFakeTailnetDriver: TailnetNodeDriver {
     enum Call: Equatable, Sendable {
@@ -90,6 +92,13 @@ func makeFakeHostTailnet(driver: HostFakeTailnetDriver) -> HostTailnet {
             stateKey: SymmetricKey(size: .bits256)
         )
     )
+}
+
+func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
+    let defaults = try #require(UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)"))
+    let settings = HostTailnetSettings(defaults: defaults)
+    settings.setHasStoredSignIn(hasStoredSignIn)
+    return settings
 }
 
 func makeTailnetSelf(

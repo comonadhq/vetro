@@ -30,6 +30,7 @@ public struct TailnetStatusSnapshot: Equatable, Sendable {
 }
 
 /// The Tailnet Node of the Client. It runs only on Personal, in the foreground, with Remote access on.
+/// `apply` starts it only from a stored sign-in. With none, only `signIn` starts it.
 /// A stop keeps the sign-in. A tailnet route dials a loopback packet path to the stable node ID of the Host,
 /// so no OS socket goes to a tailnet address.
 public actor ClientTailnet {
@@ -99,11 +100,15 @@ public actor ClientTailnet {
     public func apply(
         tier: TailnetClientTier,
         presence: TailnetAppPresence,
-        remoteAccessOn: Bool
+        remoteAccessOn: Bool,
+        hasStoredSignIn: Bool
     ) async throws(TailnetDriverError) {
         command = Self.command(tier: tier, presence: presence, remoteAccessOn: remoteAccessOn)
         switch command {
         case .run:
+            guard hasStoredSignIn else {
+                return
+            }
             try await runtime.start()
         case .stop:
             isSignInRequested = false
