@@ -27,7 +27,7 @@ export default async function OpenGraphImage() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-        <img alt="" height={72} src={markSrc} width={102} />
+        <img alt="" height={72} src={markSrc} width={72} />
         <div style={{ display: "flex", fontSize: 22, letterSpacing: 6 }}>VETRO</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", maxWidth: 920 }}>
