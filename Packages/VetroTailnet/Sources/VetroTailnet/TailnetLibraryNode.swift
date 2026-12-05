@@ -92,8 +92,8 @@ public struct TailnetLibraryNode: Sendable {
         return source.map(takeString)
     }
 
-    public func closeFlow(remoteAddress: String) throws(TailnetLibraryError) {
-        try check(remoteAddress.withCString { VetroTailnetCloseFlow(handle, $0) })
+    public func closeFlow(loopbackPort: UInt16) throws(TailnetLibraryError) {
+        try check(VetroTailnetCloseFlow(handle, loopbackPort))
     }
 
     public func closeRelays() throws(TailnetLibraryError) {

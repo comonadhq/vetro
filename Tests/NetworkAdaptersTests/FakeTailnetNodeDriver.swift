@@ -1,5 +1,6 @@
 import Foundation
 import NetworkAdapters
+import Synchronization
 import TransportCore
 
 actor FakeTailnetNodeDriver: TailnetNodeDriver {
@@ -12,15 +13,24 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         case logout
         case stop
         case startRelay(tailnetPort: UInt16, loopbackPort: UInt16)
-        case closeFlow(remoteAddress: String)
+        case closeFlow(loopbackPort: UInt16)
         case openPacketPath(TailnetStableNodeID)
         case closePacketPath(port: UInt16)
         case closeRelays
+
+        var closesAFlow: Bool {
+            if case .closeFlow = self {
+                true
+            } else {
+                false
+            }
+        }
     }
 
     enum HeldCall: Equatable, Sendable {
         case start
         case beginInteractiveLogin
+        case whois
         case logout
         case stop
     }
@@ -50,6 +60,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
     private var statusReadArrival: CheckedContinuation<Void, Never>?
     private let relaySources: [UInt16: TailnetEndpoint]
+    private let classified = Mutex<Set<UInt16>>([])
 
     init(
         status: TailnetNodeStatus = FakeTailnetNodeDriver.stoppedStatus,
@@ -57,6 +68,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     ) {
         scriptedStatus = status
         self.relaySources = relaySources
+    }
+
+    nonisolated var classifiedPorts: Set<UInt16> {
+        classified.withLock { $0 }
     }
 
     func scriptStatus(_ status: TailnetNodeStatus) {
@@ -151,6 +166,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
         calls.append(.whois(remoteAddress: remoteAddress))
+        await pauseIfHeld(.whois)
         guard let identity = peerIdentities[remoteAddress] else {
             throw .tailscalePeerDenied("fake whois has no peer for \(remoteAddress)")
         }
@@ -188,11 +204,12 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 
     nonisolated func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint? {
-        relaySources[port]
+        classified.withLock { _ = $0.insert(port) }
+        return relaySources[port]
     }
 
-    func closeFlow(remoteAddress: String) async {
-        calls.append(.closeFlow(remoteAddress: remoteAddress))
+    func closeFlow(loopbackPort: UInt16) async {
+        calls.append(.closeFlow(loopbackPort: loopbackPort))
     }
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {

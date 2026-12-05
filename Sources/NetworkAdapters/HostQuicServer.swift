@@ -334,10 +334,9 @@ private extension HostQuicServer {
         guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
             return
         }
-        let remoteAddress = ingress.remoteAddress(of: connection)
         guard let session = await authenticateOrRejectIncoming(
+            connection,
             on: channel,
-            remoteAddress: remoteAddress,
             acceptedEpoch: acceptedEpoch
         ) else {
             await channel.close()
@@ -380,14 +379,14 @@ private extension HostQuicServer {
     }
 
     func authenticateOrRejectIncoming(
+        _ connection: NWConnection,
         on channel: QuicStreamChannel,
-        remoteAddress: String?,
         acceptedEpoch: UInt64
     ) async -> AuthenticatedPeerSession? {
         do {
             return try await authenticatePeer(
                 on: channel,
-                remoteAddress: remoteAddress,
+                remoteAddress: ingress.remoteAddress(of: connection),
                 acceptedEpoch: acceptedEpoch
             )
         } catch {
@@ -395,6 +394,7 @@ private extension HostQuicServer {
                let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
+            await ingress.closeRejectedFlow(of: connection)
             return nil
         }
     }

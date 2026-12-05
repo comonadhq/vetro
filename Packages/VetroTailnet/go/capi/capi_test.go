@@ -27,7 +27,7 @@ func TestEveryCallRefusesAHandleWithNoNode(t *testing.T) {
 			"close":             closeNode(handle),
 			"start relay":       startRelay(handle, node.HostRelayPort, 50000),
 			"close relays":      closeRelays(handle),
-			"close flow":        closeFlow(handle, "100.64.0.2"),
+			"close flow":        closeFlow(handle, 50000),
 			"close packet path": closePacketPath(handle, 50000),
 			"status":            second(nodeStatus(handle)),
 			"whois":             second(whois(handle, "100.64.0.2:41641")),

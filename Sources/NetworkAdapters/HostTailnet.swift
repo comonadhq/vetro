@@ -188,15 +188,11 @@ public actor HostTailnet {
     }
 }
 
-private struct TailnetNodeVerifier: TailnetPeerVerifier, TailnetRelayFlows {
+private struct TailnetNodeVerifier: TailnetPeerVerifier {
     let driver: any TailnetNodeDriver
 
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
         try await driver.whois(remoteAddress: remoteAddress)
-    }
-
-    func closeFlow(remoteAddress: String) async {
-        await driver.closeFlow(remoteAddress: remoteAddress)
     }
 }
 
@@ -236,15 +232,32 @@ enum HostQuicIngress: Sendable {
             classifyRelayFlow(connection.endpoint, driver: driver)?.address
         }
     }
+
+    func closeRejectedFlow(of connection: NWConnection) async {
+        switch self {
+        case .network:
+            break
+        case let .tailnetRelay(driver):
+            if let port = relayFlowPort(of: connection.endpoint) {
+                await driver.closeFlow(loopbackPort: port)
+            }
+        }
+    }
 }
 
 func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> TailnetEndpoint? {
-    guard case let .hostPort(.ipv4(sourceAddress), port) = source,
-          sourceAddress.isLoopback,
-          let peer = driver.tailnetSource(ofLoopbackPort: port.rawValue),
+    guard let port = relayFlowPort(of: source),
+          let peer = driver.tailnetSource(ofLoopbackPort: port),
           TailscaleAddressClassifier.isTailscaleIPAddress(peer.address)
     else {
         return nil
     }
     return peer
+}
+
+private func relayFlowPort(of source: NWEndpoint) -> UInt16? {
+    guard case let .hostPort(.ipv4(sourceAddress), port) = source, sourceAddress.isLoopback else {
+        return nil
+    }
+    return port.rawValue
 }

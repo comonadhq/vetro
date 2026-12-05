@@ -289,14 +289,14 @@ func (n *Node) peerNodeOf(addr netip.Addr) (string, bool) {
 	return who.Node.StableID, true
 }
 
-// CloseRelayFlows closes each relay flow of the peer node that sends from addr, over all of its addresses.
-// A flow closes after it is quiet for relayDeniedIdleTimeout, so the Host denial reply still reaches the peer.
-func (n *Node) CloseRelayFlows(addr netip.Addr) {
+// CloseRelayFlow closes the relay flow that sends from loopbackPort and keeps each other flow.
+// The flow closes after it is quiet for relayDeniedIdleTimeout, so the Host denial reply still reaches the peer.
+func (n *Node) CloseRelayFlow(loopbackPort uint16) {
 	n.mu.Lock()
 	r := n.relay
 	n.mu.Unlock()
 	if r != nil {
-		r.CloseNodeFlows(addr)
+		r.CloseFlow(loopbackPort)
 	}
 }
 

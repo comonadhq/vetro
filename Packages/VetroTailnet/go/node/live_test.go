@@ -281,13 +281,15 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 		t.Fatalf("the client node opened %d flows and holds %d from %v; want %d opened and %d held over both families",
 			len(flowPorts), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
 	}
-	host.CloseRelayFlows(netip.MustParseAddr(clientSelf.Addresses[0]))
+	for port := range flowPorts {
+		host.CloseRelayFlow(port)
+	}
 	deadline := time.Now().Add(liveWaitLimit)
 	for len(openFlows()) != 0 && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if open := openFlows(); len(open) != 0 {
-		t.Errorf("after CloseRelayFlows(%s) the client node holds flows from %v; want none", clientSelf.Addresses[0], open)
+		t.Errorf("after CloseRelayFlow on each flow port the client node holds flows from %v; want none", open)
 	}
 }
 

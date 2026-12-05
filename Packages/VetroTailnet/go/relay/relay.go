@@ -21,7 +21,7 @@ var tailnetPrefixes = [...]netip.Prefix{
 // each address family. The Relay owns them and closes them on Close.
 // NodeOf names the tailnet node that owns a peer address, or reports false.
 // The Relay calls it outside its lock for each datagram of a peer with no flow.
-// A flow that CloseNodeFlows closes uses DeniedIdleTimeout in place of IdleTimeout.
+// A flow that CloseFlow closes uses DeniedIdleTimeout in place of IdleTimeout.
 type Config struct {
 	Listeners         []net.PacketConn
 	LoopbackPort      uint16
@@ -105,30 +105,19 @@ func (r *Relay) PeerForLoopbackPort(port uint16) (netip.AddrPort, bool) {
 	return f.peer, true
 }
 
-// CloseNodeFlows closes each flow of the node that holds a flow from addr,
-// over all of its addresses, once the flow is quiet for DeniedIdleTimeout.
-// Until then the flow carries the last datagrams in both directions, such as
-// a denial reply. An address with no flow is a no-op.
-func (r *Relay) CloseNodeFlows(addr netip.Addr) {
+// CloseFlow closes the flow that uses the given local port of its loopback
+// socket once the flow is quiet for DeniedIdleTimeout. Until then the flow
+// carries the last datagrams in both directions, such as a denial reply.
+// Each other flow stays open. A port with no flow is a no-op.
+func (r *Relay) CloseFlow(port uint16) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var node string
-	found := false
-	for _, f := range r.byPeer {
-		if f.peer.Addr() == addr {
-			node, found = f.node, true
-			break
-		}
-	}
-	if !found {
+	f, ok := r.byPort[port]
+	if !ok {
 		return
 	}
-	for _, f := range r.byPeer {
-		if f.node == node {
-			f.idleNs.Store(int64(r.deniedIdle))
-			_ = f.conn.SetReadDeadline(time.Now())
-		}
-	}
+	f.idleNs.Store(int64(r.deniedIdle))
+	_ = f.conn.SetReadDeadline(time.Now())
 }
 
 // Close closes each listener and loopback socket and waits for each relay

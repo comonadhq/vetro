@@ -375,12 +375,12 @@ func TestEightFloodingNodesLeaveAFlowForANewPeerAndEachHoldsItsLimitOverBothFami
 	}
 }
 
-func TestCloseNodeFlowsPassesTheDenialReplyThenClosesEachFlowOfThatNodeAndKeepsOtherNodes(t *testing.T) {
+func TestCloseFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
 	tailnet4 := newMemPacketConn("100.100.7.1:47800")
 	tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
 	target := startTarget(t, false)
-	denied4 := netip.MustParseAddrPort("100.101.9.9:41000")
-	denied6 := netip.MustParseAddrPort("[fd7a:115c:a1e0::9:9]:41000")
+	rejected := netip.MustParseAddrPort("100.101.9.9:41000")
+	sameNode := netip.MustParseAddrPort("[fd7a:115c:a1e0::9:9]:41000")
 	other := netip.MustParseAddrPort("100.101.1.1:41000")
 	r := startRelay(t, relay.Config{
 		Listeners:         []net.PacketConn{tailnet4, tailnet6},
@@ -389,33 +389,33 @@ func TestCloseNodeFlowsPassesTheDenialReplyThenClosesEachFlowOfThatNodeAndKeepsO
 		DeniedIdleTimeout: 100 * time.Millisecond,
 		MaxFlows:          8,
 		MaxFlowsPerNode:   4,
-		NodeOf:            nodesOf(map[netip.Addr]string{denied4.Addr(): "denied", denied6.Addr(): "denied", other.Addr(): "other"}),
+		NodeOf:            nodesOf(map[netip.Addr]string{rejected.Addr(): "client", sameNode.Addr(): "client", other.Addr(): "other"}),
 	})
 	portOf := map[netip.AddrPort]uint16{}
-	for _, peer := range []netip.AddrPort{denied4, denied6, other} {
+	for _, peer := range []netip.AddrPort{rejected, sameNode, other} {
 		familyListener(peer.Addr(), tailnet4, tailnet6).send(peer.String(), peer.String())
 		portOf[peer] = target.next(t).addr.Port()
 	}
 
-	r.CloseNodeFlows(denied4.Addr())
-	if _, err := target.conn.WriteToUDPAddrPort([]byte("denied"), netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), portOf[denied4])); err != nil {
+	r.CloseFlow(portOf[rejected])
+	if _, err := target.conn.WriteToUDPAddrPort([]byte("denied"), netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), portOf[rejected])); err != nil {
 		t.Fatal(err)
 	}
 
-	if d := tailnet4.reply(t); string(d.payload) != "denied" || d.addr != denied4 {
-		t.Errorf("IPv4 listener replied %q to %v after CloseNodeFlows; want %q to %v", d.payload, d.addr, "denied", denied4)
+	if d := tailnet4.reply(t); string(d.payload) != "denied" || d.addr != rejected {
+		t.Errorf("IPv4 listener replied %q to %v after CloseFlow; want %q to %v", d.payload, d.addr, "denied", rejected)
 	}
 	isOpen := func(peer netip.AddrPort) bool {
 		_, ok := r.PeerForLoopbackPort(portOf[peer])
 		return ok
 	}
 	deadline := time.Now().Add(waitLimit)
-	for (isOpen(denied4) || isOpen(denied6)) && time.Now().Before(deadline) {
+	for isOpen(rejected) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if isOpen(denied4) || isOpen(denied6) || !isOpen(other) {
-		t.Errorf("flows of %v, %v, %v open = %v, %v, %v after CloseNodeFlows(%v); want false, false, true",
-			denied4, denied6, other, isOpen(denied4), isOpen(denied6), isOpen(other), denied4.Addr())
+	if isOpen(rejected) || !isOpen(sameNode) || !isOpen(other) {
+		t.Errorf("flows of %v, %v, %v open = %v, %v, %v after CloseFlow(%d); want false, true, true",
+			rejected, sameNode, other, isOpen(rejected), isOpen(sameNode), isOpen(other), portOf[rejected])
 	}
 }
 

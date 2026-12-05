@@ -3,10 +3,6 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
-protocol TailnetRelayFlows: Sendable {
-    func closeFlow(remoteAddress: String) async
-}
-
 public extension HostSessionArbiter {
     /// Replaces the whois source and the Tailscale user who signed the Host node in.
     /// Each tracked tailnet Session ends, so a Session of an earlier signer never outlives a new sign-in.
@@ -65,18 +61,12 @@ extension HostSessionArbiter {
             throw .tailscaleLocalAPIUnavailable("Tailscale LocalAPI is not configured on Host")
         }
         let localAPIGeneration = tailscaleLocalAPIGeneration
-        let identity: TailscalePeerIdentity
-        do throws(NetworkAdapterError) {
-            identity = try await performWhoisLookup(
-                verifier: verifier,
-                normalizedIP: normalizedIP,
-                channelID: channelID,
-                on: channel
-            )
-        } catch {
-            await (verifier as? any TailnetRelayFlows)?.closeFlow(remoteAddress: normalizedIP)
-            throw error
-        }
+        let identity = try await performWhoisLookup(
+            verifier: verifier,
+            normalizedIP: normalizedIP,
+            channelID: channelID,
+            on: channel
+        )
         try ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
         guard tailnetPeerVerifier != nil, tailscaleLocalAPIGeneration == localAPIGeneration else {
             throw .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI could not verify peer")
@@ -84,7 +74,6 @@ extension HostSessionArbiter {
         do {
             try tailnetPeerAdmission.authorize(identity)
         } catch {
-            await (verifier as? any TailnetRelayFlows)?.closeFlow(remoteAddress: normalizedIP)
             throw .tailscalePeerDenied("remote Tailscale peer denied by host policy")
         }
         return PeerRouteContext(

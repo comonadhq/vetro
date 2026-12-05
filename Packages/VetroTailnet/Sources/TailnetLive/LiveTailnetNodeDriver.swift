@@ -157,12 +157,12 @@ public final class LiveTailnetNodeDriver: TailnetNodeDriver {
         _ = await offCooperativePool { () throws(TailnetLibraryError) in try node.closePacketPath(loopbackPort: port) }
     }
 
-    public func closeFlow(remoteAddress: String) async {
+    public func closeFlow(loopbackPort: UInt16) async {
         guard let node = runningNode() else {
             return
         }
         _ = await offCooperativePool { () throws(TailnetLibraryError) in
-            try node.closeFlow(remoteAddress: remoteAddress)
+            try node.closeFlow(loopbackPort: loopbackPort)
         }
     }
 
