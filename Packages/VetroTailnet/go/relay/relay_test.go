@@ -375,7 +375,8 @@ func TestEightFloodingNodesLeaveAFlowForANewPeerAndEachHoldsItsLimitOverBothFami
 	}
 }
 
-func TestCloseFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
+func TestCloseFlowOfAQuietFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
+	const deniedDelay = 100 * time.Millisecond
 	tailnet4 := newMemPacketConn("100.100.7.1:47800")
 	tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
 	target := startTarget(t, false)
@@ -383,19 +384,20 @@ func TestCloseFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
 	sameNode := netip.MustParseAddrPort("[fd7a:115c:a1e0::9:9]:41000")
 	other := netip.MustParseAddrPort("100.101.1.1:41000")
 	r := startRelay(t, relay.Config{
-		Listeners:         []net.PacketConn{tailnet4, tailnet6},
-		LoopbackPort:      target.port(),
-		IdleTimeout:       time.Minute,
-		DeniedIdleTimeout: 100 * time.Millisecond,
-		MaxFlows:          8,
-		MaxFlowsPerNode:   4,
-		NodeOf:            nodesOf(map[netip.Addr]string{rejected.Addr(): "client", sameNode.Addr(): "client", other.Addr(): "other"}),
+		Listeners:        []net.PacketConn{tailnet4, tailnet6},
+		LoopbackPort:     target.port(),
+		IdleTimeout:      time.Minute,
+		DeniedCloseDelay: deniedDelay,
+		MaxFlows:         8,
+		MaxFlowsPerNode:  4,
+		NodeOf:           nodesOf(map[netip.Addr]string{rejected.Addr(): "client", sameNode.Addr(): "client", other.Addr(): "other"}),
 	})
 	portOf := map[netip.AddrPort]uint16{}
 	for _, peer := range []netip.AddrPort{rejected, sameNode, other} {
 		familyListener(peer.Addr(), tailnet4, tailnet6).send(peer.String(), peer.String())
 		portOf[peer] = target.next(t).addr.Port()
 	}
+	time.Sleep(3 * deniedDelay)
 
 	r.CloseFlow(portOf[rejected])
 	if _, err := target.conn.WriteToUDPAddrPort([]byte("denied"), netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), portOf[rejected])); err != nil {
@@ -416,6 +418,37 @@ func TestCloseFlowPassesTheDenialReplyThenClosesOnlyThatFlow(t *testing.T) {
 	if isOpen(rejected) || !isOpen(sameNode) || !isOpen(other) {
 		t.Errorf("flows of %v, %v, %v open = %v, %v, %v after CloseFlow(%d); want false, true, true",
 			rejected, sameNode, other, isOpen(rejected), isOpen(sameNode), isOpen(other), portOf[rejected])
+	}
+}
+
+func TestCloseFlowClosesThePortOfAPeerThatKeepsSendingWithinTheDeniedDelay(t *testing.T) {
+	const deniedDelay, margin = 100 * time.Millisecond, 300 * time.Millisecond
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	peer := netip.MustParseAddrPort("100.101.9.9:41000")
+	r := startRelay(t, relay.Config{
+		Listeners:        []net.PacketConn{tailnet},
+		LoopbackPort:     target.port(),
+		IdleTimeout:      time.Minute,
+		DeniedCloseDelay: deniedDelay,
+		MaxFlows:         8,
+		MaxFlowsPerNode:  4,
+		NodeOf:           nodePerAddress,
+	})
+	tailnet.send(peer.String(), "dial")
+	port := target.next(t).addr.Port()
+
+	r.CloseFlow(port)
+	closedBy := time.Now().Add(deniedDelay + margin)
+	for {
+		if _, ok := r.PeerForLoopbackPort(port); !ok {
+			break
+		}
+		if time.Now().After(closedBy) {
+			t.Fatalf("the flow on loopback port %d stayed open %v after CloseFlow while its peer sent every 20 ms", port, deniedDelay+margin)
+		}
+		tailnet.send(peer.String(), "keep sending")
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

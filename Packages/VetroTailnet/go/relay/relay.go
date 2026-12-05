@@ -2,6 +2,7 @@ package relay
 
 import (
 	"errors"
+	"math"
 	"net"
 	"net/netip"
 	"os"
@@ -10,7 +11,10 @@ import (
 	"time"
 )
 
-const maxDatagramBytes = 65535
+const (
+	maxDatagramBytes = 65535
+	noCloseTime      = math.MaxInt64
+)
 
 var tailnetPrefixes = [...]netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),
@@ -21,15 +25,16 @@ var tailnetPrefixes = [...]netip.Prefix{
 // each address family. The Relay owns them and closes them on Close.
 // NodeOf names the tailnet node that owns a peer address, or reports false.
 // The Relay calls it outside its lock for each datagram of a peer with no flow.
-// A flow that CloseFlow closes uses DeniedIdleTimeout in place of IdleTimeout.
+// A flow that CloseFlow marks closes DeniedCloseDelay after the call, and its
+// traffic does not delay that close.
 type Config struct {
-	Listeners         []net.PacketConn
-	LoopbackPort      uint16
-	IdleTimeout       time.Duration
-	DeniedIdleTimeout time.Duration
-	MaxFlows          int
-	MaxFlowsPerNode   int
-	NodeOf            func(netip.Addr) (node string, ok bool)
+	Listeners        []net.PacketConn
+	LoopbackPort     uint16
+	IdleTimeout      time.Duration
+	DeniedCloseDelay time.Duration
+	MaxFlows         int
+	MaxFlowsPerNode  int
+	NodeOf           func(netip.Addr) (node string, ok bool)
 }
 
 // Relay copies datagrams between tailnet peers and 127.0.0.1:LoopbackPort.
@@ -42,7 +47,7 @@ type Config struct {
 type Relay struct {
 	target          *net.UDPAddr
 	idle            time.Duration
-	deniedIdle      time.Duration
+	deniedDelay     time.Duration
 	maxFlows        int
 	maxFlowsPerNode int
 	nodeOf          func(netip.Addr) (string, bool)
@@ -67,7 +72,7 @@ type flow struct {
 	port           uint16
 	listener       net.PacketConn
 	conn           *net.UDPConn
-	idleNs         atomic.Int64
+	closeAtNs      atomic.Int64
 	lastActivityNs atomic.Int64
 	lastUse        atomic.Uint64
 }
@@ -76,7 +81,7 @@ func Start(cfg Config) *Relay {
 	r := &Relay{
 		target:          net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), cfg.LoopbackPort)),
 		idle:            cfg.IdleTimeout,
-		deniedIdle:      cfg.DeniedIdleTimeout,
+		deniedDelay:     cfg.DeniedCloseDelay,
 		maxFlows:        cfg.MaxFlows,
 		maxFlowsPerNode: cfg.MaxFlowsPerNode,
 		nodeOf:          cfg.NodeOf,
@@ -106,9 +111,9 @@ func (r *Relay) PeerForLoopbackPort(port uint16) (netip.AddrPort, bool) {
 }
 
 // CloseFlow closes the flow that uses the given local port of its loopback
-// socket once the flow is quiet for DeniedIdleTimeout. Until then the flow
-// carries the last datagrams in both directions, such as a denial reply.
-// Each other flow stays open. A port with no flow is a no-op.
+// socket DeniedCloseDelay after the first call. Until then the flow carries
+// datagrams in both directions, such as a denial reply, and that traffic does
+// not delay the close. Each other flow stays open. A port with no flow is a no-op.
 func (r *Relay) CloseFlow(port uint16) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -116,8 +121,9 @@ func (r *Relay) CloseFlow(port uint16) {
 	if !ok {
 		return
 	}
-	f.idleNs.Store(int64(r.deniedIdle))
-	_ = f.conn.SetReadDeadline(time.Now())
+	if f.closeAtNs.CompareAndSwap(noCloseTime, int64(time.Since(r.epoch)+r.deniedDelay)) {
+		_ = f.conn.SetReadDeadline(time.Now())
+	}
 }
 
 // Close closes each listener and loopback socket and waits for each relay
@@ -166,15 +172,15 @@ func (r *Relay) readLoopback(f *flow) {
 	defer r.closeFlow(f)
 	buf := make([]byte, maxDatagramBytes)
 	for {
-		idle := f.idleNs.Load()
-		idleAt := r.epoch.Add(time.Duration(f.lastActivityNs.Load() + idle))
-		if !time.Now().Before(idleAt) {
+		closeAtNs := f.closeAtNs.Load()
+		closeAt := r.epoch.Add(time.Duration(min(f.lastActivityNs.Load()+int64(r.idle), closeAtNs)))
+		if !time.Now().Before(closeAt) {
 			return
 		}
-		if err := f.conn.SetReadDeadline(idleAt); err != nil {
+		if err := f.conn.SetReadDeadline(closeAt); err != nil {
 			return
 		}
-		if f.idleNs.Load() != idle {
+		if f.closeAtNs.Load() != closeAtNs {
 			continue
 		}
 		n, err := f.conn.Read(buf)
@@ -235,7 +241,7 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 		listener: listener,
 		conn:     conn,
 	}
-	f.idleNs.Store(int64(r.idle))
+	f.closeAtNs.Store(noCloseTime)
 	r.touch(f)
 	r.byPeer[peer] = f
 	r.byPort[f.port] = f

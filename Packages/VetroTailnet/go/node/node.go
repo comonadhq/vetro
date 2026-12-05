@@ -26,13 +26,13 @@ import (
 )
 
 const (
-	HostRelayPort          = 47800
-	pingTimeout            = 5 * time.Second
-	relayIdleTimeout       = 60 * time.Second
-	relayDeniedIdleTimeout = 2 * time.Second
-	relayMaxFlows          = 64
-	relayMaxFlowsPerNode   = 4
-	relayNodeWhoisTimeout  = 2 * time.Second
+	HostRelayPort         = 47800
+	pingTimeout           = 5 * time.Second
+	relayIdleTimeout      = 60 * time.Second
+	relayDeniedCloseDelay = 2 * time.Second
+	relayMaxFlows         = 64
+	relayMaxFlowsPerNode  = 4
+	relayNodeWhoisTimeout = 2 * time.Second
 )
 
 var (
@@ -268,13 +268,13 @@ func (n *Node) StartRelay(tailnetPort, loopbackPort uint16) error {
 		return ErrNoTailnetAddress
 	}
 	n.relay = relay.Start(relay.Config{
-		Listeners:         listeners,
-		LoopbackPort:      loopbackPort,
-		IdleTimeout:       relayIdleTimeout,
-		DeniedIdleTimeout: relayDeniedIdleTimeout,
-		MaxFlows:          relayMaxFlows,
-		MaxFlowsPerNode:   relayMaxFlowsPerNode,
-		NodeOf:            n.peerNodeOf,
+		Listeners:        listeners,
+		LoopbackPort:     loopbackPort,
+		IdleTimeout:      relayIdleTimeout,
+		DeniedCloseDelay: relayDeniedCloseDelay,
+		MaxFlows:         relayMaxFlows,
+		MaxFlowsPerNode:  relayMaxFlowsPerNode,
+		NodeOf:           n.peerNodeOf,
 	})
 	return nil
 }
@@ -289,8 +289,8 @@ func (n *Node) peerNodeOf(addr netip.Addr) (string, bool) {
 	return who.Node.StableID, true
 }
 
-// CloseRelayFlow closes the relay flow that sends from loopbackPort and keeps each other flow.
-// The flow closes after it is quiet for relayDeniedIdleTimeout, so the Host denial reply still reaches the peer.
+// CloseRelayFlow closes the relay flow that sends from loopbackPort at relayDeniedCloseDelay after the call,
+// so the Host denial reply still reaches the peer. Traffic does not delay the close. Each other flow stays open.
 func (n *Node) CloseRelayFlow(loopbackPort uint16) {
 	n.mu.Lock()
 	r := n.relay

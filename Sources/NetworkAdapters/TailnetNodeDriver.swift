@@ -89,8 +89,8 @@ public struct TailnetEndpoint: Hashable, Sendable {
 /// - `stop` closes each node socket and keeps the sign-in. `logout` removes the sign-in.
 /// - The Host relay sends each tailnet UDP flow on `tailnetPort` from its own loopback socket to `loopbackPort`.
 ///   `tailnetSource` maps that socket port back to the tailnet peer, with no suspension point.
-///   `closeFlow` closes the relay flow that sends from `loopbackPort` after a short quiet time, and keeps each
-///   other flow. Until then, a denial reply still reaches that peer.
+///   `closeFlow` closes the relay flow that sends from `loopbackPort` a short fixed time after the call, and keeps
+///   each other flow. Until then, a denial reply still reaches that peer. Traffic does not delay the close.
 /// - `openPacketPath` returns a loopback UDP port that sends to the peer on the Host relay port.
 ///   `closePacketPath` closes the path on that port. `stop` closes each path.
 public protocol TailnetNodeDriver: Sendable {

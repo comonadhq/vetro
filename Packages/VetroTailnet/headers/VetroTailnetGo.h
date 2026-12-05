@@ -41,8 +41,9 @@ char *_Nullable VetroTailnetStartRelay(int64_t handle, uint16_t tailnetPort, uin
 /// Writes the tailnet "ip:port" of the relay flow that sends from loopbackPort, or NULL for no flow.
 char *_Nullable VetroTailnetRelaySource(int64_t handle, uint16_t loopbackPort, char *_Nullable *_Nonnull source);
 
-/// Closes the relay flow that sends from loopbackPort after a short quiet time, and keeps each
-/// other flow. Until then the flow still carries the Host denial reply. A port with no flow is a no-op.
+/// Closes the relay flow that sends from loopbackPort a short fixed time after the call, and keeps
+/// each other flow. Until then the flow still carries the Host denial reply, and traffic does not
+/// delay the close. A port with no flow is a no-op.
 char *_Nullable VetroTailnetCloseFlow(int64_t handle, uint16_t loopbackPort);
 
 /// Stops the relay and each of its flows.
