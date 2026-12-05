@@ -296,6 +296,32 @@ extension ClientTailnetPageTests {
         #expect(store.tailnetNodeState == .signedOut(.notSignedIn))
     }
 
+    @Test("A Sign Out during a held Rename runs after it, so the node stays stopped with no stored sign-in")
+    func signOutDuringRenameRunsAfterIt() async throws {
+        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
+        let nodeState = try makeNodeStateDirectoryWithStateFile()
+        let settings = try makeIsolatedTailnetSettings(hasStoredSignIn: true)
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: makeTestClientTailnet(driver: driver, stateDirectory: nodeState.directory),
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+        let renameGate = FailoverStepGate()
+        await driver.holdNextStop(on: renameGate)
+
+        let renaming = Task { await store.renameTailnetDevice(to: "Studio Phone") }
+        await renameGate.waitUntilEntered()
+        let signingOut = Task { await store.signOutOfTailnet() }
+        await renameGate.release()
+        await renaming.value
+        await signingOut.value
+
+        #expect(await driver.calls == [.start, .stop, .start, .logout, .stop])
+        #expect(await driver.openNodeSockets == 0)
+        #expect(settings.hasStoredSignIn == false)
+    }
+
     @Test("A device name that the sign-in sheet saves reaches each observer of the device name on the page")
     func signInSheetDeviceNameReachesThePage() async throws {
         let settings = try makeIsolatedTailnetSettings()

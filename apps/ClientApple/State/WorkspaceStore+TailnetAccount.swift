@@ -18,11 +18,10 @@ extension WorkspaceStore {
     }
 
     func renewTailnetSignIn() async {
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             return
         }
-        await runTailnetSignIn(clientTailnet)
+        await enqueueTailnetStep { await $0.runTailnetSignIn(clientTailnet) }.value
     }
 
     func renameTailnetDevice(to draft: String) async {
@@ -33,23 +32,18 @@ extension WorkspaceStore {
         setClientDeviceName(deviceName)
         let nodeName = TailnetNodeName.vetroNode(deviceName: clientDeviceName)
         tailnetSettings.setNodeName(nodeName)
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             return
         }
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.rename(to: nodeName)
-        }
+        await enqueueTailnetStep { store in
+            await store.runTailnetCommand { () throws(TailnetDriverError) in
+                try await clientTailnet.rename(to: nodeName)
+            }
+        }.value
     }
 
     func signOutOfTailnet() async {
-        let previous = tailnetPolicyTail
-        let signOut = Task { @MainActor [weak self] in
-            await previous?.value
-            await self?.runTailnetSignOut()
-        }
-        tailnetPolicyTail = signOut
-        await signOut.value
+        await enqueueTailnetStep { await $0.runTailnetSignOut() }.value
     }
 
     private func runTailnetSignOut() async {

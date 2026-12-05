@@ -364,6 +364,21 @@ extension ClientTailnetTests {
         #expect(await driver.openPacketPathPorts.isEmpty)
     }
 
+    @Test("A rename after Sign Out keeps the node stopped")
+    func renameAfterSignOutKeepsTheNodeStopped() async throws {
+        let driver = try FakeTailnetNodeDriver(status: Self.runningStatus())
+        let tailnet = ClientTailnet(driver: driver, configuration: Self.configuration(), polling: Self.slowPolling)
+        try await Self.runFromStoredSignIn(tailnet)
+        try await tailnet.signOut()
+
+        try await tailnet.rename(to: .vetroNode(deviceName: "Studio Phone"))
+
+        let calls = await driver.calls
+        let logout = try #require(calls.firstIndex(of: .logout))
+        #expect(await driver.openNodeSockets == 0)
+        #expect(Array(calls[logout...]) == [.logout, .stop])
+    }
+
     private static func runningTailnetWithHostPath() async throws -> (ClientTailnet, FakeTailnetNodeDriver) {
         let driver = try FakeTailnetNodeDriver(status: runningStatus())
         try await driver.scriptPacketPath(loopbackPort: 50001, for: hostNodeID())

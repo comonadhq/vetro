@@ -215,12 +215,18 @@ extension WorkspaceStore {
         if let presence {
             tailnetPresence = presence
         }
+        return enqueueTailnetStep { await $0.applyTailnetPolicy() }
+    }
+
+    func enqueueTailnetStep<Value: Sendable>(
+        _ step: @escaping @MainActor (WorkspaceStore) async -> Value
+    ) -> Task<Value, Never> {
         let previous = tailnetPolicyTail
-        let next = Task { @MainActor [weak self] in
+        let next = Task { @MainActor in
             await previous?.value
-            await self?.applyTailnetPolicy()
+            return await step(self)
         }
-        tailnetPolicyTail = next
+        tailnetPolicyTail = Task { _ = await next.value }
         return next
     }
 
@@ -231,13 +237,14 @@ extension WorkspaceStore {
     }
 
     func signInToTailnet(deviceName: String) async {
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             lastErrorMessage = "Remote access is not available on this device."
             return
         }
-        setClientDeviceName(deviceName)
-        await runTailnetSignIn(clientTailnet)
+        await enqueueTailnetStep { store in
+            store.setClientDeviceName(deviceName)
+            await store.runTailnetSignIn(clientTailnet)
+        }.value
     }
 
     func endTailnetSignIn() {
@@ -245,29 +252,22 @@ extension WorkspaceStore {
     }
 
     func resetTailnetState() async -> Bool {
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             return false
         }
-        tailnetSettings.setHasStoredSignIn(false)
-        forgetTailnetStatus()
-        do throws(TailnetDriverError) {
-            try await clientTailnet.resetState()
-        } catch {
-            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
-            return false
-        }
-        return true
+        return await enqueueTailnetStep { await $0.runTailnetReset(clientTailnet) }.value
     }
 
     func useAnotherTailnetAccount() async {
         guard let clientTailnet else {
             return
         }
-        tailnetSettings.setHasStoredSignIn(false)
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.useAnotherAccount()
-        }
+        await enqueueTailnetStep { store in
+            store.tailnetSettings.setHasStoredSignIn(false)
+            await store.runTailnetCommand { () throws(TailnetDriverError) in
+                try await clientTailnet.useAnotherAccount()
+            }
+        }.value
     }
 
     func retryTailnetReach(for host: PairedHostRecord?) async {
@@ -279,9 +279,11 @@ extension WorkspaceStore {
         guard let clientTailnet else {
             return
         }
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.restart()
-        }
+        await enqueueTailnetStep { store in
+            await store.runTailnetCommand { () throws(TailnetDriverError) in
+                try await clientTailnet.restart()
+            }
+        }.value
     }
 
     func receiveTailnetState(_ state: TailnetNodeState) async {
@@ -341,6 +343,18 @@ extension WorkspaceStore {
         if tailnetSignInPhase == .starting {
             tailnetSignInPhase = .waiting
         }
+    }
+
+    private func runTailnetReset(_ clientTailnet: ClientTailnet) async -> Bool {
+        tailnetSettings.setHasStoredSignIn(false)
+        forgetTailnetStatus()
+        do throws(TailnetDriverError) {
+            try await clientTailnet.resetState()
+        } catch {
+            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+            return false
+        }
+        return true
     }
 
     func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
