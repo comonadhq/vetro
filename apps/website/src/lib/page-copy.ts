@@ -3,10 +3,10 @@ import { site } from "@/lib/site";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "Vetro for Mac is free remote control for your Mac. At home it runs on your Wi-Fi. Away from home, Vetro Personal lets you ",
+    "Vetro for Mac is free remote control for your Mac. At home it runs on your Wi-Fi. Away from home, ",
   ),
   coming("sign in to Tailscale in Vetro"),
-  text(", or use a Cloudflare Tunnel. "),
+  text(" for one Mac at no cost. Vetro Personal adds more Macs and Cloudflare Tunnels. "),
   coming("You don't need the Tailscale app."),
 ];
 
@@ -176,7 +176,7 @@ export const steps: readonly Step[] = [
 ];
 
 export const specsLine =
-  "Mac: macOS 26 or later, on Apple silicon and Intel. iPhone and iPad: iOS 26 or iPadOS 26 or later. Free at home, Vetro Personal from anywhere else. End-to-end encrypted. Open source, MIT. Vetro for Mac is free. No Vetro account.";
+  "Mac: macOS 26 or later, on Apple silicon and Intel. iPhone and iPad: iOS 26 or iPadOS 26 or later. Free for one Mac at home or over Tailscale, Vetro Personal for more Macs and Cloudflare Tunnels. End-to-end encrypted. Open source, MIT. Vetro for Mac is free. No Vetro account.";
 
 export const specsComing =
   "Dictate into the Mac, hear its sound, send files, and copy between devices. Wake, sleep or lock the Mac, and keep it awake while you're connected. See CPU, memory and free disk space. Clear caches and junk, or uninstall an app, with a preview first.";
