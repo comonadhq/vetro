@@ -6,6 +6,10 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
+/// Network.framework hands the Host listener a server-initiated stream when a QUIC connection opens.
+/// The Client stream follows when its first bytes arrive, and the Host tracks both before Noise.
+private let hostChannelsPerQuicClient = 2
+
 @Suite("QUIC Revocation and Lifecycle Concurrency Regression Suite", .timeLimit(.minutes(1)))
 struct QuicLifecycleConcurrencyTests {
     @Test("Revocation during suspended reconnect loadPeers rejects the stale allowlist result")
@@ -300,11 +304,10 @@ extension QuicLifecycleConcurrencyTests {
         let wireSuffix = Data(wire.dropFirst(3))
 
         try await staleChannel.sendRaw(wirePrefix)
-        let acceptDeadline = ContinuousClock.now + .seconds(2)
-        while await server.acceptedChannels.isEmpty, ContinuousClock.now < acceptDeadline {
+        while await server.acceptedChannels.count < hostChannelsPerQuicClient {
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect(await server.acceptedChannels.count == 1)
+        #expect(await server.acceptedChannels.count == hostChannelsPerQuicClient)
 
         await server.stop()
         #expect(await server.acceptedChannels.isEmpty)
