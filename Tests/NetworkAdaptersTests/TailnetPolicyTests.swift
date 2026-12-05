@@ -283,10 +283,10 @@ struct TailnetPolicyTests {
             try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
         }
 
-        await store.waitUntilNodeIDWriteHeld()
+        await store.waitUntilHeld()
         try await host.arbiter.revokePeer(publicKey: clientKey.publicKey)
         await store.failNextRevoke()
-        await store.releaseNodeIDWriteAndWaitUntilFinished()
+        await store.releaseAndWaitUntilFinished()
 
         #expect(try await records.loadPeers().isEmpty)
         let redial = ClientQuicTransport(clientStaticKey: clientKey)

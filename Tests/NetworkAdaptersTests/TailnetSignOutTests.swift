@@ -20,6 +20,12 @@ struct TailnetSignOutTests {
         let expectedError: TailnetSignOutError?
     }
 
+    struct HeldReconnectRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let heldCall: NodeIDWriteGatedStore.HeldCall
+        let signOutEndsWhileHeld: Bool
+    }
+
     @Test(
         "Host Sign Out ends a tailnet Session before logout, keeps a LAN Session, removes state files and node IDs",
         arguments: [
@@ -104,6 +110,72 @@ struct TailnetSignOutTests {
         try FileManager.default.removeItem(at: stateDirectory)
     }
 
+    @Test(
+        "A tailnet reconnect in progress at Host Sign Out leaves 0 node IDs and no tailnet Session",
+        arguments: [
+            HeldReconnectRow(
+                testDescription: "the node ID save is in flight, so Sign Out waits for it",
+                heldCall: .nodeIDWrite,
+                signOutEndsWhileHeld: false
+            ),
+            HeldReconnectRow(
+                testDescription: "the node ID save starts after Sign Out, so it fails its check",
+                heldCall: .peerLoad,
+                signOutEndsWhileHeld: true
+            )
+        ]
+    )
+    func reconnectInProgressAtHostSignOut(row: HeldReconnectRow) async throws {
+        let stateDirectory = try makeStateDirectory()
+        let clientKey = NoisePrivateKey()
+        let records = InMemoryPeerStore(initialPeers: [pairing(clientKey, index: 0)])
+        let store = NodeIDWriteGatedStore(records: records, holding: row.heldCall)
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: tailnetClientAddress)
+        )
+        await driver.scriptWhois(
+            TailscalePeerIdentity(nodeID: "CLIENTNODE1", loginName: "owner@example.com", isOnline: true),
+            for: tailnetClientAddress
+        )
+        let host = try await PolicyHost.serve(
+            driver: driver,
+            records: records,
+            arbiterStore: store,
+            stateDirectory: stateDirectory
+        )
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let reconnect = Task {
+            try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+        await store.waitUntilHeld()
+
+        let signOutEnd = SignOutEnd()
+        let signingOut = Task { () async -> TailnetSignOutError? in
+            let failure: TailnetSignOutError?
+            do throws(TailnetSignOutError) {
+                try await host.tailnet.signOut(pairings: store)
+                failure = nil
+            } catch {
+                failure = error
+            }
+            await signOutEnd.markEnded()
+            return failure
+        }
+        let endedWhileHeld = await signOutEnd.hasEnded(within: .milliseconds(500))
+        await store.releaseAndWaitUntilFinished()
+        _ = await reconnect.result
+
+        #expect(await signingOut.value == nil)
+        #expect(endedWhileHeld == row.signOutEndsWhileHeld)
+        #expect(try await records.loadPeers() == [pairing(clientKey, index: 0)])
+        #expect(await host.arbiter.activeSessionID == nil)
+
+        await client.close()
+        await host.tearDown()
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
     @Test("Client Sign Out closes each packet path, stops the node and removes each state file, also offline")
     func clientSignOutAlsoOffline() async throws {
         let stateDirectory = try makeStateDirectory()
@@ -140,6 +212,22 @@ struct TailnetSignOutTests {
 
 private let tailnetClientAddress = "100.64.0.2"
 private let offlineLogout = TailnetDriverError.library(code: 7, message: "control is unreachable")
+
+private actor SignOutEnd {
+    private var isEnded = false
+
+    func markEnded() {
+        isEnded = true
+    }
+
+    func hasEnded(within limit: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while !isEnded, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return isEnded
+    }
+}
 
 private func pairing(_ key: NoisePrivateKey, index: Int) -> PairedPeer {
     PairedPeer(

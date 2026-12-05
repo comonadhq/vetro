@@ -4,29 +4,36 @@ import NetworkAdapters
 import TransportCore
 
 actor NodeIDWriteGatedStore: PeerStore {
-    private let records: InMemoryPeerStore
-    private var isHoldArmed = true
-    private var holdEntryWaiter: CheckedContinuation<Void, Never>?
-    private var heldWrite: CheckedContinuation<Void, Never>?
-    private var writeFinishWaiter: CheckedContinuation<Void, Never>?
-    private var failsNextRevoke = false
-
-    init(records: InMemoryPeerStore) {
-        self.records = records
+    enum HeldCall: Sendable {
+        case nodeIDWrite
+        case peerLoad
     }
 
-    func waitUntilNodeIDWriteHeld() async {
-        guard heldWrite == nil else {
+    private let records: InMemoryPeerStore
+    private let heldCall: HeldCall
+    private var isHoldArmed = true
+    private var holdEntryWaiter: CheckedContinuation<Void, Never>?
+    private var heldContinuation: CheckedContinuation<Void, Never>?
+    private var heldCallFinishWaiter: CheckedContinuation<Void, Never>?
+    private var failsNextRevoke = false
+
+    init(records: InMemoryPeerStore, holding heldCall: HeldCall = .nodeIDWrite) {
+        self.records = records
+        self.heldCall = heldCall
+    }
+
+    func waitUntilHeld() async {
+        guard heldContinuation == nil else {
             return
         }
         await withCheckedContinuation { holdEntryWaiter = $0 }
     }
 
-    func releaseNodeIDWriteAndWaitUntilFinished() async {
+    func releaseAndWaitUntilFinished() async {
         await withCheckedContinuation { continuation in
-            writeFinishWaiter = continuation
-            heldWrite?.resume()
-            heldWrite = nil
+            heldCallFinishWaiter = continuation
+            heldContinuation?.resume()
+            heldContinuation = nil
         }
     }
 
@@ -35,14 +42,14 @@ actor NodeIDWriteGatedStore: PeerStore {
     }
 
     func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
-        try await records.loadPeers()
+        let wasHeld = await holdIfHeld(.peerLoad)
+        defer { finishIfHeld(wasHeld) }
+        return try await records.loadPeers()
     }
 
     func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
-        if peer.tailnetNodeID != nil {
-            await holdNodeIDWrite()
-        }
-        defer { finishNodeIDWrite() }
+        let wasHeld = peer.tailnetNodeID != nil ? await holdIfHeld(.nodeIDWrite) : false
+        defer { finishIfHeld(wasHeld) }
         try await records.savePeer(peer)
     }
 
@@ -50,8 +57,8 @@ actor NodeIDWriteGatedStore: PeerStore {
         _ nodeID: TailnetStableNodeID,
         ofPeerWith publicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) {
-        await holdNodeIDWrite()
-        defer { finishNodeIDWrite() }
+        let wasHeld = await holdIfHeld(.nodeIDWrite)
+        defer { finishIfHeld(wasHeld) }
         try await records.updateTailnetNodeID(nodeID, ofPeerWith: publicKey)
     }
 
@@ -71,20 +78,24 @@ actor NodeIDWriteGatedStore: PeerStore {
         try await records.containsPeer(publicKey: publicKey)
     }
 
-    private func holdNodeIDWrite() async {
-        guard isHoldArmed else {
-            return
+    private func holdIfHeld(_ call: HeldCall) async -> Bool {
+        guard isHoldArmed, call == heldCall else {
+            return false
         }
         isHoldArmed = false
         await withCheckedContinuation { continuation in
-            heldWrite = continuation
+            heldContinuation = continuation
             holdEntryWaiter?.resume()
             holdEntryWaiter = nil
         }
+        return true
     }
 
-    private func finishNodeIDWrite() {
-        writeFinishWaiter?.resume()
-        writeFinishWaiter = nil
+    private func finishIfHeld(_ wasHeld: Bool) {
+        guard wasHeld else {
+            return
+        }
+        heldCallFinishWaiter?.resume()
+        heldCallFinishWaiter = nil
     }
 }

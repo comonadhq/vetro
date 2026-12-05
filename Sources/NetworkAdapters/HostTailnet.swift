@@ -57,6 +57,7 @@ public actor HostTailnet {
 
     /// Ends each tailnet Session, logs the node out, stops it, removes its state files and clears
     /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
+    /// A tailnet node ID save in progress ends before the logout, and no later save can start.
     public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {
         await detach()
         let nodeFailure: TailnetSignOutError?
@@ -158,6 +159,7 @@ public actor HostTailnet {
         }
         await driver.closeRelays()
         await detached.arbiter.setTailnetPeerVerifier(nil)
+        await detached.arbiter.untilTailnetNodeIDWritesEnd()
     }
 
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {

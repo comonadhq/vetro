@@ -237,6 +237,7 @@ public actor HostSessionArbiter {
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
     var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
+    var tailnetNodeIDWriteWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
     var activeApprovalTasks: [UUID: Task<Bool, Never>] = [:]
     var pairingOfferGeneration: UInt64 = 0

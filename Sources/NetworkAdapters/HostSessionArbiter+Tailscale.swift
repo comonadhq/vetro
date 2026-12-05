@@ -87,6 +87,27 @@ extension HostSessionArbiter {
         )
     }
 
+    func writeTailnetNodeID(
+        of routeContext: PeerRouteContext,
+        _ write: () async throws(NetworkAdapterError) -> Void
+    ) async throws(NetworkAdapterError) {
+        try ensureTailscalePolicyAllows(routeContext)
+        let writeID = UUID()
+        tailnetNodeIDWriteWaiters[writeID] = []
+        defer {
+            for waiter in tailnetNodeIDWriteWaiters.removeValue(forKey: writeID) ?? [] {
+                waiter.resume()
+            }
+        }
+        try await write()
+    }
+
+    func untilTailnetNodeIDWritesEnd() async {
+        for writeID in Array(tailnetNodeIDWriteWaiters.keys) where tailnetNodeIDWriteWaiters[writeID] != nil {
+            await withCheckedContinuation { tailnetNodeIDWriteWaiters[writeID]?.append($0) }
+        }
+    }
+
     func ensureTailscalePolicyAllows(_ routeContext: PeerRouteContext) throws(NetworkAdapterError) {
         guard routeContext.transportKind == .tailscaleDirect else {
             return
