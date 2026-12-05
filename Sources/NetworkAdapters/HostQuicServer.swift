@@ -306,11 +306,13 @@ public actor HostQuicServer {
         if !isStopped, serverEpoch == 0 {
             await arbiter.registerListenerEpoch(0, for: listenerID)
         }
-        guard let session = try await authenticatePeer(
-            on: channel,
-            remoteAddress: remoteAddress,
-            acceptedEpoch: serverEpoch
-        ) else {
+        let session: AuthenticatedPeerSession?
+        do throws(IncomingRejection) {
+            session = try await authenticatePeer(on: channel, remoteAddress: remoteAddress, acceptedEpoch: serverEpoch)
+        } catch {
+            throw error.reason
+        }
+        guard let session else {
             throw .connectionClosed
         }
         return session
@@ -384,7 +386,7 @@ private extension HostQuicServer {
         acceptedEpoch: UInt64
     ) async -> AuthenticatedPeerSession? {
         let source = ingress.source(of: connection)
-        do {
+        do throws(IncomingRejection) {
             return try await authenticatePeer(
                 on: channel,
                 remoteAddress: source.remoteAddress,
@@ -392,10 +394,10 @@ private extension HostQuicServer {
             )
         } catch {
             if !isStopped, acceptedEpoch == serverEpoch,
-               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
+               let rejectionData = try? HandshakeServerResponse.rejected(error.reason.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
-            await ingress.closeRejectedFlow(source.relayFlow)
+            await ingress.closeRelayFlow(source.relayFlow, after: error)
             return nil
         }
     }
@@ -404,10 +406,11 @@ private extension HostQuicServer {
         on channel: QuicStreamChannel,
         remoteAddress: String?,
         acceptedEpoch: UInt64
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
-        try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+    ) async throws(IncomingRejection) -> AuthenticatedPeerSession? {
         let channelID = await arbiter.trackAcceptedChannel(channel, listenerID: listenerID)
+        var hasReachedNoise = false
         do throws(NetworkAdapterError) {
+            try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
             let handshakeLifetime = CompositeSocketLifetime()
             handshakeLifetime.register(
                 abort: { Task { await channel.close() } },
@@ -423,7 +426,6 @@ private extension HostQuicServer {
             if case .tailnetRelay = ingress, remoteAddress == nil {
                 throw .tailscalePeerDenied("the relay flow has no tailnet peer")
             }
-
             let routeContext = try await arbiter.authorizeTailscalePeer(
                 remoteAddress: remoteAddress,
                 listenerID: listenerID,
@@ -431,6 +433,7 @@ private extension HostQuicServer {
                 channelID: channelID,
                 on: channel
             )
+            hasReachedNoise = true
             let session = try await arbiter.authenticateClientMessage(
                 clientMessage,
                 routeContext: routeContext,
@@ -440,7 +443,7 @@ private extension HostQuicServer {
             return session
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
-            throw error
+            throw IncomingRejection(error, hasReachedNoise: hasReachedNoise)
         }
     }
 

@@ -242,11 +242,66 @@ enum HostQuicIngress: Sendable {
         }
     }
 
-    func closeRejectedFlow(_ flow: RelayFlow?) async {
+    func closeRelayFlow(_ flow: RelayFlow?, after rejection: IncomingRejection) async {
         guard case let .tailnetRelay(driver) = self, let flow else {
             return
         }
-        await driver.closeFlow(loopbackPort: flow.loopbackPort, peer: flow.peer)
+        switch rejection {
+        case .peerRejectedBeforeNoise:
+            await driver.closeFlow(loopbackPort: flow.loopbackPort, peer: flow.peer)
+        case .connectionEnded, .authenticationFailed:
+            return
+        }
+    }
+}
+
+enum IncomingRejection: Error, Equatable, Sendable {
+    case peerRejectedBeforeNoise(NetworkAdapterError)
+    case connectionEnded(NetworkAdapterError)
+    case authenticationFailed(NetworkAdapterError)
+
+    init(_ reason: NetworkAdapterError, hasReachedNoise: Bool) {
+        guard !hasReachedNoise else {
+            self = .authenticationFailed(reason)
+            return
+        }
+        switch reason {
+        case .connectionClosed, .connectionFailed:
+            self = .connectionEnded(reason)
+        case .identityGenerationFailed,
+             .listenerFailed,
+             .requestTimedOut,
+             .invalidHandshakeHeader,
+             .messageTooLarge,
+             .pairingNotActive,
+             .pairingTokenExpired,
+             .pairingTokenReplayed,
+             .manualVerificationDenied,
+             .unauthorizedPeer,
+             .hostBusy,
+             .unverifiedHandshakeRejection,
+             .peerPersistenceFailed,
+             .tailscaleLocalAPIUnavailable,
+             .tailscalePeerDenied,
+             .cloudflareAccessUnauthorized,
+             .cloudflareAccessForbidden,
+             .cloudflareJWKSUnavailable,
+             .quickTunnelDisabled,
+             .quickTunnelExpired,
+             .quickTunnelApprovalDenied,
+             .dualWebSocketMediaBindFailed,
+             .cloudflaredUnavailable,
+             .noise,
+             .protocolViolation:
+            self = .peerRejectedBeforeNoise(reason)
+        }
+    }
+
+    var reason: NetworkAdapterError {
+        switch self {
+        case let .peerRejectedBeforeNoise(reason), let .connectionEnded(reason), let .authenticationFailed(reason):
+            reason
+        }
     }
 }
 

@@ -75,16 +75,44 @@ struct TailnetHostServingTests {
         await host.tearDown()
     }
 
+    @Test("An allowed tailnet peer whose Noise fails gets the rejection and keeps its relay flow open")
+    func noiseFailureKeepsTheRelayFlowOfAnAllowedPeer() async throws {
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(),
+            relaySources: relaySourcesForAnyClientPort(relayFlowPeer)
+        )
+        await driver.scriptWhois(onlinePeer("owner@example.com"), for: relayFlowPeer.address)
+        let host = try await ServedHostTailnet.start(driver: driver)
+        let unpaired = ClientQuicTransport(clientStaticKey: NoisePrivateKey())
+
+        await #expect(throws: NetworkAdapterError.unauthorizedPeer) {
+            try await unpaired.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+        let unpairedPort = try #require(driver.classifiedPorts.first)
+
+        await driver.scriptWhois(onlinePeer("intruder@example.com"), for: relayFlowPeer.address)
+        let intruder = ClientQuicTransport()
+        await #expect(throws: NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")) {
+            try await intruder.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+        let intruderPort = try #require(driver.classifiedPorts.subtracting([unpairedPort]).first)
+        await driver.untilFlowCloses(loopbackPort: intruderPort)
+        let closedFlowPorts = await driver.calls.compactMap(\.closedFlowPort)
+
+        #expect(closedFlowPorts == [intruderPort])
+
+        await intruder.close()
+        await unpaired.close()
+        await host.tearDown()
+    }
+
     @Test("A node that leaves the running state removes the verifier and ends the tailnet Session")
     func nodeLeavingRunningEndsTheTailnetSession() async throws {
         let driver = try FakeTailnetNodeDriver(
             status: runningStatus(),
             relaySources: relaySourcesForAnyClientPort(TailnetEndpoint(address: "100.64.0.2", port: 41641))
         )
-        await driver.scriptWhois(
-            TailscalePeerIdentity(nodeID: "CLIENTNODE2", loginName: "owner@example.com", isOnline: true),
-            for: "100.64.0.2"
-        )
+        await driver.scriptWhois(onlinePeer("owner@example.com"), for: "100.64.0.2")
         let host = try await ServedHostTailnet.start(driver: driver)
         let client = ClientQuicTransport(clientStaticKey: host.clientKey)
         let redial = ClientQuicTransport(clientStaticKey: host.clientKey)
@@ -117,6 +145,10 @@ struct TailnetHostServingTests {
 }
 
 private let relayFlowPeer = TailnetEndpoint(address: "100.64.0.2", port: 41641)
+
+private func onlinePeer(_ loginName: String) -> TailscalePeerIdentity {
+    TailscalePeerIdentity(nodeID: "CLIENTNODE2", loginName: loginName, isOnline: true)
+}
 
 private struct ServedHostTailnet {
     let hostKey: NoisePrivateKey

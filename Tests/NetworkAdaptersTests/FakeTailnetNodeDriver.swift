@@ -59,6 +59,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var gatesStatusReads = false
     private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
     private var statusReadArrival: CheckedContinuation<Void, Never>?
+    private var flowCloseWaiters: [UInt16: [CheckedContinuation<Void, Never>]] = [:]
     private let relaySources: Mutex<[UInt16: TailnetEndpoint]>
     private let classified = Mutex<Set<UInt16>>([])
 
@@ -214,6 +215,16 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func closeFlow(loopbackPort: UInt16, peer: TailnetEndpoint) async {
         calls.append(.closeFlow(loopbackPort: loopbackPort, peer: peer))
+        for waiter in flowCloseWaiters.removeValue(forKey: loopbackPort) ?? [] {
+            waiter.resume()
+        }
+    }
+
+    func untilFlowCloses(loopbackPort: UInt16) async {
+        guard !calls.contains(where: { $0.closedFlowPort == loopbackPort }) else {
+            return
+        }
+        await withCheckedContinuation { flowCloseWaiters[loopbackPort, default: []].append($0) }
     }
 
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16 {
