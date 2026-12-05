@@ -75,7 +75,7 @@ struct TailnetPageStatus: Equatable, Sendable {
                 word: "Waiting for approval",
                 title: "Waiting for approval",
                 line: "A tailnet admin must approve this device.",
-                action: nil,
+                action: .openAdminConsole,
                 showsProgress: false
             )
         case .starting:

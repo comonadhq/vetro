@@ -67,7 +67,12 @@ struct TailnetPageMappingTests {
             ),
             (
                 .awaitingApproval,
-                page("Waiting for approval", "Waiting for approval", "A tailnet admin must approve this device.", nil)
+                page(
+                    "Waiting for approval",
+                    "Waiting for approval",
+                    "A tailnet admin must approve this device.",
+                    .openAdminConsole
+                )
             )
         ]
     )
@@ -158,7 +163,11 @@ struct TailnetPageMappingTests {
             ),
             (
                 .awaitingApproval,
-                summary("Waiting for approval", "Waiting for approval. A tailnet admin must approve this device.")
+                summary(
+                    "Waiting for approval",
+                    "Waiting for approval. A tailnet admin must approve this device.",
+                    .openAdminConsole
+                )
             ),
             (
                 .wrongAccount(mismatch),
@@ -205,7 +214,12 @@ struct TailnetPageMappingTests {
             ),
             (
                 .awaitingApproval,
-                page("Waiting for approval", "Waiting for approval", "A tailnet admin must approve this device.", nil)
+                page(
+                    "Waiting for approval",
+                    "Waiting for approval",
+                    "A tailnet admin must approve this device.",
+                    .openAdminConsole
+                )
             ),
             (
                 .starting,

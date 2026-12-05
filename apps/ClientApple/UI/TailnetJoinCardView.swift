@@ -54,6 +54,7 @@ struct TailnetActionScope<Content: View>: View {
     let onUpgrade: () -> Void
     var onRetry: () -> Void = {}
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
+    @Environment(\.openURL) private var openURL
     @State private var showingSignIn = false
     @State private var confirmingAccountSwitch = false
 
@@ -97,6 +98,10 @@ struct TailnetActionScope<Content: View>: View {
             showingSignIn = true
         case .useAnotherAccount:
             confirmingAccountSwitch = true
+        case .openAdminConsole:
+            if let adminConsole = TailnetJoinAction.adminConsoleURL {
+                openURL(adminConsole)
+            }
         case .retry:
             onRetry()
             Task { await store.retryTailnetReach(for: retryHost) }

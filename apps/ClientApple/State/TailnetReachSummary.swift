@@ -42,7 +42,7 @@ struct TailnetReachSummary: Equatable, Sendable {
             self.init(
                 word: "Waiting for approval",
                 line: "Waiting for approval. A tailnet admin must approve this device.",
-                action: nil
+                action: .openAdminConsole
             )
         case let .wrongAccount(mismatch):
             self.init(
