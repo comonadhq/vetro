@@ -43,7 +43,7 @@ func remoteSetupStep(
     switch state {
     case .stopped where hasStoredSignIn && !isHosting:
         RemoteSetupStep(line: "Starts when hosting starts", action: .startHosting, showsProgress: false)
-    case let .awaitingLogin(signInURL) where signInURL == openedSignInURL:
+    case let .awaitingLogin(signInURL, _) where signInURL == openedSignInURL:
         RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin:
         RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false)
@@ -178,6 +178,20 @@ extension TailnetNodeState {
             return nil
         }
         return node
+    }
+
+    func expiredWhenSignInIsStored(_ hasStoredSignIn: Bool) -> TailnetNodeState {
+        guard hasStoredSignIn else {
+            return self
+        }
+        switch self {
+        case .signedOut:
+            return .signedOut(.keyExpired)
+        case let .awaitingLogin(signInURL, _):
+            return .awaitingLogin(signInURL, reason: .keyExpired)
+        case .stopped, .starting, .awaitingApproval, .running, .failed:
+            return self
+        }
     }
 }
 

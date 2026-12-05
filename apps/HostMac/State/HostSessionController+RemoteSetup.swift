@@ -48,7 +48,7 @@ extension HostSessionController {
 
     func applyTailnetNodeState(_ state: TailnetNodeState) {
         let wasRunning = remoteSetup.nodeState.runningNode != nil
-        remoteSetup.nodeState = state
+        remoteSetup.nodeState = state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn)
         openPendingSignInURLIfVisible()
         if isHosting {
             applyTailnetAdvert(state.runningNode)
@@ -230,7 +230,7 @@ extension HostSessionController {
 
     private func openPendingSignInURLIfVisible() {
         guard remoteSetup.isWindowVisible,
-              case let .awaitingLogin(signInURL) = remoteSetup.nodeState,
+              case let .awaitingLogin(signInURL, _) = remoteSetup.nodeState,
               signInURL != remoteSetup.openedSignInURL
         else {
             return

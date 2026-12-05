@@ -36,13 +36,12 @@ func tailnetNodeState(from read: Result<TailnetNodeStatus, TailnetDriverError>, 
     case .needsMachineAuth:
         return .awaitingApproval
     case .needsLogin:
-        if let signInURL = status.signInURL {
-            return .awaitingLogin(signInURL)
+        let isKeyExpired = status.selfNode?.keyExpiry.map { $0 <= now } ?? false
+        let reason: TailnetSignedOutReason = isKeyExpired ? .keyExpired : .notSignedIn
+        guard let signInURL = status.signInURL else {
+            return .signedOut(reason)
         }
-        if let keyExpiry = status.selfNode?.keyExpiry, keyExpiry <= now {
-            return .signedOut(.keyExpired)
-        }
-        return .signedOut(.notSignedIn)
+        return .awaitingLogin(signInURL, reason: reason)
     case .running:
         guard let node = status.selfNode else {
             return .starting

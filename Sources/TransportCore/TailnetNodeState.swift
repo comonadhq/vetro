@@ -63,7 +63,7 @@ public enum TailnetNodeState: Equatable, Sendable {
     case stopped
     case starting
     case signedOut(TailnetSignedOutReason)
-    case awaitingLogin(URL)
+    case awaitingLogin(URL, reason: TailnetSignedOutReason)
     case awaitingApproval
     case running(TailnetSelf)
     case failed(TailnetFailure)

@@ -83,11 +83,13 @@ struct TailnetPair {
 
 func withTestControl(
     requiringSignIn: Bool = false,
+    keyExpiryHost: String = TailnetPair.hostName,
+    keyExpiry: Date = TailnetPair.hostKeyExpiry,
     _ body: (TestControl, URL) async throws -> Void
 ) async throws {
     let control = try await TestControl.start(
-        keyExpiryHost: TailnetPair.hostName,
-        keyExpiry: TailnetPair.hostKeyExpiry,
+        keyExpiryHost: keyExpiryHost,
+        keyExpiry: keyExpiry,
         requiringSignIn: requiringSignIn
     )
     let stateRoot = FileManager.default.temporaryDirectory.appending(path: "vetro-tailnet-\(UUID().uuidString)")

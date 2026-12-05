@@ -62,7 +62,7 @@ struct TailnetPageStatus: Equatable, Sendable {
                 action: .signIn,
                 showsProgress: false
             )
-        case let .awaitingLogin(url):
+        case let .awaitingLogin(url, _):
             self.init(
                 word: "Signed out",
                 title: "Finish sign-in",

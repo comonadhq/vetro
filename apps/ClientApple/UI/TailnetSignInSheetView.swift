@@ -30,7 +30,7 @@ struct TailnetSignInSheetView: View {
     }
 
     private var awaitingSignInURL: URL? {
-        guard case let .awaitingLogin(url) = store.signInSheetNodeState else {
+        guard case let .awaitingLogin(url, _) = store.signInSheetNodeState else {
             return nil
         }
         return url

@@ -214,7 +214,7 @@ struct TailnetPageMappingTests {
                 page("Signed out", "Sign-in expired", "Sign in again to keep remote access on this device.", .signIn)
             ),
             (
-                .awaitingLogin(signInURL),
+                .awaitingLogin(signInURL, reason: .keyExpired),
                 page("Signed out", "Finish sign-in", "Finish sign-in in the browser sheet.", .continueSignIn(signInURL))
             ),
             (

@@ -18,7 +18,7 @@ struct HostRemoteSetupTests {
             (.signedOut(.notSignedIn), signIn),
             (.starting, RemoteSetupStep(line: "Contacting Tailscale", action: .cancel, showsProgress: true)),
             (
-                .awaitingLogin(signInURL),
+                .awaitingLogin(signInURL, reason: .notSignedIn),
                 RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
             ),
             (
@@ -160,12 +160,12 @@ struct HostRemoteSetupTests {
             openURL: { url in opened.withLock { $0.append(url) } }
         )
 
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
         #expect(opened.withLock { $0 }.isEmpty)
 
         await controller.remoteSetupDidOpen()
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
 
         #expect(opened.withLock { $0 } == [signInURL])
     }
@@ -274,12 +274,12 @@ struct HostRemoteSetupTests {
         )
         try await controller.startHosting(port: 0)
 
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
         #expect(controller.tailscaleStatusSummary == "Sign in to your tailnet")
         #expect(opened.withLock { $0 }.isEmpty)
 
         await controller.remoteSetupDidOpen()
-        controller.applyTailnetNodeState(.awaitingLogin(signInURL))
+        controller.applyTailnetNodeState(.awaitingLogin(signInURL, reason: .notSignedIn))
         #expect(controller.tailscaleStatusSummary == "Finish sign-in in your browser")
         #expect(opened.withLock { $0 } == [signInURL])
         await controller.stopHosting()
