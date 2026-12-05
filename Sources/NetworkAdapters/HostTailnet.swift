@@ -49,8 +49,25 @@ public actor HostTailnet {
         try await runtime.signIn()
     }
 
-    public func signOut() async throws(TailnetDriverError) {
-        try await runtime.signOut()
+    /// Ends each tailnet Session, logs the node out, stops it, removes its state files and clears
+    /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
+    public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {
+        await detach()
+        let nodeFailure: TailnetSignOutError?
+        do throws(TailnetSignOutError) {
+            try await runtime.signOut()
+            nodeFailure = nil
+        } catch {
+            nodeFailure = error
+        }
+        do throws(NetworkAdapterError) {
+            try await pairings.clearTailnetNodeIDs()
+        } catch {
+            throw nodeFailure ?? .nodeIDsRemain(error)
+        }
+        if let nodeFailure {
+            throw nodeFailure
+        }
     }
 
     /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.

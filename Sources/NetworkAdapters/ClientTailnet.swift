@@ -143,10 +143,16 @@ public actor ClientTailnet {
         try await runtime.reset()
     }
 
+    /// Logs the node out, stops it with each packet path and removes its state files.
+    public func signOut() async throws(TailnetSignOutError) {
+        isSignInRequested = false
+        try await runtime.signOut()
+    }
+
     public func useAnotherAccount() async throws(TailnetDriverError) {
         try requireRunCommand()
         isSignInRequested = true
-        try await runtime.signOut()
+        try await runtime.logOut()
         try await startWhileCommanded { () throws(TailnetDriverError) in
             try await runtime.signIn()
         }

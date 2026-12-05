@@ -45,6 +45,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
     private var peerIdentities: [String: TailscalePeerIdentity] = [:]
+    private var logoutFailure: TailnetDriverError?
     private let relaySources: [UInt16: TailnetEndpoint]
 
     init(
@@ -69,6 +70,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
 
     func scriptWhois(_ identity: TailscalePeerIdentity, for remoteAddress: String) {
         peerIdentities[remoteAddress] = identity
+    }
+
+    func scriptLogoutFailure(_ error: TailnetDriverError) {
+        logoutFailure = error
     }
 
     func holdNext(_ call: HeldCall) {
@@ -134,6 +139,9 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     func logout() async throws(TailnetDriverError) {
         calls.append(.logout)
         await pauseIfHeld(.logout)
+        if let logoutFailure {
+            throw logoutFailure
+        }
     }
 
     func stop() async {
@@ -183,4 +191,9 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     func closeRelays() async {
         calls.append(.closeRelays)
     }
+}
+
+func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
+    let source = TailnetEndpoint(address: address, port: 41641)
+    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }

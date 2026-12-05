@@ -304,7 +304,7 @@ private let clientNodeID = "CLIENTNODE2"
 private let pairedAtUnixSeconds: Int64 = 100
 private let deniedBeforeNoise = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
 
-private struct PolicyHost {
+struct PolicyHost {
     let hostKey: NoisePrivateKey
     let peerStore: InMemoryPeerStore
     let arbiter: HostSessionArbiter
@@ -320,7 +320,8 @@ private struct PolicyHost {
     static func serve(
         driver: FakeTailnetNodeDriver,
         records peerStore: InMemoryPeerStore,
-        arbiterStore: any PeerStore
+        arbiterStore: any PeerStore,
+        stateDirectory: URL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     ) async throws -> PolicyHost {
         let hostKey = NoisePrivateKey()
         let arbiter = HostSessionArbiter(
@@ -332,7 +333,7 @@ private struct PolicyHost {
             driver: driver,
             configuration: TailnetNodeConfiguration(
                 nodeName: .vetroNode(deviceName: "MacBook Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory,
+                stateDirectory: stateDirectory,
                 stateKey: SymmetricKey(size: .bits256)
             ),
             polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
@@ -416,6 +417,10 @@ private actor NodeIDWriteGatedStore: PeerStore {
         try await records.updateTailnetNodeID(nodeID, ofPeerWith: publicKey)
     }
 
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
+        try await records.clearTailnetNodeIDs()
+    }
+
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
         guard !failsNextRevoke else {
             failsNextRevoke = false
@@ -463,7 +468,7 @@ private func taggedPeer(_ loginName: String) -> TailscalePeerIdentity {
     TailscalePeerIdentity(nodeID: clientNodeID, loginName: loginName, tags: [serverTag], isOnline: true)
 }
 
-private func runningStatus(signer: String, hostNode: String) throws -> TailnetNodeStatus {
+func runningStatus(signer: String, hostNode: String) throws -> TailnetNodeStatus {
     try TailnetNodeStatus(
         backendState: .running,
         signInURL: nil,
@@ -477,11 +482,6 @@ private func runningStatus(signer: String, hostNode: String) throws -> TailnetNo
         homeRelayRegion: "lhr",
         peers: []
     )
-}
-
-private func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
-    let source = TailnetEndpoint(address: address, port: 41641)
-    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }
 
 private func waitUntil(_ condition: () async -> Bool) async throws -> Bool {

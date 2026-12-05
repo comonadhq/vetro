@@ -1,6 +1,14 @@
 import Foundation
 import TransportCore
 
+/// The first step of a Sign Out that failed. Each later step still runs.
+/// `logoutFailed` means the device stays in the admin console of the tailnet.
+public enum TailnetSignOutError: Error, Equatable, Sendable {
+    case logoutFailed(TailnetDriverError)
+    case stateFilesRemain(TailnetDriverError)
+    case nodeIDsRemain(NetworkAdapterError)
+}
+
 struct TailnetStatusPolling: Sendable {
     static let standard = TailnetStatusPolling(interval: .seconds(2), maxBackoff: .seconds(60))
 
@@ -108,10 +116,33 @@ actor TailnetNodeRuntime {
         await readStatus(generation: signingIn)
     }
 
-    func signOut() async throws(TailnetDriverError) {
-        let signingOut = generation
+    func logOut() async throws(TailnetDriverError) {
+        let loggingOut = generation
         try await driver.logout()
-        await readStatus(generation: signingOut)
+        await readStatus(generation: loggingOut)
+    }
+
+    func signOut() async throws(TailnetSignOutError) {
+        let logoutFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            try await driver.logout()
+            logoutFailure = nil
+        } catch {
+            logoutFailure = error
+        }
+        let removalFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            try await reset()
+            removalFailure = nil
+        } catch {
+            removalFailure = error
+        }
+        if let logoutFailure {
+            throw .logoutFailed(logoutFailure)
+        }
+        if let removalFailure {
+            throw .stateFilesRemain(removalFailure)
+        }
     }
 
     func rename(to nodeName: TailnetNodeName) {

@@ -66,6 +66,12 @@ public struct PairedPeer: Equatable, Hashable, Sendable, Codable {
     public func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
         try NoisePublicKey(hexString: publicKeyHex)
     }
+
+    public var withoutTailnetNodeID: PairedPeer {
+        var unlinked = self
+        unlinked.tailnetNodeID = nil
+        return unlinked
+    }
 }
 
 public protocol PeerStore: Sendable {
@@ -77,6 +83,8 @@ public protocol PeerStore: Sendable {
         _ nodeID: TailnetStableNodeID,
         ofPeerWith publicKey: NoisePublicKey
     ) async throws(NetworkAdapterError)
+    /// Clears the node ID of each saved Pairing. Each Pairing and its key stay.
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError)
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError)
     func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool
 }
@@ -111,6 +119,10 @@ public actor InMemoryPeerStore: PeerStore {
         ofPeerWith publicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) {
         peersByKeyHex[publicKey.hexString]?.tailnetNodeID = nodeID
+    }
+
+    public func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
+        peersByKeyHex = peersByKeyHex.mapValues(\.withoutTailnetNodeID)
     }
 
     public func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {

@@ -64,6 +64,10 @@ actor GatedPeerStore: PeerStore {
         peersByKeyHex[publicKey.hexString]?.tailnetNodeID = nodeID
     }
 
+    func clearTailnetNodeIDs() async throws(NetworkAdapterError) {
+        peersByKeyHex = peersByKeyHex.mapValues(\.withoutTailnetNodeID)
+    }
+
     func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
         peersByKeyHex.removeValue(forKey: publicKey.hexString)
     }

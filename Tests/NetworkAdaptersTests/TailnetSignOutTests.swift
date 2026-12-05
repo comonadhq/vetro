@@ -1,0 +1,170 @@
+import CryptoKit
+import CryptoNoise
+import Foundation
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("Tailnet Sign Out on the Host and the Client", .serialized, .timeLimit(.minutes(1)))
+struct TailnetSignOutTests {
+    enum SessionRoute: Sendable {
+        case tailnet
+        case lan
+    }
+
+    struct HostSignOutRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let route: SessionRoute
+        let logoutFailure: TailnetDriverError?
+        let keepsSession: Bool
+        let expectedError: TailnetSignOutError?
+    }
+
+    @Test(
+        "Host Sign Out ends a tailnet Session before logout, keeps a LAN Session, removes state files and node IDs",
+        arguments: [
+            HostSignOutRow(
+                testDescription: "tailnet Session, logout reaches control",
+                route: .tailnet,
+                logoutFailure: nil,
+                keepsSession: false,
+                expectedError: nil
+            ),
+            HostSignOutRow(
+                testDescription: "tailnet Session, offline logout",
+                route: .tailnet,
+                logoutFailure: offlineLogout,
+                keepsSession: false,
+                expectedError: .logoutFailed(offlineLogout)
+            ),
+            HostSignOutRow(
+                testDescription: "LAN Session, logout reaches control",
+                route: .lan,
+                logoutFailure: nil,
+                keepsSession: true,
+                expectedError: nil
+            )
+        ]
+    )
+    func hostSignOut(row: HostSignOutRow) async throws {
+        let stateDirectory = try makeStateDirectory()
+        let clientKeys = [NoisePrivateKey(), NoisePrivateKey(), NoisePrivateKey()]
+        let records = try InMemoryPeerStore(initialPeers: clientKeys.indices.map { index in
+            try pairing(clientKeys[index], index: index).withNodeID(
+                TailnetStableNodeID(validating: "CLIENTNODE\(index + 1)")
+            )
+        })
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: tailnetClientAddress)
+        )
+        await driver.scriptWhois(
+            TailscalePeerIdentity(nodeID: "CLIENTNODE1", loginName: "owner@example.com", isOnline: true),
+            for: tailnetClientAddress
+        )
+        if let logoutFailure = row.logoutFailure {
+            await driver.scriptLogoutFailure(logoutFailure)
+        }
+        let host = try await PolicyHost.serve(
+            driver: driver,
+            records: records,
+            arbiterStore: records,
+            stateDirectory: stateDirectory
+        )
+        let lanServer = HostQuicServer(arbiter: host.arbiter)
+        let lanPort = try await lanServer.listen()
+        let client = ClientQuicTransport(clientStaticKey: clientKeys[0])
+        let port = row.route == .tailnet ? host.relayPort : lanPort
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: host.hostKey.publicKey)
+        let session = try #require(await host.arbiter.activeSessionID)
+        await driver.holdNext(.logout)
+
+        let signingOut = Task { () async -> TailnetSignOutError? in
+            do throws(TailnetSignOutError) {
+                try await host.tailnet.signOut(pairings: records)
+                return nil
+            } catch {
+                return error
+            }
+        }
+        await driver.untilHeld()
+        let sessionDuringLogout = await host.arbiter.activeSessionID
+        await driver.releaseHeld()
+
+        #expect(await signingOut.value == row.expectedError)
+        #expect(sessionDuringLogout == (row.keepsSession ? session : nil))
+        #expect(await host.arbiter.activeSessionID == (row.keepsSession ? session : nil))
+        #expect(try stateFiles(in: stateDirectory).isEmpty)
+        #expect(await driver.openNodeSockets == 0)
+        #expect(try await records.loadPeers() == clientKeys.indices.map { pairing(clientKeys[$0], index: $0) })
+
+        await client.close()
+        await lanServer.stop()
+        await host.tearDown()
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+
+    @Test("Client Sign Out closes each packet path, stops the node and removes each state file, also offline")
+    func clientSignOutAlsoOffline() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let hostNode = try TailnetStableNodeID(validating: "HOSTNODE1")
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "CLIENTNODE1")
+        )
+        await driver.scriptPacketPath(loopbackPort: 50000, for: hostNode)
+        await driver.scriptLogoutFailure(offlineLogout)
+        let tailnet = ClientTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "Alex iPhone"),
+                stateDirectory: stateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        _ = try await driver.openPacketPath(to: hostNode)
+
+        await #expect(throws: TailnetSignOutError.logoutFailed(offlineLogout)) {
+            try await tailnet.signOut()
+        }
+
+        var states = await tailnet.stateUpdates().makeAsyncIterator()
+        #expect(await states.next() == .signedOut(.notSignedIn))
+        #expect(await driver.openPacketPathPorts.isEmpty)
+        #expect(await driver.openNodeSockets == 0)
+        #expect(try stateFiles(in: stateDirectory).isEmpty)
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+}
+
+private let tailnetClientAddress = "100.64.0.2"
+private let offlineLogout = TailnetDriverError.library(code: 7, message: "control is unreachable")
+
+private func pairing(_ key: NoisePrivateKey, index: Int) -> PairedPeer {
+    PairedPeer(
+        id: "client-\(index + 1)",
+        name: ["Alex iPhone", "Alex iPad", "Studio Phone"][index],
+        publicKey: key.publicKey,
+        pairedAtUnixSeconds: 100 + Int64(index)
+    )
+}
+
+private extension PairedPeer {
+    func withNodeID(_ nodeID: TailnetStableNodeID) -> PairedPeer {
+        var linked = self
+        linked.tailnetNodeID = nodeID
+        return linked
+    }
+}
+
+private func makeStateDirectory() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "vetro-sign-out-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    try Data("VTS1 sealed node state".utf8).write(to: directory.appending(path: "vetro-node.state"))
+    return directory
+}
+
+private func stateFiles(in directory: URL) throws -> [String] {
+    try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
+}
