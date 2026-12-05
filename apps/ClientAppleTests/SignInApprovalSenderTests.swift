@@ -95,22 +95,25 @@ struct SignInApprovalSenderTests {
         #expect(store.workspaceSignInAction == action)
     }
 
-    @Test("A workspace sign-in sheet stays through a reconnect, and keyboard capture runs once the sheet closes")
-    func workspaceSignInSheetStaysThroughAReconnectAndCaptureRunsOnceItCloses() async throws {
+    @Test("Keyboard capture pauses through a reconnect while the root sign-in sheet is open and runs after it closes")
+    func keyboardCaptureWaitsForTheRootSignInSheetThroughAReconnect() async throws {
         let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
-        store.tailnetSignInSheet = .signIn
         await store.setWorkspaceFocused(true)
-        #expect(store.keyboardForwarder.isForwardingPaused)
+        store.tailnetSignInSheet = .signIn
+        await store.setModalPresented(true)
+        let isPausedWithSheet = store.keyboardForwarder.isForwardingPaused
 
         await store.disconnect(reason: "user disconnected")
         store.connectionState = connected
         await store.setWorkspaceFocused(true)
-        #expect(store.tailnetSignInSheet == .signIn)
-        #expect(store.keyboardForwarder.isForwardingPaused)
-
+        let sheetAfterReconnect = store.tailnetSignInSheet
+        let isPausedAfterReconnect = store.keyboardForwarder.isForwardingPaused
         store.tailnetSignInSheet = nil
-        await store.setWorkspaceFocused(true)
+        await store.setModalPresented(false)
 
+        #expect(isPausedWithSheet)
+        #expect(sheetAfterReconnect == .signIn)
+        #expect(isPausedAfterReconnect)
         #expect(store.keyboardForwarder.isForwardingPaused == false)
     }
 
