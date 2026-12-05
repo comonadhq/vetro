@@ -307,6 +307,37 @@ struct TailnetSignOutTests {
     }
 }
 
+extension TailnetSignOutTests {
+    @Test("A second Sign Out after an offline logout opens no fresh node and keeps the logout warning")
+    func secondSignOutAfterAnOfflineLogoutOpensNoFreshNode() async throws {
+        let stateDirectory = try makeStateDirectory()
+        let driver = FakeTailnetNodeDriver()
+        await driver.scriptLogoutFailure(offlineLogout)
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "MacBook Pro"),
+                stateDirectory: stateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+        await #expect(throws: TailnetSignOutError.logoutFailed(offlineLogout)) {
+            try await tailnet.signOut(pairings: InMemoryPeerStore())
+        }
+        let callsBeforeRetry = await driver.calls.count
+        await driver.scriptLogoutFailure(nil)
+
+        await #expect(throws: TailnetSignOutError.logoutFailed(.notStarted)) {
+            try await tailnet.signOut(pairings: InMemoryPeerStore())
+        }
+        let retryCalls = await Array(driver.calls.dropFirst(callsBeforeRetry))
+
+        #expect(retryCalls == [.stop])
+        try FileManager.default.removeItem(at: stateDirectory)
+    }
+}
+
 private let tailnetClientAddress = "100.64.0.2"
 private let offlineLogout = TailnetDriverError.library(code: 7, message: "control is unreachable")
 
@@ -343,7 +374,7 @@ private extension PairedPeer {
     }
 }
 
-private func makeStateDirectory() throws -> URL {
+func makeStateDirectory() throws -> URL {
     let directory = FileManager.default.temporaryDirectory.appending(path: "vetro-sign-out-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     try Data("VTS1 sealed node state".utf8).write(to: directory.appending(path: "vetro-node.state"))

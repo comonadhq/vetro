@@ -152,6 +152,9 @@ actor TailnetNodeRuntime {
         let logoutFailure: TailnetDriverError?
         do throws(TailnetDriverError) {
             if pollTask == nil {
+                guard mayHoldSavedState() else {
+                    throw .notStarted
+                }
                 try await driver.start(configuration)
             }
             try await driver.logout()
@@ -216,6 +219,18 @@ actor TailnetNodeRuntime {
         generation &+= 1
         failedReadsInARow = 0
         return generation
+    }
+
+    private func mayHoldSavedState() -> Bool {
+        let path = configuration.stateDirectory.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path) else {
+            return false
+        }
+        do {
+            return try !FileManager.default.contentsOfDirectory(atPath: path).isEmpty
+        } catch {
+            return true
+        }
     }
 
     private func removeStateFiles() throws(TailnetDriverError) {

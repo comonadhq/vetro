@@ -103,8 +103,9 @@ extension HostRemoteSetupTests {
         let peerStore = InMemoryPeerStore(initialPeers: pairings)
         let settings = try makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
         let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let stateDirectory = try makeHostTailnetStateDirectory()
         let controller = makeRemoteSetupHost(
-            hostTailnet: makeFakeHostTailnet(driver: driver),
+            hostTailnet: makeFakeHostTailnet(driver: driver, stateDirectory: stateDirectory),
             tailnetSettings: settings,
             peerStore: peerStore
         )
@@ -128,6 +129,7 @@ extension HostRemoteSetupTests {
             action: .signIn,
             showsProgress: false
         ))
+        try FileManager.default.removeItem(at: stateDirectory)
     }
 
     @Test("An expired Host offers Sign Out, and Sign Out stays offered after a Sign Out whose state files stay")
@@ -163,8 +165,9 @@ extension HostRemoteSetupTests {
             peers: []
         )))
         await driver.failLogouts(with: offlineLogout)
+        let stateDirectory = try makeHostTailnetStateDirectory()
         let controller = try makeRemoteSetupHost(
-            hostTailnet: makeFakeHostTailnet(driver: driver),
+            hostTailnet: makeFakeHostTailnet(driver: driver, stateDirectory: stateDirectory),
             tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
         )
         await controller.performRemoteSetupAction(.signOut)
@@ -179,6 +182,7 @@ extension HostRemoteSetupTests {
         #expect(retry == .signIn)
         #expect(controller.remoteSetupActions == [.openAdminConsole, .signOut])
         await controller.stopHosting()
+        try FileManager.default.removeItem(at: stateDirectory)
     }
 
     @Test("A Rename that reaches Running while Sign Out waits for it leaves no stored sign-in after the Sign Out")

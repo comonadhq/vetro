@@ -59,11 +59,12 @@ struct HostTailnetSignInTests {
             homeRelayRegion: nil,
             peers: []
         ))
+        let stateDirectory = try makeStateDirectory()
         let tailnet = HostTailnet(
             driver: driver,
             configuration: TailnetNodeConfiguration(
                 nodeName: .vetroNode(deviceName: "MacBook Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory.appending(path: "vetro-\(UUID().uuidString)"),
+                stateDirectory: stateDirectory,
                 stateKey: SymmetricKey(size: .bits256)
             ),
             polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
@@ -79,5 +80,6 @@ struct HostTailnetSignInTests {
         var states = await tailnet.stateUpdates().makeAsyncIterator()
         let shown = await states.next()
         #expect(shown == row.expected)
+        try FileManager.default.removeItem(at: stateDirectory)
     }
 }

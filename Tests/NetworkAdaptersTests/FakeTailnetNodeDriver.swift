@@ -97,7 +97,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         peerIdentities[remoteAddress] = identity
     }
 
-    func scriptLogoutFailure(_ error: TailnetDriverError) {
+    func scriptLogoutFailure(_ error: TailnetDriverError?) {
         logoutFailure = error
     }
 

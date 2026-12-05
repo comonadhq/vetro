@@ -128,6 +128,13 @@ func makeFakeHostTailnet(
     )
 }
 
+func makeHostTailnetStateDirectory() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "vetro-host-tailnet-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    try Data("VTS1 sealed".utf8).write(to: directory.appending(path: "vetro-node.state"))
+    return directory
+}
+
 func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
     let defaults = try #require(UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)"))
     let settings = HostTailnetSettings(defaults: defaults)
