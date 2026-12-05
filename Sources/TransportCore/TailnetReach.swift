@@ -125,18 +125,18 @@ private func reachRunningNode(_ node: TailnetSelf, hostRoute: TailnetRoute, inpu
     if input.session == .tailnet {
         return .connected
     }
-    let signerMatches = input.hostSignerLoginName.map { $0 == node.account.loginName } ?? true
-    guard signerMatches, hostRoute.domain.rawValue == node.account.magicDNSSuffix else {
-        return .wrongAccount(
-            TailnetAccountMismatch(
-                nodeLoginName: node.account.loginName,
-                nodeTailnet: node.account.magicDNSSuffix,
-                hostSignerLoginName: input.hostSignerLoginName,
-                hostTailnet: hostRoute.domain.rawValue
-            )
-        )
-    }
     guard let peer = input.hostPeer, peer.isFresh else {
+        let signerMatches = input.hostSignerLoginName.map { $0 == node.account.loginName } ?? true
+        guard signerMatches, hostRoute.domain.rawValue == node.account.magicDNSSuffix else {
+            return .wrongAccount(
+                TailnetAccountMismatch(
+                    nodeLoginName: node.account.loginName,
+                    nodeTailnet: node.account.magicDNSSuffix,
+                    hostSignerLoginName: input.hostSignerLoginName,
+                    hostTailnet: hostRoute.domain.rawValue
+                )
+            )
+        }
         return .findingRoute
     }
     guard peer.isOnline else {

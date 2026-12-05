@@ -19,16 +19,36 @@ struct TailnetReachTests {
         #expect(reachHost(fresh) == .ready)
     }
 
-    @Test("A node of another user names the node account and the Host signer account")
+    @Test("A node of another user that has no fresh status of the Host node names both accounts")
     func wrongAccountNamesSignerAccount() throws {
-        let input = try Self.input(node: .running(Self.node(login: "sam@example.com")))
+        let otherUser = try TailnetNodeState.running(Self.node(login: "sam@example.com"))
+        let stale = TailnetHostPeerReport(isOnline: true, isFresh: false, routeTest: .passed)
         let expected = TailnetAccountMismatch(
             nodeLoginName: "sam@example.com",
             nodeTailnet: Self.tailnet,
             hostSignerLoginName: "alex@example.com",
             hostTailnet: Self.tailnet
         )
-        #expect(reachHost(input) == .wrongAccount(expected))
+        #expect(try reachHost(Self.input(node: otherUser, peer: nil)) == .wrongAccount(expected))
+        #expect(try reachHost(Self.input(node: otherUser, peer: stale)) == .wrongAccount(expected))
+    }
+
+    @Test("A node of another user that sees the Host node lets the route test decide")
+    func visibleHostOfAnotherAccountUsesTheRouteTest() throws {
+        let otherUser = try TailnetNodeState.running(Self.node(login: "sam@example.com"))
+        let denied = TailnetHostPeerReport(
+            isOnline: true,
+            isFresh: true,
+            routeTest: .failed(reason: "Studio Mac refused this device.")
+        )
+        let untested = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .untested)
+        let passed = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .passed)
+        #expect(try reachHost(Self.input(node: otherUser, peer: untested)) == .findingRoute)
+        #expect(try reachHost(Self.input(node: otherUser, peer: passed)) == .ready)
+        #expect(
+            try reachHost(Self.input(node: otherUser, peer: denied))
+                == .failed(.route(reason: "Studio Mac refused this device."))
+        )
     }
 
     @Test("The Remote access switch off gives Turn On on Personal even while the last node state says Running")
@@ -90,7 +110,7 @@ struct TailnetReachTests {
             (input(node: .starting), .contactingTailscale),
             (input(node: .failed(.controlUnreachable)), .failed(.node(.controlUnreachable))),
             (
-                input(node: .running(otherTailnet), signer: nil),
+                input(node: .running(otherTailnet), signer: nil, peer: nil),
                 .wrongAccount(
                     TailnetAccountMismatch(
                         nodeLoginName: "alex@example.com",
