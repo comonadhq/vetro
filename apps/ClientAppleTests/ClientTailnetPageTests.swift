@@ -426,7 +426,7 @@ extension ClientTailnetPageTests {
 
         let retrying = Task { await store.retryTailnetReach(for: nil) }
         await retryGate.waitUntilEntered()
-        let signingIn = Task { await store.signInToTailnet(deviceName: "Den Phone") }
+        let signingIn = Task.immediate { @MainActor in await store.signInToTailnet(deviceName: "Den Phone") }
         let renaming = Task { await store.renameTailnetDevice(to: "Studio Phone") }
         await retryGate.release()
         await retrying.value
