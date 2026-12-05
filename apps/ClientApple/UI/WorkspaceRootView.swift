@@ -17,7 +17,6 @@ struct WorkspaceRootView: View {
     @State private var showingGroupManager = false
     @State private var connectionCheckHost: PairedHostRecord?
     @State private var cloudflareAuthHostname: String?
-    @State private var showingTailnetSignIn = false
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
 
@@ -25,7 +24,7 @@ struct WorkspaceRootView: View {
         showingPairingSheet
             || showingInputCheck
             || showingGroupManager
-            || showingTailnetSignIn
+            || store.tailnetSignInSheet != nil
             || store.displayFocusState.isDisplayFocusSheetPresented
             || connectionCheckHost != nil
             || cloudflareAuthHostname != nil
@@ -56,7 +55,8 @@ struct WorkspaceRootView: View {
                         onOpenGroupManager: { showingGroupManager = true },
                         onOpenConnectionCheck: { connectionCheckHost = $0 },
                         onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
-                        onOpenUpgrade: { store.upgradePromptReason = $0 }
+                        onOpenUpgrade: { store.upgradePromptReason = $0 },
+                        onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
                     )
                 }
             }
@@ -126,6 +126,18 @@ struct WorkspaceRootView: View {
             if let hostname = cloudflareAuthHostname {
                 CloudflareAuthSheetView(store: store, hostname: hostname) {}
             }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { store.tailnetSignInSheet != nil },
+                set: { presented in
+                    if !presented {
+                        store.tailnetSignInSheet = nil
+                    }
+                }
+            )
+        ) {
+            TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
         }
         .sheet(
             isPresented: Binding(
@@ -257,7 +269,7 @@ struct WorkspaceRootView: View {
             store: store,
             retryHost: nil,
             onUpgrade: { store.upgradePromptReason = .remoteTransport },
-            onSignInSheetChange: { showingTailnetSignIn = $0 },
+            onOpenSignIn: { store.tailnetSignInSheet = $0 },
             content: { perform in
                 utilityStripControls(
                     hostName: hostName,

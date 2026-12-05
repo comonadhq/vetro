@@ -9,6 +9,7 @@ struct WorkspaceLobbyView: View {
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenCloudflareAuth: (String) -> Void
     let onOpenUpgrade: (UpgradePromptReason) -> Void
+    let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
         NavigationStack {
@@ -107,7 +108,8 @@ struct WorkspaceLobbyView: View {
                     reach: reach,
                     hostName: host.hostName,
                     retryHost: host,
-                    onUpgrade: { onOpenUpgrade(.remoteTransport) }
+                    onUpgrade: { onOpenUpgrade(.remoteTransport) },
+                    onOpenSignIn: onOpenTailnetSignIn
                 )
                 .buttonStyle(.borderless)
             }

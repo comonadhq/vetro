@@ -79,6 +79,7 @@ final class WorkspaceStore {
         isSceneActive
             && !isModalPresented
             && !displayFocusState.isDisplayFocusSheetPresented
+            && tailnetSignInSheet == nil
             && isResponderFocused
             && !faceIDLockController.shouldBlockVideoFrames
     }
@@ -140,6 +141,7 @@ final class WorkspaceStore {
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
     var tailnetSignInPhase: TailnetSignInPhase = .idle
+    var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?
     @ObservationIgnored var tailnetFollowTask: Task<Void, Never>?
     @ObservationIgnored var tailnetPolicyTail: Task<Void, Never>?

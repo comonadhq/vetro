@@ -19,6 +19,11 @@ enum TailnetSignInPhase: Equatable, Sendable {
     case interrupted
 }
 
+enum TailnetSignInSheet: Equatable, Sendable {
+    case signIn
+    case renew
+}
+
 enum PendingTailnetPairingStep: Equatable, Sendable {
     case waitForReach(TailnetReach)
     case pair

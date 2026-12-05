@@ -7,6 +7,7 @@ struct TailnetJoinCardView: View {
     let hostName: String
     let retryHost: PairedHostRecord?
     let onUpgrade: () -> Void
+    var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
 
     var body: some View {
         TailnetStallScope(phase: reach) { isStalled, onRetry in
@@ -16,6 +17,7 @@ struct TailnetJoinCardView: View {
                     retryHost: retryHost,
                     onUpgrade: onUpgrade,
                     onRetry: onRetry,
+                    onOpenSignIn: onOpenSignIn,
                     content: { perform in
                         TailnetJoinCardContent(card: card, onAction: perform)
                     }
@@ -53,7 +55,7 @@ struct TailnetActionScope<Content: View>: View {
     let retryHost: PairedHostRecord?
     let onUpgrade: () -> Void
     var onRetry: () -> Void = {}
-    var onSignInSheetChange: (Bool) -> Void = { _ in }
+    var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
     @Environment(\.openURL) private var openURL
     @State private var showingSignIn = false
@@ -64,9 +66,6 @@ struct TailnetActionScope<Content: View>: View {
         content(perform)
             .sheet(isPresented: $showingSignIn) {
                 TailnetSignInSheetView(store: store, hasStarted: isRenewing)
-            }
-            .onChange(of: showingSignIn) { _, isShown in
-                onSignInSheetChange(isShown)
             }
             .confirmationDialog(
                 confirmation?.title ?? "",
@@ -102,6 +101,10 @@ struct TailnetActionScope<Content: View>: View {
     }
 
     private func showSignIn(renewing: Bool) {
+        if let onOpenSignIn {
+            onOpenSignIn(renewing ? .renew : .signIn)
+            return
+        }
         isRenewing = renewing
         showingSignIn = true
     }
