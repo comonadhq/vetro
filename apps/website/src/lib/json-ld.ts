@@ -1,34 +1,55 @@
+import { faqs, faqAnswerText } from "@/lib/faq";
+import { guidePath, type Guide } from "@/lib/guides";
 import { site } from "@/lib/site";
+
+const published = "2026-12-05T00:00:00+00:00";
 
 export function softwareApplicationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: site.name,
+    name: site.productName,
+    alternateName: site.name,
     applicationCategory: "UtilitiesApplication",
-    operatingSystem: "macOS 26, iOS 26, iPadOS 26",
+    operatingSystem: "macOS 26 or later",
     softwareVersion: site.version,
     url: site.url,
     description: site.description,
     downloadUrl: site.dmgUrl,
-    installUrl: site.releaseUrl,
     license: "https://opensource.org/licenses/MIT",
     isAccessibleForFree: true,
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      description:
-        "Vetro for Mac is free. Vetro for iPhone and iPad has a free local-network tier and a paid Personal tier.",
-    },
+    offers: [
+      {
+        "@type": "Offer",
+        name: "Vetro for Mac, free tier",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      {
+        "@type": "Offer",
+        name: "Vetro Personal, yearly",
+        price: "24.99",
+        priceCurrency: "USD",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: "24.99",
+          priceCurrency: "USD",
+          billingDuration: "P1Y",
+          unitCode: "ANN",
+        },
+      },
+      {
+        "@type": "Offer",
+        name: "Vetro Personal, one-off",
+        price: "49.99",
+        priceCurrency: "USD",
+      },
+    ],
     featureList: [
-      "Local network remote control over QUIC",
-      "Tailscale remote control over QUIC",
-      "Cloudflare Tunnel remote control over dual WebSockets",
-      "Noise_IKpsk2 end-to-end encryption on Apple CryptoKit",
-      "QR and manual pairing",
-      "View-only kill switch and per-device revocation",
-      "Virtual display, display switcher, and Focus Window",
+      "Control your Mac from iPhone or iPad",
+      "Works on home Wi-Fi with no router port",
+      "End-to-end encrypted",
+      "Open source under the MIT licence",
     ],
     author: {
       "@type": "Organization",
@@ -41,7 +62,80 @@ export function softwareApplicationJsonLd() {
       url: site.comonadUrl,
     },
     sameAs: [site.githubUrl],
-    softwareRequirements:
-      "macOS 26 or later for Vetro for Mac. iOS 26 or iPadOS 26 or later for Vetro for iPhone and iPad.",
   };
+}
+
+export function faqPageJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faqAnswerText(item),
+      },
+    })),
+  };
+}
+
+export function homeJsonLd() {
+  return [softwareApplicationJsonLd(), faqPageJsonLd()];
+}
+
+export function guideJsonLd(guide: Guide) {
+  const url = `${site.url}${guidePath(guide.slug)}`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "TechArticle",
+      headline: guide.title,
+      description: guide.description,
+      datePublished: published,
+      dateModified: published,
+      inLanguage: "en-GB",
+      url,
+      mainEntityOfPage: url,
+      author: {
+        "@type": "Organization",
+        name: "Comonad Limited",
+        url: site.comonadUrl,
+      },
+      publisher: {
+        "@type": "Organization",
+        name: "Comonad Limited",
+        url: site.comonadUrl,
+      },
+      isPartOf: {
+        "@type": "WebSite",
+        name: site.productName,
+        url: site.url,
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: site.productName,
+          item: site.url,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Guides",
+          item: `${site.url}/guides`,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: guide.title,
+          item: url,
+        },
+      ],
+    },
+  ];
 }

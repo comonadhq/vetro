@@ -1,13 +1,12 @@
 export const site = {
   name: "Vetro",
+  productName: "Vetro for Mac",
   url: "https://vetro.comonad.co.uk",
   version: "0.2.0-beta.2",
-  title: "Vetro — Your Mac, from your iPhone or iPad",
-  pitch: "Your Mac, from the sofa or the other room.",
+  title: "Remote control your Mac from iPhone or iPad | Vetro for Mac",
+  h1: "Control your Mac from anywhere, with your iPhone or iPad",
   description:
-    "See and control your Mac from iPhone or iPad. Vetro for Mac is free. At home it uses your Wi-Fi. Vetro Personal reaches the Mac over Tailscale or a Cloudflare Tunnel you run yourself.",
-  dmgSize: "5.2 MB",
-  hostDiskNote: "This download is the Vetro Host disk image.",
+    "Vetro for Mac is free remote control from iPhone or iPad, at home or from anywhere, over Wi-Fi, Tailscale or a Cloudflare Tunnel. Encrypted, open source.",
   githubUrl: "https://github.com/comonadhq/vetro",
   releaseUrl: "https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2",
   dmgUrl:

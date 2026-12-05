@@ -64,9 +64,9 @@ export function SiteFooter() {
               </a>
             </li>
             <li>
-              <a className="hover:underline" href={site.selfBuildUrl}>
-                Self-building guide
-              </a>
+              <Link className="hover:underline" href="/guides/build-vetro-yourself">
+                Build from source
+              </Link>
             </li>
             <li>
               <a className="hover:underline" href={site.securityUrl}>

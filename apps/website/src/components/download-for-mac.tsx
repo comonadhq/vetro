@@ -11,16 +11,7 @@ export function DownloadForMac({
 }) {
   return (
     <Button asChild className={cn(compact ? "h-11 px-3 sm:px-4" : "h-12 px-6 text-base sm:h-14", className)}>
-      <a href={site.dmgUrl}>
-        {compact ? (
-          <>
-            <span className="md:hidden">Download</span>
-            <span className="hidden md:inline">Download for Mac</span>
-          </>
-        ) : (
-          "Download for Mac"
-        )}
-      </a>
+      <a href={site.dmgUrl}>Download for Mac</a>
     </Button>
   );
 }

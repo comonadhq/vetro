@@ -3,8 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DownloadForMac } from "@/components/download-for-mac";
-import { guideBySlug, guidePath, guides } from "@/lib/guides";
-import { site } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
+import { RichText } from "@/components/rich-text";
+import { guideBySlug, guidePath, guides, type GuideBlock } from "@/lib/guides";
+import { guideJsonLd } from "@/lib/json-ld";
+import { socialMetadata } from "@/lib/metadata";
 
 type GuidePageProps = {
   readonly params: Promise<{ slug: string }>;
@@ -20,11 +23,73 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
   if (!guide) {
     return {};
   }
-  return {
-    title: guide.title,
+  return socialMetadata({
+    title: guide.documentTitle,
     description: guide.description,
-    alternates: { canonical: `${site.url}${guidePath(guide.slug)}` },
-  };
+    path: guidePath(guide.slug),
+    type: "article",
+  });
+}
+
+function GuideBlockView({ block }: { readonly block: GuideBlock }) {
+  switch (block.kind) {
+    case "answer":
+      return (
+        <p className="text-base leading-7">
+          <RichText runs={block.runs} />
+        </p>
+      );
+    case "prose":
+      return (
+        <div>
+          {block.heading ? <h2 className="text-2xl tracking-tight">{block.heading}</h2> : null}
+          <p className={`text-base leading-7 text-muted-foreground ${block.heading ? "mt-3" : ""}`}>
+            <RichText runs={block.runs} />
+          </p>
+        </div>
+      );
+    case "steps":
+      return (
+        <div>
+          <h2 className="text-2xl tracking-tight">Steps</h2>
+          <ol className="mt-4 list-decimal space-y-4 pl-5 text-base leading-7 text-muted-foreground">
+            {block.items.map((runs, index) => (
+              <li key={index}>
+                <RichText runs={runs} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      );
+    case "limits":
+      return (
+        <div>
+          <h2 className="text-2xl tracking-tight">Limits</h2>
+          <p className="mt-3 text-base leading-7 text-muted-foreground">
+            <RichText runs={block.runs} />
+          </p>
+        </div>
+      );
+    case "next":
+      return (
+        <div>
+          <h2 className="text-2xl tracking-tight">Next</h2>
+          <ul className="mt-3 space-y-2 text-base leading-7">
+            {block.links.map((item) => (
+              <li key={item.href}>
+                <Link className="underline underline-offset-4" href={item.href}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    default: {
+      const exhaustive: never = block;
+      return exhaustive;
+    }
+  }
 }
 
 export default async function GuidePage({ params }: GuidePageProps) {
@@ -36,30 +101,21 @@ export default async function GuidePage({ params }: GuidePageProps) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-16 md:px-6 md:py-20" id="content">
+      <JsonLd data={guideJsonLd(guide)} />
       <p className="font-mono text-xs text-muted-foreground">
         <Link className="underline underline-offset-4" href="/guides">
           Guides
         </Link>
       </p>
       <h1 className="mt-3 text-4xl tracking-tight text-balance">{guide.title}</h1>
-      <div className="mt-8 space-y-4">
-        {guide.paragraphs.map((paragraph) => (
-          <p className="text-base leading-7 text-muted-foreground" key={paragraph}>
-            {paragraph}
-          </p>
+      <div className="mt-8 space-y-8">
+        {guide.blocks.map((block, index) => (
+          <GuideBlockView block={block} key={index} />
         ))}
       </div>
-      {guide.slug === "build-vetro-yourself" ? (
-        <p className="mt-8 text-base leading-7">
-          <a className="underline underline-offset-4" href={site.selfBuildUrl}>
-            Self-building guide
-          </a>
-        </p>
-      ) : (
-        <div className="mt-10">
-          <DownloadForMac />
-        </div>
-      )}
+      <div className="mt-10">
+        <DownloadForMac />
+      </div>
     </main>
   );
 }
