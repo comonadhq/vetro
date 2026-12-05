@@ -181,6 +181,38 @@ extension HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("A Rename that reaches Running while Sign Out waits for it leaves no stored sign-in after the Sign Out")
+    func renameThatRunsWhileSignOutWaitsLeavesNoStoredSignIn() async throws {
+        let settings = try makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
+        let tailnet = HostTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "Studio Mac"),
+                stateDirectory: FileManager.default.temporaryDirectory
+                    .appending(path: "vetro-host-rename-sign-out-\(UUID().uuidString)"),
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(3600), maxBackoff: .seconds(3600))
+        )
+        let controller = makeRemoteSetupHost(hostTailnet: tailnet, tailnetSettings: settings)
+        let newName = try TailnetNodeName(validating: "office-vetro")
+        try await controller.startHosting(port: 0)
+        let restart = HostTestPauseGate()
+        await driver.pauseNextStart(on: restart)
+
+        let rename = Task { await controller.renameTailnetNode(to: newName) }
+        await restart.waitUntilPaused()
+        let signOut = Task { await controller.confirmTailnetSignOut() }
+        await restart.release()
+        await rename.value
+        await signOut.value
+
+        #expect(settings.hasStoredSignIn == false)
+        #expect(controller.remoteSetup.nodeState == .signedOut(.notSignedIn))
+        await controller.stopHosting()
+    }
+
     @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
     func nodeNameDraftFollowsTheNodeNameRules() throws {
         let current = try TailnetNodeName(validating: "studio-vetro")

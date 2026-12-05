@@ -45,6 +45,7 @@ extension HostSessionController {
             return
         }
         tailnetSettings.setHasStoredSignIn(false)
+        remoteSetup.isSigningOut = true
         let relayServer = tailnetRelayServer
         tailnetRelayServer = nil
         remoteSetup.status = nil
@@ -55,6 +56,8 @@ extension HostSessionController {
         } catch {
             remoteSetup.signOutFailure = error
         }
+        remoteSetup.isSigningOut = false
+        tailnetSettings.setHasStoredSignIn(false)
         await relayServer?.stop()
         applyTailnetNodeState(.signedOut(.notSignedIn))
         if let savedPeers = try? await peerStore.loadPeers() {
@@ -136,7 +139,7 @@ extension HostSessionController {
         if isHosting {
             applyTailnetAdvert(state.runningNode)
         }
-        if state.runningNode != nil, !wasRunning {
+        if state.runningNode != nil, !wasRunning, !remoteSetup.isSigningOut {
             remoteSetup.signInPage = .notAsked
             tailnetSettings.setHasStoredSignIn(true)
             Task { await refreshTailscaleRoute() }
