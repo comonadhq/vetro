@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme-banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme-banner-light.svg" />
-    <img src="./docs/assets/readme-banner-dark.svg" alt="Vetro. End-to-end encrypted remote control for macOS." width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/vetro-mark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/vetro-mark-ink.svg" />
+    <img src="./docs/assets/vetro-mark-ink.svg" alt="Vetro" width="240" height="169" />
   </picture>
 </p>
 
