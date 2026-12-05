@@ -130,6 +130,28 @@ extension HostRemoteSetupTests {
         ))
     }
 
+    @Test("An expired Host offers Sign Out, and Sign Out stays offered after a Sign Out whose state files stay")
+    func signOutStaysOfferedWhileSavedStateRemains() async throws {
+        let stateFile = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-host-sign-out-\(UUID().uuidString)")
+        try Data("not a directory".utf8).write(to: stateFile)
+        let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver, stateDirectory: stateFile),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
+        controller.applyTailnetNodeState(.signedOut(.notSignedIn))
+        let whileExpired = controller.remoteSetupActions
+
+        await controller.performRemoteSetupAction(.signOut)
+        await controller.confirmTailnetSignOut()
+
+        #expect(whileExpired == [.renew, .signOut])
+        #expect(controller.remoteSetup.signOutFailure == .stateFilesRemain(.stateUnreadable))
+        #expect(controller.remoteSetupActions.last == .signOut)
+        try FileManager.default.removeItem(at: stateFile)
+    }
+
     @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
     func nodeNameDraftFollowsTheNodeNameRules() throws {
         let current = try TailnetNodeName(validating: "studio-vetro")

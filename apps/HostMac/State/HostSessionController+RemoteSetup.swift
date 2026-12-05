@@ -89,6 +89,15 @@ extension HostSessionController {
         )
     }
 
+    var remoteSetupActions: [RemoteSetupAction] {
+        let stepActions = remoteSetupStep.action.map { [$0] } ?? []
+        let hasStateToSignOut = tailnetSettings.hasStoredSignIn || remoteSetup.signOutFailure != nil
+        guard hasStateToSignOut, !stepActions.contains(.signOut) else {
+            return stepActions
+        }
+        return stepActions + [.signOut]
+    }
+
     var remoteSetupNodeNameLine: String? {
         remoteSetup.nodeState.runningNode.flatMap { node in
             tailnetNodeNameLine(savedName: tailnetSettings.nodeName, returnedName: node.nodeName)

@@ -13,6 +13,7 @@ struct RemoteSetupStatusCard: View {
         let step = controller.isTailnetAvailable
             ? controller.remoteSetupStep
             : RemoteSetupStep(line: "Remote access is not available on this Mac.", action: nil, showsProgress: false)
+        let actions = controller.isTailnetAvailable ? controller.remoteSetupActions : []
         let glyph = statusGlyph
         let confirmation = controller.remoteSetup.signOutConfirmation
         return RemoteSetupCard(
@@ -30,8 +31,10 @@ struct RemoteSetupStatusCard: View {
                         ProgressView()
                             .controlSize(.small)
                     }
-                    if let action = step.action, confirmation == nil {
-                        remoteSetupActionButton(action)
+                    if confirmation == nil {
+                        ForEach(actions, id: \.self) { action in
+                            remoteSetupActionButton(action)
+                        }
                     }
                 }
             }
