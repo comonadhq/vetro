@@ -50,10 +50,12 @@ enum HostAppBootstrap {
                 virtualDisplayManager: PhysicalDisplayOnly()
             )
         }
+        let tailnetSettings = HostTailnetSettings()
         return HostSessionController(
             identityStore: identityStore(),
             virtualDisplayManager: VetroDisplayManager(),
-            hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore()),
+            hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
+            tailnetSettings: tailnetSettings,
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: HostCloudflareConfigStore(),
             openURL: { url in _ = NSWorkspace.shared.open(url) }
@@ -62,6 +64,8 @@ enum HostAppBootstrap {
 
     static func makeHostTailnet(
         stateKeyStore: HostTailnetStateKeyStore,
+        settings: HostTailnetSettings,
+        driver: any TailnetNodeDriver = LiveTailnetNodeDriver(),
         deviceName: String = Host.current().localizedName ?? "Mac",
         bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host"
     ) -> HostTailnet? {
@@ -77,9 +81,9 @@ enum HostAppBootstrap {
             .appendingPathComponent(bundleIdentifier, isDirectory: true)
             .appendingPathComponent("tailnet", isDirectory: true)
         return HostTailnet(
-            driver: LiveTailnetNodeDriver(),
+            driver: driver,
             configuration: TailnetNodeConfiguration(
-                nodeName: .vetroNode(deviceName: deviceName),
+                nodeName: settings.nodeName ?? .vetroNode(deviceName: deviceName),
                 stateDirectory: stateDirectory,
                 stateKey: stateKey
             )

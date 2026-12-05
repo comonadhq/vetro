@@ -68,6 +68,14 @@ func remoteSetupStep(
     }
 }
 
+func tailnetNodeNameLine(savedName: TailnetNodeName?, returnedName: TailnetNodeName) -> String? {
+    guard let savedName, savedName != returnedName else {
+        return nil
+    }
+    return "The admin console keeps the name \(returnedName.rawValue). "
+        + "Turn on \"Auto-generate from OS hostname\" there to use \(savedName.rawValue)."
+}
+
 struct RemoteSetupRow: Equatable, Sendable {
     let title: String
     let value: String

@@ -297,3 +297,24 @@ struct TailnetPageMappingTests {
         )
     }
 }
+
+extension TailnetPageMappingTests {
+    @Test(
+        "The device name footer names the admin console setting only for a returned name unlike the saved name",
+        arguments: [
+            (nil, "Your tailnet shows this device by this name."),
+            ("iphone-17-pro-vetro", "Your tailnet shows this device by this name."),
+            (
+                "studio-phone-vetro",
+                "The admin console keeps the name iphone-17-pro-vetro. "
+                    + "Turn on \"Auto-generate from OS hostname\" there to use studio-phone-vetro."
+            )
+        ] as [(String?, String)]
+    )
+    func deviceNameFooterNamesTheAdminConsoleSetting(saved: String?, footer: String) throws {
+        let returned = try TailnetNodeName(validating: "iphone-17-pro-vetro")
+        let savedName = try saved.map { try TailnetNodeName(validating: $0) }
+
+        #expect(tailnetDeviceNameFooter(savedName: savedName, returnedName: returned) == footer)
+    }
+}

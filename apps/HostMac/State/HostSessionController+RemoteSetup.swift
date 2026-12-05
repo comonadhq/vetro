@@ -32,6 +32,21 @@ extension HostSessionController {
         )
     }
 
+    var remoteSetupNodeNameLine: String? {
+        remoteSetup.nodeState.runningNode.flatMap { node in
+            tailnetNodeNameLine(savedName: tailnetSettings.nodeName, returnedName: node.nodeName)
+        }
+    }
+
+    func renameTailnetNode(to nodeName: TailnetNodeName) async {
+        tailnetSettings.setNodeName(nodeName)
+        do throws(TailnetDriverError) {
+            try await hostTailnet?.rename(to: nodeName)
+        } catch {
+            remoteSetup.nodeState = HostTailnet.state(afterFailedStart: error)
+        }
+    }
+
     func followTailnetNodeState() {
         guard let tailnet = hostTailnet else {
             return

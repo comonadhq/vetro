@@ -125,7 +125,7 @@ struct RemoteSetupContent: View {
 
     private func addressCard(_ node: TailnetSelf) -> some View {
         let address = magicDNSName(of: node)
-        return RemoteSetupCard {
+        return RemoteSetupCard(footer: controller.remoteSetupNodeNameLine) {
             RemoteSetupRowView(
                 systemImage: "globe",
                 title: "Remote Address",

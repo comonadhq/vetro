@@ -130,6 +130,20 @@ public actor ClientTailnet {
         }
     }
 
+    /// Gives each next start `nodeName`. A started node restarts on its state with it,
+    /// so it keeps its stable node ID. A stopped node stays stopped.
+    public func rename(to nextName: TailnetNodeName) async throws(TailnetDriverError) {
+        nodeName = nextName
+        await runtime.rename(to: nextName)
+        guard await runtime.state != .stopped else {
+            return
+        }
+        await runtime.stop()
+        try await startWhileCommanded { () throws(TailnetDriverError) in
+            try await runtime.start()
+        }
+    }
+
     public func restart() async throws(TailnetDriverError) {
         try requireRunCommand()
         await runtime.stop()

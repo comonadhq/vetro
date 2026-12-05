@@ -54,7 +54,10 @@ struct TailnetPageView: View {
         Section {
             LabeledContent("Device name", value: snapshot.node.nodeName.rawValue)
         } footer: {
-            Text("Your tailnet shows this device by this name.")
+            Text(tailnetDeviceNameFooter(
+                savedName: store.tailnetSettings.nodeName,
+                returnedName: snapshot.node.nodeName
+            ))
         }
         Section("Connection") {
             ForEach(tailnetConnectionRows(from: snapshot), id: \.title) { row in

@@ -70,6 +70,20 @@ public actor HostTailnet {
         }
     }
 
+    /// Gives each next start `nodeName`. A serving node restarts on its state with it,
+    /// so it keeps its stable node ID. Each tailnet Session ends during the restart.
+    public func rename(to nodeName: TailnetNodeName) async throws(TailnetDriverError) {
+        await runtime.rename(to: nodeName)
+        guard served != nil else {
+            return
+        }
+        await runtime.stop()
+        guard served != nil else {
+            return
+        }
+        try await runtime.start()
+    }
+
     /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.
     public func status() async throws(TailnetDriverError) -> TailnetNodeStatus {
         try await driver.status()
