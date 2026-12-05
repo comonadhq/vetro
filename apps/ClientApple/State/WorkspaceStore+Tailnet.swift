@@ -293,6 +293,9 @@ extension WorkspaceStore {
 
     func receiveTailnetState(_ state: TailnetNodeState) async {
         tailnetNodeState = state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn)
+        if state == .awaitingApproval {
+            tailnetSettings.setApprovalPending(true)
+        }
         if state.endsTailnetSessions {
             await failOverFromTailnetNodeLoss()
         }
@@ -301,6 +304,7 @@ extension WorkspaceStore {
             return
         }
         tailnetSettings.setHasStoredSignIn(true)
+        tailnetSettings.setApprovalPending(false)
         guard let snapshot = try? await clientTailnet.statusSnapshot() else {
             return
         }

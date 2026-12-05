@@ -43,4 +43,45 @@ extension ClientTailnetPageTests {
         #expect(store.tailnetNodeState == nodeState)
         #expect(store.isTailnetSignOutOffered == isSignOutOffered)
     }
+
+    @Test("A device that awaits approval keeps Sign Out through a background stop and a relaunch until a Sign Out")
+    func approvalWaitKeepsSignOutThroughAStopAndARelaunch() async throws {
+        let driver = RecordingTailnetNodeDriver(savedStatus: TailnetNodeStatus(
+            backendState: .needsMachineAuth,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        ))
+        let nodeState = try makeNodeStateDirectoryWithStateFile()
+        let clientTailnet = makeTestClientTailnet(driver: driver, stateDirectory: nodeState.directory)
+        let settings = try makeIsolatedTailnetSettings()
+        let store = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: clientTailnet,
+            settings: settings
+        )
+        await store.startDiscoveryAndLoad()
+        await store.signInToTailnet(deviceName: "iPhone 17 Pro")
+        var approvalStates = await clientTailnet.stateUpdates().makeAsyncIterator()
+        try await store.receiveTailnetState(#require(await approvalStates.next()))
+        #expect(store.tailnetNodeState == .awaitingApproval)
+
+        await store.handleScenePhaseChange(.background)
+        var stopStates = await clientTailnet.stateUpdates().makeAsyncIterator()
+        try await store.receiveTailnetState(#require(await stopStates.next()))
+        let isOfferedAfterStop = store.isTailnetSignOutOffered
+        let relaunched = Self.makeStore(
+            keychain: InMemoryClientKeychainBackend(),
+            clientTailnet: nil,
+            settings: settings
+        )
+        let isOfferedAfterRelaunch = relaunched.isTailnetSignOutOffered
+        await store.signOutOfTailnet()
+
+        #expect(isOfferedAfterStop)
+        #expect(isOfferedAfterRelaunch)
+        #expect(await driver.calls == [.start, .beginInteractiveLogin, .stop, .start, .logout, .stop])
+        #expect(store.isTailnetSignOutOffered == false)
+    }
 }

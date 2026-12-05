@@ -11,7 +11,7 @@ extension WorkspaceStore {
     }
 
     var isTailnetSignOutOffered: Bool {
-        tailnetSettings.hasStoredSignIn || tailnetSignOutFailure != nil || tailnetNodeState == .awaitingApproval
+        tailnetSettings.hasStoredSignIn || tailnetSignOutFailure != nil || tailnetSettings.isApprovalPending
     }
 
     var tailnetExpiryHint: TailnetExpiryHint? {
@@ -68,6 +68,7 @@ extension WorkspaceStore {
             tailnetSignOutFailure = error
         }
         tailnetSettings.setHasStoredSignIn(false)
+        tailnetSettings.setApprovalPending(false)
         await receiveTailnetState(.signedOut(.notSignedIn))
         await followTailnetIfNeeded(clientTailnet)
     }
