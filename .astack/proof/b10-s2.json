@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "change": "b10-s2-remote-setup-approval-expiry-rename-sign-out",
+  "base": "7f7ce22d1056c7783ffa0f8f7157a0b71d56675f",
+  "scope": [
+    { "path": ".astack/**", "obligation": "APPROVE-PATH-1" },
+    { "path": "docs/**", "obligation": "APPROVE-PATH-1" },
+    { "path": "formal/TailscaleTransportSafety.*", "obligation": "NODELOSS-1" },
+    { "path": "Packages/VetroTailnet/go/relay/**", "obligation": "TN-WHOIS-1" },
+    { "path": "Packages/VetroTailnet/go/capi/**", "obligation": "TN-WHOIS-1" },
+    { "path": "Packages/VetroTailnet/headers/**", "obligation": "TN-WHOIS-1" },
+    { "path": "Packages/VetroTailnet/go/node/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Packages/VetroTailnet/go/cmd/**", "obligation": "RENAME-2" },
+    { "path": "Packages/VetroTailnet/Sources/**", "obligation": "TN-ROUTE-1" },
+    { "path": "Packages/VetroTailnet/Tests/**", "obligation": "NODELOSS-1" },
+    { "path": "Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256", "obligation": "TN-ROUTE-1" },
+    { "path": "Sources/CoreProtocol/**", "obligation": "VD-PROTO-1" },
+    { "path": "Tests/CoreProtocolTests/**", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/TransportCore/TailnetApprovalURL.swift", "obligation": "APPROVE-PATH-1" },
+    { "path": "Sources/TransportCore/TailnetNodeState.swift", "obligation": "NODELOSS-1" },
+    { "path": "Sources/TransportCore/TailnetReach.swift", "obligation": "NODELOSS-1" },
+    { "path": "Tests/TransportCoreTests/**", "obligation": "APPROVE-PATH-1" },
+    { "path": "Sources/VetroFuzz/**", "obligation": "APPROVE-PATH-1" },
+    { "path": "Sources/NetworkAdapters/HostSessionArbiter*.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/HostQuicServer.swift", "obligation": "TN-WHOIS-1" },
+    { "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift", "obligation": "VD-PROTO-1" },
+    { "path": "Sources/NetworkAdapters/ClientTailnet.swift", "obligation": "TN-CLIENT-1" },
+    { "path": "Sources/NetworkAdapters/HostTailnet.swift", "obligation": "NODELOSS-1" },
+    { "path": "Sources/NetworkAdapters/PeerStore.swift", "obligation": "NODELOSS-1" },
+    { "path": "Sources/NetworkAdapters/TailnetNode*.swift", "obligation": "NODELOSS-1" },
+    { "path": "Tests/NetworkAdaptersTests/**", "obligation": "NODELOSS-1" },
+    { "path": "apps/HostMac/**", "obligation": "RENAME-2" },
+    { "path": "apps/HostMacTests/**", "obligation": "RENAME-2" },
+    { "path": "apps/ClientApple/**", "obligation": "NODELOSS-1" },
+    { "path": "apps/ClientAppleTests/**", "obligation": "NODELOSS-1" }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/TailnetNodeState.swift",
+      "symbol": "TailnetNodeState"
+    },
+    "terms": ["Host", "Client", "Pairing", "Session", "Tailnet Node", "Remote Setup"],
+    "invariants": [
+      {
+        "name": "A node that signs out or whose key expires holds no tailnet Session",
+        "modelRef": "NodeLossEndsTailnetSessions"
+      },
+      {
+        "name": "Sign-out and key expiry keep each Pairing and each LAN Session",
+        "modelRef": "NodeLossKeepsPairingsAndLAN"
+      },
+      {
+        "name": "The Host opens a Client sign-in URL only after an owner click on a valid LAN request",
+        "modelRef": "ApprovalOpensOnlyAfterClick"
+      },
+      {
+        "name": "A flow from the relay ingress reaches Noise only after whois and the saved signer policy pass",
+        "modelRef": "RelayFlowAuthorizedBeforeNoise"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0009-protocol-v3-client-sign-in-request.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D3"
+      },
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "APPROVE-PATH-1",
+        "APPROVE-BIND-1",
+        "NODELOSS-1",
+        "RENAME-2",
+        "TN-WHOIS-1",
+        "TN-CLIENT-1",
+        "TN-ROUTE-1",
+        "VD-PROTO-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "SignInURLText",
+        "link": {
+          "path": "Sources/CoreProtocol/ControlMessage.swift",
+          "symbol": "clientSignInRequest"
+        }
+      },
+      {
+        "name": "ApprovalURLCheck",
+        "link": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "TailnetApprovalURLRejection"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "checkSignInApprovalURL",
+        "from": "SignInURLText",
+        "to": "ApprovalURLCheck",
+        "link": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "checkSignInApprovalURL"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "equality of the returned Result of TailnetApprovalURL and TailnetApprovalURLRejection, with the URL compared by its absolute string",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/TailnetApprovalURL.swift"
+  },
+  "abstraction": {
+    "hides": "the sign-in URL grammar, the node loss rule of two failed status reads, the Sign Out order of logout, state removal and node ID clear, and the relay close of a rejected flow",
+    "callersKnow": [
+      "checkSignInApprovalURL gives a TailnetApprovalURL only for https://login.tailscale.com/a/<code>, and one TailnetApprovalURLRejection case for each other text",
+      "endsTailnetSessions is true for stopped, signedOut, awaitingLogin and failed, and the runtime publishes a failed read only at the second failure in a row",
+      "HostTailnet.signOut and ClientTailnet.signOut run each step when an earlier step fails and give the first failure as a TailnetSignOutError",
+      "HostTailnet.rename and ClientTailnet.rename keep the node state, so the stable node ID and each Pairing stay",
+      "TailnetNodeDriver.closeFlow closes one relay flow a fixed time after the call and keeps each other flow"
+    ],
+    "deletionTest": "Without checkSignInApprovalURL, the codec, the Host arbiter and the Host click handler each parse the URL. Without TailnetNodeRuntime.signOut, the Host and the Client each order logout, stop and file removal.",
+    "alternatives": [
+      {
+        "name": "Open each URL that a paired Client sends",
+        "rejectedBecause": "A paired Client could open any page on the Mac, such as an admin page of the tailnet"
+      },
+      {
+        "name": "End a tailnet Session on each node state other than running",
+        "rejectedBecause": "One failed status read or a node restart would end a live Session with no node loss"
+      },
+      {
+        "name": "Sign Out with logout only",
+        "rejectedBecause": "The sealed state file stays, and each Pairing keeps a node ID that no node has"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/TailnetApprovalURL.swift",
+          "symbol": "checkSignInApprovalURL"
+        },
+        "modelAction": "ReceiveSignInRequest"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostTailnet.swift",
+          "symbol": "signOut"
+        },
+        "modelAction": "SignOut"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ClientTailnet.swift",
+          "symbol": "signOut"
+        },
+        "modelAction": "SignOut"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/TailnetNodeRuntime.swift",
+          "symbol": "endsTailnetSessions"
+        },
+        "modelAction": "KeyExpires"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+TailnetAccount.swift",
+          "symbol": "renewTailnetSignIn"
+        },
+        "modelAction": "Renew"
+      }
+    ],
+    "omitted": [
+      "The model has no node name, so it does not model a rename. The Host and Client rename tests and the live rename test of the VetroTailnet package cover it",
+      "The model has no relay quota for each peer node. The Go relay tests cover the quota and the close of a rejected flow",
+      "The Host click handler and the Client sender of the approval request are added by B10/S2 step 10"
+    ]
+  },
+  "model": {
+    "module": "formal/TailscaleTransportSafety.tla",
+    "config": "formal/TailscaleTransportSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two signer users and one tag, two Client tiers, foreground and background, one relay or LAN flow at a time, one tailnet Session, the Host and the Client side for sign-out, key expiry and renew, and two sign-in requests"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ActiveTailscaleMatchesPolicy",
+      "TailscalePeerAuthorizedBeforeNoise",
+      "FreeTierNeverDialsOrHoldsTailscale",
+      "ProbeNeverPreemptsSession",
+      "NonDestructiveExpiryPreservesHosts",
+      "FreeNeverRunsNode",
+      "RelayIngressNeverLAN",
+      "RelayFlowAuthorizedBeforeNoise",
+      "ReauthEvictsOldSessions",
+      "NodeLossEndsTailnetSessions",
+      "NodeLossKeepsPairingsAndLAN",
+      "ApprovalOpensOnlyAfterClick"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/TailscaleTransportSafety.tla",
+    "action": "KeyExpires",
+    "original": "    /\\ EndTailnetSession\n",
+    "replacement": "    /\\ UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedTailscaleAuthorized>>\n",
+    "defect": "A key expiry that keeps the tailnet Session lets a node with an expired key hold a live tailnet Session, violating NodeLossEndsTailnetSessions",
+    "expect": {
+      "kind": "invariant",
+      "name": "NodeLossEndsTailnetSessions"
+    }
+  },
+  "limits": [
+    "The finite model proves that sign-out and key expiry end each tailnet Session and keep each Pairing and LAN Session, and that the Host opens only a clicked valid LAN request.",
+    "Swift Testing suites with a fake driver, the Go relay and node tests, and the VetroTailnet package tests against the in-process test control plane verify the concrete code.",
+    "The approval URL grammar is a prop law with a table test, not a model claim. The device walk of step 12 verifies the real tailnet, the cellular Session and premise P3."
+  ]
+}
