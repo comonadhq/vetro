@@ -4,7 +4,7 @@ Public site for [Vetro](https://github.com/comonadhq/vetro). Next.js App Router,
 
 ## Run
 
-From this directory:
+From this directory, on Node 22 (see `.nvmrc`):
 
 ```sh
 npm install
