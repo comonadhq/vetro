@@ -31,7 +31,7 @@ struct HostSignInApproval: Equatable, Sendable {
         prompt = SignInApprovalPrompt(
             id: promptID,
             sessionID: request.sessionID,
-            clientName: request.clientName,
+            clientName: onOneLine(request.clientName),
             hostName: request.hostName,
             urlText: request.urlText
         )
@@ -60,6 +60,11 @@ struct HostSignInApproval: Equatable, Sendable {
         if prompt?.sessionID == sessionID {
             prompt = nil
         }
+    }
+
+    private func onOneLine(_ name: String) -> String {
+        let breaking = CharacterSet.controlCharacters.union(.newlines)
+        return String(String.UnicodeScalarView(name.unicodeScalars.map { breaking.contains($0) ? " " : $0 }))
     }
 
     private func isLANSession(_ transportKind: PeerTransportKind) -> Bool {

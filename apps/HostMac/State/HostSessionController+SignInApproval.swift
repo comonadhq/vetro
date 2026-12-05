@@ -2,7 +2,9 @@ import Foundation
 
 extension HostSessionController {
     func receiveSignInRequest(url: String, sessionID: UUID) {
-        guard let clientName = activePeerName else {
+        guard let peerKey = activePeerPublicKey?.hexString,
+              let pairing = pairedPeers.first(where: { $0.publicKeyHex == peerKey })
+        else {
             return
         }
         let promptID = UUID()
@@ -10,7 +12,7 @@ extension HostSessionController {
             SignInApprovalRequest(
                 sessionID: sessionID,
                 transportKind: activeTransportKind,
-                clientName: clientName,
+                clientName: pairing.name,
                 hostName: hostDisplayName,
                 urlText: url
             ),

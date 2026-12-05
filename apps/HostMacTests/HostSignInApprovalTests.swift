@@ -15,7 +15,7 @@ struct HostSignInApprovalTests {
     func oneClickOnAValidLANRequestOpensItOnce() async throws {
         let fixture = try await SignInApprovalFixture.start()
         defer { Task { await fixture.controller.stopHosting() } }
-        let session = await fixture.connect(.localNetwork)
+        let session = try await fixture.connect(.localNetwork)
 
         await fixture.request(signInURL, on: session)
         let prompt = try #require(fixture.controller.signInApproval.prompt)
@@ -40,7 +40,7 @@ struct HostSignInApprovalTests {
         ]
 
         for (transport, url) in rows {
-            let session = await fixture.connect(transport)
+            let session = try await fixture.connect(transport)
             await fixture.request(url, on: session)
 
             #expect(fixture.controller.signInApproval.prompt == nil, "\(transport) \(url)")
@@ -52,7 +52,7 @@ struct HostSignInApprovalTests {
     func secondRequestClosesTheOldPromptAndAClickOpensOnlyItsOwnRequest() async throws {
         let fixture = try await SignInApprovalFixture.start()
         defer { Task { await fixture.controller.stopHosting() } }
-        let session = await fixture.connect(.localNetwork)
+        let session = try await fixture.connect(.localNetwork)
 
         await fixture.request(signInURL, on: session)
         let first = try #require(fixture.controller.signInApproval.prompt)
@@ -71,11 +71,11 @@ struct HostSignInApprovalTests {
     func sessionEndClearsThePrompt() async throws {
         let fixture = try await SignInApprovalFixture.start()
         defer { Task { await fixture.controller.stopHosting() } }
-        let replaced = await fixture.connect(.localNetwork)
+        let replaced = try await fixture.connect(.localNetwork)
         await fixture.request(signInURL, on: replaced)
         let replacedPrompt = try #require(fixture.controller.signInApproval.prompt)
 
-        let ended = await fixture.connect(.localNetwork)
+        let ended = try await fixture.connect(.localNetwork)
         let afterReplacement = fixture.controller.signInApproval.prompt
         await fixture.request(newerSignInURL, on: ended)
         let endedPrompt = try #require(fixture.controller.signInApproval.prompt)
@@ -95,7 +95,7 @@ struct HostSignInApprovalTests {
     func promptClearsAtTenMinutes() async throws {
         let fixture = try await SignInApprovalFixture.start()
         defer { Task { await fixture.controller.stopHosting() } }
-        let session = await fixture.connect(.localNetwork)
+        let session = try await fixture.connect(.localNetwork)
 
         await fixture.request(signInURL, on: session)
         let prompt = try #require(fixture.controller.signInApproval.prompt)
@@ -109,6 +109,18 @@ struct HostSignInApprovalTests {
         #expect(afterTenMinutes == nil)
         #expect(fixture.opened.urls.isEmpty)
     }
+
+    @Test("The prompt names the Client by its stored Pairing on one line, not by the name that the Client sends")
+    func promptNamesTheStoredPairingOnOneLine() async throws {
+        let fixture = try await SignInApprovalFixture.start(pairingName: "iPhone 17\nPro")
+        defer { Task { await fixture.controller.stopHosting() } }
+        let session = try await fixture.connect(.localNetwork)
+        fixture.controller.activePeerName = "Studio Mac Security"
+
+        await fixture.request(signInURL, on: session)
+
+        #expect(fixture.controller.signInApproval.prompt?.clientName == "iPhone 17 Pro")
+    }
 }
 
 @MainActor
@@ -121,24 +133,27 @@ private struct SignInApprovalFixture {
     let controller: HostSessionController
     let opened: OpenedURLs
     let clock: HostManualClock
+    let pairing: PairedPeer
 
-    static func start() async throws -> Self {
+    static func start(pairingName: String = "iPhone 17 Pro") async throws -> Self {
         let opened = OpenedURLs()
         let clock = HostManualClock()
+        let pairing = makePairedPeer(name: pairingName, tailnetNodeID: nil)
         let controller = makeRemoteSetupHost(
             hostTailnet: nil,
+            peerStore: InMemoryPeerStore(initialPeers: [pairing]),
             remoteSetupClock: clock,
             openURL: { opened.urls.append($0.absoluteString) }
         )
         try await controller.startHosting(port: 0)
-        return Self(controller: controller, opened: opened, clock: clock)
+        return Self(controller: controller, opened: opened, clock: clock, pairing: pairing)
     }
 
-    func connect(_ transport: PeerTransportKind) async -> AuthenticatedPeerSession {
-        let session = AuthenticatedPeerSession(
+    func connect(_ transport: PeerTransportKind) async throws -> AuthenticatedPeerSession {
+        let session = try AuthenticatedPeerSession(
             sessionID: UUID(),
             peerID: "iPhone 17 Pro",
-            peerPublicKey: NoisePrivateKey().publicKey,
+            peerPublicKey: pairing.noisePublicKey(),
             shortAuthenticationString: "123-456",
             wasNewlyPaired: false,
             sessionState: SessionStateMachine(),
