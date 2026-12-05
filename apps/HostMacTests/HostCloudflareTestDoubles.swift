@@ -83,14 +83,12 @@ func assertWelcomeAndProfile(
 @MainActor
 func runQuickTunnelPairAttempt(
     controller: HostSessionController,
-    clientKey: NoisePrivateKey,
+    client: ClientDualWebSocketTransport,
     endpoint: DualWebSocketEndpoint,
     offer: ActivePairingOffer,
     approve: Bool
 ) async throws {
     let hostPublicKey = try #require(controller.hostPublicKey)
-    let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
-    defer { Task { await client.close() } }
     let task = Task {
         try await client.pair(
             endpoint: endpoint,

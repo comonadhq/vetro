@@ -151,7 +151,7 @@ struct HostSessionEdgeTests {
         #expect(requestedCodecs.withLock { $0 }.isEmpty)
 
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "H264 iPad", supportsHEVC: false)
-        try await waitUntilMain { controller.isCaptureActive }
+        try await waitUntilMain { controller.activeSessionWelcomeSent && controller.isCaptureActive }
         #expect(requestedCodecs.withLock { $0 } == [.h264])
 
         let buffer = try makeTestPixelBuffer(width: 640, height: 360)

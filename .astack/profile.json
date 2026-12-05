@@ -4,7 +4,7 @@
     "requirePartOf": false
   },
   "merge": {
-    "authority": "turn"
+    "authority": "standing"
   },
   "ste": {
     "mode": "deny",
