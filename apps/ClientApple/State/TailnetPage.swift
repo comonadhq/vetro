@@ -17,7 +17,7 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(tier: TailnetClientTier, isRemoteAccessOn: Bool, node: TailnetNodeState) {
+    init(tier: TailnetClientTier, isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
         switch tier {
         case .free:
             self.init(
@@ -41,10 +41,10 @@ struct TailnetPageStatus: Equatable, Sendable {
             )
             return
         }
-        self.init(node: node)
+        self.init(node: node, isStalled: isStalled)
     }
 
-    private init(node: TailnetNodeState) {
+    private init(node: TailnetNodeState, isStalled: Bool) {
         switch node {
         case .stopped, .signedOut(.notSignedIn):
             self.init(
@@ -79,12 +79,13 @@ struct TailnetPageStatus: Equatable, Sendable {
                 showsProgress: false
             )
         case .starting:
+            let stalledLine = TailnetReachSummary.reason(of: .node(.controlUnreachable))
             self.init(
                 word: "Connecting",
                 title: "Contacting Tailscale",
-                line: "This can take a few seconds.",
-                action: nil,
-                showsProgress: true
+                line: isStalled ? stalledLine : "This can take a few seconds.",
+                action: isStalled ? .retry : nil,
+                showsProgress: !isStalled
             )
         case let .running(selfNode):
             self.init(

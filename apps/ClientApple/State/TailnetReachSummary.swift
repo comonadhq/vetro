@@ -2,6 +2,8 @@ import Foundation
 import TransportCore
 
 struct TailnetReachSummary: Equatable, Sendable {
+    static let stallSeconds = 15
+
     let word: String
     let line: String
     let action: TailnetJoinAction?
@@ -12,7 +14,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         self.action = action
     }
 
-    init(reach: TailnetReach, hostName: String) {
+    init(reach: TailnetReach, hostName: String, isStalled: Bool = false) {
         switch reach {
         case .lanOnly:
             self.init(
@@ -50,8 +52,7 @@ struct TailnetReachSummary: Equatable, Sendable {
                 action: .useAnotherAccount
             )
         case .contactingTailscale, .findingRoute:
-            let line = reach == .contactingTailscale ? "Contacting Tailscale" : "Finding a route"
-            self.init(word: "Finding a route", line: line, action: nil)
+            self.init(progressOf: reach, hostName: hostName, isStalled: isStalled)
         case .offline:
             self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
         case let .failed(failure):
@@ -61,6 +62,19 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .connected:
             self.init(word: "Connected", line: "Connected over the tailnet", action: nil)
         }
+    }
+
+    private init(progressOf reach: TailnetReach, hostName: String, isStalled: Bool) {
+        let isContacting = reach == .contactingTailscale
+        let progressLine = isContacting ? "Contacting Tailscale" : "Finding a route"
+        let stalledLine = isContacting
+            ? Self.reason(of: .node(.controlUnreachable))
+            : "\(hostName) did not answer on the tailnet. Make sure Vetro runs on it."
+        self.init(
+            word: "Finding a route",
+            line: isStalled ? stalledLine : progressLine,
+            action: isStalled ? .retry : nil
+        )
     }
 
     static func reason(of failure: TailnetReachFailure) -> String {

@@ -34,6 +34,48 @@ struct TailnetPageMappingTests {
     }
 
     @Test(
+        "A reach card that waits 15 s on a progress line names the reason and offers Retry",
+        arguments: [
+            (TailnetReach.findingRoute, false, summary("Finding a route", "Finding a route")),
+            (
+                .findingRoute,
+                true,
+                summary(
+                    "Finding a route",
+                    "Studio Mac did not answer on the tailnet. Make sure Vetro runs on it.",
+                    .retry
+                )
+            ),
+            (
+                .contactingTailscale,
+                true,
+                summary("Finding a route", "Tailscale did not answer. Check the network.", .retry)
+            ),
+            (.ready, true, summary("Ready", "Ready on Wi-Fi and cellular"))
+        ]
+    )
+    func reachCardStall(reach: TailnetReach, isStalled: Bool, expected: TailnetReachSummary) {
+        #expect(TailnetReachSummary(reach: reach, hostName: "Studio Mac", isStalled: isStalled) == expected)
+    }
+
+    @Test(
+        "A Tailscale page that waits 15 s on Contacting Tailscale names the reason and offers Retry",
+        arguments: [
+            (
+                TailnetNodeState.starting,
+                page("Connecting", "Contacting Tailscale", "Tailscale did not answer. Check the network.", .retry)
+            ),
+            (
+                .awaitingApproval,
+                page("Waiting for approval", "Waiting for approval", "A tailnet admin must approve this device.", nil)
+            )
+        ]
+    )
+    func pageStall(node: TailnetNodeState, expected: TailnetPageStatus) {
+        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: true, node: node, isStalled: true) == expected)
+    }
+
+    @Test(
         "Connection rows come from the node status and show Never when the sign-in never expires",
         arguments: [
             (nil, "Never"),

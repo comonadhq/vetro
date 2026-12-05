@@ -10,7 +10,7 @@ struct RemoteAccessSection: View {
                 TailnetPageView(store: store, onUpgrade: onUpgrade)
             } label: {
                 LabeledContent {
-                    Text(store.tailnetPageStatus.word)
+                    Text(store.tailnetPageStatus().word)
                 } label: {
                     Label("Tailscale", systemImage: "point.3.connected.trianglepath.dotted")
                 }

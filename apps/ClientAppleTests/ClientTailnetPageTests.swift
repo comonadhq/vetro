@@ -70,7 +70,7 @@ struct ClientTailnetPageTests {
 
         #expect(await driver.calls.filter { $0 == .start }.count == 1)
         #expect(await driver.openNodeSockets == 0)
-        #expect(relaunched.tailnetPageStatus.word == "Off")
+        #expect(relaunched.tailnetPageStatus().word == "Off")
 
         await relaunched.setRemoteAccessOn(true)
 

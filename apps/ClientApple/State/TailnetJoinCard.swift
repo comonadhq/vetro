@@ -35,8 +35,6 @@ enum TailnetJoinTone: Equatable, Sendable {
 }
 
 struct TailnetJoinCard: Equatable, Sendable {
-    static let stallSeconds = 15
-
     let title: String
     let line: String
     let tone: TailnetJoinTone
@@ -46,17 +44,11 @@ struct TailnetJoinCard: Equatable, Sendable {
         guard let tone = Self.tone(of: reach) else {
             return nil
         }
+        let summary = TailnetReachSummary(reach: reach, hostName: hostName, isStalled: isStalled)
         title = "Reach \(hostName) from anywhere"
-        if isStalled, let stalledLine = Self.stalledLine(of: reach, hostName: hostName) {
-            line = stalledLine
-            self.tone = .blocked
-            action = .retry
-        } else {
-            let summary = TailnetReachSummary(reach: reach, hostName: hostName)
-            line = summary.line
-            self.tone = tone
-            action = summary.action
-        }
+        line = summary.line
+        self.tone = summary.action == .retry ? .blocked : tone
+        action = summary.action
     }
 
     private static func tone(of reach: TailnetReach) -> TailnetJoinTone? {
@@ -71,18 +63,6 @@ struct TailnetJoinCard: Equatable, Sendable {
             .blocked
         case .ready:
             .success
-        }
-    }
-
-    private static func stalledLine(of reach: TailnetReach, hostName: String) -> String? {
-        switch reach {
-        case .contactingTailscale:
-            TailnetReachSummary.reason(of: .node(.controlUnreachable))
-        case .findingRoute:
-            "\(hostName) did not answer on the tailnet. Make sure Vetro runs on it."
-        case .lanOnly, .upgrade, .turnOn, .signIn, .finishSignIn, .awaitingApproval, .wrongAccount, .offline,
-             .ready, .connected, .failed:
-            nil
         }
     }
 }

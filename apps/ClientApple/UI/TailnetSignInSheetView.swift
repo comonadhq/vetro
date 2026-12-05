@@ -72,7 +72,7 @@ struct TailnetSignInSheetView: View {
             }
             .task(id: stallKey) {
                 let waited = stallKey
-                guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
+                guard await (try? Task.sleep(for: .seconds(TailnetReachSummary.stallSeconds))) != nil else {
                     return
                 }
                 stalledKey = waited

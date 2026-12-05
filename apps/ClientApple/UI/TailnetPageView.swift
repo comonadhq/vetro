@@ -7,19 +7,21 @@ struct TailnetPageView: View {
     let onUpgrade: () -> Void
 
     var body: some View {
-        TailnetActionScope(store: store, retryHost: nil, onUpgrade: onUpgrade) { perform in
-            List {
-                Section {
-                    TailnetPageStatusCard(status: store.tailnetPageStatus, onAction: perform)
-                    if store.tailnetTier == .personal {
-                        remoteAccessToggle
+        TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
+            TailnetActionScope(store: store, retryHost: nil, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
+                List {
+                    Section {
+                        TailnetPageStatusCard(status: store.tailnetPageStatus(isStalled: isStalled), onAction: perform)
+                        if store.tailnetTier == .personal {
+                            remoteAccessToggle
+                        }
                     }
-                }
-                if let snapshot = store.tailnetStatus {
-                    nodeSections(snapshot)
-                }
-                Section {} footer: {
-                    Text("Vetro is not made by Tailscale.")
+                    if let snapshot = store.tailnetStatus {
+                        nodeSections(snapshot)
+                    }
+                    Section {} footer: {
+                        Text("Vetro is not made by Tailscale.")
+                    }
                 }
             }
         }

@@ -2,42 +2,49 @@ import SwiftUI
 import TransportCore
 
 struct TailnetJoinCardView: View {
-    private struct StallKey: Equatable {
-        let reach: TailnetReach
-        let attempt: Int
-    }
-
     let store: WorkspaceStore
     let reach: TailnetReach
     let hostName: String
     let retryHost: PairedHostRecord?
     let onUpgrade: () -> Void
+
+    var body: some View {
+        TailnetStallScope(phase: reach) { isStalled, onRetry in
+            if let card = TailnetJoinCard(reach: reach, hostName: hostName, isStalled: isStalled) {
+                TailnetActionScope(
+                    store: store,
+                    retryHost: retryHost,
+                    onUpgrade: onUpgrade,
+                    onRetry: onRetry,
+                    content: { perform in
+                        TailnetJoinCardContent(card: card, onAction: perform)
+                    }
+                )
+            }
+        }
+    }
+}
+
+struct TailnetStallScope<Phase: Equatable & Sendable, Content: View>: View {
+    private struct StallKey: Equatable, Sendable {
+        let phase: Phase
+        let attempt: Int
+    }
+
+    let phase: Phase
+    @ViewBuilder let content: (_ isStalled: Bool, _ onRetry: @escaping () -> Void) -> Content
     @State private var attempt = 0
     @State private var stalledKey: StallKey?
 
-    private var stallKey: StallKey {
-        StallKey(reach: reach, attempt: attempt)
-    }
-
     var body: some View {
-        if let card = TailnetJoinCard(reach: reach, hostName: hostName, isStalled: stalledKey == stallKey) {
-            TailnetActionScope(
-                store: store,
-                retryHost: retryHost,
-                onUpgrade: onUpgrade,
-                onRetry: { attempt &+= 1 },
-                content: { perform in
-                    TailnetJoinCardContent(card: card, onAction: perform)
-                }
-            )
-            .task(id: stallKey) {
-                let waited = stallKey
-                guard await (try? Task.sleep(for: .seconds(TailnetJoinCard.stallSeconds))) != nil else {
+        let key = StallKey(phase: phase, attempt: attempt)
+        content(stalledKey == key) { attempt &+= 1 }
+            .task(id: key) {
+                guard await (try? Task.sleep(for: .seconds(TailnetReachSummary.stallSeconds))) != nil else {
                     return
                 }
-                stalledKey = waited
+                stalledKey = key
             }
-        }
     }
 }
 

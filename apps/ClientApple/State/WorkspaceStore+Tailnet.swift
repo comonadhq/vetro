@@ -76,8 +76,13 @@ extension WorkspaceStore {
         entitlementSnapshot.canUseBYORemote ? .personal : .free
     }
 
-    var tailnetPageStatus: TailnetPageStatus {
-        TailnetPageStatus(tier: tailnetTier, isRemoteAccessOn: isRemoteAccessOn, node: reachNodeState)
+    func tailnetPageStatus(isStalled: Bool = false) -> TailnetPageStatus {
+        TailnetPageStatus(
+            tier: tailnetTier,
+            isRemoteAccessOn: isRemoteAccessOn,
+            node: reachNodeState,
+            isStalled: isStalled
+        )
     }
 
     var tailnetPageHosts: [TailnetPageHostRow] {
