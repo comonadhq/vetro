@@ -32,9 +32,9 @@ enum StoreKitProductID: String, CaseIterable, Sendable {
     var fallbackPrice: String {
         switch self {
         case .personalYearly:
-            "$24.99 / year"
+            "$15.99 / year"
         case .personalLifetime:
-            "$49.99 once"
+            "$39.99 once"
         }
     }
 

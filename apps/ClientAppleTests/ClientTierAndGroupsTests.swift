@@ -340,7 +340,7 @@ struct ClientTierAndGroupsTests {
     }
 }
 
-private extension ClientTierAndGroupsTests {
+extension ClientTierAndGroupsTests {
     func verifyOfflineLANControlWithLiveStoreKit() async throws {
         let liveClient = LiveStoreKitBillingClient()
         await #expect(throws: (any Error).self) {

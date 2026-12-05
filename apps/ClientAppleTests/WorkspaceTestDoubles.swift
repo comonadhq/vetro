@@ -328,7 +328,7 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
             StoreKitProductInfo(
                 id: id,
                 displayName: id,
-                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$24.99" : "$49.99"
+                displayPrice: id == StoreKitProductID.personalYearly.rawValue ? "$15.99" : "$39.99"
             )
         }
     }

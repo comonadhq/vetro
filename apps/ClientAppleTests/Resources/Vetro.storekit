@@ -5,7 +5,7 @@
   ],
   "products" : [
     {
-      "displayPrice" : "49.99",
+      "displayPrice" : "39.99",
       "familyShareable" : false,
       "internalID" : "60000001",
       "localizations" : [
@@ -45,7 +45,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "24.99",
+          "displayPrice" : "15.99",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "60000002",
