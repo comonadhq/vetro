@@ -83,6 +83,7 @@ Blocks.
 - B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus Window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar. Lane. b. Brief. B05.md.
 - B10 Sign in to Tailscale on the Host with a Tailnet Node and pair remote Clients from one QR. Lane. b. Brief. B10.md.
 - B11 Give Free one Mac over Tailscale, set the new Personal prices, and name the Tunnels plan. Lane. c. Depends on. B10. Brief. B11.md.
+- B12 Give each Client and Host screen the approved look, with a workspace deck, a Client Settings sheet and a Host Settings window. Lane. c. Brief. B12.md.
 - B06 Complete pre-release security audit, tagged v1.0.0 notarization run with owner secrets, StoreKit 2 verification, and two-device App Review video. Lane. d. Depends on. B05, B10, B11. Brief. stub.
 
 ### M4 Tunnels Plan E2EE Relay, OS Surfaces, and WebCodecs Client
