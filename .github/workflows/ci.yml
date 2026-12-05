@@ -15,13 +15,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Swift version
         run: swift --version
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache-dependency-path: Packages/VetroTailnet/go/go.sum
@@ -76,10 +76,10 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
@@ -103,7 +103,7 @@ jobs:
 
       - name: Upload the xcframework when its checksum differs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VetroTailnetGo-xcframework
           path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
@@ -119,10 +119,10 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache-dependency-path: Packages/VetroTailnet/go/go.sum
