@@ -106,4 +106,13 @@ struct LiveTailnetNodeDriverTests {
             ))
         }
     }
+
+    @Test("Whois of an address that no node owns gives a peer denial")
+    func whoisOfAnUnknownAddressGivesAPeerDenial() async throws {
+        try await withTailnetPair { pair in
+            await #expect(throws: NetworkAdapterError.tailscalePeerDenied("node: no such peer: 100.64.0.9")) {
+                try await pair.host.whois(remoteAddress: "100.64.0.9")
+            }
+        }
+    }
 }

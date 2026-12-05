@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -209,6 +210,16 @@ func TestClientPacketPathCarriesDatagramsThroughTheHostRelay(t *testing.T) {
 	if who.Node.StableID != clientSelf.StableNodeID || who.UserProfile.LoginName != clientSelf.LoginName {
 		t.Errorf("Whois(%s) = node %q, login %q; want node %q, login %q",
 			source, who.Node.StableID, who.UserProfile.LoginName, clientSelf.StableNodeID, clientSelf.LoginName)
+	}
+}
+
+func TestWhoisOfAnAddressThatNoNodeOwnsGivesErrPeerNotFound(t *testing.T) {
+	control := startControl(t, nil)
+	host := startNode(t, control, "macbook-pro-vetro")
+	awaitRunning(t, host)
+
+	if _, err := host.Whois(t.Context(), "100.64.0.9"); !errors.Is(err, ErrPeerNotFound) {
+		t.Errorf("Whois(100.64.0.9) = %v; want ErrPeerNotFound", err)
 	}
 }
 

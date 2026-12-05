@@ -87,7 +87,7 @@ func TestConfigNeedsA32ByteStateKey(t *testing.T) {
 
 func TestErrorJSONNamesTheCodeThatSwiftMaps(t *testing.T) {
 	err := fmt.Errorf("%w: nHost1", node.ErrPeerNotFound)
-	want := `{"code":"peerNotFound","message":"node: no peer has this stable node ID: nHost1"}`
+	want := `{"code":"peerNotFound","message":"node: no such peer: nHost1"}`
 	if got := errorJSON(err); got != want {
 		t.Errorf("errorJSON = %s; want %s", got, want)
 	}

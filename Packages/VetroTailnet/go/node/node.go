@@ -40,7 +40,7 @@ var (
 	ErrPlaintextFeatureLinked = errors.New("node: this build keeps a tsnet feature that writes plaintext to the state directory; build with the tags in Packages/VetroTailnet/go/build-tags")
 	ErrNotStarted             = errors.New("node: not started")
 	ErrClosed                 = errors.New("node: closed")
-	ErrPeerNotFound           = errors.New("node: no peer has this stable node ID")
+	ErrPeerNotFound           = errors.New("node: no such peer")
 	ErrRelayRunning           = errors.New("node: relay already runs")
 	ErrNoTailnetAddress       = errors.New("node: no tailnet address yet")
 )
@@ -201,7 +201,10 @@ func (n *Node) Whois(ctx context.Context, remoteAddress string) (Whois, error) {
 		return Whois{}, err
 	}
 	res, err := lc.WhoIs(ctx, remoteAddress)
-	if err != nil {
+	switch {
+	case errors.Is(err, local.ErrPeerNotFound):
+		return Whois{}, fmt.Errorf("%w: %s", ErrPeerNotFound, remoteAddress)
+	case err != nil:
 		return Whois{}, err
 	}
 	return whoisFromAPI(res)

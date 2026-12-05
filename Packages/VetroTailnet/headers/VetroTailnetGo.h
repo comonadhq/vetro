@@ -23,6 +23,7 @@ char *_Nullable VetroTailnetStatus(int64_t handle, char *_Nullable *_Nonnull sta
 char *_Nullable VetroTailnetBeginLogin(int64_t handle);
 
 /// Writes the LocalAPI whois JSON of the tailnet peer at remoteAddress ("ip" or "ip:port").
+/// An address that no peer owns gives peerNotFound.
 char *_Nullable VetroTailnetWhois(int64_t handle, const char *_Nonnull remoteAddress, char *_Nullable *_Nonnull whoisJSON);
 
 /// Pings the peer once with a bounded timeout and writes {"kind":"reply","latencySeconds":n}
