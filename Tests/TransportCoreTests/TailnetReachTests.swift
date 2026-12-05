@@ -126,7 +126,7 @@ struct TailnetReachTests {
             (input(isRemoteAccessOn: false, node: .stopped), .turnOn),
             (input(node: .stopped), .signIn),
             (input(node: .signedOut(.keyExpired)), .signIn),
-            (input(node: .awaitingLogin(url)), .finishSignIn(url)),
+            (input(node: .awaitingLogin(url, reason: .keyExpired)), .finishSignIn(url)),
             (input(node: .awaitingApproval), .awaitingApproval),
             (input(node: .starting), .contactingTailscale),
             (input(node: .failed(.controlUnreachable)), .failed(.node(.controlUnreachable))),

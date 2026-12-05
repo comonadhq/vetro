@@ -19,6 +19,11 @@ enum TailnetSignInPhase: Equatable, Sendable {
     case interrupted
 }
 
+enum TailnetSignInSheet: Equatable, Sendable {
+    case signIn
+    case renew
+}
+
 enum PendingTailnetPairingStep: Equatable, Sendable {
     case waitForReach(TailnetReach)
     case pair
@@ -210,24 +215,23 @@ extension WorkspaceStore {
         return .deniedByHost(reason: "\(pending.hostName) does not allow this device on its tailnet.")
     }
 
-    func tailnetHostsOnCurrentTailnet() -> [PairedHostRecord] {
-        guard case let .running(node) = tailnetNodeState else {
-            return []
-        }
-        return pairedHosts.filter { $0.tailnetRoute?.domain.rawValue == node.account.magicDNSSuffix }
-    }
-
     @discardableResult
     func enqueueTailnetPolicy(presence: TailnetAppPresence? = nil) -> Task<Void, Never> {
         if let presence {
             tailnetPresence = presence
         }
+        return enqueueTailnetStep { await $0.applyTailnetPolicy() }
+    }
+
+    func enqueueTailnetStep<Value: Sendable>(
+        _ step: @escaping @MainActor (WorkspaceStore) async -> Value
+    ) -> Task<Value, Never> {
         let previous = tailnetPolicyTail
-        let next = Task { @MainActor [weak self] in
+        let next = Task { @MainActor in
             await previous?.value
-            await self?.applyTailnetPolicy()
+            return await step(self)
         }
-        tailnetPolicyTail = next
+        tailnetPolicyTail = Task { _ = await next.value }
         return next
     }
 
@@ -238,13 +242,14 @@ extension WorkspaceStore {
     }
 
     func signInToTailnet(deviceName: String) async {
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             lastErrorMessage = "Remote access is not available on this device."
             return
         }
-        tailnetSettings.setDeviceName(deviceName)
-        await runTailnetSignIn(clientTailnet)
+        await enqueueTailnetStep { store in
+            store.setClientDeviceName(deviceName)
+            await store.runTailnetSignIn(clientTailnet)
+        }.value
     }
 
     func endTailnetSignIn() {
@@ -252,29 +257,22 @@ extension WorkspaceStore {
     }
 
     func resetTailnetState() async -> Bool {
-        await tailnetPolicyTail?.value
         guard let clientTailnet else {
             return false
         }
-        tailnetSettings.setHasStoredSignIn(false)
-        forgetTailnetStatus()
-        do throws(TailnetDriverError) {
-            try await clientTailnet.resetState()
-        } catch {
-            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
-            return false
-        }
-        return true
+        return await enqueueTailnetStep { await $0.runTailnetReset(clientTailnet) }.value
     }
 
     func useAnotherTailnetAccount() async {
         guard let clientTailnet else {
             return
         }
-        tailnetSettings.setHasStoredSignIn(false)
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.useAnotherAccount()
-        }
+        await enqueueTailnetStep { store in
+            store.tailnetSettings.setHasStoredSignIn(false)
+            await store.runTailnetCommand { () throws(TailnetDriverError) in
+                try await clientTailnet.useAnotherAccount()
+            }
+        }.value
     }
 
     func retryTailnetReach(for host: PairedHostRecord?) async {
@@ -286,18 +284,27 @@ extension WorkspaceStore {
         guard let clientTailnet else {
             return
         }
-        await runTailnetCommand { () throws(TailnetDriverError) in
-            try await clientTailnet.restart()
-        }
+        await enqueueTailnetStep { store in
+            await store.runTailnetCommand { () throws(TailnetDriverError) in
+                try await clientTailnet.restart()
+            }
+        }.value
     }
 
     func receiveTailnetState(_ state: TailnetNodeState) async {
-        tailnetNodeState = state
+        tailnetNodeState = state.expiredWhenSignInIsStored(tailnetSettings.hasStoredSignIn)
+        if state == .awaitingApproval {
+            tailnetSettings.setApprovalPending(true)
+        }
+        if state.endsTailnetSessions {
+            await failOverFromTailnetNodeLoss()
+        }
         guard case .running = state, let clientTailnet else {
             forgetTailnetStatus()
             return
         }
         tailnetSettings.setHasStoredSignIn(true)
+        tailnetSettings.setApprovalPending(false)
         guard let snapshot = try? await clientTailnet.statusSnapshot() else {
             return
         }
@@ -334,9 +341,10 @@ extension WorkspaceStore {
         }
     }
 
-    private func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
+    func runTailnetSignIn(_ clientTailnet: ClientTailnet) async {
         let nodeName = TailnetNodeName.vetroNode(deviceName: clientDeviceName)
         tailnetSettings.setNodeName(nodeName)
+        tailnetSignOutFailure = nil
         tailnetSignInPhase = .starting
         await runTailnetCommand { () throws(TailnetDriverError) in
             try await clientTailnet.signIn(nodeName: nodeName)
@@ -346,7 +354,19 @@ extension WorkspaceStore {
         }
     }
 
-    private func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
+    private func runTailnetReset(_ clientTailnet: ClientTailnet) async -> Bool {
+        tailnetSettings.setHasStoredSignIn(false)
+        forgetTailnetStatus()
+        do throws(TailnetDriverError) {
+            try await clientTailnet.resetState()
+        } catch {
+            tailnetNodeState = ClientTailnet.state(afterFailedStart: error)
+            return false
+        }
+        return true
+    }
+
+    func runTailnetCommand(_ command: () async throws(TailnetDriverError) -> Void) async {
         do throws(TailnetDriverError) {
             try await command()
         } catch {
@@ -354,7 +374,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func followTailnetIfNeeded(_ clientTailnet: ClientTailnet) async {
+    func followTailnetIfNeeded(_ clientTailnet: ClientTailnet) async {
         guard tailnetFollowTask == nil else {
             return
         }

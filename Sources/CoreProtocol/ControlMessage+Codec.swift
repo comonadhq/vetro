@@ -34,6 +34,9 @@ extension ControlMessage {
         case let .revokeSession(reason):
             writer.writeUInt8(Tag.revokeSession.rawValue)
             try writer.writeString(reason, maxBytes: Self.maxReasonBytes)
+        case let .clientSignInRequest(url):
+            writer.writeUInt8(Tag.clientSignInRequest.rawValue)
+            try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
             return false
@@ -78,7 +81,7 @@ extension ControlMessage {
             writer.writeUInt8(Tag.requestSurfaceSync.rawValue)
             writer.writeUUID(requestID)
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
             break
         }
     }
@@ -108,6 +111,8 @@ extension ControlMessage {
             try .clipboardText(reader.readString(maxBytes: maxClipboardBytes))
         case .revokeSession:
             try .revokeSession(reason: reader.readString(maxBytes: maxReasonBytes))
+        case .clientSignInRequest:
+            try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
             nil
@@ -135,7 +140,7 @@ extension ControlMessage {
         case .requestSurfaceSync:
             return try .requestSurfaceSync(requestID: reader.readUUID())
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

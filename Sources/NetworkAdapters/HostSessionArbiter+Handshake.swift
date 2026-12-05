@@ -173,7 +173,6 @@ extension HostSessionArbiter {
         }
         let wasAlreadyPaired = try await peerStore.containsPeer(publicKey: remoteKey)
         try ensurePendingAttemptValid(attemptID)
-        try ensureTailscalePolicyAllows(routeContext)
 
         let peerID = String(remoteKey.hexString.prefix(16))
         let peerName = parseNoiseClientName(from: responderResult.clientPayload) ?? "Paired Client"
@@ -185,7 +184,9 @@ extension HostSessionArbiter {
             tailnetNodeID: routeContext.tailnetNodeID
         )
         pendingHandshakes[attemptID]?.isPersistingPeer = true
-        try await peerStore.savePeer(peer)
+        try await writeTailnetNodeID(of: routeContext) { () async throws(NetworkAdapterError) in
+            try await peerStore.savePeer(peer)
+        }
         do throws(NetworkAdapterError) {
             try ensurePendingAttemptValid(attemptID)
             activeSavedPairingAttempts[remoteKey, default: [:]][attemptID] = attemptRevocationGeneration
@@ -318,7 +319,9 @@ extension HostSessionArbiter {
         guard !isPeerRevoked(remoteKey, since: revocationGeneration) else {
             throw .unauthorizedPeer
         }
-        try await peerStore.updateTailnetNodeID(nodeID, ofPeerWith: remoteKey)
+        try await writeTailnetNodeID(of: routeContext) { () async throws(NetworkAdapterError) in
+            try await peerStore.updateTailnetNodeID(nodeID, ofPeerWith: remoteKey)
+        }
         guard isPeerRevoked(remoteKey, since: revocationGeneration) else {
             return
         }

@@ -109,7 +109,7 @@ public func reachHost(_ input: TailnetReachInput) -> TailnetReach {
     switch input.node {
     case .stopped, .signedOut:
         return .signIn
-    case let .awaitingLogin(url):
+    case let .awaitingLogin(url, _):
         return .finishSignIn(url)
     case .awaitingApproval:
         return .awaitingApproval

@@ -34,7 +34,7 @@ struct HostTailnetRecoveryTests {
         "A stopped node asks to start hosting only when a sign-in is stored and hosting is off",
         arguments: [
             (false, startHostingStep),
-            (true, RemoteSetupStep(line: "Sign in to your tailnet", action: .signIn, showsProgress: false))
+            (true, RemoteSetupStep(line: "Not signed in", action: .signIn, showsProgress: false))
         ] as [(Bool, RemoteSetupStep)]
     )
     func storedSignInAsksToStartHostingOnlyWhileHostingIsOff(isHosting: Bool, expected: RemoteSetupStep) {

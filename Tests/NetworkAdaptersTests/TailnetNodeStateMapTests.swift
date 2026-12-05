@@ -26,7 +26,11 @@ struct TailnetNodeStateMapTests {
             (.failure(.notStarted), .stopped),
             (.success(status(.stopped)), .stopped),
             (.success(status(.starting)), .starting),
-            (.success(status(.needsLogin, signInURL: signInURL)), .awaitingLogin(signInURL)),
+            (.success(status(.needsLogin, signInURL: signInURL)), .awaitingLogin(signInURL, reason: .notSignedIn)),
+            (
+                .success(status(.needsLogin, signInURL: signInURL, selfNode: expiredNode)),
+                .awaitingLogin(signInURL, reason: .keyExpired)
+            ),
             (.success(status(.needsLogin)), .signedOut(.notSignedIn)),
             (.success(status(.needsLogin, selfNode: validNode)), .signedOut(.notSignedIn)),
             (.success(status(.needsLogin, selfNode: expiredNode)), .signedOut(.keyExpired)),

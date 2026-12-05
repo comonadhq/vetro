@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import Synchronization
 import Testing
 @testable import NetworkAdapters
@@ -366,6 +367,52 @@ extension QuicTransportTests {
         await clientOne.close()
         await clientTwo.close()
         await server.stop()
+    }
+
+    @Test("A probe dials beside an active Session when the Host listens on a port that an earlier Client used")
+    func probeBesideSessionOnFormerClientPort() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let earlierPort = try await earlierHost.listen(port: 0)
+        let formerClientPort = try await dialAndReleaseLocalPort(towardLoopbackPort: earlierPort)
+        await earlierHost.stop()
+
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
+        let port = try await server.listen(port: formerClientPort)
+        let session = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await session.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let activeSessionID = try #require(await server.activeSessionID)
+
+        let probe = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await probe.probe(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        #expect(await server.activeSessionID == activeSessionID)
+
+        await probe.close()
+        await session.close()
+        await server.stop()
+    }
+
+    private func dialAndReleaseLocalPort(towardLoopbackPort port: UInt16) async throws -> UInt16 {
+        let queue = DispatchQueue(label: "test.quic.former-client-port")
+        let endpoint = try NWEndpoint.hostPort(host: "127.0.0.1", port: #require(NWEndpoint.Port(rawValue: port)))
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
+        try await waitUntilConnectionReady(connection, queue: queue)
+        guard case let .hostPort(_, localPort) = try #require(connection.currentPath?.localEndpoint) else {
+            throw NetworkAdapterError.connectionFailed("the Client flow has no local port")
+        }
+        await withCheckedContinuation { (cancelled: CheckedContinuation<Void, Never>) in
+            connection.stateUpdateHandler = { state in
+                if case .cancelled = state {
+                    cancelled.resume()
+                }
+            }
+            connection.forceCancel()
+        }
+        return localPort.rawValue
     }
 
     @Test("View-only Host blocks input frames while keeping control alive [control:quic-view-only-guard]")

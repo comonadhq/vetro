@@ -27,6 +27,7 @@ func TestEveryCallRefusesAHandleWithNoNode(t *testing.T) {
 			"close":             closeNode(handle),
 			"start relay":       startRelay(handle, node.HostRelayPort, 50000),
 			"close relays":      closeRelays(handle),
+			"close flow":        closeFlow(handle, 50000, "100.64.0.2", 41641),
 			"close packet path": closePacketPath(handle, 50000),
 			"status":            second(nodeStatus(handle)),
 			"whois":             second(whois(handle, "100.64.0.2:41641")),
@@ -86,7 +87,7 @@ func TestConfigNeedsA32ByteStateKey(t *testing.T) {
 
 func TestErrorJSONNamesTheCodeThatSwiftMaps(t *testing.T) {
 	err := fmt.Errorf("%w: nHost1", node.ErrPeerNotFound)
-	want := `{"code":"peerNotFound","message":"node: no peer has this stable node ID: nHost1"}`
+	want := `{"code":"peerNotFound","message":"node: no such peer: nHost1"}`
 	if got := errorJSON(err); got != want {
 		t.Errorf("errorJSON = %s; want %s", got, want)
 	}

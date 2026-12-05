@@ -21,7 +21,7 @@ struct RemoteSetupView: View {
             await controller.remoteSetupDidOpen()
         }
         .onDisappear {
-            controller.remoteSetupDidClose()
+            Task { await controller.remoteSetupDidClose() }
         }
     }
 }
@@ -36,12 +36,12 @@ struct RemoteSetupContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             methodCard
-            statusCard
+            RemoteSetupStatusCard(controller: controller)
             if let node = nodeState.runningNode {
                 addressCard(node)
                 pairingCard(node)
                 accessCard(node)
-                if let status = controller.remoteSetup.status {
+                if let status = controller.remoteSetup.runningStatus {
                     connectionCard(status)
                 }
             }
@@ -79,53 +79,9 @@ struct RemoteSetupContent: View {
         }
     }
 
-    private var statusCard: some View {
-        let step = controller.isTailnetAvailable
-            ? controller.remoteSetupStep
-            : RemoteSetupStep(line: "Remote access is not available on this Mac.", action: nil, showsProgress: false)
-        let glyph = statusGlyph
-        return RemoteSetupCard(header: "Your Tailnet") {
-            RemoteSetupRowView(
-                systemImage: glyph.name,
-                glyphStyle: glyph.color,
-                title: "Tailscale",
-                subtitle: step.line
-            ) {
-                HStack(spacing: 10) {
-                    if step.showsProgress {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                    if let action = step.action {
-                        Button(action.title) {
-                            Task { await controller.performRemoteSetupAction(action) }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(action == .cancel ? .gray : .accentColor)
-                    }
-                }
-            }
-        }
-    }
-
-    private var statusGlyph: (name: String, color: Color) {
-        switch nodeState {
-        case .running:
-            ("checkmark.circle.fill", .green)
-        case .starting, .awaitingLogin:
-            ("arrow.triangle.2.circlepath", .accentColor)
-        case .awaitingApproval:
-            ("hourglass", .orange)
-        case .failed:
-            ("exclamationmark.triangle.fill", .orange)
-        case .stopped, .signedOut:
-            ("person.crop.circle", .secondary)
-        }
-    }
-
     private func addressCard(_ node: TailnetSelf) -> some View {
         let address = magicDNSName(of: node)
-        return RemoteSetupCard {
+        return RemoteSetupCard(footer: controller.remoteSetupNodeNameLine) {
             RemoteSetupRowView(
                 systemImage: "globe",
                 title: "Remote Address",

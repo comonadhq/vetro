@@ -89,6 +89,9 @@ public struct TailnetEndpoint: Hashable, Sendable {
 /// - `stop` closes each node socket and keeps the sign-in. `logout` removes the sign-in.
 /// - The Host relay sends each tailnet UDP flow on `tailnetPort` from its own loopback socket to `loopbackPort`.
 ///   `tailnetSource` maps that socket port back to the tailnet peer, with no suspension point.
+///   `closeFlow` closes the relay flow of `peer` that sends from `loopbackPort` a short fixed time after the call.
+///   It keeps each other flow, also a later flow of another peer on that port. Until then, a denial reply still
+///   reaches that peer. Traffic does not delay the close.
 /// - `openPacketPath` returns a loopback UDP port that sends to the peer on the Host relay port.
 ///   `closePacketPath` closes the path on that port. `stop` closes each path.
 public protocol TailnetNodeDriver: Sendable {
@@ -101,6 +104,7 @@ public protocol TailnetNodeDriver: Sendable {
     func stop() async
     func startRelay(tailnetPort: UInt16, loopbackPort: UInt16) async throws(TailnetDriverError)
     func tailnetSource(ofLoopbackPort port: UInt16) -> TailnetEndpoint?
+    func closeFlow(loopbackPort: UInt16, peer: TailnetEndpoint) async
     func openPacketPath(to node: TailnetStableNodeID) async throws(TailnetDriverError) -> UInt16
     func closePacketPath(port: UInt16) async
     func closeRelays() async

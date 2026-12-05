@@ -299,23 +299,6 @@ public actor HostQuicServer {
         }
     }
 
-    public func authenticatePeer(
-        on channel: QuicStreamChannel,
-        remoteAddress: String? = nil
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession {
-        if !isStopped, serverEpoch == 0 {
-            await arbiter.registerListenerEpoch(0, for: listenerID)
-        }
-        guard let session = try await authenticatePeer(
-            on: channel,
-            remoteAddress: remoteAddress,
-            acceptedEpoch: serverEpoch
-        ) else {
-            throw .connectionClosed
-        }
-        return session
-    }
-
     func setReadyDeliverySender(
         _ sender: @escaping @Sendable (QuicStreamChannel, Data) async throws(NetworkAdapterError) -> Void
     ) async {
@@ -334,10 +317,9 @@ private extension HostQuicServer {
         guard let channel = await prepareIncomingChannel(connection, acceptedEpoch: acceptedEpoch) else {
             return
         }
-        let remoteAddress = ingress.remoteAddress(of: connection)
         guard let session = await authenticateOrRejectIncoming(
+            connection,
             on: channel,
-            remoteAddress: remoteAddress,
             acceptedEpoch: acceptedEpoch
         ) else {
             await channel.close()
@@ -380,21 +362,23 @@ private extension HostQuicServer {
     }
 
     func authenticateOrRejectIncoming(
+        _ connection: NWConnection,
         on channel: QuicStreamChannel,
-        remoteAddress: String?,
         acceptedEpoch: UInt64
     ) async -> AuthenticatedPeerSession? {
-        do {
+        let source = ingress.source(of: connection)
+        do throws(IncomingRejection) {
             return try await authenticatePeer(
                 on: channel,
-                remoteAddress: remoteAddress,
+                remoteAddress: source.remoteAddress,
                 acceptedEpoch: acceptedEpoch
             )
         } catch {
             if !isStopped, acceptedEpoch == serverEpoch,
-               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
+               let rejectionData = try? HandshakeServerResponse.rejected(error.reason.rejectionCode).encode() {
                 try? await channel.sendRaw(rejectionData)
             }
+            await ingress.closeRelayFlow(source.relayFlow, after: error)
             return nil
         }
     }
@@ -403,43 +387,61 @@ private extension HostQuicServer {
         on channel: QuicStreamChannel,
         remoteAddress: String?,
         acceptedEpoch: UInt64
-    ) async throws(NetworkAdapterError) -> AuthenticatedPeerSession? {
-        try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+    ) async throws(IncomingRejection) -> AuthenticatedPeerSession? {
         let channelID = await arbiter.trackAcceptedChannel(channel, listenerID: listenerID)
-        do throws(NetworkAdapterError) {
-            let handshakeLifetime = CompositeSocketLifetime()
-            handshakeLifetime.register(
-                abort: { Task { await channel.close() } },
-                waitForClosure: { await channel.close() }
-            )
-            let clientMessage = try await withSocketDeadline(
-                deadlineFromNow(seconds: configuration.handshakeTimeoutSeconds),
-                lifetime: handshakeLifetime
-            ) {
-                try await channel.readClientHandshake()
-            }
-            try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
-            if case .tailnetRelay = ingress, remoteAddress == nil {
-                throw .tailscalePeerDenied("the relay flow has no tailnet peer")
-            }
-
-            let routeContext = try await arbiter.authorizeTailscalePeer(
+        do throws(IncomingRejection) {
+            let session = try await admitAndAuthenticatePeer(
+                on: channel,
                 remoteAddress: remoteAddress,
-                listenerID: listenerID,
                 acceptedEpoch: acceptedEpoch,
-                channelID: channelID,
-                on: channel
-            )
-            let session = try await arbiter.authenticateClientMessage(
-                clientMessage,
-                routeContext: routeContext,
-                on: channel
+                channelID: channelID
             )
             await arbiter.untrackAcceptedChannel(channelID)
             return session
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
             throw error
+        }
+    }
+
+    func admitAndAuthenticatePeer(
+        on channel: QuicStreamChannel,
+        remoteAddress: String?,
+        acceptedEpoch: UInt64,
+        channelID: UUID
+    ) async throws(IncomingRejection) -> AuthenticatedPeerSession? {
+        let clientMessage: HandshakeClientMessage
+        do throws(NetworkAdapterError) {
+            try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+            let handshakeLifetime = CompositeSocketLifetime()
+            handshakeLifetime.register(
+                abort: { Task { await channel.close() } },
+                waitForClosure: { await channel.close() }
+            )
+            clientMessage = try await withSocketDeadline(
+                deadlineFromNow(seconds: configuration.handshakeTimeoutSeconds),
+                lifetime: handshakeLifetime
+            ) {
+                try await channel.readClientHandshake()
+            }
+            try await arbiter.ensureListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch)
+        } catch {
+            throw .handshakeFailed(error)
+        }
+        if case .tailnetRelay = ingress, remoteAddress == nil {
+            throw .peerRejected(.tailscalePeerDenied("the relay flow has no tailnet peer"))
+        }
+        let routeContext = try await arbiter.authorizeTailscalePeer(
+            remoteAddress: remoteAddress,
+            listenerID: listenerID,
+            acceptedEpoch: acceptedEpoch,
+            channelID: channelID,
+            on: channel
+        )
+        do throws(NetworkAdapterError) {
+            return try await arbiter.authenticateClientMessage(clientMessage, routeContext: routeContext, on: channel)
+        } catch {
+            throw .handshakeFailed(error)
         }
     }
 

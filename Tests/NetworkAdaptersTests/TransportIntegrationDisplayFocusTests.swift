@@ -147,7 +147,7 @@
         let windowEntry: AdvertisedWindowEntry
     }
 
-    @Suite("TransportIntegration Protocol v2 Display Switch, Focus Window, and Version Rejection")
+    @Suite("TransportIntegration Protocol v3 Display Switch, Focus Window, and Version Rejection")
     struct TransportIntegrationDisplayFocusTests {
         @Test(
             "Noise v2 Dual-WSS switches to Focus Window and enforces token safety [control:vd-integration-quic-dualwss]"
@@ -166,11 +166,17 @@
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: rig.hostKey.publicKey)
             defer { Task { await client.close() } }
 
-            let hello = try ControlMessage.hello(protocolVersion: 2, deviceName: "iPad", supportsHEVC: true).encode()
+            let hello = try ControlMessage.hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPad",
+                supportsHEVC: true
+            ).encode()
             try await client.sendFrame(WireFrame(channel: .control, payload: hello))
             let welcomeFrame = try await client.receiveFrame()
-            guard case .welcome(2, _, _, true) = try ControlMessage.decode(welcomeFrame.payload) else {
-                Issue.record("Expected v2 welcome")
+            guard case .welcome(ControlMessage.currentProtocolVersion, _, _, true) = try ControlMessage.decode(
+                welcomeFrame.payload
+            ) else {
+                Issue.record("Expected a current-version welcome")
                 return
             }
             let initSurface = try await client.receiveFrame()
@@ -211,8 +217,10 @@
             try await waitUntilIntegrationCondition { await rig.arbiter.activeSessionID == nil }
         }
 
-        @Test("Loopback QUIC and Dual-WSS reject protocol v1 hello cleanly [control:vd-integration-proto-v1-reject]")
-        func quicAndDualWSSRejectProtocolV1HelloCleanly() async throws {
+        @Test(
+            "Loopback QUIC and Dual-WSS reject v1 and v2 hello cleanly [control:vd-integration-proto-v1-reject]"
+        )
+        func quicAndDualWSSRejectProtocolV1AndV2HelloCleanly() async throws {
             let hostKey = NoisePrivateKey()
             let clientKey = NoisePrivateKey()
             let peerStore = InMemoryPeerStore()
@@ -237,20 +245,24 @@
                 }
             }
 
-            let v1Hello = try makeRawV1HelloWireFrame()
+            let v2Hello = try WireFrame(
+                channel: .control,
+                payload: ControlMessage.hello(protocolVersion: 2, deviceName: "Beta", supportsHEVC: true).encode()
+            )
+            for oldHello in try [makeRawV1HelloWireFrame(), v2Hello] {
+                let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
+                _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
+                try await quicClient.sendFrame(oldHello)
+                try await waitUntilIntegrationCondition { await arbiter.activeSessionID == nil }
+                await quicClient.close()
 
-            let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
-            _ = try await quicClient.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
-            try await quicClient.sendFrame(v1Hello)
-            try await waitUntilIntegrationCondition { await arbiter.activeSessionID == nil }
-            await quicClient.close()
-
-            let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
-            let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
-            _ = try await wssClient.connect(endpoint: wssEndpoint, hostPublicKey: hostKey.publicKey)
-            try await wssClient.sendFrame(v1Hello)
-            try await waitUntilIntegrationCondition { await arbiter.activeSessionID == nil }
-            await wssClient.close()
+                let wssClient = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+                let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
+                _ = try await wssClient.connect(endpoint: wssEndpoint, hostPublicKey: hostKey.publicKey)
+                try await wssClient.sendFrame(oldHello)
+                try await waitUntilIntegrationCondition { await arbiter.activeSessionID == nil }
+                await wssClient.close()
+            }
 
             #expect(acceptedControlCount.withLock { $0 } == 0)
         }
@@ -397,7 +409,10 @@
             onEncodedPacket: { _ in }
         ) else { return }
         if let welcomeBytes = try? ControlMessage.welcome(
-               protocolVersion: 2, hostName: "Studio", displays: context.displays, inputEnabled: true
+               protocolVersion: ControlMessage.currentProtocolVersion,
+               hostName: "Studio",
+               displays: context.displays,
+               inputEnabled: true
            ).encode(),
            let welcomeFrame = try? WireFrame(channel: .control, payload: welcomeBytes),
            let outcome = try? SurfaceOutcome(

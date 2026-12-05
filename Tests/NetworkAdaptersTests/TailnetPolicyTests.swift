@@ -93,6 +93,65 @@ struct TailnetPolicyTests {
         await host.tearDown()
     }
 
+    @Test(
+        "A denied dial gets the denial before Noise, and then its relay flow closes [control:relay-denied-flow-closes]",
+        arguments: [nil, onlinePeer("intruder@example.com")]
+    )
+    func deniedDialClosesTheRelayFlowOfItsPeer(whoisAnswer: TailscalePeerIdentity?) async throws {
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: clientAddress)
+        )
+        if let whoisAnswer {
+            await driver.scriptWhois(whoisAnswer, for: clientAddress)
+        }
+        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [])
+        let ticket = await host.arbiter.beginPairing(mode: .qrCode)
+        let intruder = ClientQuicTransport()
+
+        await #expect(throws: deniedBeforeNoise) {
+            try await intruder.pair(
+                host: "127.0.0.1",
+                port: host.relayPort,
+                hostPublicKey: host.hostKey.publicKey,
+                preSharedKey: ticket.preSharedKey
+            )
+        }
+        let dialPort = try #require(driver.classifiedPorts.first)
+        #expect(try await waitUntil { await driver.calls.contains { $0.closedFlowPort != nil } })
+        #expect(await Set(driver.calls.compactMap(\.closedFlowPort)) == [dialPort])
+
+        await intruder.close()
+        await host.tearDown()
+    }
+
+    @Test("A dial whose whois times out leaves the live Session of its node open")
+    func whoisTimeoutLeavesTheLiveSessionOpen() async throws {
+        let ownerKey = NoisePrivateKey()
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "HOSTNODE1"),
+            relaySources: everyLoopbackPort(from: clientAddress)
+        )
+        await driver.scriptWhois(onlinePeer("owner@example.com"), for: clientAddress)
+        let host = try await PolicyHost.serve(driver: driver, pairedKeys: [ownerKey], whoisTimeoutSeconds: 0.2)
+        let owner = ClientQuicTransport(clientStaticKey: ownerKey)
+        _ = try await owner.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        let liveSession = try #require(await host.arbiter.activeSessionID)
+
+        await driver.holdNext(.whois)
+        let redial = ClientQuicTransport(clientStaticKey: ownerKey)
+        await #expect(throws: whoisUnavailable) {
+            try await redial.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
+        }
+
+        #expect(await host.arbiter.activeSessionID == liveSession)
+
+        await driver.releaseHeld()
+        await redial.close()
+        await owner.close()
+        await host.tearDown()
+    }
+
     @Test("A re-auth as another user ends the old user Session, denies its new dial and admits the new user")
     func reauthAsAnotherUserEvictsTheOldUser() async throws {
         let aliceKey = NoisePrivateKey()
@@ -220,10 +279,10 @@ struct TailnetPolicyTests {
             try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
         }
 
-        await store.waitUntilNodeIDWriteHeld()
+        await store.waitUntilHeld()
         try await host.arbiter.revokePeer(publicKey: clientKey.publicKey)
         await store.failNextRevoke()
-        await store.releaseNodeIDWriteAndWaitUntilFinished()
+        await store.releaseAndWaitUntilFinished()
 
         #expect(try await records.loadPeers().isEmpty)
         let redial = ClientQuicTransport(clientStaticKey: clientKey)
@@ -273,8 +332,10 @@ private let clientAddress = "100.64.0.2"
 private let clientNodeID = "CLIENTNODE2"
 private let pairedAtUnixSeconds: Int64 = 100
 private let deniedBeforeNoise = NetworkAdapterError.tailscalePeerDenied("remote Tailscale peer denied by host policy")
+private let whoisUnavailable = NetworkAdapterError
+    .tailscaleLocalAPIUnavailable("Host Tailscale LocalAPI is unavailable")
 
-private struct PolicyHost {
+struct PolicyHost {
     let hostKey: NoisePrivateKey
     let peerStore: InMemoryPeerStore
     let arbiter: HostSessionArbiter
@@ -282,27 +343,39 @@ private struct PolicyHost {
     let relayServer: HostQuicServer
     let relayPort: UInt16
 
-    static func serve(driver: FakeTailnetNodeDriver, pairedKeys: [NoisePrivateKey]) async throws -> PolicyHost {
+    static func serve(
+        driver: FakeTailnetNodeDriver,
+        pairedKeys: [NoisePrivateKey],
+        whoisTimeoutSeconds: TimeInterval = 3
+    ) async throws -> PolicyHost {
         let records = InMemoryPeerStore(initialPeers: pairedKeys.map(pairedPeer))
-        return try await serve(driver: driver, records: records, arbiterStore: records)
+        return try await serve(
+            driver: driver,
+            records: records,
+            arbiterStore: records,
+            whoisTimeoutSeconds: whoisTimeoutSeconds
+        )
     }
 
     static func serve(
         driver: FakeTailnetNodeDriver,
         records peerStore: InMemoryPeerStore,
-        arbiterStore: any PeerStore
+        arbiterStore: any PeerStore,
+        stateDirectory: URL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString),
+        whoisTimeoutSeconds: TimeInterval = 3
     ) async throws -> PolicyHost {
         let hostKey = NoisePrivateKey()
         let arbiter = HostSessionArbiter(
             hostStaticKey: hostKey,
             peerStore: arbiterStore,
-            clock: { pairedAtUnixSeconds }
+            clock: { pairedAtUnixSeconds },
+            whoisTimeoutSeconds: whoisTimeoutSeconds
         )
         let tailnet = HostTailnet(
             driver: driver,
             configuration: TailnetNodeConfiguration(
                 nodeName: .vetroNode(deviceName: "MacBook Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory,
+                stateDirectory: stateDirectory,
                 stateKey: SymmetricKey(size: .bits256)
             ),
             polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
@@ -334,88 +407,6 @@ private actor NoiseObserver {
     }
 }
 
-private actor NodeIDWriteGatedStore: PeerStore {
-    private let records: InMemoryPeerStore
-    private var isHoldArmed = true
-    private var holdEntryWaiter: CheckedContinuation<Void, Never>?
-    private var heldWrite: CheckedContinuation<Void, Never>?
-    private var writeFinishWaiter: CheckedContinuation<Void, Never>?
-    private var failsNextRevoke = false
-
-    init(records: InMemoryPeerStore) {
-        self.records = records
-    }
-
-    func waitUntilNodeIDWriteHeld() async {
-        guard heldWrite == nil else {
-            return
-        }
-        await withCheckedContinuation { holdEntryWaiter = $0 }
-    }
-
-    func releaseNodeIDWriteAndWaitUntilFinished() async {
-        await withCheckedContinuation { continuation in
-            writeFinishWaiter = continuation
-            heldWrite?.resume()
-            heldWrite = nil
-        }
-    }
-
-    func failNextRevoke() {
-        failsNextRevoke = true
-    }
-
-    func loadPeers() async throws(NetworkAdapterError) -> [PairedPeer] {
-        try await records.loadPeers()
-    }
-
-    func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
-        if peer.tailnetNodeID != nil {
-            await holdNodeIDWrite()
-        }
-        defer { finishNodeIDWrite() }
-        try await records.savePeer(peer)
-    }
-
-    func updateTailnetNodeID(
-        _ nodeID: TailnetStableNodeID,
-        ofPeerWith publicKey: NoisePublicKey
-    ) async throws(NetworkAdapterError) {
-        await holdNodeIDWrite()
-        defer { finishNodeIDWrite() }
-        try await records.updateTailnetNodeID(nodeID, ofPeerWith: publicKey)
-    }
-
-    func revokePeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
-        guard !failsNextRevoke else {
-            failsNextRevoke = false
-            throw .peerPersistenceFailed("revoke failed")
-        }
-        try await records.revokePeer(publicKey: publicKey)
-    }
-
-    func containsPeer(publicKey: NoisePublicKey) async throws(NetworkAdapterError) -> Bool {
-        try await records.containsPeer(publicKey: publicKey)
-    }
-
-    private func holdNodeIDWrite() async {
-        guard isHoldArmed else {
-            return
-        }
-        isHoldArmed = false
-        await withCheckedContinuation { continuation in
-            heldWrite = continuation
-            holdEntryWaiter?.resume()
-            holdEntryWaiter = nil
-        }
-    }
-
-    private func finishNodeIDWrite() {
-        writeFinishWaiter?.resume()
-        writeFinishWaiter = nil
-    }
-}
-
 private func pairedPeer(_ key: NoisePrivateKey) -> PairedPeer {
     PairedPeer(
         id: String(key.publicKey.hexString.prefix(16)),
@@ -433,7 +424,7 @@ private func taggedPeer(_ loginName: String) -> TailscalePeerIdentity {
     TailscalePeerIdentity(nodeID: clientNodeID, loginName: loginName, tags: [serverTag], isOnline: true)
 }
 
-private func runningStatus(signer: String, hostNode: String) throws -> TailnetNodeStatus {
+func runningStatus(signer: String, hostNode: String) throws -> TailnetNodeStatus {
     try TailnetNodeStatus(
         backendState: .running,
         signInURL: nil,
@@ -447,11 +438,6 @@ private func runningStatus(signer: String, hostNode: String) throws -> TailnetNo
         homeRelayRegion: "lhr",
         peers: []
     )
-}
-
-private func everyLoopbackPort(from address: String) -> [UInt16: TailnetEndpoint] {
-    let source = TailnetEndpoint(address: address, port: 41641)
-    return Dictionary(uniqueKeysWithValues: (1 ... UInt16.max).map { ($0, source) })
 }
 
 private func waitUntil(_ condition: () async -> Bool) async throws -> Bool {

@@ -3,7 +3,7 @@ import Network
 import TransportCore
 
 /// The Tailnet Node of the Host. It relays tailnet port 47800 into a loopback QUIC listener.
-/// The served arbiter has a peer verifier only while the node runs. Each other state ends each tailnet Session.
+/// The served arbiter has a peer verifier while the node runs. A node loss ends each tailnet Session.
 public actor HostTailnet {
     private struct Served {
         let arbiter: HostSessionArbiter
@@ -31,6 +31,8 @@ public actor HostTailnet {
     private var served: Served?
     private var servingGeneration: UInt64 = 0
     private var followTask: Task<Void, Never>?
+    private var isChangingNode = false
+    private var nodeChangeWaiters: [CheckedContinuation<Void, Never>] = []
 
     public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
         self.init(driver: driver, configuration: configuration, polling: .standard)
@@ -45,12 +47,86 @@ public actor HostTailnet {
         await runtime.stateUpdates()
     }
 
+    /// Yields the status of each later node status read, every 2 s while the node runs.
+    /// A failed read and a read that a stop or a reset supersedes yield nothing.
+    public func statusUpdates() async -> AsyncStream<TailnetNodeStatus> {
+        await runtime.statusUpdates()
+    }
+
     public func signIn() async throws(TailnetDriverError) {
         try await runtime.signIn()
     }
 
-    public func signOut() async throws(TailnetDriverError) {
-        try await runtime.signOut()
+    /// Ends each tailnet Session, logs the node out, stops it, removes its state files and clears
+    /// the node ID of each Pairing in `pairings`. Each Pairing, its key and each LAN Session stay.
+    /// A stopped node opens from its state for the logout, with no relay.
+    /// A stopped node with no saved state makes no logout and throws `logoutFailed(.notStarted)`.
+    /// A tailnet node ID save in progress ends before the logout, and no later save can start.
+    /// A restart of a Rename in progress ends before the Sign Out starts.
+    public func signOut(pairings: any PeerStore) async throws(TailnetSignOutError) {
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
+        await detach()
+        let nodeFailure: TailnetSignOutError?
+        do throws(TailnetSignOutError) {
+            try await runtime.signOut()
+            nodeFailure = nil
+        } catch {
+            nodeFailure = error
+        }
+        do throws(NetworkAdapterError) {
+            try await pairings.clearTailnetNodeIDs()
+        } catch {
+            throw nodeFailure ?? .nodeIDsRemain(error)
+        }
+        if let nodeFailure {
+            throw nodeFailure
+        }
+    }
+
+    /// Gives each next start `nodeName`. A serving node restarts on its state with it,
+    /// so it keeps its stable node ID. Each tailnet Session ends during the restart.
+    public func rename(to nodeName: TailnetNodeName) async throws(TailnetDriverError) {
+        await runtime.rename(to: nodeName)
+        guard let current = served else {
+            return
+        }
+        servingGeneration &+= 1
+        let generation = servingGeneration
+        followTask?.cancel()
+        followTask = nil
+        served?.relayedNode = nil
+        await driver.closeRelays()
+        await current.arbiter.setTailnetPeerVerifier(nil)
+        guard generation == servingGeneration else {
+            return
+        }
+        await beginNodeChange()
+        defer {
+            endNodeChange()
+        }
+        guard generation == servingGeneration else {
+            return
+        }
+        await runtime.stop()
+        guard generation == servingGeneration else {
+            return
+        }
+        let restartFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            try await runtime.start()
+            restartFailure = nil
+        } catch {
+            restartFailure = error
+        }
+        if generation == servingGeneration {
+            await followStates(generation: generation)
+        }
+        if let restartFailure {
+            throw restartFailure
+        }
     }
 
     /// Reads the node status now: the identity of this node, its home relay and the path inputs of each peer.
@@ -80,16 +156,7 @@ public actor HostTailnet {
         guard generation == servingGeneration else {
             return
         }
-        let updates = await runtime.stateUpdates()
-        await follow(runtime.state, generation: generation)
-        guard generation == servingGeneration else {
-            return
-        }
-        followTask = Task { [weak self] in
-            for await state in updates {
-                await self?.follow(state, generation: generation)
-            }
-        }
+        await followStates(generation: generation)
     }
 
     public func stopServing() async {
@@ -108,6 +175,22 @@ public actor HostTailnet {
         tailnetNodeState(from: .failure(error), now: Date())
     }
 
+    private func beginNodeChange() async {
+        guard isChangingNode else {
+            isChangingNode = true
+            return
+        }
+        await withCheckedContinuation { nodeChangeWaiters.append($0) }
+    }
+
+    private func endNodeChange() {
+        guard nodeChangeWaiters.isEmpty else {
+            nodeChangeWaiters.removeFirst().resume()
+            return
+        }
+        isChangingNode = false
+    }
+
     private func detach() async {
         servingGeneration &+= 1
         let following = followTask
@@ -121,10 +204,27 @@ public actor HostTailnet {
         }
         await driver.closeRelays()
         await detached.arbiter.setTailnetPeerVerifier(nil)
+        await detached.arbiter.untilTailnetNodeIDWritesEnd()
+    }
+
+    private func followStates(generation: UInt64) async {
+        let updates = await runtime.stateUpdates()
+        await follow(runtime.state, generation: generation)
+        guard generation == servingGeneration else {
+            return
+        }
+        followTask = Task { [weak self] in
+            for await state in updates {
+                await self?.follow(state, generation: generation)
+            }
+        }
     }
 
     private func follow(_ state: TailnetNodeState, generation: UInt64) async {
-        guard generation == servingGeneration, let current = served else {
+        guard generation == servingGeneration,
+              let current = served,
+              state.endsTailnetSessions || RelayedNode(state) != nil
+        else {
             return
         }
         let target = RelayedNode(state)
@@ -190,23 +290,52 @@ enum HostQuicIngress: Sendable {
         }
     }
 
-    func remoteAddress(of connection: NWConnection) -> String? {
+    func source(of connection: NWConnection) -> (remoteAddress: String?, relayFlow: RelayFlow?) {
         switch self {
         case let .network(remoteAddress):
-            remoteAddress(connection)
+            return (remoteAddress(connection), nil)
         case let .tailnetRelay(driver):
-            classifyRelayFlow(connection.endpoint, driver: driver)?.address
+            let flow = classifyRelayFlow(connection.endpoint, driver: driver)
+            return (flow?.peer.address, flow)
+        }
+    }
+
+    func closeRelayFlow(_ flow: RelayFlow?, after rejection: IncomingRejection) async {
+        guard case let .tailnetRelay(driver) = self, let flow else {
+            return
+        }
+        switch rejection {
+        case .peerRejected:
+            await driver.closeFlow(loopbackPort: flow.loopbackPort, peer: flow.peer)
+        case .handshakeFailed:
+            return
         }
     }
 }
 
-func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> TailnetEndpoint? {
-    guard case let .hostPort(.ipv4(sourceAddress), port) = source,
-          sourceAddress.isLoopback,
+enum IncomingRejection: Error, Equatable, Sendable {
+    case peerRejected(NetworkAdapterError)
+    case handshakeFailed(NetworkAdapterError)
+
+    var reason: NetworkAdapterError {
+        switch self {
+        case let .peerRejected(reason), let .handshakeFailed(reason):
+            reason
+        }
+    }
+}
+
+struct RelayFlow: Equatable, Sendable {
+    let loopbackPort: UInt16
+    let peer: TailnetEndpoint
+}
+
+func classifyRelayFlow(_ source: NWEndpoint, driver: any TailnetNodeDriver) -> RelayFlow? {
+    guard case let .hostPort(.ipv4(sourceAddress), port) = source, sourceAddress.isLoopback,
           let peer = driver.tailnetSource(ofLoopbackPort: port.rawValue),
           TailscaleAddressClassifier.isTailscaleIPAddress(peer.address)
     else {
         return nil
     }
-    return peer
+    return RelayFlow(loopbackPort: port.rawValue, peer: peer)
 }

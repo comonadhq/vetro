@@ -23,6 +23,7 @@ char *_Nullable VetroTailnetStatus(int64_t handle, char *_Nullable *_Nonnull sta
 char *_Nullable VetroTailnetBeginLogin(int64_t handle);
 
 /// Writes the LocalAPI whois JSON of the tailnet peer at remoteAddress ("ip" or "ip:port").
+/// An address that no peer owns gives peerNotFound.
 char *_Nullable VetroTailnetWhois(int64_t handle, const char *_Nonnull remoteAddress, char *_Nullable *_Nonnull whoisJSON);
 
 /// Pings the peer once with a bounded timeout and writes {"kind":"reply","latencySeconds":n}
@@ -40,6 +41,12 @@ char *_Nullable VetroTailnetStartRelay(int64_t handle, uint16_t tailnetPort, uin
 
 /// Writes the tailnet "ip:port" of the relay flow that sends from loopbackPort, or NULL for no flow.
 char *_Nullable VetroTailnetRelaySource(int64_t handle, uint16_t loopbackPort, char *_Nullable *_Nonnull source);
+
+/// Closes the relay flow of the tailnet peer peerAddress:peerPort that sends from loopbackPort a
+/// short fixed time after the call, and keeps each other flow. Until then the flow still carries the
+/// Host denial reply, and traffic does not delay the close. A port with no flow, or with the flow of
+/// another peer, is a no-op.
+char *_Nullable VetroTailnetCloseFlow(int64_t handle, uint16_t loopbackPort, const char *_Nonnull peerAddress, uint16_t peerPort);
 
 /// Stops the relay and each of its flows.
 char *_Nullable VetroTailnetCloseRelays(int64_t handle);

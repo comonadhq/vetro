@@ -8,6 +8,7 @@ struct ClientTailnetSettings {
     static let nodeNameKey = "uk.co.comonad.vetro.client.tailnet.nodeName"
     static let deviceNameKey = "uk.co.comonad.vetro.client.tailnet.deviceName"
     static let hasStoredSignInKey = "uk.co.comonad.vetro.client.tailnet.hasStoredSignIn"
+    static let isApprovalPendingKey = "uk.co.comonad.vetro.client.tailnet.isApprovalPending"
 
     private let defaults: UserDefaults
 
@@ -45,6 +46,14 @@ struct ClientTailnetSettings {
 
     func setHasStoredSignIn(_ hasStoredSignIn: Bool) {
         defaults.set(hasStoredSignIn, forKey: Self.hasStoredSignInKey)
+    }
+
+    var isApprovalPending: Bool {
+        defaults.bool(forKey: Self.isApprovalPendingKey)
+    }
+
+    func setApprovalPending(_ isApprovalPending: Bool) {
+        defaults.set(isApprovalPending, forKey: Self.isApprovalPendingKey)
     }
 
     private static func cutToProtocolNameLimit(_ name: String) -> String {

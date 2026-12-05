@@ -1,6 +1,26 @@
 import Foundation
 import TransportCore
 
+/// The first step of a Sign Out that failed. Each later step still runs.
+/// `logoutFailed` means the device stays in the admin console of the tailnet.
+public enum TailnetSignOutError: Error, Equatable, Sendable {
+    case logoutFailed(TailnetDriverError)
+    case stateFilesRemain(TailnetDriverError)
+    case nodeIDsRemain(NetworkAdapterError)
+}
+
+public extension TailnetNodeState {
+    /// A node that starts again or waits on device approval keeps each tailnet Session.
+    var endsTailnetSessions: Bool {
+        switch self {
+        case .stopped, .signedOut, .awaitingLogin, .failed:
+            true
+        case .starting, .awaitingApproval, .running:
+            false
+        }
+    }
+}
+
 struct TailnetStatusPolling: Sendable {
     static let standard = TailnetStatusPolling(interval: .seconds(2), maxBackoff: .seconds(60))
 
@@ -28,13 +48,12 @@ func tailnetNodeState(from read: Result<TailnetNodeStatus, TailnetDriverError>, 
     case .needsMachineAuth:
         return .awaitingApproval
     case .needsLogin:
-        if let signInURL = status.signInURL {
-            return .awaitingLogin(signInURL)
+        let isKeyExpired = status.selfNode?.keyExpiry.map { $0 <= now } ?? false
+        let reason: TailnetSignedOutReason = isKeyExpired ? .keyExpired : .notSignedIn
+        guard let signInURL = status.signInURL else {
+            return .signedOut(reason)
         }
-        if let keyExpiry = status.selfNode?.keyExpiry, keyExpiry <= now {
-            return .signedOut(.keyExpired)
-        }
-        return .signedOut(.notSignedIn)
+        return .awaitingLogin(signInURL, reason: reason)
     case .running:
         guard let node = status.selfNode else {
             return .starting
@@ -56,8 +75,11 @@ actor TailnetNodeRuntime {
     private let now: @Sendable () -> Date
     private(set) var state: TailnetNodeState = .stopped
     private var subscribers: [UUID: AsyncStream<TailnetNodeState>.Continuation] = [:]
+    private var statusSubscribers: [UUID: AsyncStream<TailnetNodeStatus>.Continuation] = [:]
     private var pollTask: Task<Void, Never>?
     private var generation: UInt64 = 0
+    private var failedReadsInARow = 0
+    private static let failedReadsInARowThatLoseTheNode = 2
 
     init(
         driver: any TailnetNodeDriver,
@@ -85,12 +107,24 @@ actor TailnetNodeRuntime {
         return stream
     }
 
+    func statusUpdates() -> AsyncStream<TailnetNodeStatus> {
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: TailnetNodeStatus.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let subscriberID = UUID()
+        statusSubscribers[subscriberID] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeStatusSubscriber(subscriberID) }
+        }
+        return stream
+    }
+
     func start() async throws(TailnetDriverError) {
         guard pollTask == nil else {
             return
         }
-        generation &+= 1
-        let started = generation
+        let started = nextGeneration()
         try await driver.start(configuration)
         guard await readStatus(generation: started) != .superseded, pollTask == nil else {
             return
@@ -108,10 +142,39 @@ actor TailnetNodeRuntime {
         await readStatus(generation: signingIn)
     }
 
-    func signOut() async throws(TailnetDriverError) {
-        let signingOut = generation
+    func logOut() async throws(TailnetDriverError) {
+        let loggingOut = generation
         try await driver.logout()
-        await readStatus(generation: signingOut)
+        await readStatus(generation: loggingOut)
+    }
+
+    func signOut() async throws(TailnetSignOutError) {
+        let logoutFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            if pollTask == nil {
+                guard mayHoldSavedState() else {
+                    throw .notStarted
+                }
+                try await driver.start(configuration)
+            }
+            try await driver.logout()
+            logoutFailure = nil
+        } catch {
+            logoutFailure = error
+        }
+        let removalFailure: TailnetDriverError?
+        do throws(TailnetDriverError) {
+            try await reset()
+            removalFailure = nil
+        } catch {
+            removalFailure = error
+        }
+        if let logoutFailure {
+            throw .logoutFailed(logoutFailure)
+        }
+        if let removalFailure {
+            throw .stateFilesRemain(removalFailure)
+        }
     }
 
     func rename(to nodeName: TailnetNodeName) {
@@ -135,17 +198,43 @@ actor TailnetNodeRuntime {
         guard resetting == generation else {
             return
         }
-        try removeStateFiles()
+        do throws(TailnetDriverError) {
+            try removeStateFiles()
+        } catch {
+            publish(tailnetNodeState(from: .failure(error), now: now()))
+            throw error
+        }
         publish(.signedOut(.notSignedIn))
     }
 
     private func stopDriver() async -> UInt64 {
-        generation &+= 1
-        let stopping = generation
+        let stopping = nextGeneration()
         pollTask?.cancel()
         pollTask = nil
         await driver.stop()
         return stopping
+    }
+
+    private func nextGeneration() -> UInt64 {
+        generation &+= 1
+        failedReadsInARow = 0
+        return generation
+    }
+
+    private func mayHoldSavedState() -> Bool {
+        let directory = configuration.stateDirectory
+        guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else {
+            return false
+        }
+        do {
+            return try !FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: .skipsHiddenFiles
+            ).isEmpty
+        } catch {
+            return true
+        }
     }
 
     private func removeStateFiles() throws(TailnetDriverError) {
@@ -199,11 +288,19 @@ actor TailnetNodeRuntime {
         guard reading == generation else {
             return .superseded
         }
-        publish(tailnetNodeState(from: statusRead, now: now()))
         switch statusRead {
-        case .success:
+        case let .success(status):
+            failedReadsInARow = 0
+            publish(tailnetNodeState(from: statusRead, now: now()))
+            for subscriber in statusSubscribers.values {
+                subscriber.yield(status)
+            }
             return .succeeded
         case .failure:
+            failedReadsInARow += 1
+            if failedReadsInARow >= Self.failedReadsInARowThatLoseTheNode {
+                publish(tailnetNodeState(from: statusRead, now: now()))
+            }
             return .failed
         }
     }
@@ -217,5 +314,9 @@ actor TailnetNodeRuntime {
 
     private func removeSubscriber(_ subscriberID: UUID) {
         subscribers.removeValue(forKey: subscriberID)
+    }
+
+    private func removeStatusSubscriber(_ subscriberID: UUID) {
+        statusSubscribers.removeValue(forKey: subscriberID)
     }
 }

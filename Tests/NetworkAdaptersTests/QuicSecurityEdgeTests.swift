@@ -135,10 +135,8 @@ struct QuicSecurityEdgeTests {
 
         let queue = DispatchQueue(label: "test.attacker.psk")
         let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let connection = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(connection, queue: queue)
         let channel = QuicStreamChannel(connection: connection)
         try await channel.sendRaw(wire)
@@ -181,10 +179,8 @@ struct QuicSecurityEdgeTests {
         let wire = try HandshakeClientMessage.reconnect(noiseMessage1: replayedMsg1).encode()
         let queue = DispatchQueue(label: "test.replay.ik")
         let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let replayConn = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let replayConn = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(replayConn, queue: queue)
         let replayChannel = QuicStreamChannel(connection: replayConn)
         try await replayChannel.sendRaw(wire)
@@ -267,10 +263,8 @@ extension QuicSecurityEdgeTests {
 
         let queue = DispatchQueue(label: "test.revoke.inflight")
         let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let connection = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(connection, queue: queue)
         let channel = QuicStreamChannel(connection: connection)
         try await channel.sendRaw(wire)
@@ -324,10 +318,8 @@ extension QuicSecurityEdgeTests {
 
         let queue = DispatchQueue(label: "test.stop.inflight")
         let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let connection = NWConnection(
-            to: .hostPort(host: "127.0.0.1", port: nwPort),
-            using: makeClientQuicParameters(queue: queue)
-        )
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: nwPort)
+        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
         try await waitUntilConnectionReady(connection, queue: queue)
         let channel = QuicStreamChannel(connection: connection)
         try await channel.sendRaw(wire)

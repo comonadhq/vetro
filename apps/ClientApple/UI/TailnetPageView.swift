@@ -12,12 +12,31 @@ struct TailnetPageView: View {
                 List {
                     Section {
                         TailnetPageStatusCard(status: store.tailnetPageStatus(isStalled: isStalled), onAction: perform)
+                        if let hint = store.tailnetExpiryHint {
+                            TailnetExpiryHintRow(hint: hint, onAction: perform)
+                        }
                         if store.tailnetTier == .personal {
                             remoteAccessToggle
                         }
+                    } footer: {
+                        if let failure = store.tailnetSignOutFailure {
+                            Label(tailnetSignOutFailureLine(failure), systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    if store.tailnetTier == .personal {
+                        deviceNameSection
                     }
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
+                    }
+                    if store.isTailnetSignOutOffered {
+                        Section {
+                            Button(TailnetJoinAction.signOut.title, role: .destructive) {
+                                perform(.signOut)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
                     }
                     Section {} footer: {
                         Text("Vetro is not made by Tailscale.")
@@ -49,13 +68,24 @@ struct TailnetPageView: View {
         }
     }
 
+    private var deviceNameSection: some View {
+        Section {
+            TailnetDeviceNameRow(store: store)
+        } footer: {
+            if let snapshot = store.tailnetStatus {
+                Text(tailnetDeviceNameFooter(
+                    savedName: store.tailnetSettings.nodeName,
+                    returnedName: snapshot.node.nodeName
+                ))
+            } else {
+                let nodeName = TailnetNodeName.vetroNode(deviceName: store.clientDeviceName)
+                Text("This device joins your tailnet as \(nodeName.rawValue).")
+            }
+        }
+    }
+
     @ViewBuilder
     private func nodeSections(_ snapshot: TailnetStatusSnapshot) -> some View {
-        Section {
-            LabeledContent("Device name", value: snapshot.node.nodeName.rawValue)
-        } footer: {
-            Text("Your tailnet shows this device by this name.")
-        }
         Section("Connection") {
             ForEach(tailnetConnectionRows(from: snapshot), id: \.title) { row in
                 LabeledContent(row.title, value: row.value)
@@ -78,6 +108,78 @@ struct TailnetPageView: View {
                 )
             }
         }
+    }
+}
+
+private struct TailnetDeviceNameRow: View {
+    let store: WorkspaceStore
+    @State private var draft: String
+    @FocusState private var isEditing: Bool
+
+    init(store: WorkspaceStore) {
+        self.store = store
+        _draft = State(initialValue: store.clientDeviceName)
+    }
+
+    var body: some View {
+        LabeledContent("Device name") {
+            TextField("Device name", text: $draft)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(.secondary)
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($isEditing)
+                .onSubmit(save)
+        }
+        .onChange(of: isEditing) { _, isEditing in
+            if !isEditing {
+                save()
+            }
+        }
+        .onChange(of: store.clientDeviceName) { _, name in
+            if !isEditing {
+                draft = name
+            }
+        }
+    }
+
+    private func save() {
+        let name = draft
+        Task {
+            await store.renameTailnetDevice(to: name)
+            draft = store.clientDeviceName
+        }
+    }
+}
+
+private struct TailnetExpiryHintRow: View {
+    let hint: TailnetExpiryHint
+    let onAction: (TailnetJoinAction) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "clock.badge.exclamationmark")
+                .font(.title3)
+                .foregroundStyle(.orange)
+                .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hint.title)
+                    .font(.subheadline.weight(.semibold))
+                Text("Renew sign-in when it ends, or turn off key expiry for this device in the admin console.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(TailnetJoinAction.openAdminConsole.title) {
+                    onAction(.openAdminConsole)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
     }
 }
 

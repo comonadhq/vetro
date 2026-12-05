@@ -212,7 +212,7 @@ extension HostSessionArbiter {
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
              .setInputEnabled, .clipboardText, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
-             .windowList, .surfaceChanged, .requestSurfaceSync:
+             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
             false
         }
     }

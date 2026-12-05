@@ -54,15 +54,15 @@ struct TailnetPageStatus: Equatable, Sendable {
                 action: .signIn,
                 showsProgress: false
             )
-        case .signedOut(.keyExpired):
+        case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
             self.init(
-                word: "Signed out",
+                word: "Expired",
                 title: "Sign-in expired",
-                line: "Sign in again to keep remote access on this device.",
-                action: .signIn,
+                line: "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
+                action: .renew,
                 showsProgress: false
             )
-        case let .awaitingLogin(url):
+        case let .awaitingLogin(url, reason: .notSignedIn):
             self.init(
                 word: "Signed out",
                 title: "Finish sign-in",
@@ -104,6 +104,73 @@ struct TailnetPageStatus: Equatable, Sendable {
                 showsProgress: false
             )
         }
+    }
+}
+
+func tailnetDeviceNameFooter(savedName: TailnetNodeName?, returnedName: TailnetNodeName) -> String {
+    guard let savedName, savedName != returnedName else {
+        return "Your tailnet shows this device as \(returnedName.rawValue)."
+    }
+    return "The admin console keeps the name \(returnedName.rawValue). "
+        + "Turn on \"Auto-generate from OS hostname\" there to use \(savedName.rawValue)."
+}
+
+enum TailnetAccountChange: Equatable, Sendable {
+    case signOut
+    case useAnotherAccount
+}
+
+struct TailnetAccountChangeConfirmation: Equatable, Sendable {
+    let change: TailnetAccountChange
+    let hostNames: [String]
+
+    var title: String {
+        switch change {
+        case .signOut:
+            "Sign out of your tailnet?"
+        case .useAnotherAccount:
+            "Use another account?"
+        }
+    }
+
+    var confirmTitle: String {
+        switch change {
+        case .signOut:
+            "Sign Out"
+        case .useAnotherAccount:
+            "Sign Out and Use Another Account"
+        }
+    }
+
+    var message: String {
+        let stays = "Each Mac stays paired and still connects on the same Wi-Fi."
+        guard !hostNames.isEmpty else {
+            return "No paired Mac uses remote access. " + stays
+        }
+        let names = hostNames.joined(separator: ", ")
+        switch change {
+        case .signOut:
+            return "This device loses remote access to \(names). " + stays
+        case .useAnotherAccount:
+            return "This device loses remote access to \(names) until each Mac joins the new tailnet. " + stays
+        }
+    }
+}
+
+func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
+    switch failure {
+    case .logoutFailed:
+        "Vetro signed out on this device, but the admin console still lists it. Remove it there."
+    case .stateFilesRemain:
+        "Vetro could not remove the saved tailnet state. Sign out again."
+    case .nodeIDsRemain:
+        "Vetro could not update the paired Macs. Sign out again."
+    }
+}
+
+extension TailnetExpiryHint {
+    var title: String {
+        daysLeft == 1 ? "Sign-in expires in 1 day" : "Sign-in expires in \(daysLeft) days"
     }
 }
 
