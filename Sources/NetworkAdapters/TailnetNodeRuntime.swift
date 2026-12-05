@@ -123,24 +123,29 @@ actor TailnetNodeRuntime {
     }
 
     func stop() async {
-        generation &+= 1
-        pollTask?.cancel()
-        pollTask = nil
-        await driver.stop()
+        let stopping = await stopDriver()
+        guard stopping == generation else {
+            return
+        }
         publish(.stopped)
     }
 
     func reset() async throws(TailnetDriverError) {
-        generation &+= 1
-        let resetting = generation
-        pollTask?.cancel()
-        pollTask = nil
-        await driver.stop()
+        let resetting = await stopDriver()
         guard resetting == generation else {
             return
         }
         try removeStateFiles()
         publish(.signedOut(.notSignedIn))
+    }
+
+    private func stopDriver() async -> UInt64 {
+        generation &+= 1
+        let stopping = generation
+        pollTask?.cancel()
+        pollTask = nil
+        await driver.stop()
+        return stopping
     }
 
     private func removeStateFiles() throws(TailnetDriverError) {
