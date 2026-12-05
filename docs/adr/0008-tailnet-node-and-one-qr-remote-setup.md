@@ -49,7 +49,6 @@ Terms. Tailnet Node, Remote Setup, Pairing, Transport Route, Host, Client
 ```domain
 context Transport
 agg  TailnetNode @ Sources/TransportCore/TailnetNodeState.swift: TailnetNodeState
-inv  TN1 TailnetNode: a Client node never runs while the Client tier is Free
 inv  TN2 TailnetNode: a flow from the relay ingress reaches Noise only after whois and the saved signer policy pass
 inv  TN3 TailnetNode: the Pairing QR never carries a tailnet auth key
 inv  TN4 TailnetNode: a Host sign-in as another user ends each tailnet Session of the old identity
@@ -57,7 +56,6 @@ cap  TailnetNodeDriver [network, fs-write] @ Sources/NetworkAdapters/TailnetNode
 step decodePairingURI : string -> PairingPayload
 step nodeName : string -> string
 step classifyRelayFlow : string -> string
-law  L1 TN1 a Free Client never runs the node   check: tla TailscaleTransportSafety.FreeNeverRunsNode
 law  L2 TN2 relay flows never take the LAN branch   check: tla TailscaleTransportSafety.RelayIngressNeverLAN
 law  L3 TN3 the v2 payload type has no auth key field   check: tsc
 law  L4 TN4 a re-auth evicts old tailnet Sessions   check: tla TailscaleTransportSafety.ReauthEvictsOldSessions
