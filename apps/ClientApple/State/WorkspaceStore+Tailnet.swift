@@ -47,22 +47,6 @@ extension PairedHostRecord {
     }
 }
 
-extension TailnetNodeState {
-    func expiredWhenSignInIsStored(_ hasStoredSignIn: Bool) -> TailnetNodeState {
-        guard hasStoredSignIn else {
-            return self
-        }
-        switch self {
-        case .signedOut:
-            return .signedOut(.keyExpired)
-        case let .awaitingLogin(signInURL, _):
-            return .awaitingLogin(signInURL, reason: .keyExpired)
-        case .stopped, .starting, .awaitingApproval, .running, .failed:
-            return self
-        }
-    }
-}
-
 extension WorkspaceStore {
     static let tailnetStatusFreshnessSeconds: TimeInterval = 10
 
