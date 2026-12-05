@@ -168,18 +168,7 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     }
 }
 
-struct TailnetExpiryHint: Equatable, Sendable {
-    static let window: TimeInterval = 14 * 86400
-
-    let daysLeft: Int
-
-    init?(keyExpiry: Date?, now: Date) {
-        guard let secondsLeft = keyExpiry?.timeIntervalSince(now), secondsLeft > 0, secondsLeft <= Self.window else {
-            return nil
-        }
-        daysLeft = max(1, Int((secondsLeft / 86400).rounded()))
-    }
-
+extension TailnetExpiryHint {
     var title: String {
         daysLeft == 1 ? "Sign-in expires in 1 day" : "Sign-in expires in \(daysLeft) days"
     }

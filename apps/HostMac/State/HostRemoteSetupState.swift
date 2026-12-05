@@ -263,24 +263,10 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     }
 }
 
-struct TailnetExpiryHint: Equatable, Sendable {
-    static let window: TimeInterval = 14 * 86400
-
-    let daysLeft: Int
-
+extension TailnetExpiryHint {
     var title: String {
         daysLeft == 1 ? "Sign-in expires in 1 day" : "Sign-in expires in \(daysLeft) days"
     }
-}
-
-func tailnetExpiryHint(keyExpiry: Date?, now: Date) -> TailnetExpiryHint? {
-    guard let secondsLeft = keyExpiry?.timeIntervalSince(now),
-          secondsLeft > 0,
-          secondsLeft <= TailnetExpiryHint.window
-    else {
-        return nil
-    }
-    return TailnetExpiryHint(daysLeft: max(1, Int((secondsLeft / 86400).rounded())))
 }
 
 enum TailnetNodeNameDraft: Equatable, Sendable {

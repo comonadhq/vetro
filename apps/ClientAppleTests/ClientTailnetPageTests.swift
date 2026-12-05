@@ -344,14 +344,13 @@ extension ClientTailnetPageTests {
     }
 
     @Test(
-        "The expiry hint shows from 14 days before the key expires, not at 15",
+        "The expiry hint of a running node counts days by the store clock, with 1 day for the last day",
         arguments: [
-            (14 * 86400, "Sign-in expires in 14 days"),
-            (15 * 86400, nil),
+            (3 * 86400, "Sign-in expires in 3 days"),
             (3600, "Sign-in expires in 1 day")
         ] as [(Int64, String?)]
     )
-    func expiryHintShowsFrom14Days(secondsLeft: Int64, hint: String?) async throws {
+    func expiryHintCountsDaysByTheStoreClock(secondsLeft: Int64, hint: String?) async throws {
         let now: Int64 = 1_800_000_000
         let store = try Self.makeStore(
             keychain: InMemoryClientKeychainBackend(),

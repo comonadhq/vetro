@@ -18,7 +18,7 @@ extension HostSessionController {
     }
 
     var remoteSetupExpiryHint: TailnetExpiryHint? {
-        tailnetExpiryHint(
+        TailnetExpiryHint(
             keyExpiry: remoteSetup.nodeState.runningNode?.keyExpiry,
             now: Date(timeIntervalSince1970: TimeInterval(clock()))
         )

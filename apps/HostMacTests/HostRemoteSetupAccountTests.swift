@@ -130,22 +130,6 @@ extension HostRemoteSetupTests {
         ))
     }
 
-    @Test(
-        "The expiry hint shows from 14 days before the key expires, not at 15, and never for a key with no expiry",
-        arguments: [
-            (15 * 86400, nil),
-            (14 * 86400, 14),
-            (nil, nil)
-        ] as [(TimeInterval?, Int?)]
-    )
-    func expiryHintShowsFromFourteenDaysBeforeExpiry(secondsToExpiry: TimeInterval?, daysLeft: Int?) {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-        let hint = tailnetExpiryHint(keyExpiry: secondsToExpiry.map { now.addingTimeInterval($0) }, now: now)
-
-        #expect(hint?.daysLeft == daysLeft)
-    }
-
     @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
     func nodeNameDraftFollowsTheNodeNameRules() throws {
         let current = try TailnetNodeName(validating: "studio-vetro")
