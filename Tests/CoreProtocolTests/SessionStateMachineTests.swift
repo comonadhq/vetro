@@ -56,40 +56,34 @@ struct SessionStateMachineTests {
         }
     }
 
-    @Test("Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]")
-    func unsupportedProtocolVersionRejected() throws {
+    @Test(
+        "Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]",
+        arguments: [UInt16(1), 2, 99]
+    )
+    func unsupportedProtocolVersionRejected(version: UInt16) throws {
         var hostMachine = SessionStateMachine(role: .host)
         try hostMachine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
-
-        let v1Hello = try WireFrame(
+        let hello = try WireFrame(
             channel: .control,
-            payload: ControlMessage.hello(protocolVersion: 1, deviceName: "Legacy", supportsHEVC: true).encode()
+            payload: ControlMessage.hello(protocolVersion: version, deviceName: "Other", supportsHEVC: true).encode()
         )
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
-            _ = try hostMachine.handleIncomingFrame(v1Hello)
-        }
-
-        let futureHello = try WireFrame(
-            channel: .control,
-            payload: ControlMessage.hello(protocolVersion: 99, deviceName: "Future", supportsHEVC: true).encode()
-        )
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(99)) {
-            _ = try hostMachine.handleIncomingFrame(futureHello)
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(version)) {
+            _ = try hostMachine.handleIncomingFrame(hello)
         }
 
         var clientMachine = SessionStateMachine(role: .client)
         try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: true)
-        let v1Welcome = try WireFrame(
+        let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: 1,
-                hostName: "Legacy Mac",
+                protocolVersion: version,
+                hostName: "Other Mac",
                 displays: [],
                 inputEnabled: true
             ).encode()
         )
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(1)) {
-            _ = try clientMachine.handleIncomingFrame(v1Welcome)
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(version)) {
+            _ = try clientMachine.handleIncomingFrame(welcome)
         }
     }
 
@@ -136,6 +130,44 @@ struct SessionStateMachineTests {
         )
         #expect(throws: ProtocolError.invalidState(expected: "hostControl", actual: "clientOnlyControl")) {
             _ = try clientMachine.handleIncomingFrame(clientWrongDir)
+        }
+    }
+
+    @Test("Only the Host takes a Client sign-in request, and only after hello")
+    func clientSignInRequestNeedsHostAfterHello() throws {
+        let request = ControlMessage.clientSignInRequest(url: "https://login.tailscale.com/a/1a2b3c4d5e6f")
+        let requestFrame = try WireFrame(channel: .control, payload: request.encode())
+        let hello = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPhone",
+                supportsHEVC: true
+            ).encode()
+        )
+
+        var hostMachine = SessionStateMachine(role: .host)
+        try hostMachine.completeHandshake(peerID: "iphone-1", inputEnabled: true)
+        #expect(throws: ProtocolError.invalidState(expected: "negotiated", actual: "awaitingNegotiation")) {
+            _ = try hostMachine.handleIncomingFrame(requestFrame)
+        }
+        _ = try hostMachine.handleIncomingFrame(hello)
+        #expect(try hostMachine.handleIncomingFrame(requestFrame) == .acceptControl(request))
+
+        var clientMachine = SessionStateMachine(role: .client)
+        try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: true)
+        let welcome = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.welcome(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                hostName: "Studio Mac",
+                displays: [],
+                inputEnabled: true
+            ).encode()
+        )
+        _ = try clientMachine.handleIncomingFrame(welcome)
+        #expect(throws: ProtocolError.invalidState(expected: "hostControl", actual: "clientOnlyControl")) {
+            _ = try clientMachine.handleIncomingFrame(requestFrame)
         }
     }
 

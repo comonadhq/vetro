@@ -92,23 +92,8 @@ struct PairingFuzz {
     }
 
     func decodeMutatedSeed(rng: inout SplitMix64) -> Int {
-        var bytes = seeds[rng.nextIndex(below: seeds.count)]
-        for _ in 0 ... rng.nextIndex(below: 4) {
-            let position = rng.nextIndex(below: bytes.count + 1)
-            let byte = rng.next() & 1 == 0
-                ? Self.mutationAlphabet[rng.nextIndex(below: Self.mutationAlphabet.count)]
-                : UInt8(truncatingIfNeeded: rng.next())
-            switch rng.nextIndex(below: 3) {
-            case 0 where position < bytes.count:
-                bytes[position] = byte
-            case 1:
-                bytes.insert(byte, at: position)
-            case 2 where position < bytes.count:
-                bytes.remove(at: position)
-            default:
-                break
-            }
-        }
+        let seed = seeds[rng.nextIndex(below: seeds.count)]
+        let bytes = rng.mutate(seed, alphabet: Self.mutationAlphabet)
         guard let text = String(bytes: bytes, encoding: .utf8),
               let payload = try? PairingPayload.decodeURI(text, nowUnixSeconds: Self.nowUnixSeconds)
         else {

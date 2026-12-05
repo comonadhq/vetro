@@ -177,7 +177,32 @@ struct MessageCodecLawTests {
             .surfaceChanged(displayOutcome),
             .surfaceChanged(windowOutcome),
             .surfaceChanged(unavailableOutcome),
-            .requestSurfaceSync(requestID: requestID)
+            .requestSurfaceSync(requestID: requestID),
+            .clientSignInRequest(url: "https://login.tailscale.com/a/1a2b3c4d5e6f"),
+            .clientSignInRequest(url: Self.signInURL(byteCount: ControlMessage.maxSignInURLBytes))
         ]
+    }
+
+    @Test("Client sign-in request fails to encode and decode a URL over the byte limit")
+    func clientSignInRequestRejectsLongURL() throws {
+        let longURL = Self.signInURL(byteCount: ControlMessage.maxSignInURLBytes + 1)
+        let limitError = ProtocolError.valueOutOfRange(
+            "string exceeds \(ControlMessage.maxSignInURLBytes) UTF-8 bytes"
+        )
+        #expect(throws: limitError) {
+            _ = try ControlMessage.clientSignInRequest(url: longURL).encode()
+        }
+
+        var wire = BinaryWriter()
+        wire.writeUInt8(17)
+        try wire.writeString(longURL, maxBytes: longURL.utf8.count)
+        #expect(throws: limitError) {
+            _ = try ControlMessage.decode(wire.data)
+        }
+    }
+
+    private static func signInURL(byteCount: Int) -> String {
+        let prefix = "https://login.tailscale.com/a/"
+        return prefix + String(repeating: "c", count: byteCount - prefix.utf8.count)
     }
 }

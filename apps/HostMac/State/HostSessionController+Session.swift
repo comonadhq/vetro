@@ -240,7 +240,7 @@ extension HostSessionController {
         case let .ping(timestampMs):
             await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
         case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
-             .displaysUpdated, .windowList, .surfaceChanged:
+             .displaysUpdated, .windowList, .surfaceChanged, .clientSignInRequest:
             break
         }
     }
