@@ -8,6 +8,8 @@ import TransportCore
 
 @Suite("Host Tailscale Displaced Session Policy Rollback", .timeLimit(.minutes(1)))
 struct HostTailscalePolicyRollbackTests {
+    private static let whoisTimeoutPastSuiteTimeLimitSeconds: TimeInterval = 120
+
     @Test("Policy denial during same-key LAN reconnect ready send prevents rollback of displaced Tailscale session")
     func policyDenialDuringDisplacedLANReconnectPreventsRestoringTailscaleSession() async throws {
         let fixture = try await makeDisplacedTailscaleFixture(loginName: "alice@example.com")
@@ -273,6 +275,7 @@ struct HostTailscalePolicyRollbackTests {
             peerStore: peerStore,
             tailnetPeerVerifier: verifier,
             tailscalePeerPolicy: .anyOnlineTailnetPeer,
+            whoisTimeoutSeconds: Self.whoisTimeoutPastSuiteTimeLimitSeconds,
             remoteAddressExtractor: { _ in simulatedRemote.withLock { $0 } }
         )
         let port = try await server.listen(port: 0)
@@ -374,10 +377,6 @@ private actor ReadyDeliveryGate {
             }
             return
         }
-        let timer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            await self?.release()
-        }
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 if released || cancelled || Task.isCancelled {
@@ -392,7 +391,6 @@ private actor ReadyDeliveryGate {
         } onCancel: {
             Task { await self.markCancelled() }
         }
-        timer.cancel()
     }
 
     func waitUntilEntered() async -> Bool {
@@ -415,22 +413,17 @@ private actor ReadyDeliveryGate {
     }
 
     func waitUntilCancelled() async -> Bool {
-        if cancelled {
-            return true
-        }
-        let timer = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            await self?.timeoutCancelledWaiter()
-        }
-        let result = await withCheckedContinuation { continuation in
-            if cancelled {
-                continuation.resume(returning: true)
-            } else {
-                cancelledWaiter = continuation
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if cancelled || Task.isCancelled {
+                    continuation.resume(returning: cancelled)
+                } else {
+                    cancelledWaiter = continuation
+                }
             }
+        } onCancel: {
+            Task { await self.abandonCancelledWaiter() }
         }
-        timer.cancel()
-        return result
     }
 
     func release() {
@@ -452,8 +445,9 @@ private actor ReadyDeliveryGate {
         enteredWaiter = nil
     }
 
-    private func timeoutCancelledWaiter() {
+    private func abandonCancelledWaiter() {
         cancelledWaiter?.resume(returning: false)
         cancelledWaiter = nil
+        release()
     }
 }
