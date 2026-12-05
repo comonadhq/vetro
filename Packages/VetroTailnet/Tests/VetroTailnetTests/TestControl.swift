@@ -23,7 +23,7 @@ final class TestControl {
         self.exited = exited
     }
 
-    static func start(keyExpiryHost: String, keyExpiry: Date) async throws -> TestControl {
+    static func start(keyExpiryHost: String, keyExpiry: Date, requiringSignIn: Bool) async throws -> TestControl {
         let goModule = URL(filePath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -34,7 +34,8 @@ final class TestControl {
         process.arguments = [
             "go", "-C", goModule.path(percentEncoded: false), "run", "./cmd/vetro-testcontrol",
             "-key-expiry-host", keyExpiryHost,
-            "-key-expiry", keyExpiry.formatted(.iso8601)
+            "-key-expiry", keyExpiry.formatted(.iso8601),
+            "-require-auth=\(requiringSignIn)"
         ]
         let input = Pipe()
         let output = Pipe()
@@ -48,6 +49,15 @@ final class TestControl {
             return TestControl(url: reply.controlURL, input: input, exited: exited)
         }
         throw TestControlFailure(description: "the test control closed its output before it printed its URL")
+    }
+
+    func completeSignIn(_ signInURL: URL) async throws {
+        var request = URLRequest(url: signInURL)
+        request.httpMethod = "POST"
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw TestControlFailure(description: "the test control refused the sign-in at \(signInURL): \(response)")
+        }
     }
 
     func close() async throws {
@@ -71,8 +81,15 @@ struct TailnetPair {
     let hostSelf: TailnetSelf
 }
 
-func withTestControl(_ body: (TestControl, URL) async throws -> Void) async throws {
-    let control = try await TestControl.start(keyExpiryHost: TailnetPair.hostName, keyExpiry: TailnetPair.hostKeyExpiry)
+func withTestControl(
+    requiringSignIn: Bool = false,
+    _ body: (TestControl, URL) async throws -> Void
+) async throws {
+    let control = try await TestControl.start(
+        keyExpiryHost: TailnetPair.hostName,
+        keyExpiry: TailnetPair.hostKeyExpiry,
+        requiringSignIn: requiringSignIn
+    )
     let stateRoot = FileManager.default.temporaryDirectory.appending(path: "vetro-tailnet-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: stateRoot, withIntermediateDirectories: false)
     var failure: (any Error)?
@@ -136,7 +153,7 @@ func awaitStatus(
     }
 }
 
-private func awaitRunning(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf {
+func awaitRunning(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf {
     let status = try await awaitStatus(of: driver) { status in
         status.backendState == .running && status.selfNode?.addresses.isEmpty == false
     }

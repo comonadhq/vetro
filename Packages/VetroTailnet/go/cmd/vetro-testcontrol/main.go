@@ -30,15 +30,16 @@ const (
 func main() {
 	keyExpiryHost := flag.String("key-expiry-host", "", "host name of the node that gets -key-expiry")
 	keyExpiry := flag.String("key-expiry", "", "RFC 3339 node key expiry for -key-expiry-host")
+	requireAuth := flag.Bool("require-auth", false, "hold each new node key on NeedsLogin until a request to its /a/<code> sign-in URL")
 	flag.Parse()
 	log.SetOutput(io.Discard)
-	if err := run(*keyExpiryHost, *keyExpiry); err != nil {
+	if err := run(*keyExpiryHost, *keyExpiry, *requireAuth); err != nil {
 		fmt.Fprintln(os.Stderr, "vetro-testcontrol:", err)
 		os.Exit(1)
 	}
 }
 
-func run(keyExpiryHost, keyExpiry string) error {
+func run(keyExpiryHost, keyExpiry string, requireAuth bool) error {
 	derpMap, err := startDERPAndSTUN()
 	if err != nil {
 		return err
@@ -59,7 +60,24 @@ func run(keyExpiryHost, keyExpiry string) error {
 			go setKeyExpiry(control, nodeKey, keyExpiryHost, expiry)
 		})
 	}
-	control.HTTPTestServer = httptest.NewUnstartedServer(control)
+	mux := http.NewServeMux()
+	mux.Handle("/", control)
+	screenRegister := func(*http.Request) (int, string, string) { return 0, "", "" }
+	if requireAuth {
+		gate := newSignInGate(control)
+		mux.HandleFunc(signInPathPrefix+"{code}", gate.serveSignIn)
+		screenRegister = gate.screenRegister
+	}
+	control.MaybeRejectRequest = func(r *http.Request) (int, string, string) {
+		switch r.URL.Path {
+		case "/machine/map":
+			return renameToHostname(control, r)
+		case "/machine/register":
+			return screenRegister(r)
+		}
+		return 0, "", ""
+	}
+	control.HTTPTestServer = httptest.NewUnstartedServer(mux)
 	control.HTTPTestServer.Start()
 
 	if err := json.NewEncoder(os.Stdout).Encode(struct {
