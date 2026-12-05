@@ -252,6 +252,7 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 		t.Fatalf("StartRelay = %v", err)
 	}
 
+	openedFlowSources := map[netip.AddrPort]bool{}
 	flowPorts := map[uint16]bool{}
 	for socket := range socketsPerFamily {
 		for _, hostAddr := range hostSelf.Addresses {
@@ -262,7 +263,11 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 			defer conn.Close()
 			roundTrip(t, conn, fmt.Sprintf("%s-%d", hostAddr, socket))
 			for len(echo.sources) > 0 {
-				flowPorts[<-echo.sources] = true
+				port := <-echo.sources
+				flowPorts[port] = true
+				if source, ok := host.RelaySource(port); ok {
+					openedFlowSources[source] = true
+				}
 			}
 		}
 	}
@@ -276,10 +281,10 @@ func TestOneClientNodeHoldsFourRelayFlowsOverIPv4AndIPv6UntilTheHostClosesThem(t
 	}
 	open := openFlows()
 
-	if len(flowPorts) != 2*socketsPerFamily || len(open) != relayMaxFlowsPerNode ||
+	if len(openedFlowSources) != 2*socketsPerFamily || len(open) != relayMaxFlowsPerNode ||
 		!slices.ContainsFunc(open, netip.Addr.Is4) || !slices.ContainsFunc(open, netip.Addr.Is6) {
 		t.Fatalf("the client node opened %d flows and holds %d from %v; want %d opened and %d held over both families",
-			len(flowPorts), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
+			len(openedFlowSources), len(open), open, 2*socketsPerFamily, relayMaxFlowsPerNode)
 	}
 	for port := range flowPorts {
 		if source, ok := host.RelaySource(port); ok {
