@@ -192,7 +192,12 @@ actor TailnetNodeRuntime {
         guard resetting == generation else {
             return
         }
-        try removeStateFiles()
+        do throws(TailnetDriverError) {
+            try removeStateFiles()
+        } catch {
+            publish(tailnetNodeState(from: .failure(error), now: now()))
+            throw error
+        }
         publish(.signedOut(.notSignedIn))
     }
 

@@ -208,6 +208,35 @@ struct TailnetSignOutTests {
         #expect(try stateFiles(in: stateDirectory).isEmpty)
         try FileManager.default.removeItem(at: stateDirectory)
     }
+
+    @Test("A Sign Out whose state files stay ends in a failed state, not Running")
+    func signOutWithStateFilesThatStay() async throws {
+        let unreadableStateDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-sign-out-file-\(UUID().uuidString)")
+        try Data("not a directory".utf8).write(to: unreadableStateDirectory)
+        let driver = try FakeTailnetNodeDriver(
+            status: runningStatus(signer: "owner@example.com", hostNode: "CLIENTNODE1")
+        )
+        let tailnet = ClientTailnet(
+            driver: driver,
+            configuration: TailnetNodeConfiguration(
+                nodeName: .vetroNode(deviceName: "Alex iPhone"),
+                stateDirectory: unreadableStateDirectory,
+                stateKey: SymmetricKey(size: .bits256)
+            ),
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
+        )
+        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+
+        await #expect(throws: TailnetSignOutError.stateFilesRemain(.stateUnreadable)) {
+            try await tailnet.signOut()
+        }
+
+        var states = await tailnet.stateUpdates().makeAsyncIterator()
+        let stateAfterSignOut = await states.next()
+        #expect(stateAfterSignOut == .failed(.stateUnreadable))
+        try FileManager.default.removeItem(at: unreadableStateDirectory)
+    }
 }
 
 private let tailnetClientAddress = "100.64.0.2"
