@@ -91,7 +91,9 @@ extension HostSessionController {
 
     var remoteSetupActions: [RemoteSetupAction] {
         let stepActions = remoteSetupStep.action.map { [$0] } ?? []
-        let hasStateToSignOut = tailnetSettings.hasStoredSignIn || remoteSetup.signOutFailure != nil
+        let hasStateToSignOut = tailnetSettings.hasStoredSignIn
+            || remoteSetup.signOutFailure != nil
+            || remoteSetup.nodeState == .awaitingApproval
         guard hasStateToSignOut, !stepActions.contains(.signOut) else {
             return stepActions
         }

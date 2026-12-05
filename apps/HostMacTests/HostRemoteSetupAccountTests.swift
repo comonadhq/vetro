@@ -152,6 +152,35 @@ extension HostRemoteSetupTests {
         try FileManager.default.removeItem(at: stateFile)
     }
 
+    @Test("After a Sign Out whose logout fails, a retried sign-in that waits for approval still offers Sign Out")
+    func retriedSignInThatWaitsForApprovalOffersSignOut() async throws {
+        let offlineLogout = TailnetDriverError.library(code: 7, message: "control is unreachable")
+        let driver = HostFakeTailnetDriver(status: .success(TailnetNodeStatus(
+            backendState: .needsMachineAuth,
+            signInURL: nil,
+            selfNode: nil,
+            homeRelayRegion: nil,
+            peers: []
+        )))
+        await driver.failLogouts(with: offlineLogout)
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
+        await controller.performRemoteSetupAction(.signOut)
+        await controller.confirmTailnetSignOut()
+        let failure = controller.remoteSetup.signOutFailure
+        let retry = controller.remoteSetupStep.action
+
+        await controller.performRemoteSetupAction(retry ?? .retry)
+        controller.applyTailnetNodeState(.awaitingApproval)
+
+        #expect(failure == .logoutFailed(offlineLogout))
+        #expect(retry == .signIn)
+        #expect(controller.remoteSetupActions == [.openAdminConsole, .signOut])
+        await controller.stopHosting()
+    }
+
     @Test("A node name draft passes only as a new lowercase label of 63 bytes or fewer that ends in -vetro")
     func nodeNameDraftFollowsTheNodeNameRules() throws {
         let current = try TailnetNodeName(validating: "studio-vetro")

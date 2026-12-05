@@ -23,9 +23,14 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
     private(set) var startedNodeNames: [TailnetNodeName] = []
     private var statusResult: Result<TailnetNodeStatus, TailnetDriverError>
     private var statusGate: HostTestPauseGate?
+    private var logoutFailure: TailnetDriverError?
 
     init(status: Result<TailnetNodeStatus, TailnetDriverError>) {
         statusResult = status
+    }
+
+    func failLogouts(with error: TailnetDriverError) {
+        logoutFailure = error
     }
 
     func pauseNextStatusRead(on gate: HostTestPauseGate) {
@@ -69,6 +74,9 @@ actor HostFakeTailnetDriver: TailnetNodeDriver {
 
     func logout() async throws(TailnetDriverError) {
         calls.append(.logout)
+        if let logoutFailure {
+            throw logoutFailure
+        }
     }
 
     func stop() async {
