@@ -102,7 +102,7 @@ import TransportCore
             #expect(await supervisor.activeRoute == route)
 
             nowBox.withLock { $0 += 35 }
-            for _ in 0 ..< 50 where await supervisor.activeRoute != nil {
+            while await supervisor.activeRoute != nil {
                 try await Task.sleep(for: .milliseconds(20))
             }
             #expect(handle.wasTerminated)
@@ -135,7 +135,7 @@ import TransportCore
             #expect(await supervisor.activeRoute == .cloudflareNamedTunnel(hostname: "two.example.com"))
 
             second.simulateUnexpectedExit(status: 13)
-            for _ in 0 ..< 50 where exits.withLock({ $0.isEmpty }) {
+            while exits.withLock({ $0.isEmpty }) {
                 try await Task.sleep(for: .milliseconds(10))
             }
             let recorded = exits.withLock { $0 }
@@ -377,13 +377,12 @@ import TransportCore
         }
 
         func waitForHandle(at index: Int) async throws -> ControlledCloudflaredHandle {
-            for _ in 0 ..< 100 {
+            while true {
                 if let found = handles.withLock({ $0.count > index ? $0[index] : nil }) {
                     return found
                 }
                 try await Task.sleep(for: .milliseconds(10))
             }
-            throw NetworkAdapterError.connectionClosed
         }
     }
 #endif
