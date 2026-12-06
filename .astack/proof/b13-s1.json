@@ -222,6 +222,10 @@
     {
       "path": "Tests/NetworkAdaptersTests/TransportIntegrationCongestionTests.swift",
       "obligation": "PROBE-TTL-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift",
+      "obligation": "PROBE-TTL-1"
     }
   ],
   "domain": {
