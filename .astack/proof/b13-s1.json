@@ -218,6 +218,10 @@
     {
       "path": "docs/reference/b13-s1-timing-contract.md",
       "obligation": "QUIC-NAME-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationCongestionTests.swift",
+      "obligation": "PROBE-TTL-1"
     }
   ],
   "domain": {
