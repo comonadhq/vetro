@@ -22,6 +22,7 @@ struct HostKitContrastTests {
         #expect(failures.isEmpty)
     }
 
+    @MainActor
     @Test("The Sharing and View-Only badge words reach 4.5:1 on the menu bar canvas", arguments: [false, true])
     func sharingBadgeWordsMeetTextContrast(isViewOnly: Bool) {
         let tone = HostMenuBarView.sharingBadgeTone(isViewOnly: isViewOnly)
