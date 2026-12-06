@@ -402,6 +402,10 @@
     {
       "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
       "obligation": "PANES-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
+      "obligation": "PANES-1"
     }
   ],
   "domain": {
