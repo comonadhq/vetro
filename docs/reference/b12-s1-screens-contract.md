@@ -69,6 +69,7 @@ The references are input only. This document uses a neutral key for each referen
 - `deckBarItems(for:)` gives the bar items and the More items for one pose, width and sign-in offer (`apps/ClientApple/UI/Deck/DeckBar.swift`). It is a pure function.
 - The bar keeps its first slot for the shortcut bar. Each offered action shows one time, in the bar or in More.
 - At a width of 700 pt or more, Input Check, Connection Check and the sign-in action join the bar. Below that width, they stay in More with Disconnect.
+- When the bar is too narrow, Display and Focus moves to More first, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `WorkspaceStatusPill` shows the Mac name, the route word and a View-Only or Read-Only badge (`apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift`).
 - `MacKeyboardView.layout(page:functionRow:width:)` gives the function row, the number row, 3 character rows and a modifier row with the 4 arrow keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).

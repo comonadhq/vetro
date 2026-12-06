@@ -67,6 +67,14 @@ struct DeckBarTests {
         }
     }
 
+    @Test("The bar keeps the drag zoom control at each narrow deck width, also in a 178 pt fold pane")
+    func barKeepsTheDragZoomControlAtNarrowWidths() {
+        for width in Self.narrowDeckWidths {
+            let bar = deckBarItems(for: DeckContext(pose: .portrait, width: width, offersSignIn: true))
+            #expect((bar.leading + bar.trailing).contains(.action(.zoom)), "zoom at \(width) pt")
+        }
+    }
+
     @Test("Each offered deck action shows one time, in the bar or in More [control:deck-shows-each-action-once]")
     func eachOfferedActionShowsOnce() {
         let widths = Self.narrowDeckWidths + [393, DeckBar.roomyWidth - 1, DeckBar.roomyWidth, 1024]

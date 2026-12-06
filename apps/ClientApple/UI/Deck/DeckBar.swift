@@ -49,7 +49,7 @@ struct DeckContext: Equatable, Sendable {
 struct DeckBar: Equatable, Sendable {
     static let roomyWidth: CGFloat = 700
     static let overflowOrder: [DeckAction] = [
-        .signIn, .connectionCheck, .inputCheck, .zoom, .displayFocus, .inputSwitch
+        .signIn, .connectionCheck, .inputCheck, .displayFocus, .inputSwitch, .zoom
     ]
 
     let edge: DeckBarEdge
