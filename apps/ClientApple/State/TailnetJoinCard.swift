@@ -2,7 +2,7 @@ import Foundation
 import TransportCore
 
 enum TailnetJoinAction: Equatable, Sendable {
-    case upgrade
+    case upgrade(RouteDenial)
     case turnOn
     case signIn
     case continueSignIn(URL)

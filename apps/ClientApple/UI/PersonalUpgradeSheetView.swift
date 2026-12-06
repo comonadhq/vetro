@@ -40,15 +40,18 @@ struct PersonalUpgradeSheetView: View {
                     }
                 }
 
-                Section("Plans") {
-                    planRow(
-                        productID: .personalYearly,
-                        subtitle: "Annual subscription with unlimited Macs and Device Groups"
-                    )
-                    planRow(
-                        productID: .personalLifetime,
-                        subtitle: "One-time unlock for unlimited Macs and Device Groups"
-                    )
+                Section {
+                    ForEach(PersonalUpgradePlanRow.rows(for: store.availableProducts)) { row in
+                        planRow(row)
+                    }
+                } header: {
+                    Text("Plans")
+                } footer: {
+                    if let countryLine = PersonalUpgradeCopy.appStoreCountryLine(
+                        countryCode: store.storefrontCountryCode
+                    ) {
+                        Text(countryLine)
+                    }
                 }
 
                 Section {
@@ -74,19 +77,18 @@ struct PersonalUpgradeSheetView: View {
         }
     }
 
-    private func planRow(productID: StoreKitProductID, subtitle: String) -> some View {
-        let info = store.availableProducts.first { $0.id == productID.rawValue }
-        return HStack {
+    private func planRow(_ row: PersonalUpgradePlanRow) -> some View {
+        HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(info?.displayName ?? productID.fallbackTitle)
+                Text(row.title)
                     .font(.subheadline.weight(.semibold))
-                Text(subtitle)
+                Text(row.productID.planSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(info?.displayPrice ?? productID.fallbackPrice) {
-                buy(productID)
+            Button(row.price) {
+                buy(row.productID)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
@@ -130,6 +132,27 @@ struct PersonalUpgradeSheetView: View {
             } else {
                 statusMessage = "No active Vetro Personal purchase was found."
             }
+        }
+    }
+}
+
+struct PersonalUpgradePlanRow: Identifiable {
+    let productID: StoreKitProductID
+    let title: String
+    let price: String
+
+    var id: String {
+        productID.rawValue
+    }
+
+    static func rows(for products: [StoreKitProductInfo]) -> [Self] {
+        StoreKitProductID.allCases.map { productID in
+            let product = products.first { $0.id == productID.rawValue }
+            return Self(
+                productID: productID,
+                title: product?.displayName ?? productID.fallbackTitle,
+                price: product?.displayPrice ?? productID.fallbackPrice
+            )
         }
     }
 }

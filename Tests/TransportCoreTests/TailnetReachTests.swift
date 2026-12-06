@@ -77,12 +77,12 @@ struct TailnetReachTests {
         #expect(try reachHost(Self.input(isRemoteAccessOn: false)) == .turnOn)
     }
 
-    @Test("On Free the included Host follows its node and peer state, and an extra Host gives Upgrade")
+    @Test("On Free the included Host follows its node and peer state, and an extra Host gives Upgrade with its denial")
     func freeReachesOnlyTheIncludedHost() throws {
         #expect(try reachHost(Self.input(allowance: .free(.included))) == .ready)
         #expect(try reachHost(Self.input(allowance: .free(.included), node: .stopped)) == .signIn)
-        #expect(try reachHost(Self.input(allowance: .free(.extra))) == .upgrade)
-        #expect(try reachHost(Self.input(allowance: .free(.extra), session: .tailnet)) == .upgrade)
+        #expect(try reachHost(Self.input(allowance: .free(.extra))) == .upgrade(.extraHost))
+        #expect(try reachHost(Self.input(allowance: .free(.extra), session: .tailnet)) == .upgrade(.extraHost))
     }
 
     private static let tailnet = "tail1a2b3.ts.net"
@@ -130,7 +130,7 @@ struct TailnetReachTests {
         let otherTailnet = try node(tailnet: "tail9z9z9.ts.net")
         return try [
             (input(allowance: .free(.extra), hasRoute: false), .lanOnly),
-            (input(allowance: .free(.extra), isRemoteAccessOn: false), .upgrade),
+            (input(allowance: .free(.extra), isRemoteAccessOn: false), .upgrade(.extraHost)),
             (input(isRemoteAccessOn: false, node: .stopped), .turnOn),
             (input(node: .stopped), .signIn),
             (input(node: .signedOut(.keyExpired)), .signIn),

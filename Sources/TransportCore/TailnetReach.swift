@@ -79,7 +79,7 @@ public enum TailnetReachFailure: Equatable, Sendable {
 /// How this Client reaches one paired Host over the tailnet. Each case leads to one next action.
 public enum TailnetReach: Equatable, Sendable {
     case lanOnly
-    case upgrade
+    case upgrade(RouteDenial)
     case turnOn
     case signIn
     case finishSignIn(URL)
@@ -98,8 +98,8 @@ public func reachHost(_ input: TailnetReachInput) -> TailnetReach {
         return .lanOnly
     }
     switch routeAccess(.tailnet(hostRoute), for: input.allowance) {
-    case .needsPersonal:
-        return .upgrade
+    case let .needsPersonal(denial):
+        return .upgrade(denial)
     case .allowed:
         break
     }

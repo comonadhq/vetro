@@ -22,12 +22,8 @@ struct TailnetReachSummary: Equatable, Sendable {
                 line: "\(hostName) has no tailnet route. Scan its Remote Setup code to add one.",
                 action: nil
             )
-        case .upgrade:
-            self.init(
-                word: "Upgrade",
-                line: "Vetro Personal adds remote access. The local network pairing stays.",
-                action: .upgrade
-            )
+        case let .upgrade(denial):
+            self.init(word: "Upgrade", line: UpgradePromptReason(denial).headline, action: .upgrade(denial))
         case .turnOn:
             self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
         case .signIn:

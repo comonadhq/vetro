@@ -4,7 +4,7 @@ import TransportCore
 
 struct TailnetPageView: View {
     let store: WorkspaceStore
-    let onUpgrade: () -> Void
+    let onUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in

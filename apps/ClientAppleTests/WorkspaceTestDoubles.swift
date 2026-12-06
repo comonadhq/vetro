@@ -333,6 +333,11 @@ final class CountingStoreKitClient: StoreKitBillingClient, Sendable {
         }
     }
 
+    func storefrontCountryCode() async -> String? {
+        state.withLock { $0.callCount += 1 }
+        return nil
+    }
+
     func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
         state.withLock { current in
             current.callCount += 1

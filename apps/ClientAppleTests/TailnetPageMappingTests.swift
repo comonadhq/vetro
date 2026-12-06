@@ -139,8 +139,12 @@ struct TailnetPageMappingTests {
         return [
             (.lanOnly, summary("LAN only", "Studio Mac has no tailnet route. Scan its Remote Setup code to add one.")),
             (
-                .upgrade,
-                summary("Upgrade", "Vetro Personal adds remote access. The local network pairing stays.", .upgrade)
+                .upgrade(.extraHost),
+                summary(
+                    "Upgrade",
+                    "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs.",
+                    .upgrade(.extraHost)
+                )
             ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
             (.signIn, summary("Sign in", "Sign in once on this device to join the tailnet of Studio Mac.", .signIn)),

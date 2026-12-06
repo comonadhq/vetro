@@ -61,7 +61,7 @@ struct ClientCloudflareTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
             _ = try await store.pairWithQRURI(cfURI)
         }
-        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
 
         billingClient.setVerifiedEntitlements([
             VerifiedEntitlement(productID: StoreKitProductID.personalLifetime.rawValue, expirationDate: nil)
@@ -108,7 +108,7 @@ struct ClientCloudflareTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
             _ = try await store.pairWithQRURI(tunnelURI)
         }
-        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
         store.upgradePromptReason = nil
         let included = PairedHostRecord(
             hostName: "Cloud Mac",
@@ -122,12 +122,12 @@ struct ClientCloudflareTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
             try await store.connect(to: included, preferredRoute: tunnelRoute)
         }
-        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
         store.upgradePromptReason = nil
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
             try await store.connect(to: included)
         }
-        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
         #expect(startedTransports.withLock { $0 } == 0)
     }
 
@@ -179,7 +179,7 @@ struct ClientCloudflareTests {
 
         #expect(!store.connectionState.isConnected)
         #expect(store.activeTransportRoute == nil)
-        #expect(store.upgradePromptReason == .remoteTransport)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
         #expect(store.pairedHosts.contains { $0.publicKeyHex == paired.publicKeyHex })
     }
 

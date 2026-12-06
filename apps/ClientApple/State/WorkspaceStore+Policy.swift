@@ -3,17 +3,6 @@ import CryptoNoise
 import Foundation
 import TransportCore
 
-extension UpgradePromptReason {
-    init(_ denial: RouteDenial) {
-        switch denial {
-        case .extraHost:
-            self = .additionalHost
-        case .cloudflareTunnel:
-            self = .remoteTransport
-        }
-    }
-}
-
 extension WorkspaceStore {
     func loadDeviceGroups() async {
         do {
@@ -60,6 +49,7 @@ extension WorkspaceStore {
 
     func loadStoreProducts() async {
         availableProducts = await entitlementAdapter.loadProducts()
+        storefrontCountryCode = await entitlementAdapter.loadStorefrontCountryCode()
     }
 
     @discardableResult

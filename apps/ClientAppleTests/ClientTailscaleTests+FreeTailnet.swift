@@ -147,7 +147,7 @@ extension ClientTailscaleTests {
         #expect(await driver.openNodeSockets == 0)
     }
 
-    @Test("On Free the Tailscale page offers sign-in, and Connection Check probes Tailscale of the included Host only")
+    @Test("On Free the first Host card offers sign-in, an extra Host card offers Upgrade, and only the first is probed")
     func freeShowsTailscaleReachOfTheIncludedHost() async throws {
         let probedHosts = Mutex<[String]>([])
         let store = try makeStore(
@@ -165,8 +165,12 @@ extension ClientTailscaleTests {
         let hosts = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey)
 
         #expect(store.tailnetPageStatus().action == .signIn)
-        #expect(store.tailnetReach(for: hosts.included) == .signIn)
-        #expect(store.tailnetReach(for: hosts.extra) == .upgrade)
+        let includedReach = store.tailnetReach(for: hosts.included)
+        let extraReach = store.tailnetReach(for: hosts.extra)
+        let includedCard = TailnetJoinCard(reach: includedReach, hostName: "Studio Mac", isStalled: false)
+        let extraCard = TailnetJoinCard(reach: extraReach, hostName: "MacBook Pro", isStalled: false)
+        #expect(includedCard?.action?.title == "Sign in to your tailnet")
+        #expect(extraCard?.action == .upgrade(.extraHost))
 
         await store.runConnectionCheck(for: hosts.included, timeoutSeconds: 2.0)
         #expect(store.diagnosticResults.map(\.status) == [.reachable(latencyMs: 4)])

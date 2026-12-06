@@ -31,7 +31,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .tailnetPeerDenied:
             "This Mac does not allow this device on its tailnet."
         case .tierLimitReached:
-            "Free includes 1 paired Mac on local network. Upgrade to Vetro Personal for unlimited Macs."
+            "Free includes 1 Mac on the local network or Tailscale. Upgrade to Vetro Personal for unlimited Macs."
         case .routeNeedsPersonal(.extraHost):
             "Free includes Tailscale for 1 Mac. Remote access to this Mac requires Vetro Personal. "
                 + "Your local network pairings stay active."

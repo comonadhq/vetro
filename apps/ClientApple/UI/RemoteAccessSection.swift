@@ -2,7 +2,7 @@ import SwiftUI
 
 struct RemoteAccessSection: View {
     let store: WorkspaceStore
-    let onUpgrade: () -> Void
+    let onUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
         Section("Remote Access") {

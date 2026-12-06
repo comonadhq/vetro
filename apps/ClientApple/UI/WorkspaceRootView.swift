@@ -268,7 +268,7 @@ struct WorkspaceRootView: View {
         TailnetActionScope(
             store: store,
             retryHost: nil,
-            onUpgrade: { store.upgradePromptReason = .remoteTransport },
+            onUpgrade: { store.upgradePromptReason = $0 },
             onOpenSignIn: { store.tailnetSignInSheet = $0 },
             content: { perform in
                 utilityStripControls(

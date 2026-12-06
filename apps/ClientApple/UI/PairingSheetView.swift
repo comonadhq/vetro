@@ -399,8 +399,8 @@ private extension PairingSheetView {
         .padding()
     }
 
-    func openUpgrade() {
-        store.upgradePromptReason = .remoteTransport
+    func openUpgrade(_ reason: UpgradePromptReason) {
+        store.upgradePromptReason = reason
         dismiss()
     }
 

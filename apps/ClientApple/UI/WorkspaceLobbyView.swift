@@ -29,7 +29,7 @@ struct WorkspaceLobbyView: View {
                     discoveredHostsSection
                 }
 
-                RemoteAccessSection(store: store, onUpgrade: { onOpenUpgrade(.remoteTransport) })
+                RemoteAccessSection(store: store, onUpgrade: onOpenUpgrade)
                 securityAndTierSection
             }
             .navigationTitle("Vetro")
@@ -108,7 +108,7 @@ struct WorkspaceLobbyView: View {
                     reach: reach,
                     hostName: host.hostName,
                     retryHost: host,
-                    onUpgrade: { host.tailscaleRoute.map { openUpgrade(for: $0, to: host) } },
+                    onUpgrade: onOpenUpgrade,
                     onOpenSignIn: onOpenTailnetSignIn
                 )
                 .buttonStyle(.borderless)
@@ -223,12 +223,6 @@ struct WorkspaceLobbyView: View {
         case .allowed:
             Task { try? await store.connect(to: host, preferredRoute: route) }
         case let .needsPersonal(denial):
-            onOpenUpgrade(UpgradePromptReason(denial))
-        }
-    }
-
-    private func openUpgrade(for route: TransportRoute, to host: PairedHostRecord) {
-        if case let .needsPersonal(denial) = store.access(to: host, over: route) {
             onOpenUpgrade(UpgradePromptReason(denial))
         }
     }
