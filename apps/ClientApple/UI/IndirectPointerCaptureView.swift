@@ -327,7 +327,20 @@ private extension IndirectPointerCaptureUIView {
             videoSize: store.videoRenderer.videoSize,
             cursor: &store.cursorState
         )
-        store.enqueueTrackpadOutput(output, allowWhileUnfocused: wasDragging)
+        if store.isWorkspaceFocused, store.isEffectiveInputEnabled {
+            store.enqueueTrackpadOutput(output)
+        } else if wasDragging {
+            let releases = output.events.filter {
+                if case .pointerButton(_, isDown: false, _, _) = $0 {
+                    return true
+                }
+                return false
+            }
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: releases, haptic: nil),
+                allowWhileUnfocused: true
+            )
+        }
     }
 
     func handleDirectTouchesCancelled(_ directTouches: [UITouch]) {

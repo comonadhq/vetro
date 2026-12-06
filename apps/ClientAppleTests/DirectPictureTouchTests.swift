@@ -225,6 +225,96 @@ struct DirectPictureTouchTests {
         #expect(abs(store.cursorState.zoomScale - 2.0) < 0.001)
         #expect(await transport.sentInputEvents.isEmpty)
     }
+
+    @Test("Drag lift move obeys send-time focus check")
+    func dragLiftMoveObeysFocusCheck() async throws {
+        let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let view = IndirectPointerCaptureUIView(store: store)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
+        view.touchesBegan([finger], with: nil)
+        finger.location = CGPoint(x: 120, y: 90)
+        view.touchesMoved([finger], with: nil)
+        await transport.waitUntilFirstInputPaused()
+
+        finger.location = CGPoint(x: 280, y: 90)
+        view.touchesEnded([finger], with: nil)
+        store.updateWorkspaceFocus(false)
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let sent = await transport.sentInputEvents
+        let reachedLiftPoint = sent.contains { event in
+            if case let .pointerMove(x, _) = event {
+                return x > 0.8
+            }
+            return false
+        }
+        #expect(reachedLiftPoint == false)
+    }
+
+    @Test("Fast drag button-up stays on the drag surface revision before down dispatches")
+    func dragButtonUpUsesDragSurfaceRevision() async throws {
+        let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        store.enqueueInputEvents([.pointerMove(normalizedX: 0.1, normalizedY: 0.1)])
+        await transport.waitUntilFirstInputPaused()
+
+        let info2 = try DisplaySurfaceInfo(
+            displayID: 2,
+            isVirtual: false,
+            aspect: nil,
+            width: 320,
+            height: 180,
+            scaleFactor: 2
+        )
+        try await transport.enqueueInbound(
+            TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: info2, surfaceRevision: 2)
+        )
+        try await transport.enqueueInbound(
+            TestVideoEncoderHelper.makeVideoWireFrame(surfaceRevision: 2, sequence: 99, isKeyframe: true)
+        )
+        let deadline = ContinuousClock.now + .seconds(2)
+        while store.readyInputSurfaceRevision != 2 {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for surface revision 2")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.readyInputSurfaceRevision == 2)
+
+        let view = IndirectPointerCaptureUIView(store: store)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
+        view.touchesBegan([finger], with: nil)
+        finger.location = CGPoint(x: 120, y: 90)
+        view.touchesMoved([finger], with: nil)
+        finger.location = CGPoint(x: 200, y: 90)
+        view.touchesEnded([finger], with: nil)
+
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let inputs = await transport.sentSurfaceInputs
+        let downInput = inputs.first {
+            if case .pointerButton(.left, true, _, _) = $0.event {
+                return true
+            }
+            return false
+        }
+        let upInput = inputs.first {
+            if case .pointerButton(.left, false, _, _) = $0.event {
+                return true
+            }
+            return false
+        }
+        #expect(downInput?.surfaceRevision == 2)
+        #expect(upInput?.surfaceRevision == 2)
+    }
 }
 
 private final class SyntheticDirectTouch: UITouch {
@@ -258,9 +348,10 @@ private extension DirectPictureTouchTests {
     func makeConnectedStore(
         faceIDLockController: FaceIDLockController = FaceIDLockController(
             preferences: InMemoryClientPreferenceBackend()
-        )
+        ),
+        pauseFirstInput: Bool = false
     ) async throws -> (WorkspaceStore, GatedOrderTransport) {
-        let transport = GatedOrderTransport(pauseFirstInput: false)
+        let transport = GatedOrderTransport(pauseFirstInput: pauseFirstInput)
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
