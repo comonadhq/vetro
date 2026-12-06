@@ -6,7 +6,7 @@ This document maps the criteria of B04/S1 to automated Swift Testing controls.
 
 - Client reconnects in `LAN -> Tailscale -> Cloudflare` order on LAN loss, keeps live Bonjour, preserves remote Sessions on Wi-Fi return, and updates banners [criterion:FO-ORDER-1].
 - Client closes failed post-probe candidates, tries remaining routes in the cycle, and waits on exhaustion until an eligible path change resets backoff [criterion:FO-ORDER-2].
-- Client invalidates stale recovery on host switch, lock, revocation, `.hostBusy`, or downgrade, opens 0 remote sockets on Free, and scopes Access errors [criterion:FO-ORDER-3].
+- Client invalidates stale recovery on host switch, lock, revocation, `.hostBusy`, or downgrade, and scopes Access errors. On Free it opens remote sockets only for the tailnet route of the included Host [criterion:FO-ORDER-3].
 - Concurrent probes cancel lower-ranked checks with 0 leaked sockets or duplicate sessions, and reclaim abandoned probe binds within 10 seconds [criterion:FO-PROBE-1].
 - Abrupt or silent `/v1/ws/control` drops or fatal `/v1/ws/media` errors close both Dual-WSS lanes within 3 seconds and release held Host inputs [criterion:FO-WSS-DROP-1].
 - Host serializes `inputEngine.endSession`, flushes pending input releases before replacement input, and blocks late old-session callbacks [criterion:FO-WSS-DROP-2].
