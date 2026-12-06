@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import StoreKit
+import TransportCore
 #if canImport(UIKit)
     import UIKit
 #endif
@@ -29,21 +30,12 @@ enum StoreKitProductID: String, CaseIterable, Sendable {
     case personalYearly = "uk.co.comonad.vetro.personal.yearly"
     case personalLifetime = "uk.co.comonad.vetro.personal.lifetime"
 
-    var fallbackPrice: String {
+    var planSubtitle: String {
         switch self {
         case .personalYearly:
-            "$24.99 / year"
+            "Yearly subscription for unlimited Macs, Device Groups and your own Cloudflare Tunnel"
         case .personalLifetime:
-            "$49.99 once"
-        }
-    }
-
-    var fallbackTitle: String {
-        switch self {
-        case .personalYearly:
-            "Vetro Personal Yearly"
-        case .personalLifetime:
-            "Vetro Personal Lifetime"
+            "One-time purchase for unlimited Macs, Device Groups and your own Cloudflare Tunnel"
         }
     }
 }
@@ -54,27 +46,40 @@ enum HostAccessLevel: Equatable, Sendable {
 }
 
 enum UpgradePromptReason: Equatable, Sendable {
-    case additionalHost
+    case additionalHost(includedHostName: String?)
     case deviceGroups
-    case remoteTransport
+    case cloudflareTunnel
     case readOnlyHost(hostName: String)
     case manual
 
-    var headline: String {
-        switch self {
-        case .additionalHost:
-            "Free includes 1 paired Mac on local network."
-        case .deviceGroups:
-            "Organize Macs with Device Groups in Vetro Personal."
-        case .remoteTransport:
-            "Remote access over Tailscale or Cloudflare Tunnel requires Vetro Personal. "
-                + "Your local network pairings stay active."
-        case let .readOnlyHost(hostName):
-            "\(hostName) is currently in read-only mode."
-        case .manual:
-            "Unlock unlimited Macs, Tailscale and Cloudflare Tunnel remote access, and Device Groups."
+    init(_ denial: RouteDenial, includedHostName: String?) {
+        switch denial {
+        case .extraHost:
+            self = .additionalHost(includedHostName: includedHostName)
+        case .cloudflareTunnel:
+            self = .cloudflareTunnel
         }
     }
+
+    var headline: String {
+        switch self {
+        case let .additionalHost(includedHostName?):
+            "\(Self.freeLimit) Your included Mac is \(includedHostName). Vetro Personal adds unlimited Macs."
+        case .additionalHost(nil):
+            "\(Self.freeLimit) Vetro Personal adds unlimited Macs."
+        case .deviceGroups:
+            "Organize Macs with Device Groups in Vetro Personal."
+        case .cloudflareTunnel:
+            "Your own Cloudflare Tunnel needs Vetro Personal. "
+                + "Free still reaches 1 Mac on the local network or Tailscale."
+        case let .readOnlyHost(hostName):
+            "\(hostName) is read-only. \(Self.freeLimit)"
+        case .manual:
+            "Unlock unlimited Macs, Device Groups and your own Cloudflare Tunnel."
+        }
+    }
+
+    private static let freeLimit = "Free includes 1 Mac on the local network or Tailscale."
 }
 
 enum PurchaseOutcome: Equatable, Sendable {
@@ -84,45 +89,29 @@ enum PurchaseOutcome: Equatable, Sendable {
     case failed(String)
 }
 
-struct StoreKitProductInfo: Equatable, Identifiable, Sendable {
-    let id: String
-    let displayName: String
-    let displayPrice: String
-}
-
-enum StoreKitPurchaseResult: Equatable, Sendable {
-    case verified(productID: String)
-    case pending
-    case userCancelled
-    case unverified(String)
-}
-
 enum PersonalUpgradeCopy {
     static let title = "Vetro Personal"
-    static let subtitle =
-        "Control unlimited Macs over LAN, Tailscale, or Cloudflare Tunnel and organize them into Device Groups."
+    static let subtitle = "Control unlimited Macs, organize them into Device Groups and use your own Cloudflare Tunnel."
     static let readOnlyNote = "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel = "Restore Purchases"
     static let pendingLabel = "Purchase is pending approval. Your tier will update once approved."
+    static let pricesUnavailable = "Prices are not available right now."
+    static let noPlansForSale = "The App Store has no Vetro Personal plans for this country or region."
+    static let retryLabel = "Try Again"
+
+    static func appStoreCountryLine(countryCode: String?) -> String? {
+        guard let countryCode, let country = Locale(identifier: "en").localizedString(forRegionCode: countryCode) else {
+            return nil
+        }
+        return "App Store country or region: \(country)"
+    }
 
     static var appStoreVisibleStrings: [String] {
-        [
-            title,
-            subtitle,
-            readOnlyNote,
-            restoreLabel,
-            pendingLabel,
-            StoreKitProductID.personalYearly.fallbackTitle,
-            StoreKitProductID.personalYearly.fallbackPrice,
-            StoreKitProductID.personalLifetime.fallbackTitle,
-            StoreKitProductID.personalLifetime.fallbackPrice
-        ]
+        [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
+            + StoreKitProductID.allCases.map(\.planSubtitle)
+            + [UpgradePromptReason.additionalHost(includedHostName: nil), .deviceGroups, .cloudflareTunnel, .manual]
+            .map(\.headline)
     }
-}
-
-struct VerifiedEntitlement: Equatable, Sendable {
-    let productID: String
-    let expirationDate: Date?
 }
 
 struct ClientEntitlementSnapshot: Equatable, Sendable {
@@ -179,22 +168,31 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         tier != .free
     }
 
-    var canUseBYORemote: Bool {
-        tier != .free
-    }
-
     var canUseManagedRelay: Bool {
         false
     }
 
+    func hostAllowance(forHostPublicKeyHex publicKeyHex: String, in hosts: [PairedHostRecord]) -> HostAllowance {
+        switch tier {
+        case .personalYearly, .personalLifetime:
+            return .personal
+        case .selfBuilt:
+            return .selfBuilt
+        case .free:
+            guard let included = includedHost(in: hosts), included.publicKeyHex != publicKeyHex else {
+                return .free(.included)
+            }
+            return .free(.extra)
+        }
+    }
+
     func accessLevel(for host: PairedHostRecord, in hosts: [PairedHostRecord]) -> HostAccessLevel {
-        if hasUnlimitedHosts {
-            return .fullControl
+        switch hostAllowance(forHostPublicKeyHex: host.publicKeyHex, in: hosts) {
+        case .free(.extra):
+            .readOnlyDueToTierLimit
+        case .free(.included), .personal, .selfBuilt:
+            .fullControl
         }
-        guard let primary = primaryLANHost(in: hosts) else {
-            return .fullControl
-        }
-        return host.publicKeyHex == primary.publicKeyHex ? .fullControl : .readOnlyDueToTierLimit
     }
 
     func canPairHost(publicKeyHex: String, existingHosts: [PairedHostRecord]) -> Bool {
@@ -204,25 +202,17 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         return existingHosts.contains { $0.publicKeyHex == publicKeyHex }
     }
 
-    private func primaryLANHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
-        hosts.min { lhs, rhs in
+    func includedHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
+        guard tier == .free else {
+            return nil
+        }
+        return hosts.min { lhs, rhs in
             if lhs.pairedAtUnixSeconds != rhs.pairedAtUnixSeconds {
                 return lhs.pairedAtUnixSeconds < rhs.pairedAtUnixSeconds
             }
             return lhs.publicKeyHex < rhs.publicKeyHex
         }
     }
-}
-
-protocol StoreKitBillingClient: Sendable {
-    func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo]
-    func currentVerifiedEntitlements() async -> [VerifiedEntitlement]
-    func purchase(productID: String) async throws -> StoreKitPurchaseResult
-    func syncAppStore() async throws
-    func observeTransactionUpdates(
-        onReady: @escaping @Sendable () -> Void,
-        onVerifiedChange: @escaping @Sendable () async -> Void
-    ) -> Task<Void, Never>
 }
 
 struct LiveStoreKitBillingClient: StoreKitBillingClient {
@@ -241,6 +231,10 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
                 displayPrice: product.displayPrice
             )
         }
+    }
+
+    func storefrontCountryCode() async -> String? {
+        await Storefront.current?.countryCode
     }
 
     func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
@@ -393,22 +387,24 @@ actor StoreKitEntitlementAdapter {
         )
     }
 
-    func loadProducts() async -> [StoreKitProductInfo] {
+    func loadProducts() async -> StoreProductLoad {
         guard entitlementMode.requiresSubscriptionCheck else {
-            return []
+            return .loaded([], storefrontCountryCode: nil)
         }
         storeKitCallCount += 1
-        let ids = StoreKitProductID.allCases.map(\.rawValue)
-        if let loaded = try? await billingClient.loadProducts(ids: ids), !loaded.isEmpty {
-            return loaded.sorted { $0.id < $1.id }
+        let loaded: [StoreKitProductInfo]
+        do {
+            loaded = try await billingClient.loadProducts(ids: StoreKitProductID.allCases.map(\.rawValue))
+        } catch {
+            return .failed(reason: error.localizedDescription)
         }
-        return StoreKitProductID.allCases.map { product in
-            StoreKitProductInfo(
-                id: product.rawValue,
-                displayName: product.fallbackTitle,
-                displayPrice: product.fallbackPrice
-            )
+        guard !loaded.isEmpty else {
+            return .failed(reason: PersonalUpgradeCopy.noPlansForSale)
         }
+        return await .loaded(
+            loaded.sorted { $0.id < $1.id },
+            storefrontCountryCode: billingClient.storefrontCountryCode()
+        )
     }
 
     func purchase(productID: StoreKitProductID) async -> PurchaseOutcome {

@@ -37,7 +37,7 @@ struct ClientTierAndGroupsTests {
         #expect(afterYearly.tier == .personalYearly)
         #expect(afterYearly.hasUnlimitedHosts)
         #expect(afterYearly.canManageDeviceGroups)
-        #expect(afterYearly.canUseBYORemote)
+        #expect(afterYearly.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .personal)
         #expect(afterYearly.canUseManagedRelay == false)
 
         let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
@@ -95,7 +95,7 @@ struct ClientTierAndGroupsTests {
         await #expect(throws: ClientPairingError.tierLimitReached) {
             _ = try await store.pairWithQRURI(host2URI)
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         #expect(store.pairedHosts == [first])
 
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
@@ -316,7 +316,7 @@ struct ClientTierAndGroupsTests {
         #expect(snapshot.tier == .selfBuilt)
         #expect(snapshot.hasUnlimitedHosts)
         #expect(snapshot.canManageDeviceGroups)
-        #expect(snapshot.canUseBYORemote)
+        #expect(snapshot.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .selfBuilt)
         #expect(snapshot.canUseManagedRelay == false)
         _ = await selfBuiltAdapter.purchase(productID: .personalYearly)
         _ = await selfBuiltAdapter.restorePurchases()
@@ -340,7 +340,7 @@ struct ClientTierAndGroupsTests {
     }
 }
 
-private extension ClientTierAndGroupsTests {
+extension ClientTierAndGroupsTests {
     func verifyOfflineLANControlWithLiveStoreKit() async throws {
         let liveClient = LiveStoreKitBillingClient()
         await #expect(throws: (any Error).self) {

@@ -89,7 +89,7 @@ struct TailnetRenameTests {
     }
 
     private static func run(_ tailnet: ClientTailnet) async throws(TailnetDriverError) {
-        try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
     }
 
     private static func configuration(deviceName: String) -> TailnetNodeConfiguration {

@@ -317,9 +317,13 @@ struct PairingSheetView: View {
         if Task.isCancelled {
             return
         }
-        if error == .tierLimitReached || error == .remoteTransportRequiresPersonal {
+        switch error {
+        case .tierLimitReached, .routeNeedsPersonal:
             dismiss()
             return
+        case .cameraPermissionDenied, .invalidQRCode, .invalidManualInput, .expiredPayload, .persistenceFailed,
+             .transportFailed, .tailnetPeerDenied, .cloudflareAccessRequired, .hostAppOutdated, .clientAppOutdated:
+            break
         }
         if error == .hostAppOutdated || error == .clientAppOutdated {
             updateNotice = error.userMessage
@@ -395,8 +399,8 @@ private extension PairingSheetView {
         .padding()
     }
 
-    func openUpgrade() {
-        store.upgradePromptReason = .remoteTransport
+    func openUpgrade(_ reason: UpgradePromptReason) {
+        store.upgradePromptReason = reason
         dismiss()
     }
 

@@ -6,7 +6,7 @@ struct TailnetJoinCardView: View {
     let reach: TailnetReach
     let hostName: String
     let retryHost: PairedHostRecord?
-    let onUpgrade: () -> Void
+    let onUpgrade: (UpgradePromptReason) -> Void
     var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
 
     var body: some View {
@@ -53,7 +53,7 @@ struct TailnetStallScope<Phase: Equatable & Sendable, Content: View>: View {
 struct TailnetActionScope<Content: View>: View {
     let store: WorkspaceStore
     let retryHost: PairedHostRecord?
-    let onUpgrade: () -> Void
+    let onUpgrade: (UpgradePromptReason) -> Void
     var onRetry: () -> Void = {}
     var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
@@ -111,8 +111,8 @@ struct TailnetActionScope<Content: View>: View {
 
     private func perform(_ action: TailnetJoinAction) {
         switch action {
-        case .upgrade:
-            onUpgrade()
+        case let .upgrade(denial):
+            onUpgrade(store.upgradeReason(for: denial))
         case .turnOn:
             Task { await store.setRemoteAccessOn(true) }
         case .signIn, .continueSignIn:

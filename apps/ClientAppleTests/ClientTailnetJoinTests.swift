@@ -31,7 +31,7 @@ struct ClientTailnetJoinTests {
         #expect(store.tailnetReach(for: record) == .signIn)
     }
 
-    @Test("Away from the Mac Wi-Fi, a failed LAN Pairing keeps the QR for a tailnet Pairing on Personal only")
+    @Test("Away from Wi-Fi, a failed LAN Pairing of the first Host keeps the QR for a tailnet Pairing on each tier")
     func failedLANPairingKeepsPendingTailnetPairing() async throws {
         let uri = try Self.pairingURI(version: PairingPayload.currentVersion)
         let unreachableLAN = ["192.168.1.20": NetworkAdapterError.connectionFailed("timed out")]
@@ -54,16 +54,19 @@ struct ClientTailnetJoinTests {
             }
         }
 
-        #expect(try personal.pendingTailnetPairing == PendingTailnetPairing(
+        let expected = try PendingTailnetPairing(
             uri: uri,
+            hostPublicKeyHex: QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: 1500).hostPublicKey.hexString,
             hostName: "Studio Mac",
             route: TailnetRoute.parse(studioTailnetEndpoint),
             signerLoginName: "alex@example.com",
             expiresAtUnixSeconds: 2000,
             deniedNodeLoginName: nil
-        ))
-        #expect(personal.pendingTailnetPairingStep() == .waitForReach(.signIn))
-        #expect(free.pendingTailnetPairing == nil)
+        )
+        for store in [personal, free] {
+            #expect(store.pendingTailnetPairing == expected)
+            #expect(store.pendingTailnetPairingStep() == .waitForReach(.signIn))
+        }
     }
 
     @Test("A Host that refuses a node of another user keeps the QR and names both accounts")
@@ -114,24 +117,6 @@ struct ClientTailnetJoinTests {
         #expect(callsBeforeSignIn.contains(.start) == false)
         #expect(reachBeforeSignIn == .signIn)
         #expect(await nextDriver.calls == [.start])
-    }
-
-    @Test("A Free Client never starts the node, even with a saved sign-in in the foreground")
-    func freeClientNeverStartsNode() async throws {
-        let driver = try RecordingTailnetNodeDriver(savedStatus: signedInClientStatus())
-        let store = try makeJoinStore(
-            driver: driver,
-            billing: CountingStoreKitClient(),
-            tailnetSettings: makeIsolatedTailnetSettings(hasStoredSignIn: true)
-        )
-
-        await store.startDiscoveryAndLoad()
-        await store.handleScenePhaseChange(.active)
-
-        #expect(await driver.calls.contains(.start) == false)
-        #expect(await driver.openNodeSockets == 0)
-        #expect(store.tailnetNodeState == .stopped)
-        #expect(try await store.tailnetDialEndpoint(TailnetRoute.parse(studioTailnetEndpoint)) == nil)
     }
 
     @Test("A Personal Client stops the node in the background with 0 node sockets and 0 logout calls")

@@ -1,5 +1,7 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
+import TransportCore
 
 extension WorkspaceStore {
     func loadDeviceGroups() async {
@@ -46,7 +48,8 @@ extension WorkspaceStore {
     }
 
     func loadStoreProducts() async {
-        availableProducts = await entitlementAdapter.loadProducts()
+        productLoad = nil
+        productLoad = await entitlementAdapter.loadProducts()
     }
 
     @discardableResult
@@ -76,6 +79,39 @@ extension WorkspaceStore {
 
     func accessLevel(for host: PairedHostRecord) -> HostAccessLevel {
         effectiveEntitlement().accessLevel(for: host, in: pairedHosts)
+    }
+
+    func freeIncludedHostName() -> String? {
+        effectiveEntitlement().includedHost(in: pairedHosts)?.hostName
+    }
+
+    func hostAllowance(forHostPublicKeyHex publicKeyHex: String) -> HostAllowance {
+        effectiveEntitlement().hostAllowance(forHostPublicKeyHex: publicKeyHex, in: pairedHosts)
+    }
+
+    func access(toHostPublicKeyHex publicKeyHex: String, over route: TransportRoute) -> RouteAccess {
+        routeAccess(route, for: hostAllowance(forHostPublicKeyHex: publicKeyHex))
+    }
+
+    func access(to host: PairedHostRecord, over route: TransportRoute) -> RouteAccess {
+        access(toHostPublicKeyHex: host.publicKeyHex, over: route)
+    }
+
+    func upgradeReason(for denial: RouteDenial) -> UpgradePromptReason {
+        UpgradePromptReason(denial, includedHostName: freeIncludedHostName())
+    }
+
+    func presentRouteDenial(_ denial: RouteDenial) {
+        upgradePromptReason = upgradeReason(for: denial)
+        lastErrorMessage = ClientPairingError.routeNeedsPersonal(denial).userMessage
+    }
+
+    func liveHostAllowance(forHostPublicKeyHex publicKeyHex: String) -> @Sendable () async -> HostAllowance {
+        { [weak self] in
+            await MainActor.run {
+                self?.hostAllowance(forHostPublicKeyHex: publicKeyHex) ?? .free(.extra)
+            }
+        }
     }
 
     func hosts(inGroupID groupID: String?) -> [PairedHostRecord] {
@@ -149,7 +185,7 @@ extension WorkspaceStore {
     func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
         let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
         guard effectiveEntitlement().canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
-            upgradePromptReason = .additionalHost
+            upgradePromptReason = .additionalHost(includedHostName: freeIncludedHostName())
             throw .tierLimitReached
         }
     }
@@ -170,9 +206,9 @@ extension WorkspaceStore {
             identityStore: identityStore,
             clientName: clientDeviceName,
             nowUnixSeconds: clock(),
-            canUseRemoteRoutes: { [weak self] in
+            hostAllowance: { [weak self] hostKey in
                 await MainActor.run {
-                    self?.effectiveEntitlement().canUseBYORemote ?? false
+                    self?.hostAllowance(forHostPublicKeyHex: hostKey.hexString) ?? .free(.extra)
                 }
             },
             hostAddressResolver: hostAddressResolver,
@@ -206,8 +242,8 @@ extension WorkspaceStore {
                 connectionState = .disconnected
                 throw error
             }
-            if error == .remoteTransportRequiresPersonal {
-                upgradePromptReason = .remoteTransport
+            if case let .routeNeedsPersonal(denial) = error {
+                upgradePromptReason = upgradeReason(for: denial)
             }
             connectionState = .failed(error.userMessage)
             lastErrorMessage = error.userMessage
@@ -216,13 +252,11 @@ extension WorkspaceStore {
     }
 
     func reconcileActiveHostAccessPolicy() async {
-        let effective = effectiveEntitlement()
-        if !effective.canUseBYORemote {
-            handleRemoteEntitlementDowngradeDuringFailover()
-        }
-        if let route = activeTransportRoute, !route.isLocalNetwork, !effective.canUseBYORemote {
-            upgradePromptReason = .remoteTransport
-            lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
+        handleRemoteEntitlementDowngradeDuringFailover()
+        if let route = activeTransportRoute,
+           let activeHostKey = activeConnectedHostPublicKeyHex,
+           case let .needsPersonal(denial) = access(toHostPublicKeyHex: activeHostKey, over: route) {
+            presentRouteDenial(denial)
             await disconnect(reason: "Remote access requires Vetro Personal.")
             return
         }

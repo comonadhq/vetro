@@ -4,11 +4,20 @@ import Testing
 
 @Suite("Tailnet Reach of One Paired Host")
 struct TailnetReachTests {
-    @Test("Each tier, switch, node, account, session and peer state gives one reach case")
+    @Test("Each Host allowance, switch, node, account, session and peer state gives one reach case")
     func reachCasePerClass() throws {
         for (input, expected) in try Self.rows() {
             #expect(reachHost(input) == expected, "\(input)")
         }
+    }
+
+    @Test("An expired key gives Renew, and a node that never signed in gives Sign in [control:renew-expired-key]")
+    func expiredKeyGivesRenew() throws {
+        let url = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        #expect(try reachHost(Self.input(node: .signedOut(.keyExpired))) == .renew)
+        #expect(try reachHost(Self.input(node: .awaitingLogin(url, reason: .keyExpired))) == .renew)
+        #expect(try reachHost(Self.input(node: .signedOut(.notSignedIn))) == .signIn)
+        #expect(try reachHost(Self.input(node: .awaitingLogin(url, reason: .notSignedIn))) == .finishSignIn(url))
     }
 
     @Test("A stale Running status gives Finding a route until a fresh status shows the tested peer")
@@ -77,6 +86,14 @@ struct TailnetReachTests {
         #expect(try reachHost(Self.input(isRemoteAccessOn: false)) == .turnOn)
     }
 
+    @Test("On Free the included Host follows its node and peer state, and an extra Host gives Upgrade with its denial")
+    func freeReachesOnlyTheIncludedHost() throws {
+        #expect(try reachHost(Self.input(allowance: .free(.included))) == .ready)
+        #expect(try reachHost(Self.input(allowance: .free(.included), node: .stopped)) == .signIn)
+        #expect(try reachHost(Self.input(allowance: .free(.extra))) == .upgrade(.extraHost))
+        #expect(try reachHost(Self.input(allowance: .free(.extra), session: .tailnet)) == .upgrade(.extraHost))
+    }
+
     private static let tailnet = "tail1a2b3.ts.net"
 
     private static func node(login: String = "alex@example.com", tailnet: String = tailnet) throws -> TailnetSelf {
@@ -90,7 +107,7 @@ struct TailnetReachTests {
     }
 
     private static func input(
-        tier: TailnetClientTier = .personal,
+        allowance: HostAllowance = .personal,
         isRemoteAccessOn: Bool = true,
         node: TailnetNodeState? = nil,
         signer: String? = "alex@example.com",
@@ -100,7 +117,7 @@ struct TailnetReachTests {
     ) throws -> TailnetReachInput {
         let route = try TailnetRoute.parse("ts://studio-vetro.\(tailnet)")
         return try TailnetReachInput(
-            tier: tier,
+            allowance: allowance,
             isRemoteAccessOn: isRemoteAccessOn,
             node: node ?? .running(Self.node()),
             hostSignerLoginName: signer,
@@ -111,7 +128,6 @@ struct TailnetReachTests {
     }
 
     private static func rows() throws -> [(TailnetReachInput, TailnetReach)] {
-        let url = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let untested = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .untested)
         let offline = TailnetHostPeerReport(isOnline: false, isFresh: true, routeTest: .passed)
         let routeFailed = TailnetHostPeerReport(
@@ -121,12 +137,10 @@ struct TailnetReachTests {
         )
         let otherTailnet = try node(tailnet: "tail9z9z9.ts.net")
         return try [
-            (input(tier: .free, hasRoute: false), .lanOnly),
-            (input(tier: .free, isRemoteAccessOn: false), .upgrade),
+            (input(allowance: .free(.extra), hasRoute: false), .lanOnly),
+            (input(allowance: .free(.extra), isRemoteAccessOn: false), .upgrade(.extraHost)),
             (input(isRemoteAccessOn: false, node: .stopped), .turnOn),
             (input(node: .stopped), .signIn),
-            (input(node: .signedOut(.keyExpired)), .signIn),
-            (input(node: .awaitingLogin(url, reason: .keyExpired)), .finishSignIn(url)),
             (input(node: .awaitingApproval), .awaitingApproval),
             (input(node: .starting), .contactingTailscale),
             (input(node: .failed(.controlUnreachable)), .failed(.node(.controlUnreachable))),

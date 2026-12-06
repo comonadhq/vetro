@@ -53,7 +53,7 @@ struct ClientTailscaleEdgeTests {
         try await verifyResolvedLANAliasToTailnetNeverDials()
     }
 
-    @Test("Personal expiry during LAN attempt blocks subsequent Tailscale dial in reconnect, pairing, and check")
+    @Test("Expiry during a LAN attempt blocks the next Tailscale dial to an extra Host in reconnect, pairing, check")
     func personalExpiryDuringLANBlocksSubsequentTailscaleAttempt() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let expiry = Date(timeIntervalSince1970: 1_700_000_060)
@@ -94,6 +94,7 @@ struct ClientTailscaleEdgeTests {
             lastConnectedAtUnixSeconds: nil
         )
 
+        try await saveIncludedLANHost(in: store)
         await store.refreshEntitlement()
         await #expect(throws: (any Error).self) { try await store.connect(to: mixedHost) }
         #expect(await transport.connectAttempts == [.init(host: "192.168.1.20", port: 54321)])
@@ -114,10 +115,7 @@ struct ClientTailscaleEdgeTests {
         await store.refreshEntitlement()
         await store.runConnectionCheck(for: mixedHost, timeoutSeconds: 1.0)
         #expect(probedHosts.withLock { $0 } == ["192.168.1.20"])
-        guard case .tierRestricted = store.diagnosticResults.last?.status else {
-            Issue.record("Expected Tailscale check result tierRestricted after expiry during LAN probe")
-            return
-        }
+        #expect(store.diagnosticResults.last?.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
     }
 
     @Test("Stale LAN pointing to another Vetro Host falls back to Tailscale on pair and reconnect")
@@ -313,6 +311,17 @@ private actor AsyncTestGate {
 }
 
 private extension ClientTailscaleEdgeTests {
+    func saveIncludedLANHost(in store: WorkspaceStore) async throws {
+        try await store.hostStore.saveHost(PairedHostRecord(
+            hostName: "Included Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://192.168.1.30:54321"],
+            pairedAtUnixSeconds: 500,
+            lastConnectedAtUnixSeconds: nil
+        ))
+        await store.loadPairedHosts()
+    }
+
     func verifyResolvedLANAliasToTailnetNeverDials() async throws {
         let billingClient = CountingStoreKitClient()
         let probedHosts = Mutex<[String]>([])

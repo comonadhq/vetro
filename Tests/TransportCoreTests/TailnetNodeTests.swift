@@ -68,7 +68,7 @@ struct TailnetNodeTests {
         #expect(classifyPeerPath(input) == expected)
     }
 
-    @Test("A Client node runs only on Personal in the foreground", arguments: clientStartRows)
+    @Test("A Client node runs only in the foreground with Remote access on", arguments: clientStartRows)
     func clientNodeStartRule(context: TailnetClientContext, expected: TailnetNodeCommand) {
         #expect(clientNodeCommand(context) == expected)
     }
@@ -112,10 +112,9 @@ struct TailnetNodeTests {
     ]
 
     static let clientStartRows: [(TailnetClientContext, TailnetNodeCommand)] = [
-        (TailnetClientContext(tier: .personal, presence: .foreground), .run),
-        (TailnetClientContext(tier: .personal, presence: .background), .stop),
-        (TailnetClientContext(tier: .free, presence: .foreground), .stop),
-        (TailnetClientContext(tier: .free, presence: .background), .stop)
+        (TailnetClientContext(presence: .foreground, isRemoteAccessOn: true), .run),
+        (TailnetClientContext(presence: .foreground, isRemoteAccessOn: false), .stop),
+        (TailnetClientContext(presence: .background, isRemoteAccessOn: true), .stop)
     ]
 
     private static let fixedDeviceNames = [

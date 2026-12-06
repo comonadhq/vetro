@@ -444,8 +444,16 @@ private extension ClientFailoverTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
+        let includedRecord = PairedHostRecord(
+            hostName: "Included Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://192.168.1.40:54321"],
+            pairedAtUnixSeconds: 500,
+            lastConnectedAtUnixSeconds: nil
+        )
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
+        try await hostStore.saveHost(includedRecord)
         try await hostStore.saveHost(remoteRecord)
         let freeStore = WorkspaceStore(
             hostStore: hostStore,
@@ -476,6 +484,6 @@ private extension ClientFailoverTests {
         }
         #expect(remoteProbes.withLock { $0 } == 0)
         #expect(freeStore.connectionState.isReconnecting == false)
-        #expect(freeStore.upgradePromptReason == .remoteTransport)
+        #expect(freeStore.upgradePromptReason == .additionalHost(includedHostName: "Included Mac"))
     }
 }

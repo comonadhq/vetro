@@ -15,11 +15,7 @@ struct ConnectionCheckSheetView: View {
             List {
                 hostSummarySection
                 Section("Tailnet") {
-                    TailnetReachCard(store: store, host: host) {
-                        store.cancelConnectionCheck()
-                        dismiss()
-                        onUpgrade(.remoteTransport)
-                    }
+                    TailnetReachCard(store: store, host: host, onUpgrade: openUpgrade)
                 }
                 routesSection
                 if let connectErrorMessage {
@@ -141,9 +137,7 @@ struct ConnectionCheckSheetView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("Upgrade to Vetro Personal") {
-                store.cancelConnectionCheck()
-                dismiss()
-                onUpgrade(.remoteTransport)
+                openUpgrade(for: result.route)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -207,6 +201,21 @@ struct ConnectionCheckSheetView: View {
         }
     }
 
+    private func openUpgrade(for route: TransportRoute) {
+        switch store.access(to: host, over: route) {
+        case .allowed:
+            Task { await store.runConnectionCheck(for: host) }
+        case let .needsPersonal(denial):
+            openUpgrade(store.upgradeReason(for: denial))
+        }
+    }
+
+    private func openUpgrade(_ reason: UpgradePromptReason) {
+        store.cancelConnectionCheck()
+        dismiss()
+        onUpgrade(reason)
+    }
+
     private func connect(using route: TransportRoute) {
         connectErrorMessage = nil
         Task {
@@ -215,9 +224,9 @@ struct ConnectionCheckSheetView: View {
                 try await store.connect(to: host, preferredRoute: route)
                 dismiss()
             } catch let error as ClientPairingError {
-                if error == .remoteTransportRequiresPersonal {
+                if case let .routeNeedsPersonal(denial) = error {
                     dismiss()
-                    onUpgrade(.remoteTransport)
+                    onUpgrade(store.upgradeReason(for: denial))
                     return
                 }
                 connectErrorMessage = error.userMessage
@@ -231,7 +240,7 @@ struct ConnectionCheckSheetView: View {
 private struct TailnetReachCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    let onUpgrade: () -> Void
+    let onUpgrade: (UpgradePromptReason) -> Void
 
     var body: some View {
         let reach = store.tailnetReach(for: host)

@@ -108,13 +108,13 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoutes(
         _ routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: Bool,
+        hostAllowance: HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> [RouteDiagnosticResult] {
         await diagnoseRoutes(
             routes,
             hostPublicKey: hostPublicKey,
-            canUseBYORemote: { canUseBYORemote },
+            hostAllowance: { hostAllowance },
             timeoutSeconds: timeoutSeconds
         )
     }
@@ -122,7 +122,7 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoutes(
         _ routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> [RouteDiagnosticResult] {
         var results: [RouteDiagnosticResult] = []
@@ -134,7 +134,7 @@ public struct ConnectionCheckEngine: Sendable {
             let result = await diagnoseRoute(
                 route,
                 hostPublicKey: hostPublicKey,
-                canUseBYORemote: canUseBYORemote,
+                hostAllowance: hostAllowance,
                 timeoutSeconds: timeoutSeconds
             )
             results.append(result)
@@ -145,13 +145,13 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoute(
         _ route: TransportRoute,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: Bool,
+        hostAllowance: HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
         await diagnoseRoute(
             route,
             hostPublicKey: hostPublicKey,
-            canUseBYORemote: { canUseBYORemote },
+            hostAllowance: { hostAllowance },
             timeoutSeconds: timeoutSeconds
         )
     }
@@ -159,7 +159,7 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoute(
         _ route: TransportRoute,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
         let clampedTimeout = max(0.05, timeoutSeconds)
@@ -169,12 +169,12 @@ public struct ConnectionCheckEngine: Sendable {
             return await evaluateCloudflareRoute(
                 route,
                 hostPublicKey: hostPublicKey,
-                canUseBYORemote: canUseBYORemote,
+                hostAllowance: hostAllowance,
                 timeoutSeconds: clampedTimeout
             )
         case let .tailnet(tailnetRoute):
-            guard await canUseBYORemote() else {
-                return tierRestrictedResult(for: route)
+            if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
+                return tierRestrictedResult(for: route, denial: denial)
             }
             guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
                 return RouteDiagnosticResult(
@@ -187,7 +187,7 @@ public struct ConnectionCheckEngine: Sendable {
                 route,
                 endpoint: endpoint,
                 hostPublicKey: hostPublicKey,
-                canUseBYORemote: canUseBYORemote,
+                hostAllowance: hostAllowance,
                 deadline: deadline
             )
         case let .localNetwork(host, port):
@@ -195,8 +195,21 @@ public struct ConnectionCheckEngine: Sendable {
                 route,
                 endpoint: QuicDialEndpoint(host: host, port: port),
                 hostPublicKey: hostPublicKey,
-                canUseBYORemote: canUseBYORemote,
+                hostAllowance: hostAllowance,
                 deadline: deadline
+            )
+        }
+    }
+
+    public static func tierRestrictedStatus(for denial: RouteDenial) -> RouteDiagnosticStatus {
+        switch denial {
+        case .extraHost:
+            .tierRestricted(
+                reason: "Free includes Tailscale for 1 Mac. Vetro Personal unlocks it for this Mac."
+            )
+        case .cloudflareTunnel:
+            .tierRestricted(
+                reason: "Vetro Personal unlocks your own Cloudflare Tunnel. Local network stays available."
             )
         }
     }
@@ -220,7 +233,7 @@ private extension ConnectionCheckEngine {
         _ route: TransportRoute,
         endpoint: QuicDialEndpoint,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticResult {
         let label = Self.label(for: route)
@@ -234,8 +247,8 @@ private extension ConnectionCheckEngine {
         } catch {
             return RouteDiagnosticResult(route: route, label: label, status: mapProbeError(error))
         }
-        if case .tailnet = route, await !canUseBYORemote() {
-            return tierRestrictedResult(for: route)
+        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
+            return tierRestrictedResult(for: route, denial: denial)
         }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
             for: route,
@@ -251,7 +264,7 @@ private extension ConnectionCheckEngine {
         let status = await probeResolvedTarget(
             target,
             hostPublicKey: hostPublicKey,
-            canUseBYORemote: canUseBYORemote,
+            hostAllowance: hostAllowance,
             deadline: deadline
         )
         return RouteDiagnosticResult(route: target.effectiveRoute, label: label, status: status)
@@ -260,7 +273,7 @@ private extension ConnectionCheckEngine {
     func probeResolvedTarget(
         _ target: ResolvedDialTarget,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticStatus {
         guard Self.remainingSeconds(until: deadline) > 0 else {
@@ -273,7 +286,7 @@ private extension ConnectionCheckEngine {
                 var runner = StaggeredProbeRunner(
                     target: target,
                     hostPublicKey: hostPublicKey,
-                    canUseBYORemote: canUseBYORemote,
+                    hostAllowance: hostAllowance,
                     deadline: deadline,
                     probeAttempt: { host, port, key, timeout in
                         await engine.runSingleProbeAttempt(
@@ -313,17 +326,11 @@ private extension ConnectionCheckEngine {
     func evaluateCloudflareRoute(
         _ route: TransportRoute,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval
     ) async -> RouteDiagnosticResult {
-        guard await canUseBYORemote() else {
-            return RouteDiagnosticResult(
-                route: route,
-                label: Self.label(for: route),
-                status: .tierRestricted(
-                    reason: "Vetro Personal unlocks remote access. Local network stays available."
-                )
-            )
+        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
+            return tierRestrictedResult(for: route, denial: denial)
         }
         guard let probeDualWSS else {
             return RouteDiagnosticResult(
@@ -333,14 +340,8 @@ private extension ConnectionCheckEngine {
             )
         }
         let auth = await cloudflareAuthProvider(route)
-        guard await canUseBYORemote() else {
-            return RouteDiagnosticResult(
-                route: route,
-                label: Self.label(for: route),
-                status: .tierRestricted(
-                    reason: "Vetro Personal unlocks remote access. Local network stays available."
-                )
-            )
+        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
+            return tierRestrictedResult(for: route, denial: denial)
         }
         do throws(NetworkAdapterError) {
             let latencyMs = try await probeDualWSS(route, auth, hostPublicKey, timeoutSeconds)
@@ -358,17 +359,11 @@ private extension ConnectionCheckEngine {
         }
     }
 
-    func tierRestrictedResult(for route: TransportRoute) -> RouteDiagnosticResult {
+    func tierRestrictedResult(for route: TransportRoute, denial: RouteDenial) -> RouteDiagnosticResult {
         RouteDiagnosticResult(
             route: route,
             label: Self.label(for: route),
-            status: tierRestrictedStatus()
-        )
-    }
-
-    func tierRestrictedStatus() -> RouteDiagnosticStatus {
-        .tierRestricted(
-            reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
+            status: Self.tierRestrictedStatus(for: denial)
         )
     }
 

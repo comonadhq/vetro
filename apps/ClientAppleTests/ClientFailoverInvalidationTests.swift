@@ -127,14 +127,14 @@ private extension ClientFailoverInvalidationTests {
             hostName: "Stale Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
             endpoints: [studioTailnetEndpoint],
-            pairedAtUnixSeconds: 1000,
+            pairedAtUnixSeconds: 1001,
             lastConnectedAtUnixSeconds: nil
         )
         let otherHost = PairedHostRecord(
             hostName: "Other Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
             endpoints: ["lan://192.168.1.50:54321"],
-            pairedAtUnixSeconds: 1001,
+            pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
         return (record, otherHost)
@@ -462,7 +462,7 @@ extension ClientFailoverInvalidationTests {
             discoveredHosts: [],
             config: FailoverConfiguration(connectTimeoutSeconds: connectTimeoutSeconds),
             isValid: { true },
-            canUseRemote: { true },
+            hostAllowance: { .personal },
             onAttemptingRoute: { route in attempted.withLock { $0.append(route) } }
         )
         let outcome = await dialer.runFailoverCycle(context: context)

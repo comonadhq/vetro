@@ -10,13 +10,13 @@ struct ProbeAttemptOutcome: Sendable {
 private enum StaggeredProbeEvent: Sendable {
     case probeFinished(ProbeAttemptOutcome)
     case launchNext(Int)
-    case entitlementChecked(index: Int, allowed: Bool)
+    case entitlementChecked(index: Int, access: RouteAccess)
 }
 
 struct StaggeredProbeRunner {
     let target: ResolvedDialTarget
     let hostPublicKey: NoisePublicKey
-    let canUseBYORemote: @Sendable () async -> Bool
+    let hostAllowance: @Sendable () async -> HostAllowance
     let deadline: ContinuousClock.Instant
     let probeAttempt: @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
 
@@ -33,13 +33,13 @@ struct StaggeredProbeRunner {
     init(
         target: ResolvedDialTarget,
         hostPublicKey: NoisePublicKey,
-        canUseBYORemote: @escaping @Sendable () async -> Bool,
+        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant,
         probeAttempt: @escaping @Sendable (String, UInt16, NoisePublicKey, TimeInterval) async -> ProbeAttemptOutcome
     ) {
         self.target = target
         self.hostPublicKey = hostPublicKey
-        self.canUseBYORemote = canUseBYORemote
+        self.hostAllowance = hostAllowance
         self.deadline = deadline
         self.probeAttempt = probeAttempt
         let pair = AsyncStream<StaggeredProbeEvent>.makeStream()
@@ -67,18 +67,18 @@ struct StaggeredProbeRunner {
                 return nil
             }
             return requestLaunchNextHost()
-        case let .entitlementChecked(index, allowed):
+        case let .entitlementChecked(index, access):
             guard pendingAuthIndex == index, nextIndex == index else {
                 return nil
             }
             pendingAuthIndex = nil
             authTask = nil
-            guard allowed else {
-                return .tierRestricted(
-                    reason: "Vetro Personal unlocks Tailscale remote access. Local network stays available."
-                )
+            switch access {
+            case .allowed:
+                return startHostProbe(at: index)
+            case let .needsPersonal(denial):
+                return ConnectionCheckEngine.tierRestrictedStatus(for: denial)
             }
-            return startHostProbe(at: index)
         case let .probeFinished(outcome):
             inFlightCount -= 1
             if outcome.settlesRoute {
@@ -108,12 +108,13 @@ struct StaggeredProbeRunner {
         if case .tailnet = target.effectiveRoute {
             let expectedIndex = nextIndex
             pendingAuthIndex = expectedIndex
-            let checkRemote = canUseBYORemote
+            let allowance = hostAllowance
+            let route = target.effectiveRoute
             let eventSink = continuation
             authTask = Task {
-                let allowed = await checkRemote()
+                let access = await routeAccess(route, for: allowance())
                 if !Task.isCancelled {
-                    eventSink.yield(.entitlementChecked(index: expectedIndex, allowed: allowed))
+                    eventSink.yield(.entitlementChecked(index: expectedIndex, access: access))
                 }
             }
             return nil

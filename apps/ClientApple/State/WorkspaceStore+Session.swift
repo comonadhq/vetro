@@ -67,6 +67,7 @@ extension WorkspaceStore {
             return
         }
         try await enforcePostDialEntitlement(
+            record: record,
             route: handshakeResult.route,
             transport: prepared.transport,
             token: token
@@ -105,12 +106,11 @@ extension WorkspaceStore {
             unixSeconds: clock()
         )) ?? false
         await loadPairedHosts()
-        let remoteRevoked = !draft.route.isLocalNetwork && !effectiveEntitlement().canUseBYORemote
-        guard persisted, !remoteRevoked, activeSessionToken == draft.token else {
+        let draftAccess = access(to: draft.record, over: draft.route)
+        guard persisted, draftAccess == .allowed, activeSessionToken == draft.token else {
             await draft.transport.close()
-            if remoteRevoked {
-                upgradePromptReason = .remoteTransport
-                lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
+            if case let .needsPersonal(denial) = draftAccess {
+                presentRouteDenial(denial)
             }
             if activeSessionToken == draft.token {
                 activeSessionToken = UUID()
@@ -120,8 +120,8 @@ extension WorkspaceStore {
                 activeHostAccessLevel = .fullControl
                 connectionState = .disconnected
             }
-            if remoteRevoked {
-                throw ClientPairingError.remoteTransportRequiresPersonal
+            if case let .needsPersonal(denial) = draftAccess {
+                throw ClientPairingError.routeNeedsPersonal(denial)
             }
             return false
         }

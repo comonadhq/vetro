@@ -11,10 +11,11 @@ extension QRScannerAdapter {
 
     func resolveCloudflareDialTarget(
         _ route: TransportRoute,
+        hostKey: NoisePublicKey,
         context: PairingExecutionContext
     ) async -> PairingDialResolution {
-        if await !context.canUseRemoteRoutes() {
-            return .blockedByTier(route)
+        if case let .needsPersonal(denial) = await context.access(route, toHost: hostKey) {
+            return .blockedByTier(denial)
         }
         let auth: CloudflareTunnelAuth = switch route {
         case .cloudflareNamedTunnel:
@@ -38,8 +39,8 @@ extension QRScannerAdapter {
         if Task.isCancelled {
             return .definitiveFailure(.connectionClosed)
         }
-        if !target.route.isLocalNetwork, await !context.canUseRemoteRoutes() {
-            return .blockedByTier
+        if case let .needsPersonal(denial) = await context.access(target.route, toHost: plan.hostPublicKey) {
+            return .blockedByTier(denial)
         }
         let transport = context.transportFactory(identityKey)
         do {
@@ -54,7 +55,7 @@ extension QRScannerAdapter {
             } onCancel: {
                 Task { await transport.close() }
             }
-            return .connected(transport)
+            return .connected(transport, route: target.route)
         } catch let error as NetworkAdapterError {
             await transport.close()
             if Task.isCancelled || isDefinitiveHostRejection(error) {
@@ -90,8 +91,8 @@ extension QRScannerAdapter {
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async -> DialTargetAttemptOutcome {
         switch resolution {
-        case .blockedByTier:
-            .blockedByTier
+        case let .blockedByTier(denial):
+            .blockedByTier(denial)
         case let .unresolvable(effectiveRoute):
             .retryableFailure(.connectionFailed("Could not resolve route \(effectiveRoute.canonicalString)"))
         case let .ready(target):

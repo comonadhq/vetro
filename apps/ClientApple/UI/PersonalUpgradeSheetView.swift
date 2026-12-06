@@ -40,15 +40,15 @@ struct PersonalUpgradeSheetView: View {
                     }
                 }
 
-                Section("Plans") {
-                    planRow(
-                        productID: .personalYearly,
-                        subtitle: "Annual subscription with unlimited Macs and Device Groups"
-                    )
-                    planRow(
-                        productID: .personalLifetime,
-                        subtitle: "One-time unlock for unlimited Macs and Device Groups"
-                    )
+                Section {
+                    plans
+                } header: {
+                    Text("Plans")
+                } footer: {
+                    if case let .loaded(_, countryCode) = store.productLoad,
+                       let countryLine = PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode) {
+                        Text(countryLine)
+                    }
                 }
 
                 Section {
@@ -74,19 +74,41 @@ struct PersonalUpgradeSheetView: View {
         }
     }
 
-    private func planRow(productID: StoreKitProductID, subtitle: String) -> some View {
-        let info = store.availableProducts.first { $0.id == productID.rawValue }
-        return HStack {
+    @ViewBuilder
+    private var plans: some View {
+        switch store.productLoad {
+        case nil:
+            ProgressView()
+        case let .loaded(products, _):
+            ForEach(PersonalUpgradePlanRow.rows(for: products)) { row in
+                planRow(row)
+            }
+        case let .failed(reason):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(PersonalUpgradeCopy.pricesUnavailable)
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Button(PersonalUpgradeCopy.retryLabel) {
+                Task { await store.loadStoreProducts() }
+            }
+            .disabled(isBusy)
+        }
+    }
+
+    private func planRow(_ row: PersonalUpgradePlanRow) -> some View {
+        HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(info?.displayName ?? productID.fallbackTitle)
+                Text(row.title)
                     .font(.subheadline.weight(.semibold))
-                Text(subtitle)
+                Text(row.productID.planSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(info?.displayPrice ?? productID.fallbackPrice) {
-                buy(productID)
+            Button(row.price) {
+                buy(row.productID)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
@@ -129,6 +151,24 @@ struct PersonalUpgradeSheetView: View {
                 dismiss()
             } else {
                 statusMessage = "No active Vetro Personal purchase was found."
+            }
+        }
+    }
+}
+
+struct PersonalUpgradePlanRow: Identifiable {
+    let productID: StoreKitProductID
+    let title: String
+    let price: String
+
+    var id: String {
+        productID.rawValue
+    }
+
+    static func rows(for products: [StoreKitProductInfo]) -> [Self] {
+        StoreKitProductID.allCases.compactMap { productID in
+            products.first { $0.id == productID.rawValue }.map { product in
+                Self(productID: productID, title: product.displayName, price: product.displayPrice)
             }
         }
     }

@@ -31,7 +31,7 @@ struct AuthenticatedRejectionTests {
             .localNetwork(host: "127.0.0.1", port: spoofed.port),
             .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net"))
         ]
-        var planner = try FailoverPlanner(routes: routes, allowRemote: true)
+        var planner = try FailoverPlanner(routes: routes)
         let schedule = try ScheduledRouteProbe.schedule(
             for: planner.nextCycle(),
             staggerOverride: .milliseconds(15),
@@ -79,7 +79,7 @@ struct AuthenticatedRejectionTests {
             .cloudflareNamedTunnel(hostname: "spoofed.example.com"),
             .cloudflareQuickTunnel(hostname: "real.trycloudflare.com")
         ]
-        var planner = try FailoverPlanner(routes: routes, allowRemote: true)
+        var planner = try FailoverPlanner(routes: routes)
         let schedule = try ScheduledRouteProbe.schedule(
             for: planner.nextCycle(),
             staggerOverride: .milliseconds(15),

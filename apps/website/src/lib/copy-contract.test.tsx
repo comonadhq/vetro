@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { RichText } from "@/components/rich-text";
-import { featureGroups, standouts } from "@/lib/features";
+import { featureGroups, plans, standouts } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
@@ -64,12 +64,19 @@ test("software application offers match the on-page prices", () => {
   assert.equal(data.name, "Vetro for Mac");
   assert.equal(data.operatingSystem, "macOS 26 or later");
   assert.equal(data.softwareVersion, "0.2.0-beta.2");
-  assert.deepEqual(
-    data.offers.map((offer) => offer.price),
-    ["0", "24.99", "49.99"],
-  );
+  const prices = data.offers.map((offer) => offer.price);
+  assert.deepEqual(prices, ["0", "15.99", "39.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
   assert.equal("aggregateRating" in data, false);
+  const personalPlan = plans.find((plan) => plan.title === "Vetro Personal.");
+  const freeAnswer = faqs.find((item) => item.question === "Is Vetro free?");
+  assert.ok(personalPlan);
+  assert.ok(freeAnswer);
+  for (const visible of [plainText(personalPlan.body), faqAnswerText(freeAnswer)]) {
+    for (const price of prices.filter((price) => price !== "0")) {
+      assert.ok(visible.includes(`$${price}`), `${price} in ${visible}`);
+    }
+  }
 });
 
 test("faq json-ld matches the visible answer text", () => {
@@ -152,13 +159,20 @@ test("the four guides are in the sitemap with their own titles", () => {
   );
   assert.equal(
     guides.find((guide) => guide.slug === "do-i-need-tailscale")?.description,
-    "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro, or use a Cloudflare Tunnel.",
+    "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro. Vetro Personal adds a Cloudflare Tunnel.",
   );
 });
 
 test("visible copy leaves out the unsettled lines and the old technical wording", () => {
   const files = walk("src").filter((file) => file.endsWith(".ts") || file.endsWith(".tsx"));
-  const banned = [/StoreKit/, /fallback prices/i, /Jump Desktop/, /Chrome Remote Desktop/, /AssistiveTouch/i, /plug in a screen/i];
+  const banned = [
+    /StoreKit/,
+    /fallback prices/i,
+    /AssistiveTouch/i,
+    /plug in a screen/i,
+    /24\.99|49\.99|[^0-9]7\.99|14\.99/,
+    /[^0-9]9\.99|Tunnels plan/i,
+  ];
   for (const file of files) {
     if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {
       continue;
@@ -178,4 +192,39 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
   const guidePage = readFileSync("src/app/guides/[slug]/page.tsx", "utf8");
   assert.match(guidePage, /guideJsonLd/);
   assert.doesNotMatch(guidePage, /softwareApplicationJsonLd/);
+});
+
+function copyStrings(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(copyStrings);
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.values(value).flatMap(copyStrings);
+  }
+  return [];
+}
+
+test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal", () => {
+  const sentences = copyStrings([faqs, guides, standouts, featureGroups, plans, scenes]).flatMap((copy) =>
+    copy.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0),
+  );
+  const offers = sentences.flatMap((sentence, index) =>
+    /\b(use|using)\b[^.]*\bCloudflare Tunnel\b/i.test(sentence)
+      ? [{ sentence, before: sentences[index - 1] ?? "", after: sentences[index + 1] ?? "" }]
+      : [],
+  );
+  assert.ok(offers.length > 0);
+  for (const { sentence, before, after } of offers) {
+    const named =
+      /\bPersonal\b/.test(sentence) ||
+      /\bPersonal\b/.test(before) ||
+      /Both tunnels are part of Vetro Personal/.test(after);
+    assert.ok(named, sentence);
+  }
+  for (const sentence of sentences) {
+    assert.doesNotMatch(sentence, /not the free tier/i);
+  }
 });

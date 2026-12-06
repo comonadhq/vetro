@@ -2,7 +2,7 @@ import Foundation
 import TransportCore
 
 enum TailnetJoinAction: Equatable, Sendable {
-    case upgrade
+    case upgrade(RouteDenial)
     case turnOn
     case signIn
     case continueSignIn(URL)
@@ -69,7 +69,7 @@ struct TailnetJoinCard: Equatable, Sendable {
         switch reach {
         case .lanOnly, .connected:
             nil
-        case .upgrade, .turnOn, .signIn:
+        case .upgrade, .turnOn, .signIn, .renew:
             .offer
         case .finishSignIn, .awaitingApproval, .contactingTailscale, .findingRoute:
             .progress

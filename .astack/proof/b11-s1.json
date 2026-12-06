@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "change": "b11-s1-free-tailnet-route-and-pricing-v2",
+  "base": "b8d1b4491796e08419ab0725951947dd0ba6ef8c",
+  "scope": [
+    {
+      "path": ".astack/**",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "docs/adr/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "docs/plans/**",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "docs/reference/**",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "docs/self-building.md",
+      "obligation": "PRICE-1"
+    },
+    {
+      "path": "formal/TailscaleTransportSafety.*",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Sources/TransportCore/RouteAccess.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Sources/TransportCore/TailnetNodeState.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Sources/TransportCore/TailnetReach.swift",
+      "obligation": "RENEW-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientTailnet.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ConnectionCheck*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/RouteAccessTests.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/TailnetNodeTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/TailnetReachTests.swift",
+      "obligation": "RENEW-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/Billing/**",
+      "obligation": "PRICE-1"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/Security/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientFailoverTypes.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/State/Tailnet*.swift",
+      "obligation": "RENEW-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PersonalUpgradeSheetView.swift",
+      "obligation": "PRICE-2"
+    },
+    {
+      "path": "apps/ClientApple/UI/ConnectionCheckSheetView.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PairingSheetView.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/RemoteAccessSection.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Tailnet*View.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Workspace*View.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift",
+      "obligation": "PRICE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/Resources/Vetro.storekit",
+      "obligation": "PRICE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
+      "obligation": "STOREFRONT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TailnetPageMappingTests.swift",
+      "obligation": "RENEW-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCloudflareTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientDisplayPolicyTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientFailover*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPairingTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailnet*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscale*.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+HostAllowance.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailscaleTests.swift",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "PRICE-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Tests/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Sources/TransportCore/FailoverPlanner.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/FailoverPlannerTests.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPairingTests+RouteDenial.swift",
+      "obligation": "FREE-ROUTE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/TailnetNodeState.swift",
+      "symbol": "TailnetNodeState"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Transport Route",
+      "Tailnet Node",
+      "Device Group",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "A Client node runs only in the foreground, on each tier",
+        "modelRef": "NodeRunsOnlyInForeground"
+      },
+      {
+        "name": "A live tailnet Session of a Free Client reaches only its included Host",
+        "modelRef": "FreeTailnetReachesOnlyIncludedHost"
+      },
+      {
+        "name": "Key expiry and sign-out keep each Pairing and each LAN Session",
+        "modelRef": "NodeLossKeepsPairingsAndLAN"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0010-pricing-v2.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0010-pricing-v2.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0010-pricing-v2.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FREE-ROUTE-1",
+        "FREE-TAILNET-1",
+        "PRICE-1",
+        "PRICE-2",
+        "STOREFRONT-1",
+        "RENEW-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostAllowance",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "HostAllowance"
+        }
+      },
+      {
+        "name": "RouteAccess",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "RouteAccess"
+        }
+      },
+      {
+        "name": "TailnetReachInput",
+        "link": {
+          "path": "Sources/TransportCore/TailnetReach.swift",
+          "symbol": "TailnetReachInput"
+        }
+      },
+      {
+        "name": "TailnetReach",
+        "link": {
+          "path": "Sources/TransportCore/TailnetReach.swift",
+          "symbol": "TailnetReach"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "routeAccess",
+        "from": "HostAllowance",
+        "to": "RouteAccess",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "routeAccess"
+        },
+        "effects": []
+      },
+      {
+        "name": "reachHost",
+        "from": "TailnetReachInput",
+        "to": "TailnetReach",
+        "link": {
+          "path": "Sources/TransportCore/TailnetReach.swift",
+          "symbol": "reachHost"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "derived Equatable equality of the returned RouteAccess and TailnetReach values, with each URL compared by its absolute string",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/TailnetReach.swift"
+  },
+  "abstraction": {
+    "hides": "the Free rule for each Host and route, the choice of the included Host, and the node reason that picks Sign in or Renew",
+    "callersKnow": [
+      "routeAccess gives allowed for each local network route, for the tailnet route of the included Host on Free, and for each route on Personal and self-built",
+      "routeAccess gives needsPersonal(.extraHost) for a tailnet route to an extra Host on Free, and needsPersonal(.cloudflareTunnel) for each Cloudflare route on Free",
+      "the included Host on Free is the earliest paired Host, and the lower public key wins a tie",
+      "clientNodeCommand gives run only in the foreground with Remote access on, on each tier",
+      "reachHost gives renew for an expired key, signIn for a node that never signed in, and upgrade with the denial of routeAccess for an extra Host on Free"
+    ],
+    "deletionTest": "Without routeAccess, the route dialer, the pairing adapter and its Dual-WSS path, Connection Check and the lapse check each decide the Free rule again. The old flag canUseBYORemote could not tell the included Host from an extra Host.",
+    "alternatives": [
+      {
+        "name": "One flag for each remote route, the old canUseBYORemote",
+        "rejectedBecause": "It cannot pass Tailscale for one Host and keep each Cloudflare route closed, as ADR 0010 D1 asks"
+      },
+      {
+        "name": "A picker for the included Host",
+        "rejectedBecause": "The earliest paired Host already keeps full control after a lapse, so one rule covers control and routes"
+      },
+      {
+        "name": "Keep the tier as an input of the node command",
+        "rejectedBecause": "The tier no longer changes the command, so the input adds a rule that does nothing"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "routeAccess"
+        },
+        "modelAction": "BeginTailscaleDial"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/TailnetNodeState.swift",
+          "symbol": "clientNodeCommand"
+        },
+        "modelAction": "StartClientNode"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/TailnetNodeState.swift",
+          "symbol": "clientNodeCommand"
+        },
+        "modelAction": "EnterBackground"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "reconcileActiveHostAccessPolicy"
+        },
+        "modelAction": "DowngradeToFree"
+      }
+    ],
+    "omitted": [
+      "The model has no Cloudflare route, so it does not model the Cloudflare rule of routeAccess. The routeAccess table test and the Cloudflare tier tests cover it",
+      "The model has no prices, StoreKit products or storefront. The StoreKit session tests of the upgrade sheet cover them",
+      "The model has no reach view. The reach table test and the page mapping test cover Sign in and Renew"
+    ]
+  },
+  "model": {
+    "module": "formal/TailscaleTransportSafety.tla",
+    "config": "formal/TailscaleTransportSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two signer users and one tag, two Client tiers, an included Host and an extra Host, foreground and background, one relay or LAN flow at a time, one tailnet Session, the Host and the Client side for sign-out, key expiry and renew, and two sign-in requests"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ActiveTailscaleMatchesPolicy",
+      "TailscalePeerAuthorizedBeforeNoise",
+      "FreeTailnetReachesOnlyIncludedHost",
+      "ProbeNeverPreemptsSession",
+      "NonDestructiveExpiryPreservesHosts",
+      "NodeRunsOnlyInForeground",
+      "RelayIngressNeverLAN",
+      "RelayFlowAuthorizedBeforeNoise",
+      "ReauthEvictsOldSessions",
+      "NodeLossEndsTailnetSessions",
+      "NodeLossKeepsPairingsAndLAN",
+      "ApprovalOpensOnlyAfterClick"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/TailscaleTransportSafety.tla",
+    "action": "DowngradeToFree",
+    "original": "    /\\ IF tailnetSessionHost = IncludedHost\n       THEN UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedTailscaleAuthorized>>\n       ELSE EndTailnetSession\n",
+    "replacement": "    /\\ UNCHANGED <<activeSessionRoute, activeTailscaleAuthorized, activeWhoisVerified, displacedTailscaleAuthorized>>\n",
+    "defect": "A lapse to Free that keeps the tailnet Session of an extra Host lets a Free Client hold a live tailnet Session to that Host, violating FreeTailnetReachesOnlyIncludedHost",
+    "expect": {
+      "kind": "invariant",
+      "name": "FreeTailnetReachesOnlyIncludedHost"
+    }
+  },
+  "limits": [
+    "The finite model proves that the Client node runs only in the foreground and that a live tailnet Session of a Free Client reaches only the included Host, also after a lapse.",
+    "The routeAccess table test, the reach table test and the Client tests with fake transports verify the concrete code. The model does not prove that routeAccess implements TailnetRouteAllowed.",
+    "The StoreKit session tests verify the prices of Vetro.storekit, not the prices in App Store Connect. Only the owner sets those, and a sandbox purchase sheet shows them.",
+    "The website copy contract test and the website build check guard the website prices. No matrix control covers the website."
+  ]
+}

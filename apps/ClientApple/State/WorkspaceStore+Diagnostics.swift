@@ -32,15 +32,12 @@ extension WorkspaceStore {
             return
         }
 
+        let allowance = liveHostAllowance(forHostPublicKeyHex: host.publicKeyHex)
         let task = Task { @MainActor [weak self] in
             let results = await engine.diagnoseRoutes(
                 routes,
                 hostPublicKey: hostKey,
-                canUseBYORemote: { [weak self] in
-                    await MainActor.run {
-                        self?.effectiveEntitlement().canUseBYORemote ?? false
-                    }
-                },
+                hostAllowance: allowance,
                 timeoutSeconds: timeoutSeconds
             )
             await dials.end()
@@ -116,48 +113,46 @@ extension WorkspaceStore {
         preferredRoute: TransportRoute?
     ) async throws {
         if let preferredRoute {
-            if !preferredRoute.isLocalNetwork, !effectiveEntitlement().canUseBYORemote {
-                upgradePromptReason = .remoteTransport
-                lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
-                throw ClientPairingError.remoteTransportRequiresPersonal
+            if case let .needsPersonal(denial) = access(to: record, over: preferredRoute) {
+                presentRouteDenial(denial)
+                throw ClientPairingError.routeNeedsPersonal(denial)
             }
-            return
-        }
-        guard !effectiveEntitlement().canUseBYORemote else {
             return
         }
         let fingerprint = String(record.publicKeyHex.prefix(16))
-        let hasBonjourMatch = discoveredHosts.contains { $0.hostPublicKeyFingerprint == fingerprint }
-        var hasLocalRoute = false
-        var hasRemoteRoute = false
+        guard !discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) else {
+            return
+        }
+        var firstDenial: RouteDenial?
         for route in record.parsedRoutes {
-            if route.isLocalNetwork {
-                hasLocalRoute = true
-            } else {
-                hasRemoteRoute = true
+            switch access(to: record, over: route) {
+            case .allowed:
+                return
+            case let .needsPersonal(denial):
+                firstDenial = firstDenial ?? denial
             }
         }
-        if !hasBonjourMatch, !hasLocalRoute, hasRemoteRoute {
-            upgradePromptReason = .remoteTransport
-            lastErrorMessage = ClientPairingError.remoteTransportRequiresPersonal.userMessage
-            throw ClientPairingError.remoteTransportRequiresPersonal
+        if let firstDenial {
+            presentRouteDenial(firstDenial)
+            throw ClientPairingError.routeNeedsPersonal(firstDenial)
         }
     }
 
     func enforcePostDialEntitlement(
+        record: PairedHostRecord,
         route: TransportRoute,
         transport: any ClientTransportSession,
         token: UUID
     ) async throws {
-        guard !route.isLocalNetwork, !effectiveEntitlement().canUseBYORemote else {
+        guard case let .needsPersonal(denial) = access(to: record, over: route) else {
             return
         }
         await handleConnectFailure(
-            ClientPairingError.remoteTransportRequiresPersonal,
+            ClientPairingError.routeNeedsPersonal(denial),
             transport: transport,
             token: token
         )
-        throw ClientPairingError.remoteTransportRequiresPersonal
+        throw ClientPairingError.routeNeedsPersonal(denial)
     }
 
     func handleConnectFailure(
@@ -166,8 +161,8 @@ extension WorkspaceStore {
         token: UUID
     ) async {
         await transport.close()
-        if let pairingError = error as? ClientPairingError, pairingError == .remoteTransportRequiresPersonal {
-            upgradePromptReason = .remoteTransport
+        if case let ClientPairingError.routeNeedsPersonal(denial) = error {
+            upgradePromptReason = upgradeReason(for: denial)
         }
         if activeSessionToken == token {
             activeTransport = nil
@@ -204,11 +199,7 @@ extension WorkspaceStore {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
             },
-            canUseRemote: { [weak self] in
-                await MainActor.run {
-                    self?.effectiveEntitlement().canUseBYORemote ?? false
-                }
-            }
+            hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
         )
         do {
             let dialed = try await dialer.dialInitialConnection(context: context)

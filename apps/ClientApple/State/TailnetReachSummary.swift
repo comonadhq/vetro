@@ -3,6 +3,11 @@ import TransportCore
 
 struct TailnetReachSummary: Equatable, Sendable {
     static let stallSeconds = 15
+    static let renew = TailnetReachSummary(
+        word: "Expired",
+        line: "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
+        action: .renew
+    )
 
     let word: String
     let line: String
@@ -22,12 +27,9 @@ struct TailnetReachSummary: Equatable, Sendable {
                 line: "\(hostName) has no tailnet route. Scan its Remote Setup code to add one.",
                 action: nil
             )
-        case .upgrade:
-            self.init(
-                word: "Upgrade",
-                line: "Vetro Personal adds remote access. The local network pairing stays.",
-                action: .upgrade
-            )
+        case let .upgrade(denial):
+            let line = UpgradePromptReason(denial, includedHostName: nil).headline
+            self.init(word: "Upgrade", line: line, action: .upgrade(denial))
         case .turnOn:
             self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
         case .signIn:
@@ -36,6 +38,8 @@ struct TailnetReachSummary: Equatable, Sendable {
                 line: "Sign in once on this device to join the tailnet of \(hostName).",
                 action: .signIn
             )
+        case .renew:
+            self = Self.renew
         case let .finishSignIn(url):
             self.init(word: "Sign in", line: "Finish sign-in in the browser sheet.", action: .continueSignIn(url))
         case .awaitingApproval:
@@ -59,11 +63,18 @@ struct TailnetReachSummary: Equatable, Sendable {
             self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
         case let .failed(failure):
             self.init(word: Self.word(of: failure), line: Self.reason(of: failure), action: Self.action(for: failure))
-        case .ready:
-            self.init(word: "Ready", line: "Ready on Wi-Fi and cellular", action: nil)
-        case .connected:
-            self.init(word: "Connected", line: "Connected over the tailnet", action: nil)
+        case .ready, .connected:
+            self.init(reachedBy: reach)
         }
+    }
+
+    private init(reachedBy reach: TailnetReach) {
+        let isConnected = reach == .connected
+        self.init(
+            word: isConnected ? "Connected" : "Ready",
+            line: isConnected ? "Connected over the tailnet" : "Ready on Wi-Fi and cellular",
+            action: nil
+        )
     }
 
     private init(progressOf reach: TailnetReach, hostName: String, isStalled: Bool) {

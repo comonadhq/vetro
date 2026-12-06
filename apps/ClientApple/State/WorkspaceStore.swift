@@ -57,7 +57,7 @@ final class WorkspaceStore {
     var deviceGroups: [DeviceGroup] = []
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
-    var availableProducts: [StoreKitProductInfo] = []
+    var productLoad: StoreProductLoad?
     var upgradePromptReason: UpgradePromptReason?
     var activeHostAccessLevel: HostAccessLevel = .fullControl
     var activeConnectedHostPublicKeyHex: String?

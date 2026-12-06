@@ -13,23 +13,16 @@ struct TailnetPageMappingTests {
         }
     }
 
-    @Test("Each Client node state, the switch off and Free give one page word and one page action")
+    @Test("Each Client node state and the switch off give one page word and one page action")
     func eachNodeStateGivesOnePageAction() throws {
-        let running = try TailnetNodeState.running(Self.node())
-        #expect(TailnetPageStatus(tier: .free, isRemoteAccessOn: true, node: running) == Self.page(
-            "Upgrade",
-            "Remote access needs Vetro Personal",
-            "Reach your Macs from anywhere through your own tailnet. The local network pairing stays.",
-            .upgrade
-        ))
-        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: false, node: .stopped) == Self.page(
+        #expect(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped) == Self.page(
             "Off",
             "Remote access is off",
             "Turn on remote access to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
-            #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: true, node: node) == expected, "\(node)")
+            #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node) == expected, "\(node)")
         }
     }
 
@@ -77,7 +70,7 @@ struct TailnetPageMappingTests {
         ]
     )
     func pageStall(node: TailnetNodeState, expected: TailnetPageStatus) {
-        #expect(TailnetPageStatus(tier: .personal, isRemoteAccessOn: true, node: node, isStalled: true) == expected)
+        #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node, isStalled: true) == expected)
     }
 
     @Test(
@@ -141,16 +134,23 @@ struct TailnetPageMappingTests {
         #expect(rows.map(\.pathWord) == ["Direct", "Peer relay", "Offline"])
     }
 
+    private static let renewLine = "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+
     private static func reachRows() throws -> [(TailnetReach, TailnetReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         return [
             (.lanOnly, summary("LAN only", "Studio Mac has no tailnet route. Scan its Remote Setup code to add one.")),
             (
-                .upgrade,
-                summary("Upgrade", "Vetro Personal adds remote access. The local network pairing stays.", .upgrade)
+                .upgrade(.extraHost),
+                summary(
+                    "Upgrade",
+                    "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs.",
+                    .upgrade(.extraHost)
+                )
             ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
             (.signIn, summary("Sign in", "Sign in once on this device to join the tailnet of Studio Mac.", .signIn)),
+            (.renew, summary("Expired", renewLine, .renew)),
             (
                 .finishSignIn(signInURL),
                 summary("Sign in", "Finish sign-in in the browser sheet.", .continueSignIn(signInURL))
@@ -225,12 +225,7 @@ struct TailnetPageMappingTests {
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )
-        let renew = page(
-            "Expired",
-            "Sign-in expired",
-            "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
-            .renew
-        )
+        let renew = page("Expired", "Sign-in expired", renewLine, .renew)
         return try [
             (.stopped, signIn),
             (.signedOut(.notSignedIn), signIn),

@@ -24,7 +24,7 @@ struct ConnectionCheckEngineTests {
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "stalled.local", port: 54321),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 0.1
         )
         #expect(dnsReturned.withLock { $0 } == false)
@@ -49,7 +49,7 @@ struct ConnectionCheckEngineTests {
         let combinedResult = await combinedEngine.diagnoseRoute(
             .localNetwork(host: "slow-then-stall.local", port: 54321),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 0.60
         )
         #expect(probeReturned.withLock { $0 } == false)
@@ -84,7 +84,7 @@ struct ConnectionCheckEngineTests {
         let result = await engine.diagnoseRoute(
             .localNetwork(host: "slow-cancel.local", port: 54321),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 0.05
         )
         #expect(result.status == .unreachable(reason: "Connection timed out."))
@@ -115,14 +115,39 @@ struct ConnectionCheckEngineTests {
         let result = try await engine.diagnoseRoute(
             tailnetRoute("dual-vetro"),
             hostPublicKey: hostKey,
-            canUseBYORemote: { hasPersonal.withLock { $0 } },
+            hostAllowance: { hasPersonal.withLock { $0 } ? .personal : .free(.extra) },
             timeoutSeconds: 2.0
         )
         #expect(probedHosts.withLock { $0 } == ["100.80.12.5"])
-        guard case .tierRestricted = result.status else {
-            Issue.record("Expected .tierRestricted after entitlement lapsed before second Tailscale IP")
-            return
-        }
+        #expect(result.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
+    }
+
+    @Test("On Free, Connection Check probes the tailnet route of the included Host only, and no Cloudflare route")
+    func freeProbesOnlyTheIncludedHostTailnetRoute() async throws {
+        let hostKey = NoisePrivateKey().publicKey
+        let quicProbes = Mutex<[String]>([])
+        let tunnelProbes = Mutex<[TransportRoute]>([])
+        let engine = ConnectionCheckEngine(
+            hostAddressResolver: { _ in ["100.80.12.5"] },
+            probeQUIC: { host, _, _, _ throws(NetworkAdapterError) in
+                quicProbes.withLock { $0.append(host) }
+                return 4
+            },
+            probeDualWSS: { route, _, _, _ throws(NetworkAdapterError) in
+                tunnelProbes.withLock { $0.append(route) }
+                return 9
+            }
+        )
+        let routes = try [tailnetRoute("studio-vetro"), .cloudflareNamedTunnel(hostname: "mac.example.com")]
+
+        let included = await engine.diagnoseRoutes(routes, hostPublicKey: hostKey, hostAllowance: .free(.included))
+        let extra = await engine.diagnoseRoutes(routes, hostPublicKey: hostKey, hostAllowance: .free(.extra))
+
+        let tunnelDenied = ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel)
+        #expect(included.map(\.status) == [.reachable(latencyMs: 4), tunnelDenied])
+        #expect(extra.map(\.status) == [ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost), tunnelDenied])
+        #expect(quicProbes.withLock { $0 } == ["100.80.12.5"])
+        #expect(tunnelProbes.withLock { $0 }.isEmpty)
     }
 
     @Test(
@@ -151,7 +176,7 @@ struct ConnectionCheckEngineTests {
         let slowPrimaryResult = await slowPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "slow-primary.local", port: 54321),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         #expect(slowPrimaryResult.status == .reachable(latencyMs: 7))
@@ -175,7 +200,7 @@ struct ConnectionCheckEngineTests {
         let fallbackResult = await blackholedPrimaryEngine.diagnoseRoute(
             .localNetwork(host: "blackhole.local", port: 54321),
             hostPublicKey: hostKey,
-            canUseBYORemote: true,
+            hostAllowance: .personal,
             timeoutSeconds: 2.0
         )
         #expect(primaryFinished.withLock { $0 } == false)
@@ -208,13 +233,13 @@ struct ConnectionCheckConcurrencyTests {
         let successResult = try await successEngine.diagnoseRoute(
             tailnetRoute("slow-auth-vetro"),
             hostPublicKey: hostKey,
-            canUseBYORemote: {
+            hostAllowance: {
                 if successFirstStarted.withLock({ $0 }) {
                     fallbackAuthEnteredGate.markEntered()
                     await authReleaseLatch.waitUntilReleased()
                     authReturnedBeforeSuccess.withLock { $0 = true }
                 }
-                return true
+                return .personal
             },
             timeoutSeconds: 2.0
         )
@@ -250,14 +275,14 @@ struct ConnectionCheckConcurrencyTests {
         let denialResult = try await denialEngine.diagnoseRoute(
             tailnetRoute("denied-vetro"),
             hostPublicKey: hostKey,
-            canUseBYORemote: {
+            hostAllowance: {
                 if denialFirstStarted.withLock({ $0 }) {
                     authEnteredGate.markEntered()
                     await releaseAuthLatch.waitUntilReleased()
                     authReturnedBeforeSettle.withLock { $0 = true }
                     authCompletedGate.markEntered()
                 }
-                return true
+                return .personal
             },
             timeoutSeconds: 2.0
         )
@@ -309,13 +334,10 @@ struct ConnectionCheckConcurrencyTests {
         let result = try await engine.diagnoseRoute(
             tailnetRoute("parallel-cancel-vetro"),
             hostPublicKey: hostKey,
-            canUseBYORemote: { !secondStarted.withLock { $0 } },
+            hostAllowance: { secondStarted.withLock { $0 } ? .free(.extra) : .personal },
             timeoutSeconds: 2.0
         )
-        if case .tierRestricted = result.status {
-        } else {
-            Issue.record("Expected .tierRestricted when third address entitlement returned false")
-        }
+        #expect(result.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
         #expect(secondStarted.withLock { $0 } == true)
         let didCancelSecond = await secondCancelledGate.waitUntilEntered(timeoutSeconds: 1.5)
         #expect(didCancelSecond == true)

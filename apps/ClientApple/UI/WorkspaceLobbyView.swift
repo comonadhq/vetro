@@ -29,7 +29,7 @@ struct WorkspaceLobbyView: View {
                     discoveredHostsSection
                 }
 
-                RemoteAccessSection(store: store, onUpgrade: { onOpenUpgrade(.remoteTransport) })
+                RemoteAccessSection(store: store, onUpgrade: onOpenUpgrade)
                 securityAndTierSection
             }
             .navigationTitle("Vetro")
@@ -108,7 +108,7 @@ struct WorkspaceLobbyView: View {
                     reach: reach,
                     hostName: host.hostName,
                     retryHost: host,
-                    onUpgrade: { onOpenUpgrade(.remoteTransport) },
+                    onUpgrade: onOpenUpgrade,
                     onOpenSignIn: onOpenTailnetSignIn
                 )
                 .buttonStyle(.borderless)
@@ -188,20 +188,12 @@ struct WorkspaceLobbyView: View {
         }
         if let tailscaleRoute = host.tailscaleRoute {
             Button("Connect via Tailscale") {
-                if store.effectiveEntitlement().canUseBYORemote {
-                    Task { try? await store.connect(to: host, preferredRoute: tailscaleRoute) }
-                } else {
-                    onOpenUpgrade(.remoteTransport)
-                }
+                connect(to: host, over: tailscaleRoute)
             }
         }
         if let cfRoute = host.cloudflareNamedRoute {
             Button("Connect via Cloudflare") {
-                if store.effectiveEntitlement().canUseBYORemote {
-                    Task { try? await store.connect(to: host, preferredRoute: cfRoute) }
-                } else {
-                    onOpenUpgrade(.remoteTransport)
-                }
+                connect(to: host, over: cfRoute)
             }
         }
         if let cfHostname = host.cloudflareNamedHostname {
@@ -211,11 +203,7 @@ struct WorkspaceLobbyView: View {
         }
         if let quickRoute = host.cloudflareQuickRoute {
             Button("Connect via Quick Tunnel") {
-                if store.effectiveEntitlement().canUseBYORemote {
-                    Task { try? await store.connect(to: host, preferredRoute: quickRoute) }
-                } else {
-                    onOpenUpgrade(.remoteTransport)
-                }
+                connect(to: host, over: quickRoute)
             }
         }
         if !store.deviceGroups.isEmpty {
@@ -230,29 +218,33 @@ struct WorkspaceLobbyView: View {
         }
     }
 
+    private func connect(to host: PairedHostRecord, over route: TransportRoute) {
+        switch store.access(to: host, over: route) {
+        case .allowed:
+            Task { try? await store.connect(to: host, preferredRoute: route) }
+        case let .needsPersonal(denial):
+            onOpenUpgrade(store.upgradeReason(for: denial))
+        }
+    }
+
     @ViewBuilder
     private func routeTags(for host: PairedHostRecord) -> some View {
         if host.localNetworkRoute != nil {
             routeTag("LAN", color: .secondary)
         }
-        if host.tailscaleRoute != nil {
-            routeTag(
-                "Tailscale",
-                color: store.entitlementSnapshot.canUseBYORemote ? .accentColor : .orange
-            )
+        if let route = host.tailscaleRoute {
+            routeTag("Tailscale", color: routeTagColor(.accentColor, for: route, to: host))
         }
-        if host.cloudflareNamedRoute != nil {
-            routeTag(
-                "Cloudflare",
-                color: store.entitlementSnapshot.canUseBYORemote ? .blue : .orange
-            )
+        if let route = host.cloudflareNamedRoute {
+            routeTag("Cloudflare", color: routeTagColor(.blue, for: route, to: host))
         }
-        if host.cloudflareQuickRoute != nil {
-            routeTag(
-                "Quick",
-                color: store.entitlementSnapshot.canUseBYORemote ? .teal : .orange
-            )
+        if let route = host.cloudflareQuickRoute {
+            routeTag("Quick", color: routeTagColor(.teal, for: route, to: host))
         }
+    }
+
+    private func routeTagColor(_ allowed: Color, for route: TransportRoute, to host: PairedHostRecord) -> Color {
+        store.access(to: host, over: route) == .allowed ? allowed : .orange
     }
 
     private func routeTag(_ title: String, color: Color) -> some View {

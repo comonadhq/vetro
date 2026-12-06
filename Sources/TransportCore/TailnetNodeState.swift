@@ -85,23 +85,18 @@ public extension TailnetNodeState {
     }
 }
 
-public enum TailnetClientTier: Equatable, Sendable {
-    case free
-    case personal
-}
-
 public enum TailnetAppPresence: Equatable, Sendable {
     case foreground
     case background
 }
 
 public struct TailnetClientContext: Equatable, Sendable {
-    public let tier: TailnetClientTier
     public let presence: TailnetAppPresence
+    public let isRemoteAccessOn: Bool
 
-    public init(tier: TailnetClientTier, presence: TailnetAppPresence) {
-        self.tier = tier
+    public init(presence: TailnetAppPresence, isRemoteAccessOn: Bool) {
         self.presence = presence
+        self.isRemoteAccessOn = isRemoteAccessOn
     }
 }
 
@@ -111,10 +106,10 @@ public enum TailnetNodeCommand: Equatable, Sendable {
 }
 
 public func clientNodeCommand(_ context: TailnetClientContext) -> TailnetNodeCommand {
-    switch (context.tier, context.presence) {
-    case (.personal, .foreground):
-        .run
-    case (.personal, .background), (.free, _):
+    switch context.presence {
+    case .foreground:
+        context.isRemoteAccessOn ? .run : .stop
+    case .background:
         .stop
     }
 }

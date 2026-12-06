@@ -17,49 +17,42 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(tier: TailnetClientTier, isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
-        switch tier {
-        case .free:
-            self.init(
-                word: "Upgrade",
-                title: "Remote access needs Vetro Personal",
-                line: "Reach your Macs from anywhere through your own tailnet. The local network pairing stays.",
-                action: .upgrade,
-                showsProgress: false
-            )
-            return
-        case .personal:
-            break
-        }
+    init(
+        isRemoteAccessOn: Bool,
+        node: TailnetNodeState,
+        isStalled: Bool = false,
+        onlyReachableMacName: String? = nil
+    ) {
         guard isRemoteAccessOn else {
             self.init(
                 word: "Off",
                 title: "Remote access is off",
-                line: "Turn on remote access to reach your Macs from anywhere.",
+                line: "Turn on remote access to reach \(onlyReachableMacName ?? "your Macs") from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )
             return
         }
-        self.init(node: node, isStalled: isStalled)
+        self.init(node: node, isStalled: isStalled, reachedMacs: onlyReachableMacName ?? "your paired Macs")
     }
 
-    private init(node: TailnetNodeState, isStalled: Bool) {
+    private init(node: TailnetNodeState, isStalled: Bool, reachedMacs: String) {
         switch node {
         case .stopped, .signedOut(.notSignedIn):
             self.init(
                 word: "Signed out",
                 title: "Sign in to your tailnet",
-                line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
+                line: "Sign in once on this device. Vetro then reaches \(reachedMacs) from anywhere.",
                 action: .signIn,
                 showsProgress: false
             )
         case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+            let renew = TailnetReachSummary.renew
             self.init(
-                word: "Expired",
+                word: renew.word,
                 title: "Sign-in expired",
-                line: "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
-                action: .renew,
+                line: renew.line,
+                action: renew.action,
                 showsProgress: false
             )
         case let .awaitingLogin(url, reason: .notSignedIn):

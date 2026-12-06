@@ -25,18 +25,18 @@ extension ClientRouteDialer {
 
     func dialSuffix(
         _ candidates: [RankedCandidate],
+        routeDenial: RouteDenial?,
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {
         var lastFailure: String?
+        var routeDenial = routeDenial
         for candidate in candidates {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
             }
-            if !candidate.route.isLocalNetwork {
-                let allowed = await context.canUseRemote()
-                if !allowed {
-                    continue
-                }
+            if case let .needsPersonal(denial) = await context.access(candidate.route) {
+                routeDenial = routeDenial ?? denial
+                continue
             }
             await context.onAttemptingRoute(candidate.route)
             switch await dialAndAwaitWelcome(candidate: candidate, context: context) {
@@ -54,7 +54,7 @@ extension ClientRouteDialer {
                 lastFailure = detail
             }
         }
-        return .failed(lastFailure)
+        return .failed(lastFailure, routeDenial: routeDenial)
     }
 
     private func dialAndAwaitWelcome(
@@ -115,10 +115,7 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isValid() else {
             return false
         }
-        if route.isLocalNetwork {
-            return true
-        }
-        return await context.canUseRemote()
+        return await context.access(route) == .allowed
     }
 
     private func openCandidateTransport(
@@ -143,7 +140,7 @@ extension ClientRouteDialer {
                 return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
-            guard await context.canUseRemote() else {
+            guard await context.access(candidate.route) == .allowed else {
                 throw .connectionClosed
             }
             do {

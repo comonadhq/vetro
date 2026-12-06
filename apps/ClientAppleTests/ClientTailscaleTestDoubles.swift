@@ -8,6 +8,7 @@ import TransportCore
 @testable import VetroClient
 
 let studioTailnetEndpoint = "ts://studio-vetro.tail1a2b3.ts.net"
+let extraTailnetEndpoint = "ts://macbook-vetro.tail1a2b3.ts.net"
 
 func studioTailnetRoute() throws -> TransportRoute {
     try .tailnet(TailnetRoute.parse(studioTailnetEndpoint))
@@ -110,6 +111,7 @@ actor RecordingRouteTransport: ClientTransportSession {
     private var connectEnteredContinuation: CheckedContinuation<Void, Never>?
     private var connectReleaseContinuation: CheckedContinuation<Void, Never>?
     private var receiveContinuation: CheckedContinuation<WireFrame, Error>?
+    private var receiveWaitWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(
         failHosts: [String: NetworkAdapterError] = [:],
@@ -129,6 +131,15 @@ actor RecordingRouteTransport: ClientTransportSession {
         }
         await withCheckedContinuation { continuation in
             connectEnteredContinuation = continuation
+        }
+    }
+
+    func waitUntilReceiveWaits() async {
+        if receiveContinuation != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            receiveWaitWaiters.append(continuation)
         }
     }
 
@@ -192,6 +203,11 @@ actor RecordingRouteTransport: ClientTransportSession {
         do {
             return try await withCheckedThrowingContinuation { continuation in
                 receiveContinuation = continuation
+                let waiters = receiveWaitWaiters
+                receiveWaitWaiters = []
+                for waiter in waiters {
+                    waiter.resume()
+                }
             }
         } catch let error as NetworkAdapterError {
             throw error

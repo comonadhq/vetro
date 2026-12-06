@@ -32,16 +32,16 @@ export const faqs = [
     answer: [
       text("Not at home. At home, Vetro runs on your Wi-Fi. "),
       coming(
-        "When you're away, sign in to Tailscale in Vetro. You don't need the Tailscale app. You can also use a Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel is part of Vetro Personal, not the free tier.",
+        "When you're away, sign in to Tailscale in Vetro. You don't need the Tailscale app. With Vetro Personal, you can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel.",
       ),
     ],
   },
   {
     question: "Can I use Vetro away from home?",
     answer: [
-      text("Yes, with Vetro Personal. "),
+      text("Yes. "),
       coming(
-        "Sign in to Tailscale in Vetro, or use a Cloudflare Tunnel. You don't need the Tailscale app, and you don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. ",
+        "Sign in to Tailscale in Vetro. The free tier reaches one Mac this way. With Vetro Personal you can reach more Macs, or use a Cloudflare Tunnel. You don't need the Tailscale app, and you don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. ",
       ),
       coming("If the Mac is asleep, you can wake it. "),
       text("After a restart, sign in on the Mac first."),
@@ -51,7 +51,7 @@ export const faqs = [
     question: "Is Vetro free?",
     answer: [
       text(
-        "Vetro for Mac is free. The free tier pairs one Mac on your home network with full controls. Personal is $24.99 a year or $49.99 once, in US dollars, and adds more than one Mac, Device Groups, and the away-from-home routes. There's no Vetro account. A hosted relay from Comonad is planned for later and isn't in this beta.",
+        "Vetro for Mac is free. The free tier gives you one Mac with full controls, at home on your Wi-Fi or away from home over Tailscale. Personal is $15.99 a year or $39.99 once, in US dollars, and adds more than one Mac, Device Groups, and your own Cloudflare Tunnel or a Quick Tunnel. There's no Vetro account. A hosted relay from Comonad is planned for later and isn't in this beta.",
       ),
     ],
   },

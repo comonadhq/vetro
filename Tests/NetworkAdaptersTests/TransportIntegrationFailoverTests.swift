@@ -124,7 +124,7 @@ private extension TransportIntegrationFailoverTests {
         hostKey: NoisePrivateKey
     ) async throws -> TransportRoute? {
         let hostPublicKey = hostKey.publicKey
-        var planner = try FailoverPlanner(routes: routes, allowRemote: true)
+        var planner = try FailoverPlanner(routes: routes)
         let cycle = try planner.nextCycle()
         let schedule = ScheduledRouteProbe.schedule(
             for: cycle,

@@ -113,8 +113,9 @@ It also maps the criteria of B10/S1 to automated controls.
 
 ## Client node
 
-- `clientNodeCommand` gives `run` only for the Personal tier in the foreground (`Sources/TransportCore/TailnetNodeState.swift`).
-- It gives `stop` for the Free tier, and for the Personal tier in the background.
+- `clientNodeCommand` gives `run` in the foreground when the Remote access switch is on, on each tier (`Sources/TransportCore/TailnetNodeState.swift`). ADR 0010 D1 changed this rule. Before it, only the Personal tier ran the node.
+- It gives `stop` in the background on each tier, and when the switch is off.
+- On Free, `routeAccess` allows the tailnet route of the included Host only (`Sources/TransportCore/RouteAccess.swift`).
 - `stop` closes each node socket and keeps the sign-in. `logout` removes the sign-in (`TailnetNodeDriver` in `Sources/NetworkAdapters/TailnetNodeDriver.swift`).
 - The Remote access switch also gives `stop` when it is off (`ClientTailnet.apply` in `Sources/NetworkAdapters/ClientTailnet.swift`).
 - With `run`, the node starts at launch or at foreground return only when the device has a stored sign-in (`hasStoredSignIn` in `apps/ClientApple/State/ClientTailnetSettings.swift`).
@@ -133,4 +134,4 @@ It also maps the criteria of B10/S1 to automated controls.
 - The QR of the Host advertises `ts://<node>.<tailnet>.ts.net` with no port and with the `nid` field. The Client pairs and reconnects on that route [criterion:TN-ROUTE-1].
 - The encoded QR keys are equal to the v2 allowlist, and no field value starts with `tskey-` [criterion:TN-QR-1].
 - When whois denies a tailnet peer, its dial fails before Noise with 0 saved Pairings. A dial from the LAN does no whois [criterion:TN-WHOIS-1].
-- A Free Client, a Client in the background and a Client with the Remote access switch off run no node. A device with no stored sign-in starts its node only after the user asks [criterion:TN-CLIENT-1].
+- A Client in the background and a Client with the Remote access switch off run no node, on each tier. A device with no stored sign-in starts its node only after the user asks [criterion:TN-CLIENT-1].
