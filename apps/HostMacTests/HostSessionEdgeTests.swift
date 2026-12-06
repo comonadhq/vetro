@@ -88,14 +88,14 @@ struct HostSessionEdgeTests {
                 clientName: "Abandoned iPad"
             )
         }
-        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS != nil }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualCode != nil }
 
         await abandonedClient.close()
         _ = await abandonedTask.result
-        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS == nil }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualCode == nil }
 
         let replacementOffer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
-        #expect(replacementOffer.pendingManualSAS == nil)
+        #expect(replacementOffer.pendingManualCode == nil)
 
         let secondClient = ClientQuicTransport()
         _ = try await secondClient.pair(

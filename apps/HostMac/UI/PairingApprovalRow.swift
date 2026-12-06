@@ -1,12 +1,12 @@
 import SwiftUI
 
 enum PendingPairingApproval: Equatable, Identifiable {
-    case manualCode(String)
+    case manualCode(PendingManualCodePrompt)
     case quickTunnel(PendingQuickTunnelApprovalPrompt)
 
     var id: String {
         switch self {
-        case .manualCode: "manual-code"
+        case let .manualCode(prompt): "manual-code-\(prompt.attemptID.uuidString)"
         case let .quickTunnel(prompt): prompt.attemptID.uuidString
         }
     }
@@ -15,17 +15,17 @@ enum PendingPairingApproval: Equatable, Identifiable {
 extension HostSessionController {
     var pendingPairingApprovals: [PendingPairingApproval] {
         [
-            activePairingOffer?.pendingManualSAS.map(PendingPairingApproval.manualCode),
+            activePairingOffer?.pendingManualCode.map(PendingPairingApproval.manualCode),
             cloudflareState.pendingQuickTunnelApproval.map(PendingPairingApproval.quickTunnel)
         ].compactMap(\.self)
     }
 
     func resolve(_ approval: PendingPairingApproval, approved: Bool) {
         switch (approval, approved) {
-        case (.manualCode, true): approveManualSAS()
-        case (.manualCode, false): denyManualSAS()
-        case (.quickTunnel, true): approveQuickTunnelPairing()
-        case (.quickTunnel, false): denyQuickTunnelPairing()
+        case let (.manualCode(prompt), true): approveManualSAS(attemptID: prompt.attemptID)
+        case let (.manualCode(prompt), false): denyManualSAS(attemptID: prompt.attemptID)
+        case let (.quickTunnel(prompt), true): approveQuickTunnelPairing(attemptID: prompt.attemptID)
+        case let (.quickTunnel(prompt), false): denyQuickTunnelPairing(attemptID: prompt.attemptID)
         }
     }
 }
@@ -36,10 +36,10 @@ struct PairingApprovalRow: View {
 
     var body: some View {
         switch approval {
-        case let .manualCode(code):
+        case let .manualCode(prompt):
             row(
                 glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                title: "Match code \(code)?",
+                title: "Match code \(prompt.code)?",
                 subtitle: "Approve only if your iPhone or iPad shows this code.",
                 isSubtitleMonospaced: false
             )

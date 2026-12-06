@@ -279,11 +279,17 @@ extension HostSessionController {
         }
     }
 
-    func approveQuickTunnelPairing() {
+    func approveQuickTunnelPairing(attemptID: UUID) {
+        guard quickTunnelApprovalWaiter?.attemptID == attemptID else {
+            return
+        }
         resolvePendingQuickTunnelApproval(true)
     }
 
-    func denyQuickTunnelPairing() {
+    func denyQuickTunnelPairing(attemptID: UUID) {
+        guard quickTunnelApprovalWaiter?.attemptID == attemptID else {
+            return
+        }
         resolvePendingQuickTunnelApproval(false)
     }
 

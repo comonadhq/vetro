@@ -69,7 +69,9 @@ enum PairDeviceFixture: View {
             manualPort: 47800,
             manualPublicKey: publicKey.base64URLString,
             manualPreSharedKey: preSharedKey.base64URLString,
-            manualCodeCheck: mode == .manualDetails ? .awaiting("482913") : .notAsked
+            manualCodeCheck: mode == .manualDetails
+                ? .awaiting(PendingManualCodePrompt(attemptID: UUID(), code: "482913"))
+                : .notAsked
         )
     }
 }

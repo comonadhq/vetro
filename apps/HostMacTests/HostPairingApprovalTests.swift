@@ -1,4 +1,6 @@
+import CryptoNoise
 import Foundation
+import NetworkAdapters
 import SwiftUI
 import Testing
 @testable import VetroHost
@@ -70,5 +72,94 @@ struct HostPairingApprovalTests {
 
         #expect(text.contains("Session Code: 731905"))
         #expect(!text.contains("SAS"))
+    }
+
+    @Test("A click on an old manual code row leaves the newer code pending")
+    func oldManualCodeRowLeavesTheNewerCodePending() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let clientKey = NoisePrivateKey()
+        let oldClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let newClient = ClientQuicTransport(clientStaticKey: clientKey)
+        let oldOffer = try await controller.beginPairing(mode: .manualDetails)
+        let oldAttempt = Task {
+            try await oldClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: oldOffer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { !controller.pendingPairingApprovals.isEmpty }
+        let oldRow = try #require(controller.pendingPairingApprovals.first)
+        let newOffer = try await controller.beginPairing(mode: .manualDetails)
+        _ = await oldAttempt.result
+        let newAttempt = Task {
+            try await newClient.pair(
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: hostPublicKey,
+                preSharedKey: newOffer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
+        let newRow = try #require(controller.pendingPairingApprovals.first)
+
+        controller.resolve(oldRow, approved: true)
+
+        #expect(controller.pendingPairingApprovals == [newRow])
+        controller.resolve(newRow, approved: false)
+        _ = await newAttempt.result
+        await oldClient.close()
+        await newClient.close()
+        await controller.stopHosting()
+    }
+
+    @Test("A click on an old Quick Tunnel row leaves the newer pairing pending")
+    func oldQuickTunnelRowLeavesTheNewerPairingPending() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://amber-fox-42.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let clientKey = NoisePrivateKey()
+        let oldClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        let newClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        let oldOffer = try await controller.beginPairing(mode: .qrCode)
+        let oldAttempt = Task {
+            try await oldClient.pair(
+                endpoint: endpoint,
+                hostPublicKey: hostPublicKey,
+                ticketID: oldOffer.ticket.ticketID,
+                preSharedKey: oldOffer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { !controller.pendingPairingApprovals.isEmpty }
+        let oldRow = try #require(controller.pendingPairingApprovals.first)
+        let newOffer = try await controller.beginPairing(mode: .qrCode)
+        _ = await oldAttempt.result
+        let newAttempt = Task {
+            try await newClient.pair(
+                endpoint: endpoint,
+                hostPublicKey: hostPublicKey,
+                ticketID: newOffer.ticket.ticketID,
+                preSharedKey: newOffer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { controller.pendingPairingApprovals.contains { $0 != oldRow } }
+        let newRow = try #require(controller.pendingPairingApprovals.first)
+
+        controller.resolve(oldRow, approved: true)
+
+        #expect(controller.pendingPairingApprovals == [newRow])
+        controller.resolve(newRow, approved: false)
+        _ = await newAttempt.result
+        await oldClient.close()
+        await newClient.close()
+        await controller.stopHosting()
     }
 }

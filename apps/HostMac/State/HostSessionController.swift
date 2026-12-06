@@ -54,9 +54,14 @@ struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
     let value: String
 }
 
+struct PendingManualCodePrompt: Equatable, Sendable {
+    let attemptID: UUID
+    let code: String
+}
+
 enum ManualCodeCheck: Equatable, Sendable {
     case notAsked
-    case awaiting(String)
+    case awaiting(PendingManualCodePrompt)
     case approved(attemptID: UUID)
     case denied
 }
@@ -73,9 +78,9 @@ struct ActivePairingOffer: Equatable, Sendable {
     let manualPreSharedKey: String
     var manualCodeCheck: ManualCodeCheck
 
-    var pendingManualSAS: String? {
-        if case let .awaiting(code) = manualCodeCheck {
-            code
+    var pendingManualCode: PendingManualCodePrompt? {
+        if case let .awaiting(prompt) = manualCodeCheck {
+            prompt
         } else {
             nil
         }
@@ -385,17 +390,17 @@ final class HostSessionController {
         return offer
     }
 
-    func approveManualSAS() {
-        guard let waiter = manualSASWaiter,
-              waiter.ticketID == activePairingOffer?.ticket.ticketID
-        else {
-            resolvePendingManualSAS(false)
+    func approveManualSAS(attemptID: UUID) {
+        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
             return
         }
-        resolvePendingManualSAS(true)
+        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
     }
 
-    func denyManualSAS() {
+    func denyManualSAS(attemptID: UUID) {
+        guard manualSASWaiter?.attemptID == attemptID else {
+            return
+        }
         resolvePendingManualSAS(false)
     }
 

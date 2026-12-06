@@ -123,9 +123,10 @@ struct HostSessionControllerTests {
             guard let expected = clientProvisionalSAS.withLock({ $0 }) else {
                 return false
             }
-            return controller.activePairingOffer?.pendingManualSAS == expected
+            return controller.activePairingOffer?.pendingManualCode?.code == expected
         }
-        controller.approveManualSAS()
+        let approvedAttempt = try #require(controller.activePairingOffer?.pendingManualCode?.attemptID)
+        controller.approveManualSAS(attemptID: approvedAttempt)
         let finalSAS = try await pairTask.value
         #expect(finalSAS.count == 6)
         try await waitUntilMain { controller.isSharingBadgeVisible }

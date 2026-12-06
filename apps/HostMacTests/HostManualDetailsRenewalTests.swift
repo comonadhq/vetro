@@ -25,9 +25,10 @@ struct HostManualDetailsRenewalTests {
                 clientName: "Denied iPad"
             )
         }
-        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS != nil }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualCode != nil }
 
-        controller.denyManualSAS()
+        let deniedAttempt = try #require(controller.activePairingOffer?.pendingManualCode?.attemptID)
+        controller.denyManualSAS(attemptID: deniedAttempt)
         let renewal = Task { try await controller.keepPairingOfferFresh() }
         try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != denied.ticket.ticketID }
         renewal.cancel()
@@ -60,7 +61,7 @@ struct HostManualDetailsRenewalTests {
                 clientName: "Quick Phone"
             )
         }
-        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS != nil }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualCode != nil }
         let codeRow = try #require(controller.pendingPairingApprovals.first)
         controller.resolve(codeRow, approved: true)
         try await waitUntilMain { controller.cloudflareState.pendingQuickTunnelApproval != nil }
