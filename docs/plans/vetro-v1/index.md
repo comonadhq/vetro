@@ -14,7 +14,7 @@ terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cur
 
 # Vetro ships as a secure open-source Mac remote control suite
 
-Vetro spans four milestones across macOS 26, iOS 26, three encrypted transports, App Store distribution, and a later E2EE relay plus WebCodecs Client. Each milestone delivers an observable user capability backed by pure Swift 6 packages, official Noise vectors, and parser fuzzing.
+Vetro spans four milestones across macOS 26, iOS 26, three encrypted transports, App Store distribution, and a later E2EE relay plus WebCodecs Client. Pure Swift 6 packages, official Noise vectors, and parser fuzzing back each milestone.
 
 ## Goal
 
@@ -83,15 +83,16 @@ Demo. A user controls a headless Mac mini over cellular with Vetro Display, audi
 Proof. `swift test -Xswiftc -warnings-as-errors && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroHost -destination 'platform=macOS' -parallel-testing-enabled NO && xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO`
 Depends on. M2.
 Blocks.
-- B05 Add Vetro Display (`CGVirtualDisplay`), multi-monitor switcher, Focus Window, system audio, on-device Speech dictation, clipboard, file drop, and Mac app shortcut bar (#14, #15). Lane. b. Brief. B05.md.
+- B05 Add Vetro Display, monitor switcher, Focus Window, audio, dictation, clipboard, file drop, and app shortcut bar (#14, #15). Lane. b. Brief. B05.md.
 - B10 Sign in to Tailscale on the Host with a Tailnet Node and pair remote Clients from one QR (#24, #27, #31, #39). Lane. b. Brief. B10.md.
-- B11 Give Free one Mac over Tailscale, set the new Personal prices, and name the Tunnels plan (#69). Lane. c. Depends on. B10. Brief. B11.md.
-- B12 Give each Client and Host screen the approved look, with a workspace deck, a Client Settings sheet and a Host Settings window. Lane. c. Brief. B12.md.
-- B13 Make each gate pass on a busy Mac, and fix the bugs that B10 found (#34, #35, #64, #65, #66, #67, #68, #70, #71, #74, #77). Lane. b. Brief. B13.md.
-- B14 Let a Client keep a paired Mac awake, lock and sleep it, read its load and free its disk (#45, #46, #47, #48, #49). Lane. b. Depends on. B12. Brief. B14.md.
+- B11 Give Free one Mac over Tailscale, set the new Personal prices, and name the Tunnels plan. Lane. c. Depends on. B10. Brief. B11.md.
+- B12 Give each Client and Host screen the approved look, deck, Settings and biometry lock labels (#83). Lane. c. Brief. B12.md.
+- B13 Make each gate pass on a busy Mac, and fix B10 and iOS 27 bugs (#34, #35, #66, #67, #68, #70, #77, #78, #85). Lane. b. Brief. B13.md.
+- B14 Keep a paired Mac awake, lock and sleep it, read its load and free its disk (#45, #46, #47, #48, #49). Lane. b. Depends on. B12. Brief. B14.md.
 - B15 Give the Client touch gestures that act like a Mac trackpad (#53, #54, #55, #56, #57, #58, #59, #60). Lane. c. Depends on. B12. Brief. B15.md.
-- B16 Cut the frame work of a hidden picture, and give the Client VoiceOver and nine languages (#61, #62). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
-- B06 Audit the final protocol, fix each critical or high finding, and ship the v1.0.0 Host and the v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B16. Brief. stub.
+- B16 Cut frame work for a hidden picture, and add VoiceOver and nine languages (#61, #62). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
+- B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. stub.
+- B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B16, B19. Brief. stub.
 
 ### M4 Tunnels Plan E2EE Relay, OS Surfaces, and WebCodecs Client
 
@@ -107,21 +108,17 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 
 ## Not yet specified
 
-- Launch-week early-bird Lifetime price window and promotional code mechanics.
-- M4 multi-region VPS provider and idle relay slot timeout.
-- M4 App Intents and the Control Center toggle set.
+- Launch-week early-bird Lifetime price window and promo codes.
+- M4 multi-region VPS provider, idle relay slot timeout, App Intents and Control Center toggles.
+- B19 stub notes. B19/S1 renames apps (#81) before B16/S2 localization. B19/S2 adds Client 1.0 version, privacy manifest and notices (#82).
 - B06 stub notes:
-  - B06/S1 audits the final protocol and cites REVOKE-1. It waits on each M3 wire session, B10/S3 and B13/S2 (B16 D12).
-  - Under question 4, B06/S1 starts with the feature set in hello and welcome (draft).
-  - B06/S2 merges 1 fix PR for each critical or high finding. B06/S3 waits on B06/S2, B10/S2, B11/S1, B12/S4 and B16/S2.
-  - B06/S3 holds the release walk, the final #10 run and the App Review video. For #76 it adds both entries with a test of each, a policy page in the sitemap and that URL in App Store Connect. The owner approves the policy text first (draft, question 13).
-- B07 stub notes. B07/S1 builds the relay service and its ADR, B07/S2 the relay Transport Route and B07/S3 the Tunnels product (B16 D14).
+  - B06/S1 audits the final protocol and cites REVOKE-1, after each M3 wire session, B10/S3 and B13/S2 (B16 D12). Under question 4, it starts with hello/welcome features (draft).
+  - B06/S2 merges 1 fix PR per critical or high finding. B06/S3 waits on B06/S2, B10/S2, B11/S1, B12/S4, B16/S2 and B19.
+  - B06/S3 runs the release walk, final #10 and App Review video. For #76 it adds tested links, a sitemap policy page and the App Store URL after owner text approval (draft, question 13).
+- B07 stub notes. B07/S1 relay ADR and service, B07/S2 relay route, B07/S3 Tunnels product (B16 D14).
 - B08 stub notes. B08/S1 waits on M3 only. Its Lock Screen widget shows a generic label (B16 D18).
-- B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 12). Its browser cipher passes the official Noise vectors.
-- B18 stub notes:
-  - B18/S1 wakes a Mac with Wake-on-LAN after the multicast entitlement (draft, question 11). A new wake issue joins it.
-  - B18/S2 probes the Lock Screen on macOS 26 and 27, with no stored password.
-  - B18/S3 holds the #63 unlock after an owner grant (draft, question 10).
+- B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 12). Browser cipher passes Noise vectors.
+- B18 stub notes. B18/S1 adds Wake-on-LAN after the multicast entitlement (draft, question 11). B18/S2 probes Lock Screen on macOS 26 and 27 with no stored password. B18/S3 holds #63 after an owner grant (draft, question 10).
 
 ## Premises
 
