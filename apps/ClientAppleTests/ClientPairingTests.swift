@@ -389,8 +389,12 @@ struct ClientPairingTests {
         #expect(startedTransports.withLock { $0 } == 0)
     }
 
-    private static func tailnetPairingContext(
+    static func tailnetPairingContext(
         transport: FakePairingTransport,
+        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = fixedTailnetDialEndpoint(
+            host: "100.80.0.10",
+            port: 54321
+        ),
         hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance
     ) -> PairingExecutionContext {
         let backend = FakeClientKeychainBackend()
@@ -400,7 +404,7 @@ struct ClientPairingTests {
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
             hostAllowance: hostAllowance,
-            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
+            tailnetDialEndpoint: tailnetDialEndpoint,
             transportFactory: { _ in transport }
         )
     }

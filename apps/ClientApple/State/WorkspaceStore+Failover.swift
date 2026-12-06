@@ -204,16 +204,22 @@ extension WorkspaceStore {
             return
         }
         guard var planner = makeFailoverPlanner(for: record) else {
-            exhaustFailover(for: record, generation: generation, detail: "No reachable routes on this network.")
+            exhaustFailover(
+                for: record,
+                generation: generation,
+                routeDenial: nil,
+                fallbackDetail: "No reachable routes on this network."
+            )
             return
         }
         var cycleNumber = 0
+        var routeDenial: RouteDenial?
         while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
             let cycle: FailoverCycle
             do {
                 cycle = try planner.nextCycle()
             } catch {
-                exhaustFailover(for: record, generation: generation, detail: "All reconnect attempts failed.")
+                exhaustFailover(for: record, generation: generation, routeDenial: routeDenial)
                 return
             }
             cycleNumber += 1
@@ -237,6 +243,9 @@ extension WorkspaceStore {
             let dials = makeTailnetDials()
             let outcome = await makeRouteDialer(dials: dials).runFailoverCycle(context: cycleContext)
             await dials.end()
+            if case let .failed(_, cycleDenial?) = outcome {
+                routeDenial = cycleDenial
+            }
             if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
                 return
             }
@@ -326,12 +335,12 @@ extension WorkspaceStore {
             await installFailoverSession(session, record: record, generation: generation)
             return false
         case let .noEligibleRoutes(routeDenial):
-            if let routeDenial {
-                upgradePromptReason = UpgradePromptReason(routeDenial)
-            }
-            let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage }
-                ?? "No reachable routes on this network."
-            exhaustFailover(for: record, generation: generation, detail: detail)
+            exhaustFailover(
+                for: record,
+                generation: generation,
+                routeDenial: routeDenial,
+                fallbackDetail: "No reachable routes on this network."
+            )
             return false
         case let .hostWideRejected(error):
             finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)
@@ -348,7 +357,7 @@ extension WorkspaceStore {
             return false
         case .cancelled:
             return false
-        case let .failed(detail):
+        case let .failed(detail, _):
             if let detail {
                 lastErrorMessage = detail
             }
@@ -446,10 +455,19 @@ extension WorkspaceStore {
         restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: session.welcome.inputEnabled)
     }
 
-    private func exhaustFailover(for record: PairedHostRecord, generation: UInt64, detail: String) {
+    private func exhaustFailover(
+        for record: PairedHostRecord,
+        generation: UInt64,
+        routeDenial: RouteDenial?,
+        fallbackDetail: String = "All reconnect attempts failed."
+    ) {
         guard failoverGeneration == generation else {
             return
         }
+        if let routeDenial {
+            upgradePromptReason = UpgradePromptReason(routeDenial)
+        }
+        let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage } ?? fallbackDetail
         failoverTask = nil
         failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
         connectionState = .failed(detail)

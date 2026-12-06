@@ -119,7 +119,7 @@ enum FailoverCycleOutcome: Sendable {
     case incompatibleProtocolVersion(UInt16)
     case revoked(String)
     case cancelled
-    case failed(String?)
+    case failed(String?, routeDenial: RouteDenial?)
 }
 
 struct FailoverCycleContext: Sendable {

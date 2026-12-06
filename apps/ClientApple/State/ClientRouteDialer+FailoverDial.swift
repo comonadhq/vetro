@@ -25,14 +25,17 @@ extension ClientRouteDialer {
 
     func dialSuffix(
         _ candidates: [RankedCandidate],
+        routeDenial: RouteDenial?,
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {
         var lastFailure: String?
+        var routeDenial = routeDenial
         for candidate in candidates {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
             }
-            guard await context.access(candidate.route) == .allowed else {
+            if case let .needsPersonal(denial) = await context.access(candidate.route) {
+                routeDenial = routeDenial ?? denial
                 continue
             }
             await context.onAttemptingRoute(candidate.route)
@@ -51,7 +54,7 @@ extension ClientRouteDialer {
                 lastFailure = detail
             }
         }
-        return .failed(lastFailure)
+        return .failed(lastFailure, routeDenial: routeDenial)
     }
 
     private func dialAndAwaitWelcome(

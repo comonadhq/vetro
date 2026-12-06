@@ -114,6 +114,65 @@ extension ClientTailscaleTests {
         #expect(store.hostAllowance(forHostPublicKeyHex: hosts.extra.publicKeyHex) == .free(.extra))
     }
 
+    @Test("On Free, a LAN timeout to an extra Host makes Connect open the upgrade sheet for its tailnet route")
+    func freeExtraHostLANTimeoutOpensTheUpgradeSheet() async throws {
+        let transport = RecordingRouteTransport(failHosts: ["192.168.1.40": .requestTimedOut])
+        let store = makeStore(
+            entitlementMode: .storeKitManaged,
+            billingClient: CountingStoreKitClient(),
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            transportFactory: { _ in transport }
+        )
+        await store.refreshEntitlement()
+        let extra = try await saveIncludedAndExtraHosts(
+            in: store,
+            extraKey: NoisePrivateKey().publicKey,
+            extraEndpoints: ["lan://192.168.1.40:54321", extraTailnetEndpoint]
+        ).extra
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
+            try await store.connect(to: extra)
+        }
+        #expect(await transport.connectAttempts == [.init(host: "192.168.1.40", port: 54321)])
+        #expect(store.upgradePromptReason == .additionalHost)
+    }
+
+    @Test("On Free, failover to an extra Host that runs out on LAN ends with the upgrade sheet for its tailnet route")
+    func freeExtraHostFailoverExhaustionOpensTheUpgradeSheet() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: CountingStoreKitClient()
+            ),
+            enableBonjour: false,
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig(maxCycles: 2, sleeper: { _ in })
+        )
+        await store.refreshEntitlement()
+        let extra = try await saveIncludedAndExtraHosts(
+            in: store,
+            extraKey: NoisePrivateKey().publicKey,
+            extraEndpoints: ["lan://192.168.1.40:54321", extraTailnetEndpoint]
+        ).extra
+
+        store.beginAutomaticFailover(for: extra, reason: "LAN lost")
+        try await waitUntilFailoverCondition {
+            if case .exhausted = store.failoverStatus {
+                return true
+            }
+            return false
+        }
+
+        let detail = ClientPairingError.routeNeedsPersonal(.extraHost).userMessage
+        #expect(store.failoverStatus == .exhausted(hostName: "MacBook Pro", detail: detail))
+        #expect(store.upgradePromptReason == .additionalHost)
+    }
+
     @Test("A lapse to Free keeps the active tailnet Session of the included Host")
     func lapseKeepsTheIncludedHostTailnetSession() async throws {
         let lapsed = try await connectOverTailnetThenLapse(toExtraHost: false)
@@ -272,7 +331,8 @@ extension ClientTailscaleTests {
 
     func saveIncludedAndExtraHosts(
         in store: WorkspaceStore,
-        extraKey: NoisePublicKey
+        extraKey: NoisePublicKey,
+        extraEndpoints: [String] = [extraTailnetEndpoint]
     ) async throws -> (included: PairedHostRecord, extra: PairedHostRecord) {
         let included = PairedHostRecord(
             hostName: "Studio Mac",
@@ -284,7 +344,7 @@ extension ClientTailscaleTests {
         let extra = PairedHostRecord(
             hostName: "MacBook Pro",
             publicKeyHex: extraKey.hexString,
-            endpoints: [extraTailnetEndpoint],
+            endpoints: extraEndpoints,
             pairedAtUnixSeconds: 1100,
             lastConnectedAtUnixSeconds: nil
         )

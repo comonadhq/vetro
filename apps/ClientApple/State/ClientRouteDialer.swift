@@ -57,7 +57,7 @@ struct ClientRouteDialer: Sendable {
         }
         guard !prepared.candidates.isEmpty else {
             if prepared.hadResolutionFailure {
-                return .failed("Could not resolve host address")
+                return .failed("Could not resolve host address", routeDenial: prepared.routeDenial)
             }
             return .noEligibleRoutes(routeDenial: prepared.routeDenial)
         }
@@ -90,11 +90,15 @@ struct ClientRouteDialer: Sendable {
             }
             return .hostWideRejected(error)
         case let .exhausted(lastError):
-            return .failed(lastError.map { "\($0)" })
+            return .failed(lastError.map { "\($0)" }, routeDenial: prepared.routeDenial)
         case .cancelled:
             return .cancelled
         case let .selected(winningIndex, _, _):
-            return await dialSuffix(Array(prepared.candidates[winningIndex...]), context: context)
+            return await dialSuffix(
+                Array(prepared.candidates[winningIndex...]),
+                routeDenial: prepared.routeDenial,
+                context: context
+            )
         }
     }
 

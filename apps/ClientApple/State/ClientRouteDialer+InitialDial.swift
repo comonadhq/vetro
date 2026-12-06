@@ -92,7 +92,6 @@ extension ClientRouteDialer {
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
         var lastError: Error?
-        var attemptedAnyRoute = false
         var routeDenial: RouteDenial?
         for route in routes {
             let resolution = try await resolveAuthorizedDialTarget(route, context: context)
@@ -104,7 +103,6 @@ extension ClientRouteDialer {
                     "Could not resolve route \(effectiveRoute.canonicalString)."
                 )
             case .ready, .readyDualWSS:
-                attemptedAnyRoute = true
                 switch try await attemptResolvedDial(resolution, context: context) {
                 case let .connected(sas, activeRoute):
                     return (sas, activeRoute)
@@ -115,7 +113,7 @@ extension ClientRouteDialer {
                 }
             }
         }
-        if !attemptedAnyRoute, let routeDenial {
+        if let routeDenial {
             throw ClientPairingError.routeNeedsPersonal(routeDenial)
         }
         throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
@@ -218,7 +216,7 @@ extension ClientRouteDialer {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
             if case let .needsPersonal(denial) = await context.access(target.effectiveRoute) {
-                throw lastError ?? ClientPairingError.routeNeedsPersonal(denial)
+                throw ClientPairingError.routeNeedsPersonal(denial)
             }
             do {
                 let sas = try await context.transport.connect(
