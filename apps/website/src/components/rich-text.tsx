@@ -1,4 +1,4 @@
-import { ComingIn10 } from "@/components/coming-in-10";
+import { AvailabilityBadge } from "@/components/availability-badge";
 import { type TextRun } from "@/lib/rich-text";
 
 export function RichText({ runs }: { readonly runs: readonly TextRun[] }) {
@@ -13,10 +13,10 @@ export function RichText({ runs }: { readonly runs: readonly TextRun[] }) {
         ) : (
           body
         );
-        if (run.coming) {
+        if (run.availability) {
           return (
             <span key={index}>
-              <ComingIn10 /> {content}
+              <AvailabilityBadge availability={run.availability} /> {content}
             </span>
           );
         }

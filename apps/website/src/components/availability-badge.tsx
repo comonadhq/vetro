@@ -1,6 +1,13 @@
+import { availabilityLabels, type Availability } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
-export function ComingIn10({ className }: { readonly className?: string }) {
+export function AvailabilityBadge({
+  availability,
+  className,
+}: {
+  readonly availability: Availability;
+  readonly className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -8,7 +15,7 @@ export function ComingIn10({ className }: { readonly className?: string }) {
         className,
       )}
     >
-      Coming in 1.0
+      {availabilityLabels[availability]}
     </span>
   );
 }

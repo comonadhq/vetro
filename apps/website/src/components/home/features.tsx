@@ -1,4 +1,4 @@
-import { ComingIn10 } from "@/components/coming-in-10";
+import { AvailabilityBadge } from "@/components/availability-badge";
 import { RichText } from "@/components/rich-text";
 import { curious, featureGroups, featuresHeading, plans, plansHeading, standouts } from "@/lib/features";
 
@@ -14,10 +14,7 @@ export function Features() {
             className="border-b border-border px-4 py-10 md:border-r md:border-b-0 md:px-6 md:py-12 md:last:border-r-0"
             key={card.title}
           >
-            <h3 className="text-2xl tracking-tight">
-              {card.title}
-              {card.coming ? <ComingIn10 className="ml-2" /> : null}
-            </h3>
+            <h3 className="text-2xl tracking-tight">{card.title}</h3>
             <p className="mt-4 text-base leading-7 text-muted-foreground">
               <RichText runs={card.body} />
             </p>
@@ -34,7 +31,7 @@ export function Features() {
               <li className="border-b border-border px-4 py-6 md:px-6" key={item.title}>
                 <h4 className="text-base font-medium">
                   {item.title}
-                  {item.coming ? <ComingIn10 className="ml-2" /> : null}
+                  {item.availability ? <AvailabilityBadge availability={item.availability} className="ml-2" /> : null}
                 </h4>
                 {item.body ? (
                   <p className="mt-2 text-base leading-7 text-muted-foreground">

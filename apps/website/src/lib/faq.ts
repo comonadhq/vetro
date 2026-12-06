@@ -1,4 +1,4 @@
-import { code, coming, link, plainText, text, type TextRun } from "@/lib/rich-text";
+import { code, coming, later, link, plainText, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
 export type FaqItem = {
@@ -31,7 +31,7 @@ export const faqs = [
     question: "Do I need Tailscale?",
     answer: [
       text("Not at home. At home, Vetro runs on your Wi-Fi. "),
-      coming(
+      text(
         "When you're away, sign in to Tailscale in Vetro. You don't need the Tailscale app. With Vetro Personal, you can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel.",
       ),
     ],
@@ -40,10 +40,9 @@ export const faqs = [
     question: "Can I use Vetro away from home?",
     answer: [
       text("Yes. "),
-      coming(
+      text(
         "Sign in to Tailscale in Vetro. The free tier reaches one Mac this way. With Vetro Personal you can reach more Macs, or use a Cloudflare Tunnel. You don't need the Tailscale app, and you don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. ",
       ),
-      coming("If the Mac is asleep, you can wake it. "),
       text("After a restart, sign in on the Mac first."),
     ],
   },
@@ -170,8 +169,10 @@ export const faqs = [
   {
     question: "Can I wake, sleep or lock the Mac?",
     answer: [
-      coming(
-        "Yes. You can wake your Mac, put it to sleep, or lock it from your iPhone or iPad. After a restart, sign in on the Mac first. Vetro doesn't sign in for you, and it doesn't unlock the Mac with a saved password.",
+      coming("Yes. You can put your Mac to sleep, or lock it, from your iPhone or iPad. "),
+      later("You can wake it from your iPhone or iPad on the same network. "),
+      text(
+        "After a restart, sign in on the Mac first. Vetro doesn't sign in for you, and it doesn't unlock the Mac with a saved password.",
       ),
     ],
   },
@@ -183,7 +184,7 @@ export const faqs = [
     question: "Does my Mac need to be on?",
     answer: [
       text("Your Mac needs to be signed in. "),
-      coming("If it's asleep, you can wake it from your phone or iPad. "),
+      later("If it's asleep, you can wake it from your phone or iPad on the same network. "),
       text("After a restart, sign in on the Mac first. Vetro doesn't sign in for you."),
     ],
   },

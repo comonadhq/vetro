@@ -15,6 +15,7 @@
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md",
     "docs/reference/b13-s1-timing-contract.md",
+    "docs/reference/website-mac-build-contract.md",
     "docs/reference/b12-s1-screens-contract.md"
   ],
   "tests": [
@@ -79,6 +80,7 @@
     "Tests/NetworkAdaptersTests/ManualTestClock.swift",
     "Packages/VetroTailnet/go/relay/measure_perf_test.go",
     ".github/workflows/relay-perf.yml",
+    "apps/website/src/lib/copy-contract.test.tsx",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
@@ -534,6 +536,25 @@
       "criterion": "HOST-DEFAULTS-1",
       "controls": [
         "host-test-defaults"
+      ]
+    },
+    {
+      "criterion": "SITE-OFFER-1",
+      "controls": [
+        "site-offer-protocol"
+      ]
+    },
+    {
+      "criterion": "SITE-LABEL-1",
+      "controls": [
+        "site-faq-labels",
+        "site-feature-labels"
+      ]
+    },
+    {
+      "criterion": "SITE-CREDIT-1",
+      "controls": [
+        "site-trademark-credit"
       ]
     },
     {

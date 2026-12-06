@@ -1,4 +1,4 @@
-import { coming, link, text, type TextRun } from "@/lib/rich-text";
+import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
 export const encryptionRuns: readonly TextRun[] = [
@@ -8,8 +8,9 @@ export const encryptionRuns: readonly TextRun[] = [
 ];
 
 export const routeRuns: readonly TextRun[] = [
-  text("Home: Bonjour finds the Mac, and the session runs over QUIC. Tailscale: "),
-  coming("sign in on the Mac, in Vetro, and scan a code. You don't install the Tailscale app. "),
+  text(
+    "Home: Bonjour finds the Mac, and the session runs over QUIC. Tailscale: sign in on the Mac, in Vetro, and scan a code. You don't install the Tailscale app. ",
+  ),
   text(
     "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel is part of Vetro Personal, stays off until you turn it on, needs approval on the Mac, and closes when idle.",
   ),

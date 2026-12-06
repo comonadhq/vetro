@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { DownloadBand } from "@/components/home/download-band";
+import { Specs } from "@/components/home/specs";
 import { RichText } from "@/components/rich-text";
-import { featureGroups, plans, standouts } from "@/lib/features";
+import { SiteFooter } from "@/components/site-footer";
+import { curious, featureGroups, plans, standouts } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
-import { heroBeta, heroFinePrint, scenes } from "@/lib/page-copy";
+import { heroBeta, heroFinePrint, heroLead, scenes, specsComing, specsLater } from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
@@ -52,8 +56,28 @@ test("home title, description, and h1", () => {
   assert.equal(site.h1, "Control your Mac from anywhere, with your iPhone or iPad");
 });
 
-test("download name stays in the url and cask, not in the fine print", () => {
-  assert.match(site.dmgUrl, /VetroHost-0\.2\.0-beta\.2\.dmg$/);
+function protocolVersion(swiftSource: string): number {
+  const match = /currentProtocolVersion: UInt16 = (\d+)/.exec(swiftSource);
+  assert.ok(match?.[1], "currentProtocolVersion is missing");
+  return Number(match[1]);
+}
+
+test("the download is a Mac build with the protocol version of the current iPhone app [control:site-offer-protocol]", () => {
+  const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
+  const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
+  const current = readFileSync(join("..", "..", protocolSource), "utf8");
+  assert.equal(protocolVersion(released), protocolVersion(current));
+  const releaseLinks = (markup: string) =>
+    [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
+  const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
+  const tag = `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`;
+  const appcast = "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml";
+  assert.deepEqual(releaseLinks(renderToStaticMarkup(<DownloadBand />)), [dmg, tag]);
+  assert.deepEqual(releaseLinks(renderToStaticMarkup(<SiteFooter />)), [dmg, tag, appcast]);
+  const filesWithReleaseLiterals = walk("src")
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-beta/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(filesWithReleaseLiterals, [join("src", "lib", "site.ts")]);
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
   assert.match(heroBeta, /isn't on the App Store yet/);
@@ -63,7 +87,7 @@ test("software application offers match the on-page prices", () => {
   const data = softwareApplicationJsonLd();
   assert.equal(data.name, "Vetro for Mac");
   assert.equal(data.operatingSystem, "macOS 26 or later");
-  assert.equal(data.softwareVersion, "0.2.0-beta.2");
+  assert.equal(data.softwareVersion, site.version);
   const prices = data.offers.map((offer) => offer.price);
   assert.deepEqual(prices, ["0", "15.99", "39.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
@@ -97,10 +121,8 @@ test("faq json-ld matches the visible answer text", () => {
   }
 });
 
-test("coming in 1.0 is only on the tagged answers", () => {
-  const tagged = [
-    "Do I need Tailscale?",
-    "Can I use Vetro away from home?",
+test("coming in 1.0 and later are only on the tagged answers [control:site-faq-labels]", () => {
+  const comingIn10 = [
     "Can I see how busy my Mac is?",
     "Can it delete things without asking?",
     "Can I dictate into the Mac?",
@@ -109,32 +131,96 @@ test("coming in 1.0 is only on the tagged answers", () => {
     "Does the clipboard work between the devices?",
     "Can I wake, sleep or lock the Mac?",
     "Does it keep the Mac awake?",
-    "Does my Mac need to be on?",
   ];
+  const later = ["Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
-    if (tagged.includes(item.question)) {
-      assert.match(answer, /Coming in 1\.0/);
+    if (comingIn10.includes(item.question)) {
+      assert.match(answer, /Coming in 1\.0/, item.question);
     } else {
-      assert.doesNotMatch(answer, /Coming in 1\.0/);
+      assert.doesNotMatch(answer, /Coming in 1\.0/, item.question);
+    }
+    if (later.includes(item.question)) {
+      assert.match(answer, /Later/, item.question);
+    } else {
+      assert.doesNotMatch(answer, /Later/, item.question);
     }
   }
   const launch = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Launch at Startup.");
-  assert.equal(launch?.coming, undefined);
+  assert.equal(launch?.availability, undefined);
   const dictate = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Dictate into the Mac.");
-  assert.equal(dictate?.coming, true);
-  assert.equal(standouts[0]?.coming, true);
-  assert.equal(standouts[1]?.coming, undefined);
-  assert.equal(standouts[2]?.coming, undefined);
-  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.coming, true);
-  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.coming, undefined);
-  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.coming, undefined);
+  assert.equal(dictate?.availability, "1.0");
+  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.availability, "1.0");
+  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.availability, undefined);
+  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.availability, undefined);
   const sofa = scenes.find((scene) => scene.title === "From the sofa");
   assert.ok(sofa);
   assert.match(plainText(sofa.body), /Coming in 1\.0 Vetro can keep the Mac awake/);
   const keyboard = scenes.find((scene) => scene.title === "A keyboard on the iPad");
   assert.ok(keyboard);
   assert.doesNotMatch(plainText(keyboard.body), /Coming in 1\.0/);
+});
+
+type LabelledCopy = { readonly text: string; readonly availability: unknown };
+
+function labelledCopy(value: unknown, inherited?: unknown): LabelledCopy[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => labelledCopy(entry, inherited));
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  const availability = "availability" in value ? value.availability : inherited;
+  const own =
+    "text" in value && typeof value.text === "string"
+      ? [{ text: value.text, availability }]
+      : "title" in value && typeof value.title === "string"
+        ? [{ text: value.title, availability }]
+        : [];
+  return [...own, ...Object.values(value).flatMap((entry) => labelledCopy(entry, availability))];
+}
+
+function laterCopy(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap(laterCopy);
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  if ("availability" in value && value.availability === "later") {
+    return [copyStrings(value).join(" ")];
+  }
+  return Object.values(value).flatMap(laterCopy);
+}
+
+test("Tailscale copy has no label, and each wake line says Later and names the same network [control:site-feature-labels]", () => {
+  const copy = labelledCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
+  const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
+  assert.ok(wake.length > 0);
+  assert.ok(tailscale.length > 0);
+  for (const item of wake) {
+    assert.equal(item.availability, "later", item.text);
+  }
+  for (const item of tailscale) {
+    assert.equal(item.availability, undefined, item.text);
+  }
+  assert.doesNotMatch(specsComing, /\bwake\b/i);
+  assert.match(specsLater, /\bwake\b/i);
+  const specs = visibleText(renderToStaticMarkup(<Specs />));
+  assert.ok(specs.includes(`Coming in 1.0 ${specsComing}`), specs);
+  assert.ok(specs.includes(`Later ${specsLater}`), specs);
+  const laterLines = laterCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  assert.ok(laterLines.length > 0);
+  for (const line of [...laterLines, specsLater]) {
+    assert.match(line, /\bsame network\b/, line);
+  }
+  for (const block of [...scenes, ...faqs, ...guides]) {
+    const words = copyStrings(block).join(" ");
+    if (/\bTailscale\b/.test(words)) {
+      assert.doesNotMatch(words, /\bwake\b/i, words.slice(0, 80));
+    }
+  }
 });
 
 test("the four guides are in the sitemap with their own titles", () => {
@@ -227,4 +313,48 @@ test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal",
   for (const sentence of sentences) {
     assert.doesNotMatch(sentence, /not the free tier/i);
   }
+});
+
+test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {
+  const marks = [
+    "Apple",
+    "iPhone",
+    "iPad",
+    "iPadOS",
+    "Mac",
+    "Mac mini",
+    "macOS",
+    "Face ID",
+    "Touch ID",
+    "FileVault",
+    "Bonjour",
+    "CryptoKit",
+    "App Store",
+    "Safari",
+    "Siri",
+    "AirDrop",
+    "Cloudflare",
+    "Cloudflare Tunnel",
+    "Cloudflare Access",
+    "Tailscale",
+    "WireGuard",
+  ];
+  const footer = visibleText(renderToStaticMarkup(<SiteFooter />));
+  const credit = /Apple, .* Jason A\. Donenfeld\./.exec(footer)?.[0] ?? "";
+  const copy = walk("src")
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n")
+    .replace(credit, "");
+  const named = marks.filter((mark) => new RegExp(`\\b${mark}\\b`).test(copy));
+  assert.ok(named.includes("Tailscale"));
+  const credited = [...credit.matchAll(/(?:^|\. )([^.]+?) (?:is|are) (?:a )?(?:registered )?(?:trademarks?|service mark) of/g)]
+    .flatMap((match) => (match[1] ?? "").split(/,\s*(?:and\s+)?|\s+and\s+/))
+    .filter((entry) => entry.length > 0);
+  for (const mark of named) {
+    assert.ok(credited.includes(mark), mark);
+  }
+  assert.match(credit, /trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions/);
+  assert.match(credit, /Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc\./);
+  assert.match(credit, /Tailscale is a trademark of Tailscale Inc\./);
 });
