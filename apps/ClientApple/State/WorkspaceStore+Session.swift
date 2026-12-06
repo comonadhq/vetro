@@ -6,7 +6,7 @@ import TransportCore
 
 private enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
-    case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64)
+    case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, coast: UInt64? = nil)
     case releaseInput(InputEvent, WireFrame)
 }
 
@@ -240,7 +240,8 @@ extension WorkspaceStore {
         _ events: [InputEvent],
         allowWhileViewOnly: Bool = false,
         allowWhileUnfocused: Bool = false,
-        allowKeyUpCleanup: Bool = false
+        allowKeyUpCleanup: Bool = false,
+        momentumGeneration: UInt64? = nil
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
@@ -273,7 +274,7 @@ extension WorkspaceStore {
             if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
                 return .releaseInput(event, frame)
             }
-            return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision)
+            return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision, coast: momentumGeneration)
         }
         return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
@@ -321,8 +322,8 @@ extension WorkspaceStore {
             } catch {
                 onResult?(false)
             }
-        case let .ordinaryInput(event, frame, surfaceRevision):
-            guard isEffectiveInputEnabled, isWorkspaceFocused, readyInputSurfaceRevision == surfaceRevision else {
+        case let .ordinaryInput(event, frame, surfaceRevision, momentumGeneration):
+            guard shouldSendOrdinaryInput(event, revision: surfaceRevision, coast: momentumGeneration) else {
                 return
             }
             recordDispatchedInput(event)

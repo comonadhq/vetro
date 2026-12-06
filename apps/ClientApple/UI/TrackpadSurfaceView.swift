@@ -83,7 +83,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
-        store.cancelScrollMomentum()
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
         rings.show(fingerTouches, in: self)
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesBegan(
@@ -387,7 +387,7 @@ private extension TrackpadControlUIView {
     }
 
     func suppressActiveFingersForPinch() {
-        store.cancelScrollMomentum()
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
         for key in touchIdentifiers.keys {
             suppressedFingerTouches.insert(key)
         }

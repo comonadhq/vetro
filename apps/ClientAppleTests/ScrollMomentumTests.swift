@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import Testing
 import UIKit
@@ -181,6 +182,87 @@ struct ScrollMomentumTests {
         #expect(store.scrollMomentumCoast == nil)
         #expect(store.stepActiveScrollMomentum(dt: 1.0 / 60.0) == nil)
     }
+
+    @Test("Cancelling momentum drops queued deltas and emits ended only when began dispatched while allowed")
+    func cancellingMomentumDropsQueuedDeltasAndBalancesTerminalPhase() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let coast = try #require(ScrollMomentumCoast(velocityX: 0, velocityY: 1200))
+
+        store.startScrollMomentum(coast, frameInterval: .milliseconds(1))
+        await transport.waitUntilFirstInputPaused()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while (store.scrollMomentumCoast?.emittedSteps ?? 0) < 2 {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for second momentum step to queue")
+                break
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        trackpadView.touchesBegan([MomentumDirectTouch(location: CGPoint(x: 100, y: 90))], with: nil)
+
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let sent = await transport.sentInputEvents
+        #expect(sent.count == 2)
+        guard case .scroll(_, _, true, .momentum(.began)) = sent.first else {
+            Issue.record("Expected momentum began first, got \(sent)")
+            return
+        }
+        #expect(sent.last == .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended)))
+    }
+
+    @Test("Cancelling momentum before begin dispatches or on blur emits zero extra momentum frames")
+    func cancellingBeforeBeginOrOnBlurEmitsZeroExtraMomentum() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let coast = try #require(ScrollMomentumCoast(velocityX: 0, velocityY: 1200))
+
+        store.enqueueInputEvents([.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
+        await transport.waitUntilFirstInputPaused()
+
+        store.startScrollMomentum(coast, frameInterval: .milliseconds(1))
+        let deadline = ContinuousClock.now + .seconds(2)
+        while (store.scrollMomentumCoast?.emittedSteps ?? 0) < 1 {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for momentum begin to queue")
+                break
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        store.cancelScrollMomentum(emitEndedIfDispatched: true)
+
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+        #expect(await transport.sentInputEvents == [.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
+
+        let (blurStore, blurTransport) = try await makeGatedConnectedStore(pauseFirstInput: true)
+        defer { Task { await blurStore.disconnect(reason: "test complete") } }
+        blurStore.startScrollMomentum(coast, frameInterval: .milliseconds(1))
+        await blurTransport.waitUntilFirstInputPaused()
+        let blurDeadline = ContinuousClock.now + .seconds(2)
+        while (blurStore.scrollMomentumCoast?.emittedSteps ?? 0) < 2 {
+            if ContinuousClock.now >= blurDeadline {
+                Issue.record("Timed out waiting for second blur momentum step to queue")
+                break
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        await blurStore.setWorkspaceFocused(false)
+        await blurTransport.resumeFirstInput()
+        await blurStore.sendQueueTail?.value
+
+        let blurSent = await blurTransport.sentInputEvents
+        #expect(blurSent.count == 1)
+        guard case .scroll(_, _, true, .momentum(.began)) = blurSent.first else {
+            Issue.record("Expected only the already-dispatched began frame on blur, got \(blurSent)")
+            return
+        }
+    }
 }
 
 private final class MomentumDirectTouch: UITouch {
@@ -229,5 +311,37 @@ private extension ScrollMomentumTests {
             hostInputEnabled: true
         )
         return store
+    }
+
+    func makeGatedConnectedStore(pauseFirstInput: Bool) async throws -> (WorkspaceStore, GatedOrderTransport) {
+        let transport = GatedOrderTransport(pauseFirstInput: pauseFirstInput)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let hostKey = NoisePrivateKey().publicKey
+        let record = PairedHostRecord(
+            hostName: "Momentum Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await store.hostStore.saveHost(record)
+        await store.loadPairedHosts()
+        try await store.connect(to: record)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while store.readyInputSurfaceRevision == nil {
+            if ContinuousClock.now >= deadline {
+                throw ProtocolError.invalidState(expected: "readyInputSurfaceRevision", actual: "nil")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return (store, transport)
     }
 }

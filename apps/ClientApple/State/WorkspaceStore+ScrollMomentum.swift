@@ -2,10 +2,38 @@ import CoreProtocol
 import Foundation
 
 extension WorkspaceStore {
-    func cancelScrollMomentum() {
+    func cancelScrollMomentum(emitEndedIfDispatched: Bool = false) {
+        scrollMomentumGeneration &+= 1
         scrollMomentumTask?.cancel()
         scrollMomentumTask = nil
         scrollMomentumCoast = nil
+        let hadDispatchedBegin = activeScrollMomentumBeganDispatched
+        activeScrollMomentumBeganDispatched = false
+        guard emitEndedIfDispatched,
+              hadDispatchedBegin,
+              isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              connectionState.isConnected
+        else {
+            return
+        }
+        let ended = InputEvent.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
+        keyboardForwarder.recordEmittedEvents([ended])
+        enqueueInputEvents([ended])
+    }
+
+    func shouldSendOrdinaryInput(
+        _: InputEvent,
+        revision surfaceRevision: UInt64,
+        coast momentumGeneration: UInt64?
+    ) -> Bool {
+        guard isEffectiveInputEnabled, isWorkspaceFocused, readyInputSurfaceRevision == surfaceRevision else {
+            return false
+        }
+        if let momentumGeneration, momentumGeneration != scrollMomentumGeneration {
+            return false
+        }
+        return true
     }
 
     func startScrollMomentum(_ coast: ScrollMomentumCoast, frameInterval: Duration = .milliseconds(16)) {
@@ -13,10 +41,12 @@ extension WorkspaceStore {
         guard isWorkspaceFocused, isEffectiveInputEnabled, connectionState.isConnected else {
             return
         }
+        let generation = scrollMomentumGeneration
         scrollMomentumCoast = coast
         scrollMomentumTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self,
+                      self.scrollMomentumGeneration == generation,
                       self.isWorkspaceFocused,
                       self.isEffectiveInputEnabled,
                       self.connectionState.isConnected
@@ -28,7 +58,7 @@ extension WorkspaceStore {
                     return
                 }
                 self.keyboardForwarder.recordEmittedEvents([event])
-                self.enqueueInputEvents([event])
+                self.enqueueInputEvents([event], momentumGeneration: generation)
                 if self.scrollMomentumCoast == nil {
                     return
                 }

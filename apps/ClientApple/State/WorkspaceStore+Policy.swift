@@ -366,7 +366,7 @@ extension WorkspaceStore {
         guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
-        cancelScrollMomentum()
+        cancelScrollMomentum(emitEndedIfDispatched: true)
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
@@ -469,7 +469,16 @@ extension WorkspaceStore {
             } else {
                 dispatchedHeldButtons.remove(button)
             }
-        case .pointerMove, .scroll, .dictatedText, .systemAction, .contentZoom:
+        case let .scroll(_, _, _, phase):
+            switch phase {
+            case .momentum(.began):
+                activeScrollMomentumBeganDispatched = true
+            case .momentum(.ended):
+                activeScrollMomentumBeganDispatched = false
+            case .none, .active, .momentum(.changed):
+                break
+            }
+        case .pointerMove, .dictatedText, .systemAction, .contentZoom:
             break
         }
     }
