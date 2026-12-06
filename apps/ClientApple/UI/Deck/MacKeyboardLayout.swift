@@ -154,7 +154,7 @@ nonisolated extension MacKeyboardView {
     private static func functionKeyRow(_ functionRow: FunctionRow) -> Row {
         let keys: [Key] = switch functionRow {
         case .systemActions:
-            [typing(escape)] + SystemAction.allCases.map { Key(role: .system($0), span: 1) }
+            [typing(escape)] + functionRowSystemActions.map { Key(role: .system($0), span: 1) }
         case .functionKeys:
             ([escape] + functionKeys).map { typing($0) }
         }
@@ -231,6 +231,14 @@ nonisolated extension MacKeyboardView {
     private static var modifierStrip: [Key] {
         [typing(tab), modifier(.control, span: 1), modifier(.option, span: 1), modifier(.command, span: 1)]
     }
+
+    private static let functionRowSystemActions: [SystemAction] = [
+        .spotlight,
+        .missionControl,
+        .spaceLeft,
+        .spaceRight,
+        .appSwitcher
+    ]
 
     private static let escape = KeyCap(id: "esc", label: "Esc", scancode: MacKeycodeMap.escape)
     private static let tab = KeyCap(id: "tab", label: "⇥", scancode: MacKeycodeMap.tab)

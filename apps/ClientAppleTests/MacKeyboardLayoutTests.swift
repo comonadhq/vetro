@@ -155,7 +155,10 @@ struct MacKeyboardLayoutTests {
             )
             #expect(systemRow.keys.first?.role == .functionRowToggle)
             #expect(systemRow.keys.compactMap(\.cap).map(\.label) == ["Esc"])
-            #expect(systemRow.keys.compactMap(\.systemAction) == SystemAction.allCases)
+            #expect(
+                systemRow.keys.compactMap(\.systemAction)
+                    == [.spotlight, .missionControl, .spaceLeft, .spaceRight, .appSwitcher]
+            )
 
             let functionKeyRow = try #require(
                 MacKeyboardView.layout(page: .letters, functionRow: .functionKeys, width: width).first

@@ -26,6 +26,9 @@ public enum SystemAction: UInt8, CaseIterable, Equatable, Sendable {
     case spaceLeft = 3
     case spaceRight = 4
     case appSwitcher = 5
+    case appExpose = 6
+    case showDesktop = 7
+    case showApps = 8
 }
 
 public enum InputEvent: Equatable, Sendable {

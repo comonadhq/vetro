@@ -9,7 +9,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case modifierFlags(KeyModifiers)
     case unicodeText(String)
-    case systemShortcut(SystemAction)
+    case openAppsView
 }
 
 public protocol HIDEventInjector: Sendable {
@@ -17,39 +17,63 @@ public protocol HIDEventInjector: Sendable {
 }
 
 #if os(macOS)
+    import AppKit
     import CoreGraphics
 
     public struct CGEventInjector: HIDEventInjector {
+        private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
+
         public init() {}
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-            guard let source = CGEventSource(stateID: .hidSystemState) else {
-                throw .eventCreationFailed("CGEventSource unavailable")
-            }
             switch action {
             case let .mouseMove(x, y):
-                try postMouseEvent(source: source, type: .mouseMoved, button: .left, x: x, y: y)
+                try postMouseEvent(source: requireEventSource(), type: .mouseMoved, button: .left, x: x, y: y)
             case let .mouseDragged(button, x, y):
-                try postMouseEvent(source: source, type: Self.dragEventType(for: button), button: button, x: x, y: y)
+                try postMouseEvent(
+                    source: requireEventSource(),
+                    type: Self.dragEventType(for: button),
+                    button: button,
+                    x: x,
+                    y: y
+                )
             case let .mouseButton(button, isDown, x, y):
                 let eventType = Self.buttonEventType(for: button, isDown: isDown)
-                try postMouseEvent(source: source, type: eventType, button: button, x: x, y: y)
+                try postMouseEvent(source: requireEventSource(), type: eventType, button: button, x: x, y: y)
             case let .scroll(deltaX, deltaY, isPrecise, location):
                 try postScrollEvent(
-                    source: source,
+                    source: requireEventSource(),
                     deltaX: deltaX,
                     deltaY: deltaY,
                     isPrecise: isPrecise,
                     location: location
                 )
             case let .key(scancode, isDown, modifiers):
-                try postKeyEvent(source: source, scancode: scancode, isDown: isDown, modifiers: modifiers)
+                try postKeyEvent(
+                    source: requireEventSource(),
+                    scancode: scancode,
+                    isDown: isDown,
+                    modifiers: modifiers
+                )
             case let .modifierFlags(modifiers):
-                try postFlagsChanged(source: source, modifiers: modifiers)
+                try postFlagsChanged(source: requireEventSource(), modifiers: modifiers)
             case let .unicodeText(text):
-                try postUnicodeText(source: source, text: text)
-            case let .systemShortcut(shortcut):
-                try postSystemShortcut(source: source, shortcut: shortcut)
+                try postUnicodeText(source: requireEventSource(), text: text)
+            case .openAppsView:
+                try openAppsView()
+            }
+        }
+
+        private func requireEventSource() throws(InputEngineError) -> CGEventSource {
+            guard let source = CGEventSource(stateID: .hidSystemState) else {
+                throw .eventCreationFailed("CGEventSource unavailable")
+            }
+            return source
+        }
+
+        private func openAppsView() throws(InputEngineError) {
+            guard NSWorkspace.shared.open(Self.appsApplicationURL) else {
+                throw .eventCreationFailed("failed to open Apps view")
             }
         }
 
@@ -191,24 +215,6 @@ public protocol HIDEventInjector: Sendable {
                 keyUp.post(tap: .cghidEventTap)
                 index = end
             }
-        }
-
-        private func postSystemShortcut(source: CGEventSource, shortcut: SystemAction) throws(InputEngineError) {
-            let (keyCode, modifiers): (UInt16, KeyModifiers) = switch shortcut {
-            case .spotlight:
-                (49, [.command])
-            case .missionControl:
-                (126, [.control])
-            case .spaceLeft:
-                (123, [.control])
-            case .spaceRight:
-                (124, [.control])
-            case .appSwitcher:
-                (48, [.command])
-            }
-            try postKeyEvent(source: source, scancode: keyCode, isDown: true, modifiers: modifiers)
-            try postKeyEvent(source: source, scancode: keyCode, isDown: false, modifiers: modifiers)
-            try postFlagsChanged(source: source, modifiers: [])
         }
 
         private static func cgMouseButton(for button: MouseButton) -> CGMouseButton {

@@ -25,6 +25,29 @@ struct MessageCodecLawTests {
         #expect(decoded == event)
     }
 
+    @Test("All eight SystemAction values round-trip and raw values 0 and 9 fail [control:wire-system-actions]")
+    func systemActionWireBoundsAndRoundTrip() throws {
+        #expect(SystemAction.allCases.count == 8)
+        #expect(SystemAction.appExpose.rawValue == 6)
+        #expect(SystemAction.showDesktop.rawValue == 7)
+        #expect(SystemAction.showApps.rawValue == 8)
+        for rawValue in UInt8(1) ... UInt8(8) {
+            let decoded = try InputEvent.decode(Data([6, rawValue]))
+            let reencoded = try decoded.encode()
+            #expect(reencoded == Data([6, rawValue]))
+            #expect(try InputEvent.decode(reencoded) == decoded)
+        }
+        for action in SystemAction.allCases {
+            let event = InputEvent.systemAction(action)
+            #expect(try InputEvent.decode(event.encode()) == event)
+        }
+        for invalidRaw in [UInt8(0), UInt8(9)] {
+            #expect(throws: ProtocolError.valueOutOfRange("unknown system action \(invalidRaw)")) {
+                _ = try InputEvent.decode(Data([6, invalidRaw]))
+            }
+        }
+    }
+
     @Test("SurfaceInput round-trip law and zero revision rejection")
     func surfaceInputRoundTrips() throws {
         let input = try SurfaceInput(

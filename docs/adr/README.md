@@ -12,3 +12,4 @@
 | [0008](0008-tailnet-node-and-one-qr-remote-setup.md) | Host and Client run their own Tailnet Node and pair remote access from one QR | Accepted |
 | [0009](0009-protocol-v3-client-sign-in-request.md) | CoreProtocol upgrades to version 3 for the Client sign-in request | Accepted |
 | [0010](0010-pricing-v2.md) | Pricing v2 gives Free one Mac over Tailscale and replaces Cloud Pro with a Tunnels plan | Accepted |
+| [0011](0011-protocol-versions-for-v1-features.md) | CoreProtocol upgrades to version 4 and reserves wire numbers for v1.0 features | Accepted |
