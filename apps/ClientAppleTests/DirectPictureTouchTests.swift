@@ -315,6 +315,43 @@ struct DirectPictureTouchTests {
         #expect(downInput?.surfaceRevision == 2)
         #expect(upInput?.surfaceRevision == 2)
     }
+
+    @Test("Drag lift during pending same-revision surface sync still sends button-up without lift move")
+    func dragLiftDuringPendingSurfaceSyncStillReleasesButton() async throws {
+        let (store, transport) = try await makeConnectedStore(pauseFirstInput: false)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let view = IndirectPointerCaptureUIView(store: store)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
+        view.touchesBegan([finger], with: nil)
+        finger.location = CGPoint(x: 120, y: 90)
+        view.touchesMoved([finger], with: nil)
+        await store.sendQueueTail?.value
+
+        store.displayFocusState.pendingRequestID = UUID()
+        #expect(store.readyInputSurfaceRevision == nil)
+
+        finger.location = CGPoint(x: 280, y: 90)
+        view.touchesEnded([finger], with: nil)
+        await store.sendQueueTail?.value
+
+        let inputs = await transport.sentSurfaceInputs
+        let reachedLiftPoint = inputs.contains { input in
+            if case let .pointerMove(x, _) = input.event {
+                return x > 0.8
+            }
+            return false
+        }
+        let upInput = inputs.first {
+            if case .pointerButton(.left, false, _, _) = $0.event {
+                return true
+            }
+            return false
+        }
+        #expect(reachedLiftPoint == false)
+        #expect(upInput?.surfaceRevision == 1)
+    }
 }
 
 private final class SyntheticDirectTouch: UITouch {

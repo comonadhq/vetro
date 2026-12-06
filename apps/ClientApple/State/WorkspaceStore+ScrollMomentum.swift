@@ -68,6 +68,19 @@ extension WorkspaceStore {
         }
     }
 
+    func enqueueButtonReleases(_ events: [InputEvent], preferredSurfaceRevision: UInt64?) {
+        guard !events.isEmpty else {
+            return
+        }
+        keyboardForwarder.recordEmittedEvents(events)
+        enqueueInputEvents(
+            events,
+            allowWhileViewOnly: true,
+            allowWhileUnfocused: true,
+            preferredSurfaceRevision: preferredSurfaceRevision ?? readyInputSurfaceRevision
+        )
+    }
+
     func startScrollMomentum(_ coast: ScrollMomentumCoast, frameInterval: Duration = .milliseconds(16)) {
         cancelScrollMomentum()
         guard isWorkspaceFocused, isEffectiveInputEnabled, connectionState.isConnected else {

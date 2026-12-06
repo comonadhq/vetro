@@ -241,7 +241,8 @@ extension WorkspaceStore {
         allowWhileViewOnly: Bool = false,
         allowWhileUnfocused: Bool = false,
         allowKeyUpCleanup: Bool = false,
-        momentumGeneration: UInt64? = nil
+        momentumGeneration: UInt64? = nil,
+        preferredSurfaceRevision: UInt64? = nil
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
@@ -253,7 +254,7 @@ extension WorkspaceStore {
         let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
         let surfaceRevision: UInt64
         if isCleanupBatch {
-            surfaceRevision = cleanupInputSurfaceRevision
+            surfaceRevision = preferredSurfaceRevision ?? cleanupInputSurfaceRevision
         } else if let readyRevision = readyInputSurfaceRevision {
             surfaceRevision = readyRevision
         } else {
