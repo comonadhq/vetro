@@ -28,7 +28,7 @@ jobs:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
 
-      - name: Run the relay p50 and loss budget test
+      - name: "Run the relay p50 and loss budget test [control:relay-perf-budget]"
         working-directory: Packages/VetroTailnet/go
         run: |
           GO_TAGS=$(tr -d '[:space:]' < build-tags)

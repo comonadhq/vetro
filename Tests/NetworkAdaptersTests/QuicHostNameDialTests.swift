@@ -7,7 +7,7 @@ import Testing
 @Suite("QUIC Dials by Host Name", .timeLimit(.minutes(1)))
 struct QuicHostNameDialTests {
     @Test(
-        "Two QUIC dials by host name both connect when the Host listens on a port that an earlier Client used",
+        "Two QUIC dials by host name connect on a port that an earlier Client used [control:quic-host-name-dial]",
         arguments: [NWEndpoint.Host.name("127.0.0.1", nil), .name("::1", nil)]
     )
     func twoHostNameDialsConnectOnFormerClientPort(host: NWEndpoint.Host) async throws {

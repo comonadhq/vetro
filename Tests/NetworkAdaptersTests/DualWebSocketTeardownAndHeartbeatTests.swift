@@ -355,7 +355,9 @@ extension DualWebSocketTeardownAndHeartbeatTests {
         #expect(expiredAt < .milliseconds(2500))
     }
 
-    @Test("A peer ping 1 ms before the interval gets its pong at once and moves neither the local ping nor the expiry")
+    @Test(
+        "A peer ping 1 ms before the interval gets a pong and moves no local ping or expiry [control:heartbeat-times]"
+    )
     func peerPingBeforeIntervalKeepsExactLocalPingAndExpiryTimes() {
         let policy = ControlHeartbeatPolicy.default
         let t0 = ContinuousClock.now

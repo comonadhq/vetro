@@ -9,7 +9,7 @@ import TransportCore
 
 @Suite("Dual-WSS Connection Tracking, Handshake Deadlines, and Inbound Queueing", .serialized, .timeLimit(.minutes(1)))
 struct DualWebSocketHardeningTests {
-    @Test("Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets")
+    @Test("Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets [control:dwss-stop]")
     func shutdownClosesStalledPreUpgradeAndMediaSockets() async throws {
         let handshakeDeadlinePastSuiteLimit: TimeInterval = 120
         let server = HostDualWebSocketServer(

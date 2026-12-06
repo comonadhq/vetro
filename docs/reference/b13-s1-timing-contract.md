@@ -1,0 +1,85 @@
+# B13/S1 Timing Tests and Host Name Dial Contract
+
+This document gives the facts of the B13/S1 code, each with its file.
+It maps the criteria of B13/S1 to automated controls.
+The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
+
+## QUIC dial by host name
+
+- `makeClientQuicParameters` gives each Client QUIC dial a required local endpoint (`Sources/NetworkAdapters/QuicFraming.swift`).
+- `freshEphemeralLocalEndpoint` gives `0.0.0.0:0` for an IPv4 literal. It gives `[::]:0` for an IPv6 literal and for a host name.
+- Port 0 makes Network.framework pick a fresh local port. So a dial cannot take the port of an earlier flow with the swapped port pair.
+- An endpoint that is not a host and port gets no required local endpoint.
+- The dial path does not redial after error 48.
+
+## Dual-WSS probe bind clock
+
+- `HostDualWebSocketServer` takes a `probeBindClock`. The default is the continuous clock (`Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
+- The Host keeps a probe bind TTL of 10 s on that clock.
+- `ProbeBindDeadline` holds one deadline on the probe bind clock (`Sources/NetworkAdapters/HostDualWebSocketServer+Probe.swift`).
+- That deadline drives the cleanup task, the bind check and the prune check in `pruneExpiredBinds` (`HostDualWebSocketServer+Media.swift`).
+- `ManualTestClock` lets a test move the probe bind clock (`Tests/NetworkAdaptersTests/ManualTestClock.swift`).
+
+## Test waits
+
+- The 2 Dual-WSS shutdown tests wait until the Host tracks the raw and the media socket. Then they wait on each close event.
+- The pure heartbeat tests check the pong, the local ping and the expiry at exact `Duration` values.
+- The heartbeat teardown test waits on the Client close and the Host disconnect event. It has no 2.85 s or 3 s check.
+- `waitUntilFailoverCondition` has no deadline of its own (`apps/ClientAppleTests/ClientFailoverTestDoubles.swift`).
+- That helper returns when its condition holds. It records an issue when the suite time limit cancels the test.
+- Each changed test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
+
+## Relay latency budget
+
+- `go test` with the build tags runs a functional relay check over a test tailnet, and no p50 or loss budget (`Packages/VetroTailnet/go/relay/measure_test.go`).
+- The budget test runs only with the `relayperf` build tag (`Packages/VetroTailnet/go/relay/measure_perf_test.go`).
+- `.github/workflows/relay-perf.yml` runs the budget test on each push to main. It also runs it on each PR that changes `Packages/VetroTailnet/go/relay/`.
+- With `VETRO_RELAY_PERF_DELAY=5ms`, the relay sleeps 5 ms for each datagram, and the budget test fails.
+
+## Host test settings
+
+- `HostTailnetSettings.init` and `HostSessionController.init` have no default settings (`apps/HostMac/State/`).
+- The live Host passes `UserDefaults.standard`. The test path of `makeInitialController` makes a private suite (`apps/HostMac/VetroHostApp.swift`).
+- Each Host test passes a private suite from `makeIsolatedHostTailnetSettings` (`apps/HostMacTests/HostTailnetTestDoubles.swift`).
+- 0 files in `apps/HostMacTests/` mention `UserDefaults.standard`.
+
+## Acceptance criteria
+
+- 2 QUIC dials by host name to a Host on a former Client port both connect. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
+- `stop()` and the handshake deadline each close a stalled raw socket and a stalled media socket. The 2 tests have 0 sleeps and 0 fixed timeouts [criterion:DWSS-STOP-1].
+- `waitUntilFailoverCondition` ends only when its condition holds or the suite time limit cancels the test [criterion:FAILOVER-WAIT-1].
+- The ordered probe test moves a manual clock past the probe bind TTL, and the bind count falls to 0. A bind that never expires fails it [criterion:PROBE-TTL-1].
+- A peer ping 1 ms before the interval gets its pong at that time. The local ping and the expiry keep their exact times [criterion:HEARTBEAT-1].
+- `go test` with the build tags asserts no p50 or loss budget. The relay perf job asserts them [criterion:RELAY-PERF-1].
+- With a stored sign-in in the defaults of the installed Host, each VetroHost test passes [criterion:HOST-DEFAULTS-1].
+
+## Controls
+
+| Criterion | Control | Test file | Test |
+|---|---|---|---|
+| QUIC-NAME-1 | `quic-host-name-dial` | `Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift` | "Two QUIC dials by host name connect on a port that an earlier Client used" |
+| DWSS-STOP-1 | `dwss-stop` | `Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift` | "Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets" |
+| FAILOVER-WAIT-1 | `fo-client-lan-failover` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Wi-Fi drop fails over LAN to Tailscale and survives Wi-Fi return" |
+| FAILOVER-WAIT-1 | `fo-suffix-and-exhaustion` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Post-probe failures try suffix routes and exhaustion waits for path" |
+| FAILOVER-WAIT-1 | `fo-invalidation-and-precedence` | `apps/ClientAppleTests/ClientFailoverInvalidationTests.swift` | "Invalidation closes stale candidates without installing backend" |
+| PROBE-TTL-1 | `fo-ordered-probe` | `Tests/NetworkAdaptersTests/TransportIntegrationFailoverTests.swift` | "Ordered probe selects LAN over Tailscale and Cloudflare and cancels losers" |
+| HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "A peer ping 1 ms before the interval gets a pong and moves no local ping or expiry" |
+| RELAY-PERF-1 | `relay-perf-budget` | `.github/workflows/relay-perf.yml` | "Run the relay p50 and loss budget test" |
+| HOST-DEFAULTS-1 | `host-test-defaults` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in" |
+
+These tests also guard the criteria, with no marker:
+
+- QUIC-NAME-1: "A probe dials beside an active Session when the Host listens on a port that an earlier Client used" in `QuicTransportTests.swift`.
+- DWSS-STOP-1: "Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically" in `DualWebSocketHardeningTests.swift`.
+- FAILOVER-WAIT-1: each test of `ClientFailoverEdgeRegressionTests.swift` that calls `waitUntilFailoverCondition`.
+- HEARTBEAT-1: "Production default heartbeat policy tears down a silent control drop and stalled control writes" in `DualWebSocketReliabilityTests.swift`.
+- HEARTBEAT-1: "Default heartbeat tick cadence expires within 2.5 seconds even after boundary misses" in `DualWebSocketTeardownAndHeartbeatTests.swift`.
+- RELAY-PERF-1: `TestRelayOverATailnetCarriesADatagramBothWaysAndNamesItsClientNode` in `measure_test.go`.
+- HOST-DEFAULTS-1: "A pending sign-in URL opens in the browser once, and only while the window shows" in `HostRemoteSetupTests.swift`.
+
+## Formal model
+
+- `formal/TransportFailoverSafety.tla` models the ordered probe and the symmetric Dual-WSS teardown.
+- `OrderedRoutePriority` holds: a probe winner installs only after each higher-priority eligible route fails, and only once.
+- `SymmetricTeardownAndInputRelease` holds: a drop of one Dual-WSS lane closes both lanes and releases the held input.
+- The model has no clocks, ports, heartbeat times or settings. The tests above cover them.
