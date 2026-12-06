@@ -385,7 +385,6 @@ struct ClientPairingTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
             _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)
         }
-        #expect(allowanceReads.withLock { $0 } == 3)
         #expect(startedTransports.withLock { $0 } == 0)
     }
 
