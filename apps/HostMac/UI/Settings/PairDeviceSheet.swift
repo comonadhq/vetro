@@ -76,6 +76,9 @@ struct PairDeviceSheet: View {
     @ViewBuilder private var content: some View {
         if !controller.isHosting {
             VStack(spacing: 12) {
+                if let message = controller.errorMessage(in: .hosting) {
+                    KitErrorText(text: message)
+                }
                 Text("Start hosting to show the pairing code.")
                     .foregroundStyle(palette.textSecondary.color)
                 Button(RemoteSetupAction.startHosting.title) {

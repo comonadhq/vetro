@@ -43,24 +43,23 @@ struct HostErrorPlacementTests {
 
     @Test("A Start Hosting failure shows its reason in the Remote Access hosting card")
     func startHostingFailureShowsInTheHostingCard() async throws {
-        let backend = StubIdentityKeychainBackend()
-        backend.setFailError(.peerPersistenceFailed("keychain locked"))
-        let controller = HostSessionController(
-            identityStore: HostIdentityStore(backend: backend),
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: InMemoryPeerStore(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
-        )
-        await controller.performRemoteSetupAction(.startHosting)
+        let controller = await makeHostAfterFailedStart()
 
         let text = try visibleText(
             of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
             size: CGSize(width: 700, height: 360)
         )
 
-        #expect(text.contains("Failed to load persisted host identity from Keychain. Retry Start Hosting."))
+        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
+    }
+
+    @Test("A Start Hosting failure shows its reason in the Pair Device sheet")
+    func startHostingFailureShowsInThePairDeviceSheet() async throws {
+        let controller = await makeHostAfterFailedStart()
+
+        let text = try visibleText(of: PairDeviceSheet(controller: controller))
+
+        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
     }
 
     @Test("A tunnel failure shows its reason in the Cloudflare group")
@@ -83,5 +82,20 @@ struct HostErrorPlacementTests {
 
         #expect(text.contains(reason))
         await controller.stopHosting()
+    }
+
+    private func makeHostAfterFailedStart() async -> HostSessionController {
+        let backend = StubIdentityKeychainBackend()
+        backend.setFailError(.peerPersistenceFailed("keychain locked"))
+        let controller = HostSessionController(
+            identityStore: HostIdentityStore(backend: backend),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        await controller.performRemoteSetupAction(.startHosting)
+        return controller
     }
 }
