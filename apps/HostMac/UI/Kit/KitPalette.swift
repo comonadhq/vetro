@@ -44,6 +44,7 @@ struct KitPalette: Sendable {
     var textPrimary: KitTone
     var textSecondary: KitTone
     var textDestructive: KitTone
+    var textCaution: KitTone
 
     static let standard = KitPalette(
         canvas: KitTone(light: 0xF2F3F7, dark: 0x0E0F12),
@@ -52,7 +53,8 @@ struct KitPalette: Sendable {
         control: KitTone(light: 0xE7E9EF, dark: 0x2F3139),
         textPrimary: KitTone(light: 0x15171C, dark: 0xF3F4F7),
         textSecondary: KitTone(light: 0x5E6370, dark: 0x9EA3AE),
-        textDestructive: KitTone(light: 0xB8261C, dark: 0xFF7A70)
+        textDestructive: KitTone(light: 0xB8261C, dark: 0xFF7A70),
+        textCaution: KitTone(light: 0xA84A00, dark: 0xFF9F4A)
     )
 }
 

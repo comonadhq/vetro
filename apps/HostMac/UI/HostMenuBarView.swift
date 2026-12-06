@@ -47,7 +47,7 @@ struct HostMenuBarView: View {
                 if controller.isSharingBadgeVisible {
                     Label(controller.isViewOnly ? "View-Only" : "Sharing", systemImage: "record.circle.fill")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(controller.isViewOnly ? KitTint.orange.color : KitTint.red.color)
+                        .foregroundStyle(Self.sharingBadgeTone(isViewOnly: controller.isViewOnly).color)
                 }
             }
             if let errorMessage = controller.lastErrorMessage {
@@ -163,6 +163,10 @@ struct HostMenuBarView: View {
             }
             .buttonStyle(.kit())
         }
+    }
+
+    static func sharingBadgeTone(isViewOnly: Bool) -> KitTone {
+        isViewOnly ? palette.textCaution : palette.textDestructive
     }
 
     private func openSettings(_ route: HostSettingsRoute) {
