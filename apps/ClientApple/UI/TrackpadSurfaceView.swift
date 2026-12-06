@@ -70,6 +70,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
+        store.cancelScrollMomentum()
         rings.show(fingerTouches, in: self)
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesBegan(
@@ -248,7 +249,7 @@ final class TrackpadControlUIView: UIView {
                 releaseFeedback.impactOccurred()
             }
         }
-        guard !output.events.isEmpty else {
+        guard !output.events.isEmpty || output.momentumCoast != nil else {
             return
         }
         store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused)

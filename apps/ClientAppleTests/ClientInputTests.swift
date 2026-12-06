@@ -54,7 +54,7 @@ struct ClientInputTests {
         ]
         _ = engine.touchesBegan(scrollStart, at: 3.0, surfaceSize: surface, cursor: &cursor)
         let scrollOut = engine.touchesMoved(scrollEnd, at: 3.05, surfaceSize: surface, cursor: &cursor)
-        #expect(scrollOut.events == [.scroll(deltaX: 20, deltaY: 30, isPrecise: true)])
+        #expect(scrollOut.events == [.scroll(deltaX: 20, deltaY: 30, isPrecise: true, phase: .active(.began))])
     }
 
     @Test("Hold-1-finger anchor drift without a second finger does not emit mouse-down")
@@ -261,7 +261,7 @@ struct ClientInputTests {
             surfaceSize: surface,
             cursor: &cursor
         )
-        #expect(scrolling.events == [.scroll(deltaX: 0, deltaY: 30, isPrecise: true)])
+        #expect(scrolling.events == [.scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began))])
 
         _ = engine.touchesEnded(
             [TrackpadTouchSample(id: 101, location: CGPoint(x: 150, y: 130))],

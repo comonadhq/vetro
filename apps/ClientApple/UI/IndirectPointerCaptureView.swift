@@ -262,6 +262,7 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
+        store.cancelScrollMomentum()
         guard pinchPhase == .idle, store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
             for touch in directTouches {
                 suppressedDirectTouches.insert(ObjectIdentifier(touch))
@@ -342,6 +343,7 @@ private extension IndirectPointerCaptureUIView {
     }
 
     func suppressAndCancelDirectPictureTouches() {
+        store.cancelScrollMomentum()
         for key in directTouchIdentifiers.keys {
             suppressedDirectTouches.insert(key)
         }

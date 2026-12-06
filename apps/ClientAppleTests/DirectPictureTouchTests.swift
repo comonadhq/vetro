@@ -131,7 +131,7 @@ struct DirectPictureTouchTests {
         }
         #expect(abs(movedX - 0.5) < 0.02)
         #expect(abs(movedY - Float(110.0 / 180.0)) < 0.02)
-        #expect(events.last == .scroll(deltaX: 0, deltaY: 20, isPrecise: true))
+        #expect(events.last == .scroll(deltaX: 0, deltaY: 20, isPrecise: true, phase: .active(.began)))
     }
 
     @Test("Blur, view-only, and Face ID lock release held picture drag and emit zero new events")

@@ -116,6 +116,8 @@ final class WorkspaceStore {
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
+    @ObservationIgnored var scrollMomentumCoast: ScrollMomentumCoast?
+    @ObservationIgnored var scrollMomentumTask: Task<Void, Never>?
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?

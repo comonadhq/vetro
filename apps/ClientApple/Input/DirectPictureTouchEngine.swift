@@ -43,6 +43,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
 
     var activeTouches: [Int: CGPoint] = [:]
     var mode: Mode = .idle
+    var scrollVelocityTracker = ScrollVelocityTracker()
 
     var isDragging: Bool {
         if case .dragging = mode {
@@ -75,7 +76,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
 
     mutating func touchesMoved(
         _ samples: [TrackpadTouchSample],
-        at _: TimeInterval,
+        at timestamp: TimeInterval,
         containerSize: CGSize,
         videoSize: CGSize,
         cursor: inout PredictedCursorState
@@ -104,6 +105,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
             return handleTwoFingerCandidateMove(
                 candidate: candidate,
                 previousCentroid: previousCentroid,
+                at: timestamp,
                 viewport: viewport,
                 cursor: &cursor
             )
@@ -112,14 +114,11 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 return .empty
             }
             let nextCentroid = currentCentroid()
+            let dx = nextCentroid.x - previousCentroid.x
+            let dy = nextCentroid.y - previousCentroid.y
+            scrollVelocityTracker.record(dx: dx, dy: dy, at: timestamp)
             return TrackpadGestureOutput(
-                events: [
-                    .scroll(
-                        deltaX: Float(nextCentroid.x - previousCentroid.x),
-                        deltaY: Float(nextCentroid.y - previousCentroid.y),
-                        isPrecise: true
-                    )
-                ],
+                events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .active(.changed))],
                 haptic: nil
             )
         case .idle, .suppressed:
@@ -163,10 +162,18 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 cursor: &cursor
             )
         case .twoFingerScroll:
-            if activeTouches.count < 2 {
-                mode = activeTouches.isEmpty ? .idle : .suppressed
+            guard activeTouches.count < 2 else {
+                return .empty
             }
-            return .empty
+            mode = activeTouches.isEmpty ? .idle : .suppressed
+            let velocity = scrollVelocityTracker.velocity(at: timestamp)
+            scrollVelocityTracker.reset()
+            let coast = ScrollMomentumCoast(velocityX: Double(velocity.dx), velocityY: Double(velocity.dy))
+            return TrackpadGestureOutput(
+                events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.ended))],
+                haptic: nil,
+                momentumCoast: coast
+            )
         case .suppressed:
             if activeTouches.isEmpty {
                 mode = .idle
@@ -181,6 +188,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         let wasDragging = isDragging
         activeTouches.removeAll()
         mode = .idle
+        scrollVelocityTracker.reset()
         cursor.isDragging = false
         guard wasDragging else {
             return .empty
@@ -205,12 +213,14 @@ private extension DirectPictureTouchEngine {
                     SingleFingerCandidateState(touchID: first.id, startPoint: first.location, startTime: timestamp)
                 )
             } else if count == 2 {
+                scrollVelocityTracker.reset(at: timestamp)
                 mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
             } else if count >= 3 {
                 mode = .suppressed
             }
         case .singleFingerCandidate:
             if count == 2 {
+                scrollVelocityTracker.reset(at: timestamp)
                 mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
             } else if count >= 3 {
                 mode = .suppressed
@@ -264,6 +274,7 @@ private extension DirectPictureTouchEngine {
     mutating func handleTwoFingerCandidateMove(
         candidate: TwoFingerCandidateState,
         previousCentroid: CGPoint,
+        at timestamp: TimeInterval,
         viewport: Viewport,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
@@ -284,14 +295,13 @@ private extension DirectPictureTouchEngine {
            spreadDelta <= max(centroidDrift * 0.75, Self.pinchSpreadSuppressionPoints) {
             mode = .twoFingerScroll
             let mapped = mapAndApply(nextCentroid, viewport: viewport, cursor: &cursor)
+            let dx = nextCentroid.x - previousCentroid.x
+            let dy = nextCentroid.y - previousCentroid.y
+            scrollVelocityTracker.record(dx: dx, dy: dy, at: timestamp)
             return TrackpadGestureOutput(
                 events: [
                     .pointerMove(normalizedX: Float(mapped.x), normalizedY: Float(mapped.y)),
-                    .scroll(
-                        deltaX: Float(nextCentroid.x - previousCentroid.x),
-                        deltaY: Float(nextCentroid.y - previousCentroid.y),
-                        isPrecise: true
-                    )
+                    .scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .active(.began))
                 ],
                 haptic: nil
             )

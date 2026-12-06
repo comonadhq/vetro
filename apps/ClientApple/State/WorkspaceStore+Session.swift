@@ -453,6 +453,7 @@ extension WorkspaceStore {
         let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
+        cancelScrollMomentum()
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)

@@ -333,15 +333,24 @@ extension WorkspaceStore {
         _ output: TrackpadGestureOutput,
         allowWhileUnfocused: Bool = false
     ) -> Task<Void, Never>? {
-        guard !output.events.isEmpty, (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused else {
+        guard !output.events.isEmpty || output.momentumCoast != nil,
+              (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused
+        else {
             return nil
         }
-        keyboardForwarder.recordEmittedEvents(output.events)
-        return enqueueInputEvents(
-            output.events,
-            allowWhileViewOnly: allowWhileUnfocused,
-            allowWhileUnfocused: allowWhileUnfocused
-        )
+        var task: Task<Void, Never>?
+        if !output.events.isEmpty {
+            keyboardForwarder.recordEmittedEvents(output.events)
+            task = enqueueInputEvents(
+                output.events,
+                allowWhileViewOnly: allowWhileUnfocused,
+                allowWhileUnfocused: allowWhileUnfocused
+            )
+        }
+        if !allowWhileUnfocused, let coast = output.momentumCoast {
+            startScrollMomentum(coast)
+        }
+        return task
     }
 
     func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
@@ -357,6 +366,7 @@ extension WorkspaceStore {
         guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
+        cancelScrollMomentum()
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
@@ -418,6 +428,7 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
+        cancelScrollMomentum()
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
@@ -431,6 +442,7 @@ extension WorkspaceStore {
     }
 
     func releaseHeldInputsForHostViewOnly() async {
+        cancelScrollMomentum()
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
