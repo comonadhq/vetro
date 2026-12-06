@@ -16,6 +16,10 @@ struct HostMenuBarView: View {
             if controller.accessibilityBannerMessage != nil || controller.screenRecordingBannerMessage != nil {
                 permissionBanners
             }
+            PairingApprovalCard(
+                approvals: controller.cloudflareState.pendingQuickTunnelApproval.map { [.quickTunnel($0)] } ?? [],
+                controller: controller
+            )
             sessionCard
             actions
             footer

@@ -8,8 +8,8 @@ struct HostCloudflareSectionView: View {
     var body: some View {
         KitSectionHeader(title: "Cloudflare")
         KitCard {
-            if let approval = controller.cloudflareState.pendingQuickTunnelApproval {
-                quickTunnelApprovalRow(approval)
+            if let prompt = controller.cloudflareState.pendingQuickTunnelApproval {
+                PairingApprovalRow(approval: .quickTunnel(prompt), controller: controller)
             }
             statusRow
             if controller.isHosting {
@@ -75,22 +75,6 @@ struct HostCloudflareSectionView: View {
             )
             .toggleStyle(.switch)
             .labelsHidden()
-        }
-    }
-
-    private func quickTunnelApprovalRow(_ prompt: PendingQuickTunnelApprovalPrompt) -> some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .orange),
-            title: "Approve Quick Tunnel pairing for \(prompt.clientName)?",
-            subtitle: "SAS: \(prompt.shortAuthenticationString)",
-            isSubtitleMonospaced: true
-        ) {
-            HStack(spacing: 8) {
-                Button("Approve") { controller.approveQuickTunnelPairing() }
-                    .buttonStyle(.kit(.prominent))
-                Button("Deny", role: .destructive) { controller.denyQuickTunnelPairing() }
-                    .buttonStyle(.kit(.destructive))
-            }
         }
     }
 

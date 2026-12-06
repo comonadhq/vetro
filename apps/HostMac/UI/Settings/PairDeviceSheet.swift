@@ -74,18 +74,24 @@ struct PairDeviceSheet: View {
                 }
                 .buttonStyle(.kit(.prominent))
             }
-        } else if let offer {
+        } else {
             VStack(spacing: 16) {
-                if let sas = offer.pendingManualSAS {
-                    sasPrompt(sas)
-                }
-                switch offer.mode {
-                case .qrCode:
+                PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
+                offerContent
+            }
+        }
+    }
+
+    @ViewBuilder private var offerContent: some View {
+        if let offer {
+            switch offer.mode {
+            case .qrCode:
+                VStack(spacing: 16) {
                     qrCode(offer)
                     PairingTicketRing(expiresAtUnixSeconds: offer.ticket.expiresAtUnixSeconds)
-                case .manualDetails:
-                    manualDetails(offer)
                 }
+            case .manualDetails:
+                manualDetails(offer)
             }
         } else if isRenewingOffer {
             ProgressView()
@@ -138,27 +144,6 @@ struct PairDeviceSheet: View {
             }
             .buttonStyle(.kit())
             .help("Copy")
-        }
-    }
-
-    private func sasPrompt(_ sas: String) -> some View {
-        KitCard {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
-                title: "Match code \(sas)?",
-                subtitle: "Approve only if your iPhone or iPad shows this code."
-            ) {
-                HStack(spacing: 8) {
-                    Button("Deny") {
-                        controller.denyManualSAS()
-                    }
-                    .buttonStyle(.kit())
-                    Button("Approve") {
-                        controller.approveManualSAS()
-                    }
-                    .buttonStyle(.kit(.prominent))
-                }
-            }
         }
     }
 
