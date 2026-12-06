@@ -48,8 +48,8 @@ extension WorkspaceStore {
     }
 
     func loadStoreProducts() async {
-        availableProducts = await entitlementAdapter.loadProducts()
-        storefrontCountryCode = await entitlementAdapter.loadStorefrontCountryCode()
+        productLoad = nil
+        productLoad = await entitlementAdapter.loadProducts()
     }
 
     @discardableResult

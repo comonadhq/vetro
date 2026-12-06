@@ -18,6 +18,11 @@ struct StoreKitProductInfo: Equatable, Identifiable, Sendable {
     let displayPrice: String
 }
 
+enum StoreProductLoad: Equatable, Sendable {
+    case loaded([StoreKitProductInfo], storefrontCountryCode: String?)
+    case failed(reason: String)
+}
+
 enum StoreKitPurchaseResult: Equatable, Sendable {
     case verified(productID: String)
     case pending

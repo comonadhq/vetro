@@ -33,7 +33,11 @@ extension ClientTierAndGroupsTests {
         let store = makeLiveStoreKitPolicyStore()
 
         await store.loadStoreProducts()
-        let rows = PersonalUpgradePlanRow.rows(for: store.availableProducts)
+        guard case let .loaded(products, _) = store.productLoad else {
+            Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
+            return
+        }
+        let rows = PersonalUpgradePlanRow.rows(for: products)
 
         #expect(rows.map(\.productID) == [.personalYearly, .personalLifetime])
         #expect(rows.map(\.price) == ["$15.99", "$39.99"])
@@ -59,11 +63,33 @@ extension ClientTierAndGroupsTests {
         let store = makeLiveStoreKitPolicyStore()
 
         await store.loadStoreProducts()
+        guard case let .loaded(_, countryCode) = store.productLoad else {
+            Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
+            return
+        }
 
-        #expect(
-            PersonalUpgradeCopy.appStoreCountryLine(countryCode: store.storefrontCountryCode)
-                == "App Store country or region: United Kingdom"
+        #expect(PersonalUpgradeCopy
+            .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
+    }
+
+    @Test("A failed product load shows 0 buy rows and no country line, and a partial load shows only its loaded row")
+    func unloadedProductsShowNoBuyRowAndNoCountryLine() async {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = makePolicyStore(
+            keychain: keychain,
+            hostStore: PairedHostStore(backend: keychain),
+            adapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: OfflineGermanStore())
         )
+        let yearly = StoreKitProductInfo(
+            id: StoreKitProductID.personalYearly.rawValue,
+            displayName: "Vetro Personal Yearly",
+            displayPrice: "15,99 €"
+        )
+
+        await store.loadStoreProducts()
+
+        #expect(store.productLoad == .failed(reason: URLError(.notConnectedToInternet).localizedDescription))
+        #expect(PersonalUpgradePlanRow.rows(for: [yearly]).map(\.price) == ["15,99 €"])
     }
 
     private func makeLiveStoreKitPolicyStore() -> WorkspaceStore {
@@ -76,5 +102,33 @@ extension ClientTierAndGroupsTests {
                 billingClient: LiveStoreKitBillingClient()
             )
         )
+    }
+}
+
+private struct OfflineGermanStore: StoreKitBillingClient {
+    func loadProducts(ids _: [String]) async throws -> [StoreKitProductInfo] {
+        throw URLError(.notConnectedToInternet)
+    }
+
+    func storefrontCountryCode() async -> String? {
+        "DEU"
+    }
+
+    func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
+        []
+    }
+
+    func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
+        .userCancelled
+    }
+
+    func syncAppStore() async throws {}
+
+    func observeTransactionUpdates(
+        onReady: @escaping @Sendable () -> Void,
+        onVerifiedChange _: @escaping @Sendable () async -> Void
+    ) -> Task<Void, Never> {
+        onReady()
+        return Task {}
     }
 }

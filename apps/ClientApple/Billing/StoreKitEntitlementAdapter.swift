@@ -30,24 +30,6 @@ enum StoreKitProductID: String, CaseIterable, Sendable {
     case personalYearly = "uk.co.comonad.vetro.personal.yearly"
     case personalLifetime = "uk.co.comonad.vetro.personal.lifetime"
 
-    var fallbackPrice: String {
-        switch self {
-        case .personalYearly:
-            "$15.99 / year"
-        case .personalLifetime:
-            "$39.99 once"
-        }
-    }
-
-    var fallbackTitle: String {
-        switch self {
-        case .personalYearly:
-            "Vetro Personal Yearly"
-        case .personalLifetime:
-            "Vetro Personal Lifetime"
-        }
-    }
-
     var planSubtitle: String {
         switch self {
         case .personalYearly:
@@ -111,6 +93,9 @@ enum PersonalUpgradeCopy {
     static let readOnlyNote = "Your existing paired Macs are never deleted if a subscription ends."
     static let restoreLabel = "Restore Purchases"
     static let pendingLabel = "Purchase is pending approval. Your tier will update once approved."
+    static let pricesUnavailable = "Prices are not available right now."
+    static let noPlansForSale = "The App Store has no Vetro Personal plans for this country or region."
+    static let retryLabel = "Try Again"
 
     static func appStoreCountryLine(countryCode: String?) -> String? {
         guard let countryCode, let country = Locale(identifier: "en").localizedString(forRegionCode: countryCode) else {
@@ -120,8 +105,8 @@ enum PersonalUpgradeCopy {
     }
 
     static var appStoreVisibleStrings: [String] {
-        [title, subtitle, readOnlyNote, restoreLabel, pendingLabel]
-            + StoreKitProductID.allCases.flatMap { [$0.fallbackTitle, $0.fallbackPrice, $0.planSubtitle] }
+        [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
+            + StoreKitProductID.allCases.map(\.planSubtitle)
             + [UpgradePromptReason.additionalHost, .deviceGroups, .cloudflareTunnel, .manual].map(\.headline)
     }
 }
@@ -396,30 +381,24 @@ actor StoreKitEntitlementAdapter {
         )
     }
 
-    func loadProducts() async -> [StoreKitProductInfo] {
+    func loadProducts() async -> StoreProductLoad {
         guard entitlementMode.requiresSubscriptionCheck else {
-            return []
+            return .loaded([], storefrontCountryCode: nil)
         }
         storeKitCallCount += 1
-        let ids = StoreKitProductID.allCases.map(\.rawValue)
-        if let loaded = try? await billingClient.loadProducts(ids: ids), !loaded.isEmpty {
-            return loaded.sorted { $0.id < $1.id }
+        let loaded: [StoreKitProductInfo]
+        do {
+            loaded = try await billingClient.loadProducts(ids: StoreKitProductID.allCases.map(\.rawValue))
+        } catch {
+            return .failed(reason: error.localizedDescription)
         }
-        return StoreKitProductID.allCases.map { product in
-            StoreKitProductInfo(
-                id: product.rawValue,
-                displayName: product.fallbackTitle,
-                displayPrice: product.fallbackPrice
-            )
+        guard !loaded.isEmpty else {
+            return .failed(reason: PersonalUpgradeCopy.noPlansForSale)
         }
-    }
-
-    func loadStorefrontCountryCode() async -> String? {
-        guard entitlementMode.requiresSubscriptionCheck else {
-            return nil
-        }
-        storeKitCallCount += 1
-        return await billingClient.storefrontCountryCode()
+        return await .loaded(
+            loaded.sorted { $0.id < $1.id },
+            storefrontCountryCode: billingClient.storefrontCountryCode()
+        )
     }
 
     func purchase(productID: StoreKitProductID) async -> PurchaseOutcome {

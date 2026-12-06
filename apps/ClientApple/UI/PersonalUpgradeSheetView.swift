@@ -41,15 +41,12 @@ struct PersonalUpgradeSheetView: View {
                 }
 
                 Section {
-                    ForEach(PersonalUpgradePlanRow.rows(for: store.availableProducts)) { row in
-                        planRow(row)
-                    }
+                    plans
                 } header: {
                     Text("Plans")
                 } footer: {
-                    if let countryLine = PersonalUpgradeCopy.appStoreCountryLine(
-                        countryCode: store.storefrontCountryCode
-                    ) {
+                    if case let .loaded(_, countryCode) = store.productLoad,
+                       let countryLine = PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode) {
                         Text(countryLine)
                     }
                 }
@@ -74,6 +71,29 @@ struct PersonalUpgradeSheetView: View {
             .task {
                 await store.loadStoreProducts()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var plans: some View {
+        switch store.productLoad {
+        case nil:
+            ProgressView()
+        case let .loaded(products, _):
+            ForEach(PersonalUpgradePlanRow.rows(for: products)) { row in
+                planRow(row)
+            }
+        case let .failed(reason):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(PersonalUpgradeCopy.pricesUnavailable)
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Button(PersonalUpgradeCopy.retryLabel) {
+                Task { await store.loadStoreProducts() }
+            }
+            .disabled(isBusy)
         }
     }
 
@@ -146,13 +166,10 @@ struct PersonalUpgradePlanRow: Identifiable {
     }
 
     static func rows(for products: [StoreKitProductInfo]) -> [Self] {
-        StoreKitProductID.allCases.map { productID in
-            let product = products.first { $0.id == productID.rawValue }
-            return Self(
-                productID: productID,
-                title: product?.displayName ?? productID.fallbackTitle,
-                price: product?.displayPrice ?? productID.fallbackPrice
-            )
+        StoreKitProductID.allCases.compactMap { productID in
+            products.first { $0.id == productID.rawValue }.map { product in
+                Self(productID: productID, title: product.displayName, price: product.displayPrice)
+            }
         }
     }
 }
