@@ -38,6 +38,8 @@ A Vetro Go relay receives `tsnet` UDP on port 47800 and sends each flow to a loo
 > In the 2 s run with the Go race detector, the relay route gave p50 1.099125 ms and p95 3.183292 ms. Direct `tsnet` UDP gave p50 1.067042 ms in that run.
 > That run added 918.791 µs to p50 and 2.578376 ms to p95 over loopback UDP. Both runs stay under the 3 ms limit of the test on the added p50.
 
+> Note 2026-12-06: that test now lives in `Packages/VetroTailnet/go/relay/measure_perf_test.go`. It runs only with the `relayperf` build tag, in the job of `.github/workflows/relay-perf.yml`.
+
 ### D4. A local Swift package holds the Go module as a checksummed binary target
 
 `Packages/VetroTailnet` holds a small Vetro Go module on `tsnet` and exposes it as a `binaryTarget` with a checksum. Only `project.yml` links it into the apps. The root `Package.swift` gates use a fake driver and need no Go toolchain. CI builds the xcframework reproducibly, and self-builders can rebuild it and compare the SHA-256. Each node sets `TS_NO_LOGS_NO_SUPPORT` and keeps its state encrypted with a Keychain key.
