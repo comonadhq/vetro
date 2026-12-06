@@ -199,16 +199,14 @@ extension HostSessionController {
 
     func keepPairingOfferFresh() async throws {
         while !Task.isCancelled, isHosting {
-            if activePairingOffer?.mode == .manualDetails {
-                return
-            }
+            let mode = activePairingOffer?.mode ?? .qrCode
             let current = try activePairingOffer.flatMap { offer in
                 try isPairingOfferCurrent(offer) ? offer : nil
             }
             let shown = if let current {
                 current
             } else {
-                try await beginPairing(mode: .qrCode)
+                try await beginPairing(mode: mode)
             }
             let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
             do {
@@ -220,13 +218,18 @@ extension HostSessionController {
     }
 
     private func isPairingOfferCurrent(_ offer: ActivePairingOffer) throws -> Bool {
-        guard offer.ticket.expiresAtUnixSeconds > clock(),
-              offer.tailnetAdvert == tailnetAdvert,
-              let port = listeningPort
-        else {
+        guard offer.ticket.expiresAtUnixSeconds > clock() else {
             return false
         }
-        return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
+        switch offer.mode {
+        case .qrCode:
+            guard offer.tailnetAdvert == tailnetAdvert, let port = listeningPort else {
+                return false
+            }
+            return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
+        case .manualDetails:
+            return offer.manualCodeCheck != .denied
+        }
     }
 
     func renewStaleQRCodeOffer() async {

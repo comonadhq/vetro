@@ -48,7 +48,7 @@ extension HostSessionController {
                     return
                 }
                 if var offer = activePairingOffer {
-                    offer.pendingManualSAS = request.shortAuthenticationString
+                    offer.manualCodeCheck = .awaiting(request.shortAuthenticationString)
                     activePairingOffer = offer
                 }
                 manualSASWaiter = PendingManualSASWaiter(
@@ -76,12 +76,12 @@ extension HostSessionController {
         if let waiter = manualSASWaiter {
             manualSASWaiter = nil
             if var offer = activePairingOffer, offer.ticket.ticketID == waiter.ticketID {
-                offer.pendingManualSAS = nil
+                offer.manualCodeCheck = approved ? .notAsked : .denied
                 activePairingOffer = offer
             }
             waiter.continuation.resume(returning: approved)
-        } else if var offer = activePairingOffer {
-            offer.pendingManualSAS = nil
+        } else if var offer = activePairingOffer, offer.pendingManualSAS != nil {
+            offer.manualCodeCheck = .notAsked
             activePairingOffer = offer
         }
     }

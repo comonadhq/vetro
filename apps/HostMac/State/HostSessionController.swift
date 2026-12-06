@@ -54,6 +54,12 @@ struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
     let value: String
 }
 
+enum ManualCodeCheck: Equatable, Sendable {
+    case notAsked
+    case awaiting(String)
+    case denied
+}
+
 struct ActivePairingOffer: Equatable, Sendable {
     let ticket: PairingTicket
     let mode: PairingChannelMode
@@ -64,7 +70,15 @@ struct ActivePairingOffer: Equatable, Sendable {
     let manualPort: UInt16
     let manualPublicKey: String
     let manualPreSharedKey: String
-    var pendingManualSAS: String?
+    var manualCodeCheck: ManualCodeCheck
+
+    var pendingManualSAS: String? {
+        if case let .awaiting(code) = manualCodeCheck {
+            code
+        } else {
+            nil
+        }
+    }
 
     var manualCopyableEndpoints: [ManualOfferEndpoint] {
         guard !advertisedRoutes.isEmpty else {
@@ -356,7 +370,7 @@ final class HostSessionController {
             manualPort: port,
             manualPublicKey: publicKey.base64URLString,
             manualPreSharedKey: ticket.preSharedKey.base64URLString,
-            pendingManualSAS: nil
+            manualCodeCheck: .notAsked
         )
         activePairingOffer = offer
         return offer

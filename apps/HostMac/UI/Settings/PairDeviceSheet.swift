@@ -193,6 +193,7 @@ struct PairDeviceSheet: View {
         [
             "\(controller.isHosting)",
             controller.activePairingOffer?.ticket.offerID.uuidString ?? "none",
+            controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",
             controller.cloudflareState.activeRoute?.canonicalString ?? "no-tunnel"
         ].joined(separator: "-")
     }
