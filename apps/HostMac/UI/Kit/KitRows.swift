@@ -17,6 +17,74 @@ struct KitGlyphTile: View {
     }
 }
 
+struct KitRowGlyph {
+    let systemImage: String
+    let tint: KitTint
+}
+
+struct KitRow<Trailing: View>: View {
+    private static var tileSize: CGFloat {
+        28
+    }
+
+    private let glyph: KitRowGlyph?
+    private let title: String
+    private let subtitle: String?
+    private let isSubtitleMonospaced: Bool
+    private let trailing: Trailing
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        title: String,
+        subtitle: String? = nil,
+        isSubtitleMonospaced: Bool = false,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.glyph = glyph
+        self.title = title
+        self.subtitle = subtitle
+        self.isSubtitleMonospaced = isSubtitleMonospaced
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: KitMetrics.tileGap) {
+            if let glyph {
+                KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: Self.tileSize)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(palette.textPrimary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(isSubtitleMonospaced ? .subheadline.monospaced() : .subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .containerValue(
+            \.kitDividerLeading,
+            glyph == nil ? KitMetrics.rowInset : KitMetrics.rowInset + Self.tileSize + KitMetrics.tileGap
+        )
+    }
+}
+
+extension KitRow where Trailing == EmptyView {
+    init(glyph: KitRowGlyph? = nil, title: String, subtitle: String? = nil, isSubtitleMonospaced: Bool = false) {
+        self.init(glyph: glyph, title: title, subtitle: subtitle, isSubtitleMonospaced: isSubtitleMonospaced) {
+            EmptyView()
+        }
+    }
+}
+
 struct KitValueRow: View {
     let title: String
     let value: String

@@ -125,7 +125,7 @@ It also maps the criteria of B10/S1 to automated controls.
 
 ## Remote Setup and Client join
 
-- `remoteSetupStep` maps each node state to one Remote Setup action and one plain line (`apps/HostMac/State/HostRemoteSetupState.swift`). The window is `RemoteSetupView` in `apps/HostMac/UI/RemoteSetupView.swift`.
+- `remoteSetupStep` maps each node state to one Remote Setup action and one plain line (`apps/HostMac/State/HostRemoteSetupState.swift`). The Remote Access pane of the Settings window shows it (`RemoteAccessPane` in `apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
 - `reachHost` maps the tier, the switch, the node state, the signer account, the Session and the peer status to one reach case (`Sources/TransportCore/TailnetReach.swift`).
 - The join card, the Host row word, the Tailscale page and the Connection Check reach card read that reach case (`apps/ClientApple/UI/TailnetJoinCardView.swift` and `apps/ClientApple/UI/TailnetPageView.swift`).
 

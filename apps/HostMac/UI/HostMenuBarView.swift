@@ -5,6 +5,7 @@ import SwiftUI
 struct HostMenuBarView: View {
     @Bindable var controller: HostSessionController
     @Bindable var lifecycleStore: HostAppLifecycleStore
+    @Binding var settingsPane: HostSettingsPane
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -75,6 +76,7 @@ struct HostMenuBarView: View {
             }
             Spacer()
             Button("Set Up Remote Access") {
+                settingsPane = .remoteAccess
                 openWindow(id: HostSettingsView.windowID)
                 NSApplication.shared.activate()
             }

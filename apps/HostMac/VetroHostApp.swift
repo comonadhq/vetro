@@ -139,6 +139,7 @@ struct VetroHostApp: App {
     @NSApplicationDelegateAdaptor(HostApplicationDelegate.self) private var appDelegate
     @State private var controller: HostSessionController
     @State private var lifecycleStore: HostAppLifecycleStore
+    @State private var settingsPane: HostSettingsPane
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
     private let settingsLaunchPane: HostSettingsPane?
@@ -146,9 +147,11 @@ struct VetroHostApp: App {
     init() {
         let initialController = HostAppBootstrap.makeInitialController()
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
+        let launchPane = HostSettingsPane.firstLaunchPane(for: initialController)
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        settingsLaunchPane = HostSettingsPane.firstLaunchPane(for: initialController)
+        _settingsPane = State(initialValue: launchPane ?? .remoteAccess)
+        settingsLaunchPane = launchPane
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
@@ -162,16 +165,12 @@ struct VetroHostApp: App {
             "Vetro Host",
             systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
         ) {
-            HostMenuBarView(controller: controller, lifecycleStore: lifecycleStore)
+            HostMenuBarView(controller: controller, lifecycleStore: lifecycleStore, settingsPane: $settingsPane)
         }
         .menuBarExtraStyle(.window)
 
         Window("Vetro Host Settings", id: HostSettingsView.windowID) {
-            HostSettingsView(
-                controller: controller,
-                lifecycleStore: lifecycleStore,
-                initialPane: settingsLaunchPane ?? .remoteAccess
-            )
+            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, selection: $settingsPane)
         }
         .defaultSize(width: 880, height: 680)
         .windowResizability(.contentMinSize)

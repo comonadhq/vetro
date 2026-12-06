@@ -7,18 +7,8 @@ struct HostSettingsView: View {
 
     let controller: HostSessionController
     let lifecycleStore: HostAppLifecycleStore
-    @State private var selection: HostSettingsPane
+    @Binding var selection: HostSettingsPane
     @State private var query = ""
-
-    init(
-        controller: HostSessionController,
-        lifecycleStore: HostAppLifecycleStore,
-        initialPane: HostSettingsPane = .remoteAccess
-    ) {
-        self.controller = controller
-        self.lifecycleStore = lifecycleStore
-        _selection = State(initialValue: initialPane)
-    }
 
     var body: some View {
         NavigationSplitView {
@@ -106,7 +96,7 @@ private struct HostingStatusRow: View {
                 Text(controller.hostDisplayName)
                     .font(.headline)
                     .foregroundStyle(palette.textPrimary.color)
-                Text(hostingLine)
+                Text(controller.hostingStatusLine)
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
             }
@@ -114,11 +104,13 @@ private struct HostingStatusRow: View {
         .padding(.horizontal, 8)
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var hostingLine: String {
-        if let peerName = controller.activePeerName {
+extension HostSessionController {
+    var hostingStatusLine: String {
+        if let peerName = activePeerName {
             return "Connected to \(peerName)"
         }
-        return controller.isHosting ? "Hosting" : "Not hosting"
+        return isHosting ? "Hosting" : "Not hosting"
     }
 }

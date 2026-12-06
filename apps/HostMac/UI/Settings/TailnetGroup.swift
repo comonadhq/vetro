@@ -2,7 +2,9 @@ import NetworkAdapters
 import SwiftUI
 import TransportCore
 
-struct RemoteSetupStatusCard: View {
+private let palette = KitPalette.standard
+
+struct TailnetGroup: View {
     let controller: HostSessionController
 
     private var nodeState: TailnetNodeState {
@@ -13,114 +15,105 @@ struct RemoteSetupStatusCard: View {
         let step = controller.isTailnetAvailable
             ? controller.remoteSetupStep
             : RemoteSetupStep(line: "Remote access is not available on this Mac.", action: nil, showsProgress: false)
-        let actions = controller.isTailnetAvailable ? controller.remoteSetupActions : []
-        let glyph = statusGlyph
+        let actions = controller.isTailnetAvailable
+            ? controller.remoteSetupActions.filter { $0 != .startHosting }
+            : []
         let confirmation = controller.remoteSetup.signOutConfirmation
-        return RemoteSetupCard(
-            header: "Your Tailnet",
-            footer: controller.remoteSetup.signOutFailure.map(tailnetSignOutFailureLine)
-        ) {
-            RemoteSetupRowView(
-                systemImage: glyph.name,
-                glyphStyle: glyph.color,
-                title: "Tailscale",
-                subtitle: step.line
-            ) {
-                HStack(spacing: 10) {
+        KitSectionHeader(title: "Your Tailnet")
+        KitCard {
+            KitRow(glyph: statusGlyph, title: "Tailscale", subtitle: step.line) {
+                HStack(spacing: 8) {
                     if step.showsProgress {
                         ProgressView()
                             .controlSize(.small)
                     }
                     if confirmation == nil {
                         ForEach(actions, id: \.self) { action in
-                            remoteSetupActionButton(action)
+                            actionButton(action)
                         }
                     }
                 }
             }
             if let confirmation {
-                Divider()
-                signOutConfirmationView(confirmation)
+                signOutConfirmationRow(confirmation)
             }
             if let node = nodeState.runningNode {
                 if let hint = controller.remoteSetupExpiryHint {
-                    Divider()
-                    RemoteSetupRowView(
-                        systemImage: "clock.badge.exclamationmark",
-                        glyphStyle: .orange,
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
                         title: hint.title,
                         subtitle: "To keep remote access, turn off key expiry for this Mac in the admin console."
                     ) {
-                        Button("Open Admin Console") {
+                        Button(RemoteSetupAction.openAdminConsole.title) {
                             Task { await controller.performRemoteSetupAction(.openAdminConsole) }
                         }
+                        .buttonStyle(.kit())
                     }
                 }
-                Divider()
                 TailnetNodeNameRow(
                     current: controller.tailnetNodeNameForRename ?? node.nodeName,
                     rename: { name in await controller.renameTailnetNode(to: name) }
                 )
             }
         }
+        if let failure = controller.remoteSetup.signOutFailure {
+            KitFooter(text: tailnetSignOutFailureLine(failure))
+        }
     }
 
-    @ViewBuilder
-    private func remoteSetupActionButton(_ action: RemoteSetupAction) -> some View {
-        let button = Button(action.title) {
+    private func actionButton(_ action: RemoteSetupAction) -> some View {
+        let role: KitButtonRole = switch action {
+        case .signOut, .cancel: .standard
+        case .startHosting, .signIn, .renew, .signInAgain, .openAdminConsole, .retry: .prominent
+        }
+        return Button(action.title) {
             Task { await controller.performRemoteSetupAction(action) }
         }
-        switch action {
-        case .signOut:
-            button.buttonStyle(.bordered)
-        case .cancel:
-            button.buttonStyle(.borderedProminent).tint(.gray)
-        case .startHosting, .signIn, .renew, .signInAgain, .openAdminConsole, .retry:
-            button.buttonStyle(.borderedProminent).tint(.accentColor)
-        }
+        .buttonStyle(.kit(role))
     }
 
-    private func signOutConfirmationView(_ confirmation: TailnetSignOutConfirmation) -> some View {
+    private func signOutConfirmationRow(_ confirmation: TailnetSignOutConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sign out of your tailnet?")
                     .font(.body.weight(.medium))
+                    .foregroundStyle(palette.textPrimary.color)
                 Text(confirmation.message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel") {
                     controller.cancelTailnetSignOut()
                 }
+                .buttonStyle(.kit())
                 .keyboardShortcut(.cancelAction)
                 Button("Sign Out", role: .destructive) {
                     Task { await controller.confirmTailnetSignOut() }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(.kit(.destructive))
             }
         }
-        .padding(.leading, 40)
+        .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
     }
 
-    private var statusGlyph: (name: String, color: Color) {
+    private var statusGlyph: KitRowGlyph {
         switch nodeState {
         case .running:
-            ("checkmark.circle.fill", .green)
+            KitRowGlyph(systemImage: "checkmark", tint: .green)
         case .starting, .awaitingLogin:
-            ("arrow.triangle.2.circlepath", .accentColor)
+            KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue)
         case .awaitingApproval:
-            ("hourglass", .orange)
+            KitRowGlyph(systemImage: "hourglass", tint: .orange)
         case .failed:
-            ("exclamationmark.triangle.fill", .orange)
+            KitRowGlyph(systemImage: "exclamationmark.triangle", tint: .orange)
         case .signedOut(.keyExpired):
-            ("clock.badge.exclamationmark", .orange)
+            KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange)
         case .stopped, .signedOut(.notSignedIn):
-            ("person.crop.circle", .secondary)
+            KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .gray)
         }
     }
 }
@@ -140,31 +133,27 @@ private struct TailnetNodeNameRow: View {
     var body: some View {
         let parsed = parseTailnetNodeNameDraft(draft, current: current)
         VStack(alignment: .leading, spacing: 0) {
-            RemoteSetupRowView(
-                systemImage: "character.cursor.ibeam",
-                title: "Device name",
-                subtitle: "Sets the tailnet address of this Mac."
-            ) {
+            KitRow(title: "Device name", subtitle: "Sets the tailnet address of this Mac.") {
                 HStack(spacing: 8) {
                     TextField("Device name", text: $draft)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
                         .labelsHidden()
-                        .frame(width: 170)
+                        .frame(width: 220)
                         .onSubmit { submit(parsed) }
                     Button("Rename") {
                         submit(parsed)
                     }
-                    .fixedSize()
+                    .buttonStyle(.kit())
                     .disabled(parsed.validName == nil)
                 }
-                .layoutPriority(1)
             }
             if parsed == .invalid {
                 Text("Use lowercase letters, digits and hyphens, at most 63, and end with -vetro.")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-                    .padding(.leading, 40)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textDestructive.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.bottom, 10)
             }
         }

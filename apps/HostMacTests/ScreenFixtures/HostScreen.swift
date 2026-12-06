@@ -54,7 +54,7 @@ struct HostSettingsWindowFixture: View {
     @State private var lifecycleStore = HostAppBootstrap.makeInitialLifecycleStore()
 
     var body: some View {
-        HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, initialPane: pane)
+        HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, selection: .constant(pane))
             .frame(width: 880, height: 680)
     }
 }
