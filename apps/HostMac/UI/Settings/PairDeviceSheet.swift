@@ -143,8 +143,8 @@ struct PairDeviceSheet: View {
             ForEach(offer.manualCopyableEndpoints) { endpoint in
                 copyRow(title: endpoint.title, value: endpoint.value)
             }
-            copyRow(title: "Public Key", value: offer.manualPublicKey)
-            copyRow(title: "One-Time Key", value: offer.manualPreSharedKey)
+            copyRow(title: "Host Key", value: offer.manualPublicKey)
+            copyRow(title: "Pre-Shared Key", value: offer.manualPreSharedKey)
         }
     }
 
