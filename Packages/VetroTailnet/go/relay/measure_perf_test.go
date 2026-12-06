@@ -14,6 +14,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"tailscale.com/tailcfg"
+	"tailscale.com/tsnet"
 )
 
 const (
@@ -27,6 +30,7 @@ const (
 	relayLossLimitPercent = 3.0
 	hostDirectEchoPort    = 47801
 	drainAfterLastSend    = time.Second
+	directPathWaitLimit   = 30 * time.Second
 )
 
 type pathSample struct {
@@ -212,6 +216,27 @@ func listenLoopbackEcho(t *testing.T) netip.AddrPort {
 	}
 	serveEcho(t, pc)
 	return pc.LocalAddr().(*net.UDPAddr).AddrPort()
+}
+
+func awaitDirectPath(t *testing.T, ctx context.Context, from *tsnet.Server, to netip.Addr) string {
+	t.Helper()
+	lc, err := from.LocalClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(directPathWaitLimit)
+	for {
+		pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		res, err := lc.Ping(pingCtx, to, tailcfg.PingDisco)
+		cancel()
+		if err == nil && res.Endpoint != "" {
+			return res.Endpoint
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no direct tailnet path to %v within %v: last result %+v, error %v", to, directPathWaitLimit, res, err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func TestRelayAddsUnderThreeMillisecondsP50AtTwelveMbpsWithOnePercentLoss(t *testing.T) {

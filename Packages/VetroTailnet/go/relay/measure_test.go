@@ -23,7 +23,6 @@ import (
 
 const (
 	hostRelayPort         = 47800
-	directPathWaitLimit   = 30 * time.Second
 	tailnetStartWaitLimit = 60 * time.Second
 )
 
@@ -62,27 +61,6 @@ func startTestTailnet(t *testing.T, ctx context.Context) (host, client *tsnet.Se
 	return start("macbook-pro-vetro"), start("iphone-17-pro-vetro")
 }
 
-func awaitDirectPath(t *testing.T, ctx context.Context, from *tsnet.Server, to netip.Addr) string {
-	t.Helper()
-	lc, err := from.LocalClient()
-	if err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(directPathWaitLimit)
-	for {
-		pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		res, err := lc.Ping(pingCtx, to, tailcfg.PingDisco)
-		cancel()
-		if err == nil && res.Endpoint != "" {
-			return res.Endpoint
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no direct tailnet path to %v within %v: last result %+v, error %v", to, directPathWaitLimit, res, err)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-}
-
 func listenTailnetRelay(t *testing.T, host *tsnet.Server) []net.PacketConn {
 	t.Helper()
 	hostIP4, hostIP6 := host.TailscaleIPs()
@@ -118,12 +96,10 @@ func dialTailnetRelay(t *testing.T, ctx context.Context, host, client *tsnet.Ser
 }
 
 func TestRelayOverATailnetCarriesADatagramBothWaysAndNamesItsClientNode(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), tailnetStartWaitLimit+directPathWaitLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), tailnetStartWaitLimit)
 	defer cancel()
 	host, client := startTestTailnet(t, ctx)
-	hostIP4, _ := host.TailscaleIPs()
 	clientIP4, _ := client.TailscaleIPs()
-	t.Logf("direct tailnet path from client %v to host %v via %s", clientIP4, hostIP4, awaitDirectPath(t, ctx, client, hostIP4))
 	r, target, conn := dialTailnetRelay(t, ctx, host, client, listenTailnetRelay(t, host))
 
 	payload := []byte("vetro relay datagram")
