@@ -348,8 +348,11 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
     .replace(credit, "");
   const named = marks.filter((mark) => new RegExp(`\\b${mark}\\b`).test(copy));
   assert.ok(named.includes("Tailscale"));
+  const credited = [...credit.matchAll(/(?:^|\. )([^.]+?) (?:is|are) (?:a )?(?:registered )?(?:trademarks?|service mark) of/g)]
+    .flatMap((match) => (match[1] ?? "").split(/,\s*(?:and\s+)?|\s+and\s+/))
+    .filter((entry) => entry.length > 0);
   for (const mark of named) {
-    assert.match(credit, new RegExp(`\\b${mark}\\b`), mark);
+    assert.ok(credited.includes(mark), mark);
   }
   assert.match(credit, /trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions/);
   assert.match(credit, /Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc\./);
