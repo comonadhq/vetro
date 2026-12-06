@@ -40,4 +40,48 @@ struct HostErrorPlacementTests {
         #expect(text.contains(reason))
         await controller.stopHosting()
     }
+
+    @Test("A Start Hosting failure shows its reason in the Remote Access hosting card")
+    func startHostingFailureShowsInTheHostingCard() async throws {
+        let backend = StubIdentityKeychainBackend()
+        backend.setFailError(.peerPersistenceFailed("keychain locked"))
+        let controller = HostSessionController(
+            identityStore: HostIdentityStore(backend: backend),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+        )
+        await controller.performRemoteSetupAction(.startHosting)
+
+        let text = try visibleText(
+            of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
+            size: CGSize(width: 700, height: 360)
+        )
+
+        #expect(text.contains("Failed to load persisted host identity from Keychain. Retry Start Hosting."))
+    }
+
+    @Test("A tunnel failure shows its reason in the Cloudflare group")
+    func tunnelFailureShowsInTheCloudflareGroup() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        controller.cloudflareState.accessTeamDomain = "team.example.com"
+        let reason = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+        await #expect(throws: NetworkAdapterError.connectionFailed(reason)) {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com",
+                tunnelToken: "cf-token",
+                loopbackPort: 0
+            )
+        }
+
+        let text = try visibleText(of: VStack(spacing: 8) {
+            HostCloudflareSectionView(controller: controller)
+        }.frame(width: 640))
+
+        #expect(text.contains(reason))
+        await controller.stopHosting()
+    }
 }

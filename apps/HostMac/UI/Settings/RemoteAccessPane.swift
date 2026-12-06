@@ -115,6 +115,11 @@ private struct HostingCard: View {
             }
             .padding(.horizontal, KitMetrics.rowInset)
             .padding(.vertical, 12)
+            if let message = controller.errorMessage(in: .hosting) {
+                KitErrorText(text: message)
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.vertical, 10)
+            }
         }
     }
 }

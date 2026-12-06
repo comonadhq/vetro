@@ -171,7 +171,7 @@ final class HostSessionController {
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
-    var lastErrorMessage: String?
+    var lastError: HostErrorNotice?
 
     init(
         hostStaticKey: NoisePrivateKey? = nil,
@@ -245,7 +245,7 @@ final class HostSessionController {
                 let loadedKey = try identityStore.loadOrCreateStaticKey()
                 installServer(with: loadedKey)
             } catch {
-                lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+                lastError = .identityLoadFailure
             }
         } else {
             installServer(with: NoisePrivateKey())
@@ -254,7 +254,7 @@ final class HostSessionController {
     }
 
     func startHosting(port: UInt16 = 0) async throws {
-        lastErrorMessage = nil
+        lastError = nil
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
         while let pendingStop = hostingStopTask {
@@ -437,10 +437,10 @@ extension HostSessionController {
             }
             return initialized
         } catch let adapterError as NetworkAdapterError {
-            lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+            lastError = .identityLoadFailure
             throw adapterError
         } catch {
-            lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+            lastError = .identityLoadFailure
             throw .peerPersistenceFailed("\(error)")
         }
     }

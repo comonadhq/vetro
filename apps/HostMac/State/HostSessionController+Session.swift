@@ -210,7 +210,7 @@ extension HostSessionController {
             InputEngineError.focusedApplicationNotFrontmost {
             return
         } catch {
-            lastErrorMessage = "\(error)"
+            lastError = HostErrorNotice(area: .session, message: "\(error)")
         }
     }
 
@@ -320,7 +320,7 @@ extension HostSessionController {
         }
         await captureCoordinator.stop(ownerID: sessionID)
         if activeSessionID == sessionID {
-            lastErrorMessage = "\(error)"
+            lastError = HostErrorNotice(area: .session, message: "\(error)")
         }
     }
 

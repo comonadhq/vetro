@@ -334,7 +334,7 @@ extension HostSessionController {
             return await activateDisplaySurface(fallbackOptions, sessionID: sessionID)
         } catch {
             if activeSessionID == sessionID {
-                lastErrorMessage = "\(error)"
+                lastError = HostErrorNotice(area: .session, message: "\(error)")
             }
             return .failure(error)
         }

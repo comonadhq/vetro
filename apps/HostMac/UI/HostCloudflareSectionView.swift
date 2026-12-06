@@ -12,6 +12,11 @@ struct HostCloudflareSectionView: View {
                 PairingApprovalRow(approval: .quickTunnel(prompt), controller: controller)
             }
             statusRow
+            if let message = controller.errorMessage(in: .tunnel) {
+                KitErrorText(text: message)
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.vertical, 10)
+            }
             if controller.isHosting {
                 if let route = controller.cloudflareState.activeRoute {
                     activeRouteRow(route.canonicalString)

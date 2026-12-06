@@ -65,14 +65,7 @@ extension HostSessionController {
             throw .connectionFailed("Cloudflare Tunnel token is required.")
         }
         let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
-
-        cloudflareEpoch &+= 1
-        let startEpoch = cloudflareEpoch
-        let startHostingEpoch = hostingEpoch
-        await tearDownCloudflareTunnel(forEpoch: startEpoch)
-        guard isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
-            throw .connectionClosed
-        }
+        let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         let wsServer = HostDualWebSocketServer(
             arbiter: arbiter,
             routeMode: .namedTunnel(accessValidator: validator),
@@ -172,6 +165,7 @@ extension HostSessionController {
     }
 
     private func beginCloudflareTransition() async throws(NetworkAdapterError) -> (UInt64, UInt64) {
+        clearError(in: .tunnel)
         cloudflareEpoch &+= 1
         let startEpoch = cloudflareEpoch
         let startHostingEpoch = hostingEpoch
@@ -226,7 +220,7 @@ extension HostSessionController {
             return
         }
         cloudflareState.statusSummary = "Failed"
-        lastErrorMessage = "cloudflared exited unexpectedly (status \(status))."
+        lastError = HostErrorNotice(area: .tunnel, message: "cloudflared exited unexpectedly (status \(status)).")
     }
 
     private func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
@@ -281,7 +275,7 @@ extension HostSessionController {
         }
         await wsServer.stop()
         if cloudflareEpoch == startEpoch {
-            lastErrorMessage = "\(error)"
+            lastError = HostErrorNotice(area: .tunnel, message: "\(error)")
         }
     }
 
@@ -367,7 +361,7 @@ extension HostSessionController {
         }
         guard !domain.isEmpty, !audience.isEmpty else {
             let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
-            lastErrorMessage = message
+            lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }
         return CloudflareAccessPolicy(
