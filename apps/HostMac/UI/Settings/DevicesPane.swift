@@ -37,6 +37,9 @@ struct DevicesPane: View {
             }
             KitFooter(text: "A revoked device cannot connect until it pairs again.")
         }
+        .task {
+            await controller.followPairedClientPaths()
+        }
         .confirmationDialog(
             "Revoke \(pendingRevoke?.name ?? "this device")?",
             isPresented: Binding(

@@ -153,10 +153,20 @@ extension HostSessionController {
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
-        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, let tailnet = hostTailnet else {
+        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, hostTailnet != nil else {
             return
         }
-        remoteSetupWatch = watchRemoteSetup(tailnet)
+        remoteSetupWatch = Task { await followPairedClientPaths() }
+    }
+
+    func followPairedClientPaths() async {
+        guard let tailnet = hostTailnet else {
+            return
+        }
+        let statuses = await tailnet.statusUpdates()
+        async let followed: Void = followRemoteSetupStatuses(statuses)
+        await pingPairedClientsUntilCancelled(through: tailnet)
+        await followed
     }
 
     func remoteSetupDidClose() async {
@@ -336,15 +346,6 @@ extension HostSessionController {
         }
         remoteSetup.signInPage = .opened(signInURL)
         openURL(signInURL)
-    }
-
-    private func watchRemoteSetup(_ tailnet: HostTailnet) -> Task<Void, Never> {
-        Task {
-            let statuses = await tailnet.statusUpdates()
-            async let followed: Void = followRemoteSetupStatuses(statuses)
-            await pingPairedClientsUntilCancelled(through: tailnet)
-            await followed
-        }
     }
 
     private func followRemoteSetupStatuses(_ statuses: AsyncStream<TailnetNodeStatus>) async {

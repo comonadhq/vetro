@@ -393,7 +393,7 @@ struct EndedSignInAskRow: Sendable, CustomTestStringConvertible {
     let reachesRunning: Bool
 }
 
-private func makePeerStatus(_ nodeID: TailnetStableNodeID, currentAddress: String?) -> TailnetPeerStatus {
+func makePeerStatus(_ nodeID: TailnetStableNodeID, currentAddress: String?) -> TailnetPeerStatus {
     TailnetPeerStatus(
         stableNodeID: nodeID,
         hostName: "iPhone",
