@@ -1,7 +1,6 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import Network
 import Synchronization
 import Testing
 @testable import NetworkAdapters
@@ -378,7 +377,7 @@ extension QuicTransportTests {
         ])
         let earlierHost = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
         let earlierPort = try await earlierHost.listen(port: 0)
-        let formerClientPort = try await dialAndReleaseLocalPort(towardLoopbackPort: earlierPort)
+        let formerClientPort = try await dialAndReleaseLocalPort(toward: "127.0.0.1", port: earlierPort)
         await earlierHost.stop()
 
         let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
@@ -394,25 +393,6 @@ extension QuicTransportTests {
         await probe.close()
         await session.close()
         await server.stop()
-    }
-
-    private func dialAndReleaseLocalPort(towardLoopbackPort port: UInt16) async throws -> UInt16 {
-        let queue = DispatchQueue(label: "test.quic.former-client-port")
-        let endpoint = try NWEndpoint.hostPort(host: "127.0.0.1", port: #require(NWEndpoint.Port(rawValue: port)))
-        let connection = NWConnection(to: endpoint, using: makeClientQuicParameters(to: endpoint, queue: queue))
-        try await waitUntilConnectionReady(connection, queue: queue)
-        guard case let .hostPort(_, localPort) = try #require(connection.currentPath?.localEndpoint) else {
-            throw NetworkAdapterError.connectionFailed("the Client flow has no local port")
-        }
-        await withCheckedContinuation { (cancelled: CheckedContinuation<Void, Never>) in
-            connection.stateUpdateHandler = { state in
-                if case .cancelled = state {
-                    cancelled.resume()
-                }
-            }
-            connection.forceCancel()
-        }
-        return localPort.rawValue
     }
 
     @Test("View-only Host blocks input frames while keeping control alive [control:quic-view-only-guard]")

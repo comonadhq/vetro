@@ -453,10 +453,8 @@ private func freshEphemeralLocalEndpoint(toward endpoint: NWEndpoint) -> NWEndpo
     switch host {
     case .ipv4:
         return .hostPort(host: .ipv4(.any), port: .any)
-    case .ipv6:
+    case .ipv6, .name:
         return .hostPort(host: .ipv6(.any), port: .any)
-    case .name:
-        return nil
     @unknown default:
         return nil
     }
