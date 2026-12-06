@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 struct QRCameraScannerView: View {
+    static let manualEntryButtonTitle = "Enter Details Instead"
+
     let resetToken: Int
     let onScannedCode: (String) -> Void
     let onCameraError: (ClientPairingError) -> Void
@@ -14,7 +16,7 @@ struct QRCameraScannerView: View {
             ContentUnavailableView(
                 "Camera Unavailable",
                 systemImage: "qrcode.viewfinder",
-                description: Text("Use Manual Pairing or paste a pairing URI on this device.")
+                description: Text("Tap “\(Self.manualEntryButtonTitle)” to type the details or paste the pairing link.")
             )
         } else {
             switch authorizationStatus {
@@ -37,13 +39,13 @@ struct QRCameraScannerView: View {
                 ContentUnavailableView(
                     "Camera Access Denied",
                     systemImage: "camera.fill",
-                    description: Text("Enable camera access in Settings or switch to Manual Pairing.")
+                    description: Text("Allow camera access in Settings, or tap “\(Self.manualEntryButtonTitle)”.")
                 )
             @unknown default:
                 ContentUnavailableView(
                     "Camera Unavailable",
                     systemImage: "qrcode.viewfinder",
-                    description: Text("Switch to Manual Pairing to pair with your Mac.")
+                    description: Text("Tap “\(Self.manualEntryButtonTitle)” to pair with your Mac.")
                 )
             }
         }

@@ -35,12 +35,34 @@ enum ClientAppBootstrap {
         #endif
     }
 
+    #if DEBUG
+        static func galleryLaunch(arguments: [String] = ProcessInfo.processInfo.arguments) -> ClientGalleryLaunch? {
+            guard let screen = argumentValue(after: "--vetro-ui-test-screen", in: arguments)
+                .flatMap(ClientScreen.init(rawValue:))
+            else {
+                return nil
+            }
+            let isDark = argumentValue(after: "--vetro-ui-test-appearance", in: arguments) == "dark"
+            return ClientGalleryLaunch(screen: screen, colorScheme: isDark ? .dark : .light)
+        }
+
+        private static func argumentValue(after flag: String, in arguments: [String]) -> String? {
+            guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else {
+                return nil
+            }
+            return arguments[index + 1]
+        }
+    #endif
+
     @MainActor
     static func makeInitialStore(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         arguments: [String] = ProcessInfo.processInfo.arguments
     ) -> WorkspaceStore {
         #if DEBUG
+            if galleryLaunch(arguments: arguments) != nil {
+                return makeInMemoryStore()
+            }
             if isPrivacySnapshotUITest(arguments: arguments) {
                 let memoryBackend = InMemoryClientKeychainBackend()
                 let lockController = FaceIDLockController(
@@ -69,21 +91,26 @@ enum ClientAppBootstrap {
             }
         #endif
         if isRunningUnderTests(environment: environment) {
-            let memoryBackend = InMemoryClientKeychainBackend()
-            return WorkspaceStore(
-                hostStore: PairedHostStore(backend: memoryBackend),
-                identityStore: ClientIdentityStore(backend: memoryBackend),
-                groupStore: DeviceGroupStore(backend: memoryBackend),
-                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-                faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
-                enableBonjour: false,
-                networkPathMonitor: nil
-            )
+            return makeInMemoryStore()
         }
         let tailnetSettings = ClientTailnetSettings()
         return WorkspaceStore(
             clientTailnet: makeClientTailnet(settings: tailnetSettings),
             tailnetSettings: tailnetSettings
+        )
+    }
+
+    @MainActor
+    private static func makeInMemoryStore() -> WorkspaceStore {
+        let memoryBackend = InMemoryClientKeychainBackend()
+        return WorkspaceStore(
+            hostStore: PairedHostStore(backend: memoryBackend),
+            identityStore: ClientIdentityStore(backend: memoryBackend),
+            groupStore: DeviceGroupStore(backend: memoryBackend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil
         )
     }
 
@@ -109,24 +136,31 @@ struct VetroClientApp: App {
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
         private let showPrivacySnapshotSentinel: Bool
+        private let galleryLaunch: ClientGalleryLaunch?
     #endif
 
     init() {
         _store = State(initialValue: ClientAppBootstrap.makeInitialStore())
         #if DEBUG
             showPrivacySnapshotSentinel = ClientAppBootstrap.isPrivacySnapshotUITest()
+            galleryLaunch = ClientAppBootstrap.galleryLaunch()
         #endif
     }
 
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                WorkspaceRootView(
-                    store: store,
-                    showPrivacySnapshotSentinel: showPrivacySnapshotSentinel
-                )
-                .onChange(of: scenePhase) { _, nextPhase in
-                    _ = store.applyScenePhaseChangeSynchronously(nextPhase)
+                if let galleryLaunch {
+                    ClientScreenGallery(screen: galleryLaunch.screen)
+                        .preferredColorScheme(galleryLaunch.colorScheme)
+                } else {
+                    WorkspaceRootView(
+                        store: store,
+                        showPrivacySnapshotSentinel: showPrivacySnapshotSentinel
+                    )
+                    .onChange(of: scenePhase) { _, nextPhase in
+                        _ = store.applyScenePhaseChangeSynchronously(nextPhase)
+                    }
                 }
             #else
                 WorkspaceRootView(store: store)

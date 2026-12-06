@@ -1,25 +1,32 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct PrivacyLockOverlayView: View {
     let store: WorkspaceStore
     @State private var isUnlocking = false
 
     var body: some View {
         ZStack {
-            Color(.systemBackground)
+            palette.canvas.color
                 .ignoresSafeArea()
 
-            VStack(spacing: 16) {
-                Image(systemName: "faceid")
-                    .font(.system(size: 44, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
+            VStack(spacing: 14) {
+                Image("VetroMarkLight")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 88, height: 88)
+                    .foregroundStyle(palette.textPrimary.color)
+                    .accessibilityHidden(true)
 
                 Text("Vetro Locked")
-                    .font(.title3.weight(.semibold))
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(palette.textPrimary.color)
 
                 Text(statusMessage)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 28)
 
@@ -31,10 +38,14 @@ struct PrivacyLockOverlayView: View {
                             isUnlocking ? "Verifying Face ID..." : "Unlock with Face ID",
                             systemImage: "faceid"
                         )
-                        .frame(minWidth: 180)
+                        .font(.body.weight(.semibold))
+                        .frame(minWidth: 220, minHeight: 30)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
+                    .tint(KitTint.blue.color)
+                    .controlSize(.large)
                     .disabled(isUnlocking)
+                    .padding(.top, 14)
                 }
             }
             .padding(24)

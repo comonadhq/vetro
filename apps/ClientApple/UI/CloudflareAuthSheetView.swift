@@ -14,59 +14,51 @@ struct CloudflareAuthSheetView: View {
     @State private var hasStoredCredentials = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Cloudflare Tunnel Host") {
-                    Text(hostname)
-                        .font(.caption.monospaced())
-                }
-                if let statusMessage {
-                    Section {
-                        Text(statusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.green)
+        KitSheet(title: "Cloudflare Access", onClose: { dismiss() }, content: {
+            KitScrollPage {
+                KitSection(header: "Tunnel Host") {
+                    KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), title: hostname)
+                        .monospaced()
+                    if let statusMessage {
+                        KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: statusMessage)
                     }
-                }
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
+                    if let errorMessage {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
+                            title: errorMessage
+                        )
                     }
                 }
                 serviceTokenSection
                 webSignInSection
                 if hasStoredCredentials {
-                    Section {
-                        Button("Clear Saved Credentials", role: .destructive) {
+                    KitCard {
+                        KitActionRow(title: "Clear Saved Credentials", role: .destructive) {
                             clearCredentials()
                         }
                         .disabled(isBusy)
                     }
                 }
             }
-            .navigationTitle("Cloudflare Access")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .task(id: hostname) {
-                await loadExisting()
-            }
+        })
+        .task(id: hostname) {
+            await loadExisting()
         }
     }
 
     private var serviceTokenSection: some View {
-        Section("Service Token (Recommended)") {
-            TextField("CF-Access-Client-Id", text: $clientID)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            SecureField("CF-Access-Client-Secret", text: $clientSecret)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Save Service Token") {
+        KitSection(header: "Service Token", footer: "Recommended. Vetro keeps the token in the Keychain.") {
+            KitFieldRow(title: "Client ID") {
+                TextField("CF-Access-Client-Id", text: $clientID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            KitFieldRow(title: "Secret") {
+                SecureField("CF-Access-Client-Secret", text: $clientSecret)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            KitActionRow(title: "Save Service Token") {
                 saveServiceToken()
             }
             .disabled(
@@ -78,8 +70,8 @@ struct CloudflareAuthSheetView: View {
     }
 
     private var webSignInSection: some View {
-        Section("Browser Sign-In (Email Policy)") {
-            Button(isBusy ? "Signing In..." : "Sign In with Cloudflare Access") {
+        KitSection(header: "Browser Sign-In", footer: "Use this for an email policy.") {
+            KitActionRow(title: isBusy ? "Signing In..." : "Sign In with Cloudflare Access") {
                 startWebSignIn()
             }
             .disabled(isBusy)

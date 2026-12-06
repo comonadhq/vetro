@@ -5,7 +5,7 @@ This contract defines signing, notarization, `Sparkle` 2 updates, SLSA provenanc
 ## Requirements
 
 - [criterion:REL-HOST-1] `VetroHost` `Release` enables Hardened Runtime, `Developer ID Application` for team `2NXKTJVY86`, `--timestamp`, `AppIcon`, and embedded `Sparkle` 2 (`2.10.1`). `VetroHostSelfHosted` clears Sparkle feed and key settings, and signed releases reject an unset or invalid `SUPublicEDKey`.
-- [criterion:REL-HOST-2] `HostAppLifecycleStore` isolates `Sparkle` and `SMAppService` under tests and keeps `Sparkle` inactive unless `SUFeedURL` uses HTTPS and `SUPublicEDKey` decodes to 32 bytes. `HostMenuBarView` displays the app version and manages `Launch at Startup` approval and error rollback.
+- [criterion:REL-HOST-2] `HostAppLifecycleStore` isolates `Sparkle` and `SMAppService` under tests and keeps `Sparkle` inactive unless `SUFeedURL` uses HTTPS and `SUPublicEDKey` decodes to 32 bytes. `GeneralPane` displays the app version and manages `Launch at Startup` approval and error rollback.
 - [criterion:REL-HOST-3] `scripts/parse-release-version.sh`, `scripts/package-host-dmg.sh`, and `scripts/generate-host-appcast.sh` enforce SemVer bounds and inside-out `Sparkle.framework` signing. They staple `VetroHost.app` before final `.zip` and `.dmg` hashing, verify Ed25519 keys, and keep stable appcast entries intact when beta releases publish.
 - [criterion:REL-HOST-4] `.github/workflows/release-host-dmg.yml` serializes tagged builds, checks out the tag commit, validates secrets upfront, and attests SLSA provenance (`actions/attest@v4`) before release publication. `scripts/generate-homebrew-cask.sh` generates Ruby-checked `vetro-host.rb` for stable tags and `vetro-host@beta.rb` for beta tags.
 

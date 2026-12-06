@@ -9,7 +9,25 @@ struct PendingInputPolicyNotification {
     let advertisedInputEnabled: Bool
 }
 
+enum HostPermissionStatus: Equatable, Sendable {
+    case unchecked
+    case allowed
+    case notAllowed
+}
+
 extension HostSessionController {
+    var screenRecordingBannerMessage: String? {
+        screenRecordingPermission == .notAllowed
+            ? "Screen Recording permission is required to stream macOS displays."
+            : nil
+    }
+
+    var accessibilityBannerMessage: String? {
+        accessibilityPermission == .notAllowed
+            ? "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            : nil
+    }
+
     func setViewOnly(_ enabled: Bool) async {
         if !enabled, isForcedViewOnly {
             isViewOnly = true
@@ -123,14 +141,12 @@ extension HostSessionController {
     func applyExplicitPermissionCheck(releaseHeldInputsOnLoss: Bool) async {
         let accessibilityTrusted = accessibilityChecker.isAccessibilityTrusted()
         let screenGranted = screenRecordingChecker.isScreenRecordingGranted()
-        screenRecordingBannerMessage = screenGranted
-            ? nil
-            : "Screen Recording permission is required to stream macOS displays."
+        screenRecordingPermission = screenGranted ? .allowed : .notAllowed
 
         if accessibilityTrusted {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
-            accessibilityBannerMessage = nil
+            accessibilityPermission = .allowed
             notifyBadgeObserver()
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate(supersedesPrevious: wasForced) { [weak self] epoch in
@@ -152,8 +168,7 @@ extension HostSessionController {
         } else {
             isForcedViewOnly = true
             isViewOnly = true
-            accessibilityBannerMessage =
-                "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            accessibilityPermission = .notAllowed
             notifyBadgeObserver()
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in

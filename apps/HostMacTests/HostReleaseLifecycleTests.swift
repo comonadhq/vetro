@@ -212,9 +212,9 @@ struct HostReleaseLifecycleTests {
         #expect(store.lastLifecycleError?.contains("service denied") == true)
     }
 
-    @Test("Opening app settings view refreshes startup status changed in System Settings")
+    @Test("Opening the General pane refreshes startup status changed in System Settings")
     @MainActor
-    func openingSettingsViewRefreshesExternalStartupChanges() async throws {
+    func openingGeneralPaneRefreshesExternalStartupChanges() async throws {
         let updater = StubHostUpdateController(availability: .unconfigured(.missingPublicKey))
         let startup = StubLaunchAtStartupManager(status: .disabled)
         let store = HostAppLifecycleStore(
@@ -226,9 +226,9 @@ struct HostReleaseLifecycleTests {
         startup.status = .requiresApproval
         #expect(store.launchAtStartupStatus == .disabled)
 
-        let hostView = NSHostingView(rootView: HostAppSettingsSectionView(lifecycleStore: store))
+        let hostView = NSHostingView(rootView: GeneralPane(lifecycleStore: store))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
             styleMask: [.titled],
             backing: .buffered,
             defer: false

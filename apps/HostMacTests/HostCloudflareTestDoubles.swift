@@ -100,11 +100,12 @@ func runQuickTunnelPairAttempt(
         )
     }
     try await waitUntilQuickApprovalVisible(on: controller)
+    let attemptID = try #require(controller.cloudflareState.pendingQuickTunnelApproval?.attemptID)
     if approve {
-        controller.approveQuickTunnelPairing()
+        controller.approveQuickTunnelPairing(attemptID: attemptID)
         _ = try await task.value
     } else {
-        controller.denyQuickTunnelPairing()
+        controller.denyQuickTunnelPairing(attemptID: attemptID)
         await #expect(throws: NetworkAdapterError.quickTunnelApprovalDenied) {
             _ = try await task.value
         }

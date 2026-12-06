@@ -29,31 +29,39 @@ struct SignInApprovalSection: View {
     }
 
     var body: some View {
-        Section {
+        KitSection(footer: footer) {
             switch status {
             case .ready:
-                Button(action: send) {
-                    Label("Approve on \(offer.hostName)", systemImage: "desktopcomputer")
-                }
-                .disabled(isSending)
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
+                    title: "\(offer.hostName) can open the sign-in page for you."
+                )
+                KitActionRow(title: "Approve on \(offer.hostName)", action: send)
+                    .disabled(isSending)
             case .sent:
-                Label("Sent to \(offer.hostName)", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Button("Send Again", action: send)
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
+                    title: "Sent to \(offer.hostName)"
+                )
+                KitActionRow(title: "Send Again", action: send)
                     .disabled(isSending)
             case .failed:
-                Label("\(offer.hostName) did not get the request.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                Button("Try Again", action: send)
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    title: "\(offer.hostName) did not get the request."
+                )
+                KitActionRow(title: "Try Again", action: send)
                     .disabled(isSending)
             }
-        } footer: {
-            switch status {
-            case .ready, .failed:
-                Text("\(offer.hostName) asks you to click Open Sign-In Page. Then sign-in finishes in its browser.")
-            case .sent:
-                Text("Click Open Sign-In Page on \(offer.hostName). This sheet closes after sign-in.")
-            }
+        }
+    }
+
+    private var footer: String {
+        switch status {
+        case .ready, .failed:
+            "\(offer.hostName) asks you to click Open Sign-In Page. Then sign-in finishes in its browser."
+        case .sent:
+            "Click Open Sign-In Page on \(offer.hostName). This sheet closes after sign-in."
         }
     }
 

@@ -1,6 +1,8 @@
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct MacKeyboardKeyFramesKey: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
@@ -11,376 +13,336 @@ struct MacKeyboardKeyFramesKey: PreferenceKey {
 
 struct MacKeyboardView: View {
     static let coordinateSpaceName = "MacKeyboardView"
+    static let functionRowStorageKey = "workspace.keyboard.functionRow"
+
     let store: WorkspaceStore
-    @State private var showingSymbols = false
-
-    struct KeyCap: Identifiable, Equatable, Sendable {
-        let id: String
-        let label: String
-        let scancode: UInt16
-        let extraModifiers: KeyModifiers
-
-        init(id: String, label: String, scancode: UInt16, extraModifiers: KeyModifiers = []) {
-            self.id = id
-            self.label = label
-            self.scancode = scancode
-            self.extraModifiers = extraModifiers
-        }
-    }
-
-    private struct KeyboardMetrics {
-        let isNarrow: Bool
-        let padding: CGFloat
-        let rowSpacing: CGFloat
-        let keySpacing: CGFloat
-        let keyHeight: CGFloat
-        let innerWidth: CGFloat
-        let needsVerticalScroll: Bool
-
-        init(size: CGSize) {
-            let width = size.width > 0 ? size.width : 320
-            let height = size.height > 0 ? size.height : 320
-            isNarrow = width < 304
-            padding = isNarrow ? 4 : 8
-            rowSpacing = isNarrow ? 4 : 8
-            keySpacing = isNarrow ? 2 : 4
-            innerWidth = max(1, width - padding * 2)
-            let rows: CGFloat = isNarrow ? 6 : 5
-            let usableHeight = height - padding * 2 - rowSpacing * (rows - 1)
-            let minimumHeight = padding * 2 + rowSpacing * (rows - 1) + rows * 24
-            needsVerticalScroll = height < minimumHeight
-            keyHeight = min(36, max(24, floor(usableHeight / rows)))
-        }
-    }
+    @State private var page: Page = .letters
+    @AppStorage(MacKeyboardView.functionRowStorageKey) private var functionRow: FunctionRow = .systemActions
 
     var body: some View {
         GeometryReader { proxy in
             let metrics = KeyboardMetrics(size: proxy.size)
+            let rows = Self.layout(page: page, functionRow: functionRow, width: metrics.widthClass)
+            let panel = RoundedRectangle(cornerRadius: DeckMetrics.panelRadius, style: .continuous)
             Group {
                 if metrics.needsVerticalScroll {
                     ScrollView(.vertical, showsIndicators: false) {
-                        keyboardRows(metrics: metrics)
+                        keyboardRows(rows, metrics: metrics)
                     }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .background(DeckPalette.keyboardPanel.color, in: panel)
+                    .clipShape(panel)
                 } else {
-                    keyboardRows(metrics: metrics)
+                    keyboardRows(rows, metrics: metrics)
+                        .background(DeckPalette.keyboardPanel.color, in: panel)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
             .coordinateSpace(name: Self.coordinateSpaceName)
         }
     }
 
-    private func keyboardRows(metrics: KeyboardMetrics) -> some View {
+    private func keyboardRows(_ rows: [Row], metrics: KeyboardMetrics) -> some View {
         VStack(spacing: metrics.rowSpacing) {
-            modifierStrip(metrics: metrics)
-            keyRow(showingSymbols ? Self.digitRow : Self.letterRow1, metrics: metrics)
-            keyRow(showingSymbols ? Self.symbolRow2 : Self.letterRow2, metrics: metrics)
-            HStack(spacing: metrics.keySpacing) {
-                keyRow(showingSymbols ? Self.symbolRow3 : Self.letterRow3, metrics: metrics)
-                flexibleActionKey(
-                    "⌫",
-                    scancode: MacKeycodeMap.deleteBackward,
-                    minWidth: metrics.isNarrow ? 20 : 36,
-                    maxWidth: metrics.isNarrow ? 28 : 48,
-                    height: metrics.keyHeight
-                )
-            }
-            if metrics.isNarrow {
-                narrowBottomRows(metrics: metrics)
-            } else {
-                bottomRow(metrics: metrics)
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                keyRow(row, metrics: metrics, height: index == 0 ? metrics.functionRowHeight : metrics.keyHeight)
             }
         }
         .padding(metrics.padding)
     }
 
-    private func modifierStrip(metrics: KeyboardMetrics) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: metrics.isNarrow ? 4 : 6) {
-                actionKey("Esc", scancode: MacKeycodeMap.escape, minWidth: 44, height: metrics.keyHeight)
-                actionKey("Tab", scancode: MacKeycodeMap.tab, minWidth: 44, height: metrics.keyHeight)
-                modifierButton("⌃ Ctrl", modifier: .control, height: metrics.keyHeight)
-                modifierButton("⌥ Opt", modifier: .option, height: metrics.keyHeight)
-                modifierButton("⌘ Cmd", modifier: .command, height: metrics.keyHeight)
-                modifierButton("⇧ Shift", modifier: .shift, height: metrics.keyHeight)
-                systemActionButton("Spotlight", action: .spotlight, height: metrics.keyHeight)
-                systemActionButton("Spaces", action: .missionControl, height: metrics.keyHeight)
+    private func keyRow(_ row: Row, metrics: KeyboardMetrics, height: CGFloat) -> some View {
+        HStack(spacing: metrics.keySpacing) {
+            ForEach(Array(zip(row.keys, metrics.widths(for: row))), id: \.0.id) { key, width in
+                keyButton(key, widthClass: metrics.widthClass, width: width, height: height)
             }
+        }
+        .frame(width: metrics.keyboardWidth)
+    }
+
+    private func keyButton(_ key: Key, widthClass: WidthClass, width: CGFloat, height: CGFloat) -> some View {
+        let face = KeyFace(role: key.role)
+        let isActive = isActive(key.role)
+        return Button {
+            press(key.role, widthClass: widthClass)
+        } label: {
+            KeyCapLabel(face: face, width: width, height: height)
+        }
+        .buttonStyle(KeyCapButtonStyle(isSpecial: face.isSpecial, isActive: isActive))
+        .background(keyFrameReporter(for: face.frameName))
+        .accessibilityLabel(face.spokenName)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private func isActive(_ role: Role) -> Bool {
+        switch role {
+        case let .modifier(key):
+            store.keyboardForwarder.onScreenModifiers.contains(key.modifier)
+        case .functionRowToggle:
+            functionRow == .functionKeys
+        case .type, .system, .page:
+            false
         }
     }
 
-    private func bottomRow(metrics: KeyboardMetrics) -> some View {
-        let toggleLabel = showingSymbols ? "ABC" : "123"
-        return HStack(spacing: metrics.keySpacing) {
-            symbolToggleKey(label: toggleLabel, width: 40, height: metrics.keyHeight)
-            flexibleActionKey(
-                "Space",
-                scancode: MacKeycodeMap.space,
-                minWidth: 56,
-                maxWidth: .infinity,
-                height: metrics.keyHeight
+    private func press(_ role: Role, widthClass: WidthClass) {
+        switch role {
+        case let .type(cap):
+            Task { await store.tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers) }
+        case let .modifier(key):
+            store.toggleOnScreenModifier(key.modifier)
+        case let .system(action):
+            Task { await store.triggerSystemAction(action) }
+        case let .page(target):
+            page = target
+            store.keyboardForwarder.limitOnScreenModifiers(
+                to: Self.shownModifiers(page: target, functionRow: functionRow, width: widthClass)
             )
-            fixedBottomKey("⏎", scancode: MacKeycodeMap.returnKey, width: 40, height: metrics.keyHeight)
-            fixedBottomKey("←", scancode: MacKeycodeMap.leftArrow, width: 30, height: metrics.keyHeight)
-            fixedBottomKey("↓", scancode: MacKeycodeMap.downArrow, width: 30, height: metrics.keyHeight)
-            fixedBottomKey("↑", scancode: MacKeycodeMap.upArrow, width: 30, height: metrics.keyHeight)
-            fixedBottomKey("→", scancode: MacKeycodeMap.rightArrow, width: 30, height: metrics.keyHeight)
+        case .functionRowToggle:
+            functionRow = functionRow.toggled
         }
     }
 
-    private func narrowBottomRows(metrics: KeyboardMetrics) -> some View {
-        let toggleLabel = showingSymbols ? "ABC" : "123"
-        let sideKeyWidth = floor(max(28, (metrics.innerWidth - metrics.keySpacing * 2) * 0.27))
-        return VStack(spacing: metrics.rowSpacing) {
-            HStack(spacing: metrics.keySpacing) {
-                symbolToggleKey(label: toggleLabel, width: sideKeyWidth, height: metrics.keyHeight)
-                flexibleActionKey(
-                    "Space",
-                    scancode: MacKeycodeMap.space,
-                    minWidth: 0,
-                    maxWidth: .infinity,
-                    height: metrics.keyHeight
-                )
-                fixedBottomKey("⏎", scancode: MacKeycodeMap.returnKey, width: sideKeyWidth, height: metrics.keyHeight)
-            }
-            HStack(spacing: metrics.keySpacing) {
-                flexibleActionKey(
-                    "←",
-                    scancode: MacKeycodeMap.leftArrow,
-                    minWidth: 0,
-                    maxWidth: .infinity,
-                    height: metrics.keyHeight
-                )
-                flexibleActionKey(
-                    "↓",
-                    scancode: MacKeycodeMap.downArrow,
-                    minWidth: 0,
-                    maxWidth: .infinity,
-                    height: metrics.keyHeight
-                )
-                flexibleActionKey(
-                    "↑",
-                    scancode: MacKeycodeMap.upArrow,
-                    minWidth: 0,
-                    maxWidth: .infinity,
-                    height: metrics.keyHeight
-                )
-                flexibleActionKey(
-                    "→",
-                    scancode: MacKeycodeMap.rightArrow,
-                    minWidth: 0,
-                    maxWidth: .infinity,
-                    height: metrics.keyHeight
-                )
-            }
-        }
-    }
-
-    private func symbolToggleKey(label: String, width: CGFloat?, height: CGFloat) -> some View {
-        Button {
-            showingSymbols.toggle()
-        } label: {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(
-                    minWidth: width ?? 0,
-                    idealWidth: width,
-                    maxWidth: width ?? .infinity,
-                    minHeight: height,
-                    maxHeight: height
-                )
-                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-                .background(keyFrameReporter(for: label))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func fixedBottomKey(_ label: String, scancode: UInt16, width: CGFloat, height: CGFloat) -> some View {
-        Button {
-            Task { await store.tapOnScreenKey(scancode: scancode) }
-        } label: {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .frame(width: width, height: height)
-                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-                .background(keyFrameReporter(for: label))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func flexibleActionKey(
-        _ label: String,
-        scancode: UInt16,
-        minWidth: CGFloat,
-        maxWidth: CGFloat,
-        height: CGFloat
-    ) -> some View {
-        Button {
-            Task { await store.tapOnScreenKey(scancode: scancode) }
-        } label: {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(minWidth: minWidth, maxWidth: maxWidth, minHeight: height, maxHeight: height)
-                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-                .background(keyFrameReporter(for: label))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func keyFrameReporter(for label: String) -> some View {
+    private func keyFrameReporter(for name: String) -> some View {
         GeometryReader { proxy in
             Color.clear.preference(
                 key: MacKeyboardKeyFramesKey.self,
-                value: [label: proxy.frame(in: .named(Self.coordinateSpaceName))]
+                value: [name: proxy.frame(in: .named(Self.coordinateSpaceName))]
             )
         }
     }
+}
 
-    private func keyRow(_ keys: [KeyCap], metrics: KeyboardMetrics) -> some View {
-        HStack(spacing: metrics.keySpacing) {
-            ForEach(keys) { key in
-                Button {
-                    Task {
-                        await store.tapOnScreenKey(scancode: key.scancode, extraModifiers: key.extraModifiers)
-                    }
-                } label: {
-                    Text(key.label)
-                        .font((metrics.isNarrow ? Font.caption : Font.subheadline).weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(
-                            minWidth: 0,
-                            maxWidth: .infinity,
-                            minHeight: metrics.keyHeight,
-                            maxHeight: metrics.keyHeight
-                        )
-                        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
+private struct KeyboardMetrics {
+    private static let minimumKeyHeight: CGFloat = 24
+    private static let functionRowScale: CGFloat = 0.8
 
-    private func actionKey(_ label: String, scancode: UInt16, minWidth: CGFloat, height: CGFloat) -> some View {
-        Button {
-            Task { await store.tapOnScreenKey(scancode: scancode) }
-        } label: {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .frame(minWidth: minWidth, minHeight: height, maxHeight: height)
-                .padding(.horizontal, 6)
-                .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-    }
+    let widthClass: MacKeyboardView.WidthClass
+    let padding: CGFloat
+    let rowSpacing: CGFloat
+    let keySpacing: CGFloat
+    let unit: CGFloat
+    let keyboardWidth: CGFloat
+    let keyHeight: CGFloat
+    let functionRowHeight: CGFloat
+    let needsVerticalScroll: Bool
 
-    private func modifierButton(_ label: String, modifier: KeyModifiers, height: CGFloat) -> some View {
-        let isActive = store.keyboardForwarder.onScreenModifiers.contains(modifier)
-        return Button(label) {
-            store.toggleOnScreenModifier(modifier)
+    init(size: CGSize) {
+        let width = size.width > 0 ? size.width : 320
+        let height = size.height > 0 ? size.height : 320
+        widthClass = MacKeyboardView.WidthClass(width: width)
+        let isWide = widthClass == .wide
+        switch widthClass {
+        case .narrow:
+            padding = 3
+            rowSpacing = 4
+            keySpacing = 2
+        case .compact:
+            padding = 4
+            rowSpacing = 6
+            keySpacing = 4
+        case .wide:
+            padding = 10
+            rowSpacing = 8
+            keySpacing = 6
         }
-        .font(.caption.weight(.semibold))
-        .padding(.horizontal, 10)
-        .frame(minHeight: min(34, height), maxHeight: height)
-        .background(
-            isActive ? Color.accentColor : Color(.tertiarySystemBackground),
-            in: RoundedRectangle(cornerRadius: 8)
+        let innerWidth = max(1, width - padding * 2)
+        let rows = MacKeyboardView.layout(page: .letters, functionRow: .systemActions, width: widthClass)
+        let unitRows = rows.filter { $0.sizing == .units }
+        let spacing = keySpacing
+        let fittedUnit = unitRows
+            .map { (innerWidth - Self.gaps(in: $0, spacing: spacing)) / Self.span(of: $0) }
+            .min() ?? innerWidth / 10
+        let resolvedUnit = min(isWide ? 64 : 48, fittedUnit)
+        unit = resolvedUnit
+        keyboardWidth = min(
+            innerWidth,
+            unitRows.map { Self.span(of: $0) * resolvedUnit + Self.gaps(in: $0, spacing: spacing) }.max() ?? innerWidth
         )
-        .foregroundStyle(isActive ? Color.white : Color.primary)
+        let available = height - padding * 2 - rowSpacing * CGFloat(rows.count - 1)
+        let fittedHeight = floor(available / (CGFloat(rows.count - 1) + Self.functionRowScale))
+        keyHeight = min(isWide ? 56 : 46, max(Self.minimumKeyHeight, fittedHeight))
+        functionRowHeight = floor(keyHeight * Self.functionRowScale)
+        needsVerticalScroll = fittedHeight < Self.minimumKeyHeight
     }
 
-    private func systemActionButton(_ label: String, action: SystemAction, height: CGFloat) -> some View {
-        Button(label) {
-            Task { await store.triggerSystemAction(action) }
+    func widths(for row: MacKeyboardView.Row) -> [CGFloat] {
+        switch row.sizing {
+        case .units:
+            return row.keys.map { $0.span * unit }
+        case .weights:
+            let free = keyboardWidth - Self.gaps(in: row, spacing: keySpacing)
+            let total = Self.span(of: row)
+            return row.keys.map { free * $0.span / total }
         }
-        .font(.caption.weight(.semibold))
-        .padding(.horizontal, 10)
-        .frame(minHeight: min(34, height), maxHeight: height)
-        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private static func span(of row: MacKeyboardView.Row) -> CGFloat {
+        row.keys.reduce(0) { $0 + $1.span }
+    }
+
+    private static func gaps(in row: MacKeyboardView.Row, spacing: CGFloat) -> CGFloat {
+        spacing * CGFloat(max(0, row.keys.count - 1))
     }
 }
 
-extension MacKeyboardView {
-    static let letterRow1: [KeyCap] = [
-        KeyCap(id: "q", label: "Q", scancode: MacKeycodeMap.keyQ),
-        KeyCap(id: "w", label: "W", scancode: MacKeycodeMap.keyW),
-        KeyCap(id: "e", label: "E", scancode: MacKeycodeMap.keyE),
-        KeyCap(id: "r", label: "R", scancode: MacKeycodeMap.keyR),
-        KeyCap(id: "t", label: "T", scancode: MacKeycodeMap.keyT),
-        KeyCap(id: "y", label: "Y", scancode: MacKeycodeMap.keyY),
-        KeyCap(id: "u", label: "U", scancode: 0x20),
-        KeyCap(id: "i", label: "I", scancode: 0x22),
-        KeyCap(id: "o", label: "O", scancode: 0x1F),
-        KeyCap(id: "p", label: "P", scancode: 0x23)
+private struct KeyFace {
+    let text: String
+    let systemImage: String?
+    let caption: String?
+    let isSpecial: Bool
+    let spokenName: String
+    let frameName: String
+
+    init(role: MacKeyboardView.Role) {
+        switch role {
+        case let .type(cap) where cap.label == "Space":
+            text = "space"
+            systemImage = nil
+            caption = nil
+            isSpecial = false
+            spokenName = "Space"
+            frameName = cap.label
+        case let .type(cap):
+            let named = Self.namedKeys[cap.label]
+            text = named == nil ? cap.label : ""
+            systemImage = named?.systemImage
+            caption = named?.caption
+            isSpecial = named != nil || cap.label.count > 1
+            spokenName = named?.spoken ?? cap.label
+            frameName = cap.label
+        case let .modifier(key):
+            let word = Self.modifierWord(key.modifier)
+            text = ""
+            systemImage = word
+            caption = word
+            isSpecial = true
+            spokenName = word.capitalized
+            frameName = word
+        case let .system(action):
+            let names = Self.systemActionNames(action)
+            text = ""
+            systemImage = names.systemImage
+            caption = nil
+            isSpecial = true
+            spokenName = names.spoken
+            frameName = names.spoken
+        case let .page(page):
+            let names = Self.pageNames(page)
+            text = names.face
+            systemImage = nil
+            caption = nil
+            isSpecial = true
+            spokenName = names.spoken
+            frameName = names.face
+        case .functionRowToggle:
+            text = "fn"
+            systemImage = "globe"
+            caption = nil
+            isSpecial = true
+            spokenName = "Function Keys"
+            frameName = "fn"
+        }
+    }
+
+    private struct NamedKey {
+        let systemImage: String
+        let caption: String?
+        let spoken: String
+    }
+
+    private static let namedKeys: [String: NamedKey] = [
+        "⇥": NamedKey(systemImage: "arrow.right.to.line", caption: "tab", spoken: "Tab"),
+        "⌫": NamedKey(systemImage: "delete.left", caption: "delete", spoken: "Delete"),
+        "⏎": NamedKey(systemImage: "return", caption: "return", spoken: "Return"),
+        "←": NamedKey(systemImage: "arrow.left", caption: nil, spoken: "Left Arrow"),
+        "→": NamedKey(systemImage: "arrow.right", caption: nil, spoken: "Right Arrow"),
+        "↑": NamedKey(systemImage: "arrow.up", caption: nil, spoken: "Up Arrow"),
+        "↓": NamedKey(systemImage: "arrow.down", caption: nil, spoken: "Down Arrow")
     ]
 
-    static let letterRow2: [KeyCap] = [
-        KeyCap(id: "a", label: "A", scancode: MacKeycodeMap.keyA),
-        KeyCap(id: "s", label: "S", scancode: MacKeycodeMap.keyS),
-        KeyCap(id: "d", label: "D", scancode: MacKeycodeMap.keyD),
-        KeyCap(id: "f", label: "F", scancode: MacKeycodeMap.keyF),
-        KeyCap(id: "g", label: "G", scancode: MacKeycodeMap.keyG),
-        KeyCap(id: "h", label: "H", scancode: MacKeycodeMap.keyH),
-        KeyCap(id: "j", label: "J", scancode: 0x26),
-        KeyCap(id: "k", label: "K", scancode: 0x28),
-        KeyCap(id: "l", label: "L", scancode: 0x25)
-    ]
+    private static func modifierWord(_ modifier: KeyModifiers) -> String {
+        if modifier == .control {
+            "control"
+        } else if modifier == .option {
+            "option"
+        } else if modifier == .command {
+            "command"
+        } else {
+            "shift"
+        }
+    }
 
-    static let letterRow3: [KeyCap] = [
-        KeyCap(id: "z", label: "Z", scancode: MacKeycodeMap.keyZ),
-        KeyCap(id: "x", label: "X", scancode: MacKeycodeMap.keyX),
-        KeyCap(id: "c", label: "C", scancode: MacKeycodeMap.keyC),
-        KeyCap(id: "v", label: "V", scancode: MacKeycodeMap.keyV),
-        KeyCap(id: "b", label: "B", scancode: MacKeycodeMap.keyB),
-        KeyCap(id: "n", label: "N", scancode: 0x2D),
-        KeyCap(id: "m", label: "M", scancode: 0x2E)
-    ]
+    private static func systemActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String) {
+        switch action {
+        case .spotlight: ("magnifyingglass", "Spotlight")
+        case .missionControl: ("rectangle.3.group", "Mission Control")
+        case .spaceLeft: ("arrow.left.square", "Previous Space")
+        case .spaceRight: ("arrow.right.square", "Next Space")
+        case .appSwitcher: ("square.on.square", "App Switcher")
+        }
+    }
 
-    static let digitRow: [KeyCap] = [
-        KeyCap(id: "1", label: "1", scancode: 0x12),
-        KeyCap(id: "2", label: "2", scancode: 0x13),
-        KeyCap(id: "3", label: "3", scancode: 0x14),
-        KeyCap(id: "4", label: "4", scancode: 0x15),
-        KeyCap(id: "5", label: "5", scancode: 0x17),
-        KeyCap(id: "6", label: "6", scancode: 0x16),
-        KeyCap(id: "7", label: "7", scancode: 0x1A),
-        KeyCap(id: "8", label: "8", scancode: 0x1C),
-        KeyCap(id: "9", label: "9", scancode: 0x19),
-        KeyCap(id: "0", label: "0", scancode: 0x1D)
-    ]
+    private static func pageNames(_ page: MacKeyboardView.Page) -> (face: String, spoken: String) {
+        switch page {
+        case .letters: ("ABC", "Letters")
+        case .symbols: ("123", "Numbers and Symbols")
+        case .shiftedSymbols: ("#+=", "More Symbols")
+        }
+    }
+}
 
-    static let symbolRow2: [KeyCap] = [
-        KeyCap(id: "-", label: "-", scancode: 0x1B),
-        KeyCap(id: "/", label: "/", scancode: 0x2C),
-        KeyCap(id: ":", label: ":", scancode: 0x29, extraModifiers: [.shift]),
-        KeyCap(id: ";", label: ";", scancode: 0x29),
-        KeyCap(id: "(", label: "(", scancode: 0x19, extraModifiers: [.shift]),
-        KeyCap(id: ")", label: ")", scancode: 0x1D, extraModifiers: [.shift]),
-        KeyCap(id: "$", label: "$", scancode: 0x15, extraModifiers: [.shift]),
-        KeyCap(id: "&", label: "&", scancode: 0x1A, extraModifiers: [.shift]),
-        KeyCap(id: "@", label: "@", scancode: 0x13, extraModifiers: [.shift]),
-        KeyCap(id: "\"", label: "\"", scancode: 0x27, extraModifiers: [.shift])
-    ]
+private struct KeyCapLabel: View {
+    let face: KeyFace
+    let width: CGFloat
+    let height: CGFloat
 
-    static let symbolRow3: [KeyCap] = [
-        KeyCap(id: ".", label: ".", scancode: 0x2F),
-        KeyCap(id: ",", label: ",", scancode: 0x2B),
-        KeyCap(id: "?", label: "?", scancode: 0x2C, extraModifiers: [.shift]),
-        KeyCap(id: "!", label: "!", scancode: 0x12, extraModifiers: [.shift]),
-        KeyCap(id: "'", label: "'", scancode: 0x27),
-        KeyCap(id: "_", label: "_", scancode: 0x1B, extraModifiers: [.shift]),
-        KeyCap(id: "+", label: "+", scancode: 0x18, extraModifiers: [.shift]),
-        KeyCap(id: "=", label: "=", scancode: 0x18),
-        KeyCap(id: "#", label: "#", scancode: 0x14, extraModifiers: [.shift])
-    ]
+    var body: some View {
+        VStack(spacing: 1) {
+            if let systemImage = face.systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: min(17, height * 0.42), weight: .medium))
+                if !face.text.isEmpty {
+                    Text(face.text)
+                        .font(.system(size: min(11, height * 0.28), weight: .medium))
+                }
+            } else {
+                Text(face.text)
+                    .font(.system(size: textSize, weight: face.isSpecial ? .medium : .regular))
+            }
+            if let caption = face.caption, width >= 44 {
+                Text(caption)
+                    .font(.system(size: min(10, height * 0.26), weight: .medium))
+                    .opacity(0.75)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(width: width, height: height)
+        .contentShape(.rect)
+    }
 
-    static var symbolLayerKeys: [KeyCap] {
-        digitRow + symbolRow2 + symbolRow3
+    private var textSize: CGFloat {
+        let isCharacter = face.text.count == 1 && !face.isSpecial
+        return isCharacter ? min(22, height * 0.5) : min(15, height * 0.38)
+    }
+}
+
+private struct KeyCapButtonStyle: ButtonStyle {
+    let isSpecial: Bool
+    let isActive: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isActive ? Color.white : palette.textPrimary.color)
+            .background(fill(isPressed: configuration.isPressed), in: .rect(cornerRadius: 7, style: .continuous))
+            .shadow(color: DeckPalette.keyShadow.color, radius: 0, x: 0, y: 1)
+    }
+
+    private func fill(isPressed: Bool) -> Color {
+        if isActive {
+            return KitTint.blue.color
+        }
+        return isSpecial != isPressed ? DeckPalette.specialKey.color : DeckPalette.key.color
     }
 }

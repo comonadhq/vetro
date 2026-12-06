@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-26-5
+readonly IPHONE_TYPE_NAME="iPhone 17 Pro"
+readonly MIN_PNG_BYTES=1024
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+PROJECT="$REPO_ROOT/apps/Vetro.xcodeproj"
+OUT_ROOT="$REPO_ROOT/.build/screens"
+CLIENT_REGISTRY="$REPO_ROOT/apps/ClientApple/ScreenFixtures/ClientScreen.swift"
+HOST_REGISTRY="$REPO_ROOT/apps/HostMacTests/ScreenFixtures/HostScreen.swift"
+
+usage() {
+  echo "usage: $0 <client|host|all> [screen ...]" >&2
+  exit 2
+}
+
+fail() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+CURRENT_SIMULATOR=""
+cleanup() {
+  if [ -n "$CURRENT_SIMULATOR" ]; then
+    remove_current_simulator
+  fi
+}
+trap cleanup EXIT
+
+registry_names() {
+  sed -n -e 's/^ *case [A-Za-z0-9]* = "\([a-z0-9-]*\)"$/\1/p' -e 's/^ *case \([a-z0-9]*\)$/\1/p' "$1"
+}
+
+lists_name() {
+  printf '%s\n' "$1" | grep -qxF -- "$2"
+}
+
+joined() {
+  local IFS=,
+  echo "$*"
+}
+
+is_booted() {
+  xcrun simctl list -j devices \
+    | jq -e --arg udid "$1" '[.devices[][] | select(.udid == $udid and .state == "Booted")] | length > 0' >/dev/null
+}
+
+simulator_type() {
+  xcrun simctl list -j runtimes | jq -r --arg runtime "$IOS_RUNTIME" \
+    "[.runtimes[] | select(.identifier == \$runtime) | .supportedDeviceTypes[] | select($1)][0].identifier // empty"
+}
+
+create_simulator() {
+  [ -n "$2" ] || fail "the iOS 26.5 runtime has no simulator type for $1"
+  CURRENT_SIMULATOR=$(xcrun simctl create "Vetro Screens $1" "$2" "$IOS_RUNTIME")
+}
+
+remove_current_simulator() {
+  if is_booted "$CURRENT_SIMULATOR"; then
+    xcrun simctl shutdown "$CURRENT_SIMULATOR"
+  fi
+  xcrun simctl delete "$CURRENT_SIMULATOR"
+  CURRENT_SIMULATOR=""
+}
+
+expected_pngs() {
+  local directory=$1
+  shift
+  for name in "$@"; do
+    echo "$directory/$name-light.png"
+    echo "$directory/$name-dark.png"
+  done
+}
+
+TEST_FAILURES=0
+
+run_client_gallery() {
+  local device=$1 output=$2 names=$3
+  mkdir -p "$output"
+  if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
+    xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
+    -destination "id=$CURRENT_SIMULATOR" -parallel-testing-enabled NO \
+    -only-testing:VetroClientUITests/ScreenGalleryUITests -quiet; then
+    echo "error: the Client gallery failed on the $device simulator" >&2
+    TEST_FAILURES=$((TEST_FAILURES + 1))
+  fi
+  remove_current_simulator
+}
+
+run_host_gallery() {
+  local output=$1 names=$2
+  mkdir -p "$output"
+  if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
+    xcodebuild test -project "$PROJECT" -scheme VetroHost -destination 'platform=macOS' \
+    -parallel-testing-enabled NO -only-testing:VetroHostTests/HostScreenGalleryTests -quiet; then
+    echo "error: the Host gallery failed" >&2
+    TEST_FAILURES=$((TEST_FAILURES + 1))
+  fi
+}
+
+[ "$#" -ge 1 ] || usage
+TARGET=$1
+shift
+case "$TARGET" in
+  client | host | all) ;;
+  *) usage ;;
+esac
+command -v jq >/dev/null || fail "jq is not on PATH"
+
+CLIENT_NAMES=$(registry_names "$CLIENT_REGISTRY")
+HOST_NAMES=$(registry_names "$HOST_REGISTRY")
+[ -n "$CLIENT_NAMES" ] || fail "$CLIENT_REGISTRY lists no screens"
+[ -n "$HOST_NAMES" ] || fail "$HOST_REGISTRY lists no screens"
+
+CLIENT_REQUEST=()
+HOST_REQUEST=()
+if [ "$#" -eq 0 ]; then
+  if [ "$TARGET" != host ]; then
+    while read -r name; do CLIENT_REQUEST+=("$name"); done <<<"$CLIENT_NAMES"
+  fi
+  if [ "$TARGET" != client ]; then
+    while read -r name; do HOST_REQUEST+=("$name"); done <<<"$HOST_NAMES"
+  fi
+else
+  for name in "$@"; do
+    if [ "$TARGET" != host ] && lists_name "$CLIENT_NAMES" "$name"; then
+      CLIENT_REQUEST+=("$name")
+    elif [ "$TARGET" != client ] && lists_name "$HOST_NAMES" "$name"; then
+      HOST_REQUEST+=("$name")
+    else
+      fail "unknown $TARGET screen: $name"
+    fi
+  done
+fi
+
+EXPECTED=()
+if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
+  while read -r file; do EXPECTED+=("$file"); done < <(
+    expected_pngs "$OUT_ROOT/client" "${CLIENT_REQUEST[@]}"
+    expected_pngs "$OUT_ROOT/client/ipad" "${CLIENT_REQUEST[@]}"
+  )
+fi
+if [ "${#HOST_REQUEST[@]}" -gt 0 ]; then
+  while read -r file; do EXPECTED+=("$file"); done < <(expected_pngs "$OUT_ROOT/host" "${HOST_REQUEST[@]}")
+fi
+rm -f "${EXPECTED[@]}"
+
+(cd "$REPO_ROOT" && xcodegen generate --project apps --quiet)
+
+if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
+  IPHONE_TYPE=$(simulator_type ".name == \"$IPHONE_TYPE_NAME\"")
+  IPAD_TYPE=$(simulator_type '.productFamily == "iPad"')
+  CLIENT_NAMES_ARGUMENT=$(joined "${CLIENT_REQUEST[@]}")
+  create_simulator "$IPHONE_TYPE_NAME" "$IPHONE_TYPE"
+  xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet
+  run_client_gallery "$IPHONE_TYPE_NAME" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
+  create_simulator iPad "$IPAD_TYPE"
+  run_client_gallery iPad "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT"
+fi
+
+if [ "${#HOST_REQUEST[@]}" -gt 0 ]; then
+  run_host_gallery "$OUT_ROOT/host" "$(joined "${HOST_REQUEST[@]}")"
+fi
+
+BAD_PNGS=0
+for file in "${EXPECTED[@]}"; do
+  if [ ! -f "$file" ]; then
+    echo "error: missing $file" >&2
+    BAD_PNGS=$((BAD_PNGS + 1))
+  elif [ "$(stat -f %z "$file")" -lt "$MIN_PNG_BYTES" ]; then
+    echo "error: $file is under 1 KB" >&2
+    BAD_PNGS=$((BAD_PNGS + 1))
+  fi
+done
+
+if [ "$BAD_PNGS" -gt 0 ] || [ "$TEST_FAILURES" -gt 0 ]; then
+  fail "$BAD_PNGS of ${#EXPECTED[@]} PNGs are missing or under 1 KB, and $TEST_FAILURES gallery runs failed"
+fi
+echo "wrote ${#EXPECTED[@]} PNGs under ${OUT_ROOT#"$REPO_ROOT"/}"

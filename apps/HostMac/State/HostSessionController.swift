@@ -54,6 +54,18 @@ struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
     let value: String
 }
 
+struct PendingManualCodePrompt: Equatable, Sendable {
+    let attemptID: UUID
+    let code: String
+}
+
+enum ManualCodeCheck: Equatable, Sendable {
+    case notAsked
+    case awaiting(PendingManualCodePrompt)
+    case approved(attemptID: UUID)
+    case denied
+}
+
 struct ActivePairingOffer: Equatable, Sendable {
     let ticket: PairingTicket
     let mode: PairingChannelMode
@@ -64,7 +76,15 @@ struct ActivePairingOffer: Equatable, Sendable {
     let manualPort: UInt16
     let manualPublicKey: String
     let manualPreSharedKey: String
-    var pendingManualSAS: String?
+    var manualCodeCheck: ManualCodeCheck
+
+    var pendingManualCode: PendingManualCodePrompt? {
+        if case let .awaiting(prompt) = manualCodeCheck {
+            prompt
+        } else {
+            nil
+        }
+    }
 
     var manualCopyableEndpoints: [ManualOfferEndpoint] {
         guard !advertisedRoutes.isEmpty else {
@@ -161,8 +181,8 @@ final class HostSessionController {
     var isCaptureActive = false
     var isViewOnly = false
     var isForcedViewOnly = false
-    var accessibilityBannerMessage: String?
-    var screenRecordingBannerMessage: String?
+    var accessibilityPermission: HostPermissionStatus = .unchecked
+    var screenRecordingPermission: HostPermissionStatus = .unchecked
     var activeSessionID: UUID?
     var activeSessionWelcomeSent = false
     var surfaceState = HostDisplaySurfaceState()
@@ -171,7 +191,7 @@ final class HostSessionController {
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
-    var lastErrorMessage: String?
+    var lastError: HostErrorNotice?
 
     init(
         hostStaticKey: NoisePrivateKey? = nil,
@@ -245,7 +265,7 @@ final class HostSessionController {
                 let loadedKey = try identityStore.loadOrCreateStaticKey()
                 installServer(with: loadedKey)
             } catch {
-                lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+                lastError = .identityLoadFailure
             }
         } else {
             installServer(with: NoisePrivateKey())
@@ -254,7 +274,7 @@ final class HostSessionController {
     }
 
     func startHosting(port: UInt16 = 0) async throws {
-        lastErrorMessage = nil
+        lastError = nil
         hostingEpoch &+= 1
         let startedEpoch = hostingEpoch
         while let pendingStop = hostingStopTask {
@@ -266,7 +286,15 @@ final class HostSessionController {
         guard hostingEpoch == startedEpoch else { return }
         await installServerCallbacks(on: activeServer)
         guard hostingEpoch == startedEpoch else { return }
-        let boundPort = try await activeServer.listen(port: port)
+        let boundPort: UInt16
+        do {
+            boundPort = try await activeServer.listen(port: port)
+        } catch {
+            if hostingEpoch == startedEpoch {
+                lastError = HostErrorNotice(area: .hosting, message: "Vetro could not start hosting: \(error)")
+            }
+            throw error
+        }
         guard hostingEpoch == startedEpoch else {
             await activeServer.stop()
             return
@@ -329,10 +357,8 @@ final class HostSessionController {
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
         let advert = tailnetAdvert
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
-            lastErrorMessage = "No reachable LAN or Tailscale address is available for pairing."
             throw TransportError.noAvailableRoutes
         }
-        lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
         await pairingRegistry.purgeExpired(nowUnixSeconds: clock())
@@ -358,23 +384,23 @@ final class HostSessionController {
             manualPort: port,
             manualPublicKey: publicKey.base64URLString,
             manualPreSharedKey: ticket.preSharedKey.base64URLString,
-            pendingManualSAS: nil
+            manualCodeCheck: .notAsked
         )
         activePairingOffer = offer
         return offer
     }
 
-    func approveManualSAS() {
-        guard let waiter = manualSASWaiter,
-              waiter.ticketID == activePairingOffer?.ticket.ticketID
-        else {
-            resolvePendingManualSAS(false)
+    func approveManualSAS(attemptID: UUID) {
+        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
             return
         }
-        resolvePendingManualSAS(true)
+        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
     }
 
-    func denyManualSAS() {
+    func denyManualSAS(attemptID: UUID) {
+        guard manualSASWaiter?.attemptID == attemptID else {
+            return
+        }
         resolvePendingManualSAS(false)
     }
 
@@ -439,10 +465,10 @@ extension HostSessionController {
             }
             return initialized
         } catch let adapterError as NetworkAdapterError {
-            lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+            lastError = .identityLoadFailure
             throw adapterError
         } catch {
-            lastErrorMessage = "Failed to load persisted host identity from Keychain. Retry Start Hosting."
+            lastError = .identityLoadFailure
             throw .peerPersistenceFailed("\(error)")
         }
     }

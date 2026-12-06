@@ -14,7 +14,8 @@
     "docs/reference/b11-s1-pricing-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md",
-    "docs/reference/b13-s1-timing-contract.md"
+    "docs/reference/b13-s1-timing-contract.md",
+    "docs/reference/b12-s1-screens-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -77,7 +78,12 @@
     "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift",
     "Tests/NetworkAdaptersTests/ManualTestClock.swift",
     "Packages/VetroTailnet/go/relay/measure_perf_test.go",
-    ".github/workflows/relay-perf.yml"
+    ".github/workflows/relay-perf.yml",
+    "apps/ClientAppleTests/ClientKitTokensTests.swift",
+    "apps/ClientAppleTests/DeckBarTests.swift",
+    "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
+    "apps/HostMacTests/HostSettingsPaneTests.swift",
+    "apps/HostMacTests/PairDeviceQRTests.swift"
   ],
   "links": [
     {
@@ -528,6 +534,41 @@
       "criterion": "HOST-DEFAULTS-1",
       "controls": [
         "host-test-defaults"
+      ]
+    },
+    {
+      "criterion": "KIT-1",
+      "controls": [
+        "kit-text-contrast",
+        "kit-contrast-negative"
+      ]
+    },
+    {
+      "criterion": "PANES-1",
+      "controls": [
+        "settings-pane-search",
+        "settings-first-launch"
+      ]
+    },
+    {
+      "criterion": "DECK-1",
+      "controls": [
+        "deck-keeps-core-actions",
+        "deck-shows-each-action-once"
+      ]
+    },
+    {
+      "criterion": "KEYS-1",
+      "controls": [
+        "keyboard-unique-keycodes",
+        "keyboard-arrow-keycodes"
+      ]
+    },
+    {
+      "criterion": "QR-1",
+      "controls": [
+        "pair-qr-decodes",
+        "pair-qr-blank-tile"
       ]
     }
   ],

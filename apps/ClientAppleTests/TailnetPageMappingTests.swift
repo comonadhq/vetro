@@ -139,7 +139,14 @@ struct TailnetPageMappingTests {
     private static func reachRows() throws -> [(TailnetReach, TailnetReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         return [
-            (.lanOnly, summary("LAN only", "Studio Mac has no tailnet route. Scan its Remote Setup code to add one.")),
+            (
+                .lanOnly,
+                summary(
+                    "LAN only",
+                    "Studio Mac has no tailnet route. To add one, open Pair Device in Vetro Host Settings "
+                        + "on the Mac and scan its code."
+                )
+            ),
             (
                 .upgrade(.extraHost),
                 summary(

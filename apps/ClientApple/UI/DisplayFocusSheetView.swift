@@ -1,6 +1,8 @@
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DisplayFocusSheetView: View {
     let store: WorkspaceStore
     let displays: [DisplayDescriptor]
@@ -32,165 +34,159 @@ struct DisplayFocusSheetView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        KitSheet(title: "Display & Focus", onClose: { dismiss() }, content: {
+            KitScrollPage {
                 if let notice = store.displayFocusState.surfaceNoticeBanner {
-                    Section {
-                        HStack {
-                            Text(notice)
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
-                            Spacer()
+                    KitCard {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "display.trianglebadge.exclamationmark", tint: .orange),
+                            title: notice
+                        ) {
                             Button("Dismiss") {
                                 store.dismissSurfaceNotice()
                             }
-                            .font(.caption)
+                            .buttonStyle(.plain)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(palette.textAction.color)
                         }
                     }
                 }
-
                 virtualDisplaySection
                 displaysSection
                 focusWindowSection
             }
-            .navigationTitle("Display & Focus")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .task {
-                if store.displayFocusState.availableWindows.isEmpty {
-                    await store.refreshWindowCatalog()
-                }
+        })
+        .task {
+            if store.displayFocusState.availableWindows.isEmpty {
+                await store.refreshWindowCatalog()
             }
         }
     }
 
-    private var virtualDisplaySection: some View {
-        Section {
-            Toggle("Vetro Display", isOn: virtualDisplayToggleBinding)
-                .disabled(!store.canMutateVirtualDisplay || store.displayFocusState.pendingRequestID != nil)
-                .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
+    private var isRequestPending: Bool {
+        store.displayFocusState.pendingRequestID != nil
+    }
 
+    private var virtualDisplaySection: some View {
+        KitSection(
+            header: "Vetro Display",
+            footer: store.canMutateVirtualDisplay
+                ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
+                : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+        ) {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
+                title: "Vetro Display"
+            ) {
+                Toggle("Vetro Display", isOn: virtualDisplayToggleBinding)
+                    .labelsHidden()
+                    .disabled(!store.canMutateVirtualDisplay || isRequestPending)
+                    .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
+            }
             if store.isVirtualDisplayActive {
                 Picker("Aspect", selection: activeAspectBinding) {
                     Text("Viewport").tag(DisplayAspect.viewport)
                     Text("16:10 Retina").tag(DisplayAspect.retina16by10)
                 }
                 .pickerStyle(.segmented)
-                .disabled(!store.canMutateVirtualDisplay || store.displayFocusState.pendingRequestID != nil)
+                .disabled(!store.canMutateVirtualDisplay || isRequestPending)
                 .accessibilityIdentifier("displayFocus.aspectPicker")
-            }
-        } header: {
-            Text("Vetro Display")
-        } footer: {
-            if !store.canMutateVirtualDisplay {
-                Text("View-Only mode disables Vetro Display changes. Monitor and window viewing remain available.")
-            } else {
-                Text("Creates a private Retina display on your Mac matched to this screen or 16:10 Retina.")
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.vertical, 12)
             }
         }
     }
 
     private var displaysSection: some View {
-        Section("Displays") {
+        KitSection(header: "Displays") {
             if displays.isEmpty {
-                Text("No active displays reported by Host.")
-                    .foregroundStyle(.secondary)
+                KitRow(title: "No active displays reported by Host.")
             } else {
                 ForEach(displays, id: \.id) { display in
-                    Button {
-                        Task { await store.selectDisplay(display.id) }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(display.name)
-                                    .foregroundStyle(.primary)
-                                Text("\(display.width)x\(display.height) @\(display.scaleFactor)x")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "display", tint: .blue),
+                        title: display.name,
+                        subtitle: "\(display.width)x\(display.height) @\(display.scaleFactor)x",
+                        action: { Task { await store.selectDisplay(display.id) } },
+                        trailing: {
                             if store.activeDisplayID == display.id, store.focusedWindowInfo == nil {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.tint)
+                                selectedCheck
                             }
                         }
-                    }
-                    .disabled(store.displayFocusState.pendingRequestID != nil)
+                    )
+                    .disabled(isRequestPending)
                 }
             }
         }
     }
 
     private var focusWindowSection: some View {
-        Section {
-            if let focused = store.focusedWindowInfo {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Focused: \(focused.applicationName)")
-                            .font(.subheadline.weight(.semibold))
-                        if !focused.title.isEmpty {
-                            Text(focused.title)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    Button("Exit Focus") {
-                        Task { await store.exitFocusWindow() }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
-
-            if store.displayFocusState.isLoadingWindows {
-                HStack {
-                    ProgressView()
-                    Text("Loading Mac windows...")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            } else if store.displayFocusState.availableWindows.isEmpty {
-                Text("No capturable windows listed.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(store.displayFocusState.availableWindows, id: \.identity.windowID) { window in
-                    Button {
-                        Task { await store.focusWindow(window.identity) }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(window.title.isEmpty ? window.applicationName : window.title)
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                Text(window.applicationName)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if store.focusedWindowInfo?.identity == window.identity {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.tint)
-                            }
-                        }
-                    }
-                    .disabled(store.displayFocusState.pendingRequestID != nil)
-                }
-            }
-        } header: {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Focus Window")
-                Spacer()
-                Button("Refresh") {
+                KitSectionHeader(title: "Focus Window")
+                Button {
                     Task { await store.refreshWindowCatalog() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                        .frame(width: 44, height: 32)
+                        .contentShape(.rect)
                 }
-                .font(.caption)
+                .buttonStyle(.plain)
                 .disabled(store.displayFocusState.isLoadingWindows)
             }
+            KitCard {
+                if let focused = store.focusedWindowInfo {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "macwindow", tint: .purple),
+                        title: "Focused: \(focused.applicationName)",
+                        subtitle: focused.title.isEmpty ? nil : focused.title
+                    ) {
+                        Button("Exit Focus") {
+                            Task { await store.exitFocusWindow() }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                    }
+                }
+                windowRows
+            }
         }
+    }
+
+    @ViewBuilder private var windowRows: some View {
+        if store.displayFocusState.isLoadingWindows {
+            KitRow(title: "Loading Mac windows...") {
+                ProgressView()
+            }
+        } else if store.displayFocusState.availableWindows.isEmpty {
+            KitRow(title: "No capturable windows listed.")
+        } else {
+            ForEach(store.displayFocusState.availableWindows, id: \.identity.windowID) { window in
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
+                    title: window.title.isEmpty ? window.applicationName : window.title,
+                    subtitle: window.applicationName,
+                    action: { Task { await store.focusWindow(window.identity) } },
+                    trailing: {
+                        if store.focusedWindowInfo?.identity == window.identity {
+                            selectedCheck
+                        }
+                    }
+                )
+                .lineLimit(1)
+                .disabled(isRequestPending)
+            }
+        }
+    }
+
+    private var selectedCheck: some View {
+        Image(systemName: "checkmark")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(palette.textAction.color)
+            .accessibilityLabel("Selected")
     }
 }
