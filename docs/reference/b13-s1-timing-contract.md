@@ -36,7 +36,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - The heartbeat teardown test waits on the Client close and the Host disconnect event. It has no 2.85 s or 3 s check.
 - `waitUntilFailoverCondition` has no deadline of its own (`apps/ClientAppleTests/ClientFailoverTestDoubles.swift`).
 - That helper returns when its condition holds. It records an issue when the suite time limit cancels the test.
-- The changed failover tests wait on the store state, or on a later path update that the store reads after the Wi-Fi return. They hold no fixed sleep.
+- The changed failover tests wait on the store state. They hold no fixed sleep.
+- The LAN failover test awaits `handleNetworkPathChange` for one Wi-Fi update. After that, the store must hold no failover task and the same tailnet Session.
 - Each changed timing test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
 - Step 7 changed only how each Host test makes its settings. Those Host suites have no suite time limit.
 

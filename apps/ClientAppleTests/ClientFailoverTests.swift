@@ -56,7 +56,6 @@ struct ClientFailoverTests {
         }
         try await verifyClickAndWiFiReturn(
             store: store,
-            monitor: monitor,
             lanReachable: lanReachable,
             tailnetRoute: tailnetRoute,
             fixture: fixture
@@ -297,7 +296,6 @@ private extension ClientFailoverTests {
 
     func verifyClickAndWiFiReturn(
         store: WorkspaceStore,
-        monitor: ScriptedNetworkPathMonitor,
         lanReachable: AtomicBox<Bool>,
         tailnetRoute: TransportRoute,
         fixture: LiveMultiRouteHostFixture
@@ -310,11 +308,14 @@ private extension ClientFailoverTests {
         try await waitUntilFailoverCondition { fixture.remoteInputs.get().contains(click) }
 
         lanReachable.set(true)
-        monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        let laterWiFiUpdate = NetworkPathSnapshot(isSatisfied: true, kind: .wifi, interfaceIdentifiers: ["en0"])
-        monitor.emit(laterWiFiUpdate)
-        try await waitUntilFailoverCondition { store.lastNetworkPathSnapshot == laterWiFiUpdate }
+        await store.handleNetworkPathChange(NetworkPathSnapshot(
+            isSatisfied: true,
+            kind: .wifi,
+            interfaceIdentifiers: ["en0"]
+        ))
 
+        #expect(store.failoverTask == nil)
+        #expect(store.failoverStatus == .idle)
         #expect(store.connectionState.isConnected)
         #expect(store.activeSessionToken == remoteToken)
         #expect(store.activeTransportRoute == tailnetRoute)
