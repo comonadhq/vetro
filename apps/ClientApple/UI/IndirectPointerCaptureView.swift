@@ -274,7 +274,6 @@ private extension IndirectPointerCaptureUIView {
             samples,
             at: timestamp,
             containerSize: bounds.size,
-            videoSize: store.videoRenderer.videoSize,
             cursor: &store.cursorState
         )
         store.enqueueTrackpadOutput(output)

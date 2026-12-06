@@ -52,15 +52,10 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         return false
     }
 
-    var isScrolling: Bool {
-        mode == .twoFingerScroll
-    }
-
     mutating func touchesBegan(
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
         containerSize: CGSize,
-        videoSize _: CGSize,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         guard containerSize.width > 0, containerSize.height > 0 else {

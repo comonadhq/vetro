@@ -87,7 +87,7 @@ struct ScrollMomentumTests {
             TrackpadTouchSample(id: 2, location: CGPoint(x: 180, y: 140))
         ]
 
-        _ = engine.touchesBegan(down, at: 2.00, containerSize: container, videoSize: video, cursor: &cursor)
+        _ = engine.touchesBegan(down, at: 2.00, containerSize: container, cursor: &cursor)
         let began = engine.touchesMoved(move1, at: 2.02, containerSize: container, videoSize: video, cursor: &cursor)
         let changed = engine.touchesMoved(move2, at: 2.04, containerSize: container, videoSize: video, cursor: &cursor)
         let fastLift = engine.touchesEnded(move2, at: 2.05, containerSize: container, videoSize: video, cursor: &cursor)
@@ -98,7 +98,7 @@ struct ScrollMomentumTests {
         #expect(fastLift.events == [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.ended))])
         #expect(fastLift.momentumCoast != nil)
 
-        _ = engine.touchesBegan(down, at: 3.00, containerSize: container, videoSize: video, cursor: &cursor)
+        _ = engine.touchesBegan(down, at: 3.00, containerSize: container, cursor: &cursor)
         _ = engine.touchesMoved(move1, at: 3.40, containerSize: container, videoSize: video, cursor: &cursor)
         let slowMove = [
             TrackpadTouchSample(id: 1, location: CGPoint(x: 140, y: 112)),
@@ -115,7 +115,7 @@ struct ScrollMomentumTests {
         #expect(slowLift.events == [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.ended))])
         #expect(slowLift.momentumCoast == nil)
 
-        _ = engine.touchesBegan(down, at: 4.00, containerSize: container, videoSize: video, cursor: &cursor)
+        _ = engine.touchesBegan(down, at: 4.00, containerSize: container, cursor: &cursor)
         _ = engine.touchesMoved(move2, at: 4.02, containerSize: container, videoSize: video, cursor: &cursor)
         let pausedLift = engine.touchesEnded(
             move2,
