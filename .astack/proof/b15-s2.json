@@ -128,6 +128,10 @@
       "obligation": "MOMENTUM-1"
     },
     {
+      "path": "apps/ClientAppleTests/WorkspaceTestDoubles.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
       "path": "apps/HostMac/State/HostSessionController.swift",
       "obligation": "ZOOM-HOST-1"
     },
