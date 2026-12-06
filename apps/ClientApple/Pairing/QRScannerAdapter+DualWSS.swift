@@ -55,7 +55,7 @@ extension QRScannerAdapter {
             } onCancel: {
                 Task { await transport.close() }
             }
-            return .connected(transport)
+            return .connected(transport, route: target.route)
         } catch let error as NetworkAdapterError {
             await transport.close()
             if Task.isCancelled || isDefinitiveHostRejection(error) {

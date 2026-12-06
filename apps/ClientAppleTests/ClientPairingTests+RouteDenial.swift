@@ -1,5 +1,6 @@
 import CryptoNoise
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -33,6 +34,20 @@ extension ClientPairingTests {
             return
         }
         #expect(await transport.pairCalls.map(\.host) == ["192.168.1.40", "192.168.1.40"])
+    }
+
+    @Test("A lapse while the Mac approves a tailnet pairing saves no Host and gives the route denial")
+    func lapseDuringApprovalSavesNoHost() async throws {
+        let allowance = Mutex(HostAllowance.personal)
+        let transport = RecordingRouteTransport(onAttemptHost: { _ in allowance.withLock { $0 = .free(.extra) } })
+        let context = Self.tailnetPairingContext(transport: transport) { _ in allowance.withLock { $0 } }
+        let payload = try Self.payload(endpoints: [studioTailnetEndpoint])
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
+            _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)
+        }
+        #expect(await transport.pairAttempts == [.init(host: "100.80.0.10", port: 54321)])
+        #expect(try await context.hostStore.loadHosts().isEmpty)
     }
 
     private static func payload(endpoints: [String]) throws -> PairingPayload {

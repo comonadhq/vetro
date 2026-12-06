@@ -102,12 +102,17 @@ struct QRScannerAdapter: Sendable {
         let plan = try makePairingAttemptPlan(from: request, allowance: allowance)
         let identity = try loadIdentity(from: context.identityStore)
 
-        let transport = try await executePairingHandshake(
+        let connection = try await executePairingHandshake(
             plan: plan,
             identity: identity,
             context: context,
             onProvisionalSAS: onProvisionalSAS
         )
+        if case let .needsPersonal(denial) = await context.access(connection.route, toHost: plan.hostPublicKey) {
+            await connection.transport.close()
+            rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+            throw .routeNeedsPersonal(denial)
+        }
 
         let existing = await (try? context.hostStore.loadHosts())?
             .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })
@@ -125,14 +130,14 @@ struct QRScannerAdapter: Sendable {
         do {
             try await context.hostStore.saveHost(record)
         } catch {
-            await transport.close()
+            await connection.transport.close()
             if identity.didCreateNewKey {
                 try? context.identityStore.deleteStaticKey()
             }
             throw .persistenceFailed(describeKeychainError(error))
         }
 
-        await transport.close()
+        await connection.transport.close()
         return record
     }
 }
@@ -157,7 +162,7 @@ extension QRScannerAdapter {
     }
 
     enum DialTargetAttemptOutcome {
-        case connected(any ClientTransportSession)
+        case connected(any ClientTransportSession, route: TransportRoute)
         case blockedByTier(RouteDenial)
         case definitiveFailure(NetworkAdapterError)
         case retryableFailure(NetworkAdapterError?)
@@ -279,7 +284,7 @@ extension QRScannerAdapter {
         identity: ClientIdentityLoadResult,
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(ClientPairingError) -> any ClientTransportSession {
+    ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, route: TransportRoute) {
         var lastError: NetworkAdapterError?
         var routeDenial = plan.routeDenial
         var hasUnresolvedRoute = false
@@ -302,8 +307,8 @@ extension QRScannerAdapter {
                 onProvisionalSAS: onProvisionalSAS
             )
             switch outcome {
-            case let .connected(transport):
-                return transport
+            case let .connected(transport, route):
+                return (transport, route)
             case let .blockedByTier(denial):
                 routeDenial = routeDenial ?? denial
             case let .definitiveFailure(error):
@@ -366,7 +371,7 @@ extension QRScannerAdapter {
             )
             switch result {
             case let .success(transport):
-                return .connected(transport)
+                return .connected(transport, route: target.effectiveRoute)
             case let .failure(error):
                 lastError = error
                 if Task.isCancelled || isDefinitiveHostRejection(error) {

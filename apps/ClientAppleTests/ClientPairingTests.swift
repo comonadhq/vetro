@@ -390,7 +390,7 @@ struct ClientPairingTests {
     }
 
     static func tailnetPairingContext(
-        transport: FakePairingTransport,
+        transport: any ClientTransportSession,
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = fixedTailnetDialEndpoint(
             host: "100.80.0.10",
             port: 54321
