@@ -189,7 +189,7 @@ export const specsComing =
 export const specsLater = "Wake a sleeping Mac from your iPhone or iPad.";
 
 export const trademarkCredit =
-  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault and Bonjour are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare is a trademark of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
+  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
 
 export const downloadHeading = "Download Vetro for Mac";
 

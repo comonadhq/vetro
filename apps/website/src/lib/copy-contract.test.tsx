@@ -295,11 +295,14 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
     "Touch ID",
     "FileVault",
     "Bonjour",
+    "CryptoKit",
     "App Store",
     "Safari",
     "Siri",
     "AirDrop",
     "Cloudflare",
+    "Cloudflare Tunnel",
+    "Cloudflare Access",
     "Tailscale",
     "WireGuard",
   ];
@@ -316,6 +319,6 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
     assert.match(credit, new RegExp(`\\b${mark}\\b`), mark);
   }
   assert.match(credit, /trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions/);
-  assert.match(credit, /Cloudflare is a trademark of Cloudflare, Inc\./);
+  assert.match(credit, /Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc\./);
   assert.match(credit, /Tailscale is a trademark of Tailscale Inc\./);
 });
