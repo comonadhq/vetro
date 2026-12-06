@@ -122,7 +122,7 @@ The references are input only. This document uses a neutral key for each referen
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
 | PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
 | PANES-1 | `settings-first-launch` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "A first launch opens Remote Access only when no remote route is saved" |
-| DECK-1 | `deck-keeps-core-actions` | `apps/ClientAppleTests/DeckBarTests.swift` | "Disconnect, input switch and Display and Focus show once per pose and width" |
+| DECK-1 | `deck-keeps-core-actions` | `apps/ClientAppleTests/DeckBarTests.swift` | "The bar keeps Disconnect, input switch and Display and Focus on screen" |
 | DECK-1 | `deck-shows-each-action-once` | `apps/ClientAppleTests/DeckBarTests.swift` | "Each offered deck action shows one time, in the bar or in More" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "No two keys on a page share a keycode, outside the paired modifiers" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The four arrow keys send 0x7B to 0x7E on each page and width" |

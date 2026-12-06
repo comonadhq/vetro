@@ -310,6 +310,94 @@
     {
       "path": "scripts/export-screens.sh",
       "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/PhysicalKeyboardForwarder.swift",
+      "obligation": "KEYS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/TailnetReachSummary.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TailnetPageMappingTests.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/SheetLayoutUITests.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostErrorNotice.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocusHelpers.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/PairingApprovalRow.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostDevicesPaneTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostErrorPlacementTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostKitContrastTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostManualDetailsRenewalTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostMenuBarTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPairDeviceSheetTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPairingApprovalTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPermissionsPaneTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupAccountTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSignInApprovalTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostVisibleText.swift",
+      "obligation": "PANES-1"
     }
   ],
   "domain": {
