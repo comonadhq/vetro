@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
 
+private let palette = KitPalette.standard
+
 struct ZoomScaleControlView: View {
     let zoomScale: CGFloat
     let viewportCenter: CGPoint
-    let isCompact: Bool
+    let height: CGFloat
     let onZoomScaleChange: @MainActor (CGFloat, CGPoint?) -> Void
 
     @State private var gesturePhase: ZoomScaleGesturePhase = .idle
@@ -18,20 +20,20 @@ struct ZoomScaleControlView: View {
 
     var body: some View {
         Text(label)
-            .font(.caption.monospacedDigit().weight(.semibold))
-            .foregroundStyle(gesturePhase.isScrubbing ? Color.white : Color.accentColor)
-            .padding(.horizontal, isCompact ? 8 : 10)
-            .padding(.vertical, isCompact ? 4 : 6)
-            .frame(minWidth: isCompact ? 38 : 44)
+            .font(.subheadline.monospacedDigit().weight(.semibold))
+            .foregroundStyle(gesturePhase.isScrubbing ? Color.white : palette.textBarGlyph.color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 6)
+            .frame(width: DeckMetrics.zoomWidth(forBarHeight: height), height: height)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        gesturePhase.isScrubbing
-                            ? Color.accentColor
-                            : Color.accentColor.opacity(gesturePhase.isPressed ? 0.24 : 0.14)
-                    )
+                gesturePhase.isScrubbing
+                    ? KitTint.blue.color
+                    : KitTint.blue.color.opacity(gesturePhase.isPressed ? 0.18 : 0),
+                in: .capsule
             )
-            .contentShape(Rectangle())
+            .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+            .contentShape(.capsule)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .updating($isTouchTracking) { _, state, _ in

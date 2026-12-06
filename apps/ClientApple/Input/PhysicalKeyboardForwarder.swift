@@ -91,6 +91,10 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
     }
 
+    mutating func limitOnScreenModifiers(to shown: KeyModifiers) {
+        onScreenModifiers.formIntersection(shown)
+    }
+
     mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {
         let modifiers = onScreenModifiers.union(extraModifiers)
         onScreenModifiers = []

@@ -48,7 +48,10 @@ extension HostSessionController {
                     return
                 }
                 if var offer = activePairingOffer {
-                    offer.pendingManualSAS = request.shortAuthenticationString
+                    offer.manualCodeCheck = .awaiting(PendingManualCodePrompt(
+                        attemptID: request.attemptID,
+                        code: request.shortAuthenticationString
+                    ))
                     activePairingOffer = offer
                 }
                 manualSASWaiter = PendingManualSASWaiter(
@@ -76,12 +79,12 @@ extension HostSessionController {
         if let waiter = manualSASWaiter {
             manualSASWaiter = nil
             if var offer = activePairingOffer, offer.ticket.ticketID == waiter.ticketID {
-                offer.pendingManualSAS = nil
+                offer.manualCodeCheck = approved ? .approved(attemptID: waiter.attemptID) : .denied
                 activePairingOffer = offer
             }
             waiter.continuation.resume(returning: approved)
-        } else if var offer = activePairingOffer {
-            offer.pendingManualSAS = nil
+        } else if var offer = activePairingOffer, offer.pendingManualCode != nil {
+            offer.manualCodeCheck = .notAsked
             activePairingOffer = offer
         }
     }
@@ -210,7 +213,7 @@ extension HostSessionController {
             InputEngineError.focusedApplicationNotFrontmost {
             return
         } catch {
-            lastErrorMessage = "\(error)"
+            lastError = HostErrorNotice(area: .session, message: "\(error)")
         }
     }
 
@@ -320,7 +323,7 @@ extension HostSessionController {
         }
         await captureCoordinator.stop(ownerID: sessionID)
         if activeSessionID == sessionID {
-            lastErrorMessage = "\(error)"
+            lastError = HostErrorNotice(area: .session, message: "\(error)")
         }
     }
 

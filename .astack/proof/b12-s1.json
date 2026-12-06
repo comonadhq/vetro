@@ -1,0 +1,605 @@
+{
+  "version": 1,
+  "change": "b12-s1-host-settings-window-and-client-look",
+  "base": "5eeca0078cb4ce81528e46d2f7e63b9c3a93e88c",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": ".astack/proof/b11-s1.json",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": ".astack/proof/b12-s1.json",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/QRCameraScannerView.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Sheets.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Workspace.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/CloudflareAuthSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckStyle.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/MacKeyboardLayout.swift",
+      "obligation": "KEYS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/DeviceGroupManagerSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/DisplayFocusSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/FailoverStatusBannerView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/InputCheckSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitBarButton.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitCard.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitContrast.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitPalette.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitRows.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Kit/KitSheet.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/MacKeyboardView.swift",
+      "obligation": "KEYS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PairingSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PrivacyLockOverlayView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/SignInApprovalSection.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TailnetSignInSheetView.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadSurfaceView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/VideoDisplaySurfaceView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/ZoomScaleControlView.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientKitTokensTests.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/DeckBarTests.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
+      "obligation": "KEYS-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/ScreenGalleryUITests.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/HostMac/Pairing/QRCodeRenderer.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostAppSettingsSectionView.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostCloudflareSectionView.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostMenuBarView.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Kit/KitButtons.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Kit/KitCard.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Kit/KitPalette.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Kit/KitRows.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/RemoteSetupComponents.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMac/UI/RemoteSetupStatusCard.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/RemoteSetupView.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/DevicesPane.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/GeneralPane.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsPane.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsView.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PairDeviceSheet.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PermissionsPane.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/RemoteAccessPane.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/TailnetGroup.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/SignInApprovalPanel.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostReleaseLifecycleTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostScreenGalleryTests.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSessionControllerTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/PairDeviceQRTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/HostScreen.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/MenuBar.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/PairDevice.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/Panes.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/RemoteAccess.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "docs/reference/b10-s1-tailnet-node-contract.md",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "docs/reference/b12-s1-screens-contract.md",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "docs/reference/host-dmg-release.md",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "scripts/export-screens.sh",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/PhysicalKeyboardForwarder.swift",
+      "obligation": "KEYS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/TailnetReachSummary.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TailnetPageMappingTests.swift",
+      "obligation": "DECK-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/SheetLayoutUITests.swift",
+      "obligation": "KIT-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostErrorNotice.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocusHelpers.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMac/UI/PairingApprovalRow.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostDevicesPaneTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostErrorPlacementTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostKitContrastTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostManualDetailsRenewalTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostMenuBarTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPairDeviceSheetTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPairingApprovalTests.swift",
+      "obligation": "QR-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPermissionsPaneTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupAccountTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSignInApprovalTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostVisibleText.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareTestDoubles.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSessionEdgeTests.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
+      "obligation": "PANES-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationCloudflaredTests.swift",
+      "obligation": "PANES-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+      "symbol": "DeckBar"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Tailnet Node",
+      "Remote Setup",
+      "Vetro Display",
+      "Focus Window",
+      "Device Group"
+    ],
+    "invariants": [
+      {
+        "name": "A blurred or closed workspace holds no pressed key and pauses forwarding",
+        "modelRef": "NoHeldKeysWhenBlurredOrDisconnected"
+      },
+      {
+        "name": "No key reaches the Host while forwarding is paused or the Session is closed",
+        "modelRef": "NoForwardingWhilePausedOrDisconnected"
+      },
+      {
+        "name": "A blurred or closed workspace holds no drag",
+        "modelRef": "NoStuckDragWhenBlurredOrDisconnected"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "KIT-1",
+        "PANES-1",
+        "DECK-1",
+        "KEYS-1",
+        "QR-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "DeckContext",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "DeckContext"
+        }
+      },
+      {
+        "name": "DeckBar",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "DeckBar"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "deckBarItems",
+        "from": "DeckContext",
+        "to": "DeckBar",
+        "link": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "deckBarItems"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "derived Equatable equality of the returned DeckBar, with its edge, its leading and trailing items in order and its More actions in order",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/UI/Deck/DeckBar.swift"
+  },
+  "abstraction": {
+    "hides": "the width limit of the roomy bar, the bar edge of each pose, the reserved shortcut slot and the rule that sends each other offered action to More",
+    "callersKnow": [
+      "deckBarItems gives one bar for one pose, width and sign-in offer, with no I/O",
+      "each offered action shows one time, in the bar or in More, and the sign-in action shows only when the context offers it",
+      "the input switch, zoom and Display and Focus stay in the bar in each pose and width, and Disconnect stays in More",
+      "the bar sits below the input in the tabletop pose and above it in each other pose",
+      "the first leading item is the shortcut slot, which holds no action"
+    ],
+    "deletionTest": "Without deckBarItems, the deck view of each pose decides again which action shows in the bar and which in More. Each view can then drop Disconnect or show an action twice, and no pure test can find it.",
+    "alternatives": [
+      {
+        "name": "A fixed top strip with 6 bordered buttons and a red Done button",
+        "rejectedBecause": "It does not fit 320 pt, and the plan D10 moves the actions into the deck bar and More"
+      },
+      {
+        "name": "One bar layout for each pose in the view code",
+        "rejectedBecause": "The rule of each action spreads over 4 views, and the deck law DK1 then has no single function to test"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+          "symbol": "deckBarItems"
+        },
+        "modelAction": "DisconnectSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "disconnect"
+        },
+        "modelAction": "DisconnectSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "updateWorkspaceFocus"
+        },
+        "modelAction": "BlurWorkspace"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "updateWorkspaceFocus"
+        },
+        "modelAction": "FocusWorkspace"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "handlePhysicalKeyDown"
+        },
+        "modelAction": "PressPhysicalKey"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore.swift",
+          "symbol": "tapOnScreenKey"
+        },
+        "modelAction": "PressPhysicalKey"
+      }
+    ],
+    "omitted": [
+      "The model has no deck, pose or width. The deck bar tests cover the bar and More in 4 poses at 3 widths",
+      "The model has no key layout. The keyboard layout tests cover the keycodes and the 4 arrow keys",
+      "The model has no colors, Host Settings panes or QR tile. The contrast, pane search and QR decode tests cover them, and the owner approves each PNG"
+    ]
+  },
+  "model": {
+    "module": "formal/ClientWorkspaceSafety.tla",
+    "config": "formal/ClientWorkspaceSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two keys, one Session, focus and blur, one drag, View-Only on the Host, and one decoder that fails and recovers with at most one keyframe request"
+    ],
+    "fairness": [
+      "WF_vars(ReceiveKeyframe)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoForwardingWhilePausedOrDisconnected",
+      "NoHeldKeysWhenBlurredOrDisconnected",
+      "NoStuckDragWhenBlurredOrDisconnected",
+      "SingleKeyframeRequestPerFailure"
+    ],
+    "properties": [
+      "RecoveryReachesStreaming"
+    ]
+  },
+  "negative": {
+    "file": "formal/ClientWorkspaceSafety.tla",
+    "action": "BlurWorkspace",
+    "original": "    /\\ heldKeys' = {}\n",
+    "replacement": "    /\\ heldKeys' = heldKeys\n",
+    "defect": "A blur that keeps the pressed keys leaves a key held on the Host while the workspace has no focus, violating NoHeldKeysWhenBlurredOrDisconnected",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoHeldKeysWhenBlurredOrDisconnected"
+    }
+  },
+  "limits": [
+    "The finite model proves that a blur or a disconnect releases each held key and each drag, and that no key reaches the Host while forwarding is paused.",
+    "The deck bar tests, the keyboard layout tests and the Client input tests verify the concrete code. The model does not prove that the deck view calls the store.",
+    "The contrast test checks the token values, not the pixels of each screen. The owner approves the look of each of the 25 screens from its light and dark PNGs.",
+    "The QR decode test reads the rendered tile with the Vision detector of this Mac. It does not prove that each phone camera reads it."
+  ]
+}

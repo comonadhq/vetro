@@ -175,6 +175,13 @@ func makeHostTailnetStateDirectory() throws -> URL {
     return directory
 }
 
+func makePrivateHostTailnetSettings() -> HostTailnetSettings {
+    guard let defaults = UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)") else {
+        preconditionFailure("A UUID suite name is never the app domain or the global domain.")
+    }
+    return HostTailnetSettings(defaults: defaults)
+}
+
 func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
     let defaults = try #require(UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)"))
     let settings = HostTailnetSettings(defaults: defaults)

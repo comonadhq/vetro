@@ -2,6 +2,10 @@ import CoreProtocol
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    @Entry var trackpadPreviewTouch: UnitPoint?
+}
+
 struct TrackpadSurfaceView: UIViewRepresentable {
     let store: WorkspaceStore
 
@@ -9,15 +13,23 @@ struct TrackpadSurfaceView: UIViewRepresentable {
         TrackpadControlUIView(store: store)
     }
 
-    func updateUIView(_ uiView: TrackpadControlUIView, context _: Context) {
+    func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
         uiView.store = store
+        uiView.previewTouch = context.environment.trackpadPreviewTouch
     }
 }
 
 @MainActor
 final class TrackpadControlUIView: UIView {
     var store: WorkspaceStore
+    var previewTouch: UnitPoint? {
+        didSet {
+            setNeedsLayout()
+        }
+    }
+
     private var touchIdentifiers: [ObjectIdentifier: Int] = [:]
+    private let rings = TrackpadTouchRings()
     private var nextTouchID = 1
     private var holdTimer: Timer?
     private let holdFeedback = UIImpactFeedbackGenerator(style: .medium)
@@ -27,8 +39,9 @@ final class TrackpadControlUIView: UIView {
         self.store = store
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
-        backgroundColor = UIColor.secondarySystemBackground
-        layer.cornerRadius = 16
+        backgroundColor = UIColor(DeckPalette.trackpad.color)
+        layer.cornerRadius = DeckMetrics.panelRadius
+        layer.cornerCurve = .continuous
         clipsToBounds = true
         installIndirectPointerGestures()
     }
@@ -57,6 +70,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
+        rings.show(fingerTouches, in: self)
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesBegan(
             samples,
@@ -87,6 +101,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
+        rings.move(fingerTouches, in: self)
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesMoved(
             samples,
@@ -119,6 +134,7 @@ final class TrackpadControlUIView: UIView {
         }
         let samples = makeSamples(from: fingerTouches)
         removeIdentifiers(for: fingerTouches)
+        rings.hide(fingerTouches)
         cancelHoldTimerIfIdle()
         guard !samples.isEmpty else {
             return
@@ -143,10 +159,17 @@ final class TrackpadControlUIView: UIView {
             return
         }
         removeIdentifiers(for: fingerTouches)
+        rings.hide(fingerTouches)
         holdTimer?.invalidate()
         holdTimer = nil
         let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
         handleOutput(output, allowWhileUnfocused: true)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let previewPoint = previewTouch.map { CGPoint(x: bounds.width * $0.x, y: bounds.height * $0.y) }
+        rings.showPreview(at: previewPoint, in: self)
     }
 
     private func installIndirectPointerGestures() {
@@ -271,5 +294,67 @@ final class TrackpadControlUIView: UIView {
         for touch in touches {
             touchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }
+    }
+}
+
+@MainActor
+private final class TrackpadTouchRings {
+    private static let diameter: CGFloat = 46
+
+    private var rings: [ObjectIdentifier: CAShapeLayer] = [:]
+    private var previewRing: CAShapeLayer?
+
+    func show(_ touches: [UITouch], in view: UIView) {
+        for touch in touches where rings[ObjectIdentifier(touch)] == nil {
+            let ring = Self.makeRing()
+            view.layer.addSublayer(ring)
+            rings[ObjectIdentifier(touch)] = ring
+            Self.place(ring, at: touch.location(in: view))
+        }
+    }
+
+    func move(_ touches: [UITouch], in view: UIView) {
+        for touch in touches {
+            if let ring = rings[ObjectIdentifier(touch)] {
+                Self.place(ring, at: touch.location(in: view))
+            }
+        }
+    }
+
+    func hide(_ touches: [UITouch]) {
+        for touch in touches {
+            rings.removeValue(forKey: ObjectIdentifier(touch))?.removeFromSuperlayer()
+        }
+    }
+
+    func showPreview(at point: CGPoint?, in view: UIView) {
+        guard let point else {
+            previewRing?.removeFromSuperlayer()
+            previewRing = nil
+            return
+        }
+        let ring = previewRing ?? Self.makeRing()
+        if ring.superlayer == nil {
+            view.layer.addSublayer(ring)
+        }
+        previewRing = ring
+        Self.place(ring, at: point)
+    }
+
+    private static func makeRing() -> CAShapeLayer {
+        let ring = CAShapeLayer()
+        let radius = diameter / 2
+        ring.path = UIBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: diameter, height: diameter)).cgPath
+        ring.fillColor = UIColor.white.withAlphaComponent(0.12).cgColor
+        ring.strokeColor = UIColor.white.withAlphaComponent(0.85).cgColor
+        ring.lineWidth = 2
+        return ring
+    }
+
+    private static func place(_ ring: CAShapeLayer, at point: CGPoint) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.position = point
+        CATransaction.commit()
     }
 }

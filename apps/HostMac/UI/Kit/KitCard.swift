@@ -1,0 +1,102 @@
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+enum KitMetrics {
+    static let cardRadius: CGFloat = 12
+    static let rowInset: CGFloat = 14
+    static let tileGap: CGFloat = 10
+    static let pageWidth: CGFloat = 640
+}
+
+extension ContainerValues {
+    @Entry var kitDividerLeading: CGFloat = KitMetrics.rowInset
+}
+
+struct KitPage<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                content
+            }
+            .frame(maxWidth: KitMetrics.pageWidth, alignment: .leading)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.canvas.color)
+    }
+}
+
+struct KitCard<Content: View>: View {
+    private let content: Content
+    @Environment(\.pixelLength) private var pixelLength
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id {
+                        Rectangle()
+                            .fill(palette.divider.color)
+                            .frame(height: pixelLength)
+                            .padding(.leading, row.containerValues.kitDividerLeading)
+                            .padding(.trailing, KitMetrics.rowInset)
+                            .accessibilityHidden(true)
+                    }
+                    row
+                }
+            }
+        }
+        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .padding(.bottom, 12)
+    }
+}
+
+struct KitSectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(palette.textPrimary.color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct KitFooter: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(palette.textSecondary.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.bottom, 12)
+    }
+}
+
+struct KitErrorText: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.callout)
+            .foregroundStyle(palette.textDestructive.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
