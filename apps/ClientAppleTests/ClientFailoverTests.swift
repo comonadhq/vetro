@@ -51,12 +51,11 @@ struct ClientFailoverTests {
         lanReachable.set(false)
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         let tailnetRoute = try studioTailnetRoute()
-        try await waitUntilFailoverCondition(timeout: .seconds(5)) {
+        try await waitUntilFailoverCondition {
             store.connectionState.isConnected && store.activeTransportRoute == tailnetRoute
         }
         try await verifyClickAndWiFiReturn(
             store: store,
-            monitor: monitor,
             lanReachable: lanReachable,
             tailnetRoute: tailnetRoute,
             fixture: fixture
@@ -108,7 +107,7 @@ struct ClientFailoverTests {
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
 
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
-        try await waitUntilFailoverCondition(timeout: .seconds(5)) {
+        try await waitUntilFailoverCondition {
             store.connectionState.isConnected
                 && store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "studio.example.com")
                 && store.readyInputSurfaceRevision != nil
@@ -297,7 +296,6 @@ private extension ClientFailoverTests {
 
     func verifyClickAndWiFiReturn(
         store: WorkspaceStore,
-        monitor: ScriptedNetworkPathMonitor,
         lanReachable: AtomicBox<Bool>,
         tailnetRoute: TransportRoute,
         fixture: LiveMultiRouteHostFixture
@@ -310,9 +308,14 @@ private extension ClientFailoverTests {
         try await waitUntilFailoverCondition { fixture.remoteInputs.get().contains(click) }
 
         lanReachable.set(true)
-        monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        try await Task.sleep(for: .milliseconds(60))
+        await store.handleNetworkPathChange(NetworkPathSnapshot(
+            isSatisfied: true,
+            kind: .wifi,
+            interfaceIdentifiers: ["en0"]
+        ))
 
+        #expect(store.failoverTask == nil)
+        #expect(store.failoverStatus == .idle)
         #expect(store.connectionState.isConnected)
         #expect(store.activeSessionToken == remoteToken)
         #expect(store.activeTransportRoute == tailnetRoute)
@@ -364,7 +367,7 @@ private extension ClientFailoverTests {
         )
         await store.loadPairedHosts()
         store.beginAutomaticFailover(for: record, reason: "test \(label)")
-        try await waitUntilFailoverCondition(timeout: .seconds(3)) { store.connectionState.isConnected }
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         let transports = created.withLock { $0 }
         #expect(transports.count == 2)

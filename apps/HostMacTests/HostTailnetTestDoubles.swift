@@ -178,7 +178,9 @@ func makeHostTailnetStateDirectory() throws -> URL {
 func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
     let defaults = try #require(UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)"))
     let settings = HostTailnetSettings(defaults: defaults)
-    settings.setHasStoredSignIn(hasStoredSignIn)
+    if hasStoredSignIn {
+        settings.setHasStoredSignIn(true)
+    }
     return settings
 }
 

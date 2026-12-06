@@ -12,14 +12,15 @@ import Testing
 struct HostErrorPlacementTests {
     @Test("A pairing failure shows its reason in the Pair Device sheet")
     func pairingFailureShowsInThePairDeviceSheet() async throws {
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            lanAddressResolver: { nil }
+            lanAddressResolver: { nil },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
@@ -43,7 +44,7 @@ struct HostErrorPlacementTests {
 
     @Test("A Start Hosting failure shows its reason in the Remote Access hosting card")
     func startHostingFailureShowsInTheHostingCard() async throws {
-        let controller = await makeHostAfterFailedStart()
+        let controller = try await makeHostAfterFailedStart()
 
         let text = try visibleText(
             of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
@@ -55,7 +56,7 @@ struct HostErrorPlacementTests {
 
     @Test("A Start Hosting failure shows its reason in the Pair Device sheet")
     func startHostingFailureShowsInThePairDeviceSheet() async throws {
-        let controller = await makeHostAfterFailedStart()
+        let controller = try await makeHostAfterFailedStart()
 
         let text = try visibleText(of: PairDeviceSheet(controller: controller))
 
@@ -130,16 +131,17 @@ struct HostErrorPlacementTests {
         await controller.stopHosting()
     }
 
-    private func makeHostAfterFailedStart() async -> HostSessionController {
+    private func makeHostAfterFailedStart() async throws -> HostSessionController {
         let backend = StubIdentityKeychainBackend()
         backend.setFailError(.peerPersistenceFailed("keychain locked"))
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             identityStore: HostIdentityStore(backend: backend),
             hostName: "Studio Mac",
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         await controller.performRemoteSetupAction(.startHosting)
         return controller

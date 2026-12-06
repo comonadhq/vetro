@@ -69,10 +69,10 @@ struct DualWebSocketReliabilityTests {
         #expect(await arbiter.activeSessionID == sessionID)
     }
 
-    @Test("Production default heartbeat policy closes silent control drop and stalled writes within 3 seconds")
-    func productionDefaultHeartbeatExpiresWithinThreeSecondsEvenUnderStalledWrite() async throws {
-        try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: false)
-        try await assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: true)
+    @Test("Production default heartbeat policy tears down a silent control drop and stalled control writes")
+    func productionDefaultHeartbeatTearsDownSilentDropAndStalledWrites() async throws {
+        try await assertDefaultPolicyTearsDown(stallControlWrites: false)
+        try await assertDefaultPolicyTearsDown(stallControlWrites: true)
     }
 
     @Test("Media-lane failure preserves already-received authenticated revokeSession frame")
@@ -365,7 +365,7 @@ extension DualWebSocketReliabilityTests {
 private actor FrameStallGate {
     private var entered = false
     private var released = false
-    private var waiter: CheckedContinuation<Void, Never>?
+    private var waiters: [CheckedContinuation<Void, Never>] = []
 
     var didEnter: Bool {
         entered
@@ -380,16 +380,16 @@ private actor FrameStallGate {
             if released {
                 continuation.resume()
             } else {
-                waiter = continuation
+                waiters.append(continuation)
             }
         }
     }
 
     func release() {
         released = true
-        let pending = waiter
-        waiter = nil
-        pending?.resume()
+        let pending = waiters
+        waiters.removeAll()
+        pending.forEach { $0.resume() }
     }
 }
 
@@ -438,48 +438,48 @@ private extension DualWebSocketReliabilityTests {
         }
     }
 
-    func assertDefaultPolicyTeardownUnder3Seconds(stallControlWrite: Bool) async throws {
+    func assertDefaultPolicyTearsDown(stallControlWrites: Bool) async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let arbiter = try await makeArbiter(hostKey: hostKey, clientKey: clientKey, heartbeat: .default)
+        let (hostDisconnects, hostDisconnect) = AsyncStream<Void>.makeStream()
+        await arbiter.setSessionEventHandler { event in
+            if case .disconnected = event {
+                hostDisconnect.yield()
+            }
+        }
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
         let port = try await server.listen(port: 0)
-        defer { Task { await server.stop() } }
+        let stalledWrites = FrameStallGate()
+        defer {
+            Task {
+                await stalledWrites.release()
+                await server.stop()
+            }
+        }
 
         let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .default)
-        _ = try await client.connect(
-            endpoint: DualWebSocketEndpoint(loopbackPort: port),
-            hostPublicKey: hostKey.publicKey
-        )
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
 
-        let startedAt = ContinuousClock.now
-        if stallControlWrite {
+        if stallControlWrites {
             await arbiter.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
-                try? await Task.sleep(for: .seconds(6))
+                await stalledWrites.enterAndBlock()
                 throw .requestTimedOut
             }
             await client.setControlWriteInterceptorForTesting { _, _ throws(NetworkAdapterError) in
-                try? await Task.sleep(for: .seconds(6))
+                await stalledWrites.enterAndBlock()
                 throw .requestTimedOut
             }
         } else {
             await client.setDropOutboundHeartbeatPongsForTesting(true)
         }
 
-        let deadline = startedAt + .milliseconds(2850)
-        var tornDown = false
-        while ContinuousClock.now < deadline {
-            let active = await arbiter.activeSessionID
-            let openLanes = await client.hasOpenLanes
-            if active == nil, !openLanes {
-                tornDown = true
-                break
-            }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        #expect(tornDown == true)
-        #expect(ContinuousClock.now - startedAt < .seconds(3))
+        while await (try? client.receiveFrame()) != nil {}
+        _ = await hostDisconnects.first { _ in true }
+        #expect(await arbiter.activeSessionID == nil)
+        #expect(await client.hasOpenLanes == false)
     }
 
     func waitForCondition(

@@ -90,10 +90,8 @@ jobs:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
 
-      - name: Check gofmt, go vet, and go test (short relay measurement)
+      - name: Check gofmt, go vet, and go test
         working-directory: Packages/VetroTailnet/go
-        env:
-          VETRO_RELAY_MEASURE_DURATION: 3s
         run: |
           UNFORMATTED=$(gofmt -l .)
           if [ -n "$UNFORMATTED" ]; then

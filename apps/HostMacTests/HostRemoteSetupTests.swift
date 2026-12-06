@@ -125,10 +125,11 @@ struct HostRemoteSetupTests {
     func pendingSignInURLOpensOnceWhileWindowShows() async throws {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let opened = Mutex<[URL]>([])
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             openURL: { url in opened.withLock { $0.append(url) } }
         )
 
@@ -253,7 +254,11 @@ struct HostRemoteSetupTests {
     @Test("A new pairing offer drops the expired tickets of earlier offers and keeps the live one")
     func newPairingOfferDropsExpiredTickets() async throws {
         let now = Mutex<Int64>(1_800_000_000)
-        let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { now.withLock { $0 } })
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            clock: { now.withLock { $0 } }
+        )
         try await controller.startHosting(port: 0)
         let expired = try await controller.beginPairing(mode: .qrCode)
         now.withLock { $0 += PairingTicket.defaultTTLSeconds }
@@ -308,9 +313,14 @@ struct HostRemoteSetupTests {
             config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
             tunnelToken: "cf-secret-token"
         )
-        let savedRouteHost = makeRemoteSetupHost(hostTailnet: nil, cloudflareConfigStore: savedStore)
-        let newHost = makeRemoteSetupHost(
+        let savedRouteHost = try makeRemoteSetupHost(
             hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            cloudflareConfigStore: savedStore
+        )
+        let newHost = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
         )
 
@@ -350,7 +360,7 @@ struct HostRemoteSetupTests {
 @MainActor
 func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
-    tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
+    tailnetSettings: HostTailnetSettings,
     peerStore: any PeerStore = InMemoryPeerStore(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     remoteSetupClock: any Clock<Duration> = ContinuousClock(),

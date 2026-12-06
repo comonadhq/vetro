@@ -150,7 +150,7 @@ struct HostTailscaleTests {
     func tailscaleSessionUsesTailscaleProfileAndRespectsPolicyTightening() async throws {
         let hostKey = NoisePrivateKey()
         let recordedConfigs = Mutex<[VideoEncoderConfiguration]>([])
-        let controller = makeTailscaleCaptureController(hostKey: hostKey) { config in
+        let controller = try makeTailscaleCaptureController(hostKey: hostKey) { config in
             recordedConfigs.withLock { $0.append(config) }
         }
 
@@ -204,7 +204,7 @@ struct HostTailscaleTests {
 
     @Test("Host allows only its signer by default, and the opt-in parses logins and tags and updates the live server")
     func hostTailscalePolicyDraftUpdatesLivePolicy() async throws {
-        let controller = makeHostFixture(accessibilityTrusted: true).controller
+        let controller = try makeHostFixture(accessibilityTrusted: true).controller
         try await controller.startHosting(port: 0)
         #expect(controller.tailscalePeerPolicy == nil)
         #expect(controller.allowsOtherTailnetPeers == false)
@@ -255,7 +255,7 @@ struct HostTailscaleTests {
 private func makeTailscaleCaptureController(
     hostKey: NoisePrivateKey,
     onEncoderConfig: @escaping @Sendable (VideoEncoderConfiguration) -> Void
-) -> HostSessionController {
+) throws -> HostSessionController {
     let verifier = StubHostPeerVerifier(
         whoisByAddress: [
             "100.80.12.10": .success(
@@ -264,7 +264,7 @@ private func makeTailscaleCaptureController(
         ]
     )
     let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-    return HostSessionController(
+    return try HostSessionController(
         hostStaticKey: hostKey,
         hostName: "Studio Mac",
         enableBonjour: false,
@@ -280,6 +280,7 @@ private func makeTailscaleCaptureController(
         displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "127.0.0.1" },
         tailnetPeerVerifier: verifier,
+        tailnetSettings: makeIsolatedHostTailnetSettings(),
         tailscalePeerPolicy: .anyOnlineTailnetPeer,
         remoteAddressExtractor: { _ in "100.80.12.10" }
     )

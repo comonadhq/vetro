@@ -214,7 +214,7 @@ final class HostSessionController {
             -> String? = { HostNetworkAddressResolver.preferredLANIPv4Address() },
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
-        tailnetSettings: HostTailnetSettings = HostTailnetSettings(),
+        tailnetSettings: HostTailnetSettings,
         tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,

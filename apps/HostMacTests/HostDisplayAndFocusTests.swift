@@ -17,7 +17,11 @@ struct HostDisplayAndFocusTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeDisplayController(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, sessionID) = try await pairAndGreet(controller: controller, hostKey: hostKey)
 
         let reqCreate = UUID()
@@ -76,7 +80,11 @@ struct HostDisplayAndFocusTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeDisplayController(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey, expectInputEnabled: true)
 
         #expect(controller.hasReadySurface == false)
@@ -130,7 +138,11 @@ struct HostDisplayAndFocusTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeDisplayController(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
 
         let staleReq = UUID()
@@ -262,7 +274,11 @@ extension HostDisplayAndFocusTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeDisplayController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeDisplayController(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
 
         let listReq = UUID()
@@ -350,8 +366,8 @@ extension HostDisplayAndFocusTests {
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,
         vdProvider: StubVirtualDisplayProvider
-    ) -> HostSessionController {
-        HostSessionController(
+    ) throws -> HostSessionController {
+        try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -363,7 +379,8 @@ extension HostDisplayAndFocusTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             virtualDisplayManager: vdProvider,
-            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
     }
 

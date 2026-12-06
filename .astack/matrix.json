@@ -14,6 +14,7 @@
     "docs/reference/b11-s1-pricing-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md",
+    "docs/reference/b13-s1-timing-contract.md",
     "docs/reference/b12-s1-screens-contract.md"
   ],
   "tests": [
@@ -73,6 +74,11 @@
     "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh",
+    "Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift",
+    "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift",
+    "Tests/NetworkAdaptersTests/ManualTestClock.swift",
+    "Packages/VetroTailnet/go/relay/measure_perf_test.go",
+    ".github/workflows/relay-perf.yml",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
@@ -484,6 +490,50 @@
       "criterion": "RENEW-1",
       "controls": [
         "renew-expired-key"
+      ]
+    },
+    {
+      "criterion": "QUIC-NAME-1",
+      "controls": [
+        "quic-host-name-dial"
+      ]
+    },
+    {
+      "criterion": "DWSS-STOP-1",
+      "controls": [
+        "dwss-stop"
+      ]
+    },
+    {
+      "criterion": "FAILOVER-WAIT-1",
+      "controls": [
+        "fo-client-lan-failover",
+        "fo-suffix-and-exhaustion",
+        "fo-invalidation-and-precedence"
+      ]
+    },
+    {
+      "criterion": "PROBE-TTL-1",
+      "controls": [
+        "fo-ordered-probe"
+      ]
+    },
+    {
+      "criterion": "HEARTBEAT-1",
+      "controls": [
+        "heartbeat-times"
+      ]
+    },
+    {
+      "criterion": "RELAY-PERF-1",
+      "controls": [
+        "relay-perf-budget"
+      ]
+    },
+    {
+      "criterion": "HOST-DEFAULTS-1",
+      "controls": [
+        "host-test-defaults"
       ]
     },
     {

@@ -154,8 +154,9 @@ private struct SignInApprovalFixture {
         let opened = OpenedURLs()
         let clock = HostManualClock()
         let pairing = makePairedPeer(name: pairingName, tailnetNodeID: nil)
-        let controller = makeRemoteSetupHost(
+        let controller = try makeRemoteSetupHost(
             hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             peerStore: InMemoryPeerStore(initialPeers: [pairing]),
             remoteSetupClock: clock,
             openURL: { opened.urls.append($0.absoluteString) }

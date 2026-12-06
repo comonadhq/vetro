@@ -11,15 +11,15 @@ import Testing
 @MainActor
 struct HostPermissionsPaneTests {
     @Test("A permission that nobody checked shows Not Checked, not Allowed")
-    func uncheckedPermissionIsNotAllowed() {
-        let controller = makeDeniedHost()
+    func uncheckedPermissionIsNotAllowed() throws {
+        let controller = try makeDeniedHost()
 
         #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Checked", "Not Checked"])
     }
 
     @Test("Opening the Permissions pane reads each permission from macOS")
     func openingThePaneReadsEachPermission() async throws {
-        let controller = makeDeniedHost()
+        let controller = try makeDeniedHost()
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
             styleMask: [.titled],
@@ -38,14 +38,15 @@ struct HostPermissionsPaneTests {
         #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
     }
 
-    private func makeDeniedHost() -> HostSessionController {
-        HostSessionController(
+    private func makeDeniedHost() throws -> HostSessionController {
+        try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             accessibilityChecker: StubAccessibilityChecker(trusted: false),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
     }
 }

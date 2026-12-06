@@ -17,13 +17,13 @@ struct HostTestFixture {
 }
 
 @MainActor
-func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
+func makeHostFixture(accessibilityTrusted: Bool) throws -> HostTestFixture {
     let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
     let captureSource = StubDisplayCaptureSource(displays: [display])
     let injector = StubHIDInjector()
     let accessChecker = StubAccessibilityChecker(trusted: accessibilityTrusted)
     let hostKey = NoisePrivateKey()
-    let controller = HostSessionController(
+    let controller = try HostSessionController(
         hostStaticKey: hostKey,
         hostName: "Studio Mac",
         enableBonjour: false,
@@ -32,7 +32,8 @@ func makeHostFixture(accessibilityTrusted: Bool) -> HostTestFixture {
         inputInjector: injector,
         accessibilityChecker: accessChecker,
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-        displayBoundsResolver: { _ in .defaultBounds }
+        displayBoundsResolver: { _ in .defaultBounds },
+        tailnetSettings: makeIsolatedHostTailnetSettings()
     )
     return HostTestFixture(
         hostKey: hostKey,

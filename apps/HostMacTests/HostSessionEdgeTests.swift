@@ -18,7 +18,7 @@ struct HostSessionEdgeTests {
         let secondary = DisplayDescriptor(id: 20, name: "Offset", width: 640, height: 360, scaleFactor: 1)
         let injector = StubHIDInjector()
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -31,7 +31,8 @@ struct HostSessionEdgeTests {
                 displayID == 20
                     ? DisplayBounds(originX: 1920, originY: -200, width: 1000, height: 500)
                     : DisplayBounds(originX: 100, originY: 50, width: 800, height: 400)
-            }
+            },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -71,7 +72,7 @@ struct HostSessionEdgeTests {
 
     @Test("Disconnecting or replacing a manual pairing offer resolves SAS and frees handshake slot")
     func manualSASResolvesOnDisconnectAndOfferReplacement() async throws {
-        let fixture = makeHostFixture(accessibilityTrusted: true)
+        let fixture = try makeHostFixture(accessibilityTrusted: true)
         let controller = fixture.controller
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -118,7 +119,7 @@ struct HostSessionEdgeTests {
         let captureSource = StubDisplayCaptureSource(displays: [display])
         let requestedCodecs = Mutex<[VideoCodec]>([])
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -134,7 +135,8 @@ struct HostSessionEdgeTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -180,7 +182,7 @@ struct HostSessionEdgeTests {
         )
 
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let lanController = HostSessionController(
+        let lanController = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -189,7 +191,8 @@ struct HostSessionEdgeTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            lanAddressResolver: { "192.168.1.42" }
+            lanAddressResolver: { "192.168.1.42" },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await lanController.startHosting(port: 0)
         let port = try #require(lanController.listeningPort)
@@ -199,7 +202,7 @@ struct HostSessionEdgeTests {
         #expect(payload.endpoints == ["lan://192.168.1.42:\(port)"])
         await lanController.stopHosting()
 
-        let offlineController = HostSessionController(
+        let offlineController = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -208,7 +211,8 @@ struct HostSessionEdgeTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            lanAddressResolver: { nil }
+            lanAddressResolver: { nil },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await offlineController.startHosting(port: 0)
         await #expect(throws: TransportError.noAvailableRoutes) {
@@ -223,7 +227,7 @@ struct HostSessionEdgeTests {
         backend.setFailError(.peerPersistenceFailed("keychain locked"))
         let identityStore = HostIdentityStore(backend: backend)
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             identityStore: identityStore,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -232,7 +236,8 @@ struct HostSessionEdgeTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         #expect(controller.hostPublicKey == nil)
         #expect(controller.lastErrorMessage != nil)
@@ -251,7 +256,7 @@ struct HostSessionEdgeTests {
 
     @Test("Replacement connecting while prior disconnect awaits capture stop keeps its badge and state")
     func replacementConnectingDuringPriorDisconnectStopRetainsSessionAndBadge() async throws {
-        let fixture = makeHostFixture(accessibilityTrusted: true)
+        let fixture = try makeHostFixture(accessibilityTrusted: true)
         let controller = fixture.controller
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -303,7 +308,7 @@ extension HostSessionEdgeTests {
         let offsetDisplay = DisplayDescriptor(id: 30, name: "Studio", width: 640, height: 360, scaleFactor: 1)
         let injector = StubHIDInjector()
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -314,7 +319,8 @@ extension HostSessionEdgeTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in
                 DisplayBounds(originX: 1920, originY: 100, width: 1000, height: 500)
-            }
+            },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -427,7 +433,7 @@ extension HostSessionEdgeTests {
     func tunnelTeardownPreservesReplacementLANSession() async throws {
         let injector = GatedKeyReleaseInjector()
         let runner = StubHostCloudflaredRunner(stderrLines: [])
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -436,6 +442,7 @@ extension HostSessionEdgeTests {
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner),
             clock: { 1_800_000_000 }
         )

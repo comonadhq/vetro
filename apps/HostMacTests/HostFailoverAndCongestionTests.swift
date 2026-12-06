@@ -152,7 +152,7 @@ struct HostFailoverAndCongestionTests {
 
     @Test("Disconnect racing replacement releases once and fences late callbacks [control:fo-host-teardown-races]")
     func disconnectRacingReplacementFencesLateCallbacks() async throws {
-        let fixture = makeHostFixture(accessibilityTrusted: true)
+        let fixture = try makeHostFixture(accessibilityTrusted: true)
         let controller = fixture.controller
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }
@@ -199,7 +199,7 @@ struct HostFailoverAndCongestionTests {
         let accessChecker = StubAccessibilityChecker(trusted: true)
         let injector = FlakyReleaseInjector()
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -207,7 +207,8 @@ struct HostFailoverAndCongestionTests {
             captureSource: StubDisplayCaptureSource(displays: [display]),
             inputInjector: injector,
             accessibilityChecker: accessChecker,
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }
@@ -325,51 +326,6 @@ struct HostFailoverAndCongestionTests {
         #expect(await encoder.keyframeRequestCount >= 1)
     }
 
-    private func makeDualWSSHost(
-        heartbeatPolicy: ControlHeartbeatPolicy,
-        encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory = { _ in
-            ScriptedKeyframeEncoder(keyframeFlags: [true, false, false])
-        },
-        congestionInterval: Duration = .milliseconds(100)
-    ) async throws -> DualWSSHostFixture {
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore()
-        try await peerStore.savePeer(
-            PairedPeer(id: "c1", name: "DualWSS Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        )
-        let injector = StubHIDInjector()
-        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)
-        let controller = HostSessionController(
-            hostStaticKey: hostKey,
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: peerStore,
-            captureSource: StubDisplayCaptureSource(displays: [display]),
-            encoderFactory: encoderFactory,
-            inputInjector: injector,
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
-            controlHeartbeatPolicy: heartbeatPolicy,
-            tunnelCongestionSampleInterval: congestionInterval
-        )
-        try await controller.startHosting(port: 0)
-        _ = try await controller.startCloudflareNamedTunnel(
-            hostname: "studio.example.com",
-            tunnelToken: "test-token",
-            loopbackPort: 0
-        )
-        let port = try #require(controller.cloudflareState.loopbackPort)
-        return DualWSSHostFixture(
-            controller: controller,
-            injector: injector,
-            hostKey: hostKey,
-            clientKey: clientKey,
-            port: port
-        )
-    }
-
     private func completeDualWSSHello(on client: ClientDualWebSocketTransport, deviceName: String) async throws {
         let payload = try ControlMessage.hello(
             protocolVersion: ControlMessage.currentProtocolVersion,
@@ -416,6 +372,54 @@ struct HostFailoverAndCongestionTests {
             wasNewlyPaired: false,
             sessionState: SessionStateMachine(),
             transportKind: transport
+        )
+    }
+}
+
+private extension HostFailoverAndCongestionTests {
+    func makeDualWSSHost(
+        heartbeatPolicy: ControlHeartbeatPolicy,
+        encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory = { _ in
+            ScriptedKeyframeEncoder(keyframeFlags: [true, false, false])
+        },
+        congestionInterval: Duration = .milliseconds(100)
+    ) async throws -> DualWSSHostFixture {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "DualWSS Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let injector = StubHIDInjector()
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)
+        let controller = try HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: peerStore,
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            encoderFactory: encoderFactory,
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            controlHeartbeatPolicy: heartbeatPolicy,
+            tunnelCongestionSampleInterval: congestionInterval
+        )
+        try await controller.startHosting(port: 0)
+        _ = try await controller.startCloudflareNamedTunnel(
+            hostname: "studio.example.com",
+            tunnelToken: "test-token",
+            loopbackPort: 0
+        )
+        let port = try #require(controller.cloudflareState.loopbackPort)
+        return DualWSSHostFixture(
+            controller: controller,
+            injector: injector,
+            hostKey: hostKey,
+            clientKey: clientKey,
+            port: port
         )
     }
 }
