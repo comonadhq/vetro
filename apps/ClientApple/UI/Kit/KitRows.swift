@@ -2,66 +2,6 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
-enum KitRowTrailing: Equatable, Sendable {
-    case none
-    case value(String)
-    case badge(Int)
-}
-
-struct KitGlyphRow: View {
-    let systemImage: String
-    let tint: KitTint
-    let title: String
-    var trailing: KitRowTrailing = .none
-
-    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
-    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let textLayout = kitRowLayout(for: dynamicTypeSize)
-        HStack(spacing: KitMetrics.tileGap) {
-            KitGlyphTile(systemImage: systemImage, tint: tint, size: tileSize)
-            textLayout {
-                Text(title)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                trailingView
-            }
-            Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
-        }
-        .font(.body)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + tileSize + KitMetrics.tileGap)
-    }
-
-    @ViewBuilder private var trailingView: some View {
-        switch trailing {
-        case .none:
-            EmptyView()
-        case let .value(text):
-            Text(text)
-                .foregroundStyle(palette.textSecondary.color)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-        case let .badge(count):
-            Text(count, format: .number)
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(palette.textBadge.color)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .frame(minWidth: 28)
-                .background(palette.badge.color, in: .capsule)
-        }
-    }
-}
-
 struct KitValueRow: View {
     let title: String
     let value: String
