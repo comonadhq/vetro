@@ -32,6 +32,10 @@
       "obligation": "PROBE-TTL-1"
     },
     {
+      "path": "Sources/NetworkAdapters/HostTailnet.swift",
+      "obligation": "QUIC-NAME-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/QuicFraming.swift",
       "obligation": "QUIC-NAME-1"
     },
@@ -433,6 +437,7 @@
     "The StoreKit tier case of #35 stays open for B13/S3. No control of this change covers it.",
     "The vetro-v1 roadmap plan docs sit in the scope under QUIC-NAME-1, the first criterion of the plan, because each scope row names one criterion.",
     "No control fails when waitUntilFailoverCondition gets a fixed deadline back, because such a control must wait past that deadline. The FAILOVER-WAIT-1 controls run the helper in the failover flows.",
-    "The deadline test of DWSS-STOP-1 sets a handshake deadline of 0.2 s, and the media upgrade must finish inside it. The test has no other wall-clock dependency."
+    "The deadline test of DWSS-STOP-1 sets a handshake deadline of 0.2 s, and the media upgrade must finish inside it. The test has no other wall-clock dependency.",
+    "The localhost dial cases need the hosts file to map localhost to 127.0.0.1 and ::1, as macOS does by default. They need no mDNSResponder record."
   ]
 }

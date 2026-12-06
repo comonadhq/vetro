@@ -14,7 +14,10 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - Route dials resolve a host name to IP literals first (`TailscaleAddressClassifier.resolveDialTarget`). So they take the IP literal cases.
 - In the tests, a host name that is an IP literal takes the port of an earlier flow when it gets no required local endpoint. Then the second dial fails with error 48.
 - This IP literal name case, `127.0.0.1` or `::1` as a `.name` host, is the error 48 case of QUIC-NAME-1.
-- A name that Network.framework resolves to IPv4 only or to IPv6 only connects with `[::]:0`. In the tests it got a fresh local port also with no required local endpoint.
+- A dial by `localhost` connects with `[::]:0` to a Host that listens on only `127.0.0.1` or on only `::1`. In the tests it got a fresh local port also with no required local endpoint.
+- The macOS hosts file maps `localhost` to `127.0.0.1` and `::1`. So these tests need no mDNSResponder record.
+- `makeHostNWListener` listens on one local host when its caller gives one (`Sources/NetworkAdapters/QuicFraming.swift`).
+- For the tailnet relay, the ingress gives `127.0.0.1`. The `.network` ingress gives no local host in production, so its listener takes all addresses (`Sources/NetworkAdapters/HostTailnet.swift`).
 
 ## Dual-WSS probe bind clock
 
@@ -71,7 +74,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- A Host listens on a former Client port. 2 QUIC dials by an IP literal host name both connect. With no required local endpoint for a name, the second dial fails with error 48. Dials by names that resolve to IPv4 only, or to IPv6 only, connect too. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
+- A Host listens on a former Client port. 2 QUIC dials by an IP literal host name both connect. With no required local endpoint for a name, the second dial fails with error 48. Dials by `localhost` to a Host on only `127.0.0.1`, or on only `::1`, connect too. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
 - `stop()` and the handshake deadline each close a stalled raw socket and an upgraded, stalled media socket. The 2 tests wait on events, with 0 sleeps and 0 test timeouts [criterion:DWSS-STOP-1].
 - `waitUntilFailoverCondition` ends only when its condition holds or the suite time limit cancels the test [criterion:FAILOVER-WAIT-1].
 - The ordered probe test waits for a pending cleanup sleep on a manual clock, and moves that clock by the probe bind TTL. Then the cleanup task drops the bind, and the bind count falls to 0. A cleanup on another clock fails it [criterion:PROBE-TTL-1].
@@ -97,7 +100,7 @@ The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No contr
 
 These tests also guard the criteria, with no marker:
 
-- QUIC-NAME-1: "Two QUIC dials by a resolved host name connect on a former Client port" in `QuicHostNameDialTests.swift`. It passes also with no required local endpoint for a name.
+- QUIC-NAME-1: "Two QUIC dials by localhost connect on a former Client port to a Host on one loopback address" in `QuicHostNameDialTests.swift`. Each case fails when a name dial gets a local endpoint of the other family. It passes also with no required local endpoint for a name.
 - QUIC-NAME-1: "A probe dials beside an active Session when the Host listens on a port that an earlier Client used" in `QuicTransportTests.swift`.
 - DWSS-STOP-1: "Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically" in `DualWebSocketHardeningTests.swift`.
 - FAILOVER-WAIT-1: each test of `ClientFailoverEdgeRegressionTests.swift` that calls `waitUntilFailoverCondition`.

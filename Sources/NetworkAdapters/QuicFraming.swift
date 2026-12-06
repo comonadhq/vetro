@@ -342,9 +342,14 @@ private func listenerStateOutcome(
     }
 }
 
-func makeHostNWListener(port: UInt16) throws(NetworkAdapterError) -> NWListener {
+func makeHostNWListener(port: UInt16, localHost: NWEndpoint.Host? = nil) throws(NetworkAdapterError) -> NWListener {
     let parameters = try makeHostQuicParameters()
     do {
+        if let localHost {
+            let localPort: NWEndpoint.Port = port == 0 ? .any : NWEndpoint.Port(integerLiteral: port)
+            parameters.requiredLocalEndpoint = .hostPort(host: localHost, port: localPort)
+            return try NWListener(using: parameters)
+        }
         if port == 0 {
             return try NWListener(using: parameters, on: .any)
         }
