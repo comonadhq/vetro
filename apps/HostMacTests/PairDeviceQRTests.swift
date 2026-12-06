@@ -41,6 +41,15 @@ struct PairDeviceQRTests {
         #expect(try qrPayloads(in: image) == [uri])
     }
 
+    @Test("The tile asks for level H, so a 247-byte URI draws 81 modules and not the 61 of level M")
+    func tileAsksForCorrectionLevelH() throws {
+        let uri = "vetro://pair?" + String(repeating: "a", count: 234)
+
+        let image = try #require(PairingCodeTile.codeImage(for: uri))
+
+        #expect(image.width == (81 + 2) * 8)
+    }
+
     @Test("A blank tile with the Vetro mark decodes to nothing [control:pair-qr-blank-tile]")
     func blankTileDecodesToNothing() throws {
         let image = try render(PairingCodeTile(qrURI: ""), in: .light)

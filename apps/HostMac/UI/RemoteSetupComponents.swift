@@ -6,9 +6,13 @@ struct PairingCodeTile: View {
 
     let qrURI: String
 
+    static func codeImage(for qrURI: String) -> CGImage? {
+        QRCodeRenderer.renderCGImage(from: qrURI, correctionLevel: .high)
+    }
+
     var body: some View {
         ZStack {
-            if let image = QRCodeRenderer.renderCGImage(from: qrURI, correctionLevel: .high) {
+            if let image = Self.codeImage(for: qrURI) {
                 Image(decorative: image, scale: 1)
                     .interpolation(.none)
                     .resizable()
