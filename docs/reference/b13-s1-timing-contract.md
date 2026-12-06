@@ -110,5 +110,10 @@ These tests also guard the criteria, with no marker:
 
 - `formal/TransportFailoverSafety.tla` models the ordered probe and the symmetric Dual-WSS teardown.
 - `OrderedRoutePriority` holds: a probe winner installs only after each higher-priority eligible route fails, and only once.
+- The proof links `InstallWinner` to 2 code steps.
+- `OrderedRouteProbe.preferred` selects the probe result of the winner route. This is the priority guard of `InstallWinner` (`Sources/NetworkAdapters/OrderedRouteProbe.swift`).
+- `applyInstalledFailoverState` installs the Session of the failover dial. This is the install update of `InstallWinner` (`apps/ClientApple/State/WorkspaceStore+Failover.swift`).
+- `dialSuffix` runs between these 2 steps (`apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift`). It dials the winner route first. When a dial fails, it dials the next later route.
+- So the Session can install on a later route than the probe winner. The model has no such dial step.
 - `SymmetricTeardownAndInputRelease` holds: a drop of one Dual-WSS lane closes both lanes and releases the held input.
 - The model has no clocks, ports, heartbeat times or settings. The tests above cover them.

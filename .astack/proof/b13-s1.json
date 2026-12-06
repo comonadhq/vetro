@@ -364,6 +364,13 @@
       },
       {
         "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Failover.swift",
+          "symbol": "applyInstalledFailoverState"
+        },
+        "modelAction": "InstallWinner"
+      },
+      {
+        "concrete": {
           "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
           "symbol": "terminateSession"
         },
@@ -372,6 +379,7 @@
     ],
     "omitted": [
       "The model has no local ports or address families. The host name dial test covers the fresh local port",
+      "InstallWinner joins 2 code steps. OrderedRouteProbe.preferred selects the probe result of the winner route, and applyInstalledFailoverState installs the Session. The model has no dialSuffix step between them, and that dial can connect on a later route than the probe winner",
       "The model has no clocks or TTL values. The ordered probe test moves a manual clock by the probe bind TTL, and the cleanup task drops the bind. The TTL prune in pruneExpiredBinds has no model action",
       "The model has no heartbeat times. The pure heartbeat tests check exact Duration values",
       "The model has no Host settings, test waits or relay latency. The VetroHost tests, the failover tests and the relay perf job cover them"
