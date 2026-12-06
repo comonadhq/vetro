@@ -197,6 +197,7 @@ struct KitFieldRow<Field: View>: View {
     private let field: Field
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(title: String, @ViewBuilder field: () -> Field) {
         self.title = title
@@ -204,14 +205,17 @@ struct KitFieldRow<Field: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let textLayout = kitRowLayout(for: dynamicTypeSize)
+        textLayout {
             Text(title)
                 .foregroundStyle(palette.textPrimary.color)
-                .fixedSize()
+                .fixedSize(horizontal: !isStacked, vertical: true)
                 .accessibilityHidden(true)
             field
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .foregroundStyle(palette.textPrimary.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(title)
         }
         .font(.body)

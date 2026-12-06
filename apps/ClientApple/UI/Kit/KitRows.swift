@@ -101,7 +101,7 @@ struct KitGlyphTile: View {
     }
 }
 
-private func kitRowLayout(for dynamicTypeSize: DynamicTypeSize) -> AnyLayout {
+func kitRowLayout(for dynamicTypeSize: DynamicTypeSize) -> AnyLayout {
     dynamicTypeSize.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
         : AnyLayout(HStackLayout(spacing: 8))

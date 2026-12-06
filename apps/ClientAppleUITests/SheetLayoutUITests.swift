@@ -4,6 +4,7 @@ import XCTest
 final class SheetLayoutUITests: XCTestCase {
     private static let screenArgument = "--vetro-ui-test-screen"
     private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
+    private static let largestTextSize = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -27,6 +28,13 @@ final class SheetLayoutUITests: XCTestCase {
         for title in ["Link", "Address", "Port", "Name", "Host Key", "Pre-Shared Key"] {
             XCTAssertTrue(app.textFields[title].waitForExistence(timeout: 10), "no field is named \(title)")
         }
+    }
+
+    func testAFieldRowKeepsHalfTheScreenWidthForItsFieldAtTheLargestTextSize() {
+        let app = launch("pair-mac-manual", textSize: Self.largestTextSize)
+        let field = app.textFields["Pre-Shared Key"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the field has no width, so it is not on screen")
+        XCTAssertGreaterThan(field.frame.width, app.frame.width / 2)
     }
 
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {
