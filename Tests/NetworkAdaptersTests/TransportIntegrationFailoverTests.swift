@@ -25,7 +25,7 @@ private struct AlwaysTrustedPermissionChecker: AccessibilityPermissionChecking {
     }
 }
 
-@Suite("TransportIntegration Ordered Failover, Probe Safety, and Dual-WSS Control Drop")
+@Suite("TransportIntegration Ordered Failover, Probe Safety, and Dual-WSS Control Drop", .timeLimit(.minutes(1)))
 struct TransportIntegrationFailoverTests {
     @Test("Ordered probe selects LAN over Tailscale and Cloudflare and cancels losers [control:fo-ordered-probe]")
     func orderedProbeSelectsLANAndFailsOverToTailscaleThenCloudflare() async throws {
@@ -40,10 +40,12 @@ struct TransportIntegrationFailoverTests {
         }
         let lanServer = HostQuicServer(arbiter: arbiter, configuration: HostQuicConfiguration(hostName: "LAN"))
         let tsServer = HostQuicServer(arbiter: arbiter, configuration: HostQuicConfiguration(hostName: "TS"))
+        let probeBindClock = ManualTestClock()
         let cfServer = HostDualWebSocketServer(
             arbiter: arbiter,
             routeMode: .namedTunnel(accessValidator: nil),
-            probeBindTTL: .milliseconds(120)
+            probeBindTTL: .milliseconds(120),
+            probeBindClock: probeBindClock
         )
         let lanPort = try await lanServer.listen(port: 0)
         let tsPort = try await tsServer.listen(port: 0)
@@ -72,17 +74,16 @@ struct TransportIntegrationFailoverTests {
         await tsServer.stop()
         #expect(try await probeWinner(routes, ports: ports, clientKey: clientKey, hostKey: hostKey) == routes[2])
 
-        try await waitForCondition(timeout: .seconds(1)) {
-            await cfServer.pendingProbeBindCount == 0
-        }
+        try await abandonProbeAfterHostRegistersBind(port: cfPort, clientKey: clientKey, hostKey: hostKey)
+        #expect(await cfServer.pendingProbeBindCount >= 1)
+        await probeBindClock.advance(by: cfServer.probeBindTTL)
+        await waitUntil { await cfServer.pendingProbeBindCount == 0 }
 
         let cfClient = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
         let endpoint = try DualWebSocketEndpoint(loopbackPort: cfPort)
         _ = try await cfClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await cfClient.close() } }
-        try await waitForCondition(timeout: .seconds(2)) {
-            await arbiter.activeSessionID != nil && connectedSessions.withLock { $0 }.count == 1
-        }
+        await waitUntil { await arbiter.activeSessionID != nil && connectedSessions.withLock { $0 }.count == 1 }
         #expect(await arbiter.activeSessionID != nil)
         #expect(connectedSessions.withLock { $0 }.count == 1)
     }
@@ -243,6 +244,46 @@ private extension TransportIntegrationFailoverTests {
                let phase = await host.sessionPhase(for: sessionID) {
                 try? await inputEngine.handleInput(surfaceInput.event, sessionID: sessionID, sessionPhase: phase)
             }
+        }
+    }
+
+    func abandonProbeAfterHostRegistersBind(
+        port: UInt16,
+        clientKey: NoisePrivateKey,
+        hostKey: NoisePrivateKey
+    ) async throws {
+        var initiator = try HandshakeState(
+            pattern: .ik,
+            role: .initiator,
+            localStatic: clientKey,
+            remoteStatic: hostKey.publicKey,
+            prologue: HostQuicConfiguration.protocolPrologue
+        )
+        let urlSession = URLSession(
+            configuration: .ephemeral,
+            delegate: DualWebSocketSessionDelegate(isQuickTunnel: false),
+            delegateQueue: nil
+        )
+        defer { urlSession.invalidateAndCancel() }
+        let control = try urlSession.webSocketTask(with: #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control")))
+        control.resume()
+        try await control.send(.data(HandshakeClientMessage.probe(noiseMessage1: initiator.writeMessage()).encode()))
+        guard case let .data(response) = try await control.receive(),
+              case let .accepted(message2) = try HandshakeServerResponse.decode(response)
+        else {
+            Issue.record("Expected the Host to accept the probe handshake")
+            return
+        }
+        _ = try initiator.readMessage(message2)
+        var lanes = try initiator.finalizeDualWebSocket(maxPayloadBytes: QuicStreamChannel.maxPlaintextFrameBytes)
+        try await control.send(.data(lanes.controlSession.encrypt(HandshakeConfirmation.clientTag)))
+        _ = try await control.receive()
+        control.cancel(with: .goingAway, reason: nil)
+    }
+
+    func waitUntil(_ condition: () async -> Bool) async {
+        while await !condition(), !Task.isCancelled {
+            await Task.yield()
         }
     }
 

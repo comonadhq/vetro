@@ -27,6 +27,7 @@ public actor HostDualWebSocketServer {
     let mediaBindTimeoutSeconds: TimeInterval
     let handshakeTimeoutSeconds: TimeInterval
     let probeBindTTL: Duration
+    let probeBindClock: any Clock<Duration>
     private let queue = DispatchQueue(label: "uk.co.comonad.vetro.host.dualwss")
 
     var routeMode: HostDualWebSocketRouteMode
@@ -70,7 +71,7 @@ public actor HostDualWebSocketServer {
         let bindingToken: Data
         var mediaTransport: TransportSession
         let expiresAtUnixSeconds: Int64
-        let expiresAtMonotonic: ContinuousClock.Instant
+        let deadline: ProbeBindDeadline
         let cleanupTask: Task<Void, Never>
     }
 
@@ -80,7 +81,8 @@ public actor HostDualWebSocketServer {
         clock: @escaping HostSessionArbiter.Clock = { Int64(Date().timeIntervalSince1970) },
         mediaBindTimeoutSeconds: TimeInterval = 10.0,
         handshakeTimeoutSeconds: TimeInterval = 10.0,
-        probeBindTTL: Duration = .seconds(10)
+        probeBindTTL: Duration = .seconds(10),
+        probeBindClock: any Clock<Duration> = ContinuousClock()
     ) {
         self.arbiter = arbiter
         ownsArbiter = false
@@ -89,6 +91,7 @@ public actor HostDualWebSocketServer {
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
         self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
+        self.probeBindClock = probeBindClock
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
@@ -122,6 +125,7 @@ public actor HostDualWebSocketServer {
         self.mediaBindTimeoutSeconds = max(0.1, mediaBindTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.1, handshakeTimeoutSeconds)
         self.probeBindTTL = probeBindTTL > .zero ? probeBindTTL : .milliseconds(50)
+        probeBindClock = ContinuousClock()
         if case let .quickTunnel(_, startedAt) = routeMode {
             quickTunnelLastActivityUnixSeconds = startedAt
         }
