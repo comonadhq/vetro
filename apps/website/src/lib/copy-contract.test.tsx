@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { Specs } from "@/components/home/specs";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
 import { curious, featureGroups, plans, standouts } from "@/lib/features";
@@ -205,6 +206,9 @@ test("Tailscale copy has no label, and each wake line says Later and names the s
   }
   assert.doesNotMatch(specsComing, /\bwake\b/i);
   assert.match(specsLater, /\bwake\b/i);
+  const specs = visibleText(renderToStaticMarkup(<Specs />));
+  assert.ok(specs.includes(`Coming in 1.0 ${specsComing}`), specs);
+  assert.ok(specs.includes(`Later ${specsLater}`), specs);
   const laterLines = laterCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
   assert.ok(laterLines.length > 0);
   for (const line of [...laterLines, specsLater]) {
