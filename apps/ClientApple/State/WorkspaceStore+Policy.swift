@@ -346,7 +346,7 @@ extension WorkspaceStore {
                 output.events,
                 allowWhileViewOnly: allowWhileUnfocused,
                 allowWhileUnfocused: allowWhileUnfocused,
-                scrollTag: .source(scrollSource)
+                scrollTag: .activeSource(scrollSource)
             )
         }
         if !allowWhileUnfocused, let coast = output.momentumCoast {

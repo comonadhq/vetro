@@ -15,18 +15,9 @@ struct ScrollMomentumTests {
         var cursor = PredictedCursorState(normalizedPosition: CGPoint(x: 0.5, y: 0.5))
         let surface = CGSize(width: 400, height: 300)
 
-        let down = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 100)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 150, y: 100))
-        ]
-        let move1 = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 120)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 150, y: 120))
-        ]
-        let move2 = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 100, y: 150)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 150, y: 150))
-        ]
+        let down = samplePair(100, 150, y: 100)
+        let move1 = samplePair(100, 150, y: 120)
+        let move2 = samplePair(100, 150, y: 150)
 
         _ = engine.touchesBegan(down, at: 1.00, surfaceSize: surface, cursor: &cursor)
         let began = engine.touchesMoved(move1, at: 1.02, surfaceSize: surface, cursor: &cursor)
@@ -74,18 +65,9 @@ struct ScrollMomentumTests {
         let container = CGSize(width: 320, height: 180)
         let video = CGSize(width: 1600, height: 900)
 
-        let down = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 140, y: 90)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 180, y: 90))
-        ]
-        let move1 = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 140, y: 110)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 180, y: 110))
-        ]
-        let move2 = [
-            TrackpadTouchSample(id: 1, location: CGPoint(x: 140, y: 140)),
-            TrackpadTouchSample(id: 2, location: CGPoint(x: 180, y: 140))
-        ]
+        let down = samplePair(140, 180, y: 90)
+        let move1 = samplePair(140, 180, y: 110)
+        let move2 = samplePair(140, 180, y: 140)
 
         _ = engine.touchesBegan(down, at: 2.00, containerSize: container, cursor: &cursor)
         let began = engine.touchesMoved(move1, at: 2.02, containerSize: container, videoSize: video, cursor: &cursor)
@@ -193,14 +175,7 @@ extension ScrollMomentumTests {
 
         store.startScrollMomentum(coast, frameInterval: .milliseconds(1))
         await transport.waitUntilFirstInputPaused()
-        let deadline = ContinuousClock.now + .seconds(2)
-        while (store.scrollMomentumCoast?.emittedSteps ?? 0) < 2 {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for second momentum step to queue")
-                break
-            }
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        try await waitForMomentumSteps(2, in: store)
 
         let trackpadView = TrackpadControlUIView(store: store)
         trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
@@ -228,14 +203,7 @@ extension ScrollMomentumTests {
         await transport.waitUntilFirstInputPaused()
 
         store.startScrollMomentum(coast, frameInterval: .milliseconds(1))
-        let deadline = ContinuousClock.now + .seconds(2)
-        while (store.scrollMomentumCoast?.emittedSteps ?? 0) < 1 {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for momentum begin to queue")
-                break
-            }
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        try await waitForMomentumSteps(1, in: store)
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
 
         await transport.resumeFirstInput()
@@ -246,14 +214,7 @@ extension ScrollMomentumTests {
         defer { Task { await blurStore.disconnect(reason: "test complete") } }
         blurStore.startScrollMomentum(coast, frameInterval: .milliseconds(1))
         await blurTransport.waitUntilFirstInputPaused()
-        let blurDeadline = ContinuousClock.now + .seconds(2)
-        while (blurStore.scrollMomentumCoast?.emittedSteps ?? 0) < 2 {
-            if ContinuousClock.now >= blurDeadline {
-                Issue.record("Timed out waiting for second blur momentum step to queue")
-                break
-            }
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        try await waitForMomentumSteps(2, in: blurStore)
         await blurStore.setWorkspaceFocused(false)
         await blurTransport.resumeFirstInput()
         await blurStore.sendQueueTail?.value
@@ -407,6 +368,35 @@ extension ScrollMomentumTests {
             phase: .active(.cancelled)
         ))
     }
+
+    @Test("Second flick before queue drain preserves queued momentum ended from interrupted coast")
+    func secondFlickPreservesQueuedMomentumEndedFromInterruptedCoast() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let coast1 = try #require(ScrollMomentumCoast(velocityX: 0, velocityY: 1200))
+        let coast2 = try #require(ScrollMomentumCoast(velocityX: 0, velocityY: 900))
+
+        store.startScrollMomentum(coast1, frameInterval: .milliseconds(1))
+        await transport.waitUntilFirstInputPaused()
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        trackpadView.touchesBegan([MomentumDirectTouch(location: CGPoint(x: 100, y: 90))], with: nil)
+        store.startScrollMomentum(coast2, frameInterval: .milliseconds(1))
+        try await waitForMomentumSteps(1, in: store)
+        store.scrollMomentumTask?.cancel()
+
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let phases = await transport.sentInputEvents.compactMap { event -> ScrollGesturePhase? in
+            guard case let .scroll(_, _, _, phase) = event else {
+                return nil
+            }
+            return phase
+        }
+        #expect(phases.prefix(3) == [.momentum(.began), .momentum(.ended), .momentum(.began)])
+    }
 }
 
 private final class MomentumDirectTouch: UITouch {
@@ -437,6 +427,24 @@ private struct MomentumBiometricPort: BiometricAuthPort {
 }
 
 private extension ScrollMomentumTests {
+    func samplePair(_ x1: CGFloat, _ x2: CGFloat, y: CGFloat) -> [TrackpadTouchSample] {
+        [
+            TrackpadTouchSample(id: 1, location: CGPoint(x: x1, y: y)),
+            TrackpadTouchSample(id: 2, location: CGPoint(x: x2, y: y))
+        ]
+    }
+
+    func waitForMomentumSteps(_ count: Int, in store: WorkspaceStore) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while (store.scrollMomentumCoast?.emittedSteps ?? 0) < count {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for \(count) momentum step(s) to queue")
+                break
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
     func makeConnectedStore(
         faceIDLockController: FaceIDLockController = FaceIDLockController(
             preferences: InMemoryClientPreferenceBackend()

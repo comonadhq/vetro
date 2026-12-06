@@ -327,7 +327,7 @@ extension WorkspaceStore {
             guard shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: scrollTag) else {
                 return
             }
-            recordDispatchedInput(event, scrollSource: scrollTag.source)
+            recordDispatchedInput(event, scrollSource: scrollTag.activeSource)
             lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, frame):

@@ -6,23 +6,23 @@ enum ScrollInputSource: Hashable, Sendable {
     case directPicture
 }
 
-struct ScrollDispatchTag: Equatable, Sendable {
-    let coast: UInt64?
-    let source: ScrollInputSource?
+enum ScrollDispatchTag: Equatable, Sendable {
+    case none
+    case activeSource(ScrollInputSource)
+    case momentumCoast(UInt64)
+    case interruptedMomentumEnd(blockedGeneration: UInt64)
 
-    static let none = ScrollDispatchTag(coast: nil, source: nil)
-
-    static func coast(_ generation: UInt64) -> ScrollDispatchTag {
-        ScrollDispatchTag(coast: generation, source: nil)
-    }
-
-    static func source(_ source: ScrollInputSource) -> ScrollDispatchTag {
-        ScrollDispatchTag(coast: nil, source: source)
+    var activeSource: ScrollInputSource? {
+        if case let .activeSource(source) = self {
+            return source
+        }
+        return nil
     }
 }
 
 extension WorkspaceStore {
     func resetScrollTrackingForBlockedInput() {
+        scrollBlockedInputGeneration &+= 1
         cancelScrollMomentum()
         activeScrollBeganSources.removeAll()
     }
@@ -47,12 +47,7 @@ extension WorkspaceStore {
     }
 
     func cancelScrollMomentum(emitEndedIfDispatched: Bool = false) {
-        let hadActiveCoast = scrollMomentumCoast != nil
-            || scrollMomentumTask != nil
-            || activeScrollMomentumBeganDispatched
-        if !emitEndedIfDispatched || hadActiveCoast {
-            scrollMomentumGeneration &+= 1
-        }
+        scrollMomentumGeneration &+= 1
         scrollMomentumTask?.cancel()
         scrollMomentumTask = nil
         scrollMomentumCoast = nil
@@ -68,7 +63,10 @@ extension WorkspaceStore {
         }
         let ended = InputEvent.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
         keyboardForwarder.recordEmittedEvents([ended])
-        enqueueInputEvents([ended], scrollTag: .coast(scrollMomentumGeneration))
+        enqueueInputEvents(
+            [ended],
+            scrollTag: .interruptedMomentumEnd(blockedGeneration: scrollBlockedInputGeneration)
+        )
     }
 
     func shouldSendOrdinaryInput(
@@ -79,15 +77,19 @@ extension WorkspaceStore {
         guard isEffectiveInputEnabled, isWorkspaceFocused, readyInputSurfaceRevision == surfaceRevision else {
             return false
         }
-        if let momentumGeneration = scrollTag.coast, momentumGeneration != scrollMomentumGeneration {
-            return false
-        }
-        if case .scroll(_, _, _, .active(.cancelled)) = event {
-            guard let source = scrollTag.source, activeScrollBeganSources.contains(source) else {
-                return false
+        switch scrollTag {
+        case .none:
+            return true
+        case let .activeSource(source):
+            if case .scroll(_, _, _, .active(.cancelled)) = event {
+                return activeScrollBeganSources.contains(source)
             }
+            return true
+        case let .momentumCoast(generation):
+            return generation == scrollMomentumGeneration
+        case let .interruptedMomentumEnd(blockedGeneration):
+            return blockedGeneration == scrollBlockedInputGeneration
         }
-        return true
     }
 
     func dispatchCancelledTouchOutput(
@@ -132,7 +134,7 @@ extension WorkspaceStore {
     }
 
     func startScrollMomentum(_ coast: ScrollMomentumCoast, frameInterval: Duration = .milliseconds(16)) {
-        cancelScrollMomentum()
+        cancelScrollMomentum(emitEndedIfDispatched: true)
         guard isWorkspaceFocused, isEffectiveInputEnabled, connectionState.isConnected else {
             return
         }
@@ -153,7 +155,7 @@ extension WorkspaceStore {
                     return
                 }
                 self.keyboardForwarder.recordEmittedEvents([event])
-                self.enqueueInputEvents([event], scrollTag: .coast(generation))
+                self.enqueueInputEvents([event], scrollTag: .momentumCoast(generation))
                 if self.scrollMomentumCoast == nil {
                     return
                 }
