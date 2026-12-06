@@ -20,7 +20,7 @@ B15/S1 needs three new `SystemAction` values for App Exposé, Show Desktop, and 
 
 `SystemAction` adds `appExpose = 6`, `showDesktop = 7`, and `showApps = 8`. `appSwitcher` stays at raw value 5 for Command-Tab on the keyboard function row.
 
-`ControlMessage.currentProtocolVersion` moves from 3 to 4. Host `hello` and Client `welcome` keep the exact match rule for version numbers. A version 3 peer fails at `hello` or `welcome` with `unsupportedProtocolVersion(3)` and shows the update message.
+`ControlMessage.currentProtocolVersion` moves from 3 to 4. Live QUIC and Dual-WSS connections check `currentProtocolVersion` in the Noise readiness tag (`HandshakeConfirmation`), before `hello` or `welcome`. Host `hello` and Client `welcome` also keep the exact match rule for version numbers. A version 3 peer fails with `unsupportedProtocolVersion(3)` and shows the update message.
 
 The Host maps `appExpose` to Control-Down (scancode 125) and `showDesktop` to F11 (scancode 103) inside `SystemShortcutTable`. For `showApps`, `InputEngine` opens the macOS Apps launcher through the `InputEngine` gate, so view-only, forced view-only, and pre-handshake states inject 0 actions.
 
