@@ -7,8 +7,8 @@ import TransportCore
 extension ClientTierAndGroupsTests {
     @Test("An extra-Host denial names the Free limit, and a Cloudflare denial names your own Tunnel and Personal")
     func eachRouteDenialOpensThePromptForItsLimit() {
-        let extraHost = UpgradePromptReason(.extraHost).headline
-        let cloudflare = UpgradePromptReason(.cloudflareTunnel).headline
+        let extraHost = UpgradePromptReason(.extraHost, includedHostName: nil).headline
+        let cloudflare = UpgradePromptReason(.cloudflareTunnel, includedHostName: nil).headline
 
         #expect(extraHost.hasPrefix("Free includes 1 Mac on the local network or Tailscale."))
         #expect(cloudflare.hasPrefix("Your own Cloudflare Tunnel needs Vetro Personal."))

@@ -206,7 +206,7 @@ struct ConnectionCheckSheetView: View {
         case .allowed:
             Task { await store.runConnectionCheck(for: host) }
         case let .needsPersonal(denial):
-            openUpgrade(UpgradePromptReason(denial))
+            openUpgrade(store.upgradeReason(for: denial))
         }
     }
 
@@ -226,7 +226,7 @@ struct ConnectionCheckSheetView: View {
             } catch let error as ClientPairingError {
                 if case let .routeNeedsPersonal(denial) = error {
                     dismiss()
-                    onUpgrade(UpgradePromptReason(denial))
+                    onUpgrade(store.upgradeReason(for: denial))
                     return
                 }
                 connectErrorMessage = error.userMessage

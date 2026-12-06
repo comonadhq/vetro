@@ -73,17 +73,17 @@ extension ClientTailscaleTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
             try await store.connect(to: extra, preferredRoute: extraRoute)
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         store.upgradePromptReason = nil
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
             try await store.connect(to: extra)
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         store.upgradePromptReason = nil
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
             _ = try await store.pairWithQRURI(extraPairingURI)
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         #expect(startedTransports.withLock { $0 } == 0)
     }
 
@@ -134,7 +134,7 @@ extension ClientTailscaleTests {
             try await store.connect(to: extra)
         }
         #expect(await transport.connectAttempts == [.init(host: "192.168.1.40", port: 54321)])
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
     }
 
     @Test("On Free, failover to an extra Host that runs out on LAN ends with the upgrade sheet for its tailnet route")
@@ -170,7 +170,7 @@ extension ClientTailscaleTests {
 
         let detail = ClientPairingError.routeNeedsPersonal(.extraHost).userMessage
         #expect(store.failoverStatus == .exhausted(hostName: "MacBook Pro", detail: detail))
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
     }
 
     @Test(
@@ -210,6 +210,26 @@ extension ClientTailscaleTests {
         #expect(store.tailnetPageStatus().line == offLine)
     }
 
+    @Test("On Free, the upgrade prompt for an extra Host names the included Mac")
+    func extraHostPromptNamesTheIncludedMac() async throws {
+        let store = makeStore(
+            entitlementMode: .storeKitManaged,
+            billingClient: CountingStoreKitClient(),
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            transportFactory: { _ in RecordingRouteTransport() }
+        )
+        await store.refreshEntitlement()
+        let extra = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey).extra
+        let extraRoute = try #require(extra.tailscaleRoute)
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
+            try await store.connect(to: extra, preferredRoute: extraRoute)
+        }
+
+        let headline = try #require(store.upgradePromptReason?.headline)
+        #expect(headline.contains("Studio Mac"), "\(headline)")
+    }
+
     @Test("A lapse to Free keeps the active tailnet Session of the included Host")
     func lapseKeepsTheIncludedHostTailnetSession() async throws {
         let lapsed = try await connectOverTailnetThenLapse(toExtraHost: false)
@@ -229,7 +249,7 @@ extension ClientTailscaleTests {
         #expect(lapsed.store.entitlementSnapshot.tier == .free)
         #expect(lapsed.store.connectionState == .disconnected)
         #expect(lapsed.store.activeTransportRoute == nil)
-        #expect(lapsed.store.upgradePromptReason == .additionalHost)
+        #expect(lapsed.store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         #expect(lapsed.store.pairedHosts.count == 2)
     }
 
@@ -331,7 +351,7 @@ extension ClientTailscaleTests {
         await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
             try await connectTask.value
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         #expect(store.activeTransportRoute == nil)
         #expect(store.connectionState.isConnected == false)
         #expect(await transport.closeCount >= 1)

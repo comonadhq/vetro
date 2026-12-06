@@ -223,7 +223,7 @@ struct WorkspaceLobbyView: View {
         case .allowed:
             Task { try? await store.connect(to: host, preferredRoute: route) }
         case let .needsPersonal(denial):
-            onOpenUpgrade(UpgradePromptReason(denial))
+            onOpenUpgrade(store.upgradeReason(for: denial))
         }
     }
 

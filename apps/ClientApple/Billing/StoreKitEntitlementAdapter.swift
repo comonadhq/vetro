@@ -46,16 +46,16 @@ enum HostAccessLevel: Equatable, Sendable {
 }
 
 enum UpgradePromptReason: Equatable, Sendable {
-    case additionalHost
+    case additionalHost(includedHostName: String?)
     case deviceGroups
     case cloudflareTunnel
     case readOnlyHost(hostName: String)
     case manual
 
-    init(_ denial: RouteDenial) {
+    init(_ denial: RouteDenial, includedHostName: String?) {
         switch denial {
         case .extraHost:
-            self = .additionalHost
+            self = .additionalHost(includedHostName: includedHostName)
         case .cloudflareTunnel:
             self = .cloudflareTunnel
         }
@@ -63,7 +63,9 @@ enum UpgradePromptReason: Equatable, Sendable {
 
     var headline: String {
         switch self {
-        case .additionalHost:
+        case let .additionalHost(includedHostName?):
+            "\(Self.freeLimit) Your included Mac is \(includedHostName). Vetro Personal adds unlimited Macs."
+        case .additionalHost(nil):
             "\(Self.freeLimit) Vetro Personal adds unlimited Macs."
         case .deviceGroups:
             "Organize Macs with Device Groups in Vetro Personal."
@@ -107,7 +109,8 @@ enum PersonalUpgradeCopy {
     static var appStoreVisibleStrings: [String] {
         [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
             + StoreKitProductID.allCases.map(\.planSubtitle)
-            + [UpgradePromptReason.additionalHost, .deviceGroups, .cloudflareTunnel, .manual].map(\.headline)
+            + [UpgradePromptReason.additionalHost(includedHostName: nil), .deviceGroups, .cloudflareTunnel, .manual]
+            .map(\.headline)
     }
 }
 

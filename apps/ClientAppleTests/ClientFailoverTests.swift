@@ -484,6 +484,6 @@ private extension ClientFailoverTests {
         }
         #expect(remoteProbes.withLock { $0 } == 0)
         #expect(freeStore.connectionState.isReconnecting == false)
-        #expect(freeStore.upgradePromptReason == .additionalHost)
+        #expect(freeStore.upgradePromptReason == .additionalHost(includedHostName: "Included Mac"))
     }
 }

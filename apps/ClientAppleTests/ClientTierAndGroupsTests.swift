@@ -95,7 +95,7 @@ struct ClientTierAndGroupsTests {
         await #expect(throws: ClientPairingError.tierLimitReached) {
             _ = try await store.pairWithQRURI(host2URI)
         }
-        #expect(store.upgradePromptReason == .additionalHost)
+        #expect(store.upgradePromptReason == .additionalHost(includedHostName: "Studio Mac"))
         #expect(store.pairedHosts == [first])
 
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])

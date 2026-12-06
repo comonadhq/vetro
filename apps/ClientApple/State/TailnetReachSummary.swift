@@ -28,7 +28,8 @@ struct TailnetReachSummary: Equatable, Sendable {
                 action: nil
             )
         case let .upgrade(denial):
-            self.init(word: "Upgrade", line: UpgradePromptReason(denial).headline, action: .upgrade(denial))
+            let line = UpgradePromptReason(denial, includedHostName: nil).headline
+            self.init(word: "Upgrade", line: line, action: .upgrade(denial))
         case .turnOn:
             self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
         case .signIn:

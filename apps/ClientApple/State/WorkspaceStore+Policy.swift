@@ -97,8 +97,12 @@ extension WorkspaceStore {
         access(toHostPublicKeyHex: host.publicKeyHex, over: route)
     }
 
+    func upgradeReason(for denial: RouteDenial) -> UpgradePromptReason {
+        UpgradePromptReason(denial, includedHostName: freeIncludedHostName())
+    }
+
     func presentRouteDenial(_ denial: RouteDenial) {
-        upgradePromptReason = UpgradePromptReason(denial)
+        upgradePromptReason = upgradeReason(for: denial)
         lastErrorMessage = ClientPairingError.routeNeedsPersonal(denial).userMessage
     }
 
@@ -181,7 +185,7 @@ extension WorkspaceStore {
     func ensurePairingAllowed(forHostPublicKeyHex publicKeyHex: String) async throws(ClientPairingError) {
         let persistedHosts = await (try? hostStore.loadHosts()) ?? pairedHosts
         guard effectiveEntitlement().canPairHost(publicKeyHex: publicKeyHex, existingHosts: persistedHosts) else {
-            upgradePromptReason = .additionalHost
+            upgradePromptReason = .additionalHost(includedHostName: freeIncludedHostName())
             throw .tierLimitReached
         }
     }
@@ -239,7 +243,7 @@ extension WorkspaceStore {
                 throw error
             }
             if case let .routeNeedsPersonal(denial) = error {
-                upgradePromptReason = UpgradePromptReason(denial)
+                upgradePromptReason = upgradeReason(for: denial)
             }
             connectionState = .failed(error.userMessage)
             lastErrorMessage = error.userMessage

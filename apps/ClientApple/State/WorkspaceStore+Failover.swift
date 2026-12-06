@@ -382,7 +382,7 @@ extension WorkspaceStore {
         else {
             await session.transport.close()
             if case let .needsPersonal(denial) = sessionAccess {
-                upgradePromptReason = UpgradePromptReason(denial)
+                upgradePromptReason = upgradeReason(for: denial)
                 finishFailoverFailure(
                     generation: generation,
                     detail: ClientPairingError.routeNeedsPersonal(denial).userMessage,
@@ -465,7 +465,7 @@ extension WorkspaceStore {
             return
         }
         if let routeDenial {
-            upgradePromptReason = UpgradePromptReason(routeDenial)
+            upgradePromptReason = upgradeReason(for: routeDenial)
         }
         let detail = routeDenial.map { ClientPairingError.routeNeedsPersonal($0).userMessage } ?? fallbackDetail
         failoverTask = nil

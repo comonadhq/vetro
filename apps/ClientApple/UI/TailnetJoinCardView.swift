@@ -112,7 +112,7 @@ struct TailnetActionScope<Content: View>: View {
     private func perform(_ action: TailnetJoinAction) {
         switch action {
         case let .upgrade(denial):
-            onUpgrade(UpgradePromptReason(denial))
+            onUpgrade(store.upgradeReason(for: denial))
         case .turnOn:
             Task { await store.setRemoteAccessOn(true) }
         case .signIn, .continueSignIn:

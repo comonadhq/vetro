@@ -162,7 +162,7 @@ extension WorkspaceStore {
     ) async {
         await transport.close()
         if case let ClientPairingError.routeNeedsPersonal(denial) = error {
-            upgradePromptReason = UpgradePromptReason(denial)
+            upgradePromptReason = upgradeReason(for: denial)
         }
         if activeSessionToken == token {
             activeTransport = nil
