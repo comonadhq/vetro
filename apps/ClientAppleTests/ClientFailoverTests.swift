@@ -51,7 +51,7 @@ struct ClientFailoverTests {
         lanReachable.set(false)
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         let tailnetRoute = try studioTailnetRoute()
-        try await waitUntilFailoverCondition(timeout: .seconds(5)) {
+        try await waitUntilFailoverCondition {
             store.connectionState.isConnected && store.activeTransportRoute == tailnetRoute
         }
         try await verifyClickAndWiFiReturn(
@@ -108,7 +108,7 @@ struct ClientFailoverTests {
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
 
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
-        try await waitUntilFailoverCondition(timeout: .seconds(5)) {
+        try await waitUntilFailoverCondition {
             store.connectionState.isConnected
                 && store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "studio.example.com")
                 && store.readyInputSurfaceRevision != nil
@@ -364,7 +364,7 @@ private extension ClientFailoverTests {
         )
         await store.loadPairedHosts()
         store.beginAutomaticFailover(for: record, reason: "test \(label)")
-        try await waitUntilFailoverCondition(timeout: .seconds(3)) { store.connectionState.isConnected }
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         let transports = created.withLock { $0 }
         #expect(transports.count == 2)

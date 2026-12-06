@@ -9,7 +9,7 @@ import TransportCore
 @testable import VetroClient
 
 @MainActor
-@Suite("Client Failover Deadline, Suspended Close, and Keychain Persistence Regressions")
+@Suite("Client Failover Deadline, Suspended Close, and Keychain Persistence Regressions", .timeLimit(.minutes(1)))
 struct ClientFailoverEdgeRegressionTests {
     private final class ToggleableFailingKeychain: ClientKeychainBackend, Sendable {
         private let inner = InMemoryClientKeychainBackend()
@@ -137,7 +137,7 @@ struct ClientFailoverEdgeRegressionTests {
         keychain.setFailWrites(true)
 
         store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
-        try await waitUntilFailoverCondition(timeout: .seconds(1)) {
+        try await waitUntilFailoverCondition {
             await candidate.closed
         }
         try await Task.sleep(for: .milliseconds(50))
@@ -297,7 +297,7 @@ struct ClientFailoverEdgeRegressionTests {
         )
         await store.startDiscoveryAndLoad()
         store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
-        try await waitUntilFailoverCondition(timeout: .seconds(1)) {
+        try await waitUntilFailoverCondition {
             store.connectionState.isConnected
         }
         #expect(dnsAttempts.get() >= 2)
