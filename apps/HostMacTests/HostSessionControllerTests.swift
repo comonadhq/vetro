@@ -204,6 +204,15 @@ struct HostSessionControllerTests {
         await client.close()
     }
 
+    @Test("A permission that is off shows Not Allowed, and one that is on shows Allowed")
+    func permissionStateWordFollowsTheLastCheck() async {
+        let controller = makeHostFixture(accessibilityTrusted: false).controller
+
+        await controller.recheckPermissions()
+
+        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Allowed", "Not Allowed"])
+    }
+
     @Test("HostIdentityStore persists and reloads the same static X25519 key")
     func hostIdentityStorePersistsStaticKey() throws {
         let backend = StubIdentityKeychainBackend()

@@ -47,14 +47,3 @@ struct HostScreenPlaceholder: View {
         .frame(width: 480, height: 320, alignment: .topLeading)
     }
 }
-
-struct HostSettingsWindowFixture: View {
-    let pane: HostSettingsPane
-    @State private var controller = makeRemoteSetupHost(hostTailnet: nil)
-    @State private var lifecycleStore = HostAppBootstrap.makeInitialLifecycleStore()
-
-    var body: some View {
-        HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, selection: .constant(pane))
-            .frame(width: 880, height: 680)
-    }
-}

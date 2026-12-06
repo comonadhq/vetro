@@ -51,7 +51,7 @@ struct HostSettingsView: View {
         case .general:
             GeneralPane(lifecycleStore: lifecycleStore)
         case .permissions:
-            PermissionsPane()
+            PermissionsPane(controller: controller)
         }
     }
 }

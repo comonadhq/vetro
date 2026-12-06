@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct GeneralPane: View {
@@ -5,11 +6,97 @@ struct GeneralPane: View {
 
     var body: some View {
         KitPage {
-            KitSectionHeader(title: "Updates")
             KitCard {
-                KitValueRow(title: "Version", value: lifecycleStore.versionDisplayString)
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .green),
+                    title: "Vetro Host \(lifecycleStore.versionDisplayString)",
+                    subtitle: updateLine
+                ) {
+                    Button("Check Now") {
+                        lifecycleStore.checkForUpdates()
+                    }
+                    .buttonStyle(.kit())
+                    .disabled(!lifecycleStore.canCheckForUpdates)
+                }
+                KitRow(
+                    title: "Update Channel",
+                    subtitle: lifecycleStore.includesBetaUpdates
+                        ? "Early releases that test new features."
+                        : "Releases for everyone."
+                ) {
+                    Picker(
+                        "Update Channel",
+                        selection: Binding(
+                            get: { lifecycleStore.includesBetaUpdates },
+                            set: { lifecycleStore.setIncludesBetaUpdates($0) }
+                        )
+                    ) {
+                        Text("Stable").tag(false)
+                        Text("Beta").tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .disabled(!lifecycleStore.updateAvailability.isReady)
+                }
             }
-            KitFooter(text: "Check for updates in the menu bar.")
+            KitSectionHeader(title: "Launch")
+            KitCard {
+                KitRow(title: "Launch at Startup", subtitle: "Opens Vetro Host when you log in to this Mac.") {
+                    Toggle(
+                        "Launch at Startup",
+                        isOn: Binding(
+                            get: { lifecycleStore.isLaunchAtStartupEnabled },
+                            set: { lifecycleStore.setLaunchAtStartup($0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                }
+                if lifecycleStore.needsStartupApprovalGuidance {
+                    approvalRow
+                }
+                if let errorMessage = lifecycleStore.lastLifecycleError {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
+                        title: errorMessage
+                    )
+                }
+            }
+        }
+        .onAppear {
+            lifecycleStore.refreshLaunchAtStartupStatus()
+        }
+    }
+
+    private var updateLine: String {
+        switch lifecycleStore.updateAvailability {
+        case .ready:
+            "Vetro Host looks for updates on its own."
+        case let .unconfigured(issue):
+            issue.summaryMessage
+        case .disabledForTests:
+            "Updates are off in this build."
+        }
+    }
+
+    private var approvalRow: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+            title: "Approve Vetro Host in System Settings > Login Items."
+        ) {
+            HStack(spacing: 8) {
+                Button("Open Login Items") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(.kit())
+                Button("Recheck") {
+                    lifecycleStore.refreshLaunchAtStartupStatus()
+                }
+                .buttonStyle(.kit())
+            }
         }
     }
 }
