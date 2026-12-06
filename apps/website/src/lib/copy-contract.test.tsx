@@ -123,7 +123,7 @@ test("coming in 1.0 and later are only on the tagged answers [control:site-faq-l
     "Can I wake, sleep or lock the Mac?",
     "Does it keep the Mac awake?",
   ];
-  const later = ["Can I use Vetro away from home?", "Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
+  const later = ["Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
     if (comingIn10.includes(item.question)) {
@@ -174,7 +174,20 @@ function labelledCopy(value: unknown, inherited?: unknown): LabelledCopy[] {
   return [...own, ...Object.values(value).flatMap((entry) => labelledCopy(entry, availability))];
 }
 
-test("Tailscale copy has no label, and each wake line says Later [control:site-feature-labels]", () => {
+function laterCopy(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap(laterCopy);
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  if ("availability" in value && value.availability === "later") {
+    return [copyStrings(value).join(" ")];
+  }
+  return Object.values(value).flatMap(laterCopy);
+}
+
+test("Tailscale copy has no label, and each wake line says Later and names the same network [control:site-feature-labels]", () => {
   const copy = labelledCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
   const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
   const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
@@ -188,6 +201,17 @@ test("Tailscale copy has no label, and each wake line says Later [control:site-f
   }
   assert.doesNotMatch(specsComing, /\bwake\b/i);
   assert.match(specsLater, /\bwake\b/i);
+  const laterLines = laterCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  assert.ok(laterLines.length > 0);
+  for (const line of [...laterLines, specsLater]) {
+    assert.match(line, /\bsame network\b/, line);
+  }
+  for (const block of [...scenes, ...faqs, ...guides]) {
+    const words = copyStrings(block).join(" ");
+    if (/\bTailscale\b/.test(words)) {
+      assert.doesNotMatch(words, /\bwake\b/i, words.slice(0, 80));
+    }
+  }
 });
 
 test("the four guides are in the sitemap with their own titles", () => {

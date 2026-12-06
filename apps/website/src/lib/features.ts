@@ -180,7 +180,7 @@ export const featureGroups: readonly FeatureGroup[] = [
       {
         title: "Wake your Mac",
         availability: "later",
-        body: [text("From your iPhone or iPad.")],
+        body: [text("From your iPhone or iPad, on the same network.")],
       },
       {
         title: "Keep the Mac awake",

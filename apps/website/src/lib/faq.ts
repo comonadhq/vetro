@@ -43,7 +43,6 @@ export const faqs = [
       text(
         "Sign in to Tailscale in Vetro. The free tier reaches one Mac this way. With Vetro Personal you can reach more Macs, or use a Cloudflare Tunnel. You don't need the Tailscale app, and you don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. ",
       ),
-      later("If the Mac is asleep, you can wake it. "),
       text("After a restart, sign in on the Mac first."),
     ],
   },
@@ -171,7 +170,7 @@ export const faqs = [
     question: "Can I wake, sleep or lock the Mac?",
     answer: [
       coming("Yes. You can put your Mac to sleep, or lock it, from your iPhone or iPad. "),
-      later("You can wake it from your iPhone or iPad. "),
+      later("You can wake it from your iPhone or iPad on the same network. "),
       text(
         "After a restart, sign in on the Mac first. Vetro doesn't sign in for you, and it doesn't unlock the Mac with a saved password.",
       ),
@@ -185,7 +184,7 @@ export const faqs = [
     question: "Does my Mac need to be on?",
     answer: [
       text("Your Mac needs to be signed in. "),
-      later("If it's asleep, you can wake it from your phone or iPad. "),
+      later("If it's asleep, you can wake it from your phone or iPad on the same network. "),
       text("After a restart, sign in on the Mac first. Vetro doesn't sign in for you."),
     ],
   },

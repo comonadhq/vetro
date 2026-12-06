@@ -291,7 +291,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text("Leave the Mac signed in. "),
-            later("If it goes to sleep, you can wake it from the phone or iPad."),
+            later("If it goes to sleep, you can wake it from the phone or iPad on the same network."),
           ],
         ],
       },
@@ -408,7 +408,6 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            later("If the Mac is asleep, you can wake it. "),
             text("After a restart, sign in on the Mac first. Vetro doesn't sign in for you."),
           ],
         ],

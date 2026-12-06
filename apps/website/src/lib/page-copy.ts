@@ -36,7 +36,6 @@ export const scenes: readonly Scene[] = [
     title: "From the train",
     body: [
       text("You started something on your Mac and left. From your phone, check how it's getting on. "),
-      later("If the Mac is asleep, you can wake it. "),
       text("Away from home, "),
       text("sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
       text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
@@ -85,7 +84,7 @@ export const scenes: readonly Scene[] = [
   {
     title: "Wake it",
     availability: "later",
-    body: [text("Wake a sleeping Mac from your iPhone or iPad.")],
+    body: [text("Wake a sleeping Mac on the same network from your iPhone or iPad.")],
   },
   {
     title: "A Mac with no screen",
@@ -186,7 +185,7 @@ export const specsLine =
 export const specsComing =
   "Dictate into the Mac, hear its sound, send files, and copy between devices. Sleep or lock the Mac, and keep it awake while you're connected. See CPU, memory and free disk space. Clear caches and junk, or uninstall an app, with a preview first.";
 
-export const specsLater = "Wake a sleeping Mac from your iPhone or iPad.";
+export const specsLater = "Wake a sleeping Mac on the same network from your iPhone or iPad.";
 
 export const trademarkCredit =
   "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
