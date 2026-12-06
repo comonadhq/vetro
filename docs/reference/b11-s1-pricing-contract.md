@@ -71,7 +71,7 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 - The website shows Free with 1 Mac at home or over Tailscale, and Personal at $15.99 a year or $39.99 once (`apps/website/src/lib/`).
 - The JSON-LD offers give the prices 0, 15.99 and 39.99 in US dollars (`apps/website/src/lib/json-ld.ts`).
 - The website shows no Tunnels price. It keeps the line "A hosted relay from Comonad is planned for later".
-- `docs/self-building.md` names the Tunnels plan and 0 Cloud Pro.
+- `docs/self-building.md` names the Tunnels plan and no older plan name.
 
 ## Formal model
 
