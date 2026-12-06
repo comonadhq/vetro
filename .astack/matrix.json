@@ -16,10 +16,12 @@
     "docs/reference/host-dmg-release.md",
     "docs/reference/b13-s1-timing-contract.md",
     "docs/reference/website-mac-build-contract.md",
-    "docs/reference/b12-s1-screens-contract.md"
+    "docs/reference/b12-s1-screens-contract.md",
+    "docs/reference/b15-s1-swipes-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+    "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
     "Tests/CoreProtocolTests/CaptureSurfaceTests.swift",
     "Tests/CryptoNoiseTests/PairingPayloadV2Tests.swift",
     "Tests/NetworkAdaptersTests/AuthenticationAndPairingTests.swift",
@@ -40,6 +42,7 @@
     "Tests/CapturePipelineTests/CaptureCongestionFencingTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
     "Tests/InputEngineTests/InputEngineTests.swift",
+    "Tests/InputEngineTests/SystemShortcutTests.swift",
     "Tests/InputEngineTests/SurfaceInputSafetyTests.swift",
     "Tests/VirtualDisplayRuntimeTests/VetroDisplayManagerTests.swift",
     "apps/HostMacTests/KeychainPeerStoreTests.swift",
@@ -85,7 +88,8 @@
     "apps/ClientAppleTests/DeckBarTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
-    "apps/HostMacTests/PairDeviceQRTests.swift"
+    "apps/HostMacTests/PairDeviceQRTests.swift",
+    "apps/ClientAppleTests/TrackpadSwipeTests.swift"
   ],
   "links": [
     {
@@ -590,6 +594,37 @@
       "controls": [
         "pair-qr-decodes",
         "pair-qr-blank-tile"
+      ]
+    },
+    {
+      "criterion": "SHORTCUT-1",
+      "controls": [
+        "system-shortcut-table"
+      ]
+    },
+    {
+      "criterion": "SHORTCUT-2",
+      "controls": [
+        "system-shortcut-new-actions"
+      ]
+    },
+    {
+      "criterion": "SWIPE-1",
+      "controls": [
+        "swipe-restarts-on-finger-change"
+      ]
+    },
+    {
+      "criterion": "SWIPE-2",
+      "controls": [
+        "swipe-maps-each-direction"
+      ]
+    },
+    {
+      "criterion": "WIRE-1",
+      "controls": [
+        "wire-system-actions",
+        "vd-proto-version"
       ]
     }
   ],

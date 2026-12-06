@@ -1,0 +1,59 @@
+# B15/S1 Three- and Four-Finger Swipes Contract
+
+This document gives the facts of the B15/S1 code, each with its file.
+It maps the criteria of B15/S1 to automated controls.
+The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of this change.
+
+## Pure shortcut table and InputEngine gate
+
+- `SystemShortcutTable.systemShortcut(for:)` maps each shortcut-backed `SystemAction` to its macOS virtual keycode and modifier flags (`Sources/InputEngine/SystemShortcutTable.swift`).
+- Spotlight uses 49 with Command, and App Switcher uses 48 with Command. Mission Control uses 126 with Control, Previous Space uses 123, and Next Space uses 124.
+- `appExpose` maps to 125 with Control, `showDesktop` maps to 103 with no modifiers, and `showApps` maps to `nil`.
+- `HeldInputTracker` translates a shortcut-backed `SystemAction` into key-down, key-up, and (when modifiers are non-empty) a modifier clear event (`Sources/InputEngine/HeldInputTracker.swift`).
+- `HeldInputTracker` translates `.systemAction(.showApps)` to `InjectedHIDAction.openAppsView`.
+- `CGEventInjector` removes `postSystemShortcut` and `InjectedHIDAction.systemShortcut`, and handles `.openAppsView` by opening `com.apple.apps.launcher` (`/System/Applications/Apps.app`) through `NSWorkspace` (`Sources/InputEngine/EventInjector.swift`).
+- Every `SystemAction`, including `.showApps`, passes through `InputEngine.validateInputGate` (`Sources/InputEngine/InputEngine.swift`). View-only, forced view-only, and pre-handshake states throw and inject 0 actions.
+
+## Wire protocol version 4
+
+- `SystemAction` defines raw values 1 to 8, adding `appExpose = 6`, `showDesktop = 7`, and `showApps = 8` (`Sources/CoreProtocol/InputEvent.swift`).
+- `InputEvent.decode` accepts raw values 1 to 8 and throws `ProtocolError.valueOutOfRange` for 0 and 9.
+- `ControlMessage.currentProtocolVersion` is 4 (`Sources/CoreProtocol/ControlMessage.swift`).
+- Host `hello` and Client `welcome` keep the exact match rule for version numbers, so a version 3 peer fails with `ProtocolError.unsupportedProtocolVersion(3)`.
+- `MacKeyboardLayout` keeps the five baseline actions on the function row (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`). The three new swipe actions add no keys there.
+- ADR 0011 records protocol version 4, raw values 6 to 8, and the wire reservations of M3 and M4 (`docs/adr/0011-protocol-versions-for-v1-features.md`).
+
+## Client three- and four-finger swipes
+
+- `TrackpadGestureEngine.Mode.swipePending(fingerCount:startCentroid:)` records the active finger count and start centroid (`apps/ClientApple/Input/TrackpadGestureEngine.swift`).
+- When a finger lands or lifts with 3 or more contacts down, `TrackpadGestureEngine` restarts the pending swipe from the new centroid (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
+- When contacts drop below 3 during a pending swipe, the engine returns to `.idle`.
+- `TrackpadGestureEngine.detectSwipe(fingers:from:to:)` maps 3 fingers at 48 pt or more to `.spaceRight` (left), `.spaceLeft` (right), `.missionControl` (up), and `.appExpose` (down).
+- `detectSwipe` maps 4 fingers at 48 pt or more to `.showApps` (up), `.showDesktop` (down), and `.none` (left or right). Five or more fingers emit `.none`.
+- After one action emits, the engine enters `.swipeCommitted` until all contacts lift, so one gesture emits at most one action and 0 haptics.
+
+## Acceptance criteria
+
+- Through `InputEngine.handleInput`, Mission Control posts key 126 with Control, and Spaces post 123 and 124 with Control. Spotlight posts 49 and `appSwitcher` posts 48, both with Command. `postSystemShortcut` and `InjectedHIDAction.systemShortcut` have 0 uses [criterion:SHORTCUT-1].
+- App Exposé posts key 125 with Control and 0 key 48 events. Show Desktop posts key 103. The Apps action emits `.openAppsView` through the `InputEngine` gate. In view-only, forced view-only, and pre-handshake states, each new action injects 0 events [criterion:SHORTCUT-2].
+- 3 fingers down, a fourth finger 200 pt away, and a 1 pt move emit 0 actions. A lift from 4 fingers to 3 and a 1 pt move also emit 0 actions. 3 remaining fingers that move 64 pt emit 1 action [criterion:SWIPE-1].
+- A three-finger swipe of 64 pt down emits `appExpose` and 0 `appSwitcher`. Up emits `missionControl`, left emits `spaceRight`, and right emits `spaceLeft`. Four fingers up emit `showApps`, down emit `showDesktop`, and left or right emit 0 actions. Each swipe emits at most 1 action and 0 haptics [criterion:SWIPE-2].
+- All eight `SystemAction` values round-trip on the wire, and raw values 0 and 9 fail with `valueOutOfRange`. A `hello` or `welcome` of version 3 fails with `unsupportedProtocolVersion(3)` [criterion:WIRE-1].
+
+## Controls
+
+| Criterion | Control | Test file | Test |
+|---|---|---|---|
+| SHORTCUT-1 | `system-shortcut-table` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "System actions inject key events from the shortcut table" |
+| SHORTCUT-2 | `system-shortcut-new-actions` | `Tests/InputEngineTests/SystemShortcutTests.swift` | "App Expose, Show Desktop, and Apps inject through the gate" |
+| SWIPE-1 | `swipe-restarts-on-finger-change` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Pending swipe restarts from the new centroid on finger change" |
+| SWIPE-2 | `swipe-maps-each-direction` | `apps/ClientAppleTests/TrackpadSwipeTests.swift` | "Three- and four-finger swipes map each direction to one action" |
+| WIRE-1 | `wire-system-actions` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All eight SystemAction values round-trip and raw values 0 and 9 fail" |
+| WIRE-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
+
+## Formal model
+
+- `formal/HostInputSafety.tla` models the Host input gate across active Session state, view-only, forced view-only, and Accessibility trust.
+- `NoInjectionWhenBlocked` holds: no input action injects when the Session is inactive, view-only, forced view-only, or untrusted.
+- `NoStuckInputsWhenInactiveOrViewOnly` and `ForcedViewOnlyDisablesInput` hold across disconnect, revocation, stop hosting, and Accessibility loss.
+- The model has no touch centroids, swipe directions, or `SystemAction` raw values. The Client swipe tests, CoreProtocol codec tests, and InputEngine shortcut tests cover them.
