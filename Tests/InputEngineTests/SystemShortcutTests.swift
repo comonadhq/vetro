@@ -85,6 +85,17 @@ struct SystemShortcutTests {
             }
             #expect(untrustedInjector.recordedActions().isEmpty)
 
+            let localDisabledInjector = ShortcutRecordingInjector()
+            let localDisabledEngine = InputEngine(
+                injector: localDisabledInjector,
+                permissionChecker: AlwaysTrustedChecker()
+            )
+            await localDisabledEngine.setInputEnabled(false)
+            await #expect(throws: InputEngineError.protocolViolation(.inputDisabledByHost)) {
+                try await localDisabledEngine.handleInput(.systemAction(action), sessionPhase: activePhase)
+            }
+            #expect(localDisabledInjector.recordedActions().isEmpty)
+
             let preHandshakeInjector = ShortcutRecordingInjector()
             let preHandshakeEngine = InputEngine(
                 injector: preHandshakeInjector,
