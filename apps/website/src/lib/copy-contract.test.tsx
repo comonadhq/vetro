@@ -65,10 +65,14 @@ test("the download is a Mac build with the protocol version of the current iPhon
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
   assert.equal(protocolVersion(released), protocolVersion(current));
-  assert.equal(
-    site.dmgUrl,
-    `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
+  const footerReleaseLinks = [...renderToStaticMarkup(<SiteFooter />).matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map(
+    (match) => match[1],
   );
+  assert.deepEqual(footerReleaseLinks, [
+    `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
+    `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`,
+    "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml",
+  ]);
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
   assert.match(heroBeta, /isn't on the App Store yet/);
