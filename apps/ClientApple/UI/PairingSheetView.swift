@@ -300,7 +300,7 @@ private extension PairingSheetView {
             Button {
                 page = .manual
             } label: {
-                Text("Enter Details Instead")
+                Text(QRCameraScannerView.manualEntryButtonTitle)
                     .font(.body.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 30)
             }
