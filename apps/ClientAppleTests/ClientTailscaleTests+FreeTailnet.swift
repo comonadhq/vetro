@@ -173,6 +173,43 @@ extension ClientTailscaleTests {
         #expect(store.upgradePromptReason == .additionalHost)
     }
 
+    @Test(
+        "The Tailscale page names the included Mac on Free with 2 Hosts and each paired Mac on Personal",
+        arguments: [
+            (
+                ClientSubscriptionTier.free,
+                "Sign in once on this device. Vetro then reaches Studio Mac from anywhere.",
+                "Turn on remote access to reach Studio Mac from anywhere."
+            ),
+            (
+                .personalLifetime,
+                "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
+                "Turn on remote access to reach your Macs from anywhere."
+            )
+        ]
+    )
+    func tailnetPageCopyNamesWhatTheTierReaches(tier: ClientSubscriptionTier, signInLine: String, offLine: String)
+        async throws {
+        let billingClient = CountingStoreKitClient()
+        if tier == .personalLifetime {
+            billingClient.setVerifiedProductIDs([StoreKitProductID.personalLifetime.rawValue])
+        }
+        let store = try makeStore(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            transportFactory: { _ in RecordingRouteTransport() },
+            tailnetSettings: makeIsolatedTailnetSettings()
+        )
+        await store.refreshEntitlement()
+        _ = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey)
+
+        #expect(store.entitlementSnapshot.tier == tier)
+        #expect(store.tailnetPageStatus().line == signInLine)
+        await store.setRemoteAccessOn(false)
+        #expect(store.tailnetPageStatus().line == offLine)
+    }
+
     @Test("A lapse to Free keeps the active tailnet Session of the included Host")
     func lapseKeepsTheIncludedHostTailnetSession() async throws {
         let lapsed = try await connectOverTailnetThenLapse(toExtraHost: false)

@@ -97,7 +97,8 @@ extension WorkspaceStore {
         TailnetPageStatus(
             isRemoteAccessOn: isRemoteAccessOn,
             node: reachNodeState,
-            isStalled: isStalled
+            isStalled: isStalled,
+            onlyReachableMacName: pairedHosts.count > 1 ? freeIncludedHostName() : nil
         )
     }
 

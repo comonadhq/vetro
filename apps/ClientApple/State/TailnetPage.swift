@@ -17,27 +17,32 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
+    init(
+        isRemoteAccessOn: Bool,
+        node: TailnetNodeState,
+        isStalled: Bool = false,
+        onlyReachableMacName: String? = nil
+    ) {
         guard isRemoteAccessOn else {
             self.init(
                 word: "Off",
                 title: "Remote access is off",
-                line: "Turn on remote access to reach your Macs from anywhere.",
+                line: "Turn on remote access to reach \(onlyReachableMacName ?? "your Macs") from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )
             return
         }
-        self.init(node: node, isStalled: isStalled)
+        self.init(node: node, isStalled: isStalled, reachedMacs: onlyReachableMacName ?? "your paired Macs")
     }
 
-    private init(node: TailnetNodeState, isStalled: Bool) {
+    private init(node: TailnetNodeState, isStalled: Bool, reachedMacs: String) {
         switch node {
         case .stopped, .signedOut(.notSignedIn):
             self.init(
                 word: "Signed out",
                 title: "Sign in to your tailnet",
-                line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
+                line: "Sign in once on this device. Vetro then reaches \(reachedMacs) from anywhere.",
                 action: .signIn,
                 showsProgress: false
             )

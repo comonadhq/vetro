@@ -81,6 +81,10 @@ extension WorkspaceStore {
         effectiveEntitlement().accessLevel(for: host, in: pairedHosts)
     }
 
+    func freeIncludedHostName() -> String? {
+        effectiveEntitlement().includedHost(in: pairedHosts)?.hostName
+    }
+
     func hostAllowance(forHostPublicKeyHex publicKeyHex: String) -> HostAllowance {
         effectiveEntitlement().hostAllowance(forHostPublicKeyHex: publicKeyHex, in: pairedHosts)
     }

@@ -199,8 +199,11 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         return existingHosts.contains { $0.publicKeyHex == publicKeyHex }
     }
 
-    private func includedHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
-        hosts.min { lhs, rhs in
+    func includedHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
+        guard tier == .free else {
+            return nil
+        }
+        return hosts.min { lhs, rhs in
             if lhs.pairedAtUnixSeconds != rhs.pairedAtUnixSeconds {
                 return lhs.pairedAtUnixSeconds < rhs.pairedAtUnixSeconds
             }
