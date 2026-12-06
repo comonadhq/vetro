@@ -271,28 +271,21 @@ public extension HostQuicServer {
 }
 
 enum HostQuicIngress: Sendable {
-    case network(remoteAddress: @Sendable (NWConnection) -> String?)
+    case network(remoteAddress: @Sendable (NWConnection) -> String?, localHost: NWEndpoint.Host? = nil)
     case tailnetRelay(any TailnetNodeDriver)
 
     func makeListener(port: UInt16) throws(NetworkAdapterError) -> NWListener {
         switch self {
-        case .network:
-            return try makeHostNWListener(port: port)
+        case let .network(_, localHost):
+            try makeHostNWListener(port: port, localHost: localHost)
         case .tailnetRelay:
-            let parameters = try makeHostQuicParameters()
-            let localPort: NWEndpoint.Port = port == 0 ? .any : NWEndpoint.Port(integerLiteral: port)
-            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: localPort)
-            do {
-                return try NWListener(using: parameters)
-            } catch {
-                throw .listenerFailed(error.localizedDescription)
-            }
+            try makeHostNWListener(port: port, localHost: .ipv4(.loopback))
         }
     }
 
     func source(of connection: NWConnection) -> (remoteAddress: String?, relayFlow: RelayFlow?) {
         switch self {
-        case let .network(remoteAddress):
+        case let .network(remoteAddress, _):
             return (remoteAddress(connection), nil)
         case let .tailnetRelay(driver):
             let flow = classifyRelayFlow(connection.endpoint, driver: driver)

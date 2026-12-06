@@ -60,7 +60,11 @@ struct HostDisplayFocusRound3Tests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeRound3Controller(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, sessionID) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
 
         let selectReq = UUID()
@@ -111,7 +115,11 @@ struct HostDisplayFocusRound3Tests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeRound3Controller(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
 
         let viewport = try ViewportPixels(width: 2360, height: 1640)
@@ -167,7 +175,11 @@ struct HostDisplayFocusRound3Tests {
         let captureDouble = try HostSurfaceCaptureDouble(displays: [physical], windows: [makeNotesWindowEntry()])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeRound3Controller(
+            hostKey: hostKey,
+            captureDouble: captureDouble,
+            vdProvider: vdProvider
+        )
         let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
 
         let listReq = UUID()
@@ -271,8 +283,8 @@ extension HostDisplayFocusRound3Tests {
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,
         vdProvider: any VirtualDisplayProviding
-    ) -> HostSessionController {
-        HostSessionController(
+    ) throws -> HostSessionController {
+        try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -284,7 +296,8 @@ extension HostDisplayFocusRound3Tests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             virtualDisplayManager: vdProvider,
-            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
     }
 
@@ -343,7 +356,7 @@ extension HostDisplayFocusRound3Tests {
             pollInterval: .milliseconds(10)
         )
         let hostKey = NoisePrivateKey()
-        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let controller = try makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
         let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
         let arbiter = try #require(controller.sessionArbiter)
 
@@ -403,7 +416,7 @@ extension HostDisplayFocusRound3Tests {
             pollInterval: .milliseconds(10)
         )
         let hostKey = NoisePrivateKey()
-        let controller = makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let controller = try makeRound3Controller(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
         let (client, _) = try await pairAndGreetRound3(controller: controller, hostKey: hostKey)
 
         let viewport = try ViewportPixels(width: 2360, height: 1640)

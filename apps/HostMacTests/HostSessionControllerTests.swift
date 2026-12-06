@@ -15,7 +15,7 @@ import TransportCore
 struct HostSessionControllerTests {
     @Test("QR Pairing, video, input release on view-only, and revocation work [control:host-ui-pairing-badge]")
     func qrPairingVideoViewOnlyAndRevocationEndToEnd() async throws {
-        let fixture = makeHostFixture(accessibilityTrusted: true)
+        let fixture = try makeHostFixture(accessibilityTrusted: true)
         let controller = fixture.controller
         var badgeEvents: [(Bool, Bool)] = []
         controller.setSharingBadgeObserver { visible, viewOnly in
@@ -88,7 +88,7 @@ struct HostSessionControllerTests {
     @Test("Manual Pairing exposes details, verifies matching SAS, and clears badge on stop")
     func manualPairingApprovesSASAndClearsBadgeOnStop() async throws {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -96,7 +96,8 @@ struct HostSessionControllerTests {
             captureSource: StubDisplayCaptureSource(displays: [display]),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true)
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -146,7 +147,7 @@ struct HostSessionControllerTests {
         let screenChecker = StubScreenRecordingChecker(granted: true)
         let hostKey = NoisePrivateKey()
 
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -155,7 +156,8 @@ struct HostSessionControllerTests {
             inputInjector: injector,
             accessibilityChecker: accessChecker,
             screenRecordingChecker: screenChecker,
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
 
         try await controller.startHosting(port: 0)

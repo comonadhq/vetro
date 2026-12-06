@@ -60,7 +60,7 @@ struct HostDisplayFocusRound4Tests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
         let arbiter = try #require(controller.sessionArbiter)
 
@@ -211,7 +211,7 @@ struct HostDisplayFocusRound4Tests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
 
         let selectReq = UUID()
@@ -275,7 +275,7 @@ struct HostDisplayFocusRound4Tests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2, d3])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey)
 
         let selectReq = UUID()
@@ -316,7 +316,7 @@ extension HostDisplayFocusRound4Tests {
             pollInterval: .milliseconds(10)
         )
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: manager)
         let (client, sessionID) = try await pairAndGreet(controller: controller, hostKey: hostKey)
         let viewport = try ViewportPixels(width: 2360, height: 1640)
         let createReq = UUID()
@@ -356,8 +356,8 @@ extension HostDisplayFocusRound4Tests {
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,
         vdProvider: any VirtualDisplayProviding
-    ) -> HostSessionController {
-        HostSessionController(
+    ) throws -> HostSessionController {
+        try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -369,7 +369,8 @@ extension HostDisplayFocusRound4Tests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             virtualDisplayManager: vdProvider,
-            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
     }
 

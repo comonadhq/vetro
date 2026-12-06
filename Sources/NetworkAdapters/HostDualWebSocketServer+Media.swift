@@ -377,13 +377,11 @@ extension HostDualWebSocketServer {
 
     func pruneExpiredBinds() {
         let now = clock()
-        let monotonicNow = ContinuousClock.now
         for (bindID, bind) in pendingMediaBinds where now > bind.expiresAtUnixSeconds {
             pendingMediaBinds.removeValue(forKey: bindID)
             bind.bindWaiter?.resume(returning: .failure(.dualWebSocketMediaBindFailed("media bind expired")))
         }
-        for (bindID, bind) in pendingProbeBinds
-            where now > bind.expiresAtUnixSeconds || monotonicNow > bind.expiresAtMonotonic {
+        for (bindID, bind) in pendingProbeBinds where now > bind.expiresAtUnixSeconds || bind.deadline.hasPassed() {
             pendingProbeBinds.removeValue(forKey: bindID)
             bind.cleanupTask.cancel()
         }

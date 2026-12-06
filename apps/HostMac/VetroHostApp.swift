@@ -39,18 +39,24 @@ enum HostAppBootstrap {
     @MainActor
     static func makeInitialController(
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        liveDefaults: UserDefaults,
         identityStore: @autoclosure () -> HostIdentityStore = HostIdentityStore(),
         tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore()
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
+            guard let testDefaults = UserDefaults(suiteName: "uk.co.comonad.vetro.host.test-host.\(UUID().uuidString)")
+            else {
+                preconditionFailure("A UUID suite name is never the app domain or the global domain.")
+            }
             return HostSessionController(
                 hostStaticKey: NoisePrivateKey(),
                 enableBonjour: false,
                 peerStore: InMemoryPeerStore(),
-                virtualDisplayManager: PhysicalDisplayOnly()
+                virtualDisplayManager: PhysicalDisplayOnly(),
+                tailnetSettings: HostTailnetSettings(defaults: testDefaults)
             )
         }
-        let tailnetSettings = HostTailnetSettings()
+        let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
             virtualDisplayManager: VetroDisplayManager(),
@@ -144,7 +150,7 @@ struct VetroHostApp: App {
     private let presentsRemoteSetupAtLaunch: Bool
 
     init() {
-        let initialController = HostAppBootstrap.makeInitialController()
+        let initialController = HostAppBootstrap.makeInitialController(liveDefaults: .standard)
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)

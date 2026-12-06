@@ -417,7 +417,7 @@ extension HostCloudflareTests {
             clock: { clockGate.tick() },
             pollIntervalSeconds: 60.0
         )
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -429,6 +429,7 @@ extension HostCloudflareTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             cloudflaredSupervisor: supervisor,
             clock: { 1_800_000_000 }
         )

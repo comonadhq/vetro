@@ -239,18 +239,15 @@ func makeFailoverWelcomeFrame(hostName: String) throws(NetworkAdapterError) -> W
 }
 
 @MainActor
-func waitUntilFailoverCondition(
-    timeout: Duration = .seconds(3),
-    condition: @MainActor () async -> Bool
-) async throws {
-    let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
-        if await condition() {
-            return
+func waitUntilFailoverCondition(condition: @MainActor () async -> Bool) async throws {
+    while await !condition() {
+        do {
+            try await Task.sleep(for: .milliseconds(10))
+        } catch {
+            Issue.record("The failover condition did not hold before the suite time limit cancelled the test")
+            throw error
         }
-        try await Task.sleep(for: .milliseconds(10))
     }
-    Issue.record("Timed out waiting for failover condition")
 }
 
 final class AtomicBox<Value: Sendable>: Sendable {

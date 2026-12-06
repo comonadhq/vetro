@@ -2,6 +2,17 @@ import CryptoNoise
 import Foundation
 
 extension HostDualWebSocketServer {
+    struct ProbeBindDeadline: Sendable {
+        let hasPassed: @Sendable () -> Bool
+        let wait: @Sendable () async throws -> Void
+
+        init(after ttl: Duration, on clock: some Clock<Duration>) {
+            let deadline = clock.now.advanced(by: ttl)
+            hasPassed = { clock.now > deadline }
+            wait = { try await clock.sleep(until: deadline, tolerance: nil) }
+        }
+    }
+
     var pendingProbeBindCount: Int {
         pendingProbeBinds.count
     }
@@ -14,10 +25,10 @@ extension HostDualWebSocketServer {
             evicted.cleanupTask.cancel()
         }
         let bindID = subsession.bindID
-        let ttl = probeBindTTL
+        let deadline = ProbeBindDeadline(after: probeBindTTL, on: probeBindClock)
         let cleanupTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: ttl)
+                try await deadline.wait()
             } catch {
                 return
             }
@@ -27,7 +38,7 @@ extension HostDualWebSocketServer {
             bindingToken: subsession.bindingToken,
             mediaTransport: subsession.mediaSession,
             expiresAtUnixSeconds: clock() + Self.probeBindTTLSeconds,
-            expiresAtMonotonic: ContinuousClock.now + ttl,
+            deadline: deadline,
             cleanupTask: cleanupTask
         )
     }
@@ -48,7 +59,7 @@ extension HostDualWebSocketServer {
             return
         }
         pending.cleanupTask.cancel()
-        guard clock() <= pending.expiresAtUnixSeconds, ContinuousClock.now <= pending.expiresAtMonotonic else {
+        guard clock() <= pending.expiresAtUnixSeconds, !pending.deadline.hasPassed() else {
             await rejectMediaBind(on: stream)
             return
         }

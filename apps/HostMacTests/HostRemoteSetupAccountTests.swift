@@ -272,8 +272,9 @@ extension HostRemoteSetupTests {
         )
         let driver = try HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: makeTailnetSelf())))
         let clock = HostManualClock()
-        let controller = makeRemoteSetupHost(
+        let controller = try makeRemoteSetupHost(
             hostTailnet: makeFakeHostTailnet(driver: driver),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             peerStore: peerStore,
             remoteSetupClock: clock
         )
