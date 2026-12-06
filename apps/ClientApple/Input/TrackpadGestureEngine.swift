@@ -25,7 +25,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     static let twoFingerTapMaxDurationSeconds: TimeInterval = 0.30
     static let tapMaxDriftPoints: CGFloat = 10.0
     static let twoFingerTapMaxDriftPoints: CGFloat = 12.0
-    static let threeFingerSwipeThresholdPoints: CGFloat = 48.0
+    static let swipeThresholdPoints: CGFloat = 48.0
 
     struct HoldCueState: Equatable {
         let anchorTouchID: Int
@@ -48,8 +48,8 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case dragging(anchorTouchID: Int, dragTouchID: Int)
         case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
-        case threeFingerPending(startCentroid: CGPoint)
-        case threeFingerCommitted
+        case swipePending(fingerCount: Int, startCentroid: CGPoint)
+        case swipeCommitted
     }
 
     var activeTouches: [Int: CGPoint] = [:]

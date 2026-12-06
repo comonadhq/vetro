@@ -19,7 +19,7 @@ extension TrackpadGestureEngine {
                     )
                 )
             } else if count >= 3 {
-                mode = .threeFingerPending(startCentroid: currentCentroid())
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             }
         case let .holdCueArmed(cue) where cue.dragTouchID == nil:
             if let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
@@ -28,9 +28,13 @@ extension TrackpadGestureEngine {
                 )
             }
         case .twoFingerCandidate where count >= 3:
-            mode = .threeFingerPending(startCentroid: currentCentroid())
+            mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+        case let .swipePending(fingerCount, _):
+            if count != fingerCount {
+                mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
+            }
         case .singleFingerMove, .holdCueArmed, .dragging, .twoFingerCandidate,
-             .twoFingerScroll, .threeFingerPending, .threeFingerCommitted:
+             .twoFingerScroll, .swipeCommitted:
             break
         }
     }
@@ -54,7 +58,7 @@ extension TrackpadGestureEngine {
             )
         }
         if touchCount >= 3 {
-            return .threeFingerPending(startCentroid: currentCentroid())
+            return .swipePending(fingerCount: touchCount, startCentroid: currentCentroid())
         }
         return .idle
     }
@@ -100,9 +104,9 @@ extension TrackpadGestureEngine {
             handleTwoFingerCandidateMove(candidate: candidate, previousCentroid: previousCentroid)
         case .twoFingerScroll:
             emitScroll(dx: currentCentroid().x - previousCentroid.x, dy: currentCentroid().y - previousCentroid.y)
-        case let .threeFingerPending(startCentroid):
-            handleThreeFingerMove(startCentroid: startCentroid)
-        case .idle, .threeFingerCommitted:
+        case let .swipePending(fingerCount, startCentroid):
+            handleThreeFingerMove(fingerCount: fingerCount, startCentroid: startCentroid)
+        case .idle, .swipeCommitted:
             .empty
         }
     }
@@ -202,13 +206,14 @@ extension TrackpadGestureEngine {
         }
     }
 
-    mutating func handleThreeFingerMove(startCentroid: CGPoint) -> TrackpadGestureOutput {
-        guard activeTouches.count >= 3,
+    mutating func handleThreeFingerMove(fingerCount: Int, startCentroid: CGPoint) -> TrackpadGestureOutput {
+        guard activeTouches.count == fingerCount,
+              activeTouches.count >= 3,
               let action = Self.detectThreeFingerSwipe(from: startCentroid, to: currentCentroid())
         else {
             return .empty
         }
-        mode = .threeFingerCommitted
+        mode = .swipeCommitted
         return TrackpadGestureOutput(events: [.systemAction(action)], haptic: nil)
     }
 
@@ -305,11 +310,8 @@ extension TrackpadGestureEngine {
         case let .holdCueArmed(cue):
             finishHoldCueArmed(cue: cue, endedSamples: endedSamples, cursor: &cursor)
             return .empty
-        case .twoFingerScroll, .threeFingerPending, .singleFingerMove, .threeFingerCommitted, .idle:
-            if activeTouches.count < minimumContacts(for: mode) {
-                mode = .idle
-                cursor.resetCueAndDrag()
-            }
+        case .twoFingerScroll, .swipePending, .singleFingerMove, .swipeCommitted, .idle:
+            finishActiveContacts(cursor: &cursor)
             return .empty
         }
     }
@@ -318,10 +320,19 @@ extension TrackpadGestureEngine {
         switch currentMode {
         case .twoFingerScroll:
             2
-        case .threeFingerPending:
+        case .swipePending:
             3
         default:
             1
+        }
+    }
+
+    mutating func finishActiveContacts(cursor: inout PredictedCursorState) {
+        if activeTouches.count < minimumContacts(for: mode) {
+            mode = .idle
+            cursor.resetCueAndDrag()
+        } else if case let .swipePending(fingerCount, _) = mode, activeTouches.count != fingerCount {
+            mode = .swipePending(fingerCount: activeTouches.count, startCentroid: currentCentroid())
         }
     }
 
@@ -390,10 +401,10 @@ extension TrackpadGestureEngine {
     static func detectThreeFingerSwipe(from start: CGPoint, to end: CGPoint) -> SystemAction? {
         let dx = end.x - start.x
         let dy = end.y - start.y
-        if abs(dx) >= abs(dy), abs(dx) >= threeFingerSwipeThresholdPoints {
+        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
             return dx < 0 ? .spaceRight : .spaceLeft
         }
-        if abs(dy) > abs(dx), abs(dy) >= threeFingerSwipeThresholdPoints {
+        if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
             return dy < 0 ? .missionControl : .appSwitcher
         }
         return nil
