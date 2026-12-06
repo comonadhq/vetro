@@ -22,7 +22,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
-        case .scroll, .key, .dictatedText, .systemAction:
+        case .scroll, .key, .dictatedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -38,14 +38,14 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, _, _):
             guard let mappedPoint else { return [] }
             return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
-        case let .scroll(deltaX, deltaY, isPrecise):
+        case let .scroll(deltaX, deltaY, isPrecise, _):
             return [.scroll(
                 deltaX: Double(deltaX),
                 deltaY: Double(deltaY),
                 isPrecise: isPrecise,
                 location: mappedPoint
             )]
-        case .key, .dictatedText, .systemAction:
+        case .key, .dictatedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -77,7 +77,7 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
         switch event {
-        case let .scroll(deltaX, deltaY, isPrecise):
+        case let .scroll(deltaX, deltaY, isPrecise, _):
             return [.scroll(deltaX: Double(deltaX), deltaY: Double(deltaY), isPrecise: isPrecise)]
         case let .key(scancode, isDown, modifiers):
             if isDown {
@@ -104,7 +104,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 actions.append(.modifierFlags([]))
             }
             return actions
-        case .pointerMove, .pointerButton:
+        case .pointerMove, .pointerButton, .contentZoom:
             return []
         }
     }

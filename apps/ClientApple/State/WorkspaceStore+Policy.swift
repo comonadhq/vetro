@@ -453,7 +453,7 @@ extension WorkspaceStore {
             } else {
                 dispatchedHeldButtons.remove(button)
             }
-        case .pointerMove, .scroll, .dictatedText, .systemAction:
+        case .pointerMove, .scroll, .dictatedText, .systemAction, .contentZoom:
             break
         }
     }

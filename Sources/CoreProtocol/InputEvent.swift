@@ -31,15 +31,80 @@ public enum SystemAction: UInt8, CaseIterable, Equatable, Sendable {
     case showApps = 8
 }
 
+public enum ScrollPhase: UInt8, CaseIterable, Equatable, Sendable {
+    case began = 1
+    case changed = 2
+    case ended = 3
+    case cancelled = 4
+    case mayBegin = 5
+}
+
+public enum ScrollMomentumPhase: UInt8, CaseIterable, Equatable, Sendable {
+    case began = 1
+    case changed = 2
+    case ended = 3
+}
+
+public enum ScrollGesturePhase: Equatable, Sendable {
+    case none
+    case active(ScrollPhase)
+    case momentum(ScrollMomentumPhase)
+
+    public var scrollPhaseByte: UInt8 {
+        switch self {
+        case let .active(phase):
+            phase.rawValue
+        case .none, .momentum:
+            0
+        }
+    }
+
+    public var momentumPhaseByte: UInt8 {
+        switch self {
+        case let .momentum(phase):
+            phase.rawValue
+        case .none, .active:
+            0
+        }
+    }
+
+    static func decode(scrollByte: UInt8, momentumByte: UInt8) throws(ProtocolError) -> Self {
+        switch (scrollByte, momentumByte) {
+        case (0, 0):
+            return .none
+        case let (rawPhase, 0):
+            guard let phase = ScrollPhase(rawValue: rawPhase) else {
+                throw .valueOutOfRange("unknown scroll phase \(rawPhase)")
+            }
+            return .active(phase)
+        case let (0, rawMomentum):
+            guard let momentum = ScrollMomentumPhase(rawValue: rawMomentum) else {
+                throw .valueOutOfRange("unknown scroll momentum phase \(rawMomentum)")
+            }
+            return .momentum(momentum)
+        default:
+            throw .valueOutOfRange("scroll cannot carry active and momentum phase together")
+        }
+    }
+}
+
+public enum ContentZoomPhase: UInt8, CaseIterable, Equatable, Sendable {
+    case began = 1
+    case changed = 2
+    case ended = 3
+    case cancelled = 4
+}
+
 public enum InputEvent: Equatable, Sendable {
     public static let maxDictatedBytes = 4096
 
     case pointerMove(normalizedX: Float, normalizedY: Float)
     case pointerButton(button: MouseButton, isDown: Bool, normalizedX: Float, normalizedY: Float)
-    case scroll(deltaX: Float, deltaY: Float, isPrecise: Bool)
+    case scroll(deltaX: Float, deltaY: Float, isPrecise: Bool, phase: ScrollGesturePhase = .none)
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case dictatedText(String)
     case systemAction(SystemAction)
+    case contentZoom(phase: ContentZoomPhase, magnificationDelta: Float)
 
     private enum Tag: UInt8 {
         case pointerMove = 1
@@ -48,6 +113,7 @@ public enum InputEvent: Equatable, Sendable {
         case key = 4
         case dictatedText = 5
         case systemAction = 6
+        case contentZoom = 7
     }
 
     public func encode() throws(ProtocolError) -> Data {
@@ -67,7 +133,7 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeBool(isDown)
             writer.writeFloat(x)
             writer.writeFloat(y)
-        case let .scroll(dx, dy, isPrecise):
+        case let .scroll(dx, dy, isPrecise, phase):
             guard dx.isFinite, dy.isFinite else {
                 throw .valueOutOfRange("scroll delta must be finite")
             }
@@ -75,6 +141,8 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeFloat(dx)
             writer.writeFloat(dy)
             writer.writeBool(isPrecise)
+            writer.writeUInt8(phase.scrollPhaseByte)
+            writer.writeUInt8(phase.momentumPhaseByte)
         case let .key(scancode, isDown, modifiers):
             writer.writeUInt8(Tag.key.rawValue)
             writer.writeUInt16(scancode)
@@ -86,6 +154,13 @@ public enum InputEvent: Equatable, Sendable {
         case let .systemAction(action):
             writer.writeUInt8(Tag.systemAction.rawValue)
             writer.writeUInt8(action.rawValue)
+        case let .contentZoom(phase, magnificationDelta):
+            guard magnificationDelta.isFinite else {
+                throw .valueOutOfRange("magnification delta must be finite")
+            }
+            writer.writeUInt8(Tag.contentZoom.rawValue)
+            writer.writeUInt8(phase.rawValue)
+            writer.writeFloat(magnificationDelta)
         }
         return writer.data
     }
@@ -124,7 +199,10 @@ public enum InputEvent: Equatable, Sendable {
             let dx = try reader.readFloat()
             let dy = try reader.readFloat()
             let isPrecise = try reader.readBool()
-            return .scroll(deltaX: dx, deltaY: dy, isPrecise: isPrecise)
+            let rawPhase = try reader.readUInt8()
+            let rawMomentum = try reader.readUInt8()
+            let phase = try ScrollGesturePhase.decode(scrollByte: rawPhase, momentumByte: rawMomentum)
+            return .scroll(deltaX: dx, deltaY: dy, isPrecise: isPrecise, phase: phase)
         case .key:
             let scancode = try reader.readUInt16()
             let isDown = try reader.readBool()
@@ -138,6 +216,13 @@ public enum InputEvent: Equatable, Sendable {
                 throw .valueOutOfRange("unknown system action \(rawAction)")
             }
             return .systemAction(action)
+        case .contentZoom:
+            let rawPhase = try reader.readUInt8()
+            guard let phase = ContentZoomPhase(rawValue: rawPhase) else {
+                throw .valueOutOfRange("unknown content zoom phase \(rawPhase)")
+            }
+            let delta = try reader.readFloat()
+            return .contentZoom(phase: phase, magnificationDelta: delta)
         }
     }
 
