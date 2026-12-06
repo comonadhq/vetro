@@ -48,20 +48,11 @@ struct SystemShortcutTests {
         let exposeInjector = ShortcutRecordingInjector()
         let exposeEngine = InputEngine(injector: exposeInjector, permissionChecker: AlwaysTrustedChecker())
         try await exposeEngine.handleInput(.systemAction(.appExpose), sessionPhase: activePhase)
-        let exposeActions = exposeInjector.recordedActions()
-        #expect(exposeActions == [
+        #expect(exposeInjector.recordedActions() == [
             .key(scancode: 125, isDown: true, modifiers: [.control]),
             .key(scancode: 125, isDown: false, modifiers: [.control]),
             .modifierFlags([])
         ])
-        #expect(
-            exposeActions.contains { action in
-                if case .key(scancode: 48, _, _) = action {
-                    return true
-                }
-                return false
-            } == false
-        )
 
         let desktopInjector = ShortcutRecordingInjector()
         let desktopEngine = InputEngine(injector: desktopInjector, permissionChecker: AlwaysTrustedChecker())
