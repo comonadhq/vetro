@@ -287,7 +287,7 @@ extension QRScannerAdapter {
     ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, route: TransportRoute) {
         var lastError: NetworkAdapterError?
         var routeDenial = plan.routeDenial
-        var hasUnresolvedRoute = false
+        var hasUnresolvedTailnetRoute = false
         var isDeniedByTailnetHost = false
         var cloudflareAuthFailure: (hostname: String, reason: String)?
         for route in plan.dialRoutes {
@@ -296,8 +296,8 @@ extension QRScannerAdapter {
                 throw .transportFailed("Pairing cancelled.")
             }
             let resolution = await resolveDialTarget(route, hostKey: plan.hostPublicKey, context: context)
-            if case .unresolvable = resolution {
-                hasUnresolvedRoute = true
+            if case .unresolvable(.tailnet) = resolution {
+                hasUnresolvedTailnetRoute = true
             }
             let outcome = await dispatchPairingResolution(
                 resolution,
@@ -334,7 +334,7 @@ extension QRScannerAdapter {
         if isDeniedByTailnetHost {
             throw .tailnetPeerDenied
         }
-        if let routeDenial, !hasUnresolvedRoute {
+        if let routeDenial, !hasUnresolvedTailnetRoute {
             throw .routeNeedsPersonal(routeDenial)
         }
         throw .transportFailed("\(lastError ?? .connectionClosed)")

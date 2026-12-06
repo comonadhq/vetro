@@ -36,6 +36,25 @@ extension ClientPairingTests {
         #expect(await transport.pairCalls.map(\.host) == ["192.168.1.40", "192.168.1.40"])
     }
 
+    @Test("On Free, an unresolved LAN name still lets the Cloudflare route of the QR open its upgrade prompt")
+    func unresolvedLANNameKeepsTheCloudflareDenial() async throws {
+        let backend = FakeClientKeychainBackend()
+        let context = PairingExecutionContext(
+            hostStore: PairedHostStore(backend: backend),
+            identityStore: ClientIdentityStore(backend: backend),
+            clientName: "Alex iPhone",
+            nowUnixSeconds: 1500,
+            hostAllowance: { _ in .free(.included) },
+            hostAddressResolver: { _ in [] },
+            transportFactory: { _ in FakePairingTransport(pairError: .requestTimedOut) }
+        )
+        let payload = try Self.payload(endpoints: ["lan://studio-mac.local:54321", "cf://studio.example.com"])
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
+            _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)
+        }
+    }
+
     @Test("A lapse while the Mac approves a tailnet pairing saves no Host and gives the route denial")
     func lapseDuringApprovalSavesNoHost() async throws {
         let allowance = Mutex(HostAllowance.personal)
