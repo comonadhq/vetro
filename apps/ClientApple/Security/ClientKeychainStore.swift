@@ -293,12 +293,26 @@ actor PairedHostStore {
         }
     }
 
-    func saveHost(_ record: PairedHostRecord) throws(ClientKeychainError) {
+    @discardableResult
+    func saveHost(_ record: PairedHostRecord) throws(ClientKeychainError) -> PairedHostRecord {
         var hosts = try loadHosts()
+        let saved = hosts.first { $0.publicKeyHex == record.publicKeyHex }.map { firstPairing in
+            PairedHostRecord(
+                hostName: record.hostName,
+                publicKeyHex: record.publicKeyHex,
+                endpoints: record.endpoints,
+                pairedAtUnixSeconds: firstPairing.pairedAtUnixSeconds,
+                lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
+                groupID: record.groupID ?? firstPairing.groupID,
+                stableNodeID: record.stableNodeID,
+                signerLoginName: record.signerLoginName
+            )
+        } ?? record
         hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
-        hosts.append(record)
+        hosts.append(saved)
         hosts.sort { $0.hostName.localizedCaseInsensitiveCompare($1.hostName) == .orderedAscending }
         try persist(hosts)
+        return saved
     }
 
     @discardableResult

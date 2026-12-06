@@ -114,21 +114,19 @@ struct QRScannerAdapter: Sendable {
             throw .routeNeedsPersonal(denial)
         }
 
-        let existing = await (try? context.hostStore.loadHosts())?
-            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })
         let record = PairedHostRecord(
             hostName: plan.hostName,
             publicKeyHex: plan.hostPublicKey.hexString,
             endpoints: plan.preservedEndpoints,
-            pairedAtUnixSeconds: existing?.pairedAtUnixSeconds ?? context.nowUnixSeconds,
+            pairedAtUnixSeconds: context.nowUnixSeconds,
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
-            groupID: existing?.groupID,
             stableNodeID: plan.stableNodeID,
             signerLoginName: plan.signerLoginName
         )
 
+        let saved: PairedHostRecord
         do {
-            try await context.hostStore.saveHost(record)
+            saved = try await context.hostStore.saveHost(record)
         } catch {
             await connection.transport.close()
             if identity.didCreateNewKey {
@@ -138,7 +136,7 @@ struct QRScannerAdapter: Sendable {
         }
 
         await connection.transport.close()
-        return record
+        return saved
     }
 }
 
