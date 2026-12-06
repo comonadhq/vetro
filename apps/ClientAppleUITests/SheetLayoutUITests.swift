@@ -37,6 +37,17 @@ final class SheetLayoutUITests: XCTestCase {
         XCTAssertGreaterThan(field.frame.width, app.frame.width / 2)
     }
 
+    func testTheSheetTitleStaysClearOfItsBarButtonsAtTheLargestTextSize() {
+        let app = launch("pair-mac-manual", textSize: Self.largestTextSize)
+        let title = app.staticTexts["Enter Details"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        for name in ["Back", "Close"] {
+            let button = app.buttons[name]
+            XCTAssertTrue(button.exists, "no \(name) button")
+            XCTAssertFalse(title.frame.intersects(button.frame), "\(name) at \(button.frame) covers \(title.frame)")
+        }
+    }
+
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, textSize]

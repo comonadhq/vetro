@@ -35,20 +35,20 @@ struct KitSheet<Content: View>: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            ZStack {
+            HStack(spacing: 8) {
+                if let onBack {
+                    KitBarButton(kind: .back, action: onBack)
+                } else {
+                    KitBarButton(kind: .back) {}
+                        .hidden()
+                }
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(palette.textPrimary.color)
                     .lineLimit(1)
-                    .padding(.horizontal, 56)
+                    .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                HStack {
-                    if let onBack {
-                        KitBarButton(kind: .back, action: onBack)
-                    }
-                    Spacer(minLength: 0)
-                    KitBarButton(kind: .close, action: onClose)
-                }
+                KitBarButton(kind: .close, action: onClose)
             }
             if let subtitle {
                 Text(subtitle)
