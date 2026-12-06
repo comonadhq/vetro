@@ -4,8 +4,6 @@ import SwiftUI
 import TransportCore
 
 struct RemoteSetupView: View {
-    static let windowID = "remote-setup"
-
     @Bindable var controller: HostSessionController
 
     var body: some View {

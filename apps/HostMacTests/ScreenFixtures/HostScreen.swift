@@ -1,4 +1,5 @@
 import SwiftUI
+@testable import VetroHost
 
 enum HostScreen: String, CaseIterable, Sendable {
     case remoteAccess = "remote-access"
@@ -44,5 +45,16 @@ struct HostScreenPlaceholder: View {
         }
         .padding(24)
         .frame(width: 480, height: 320, alignment: .topLeading)
+    }
+}
+
+struct HostSettingsWindowFixture: View {
+    let pane: HostSettingsPane
+    @State private var controller = makeRemoteSetupHost(hostTailnet: nil)
+    @State private var lifecycleStore = HostAppBootstrap.makeInitialLifecycleStore()
+
+    var body: some View {
+        HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, initialPane: pane)
+            .frame(width: 880, height: 680)
     }
 }

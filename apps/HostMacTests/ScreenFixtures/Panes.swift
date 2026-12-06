@@ -1,4 +1,5 @@
 import SwiftUI
+@testable import VetroHost
 
 enum PaneFixture: View {
     case general
@@ -6,6 +7,10 @@ enum PaneFixture: View {
     case permissions
 
     var body: some View {
-        HostScreenPlaceholder(title: "Settings", fixture: "\(self)")
+        switch self {
+        case .general: HostSettingsWindowFixture(pane: .general)
+        case .devices: HostSettingsWindowFixture(pane: .devices)
+        case .permissions: HostSettingsWindowFixture(pane: .permissions)
+        }
     }
 }

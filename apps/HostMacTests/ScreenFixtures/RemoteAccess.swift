@@ -1,4 +1,5 @@
 import SwiftUI
+@testable import VetroHost
 
 enum RemoteAccessFixture: View {
     case signedIn
@@ -6,6 +7,9 @@ enum RemoteAccessFixture: View {
     case expiring
 
     var body: some View {
-        HostScreenPlaceholder(title: "Remote Access", fixture: "\(self)")
+        switch self {
+        case .signedIn: HostSettingsWindowFixture(pane: .remoteAccess)
+        case .signedOut, .expiring: HostScreenPlaceholder(title: "Remote Access", fixture: "\(self)")
+        }
     }
 }

@@ -141,14 +141,14 @@ struct VetroHostApp: App {
     @State private var lifecycleStore: HostAppLifecycleStore
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
-    private let presentsRemoteSetupAtLaunch: Bool
+    private let settingsLaunchPane: HostSettingsPane?
 
     init() {
         let initialController = HostAppBootstrap.makeInitialController()
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        presentsRemoteSetupAtLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(for: initialController)
+        settingsLaunchPane = HostSettingsPane.firstLaunchPane(for: initialController)
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
             badge.update(visible: visible, isViewOnly: isViewOnly)
@@ -166,11 +166,16 @@ struct VetroHostApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Remote Setup", id: RemoteSetupView.windowID) {
-            RemoteSetupView(controller: controller)
+        Window("Vetro Host Settings", id: HostSettingsView.windowID) {
+            HostSettingsView(
+                controller: controller,
+                lifecycleStore: lifecycleStore,
+                initialPane: settingsLaunchPane ?? .remoteAccess
+            )
         }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(presentsRemoteSetupAtLaunch ? .presented : .suppressed)
+        .defaultSize(width: 880, height: 680)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(settingsLaunchPane == nil ? .suppressed : .presented)
         .restorationBehavior(.disabled)
     }
 }

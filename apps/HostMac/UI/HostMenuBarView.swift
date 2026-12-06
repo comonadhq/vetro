@@ -75,7 +75,7 @@ struct HostMenuBarView: View {
             }
             Spacer()
             Button("Set Up Remote Access") {
-                openWindow(id: RemoteSetupView.windowID)
+                openWindow(id: HostSettingsView.windowID)
                 NSApplication.shared.activate()
             }
             .controlSize(.small)
