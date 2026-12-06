@@ -119,6 +119,42 @@ struct ScrollAndZoomInputTests {
         #expect(await engine.magnifyFallbackCount == 0)
     }
 
+    @Test("Extreme finite magnification deltas cap at four steps without trapping")
+    func contentZoomCapsExtremeFiniteDeltasWithoutTrapping() async throws {
+        let injector = ZoomRecordingInjector()
+        let engine = InputEngine(injector: injector, permissionChecker: ZoomTrustedChecker())
+        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+
+        try await engine.handleInput(
+            .contentZoom(phase: .changed, magnificationDelta: .greatestFiniteMagnitude),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(
+            .contentZoom(phase: .changed, magnificationDelta: -.greatestFiniteMagnitude),
+            sessionPhase: activePhase
+        )
+
+        var tracker = HeldInputTracker()
+        let maxDoubleSteps = tracker.translateContentZoomKeySteps(
+            phase: .changed,
+            magnificationDelta: .greatestFiniteMagnitude
+        )
+        let afterCap = tracker.translateContentZoomKeySteps(phase: .changed, magnificationDelta: 0.05)
+
+        let fourZoomIn = Array(repeating: [
+            InjectedHIDAction.key(scancode: 0x18, isDown: true, modifiers: [.command]),
+            InjectedHIDAction.key(scancode: 0x18, isDown: false, modifiers: [.command])
+        ], count: 4).flatMap(\.self) + [.modifierFlags([])]
+        let fourZoomOut = Array(repeating: [
+            InjectedHIDAction.key(scancode: 0x1B, isDown: true, modifiers: [.command]),
+            InjectedHIDAction.key(scancode: 0x1B, isDown: false, modifiers: [.command])
+        ], count: 4).flatMap(\.self) + [.modifierFlags([])]
+
+        #expect(injector.recordedActions() == fourZoomIn + fourZoomOut)
+        #expect(maxDoubleSteps == fourZoomIn)
+        #expect(afterCap.isEmpty)
+    }
+
     @Test("Native magnify flag injects magnify actions and counts fallback on failure")
     func nativeMagnifyFlagAndFallbackCount() async throws {
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)

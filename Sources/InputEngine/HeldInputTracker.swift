@@ -149,11 +149,14 @@ public struct HeldInputTracker: Equatable, Sendable {
         if magnitude >= Self.contentZoomStepThreshold {
             let isZoomIn = pendingContentZoomDelta > 0
             let scancode = isZoomIn ? Self.zoomInScancode : Self.zoomOutScancode
-            let rawSteps = Int((magnitude / Self.contentZoomStepThreshold).rounded(.towardZero))
-            let steps = min(rawSteps, Self.maxZoomStepsPerEvent)
-            if rawSteps > Self.maxZoomStepsPerEvent {
+            let rawStepsFloat = (magnitude / Self.contentZoomStepThreshold).rounded(.towardZero)
+            let maxStepsFloat = Double(Self.maxZoomStepsPerEvent)
+            let steps: Int
+            if !rawStepsFloat.isFinite || rawStepsFloat > maxStepsFloat {
+                steps = Self.maxZoomStepsPerEvent
                 pendingContentZoomDelta = 0
             } else {
+                steps = Int(rawStepsFloat)
                 let consumed = Double(steps) * Self.contentZoomStepThreshold
                 pendingContentZoomDelta += isZoomIn ? -consumed : consumed
             }
