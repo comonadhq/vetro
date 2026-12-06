@@ -22,6 +22,13 @@ final class SheetLayoutUITests: XCTestCase {
         XCTAssertTrue(error.isHittable, "the error shows outside the visible part of the form")
     }
 
+    func testEachManualPairingFieldIsNamedByTheTitleBesideIt() {
+        let app = launch("pair-mac-manual", textSize: "UICTContentSizeCategoryL")
+        for title in ["Link", "Address", "Port", "Name", "Host Key", "Pre-Shared Key"] {
+            XCTAssertTrue(app.textFields[title].waitForExistence(timeout: 10), "no field is named \(title)")
+        }
+    }
+
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, textSize]

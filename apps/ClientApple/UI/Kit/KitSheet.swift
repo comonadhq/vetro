@@ -212,6 +212,7 @@ struct KitFieldRow<Field: View>: View {
             field
                 .multilineTextAlignment(.trailing)
                 .foregroundStyle(palette.textPrimary.color)
+                .accessibilityLabel(title)
         }
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
