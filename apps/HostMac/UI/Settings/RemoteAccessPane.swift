@@ -30,7 +30,7 @@ struct RemoteAccessPane: View {
                 .frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $isPairing) {
-            PairingSheet(controller: controller)
+            PairDeviceSheet(controller: controller)
         }
         .onAppear {
             NSApplication.shared.activate()
@@ -239,76 +239,5 @@ private struct PairedDevicesGroup: View {
                 + "Relay sends traffic through a Tailscale server. Idle means no recent traffic. "
                 + "Offline means the device is not on your tailnet now."
         )
-    }
-}
-
-private struct PairingSheet: View {
-    let controller: HostSessionController
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 16) {
-            pairingCode
-                .frame(maxWidth: .infinity)
-            HStack {
-                Spacer()
-                Button("Done") {
-                    dismiss()
-                }
-                .buttonStyle(.kit(.prominent))
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(24)
-        .frame(width: 420)
-        .background(palette.card.color)
-        .task(id: offerRenewalKey) {
-            await controller.keepRemoteSetupOfferFresh()
-        }
-    }
-
-    private var pairingCode: some View {
-        VStack(spacing: 12) {
-            if let node = controller.remoteSetup.nodeState.runningNode {
-                if !controller.isHosting {
-                    Text("Start hosting to show the pairing code.")
-                        .foregroundStyle(palette.textSecondary.color)
-                    Button(RemoteSetupAction.startHosting.title) {
-                        Task { await controller.performRemoteSetupAction(.startHosting) }
-                    }
-                    .buttonStyle(.kit(.prominent))
-                } else if let offer = controller.activePairingOffer, offer.mode == .qrCode {
-                    PairingCodeTile(qrURI: offer.qrURI)
-                    VStack(spacing: 2) {
-                        Label(node.nodeName.rawValue, systemImage: "laptopcomputer")
-                            .font(.headline)
-                            .foregroundStyle(palette.textPrimary.color)
-                        Text(node.account.tailnetName)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textSecondary.color)
-                    }
-                    Text("Scan this code with Vetro on your iPhone or iPad.")
-                        .foregroundStyle(palette.textPrimary.color)
-                        .multilineTextAlignment(.center)
-                    PairingTicketRing(expiresAtUnixSeconds: offer.ticket.expiresAtUnixSeconds)
-                } else if controller.activePairingOffer?.mode == .manualDetails {
-                    Text("Manual pairing is open in the menu bar.")
-                        .foregroundStyle(palette.textSecondary.color)
-                    Button("Show QR Code") {
-                        Task { _ = try? await controller.beginPairing(mode: .qrCode) }
-                    }
-                    .buttonStyle(.kit(.prominent))
-                } else {
-                    ProgressView()
-                }
-            } else {
-                Text(controller.remoteSetupStep.line)
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-        }
-    }
-
-    private var offerRenewalKey: String {
-        "\(controller.isHosting)-\(controller.activePairingOffer?.ticket.offerID.uuidString ?? "none")"
     }
 }

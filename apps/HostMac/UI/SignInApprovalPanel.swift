@@ -66,65 +66,54 @@ final class SignInApprovalPanelController {
 }
 
 struct SignInApprovalPromptView: View {
+    private static let palette = KitPalette.standard
+
     let prompt: SignInApprovalPrompt
     let onOpen: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable()
-                    .frame(width: 18, height: 18)
-                    .accessibilityHidden(true)
-                Text("Vetro Host")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(prompt.clientName) asks to sign in")
-                    .font(.title3.weight(.semibold))
-                Text("\(prompt.hostName) can open the sign-in page of \(prompt.clientName) in your browser.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                KitGlyphTile(systemImage: "person.badge.key.fill", tint: .blue, size: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(prompt.clientName) asks to sign in")
+                        .font(.headline)
+                        .foregroundStyle(Self.palette.textPrimary.color)
+                    Text("Open its sign-in page only if you started sign-in on \(prompt.clientName).")
+                        .font(.callout)
+                        .foregroundStyle(Self.palette.textSecondary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             destination
-            Text("Open it only if you started sign-in on \(prompt.clientName).")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer()
                 Button("Don't Open", action: onDismiss)
+                    .buttonStyle(.kit())
                 Button("Open Sign-In Page", action: onOpen)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.kit(.prominent))
             }
-            .controlSize(.large)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 20)
+        .padding(20)
         .frame(width: 360, alignment: .leading)
+        .background(Self.palette.card.color)
     }
 
     private var destination: some View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
                 .font(.caption)
-                .foregroundStyle(.green)
+                .foregroundStyle(KitTint.green.color)
             Text(verbatim: "login.tailscale.com")
                 .font(.callout.monospaced())
+                .foregroundStyle(Self.palette.textPrimary.color)
                 .textSelection(.enabled)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6))
-        )
+        .background(Self.palette.canvas.color, in: .rect(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Opens login.tailscale.com")
     }
