@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - "Packages/VetroTailnet/go/relay/**"
+      - "Packages/VetroTailnet/go/go.mod"
+      - "Packages/VetroTailnet/go/go.sum"
+      - "Packages/VetroTailnet/go/build-tags"
       - ".github/workflows/relay-perf.yml"
 
 permissions:

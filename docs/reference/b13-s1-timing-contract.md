@@ -33,7 +33,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `go test` with the build tags runs a functional relay check over a test tailnet, and no p50 or loss budget (`Packages/VetroTailnet/go/relay/measure_test.go`).
 - The budget test runs only with the `relayperf` build tag (`Packages/VetroTailnet/go/relay/measure_perf_test.go`).
-- `.github/workflows/relay-perf.yml` runs the budget test on each push to main. It also runs it on each PR that changes `Packages/VetroTailnet/go/relay/`.
+- `.github/workflows/relay-perf.yml` runs the budget test on each push to main.
+- It also runs the budget test on each PR that changes `Packages/VetroTailnet/go/relay/`, `go.mod`, `go.sum` or `build-tags` in `Packages/VetroTailnet/go/`.
 - With `VETRO_RELAY_PERF_DELAY=5ms`, the relay sleeps 5 ms for each datagram, and the budget test fails.
 
 ## Host test settings
