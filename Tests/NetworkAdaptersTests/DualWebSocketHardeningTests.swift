@@ -11,34 +11,19 @@ import TransportCore
 struct DualWebSocketHardeningTests {
     @Test("Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets")
     func shutdownClosesStalledPreUpgradeAndMediaSockets() async throws {
+        let handshakeDeadlinePastSuiteLimit: TimeInterval = 120
         let server = HostDualWebSocketServer(
             hostStaticKey: NoisePrivateKey(),
-            peerStore: InMemoryPeerStore()
+            peerStore: InMemoryPeerStore(),
+            handshakeTimeoutSeconds: handshakeDeadlinePastSuiteLimit
         )
-        let port = try await server.listen(port: 0)
-
-        let rawClient = try NWConnection(
-            host: .ipv4(.loopback),
-            port: #require(NWEndpoint.Port(rawValue: port)),
-            using: .tcp
-        )
-        let clientQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.s9")
-        try await waitUntilConnectionReady(rawClient, queue: clientQueue)
-        defer { rawClient.cancel() }
-
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
-        let mediaURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/media"))
-        let mediaWS = session.webSocketTask(with: mediaURL)
-        mediaWS.resume()
-
-        try await Task.sleep(for: .milliseconds(100))
+        let sockets = try await StalledHostSockets(port: server.listen(port: 0))
+        defer { sockets.cancel() }
+        await waitUntilHostTracks(server, streamCount: 2)
         await server.stop()
 
-        let rawClosed = await didReceiveEOFOrError(on: rawClient, timeoutSeconds: 0.5)
-        let mediaClosed = await didWebSocketClose(mediaWS, timeoutSeconds: 0.5)
-        #expect(rawClosed)
-        #expect(mediaClosed)
+        #expect(await sockets.rawClientSeesClose())
+        #expect(await sockets.mediaClientSeesClose())
         #expect(await server.inFlightStreams.isEmpty)
     }
 
@@ -49,29 +34,13 @@ struct DualWebSocketHardeningTests {
             peerStore: InMemoryPeerStore(),
             handshakeTimeoutSeconds: 0.2
         )
-        let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
+        let sockets = try await StalledHostSockets(port: server.listen(port: 0))
+        defer { sockets.cancel() }
+        await waitUntilHostTracks(server, streamCount: 2)
 
-        let rawClient = try NWConnection(
-            host: .ipv4(.loopback),
-            port: #require(NWEndpoint.Port(rawValue: port)),
-            using: .tcp
-        )
-        let clientQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.s9.deadline")
-        try await waitUntilConnectionReady(rawClient, queue: clientQueue)
-        defer { rawClient.cancel() }
-
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
-        let mediaURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/media"))
-        let mediaWS = session.webSocketTask(with: mediaURL)
-        mediaWS.resume()
-
-        let rawClosed = await didReceiveEOFOrError(on: rawClient, timeoutSeconds: 1.0)
-        let mediaClosed = await didWebSocketClose(mediaWS, timeoutSeconds: 1.0)
-        #expect(rawClosed)
-        #expect(mediaClosed)
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await sockets.rawClientSeesClose())
+        #expect(await sockets.mediaClientSeesClose())
         #expect(await server.inFlightStreams.isEmpty)
     }
 
@@ -483,18 +452,47 @@ private actor HardeningPauseGate {
     }
 }
 
-private func didReceiveEOFOrError(on connection: NWConnection, timeoutSeconds: TimeInterval) async -> Bool {
-    await (try? runWithTimeout(seconds: timeoutSeconds) {
-        await withCheckedContinuation { continuation in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
-                continuation.resume(returning: error != nil || isComplete || (data?.isEmpty ?? true))
+private struct StalledHostSockets {
+    let raw: NWConnection
+    let urlSession: URLSession
+    let media: URLSessionWebSocketTask
+
+    init(port: UInt16) async throws {
+        raw = try NWConnection(host: .ipv4(.loopback), port: #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
+        try await waitUntilConnectionReady(raw, queue: DispatchQueue(label: "uk.co.comonad.vetro.test.stalled-raw"))
+        urlSession = URLSession(configuration: .ephemeral)
+        media = try urlSession.webSocketTask(with: #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/media")))
+        media.resume()
+    }
+
+    func rawClientSeesClose() async -> Bool {
+        let sawClose = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                raw.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
+                    continuation.resume(returning: error != nil || isComplete || (data?.isEmpty ?? true))
+                }
             }
-        }
-    }) ?? false
+        } onCancel: { raw.cancel() }
+        return sawClose && !Task.isCancelled
+    }
+
+    func mediaClientSeesClose() async -> Bool {
+        let sawClose = await withTaskCancellationHandler {
+            await (try? media.receive()) == nil
+        } onCancel: { media.cancel() }
+        return sawClose && !Task.isCancelled
+    }
+
+    func cancel() {
+        raw.cancel()
+        urlSession.invalidateAndCancel()
+    }
 }
 
-private func didWebSocketClose(_ task: URLSessionWebSocketTask, timeoutSeconds: TimeInterval) async -> Bool {
-    await (try? runWithTimeout(seconds: timeoutSeconds) {
-        await (try? task.receive()) == nil
-    }) ?? false
+private func waitUntilHostTracks(_ server: HostDualWebSocketServer, streamCount: Int) async {
+    var trackedStreamIDs: Set<UUID> = []
+    while trackedStreamIDs.count < streamCount, !Task.isCancelled {
+        await trackedStreamIDs.formUnion(server.inFlightStreams.keys)
+        await Task.yield()
+    }
 }
