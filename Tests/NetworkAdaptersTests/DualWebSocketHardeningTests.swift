@@ -30,9 +30,11 @@ struct DualWebSocketHardeningTests {
 
     @Test("Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically")
     func handshakeDeadlineClosesStalledPreUpgradeAndMediaSockets() async throws {
+        let mediaBindTimerPastSuiteLimit: TimeInterval = 120
         let server = HostDualWebSocketServer(
             hostStaticKey: NoisePrivateKey(),
             peerStore: InMemoryPeerStore(),
+            mediaBindTimeoutSeconds: mediaBindTimerPastSuiteLimit,
             handshakeTimeoutSeconds: 0.2
         )
         defer { Task { await server.stop() } }
