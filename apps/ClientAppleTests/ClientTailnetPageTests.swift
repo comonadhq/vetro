@@ -128,7 +128,7 @@ struct ClientTailnetPageTests {
         return try await hostStore.loadHosts()
     }
 
-    private static func statusWithIdlePeers(_ peers: [(TailnetStableNodeID, String)]) throws -> TailnetNodeStatus {
+    static func statusWithIdlePeers(_ peers: [(TailnetStableNodeID, String)]) throws -> TailnetNodeStatus {
         let signedIn = try signedInClientStatus()
         return TailnetNodeStatus(
             backendState: .running,
@@ -152,12 +152,17 @@ struct ClientTailnetPageTests {
         )
     }
 
-    private static func host(_ name: String, endpoint: String, id: TailnetStableNodeID?) -> PairedHostRecord {
+    static func host(
+        _ name: String,
+        endpoint: String,
+        id: TailnetStableNodeID?,
+        pairedAt: Int64 = 1000
+    ) -> PairedHostRecord {
         PairedHostRecord(
             hostName: name,
             publicKeyHex: name,
             endpoints: [endpoint],
-            pairedAtUnixSeconds: 1000,
+            pairedAtUnixSeconds: pairedAt,
             lastConnectedAtUnixSeconds: nil,
             stableNodeID: id?.rawValue
         )
@@ -167,13 +172,14 @@ struct ClientTailnetPageTests {
         keychain: InMemoryClientKeychainBackend,
         clientTailnet: ClientTailnet?,
         settings: ClientTailnetSettings,
-        clock: @escaping @Sendable () -> Int64 = { 1500 }
+        clock: @escaping @Sendable () -> Int64 = { 1500 },
+        entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
     ) -> WorkspaceStore {
         WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            entitlementAdapter: entitlementAdapter,
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
             clock: clock,

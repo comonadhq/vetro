@@ -110,7 +110,9 @@ extension WorkspaceStore {
             return
         }
         let nodeIDs = Set(
-            pairedHosts.compactMap { $0.stableNodeID.flatMap { try? TailnetStableNodeID(validating: $0) } }
+            pairedHosts
+                .filter { host in host.tailscaleRoute.map { access(to: host, over: $0) == .allowed } ?? false }
+                .compactMap { $0.stableNodeID.flatMap { try? TailnetStableNodeID(validating: $0) } }
         )
         await withTaskGroup(of: Void.self) { group in
             for nodeID in nodeIDs {
