@@ -1,0 +1,35 @@
+name: Relay Perf
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "Packages/VetroTailnet/go/relay/**"
+      - ".github/workflows/relay-perf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  relay-perf:
+    name: VetroTailnet Relay p50 and Loss Budget (Xcode 27.2)
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
+      - name: Run the relay p50 and loss budget test
+        working-directory: Packages/VetroTailnet/go
+        run: |
+          GO_TAGS=$(tr -d '[:space:]' < build-tags)
+          go test -tags "$GO_TAGS,relayperf" -run P50 -v ./relay/
