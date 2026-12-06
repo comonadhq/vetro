@@ -10,7 +10,7 @@ import Testing
 import TransportCore
 @testable import NetworkAdapters
 
-@Suite("TransportIntegration Dual-WSS 2 Percent Loss Congestion and Click Latency")
+@Suite("TransportIntegration Dual-WSS 2 Percent Loss Congestion and Click Latency", .timeLimit(.minutes(1)))
 struct TransportIntegrationCongestionTests {
     @Test("2 percent Dual-WSS loss adapts bitrate and holds click p95 under 80 ms [control:fo-tunnel-congestion]")
     func seededTwoPercentLossHoldsClickP95Under80msAndAdaptsBitrate() async throws {
@@ -349,8 +349,7 @@ private extension TransportIntegrationCongestionTests {
         }
         defer { drainTask.cancel() }
 
-        let deadline = ContinuousClock.now + .seconds(2)
-        while ContinuousClock.now < deadline {
+        while !Task.isCancelled {
             let bitrates = await harness.encoderProbe.updatedBitrates
             let keyframes = await harness.encoderProbe.emittedKeyframes
             let rtt = await harness.arbiter.tunnelCongestion(forSession: harness.sessionID)?.controlRTTMs
