@@ -222,7 +222,8 @@ extension ClientTailscaleTests {
             host: "100.80.0.10",
             port: 54321
         ),
-        tailnetSettings: ClientTailnetSettings = ClientTailnetSettings()
+        tailnetSettings: ClientTailnetSettings = ClientTailnetSettings(),
+        clock: @escaping @Sendable () -> Int64 = { 1500 }
     ) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         let adapter = StoreKitEntitlementAdapter(
@@ -236,7 +237,7 @@ extension ClientTailscaleTests {
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: adapter,
             enableBonjour: false,
-            clock: { 1500 },
+            clock: clock,
             transportFactory: transportFactory,
             connectionCheckProber: prober,
             tailnetDialEndpoint: tailnetDialEndpoint,

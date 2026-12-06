@@ -87,6 +87,33 @@ extension ClientTailscaleTests {
         #expect(startedTransports.withLock { $0 } == 0)
     }
 
+    @Test("A Free re-pair of the included Host keeps its first pairing time, so it keeps the tailnet slot")
+    func freeRepairKeepsTheIncludedHost() async throws {
+        let store = makeStore(
+            entitlementMode: .storeKitManaged,
+            billingClient: CountingStoreKitClient(),
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            transportFactory: { _ in RecordingRouteTransport() },
+            clock: { 3000 }
+        )
+        await store.refreshEntitlement()
+        let hosts = try await saveIncludedAndExtraHosts(in: store, extraKey: NoisePrivateKey().publicKey)
+        let repairURI = try PairingPayload(
+            hostPublicKey: hosts.included.noisePublicKey(),
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: 4000,
+            endpoints: [studioTailnetEndpoint],
+            hostName: "Studio Mac"
+        ).encodeURI()
+
+        let repaired = try await store.pairWithQRURI(repairURI)
+
+        #expect(repaired.pairedAtUnixSeconds == 1000)
+        #expect(store.hostAllowance(forHostPublicKeyHex: hosts.included.publicKeyHex) == .free(.included))
+        #expect(try store.access(to: hosts.included, over: studioTailnetRoute()) == .allowed)
+        #expect(store.hostAllowance(forHostPublicKeyHex: hosts.extra.publicKeyHex) == .free(.extra))
+    }
+
     @Test("A lapse to Free keeps the active tailnet Session of the included Host")
     func lapseKeepsTheIncludedHostTailnetSession() async throws {
         let lapsed = try await connectOverTailnetThenLapse(toExtraHost: false)

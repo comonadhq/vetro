@@ -109,16 +109,15 @@ struct QRScannerAdapter: Sendable {
             onProvisionalSAS: onProvisionalSAS
         )
 
-        let existingGroupID = await (try? context.hostStore.loadHosts())?
-            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })?
-            .groupID
+        let existing = await (try? context.hostStore.loadHosts())?
+            .first(where: { $0.publicKeyHex == plan.hostPublicKey.hexString })
         let record = PairedHostRecord(
             hostName: plan.hostName,
             publicKeyHex: plan.hostPublicKey.hexString,
             endpoints: plan.preservedEndpoints,
-            pairedAtUnixSeconds: context.nowUnixSeconds,
+            pairedAtUnixSeconds: existing?.pairedAtUnixSeconds ?? context.nowUnixSeconds,
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
-            groupID: existingGroupID,
+            groupID: existing?.groupID,
             stableNodeID: plan.stableNodeID,
             signerLoginName: plan.signerLoginName
         )
