@@ -155,7 +155,7 @@ nonisolated extension MacKeyboardView {
         case .systemActions:
             [typing(escape)] + SystemAction.allCases.map { Key(role: .system($0), span: 1) }
         case .functionKeys:
-            functionKeys.map { typing($0) }
+            ([escape] + functionKeys).map { typing($0) }
         }
         return Row(sizing: .weights, keys: [Key(role: .functionRowToggle, span: 1)] + keys)
     }

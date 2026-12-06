@@ -146,7 +146,7 @@ struct MacKeyboardLayoutTests {
         }
     }
 
-    @Test("The function row switches between Esc with the 5 system actions, and F1 to F12")
+    @Test("The function row switches between Esc with the 5 system actions, and Esc with F1 to F12")
     func functionRowSwitchesBetweenSystemActionsAndFunctionKeys() throws {
         for width in MacKeyboardView.WidthClass.allCases {
             let systemRow = try #require(
@@ -160,7 +160,7 @@ struct MacKeyboardLayoutTests {
                 MacKeyboardView.layout(page: .letters, functionRow: .functionKeys, width: width).first
             )
             #expect(functionKeyRow.keys.first?.role == .functionRowToggle)
-            #expect(functionKeyRow.keys.compactMap(\.cap).map(\.label) == (1 ... 12).map { "F\($0)" })
+            #expect(functionKeyRow.keys.compactMap(\.cap).map(\.label) == ["Esc"] + (1 ... 12).map { "F\($0)" })
             #expect(functionKeyRow.keys.compactMap(\.systemAction).isEmpty)
         }
     }
