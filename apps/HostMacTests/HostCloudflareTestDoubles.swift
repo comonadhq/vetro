@@ -21,7 +21,7 @@ func makeHostCFController(
     onBitrate: (@Sendable (Int) -> Void)? = nil
 ) throws -> HostSessionController {
     let jwksData = try JSONSerialization.data(withJSONObject: ["keys": jwk.map { [$0] } ?? []])
-    return HostSessionController(
+    return try HostSessionController(
         hostStaticKey: NoisePrivateKey(),
         hostName: "Studio Mac",
         enableBonjour: false,
@@ -38,6 +38,7 @@ func makeHostCFController(
         screenRecordingChecker: StubScreenRecordingChecker(granted: true),
         displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "192.168.1.44" },
+        tailnetSettings: makeIsolatedHostTailnetSettings(),
         cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner, clock: clock),
         cloudflareConfigStore: configStore,
         cloudflareJWKSFetcher: StaticHostJWKSFetcher(data: jwksData),

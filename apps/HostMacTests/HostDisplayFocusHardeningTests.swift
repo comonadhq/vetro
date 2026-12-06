@@ -17,7 +17,7 @@ struct HostDisplayFocusHardeningTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, sessionID) = try await pairAndGreet(
             controller: controller,
             hostKey: hostKey,
@@ -50,7 +50,7 @@ struct HostDisplayFocusHardeningTests {
         let deniedCapture = HostSurfaceCaptureDouble(displays: [recoveryDisplay])
         await deniedCapture.setListFailure(.screenRecordingPermissionDenied)
         let deniedHostKey = NoisePrivateKey()
-        let deniedController = makeController(
+        let deniedController = try makeController(
             hostKey: deniedHostKey,
             captureDouble: deniedCapture,
             vdProvider: StubVirtualDisplayProvider(captureDouble: deniedCapture)
@@ -129,7 +129,7 @@ struct HostDisplayFocusHardeningTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [d1, d2])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, _) = try await pairAndGreet(
             controller: controller,
             hostKey: hostKey,
@@ -190,7 +190,7 @@ struct HostDisplayFocusHardeningTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, _) = try await pairAndGreet(
             controller: controller,
             hostKey: hostKey,
@@ -270,7 +270,7 @@ struct HostDisplayFocusHardeningTests {
         let captureDouble = HostSurfaceCaptureDouble(displays: [physical], windows: [entry])
         let vdProvider = StubVirtualDisplayProvider(captureDouble: captureDouble)
         let hostKey = NoisePrivateKey()
-        let controller = makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
+        let controller = try makeController(hostKey: hostKey, captureDouble: captureDouble, vdProvider: vdProvider)
         let (client, sessionID) = try await pairAndGreet(
             controller: controller,
             hostKey: hostKey,
@@ -320,7 +320,7 @@ extension HostDisplayFocusHardeningTests {
             pollInterval: .milliseconds(10)
         )
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -332,7 +332,8 @@ extension HostDisplayFocusHardeningTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             virtualDisplayManager: manager,
-            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         let (client, _) = try await pairAndGreet(controller: controller, hostKey: hostKey, expectInputEnabled: true)
 
@@ -376,8 +377,8 @@ extension HostDisplayFocusHardeningTests {
         hostKey: NoisePrivateKey,
         captureDouble: HostSurfaceCaptureDouble,
         vdProvider: StubVirtualDisplayProvider
-    ) -> HostSessionController {
-        HostSessionController(
+    ) throws -> HostSessionController {
+        try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -389,7 +390,8 @@ extension HostDisplayFocusHardeningTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             virtualDisplayManager: vdProvider,
-            windowGeometryChecker: AlwaysValidWindowGeometryChecker()
+            windowGeometryChecker: AlwaysValidWindowGeometryChecker(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
     }
 

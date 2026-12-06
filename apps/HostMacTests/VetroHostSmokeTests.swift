@@ -53,7 +53,7 @@ struct VetroHostSmokeTests {
         #expect(FileManager.default.fileExists(atPath: sparkleFrameworkURL.path))
     }
 
-    @Test("Test-host bootstrap skips system Keychain identity store and makes no Tailnet Node")
+    @Test("Test-host bootstrap skips the system Keychain, makes no Tailnet Node, and reads no stored sign-in")
     @MainActor
     func hostBootstrapSkipsSystemKeychainIdentityStore() {
         let failingBackend = StubIdentityKeychainBackend()
@@ -68,6 +68,7 @@ struct VetroHostSmokeTests {
         #expect(testController.hostPublicKey != nil)
         #expect(testController.lastErrorMessage == nil)
         #expect(testController.hostTailnet == nil)
+        #expect(testController.tailnetSettings.hasStoredSignIn == false)
 
         let liveController = HostAppBootstrap.makeInitialController(
             environment: [:],

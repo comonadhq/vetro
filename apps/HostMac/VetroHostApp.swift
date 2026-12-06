@@ -43,14 +43,19 @@ enum HostAppBootstrap {
         tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore()
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
+            guard let testDefaults = UserDefaults(suiteName: "uk.co.comonad.vetro.host.test-host.\(UUID().uuidString)")
+            else {
+                preconditionFailure("A UUID suite name is never the app domain or the global domain.")
+            }
             return HostSessionController(
                 hostStaticKey: NoisePrivateKey(),
                 enableBonjour: false,
                 peerStore: InMemoryPeerStore(),
-                virtualDisplayManager: PhysicalDisplayOnly()
+                virtualDisplayManager: PhysicalDisplayOnly(),
+                tailnetSettings: HostTailnetSettings(defaults: testDefaults)
             )
         }
-        let tailnetSettings = HostTailnetSettings()
+        let tailnetSettings = HostTailnetSettings(defaults: .standard)
         return HostSessionController(
             identityStore: identityStore(),
             virtualDisplayManager: VetroDisplayManager(),

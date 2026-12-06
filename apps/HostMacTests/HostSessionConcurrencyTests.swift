@@ -15,7 +15,7 @@ struct HostSessionConcurrencyTests {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)
         let injector = GatedKeyReleaseInjector()
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -24,7 +24,8 @@ struct HostSessionConcurrencyTests {
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -81,7 +82,7 @@ struct HostSessionConcurrencyTests {
         )
         let injector = StubHIDInjector()
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -90,7 +91,8 @@ struct HostSessionConcurrencyTests {
             inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: false),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -142,7 +144,7 @@ struct HostSessionConcurrencyTests {
     func accessibilityRestoreDuringLossWaitNotifiesClientViewOnly() async throws {
         let accessChecker = StubAccessibilityChecker(trusted: true)
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -153,7 +155,8 @@ struct HostSessionConcurrencyTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -196,7 +199,7 @@ struct HostSessionConcurrencyTests {
             displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 1)]
         )
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -205,7 +208,8 @@ struct HostSessionConcurrencyTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         let (client, sessionID) = try await pairInteractiveClient(
             controller: controller,
@@ -272,7 +276,7 @@ struct HostSessionConcurrencyTests {
             clock: { clockGate.tick() },
             pollIntervalSeconds: 60.0
         )
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -283,6 +287,7 @@ struct HostSessionConcurrencyTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
             cloudflaredSupervisor: supervisor,
             clock: { 1_800_000_000 }
         )
@@ -369,7 +374,7 @@ struct HostWelcomeGateTests {
         }
         let captureSource = StubDisplayCaptureSource(displays: tooManyDisplays)
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -379,7 +384,8 @@ struct HostWelcomeGateTests {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
-            displayVendorNumber: { _ in 0 }
+            displayVendorNumber: { _ in 0 },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
@@ -428,7 +434,7 @@ struct HostWelcomeGateTests {
         )
         let encoder = ScriptedKeyframeEncoder(keyframeFlags: [false, true, false])
         let hostKey = NoisePrivateKey()
-        let controller = HostSessionController(
+        let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
             enableBonjour: false,
@@ -438,7 +444,8 @@ struct HostWelcomeGateTests {
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds }
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
         )
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
