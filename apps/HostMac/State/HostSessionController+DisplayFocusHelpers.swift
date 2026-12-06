@@ -319,7 +319,7 @@ extension HostSessionController {
             return .success(receipt)
         } catch CaptureError.screenRecordingPermissionDenied {
             if activeSessionID == sessionID {
-                screenRecordingBannerMessage = "Screen Recording permission is required to stream macOS displays."
+                screenRecordingPermission = .notAllowed
             }
             return .failure(.screenRecordingPermissionDenied)
         } catch let error where options.codec == .hevc && isEncoderSetupFailure(error) {

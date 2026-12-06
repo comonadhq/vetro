@@ -161,8 +161,8 @@ final class HostSessionController {
     var isCaptureActive = false
     var isViewOnly = false
     var isForcedViewOnly = false
-    var accessibilityBannerMessage: String?
-    var screenRecordingBannerMessage: String?
+    var accessibilityPermission: HostPermissionStatus = .unchecked
+    var screenRecordingPermission: HostPermissionStatus = .unchecked
     var activeSessionID: UUID?
     var activeSessionWelcomeSent = false
     var surfaceState = HostDisplaySurfaceState()

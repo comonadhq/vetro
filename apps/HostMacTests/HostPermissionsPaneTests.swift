@@ -1,0 +1,51 @@
+import AppKit
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import SwiftUI
+import Testing
+@testable import VetroHost
+
+@Suite("Host Permissions pane")
+@MainActor
+struct HostPermissionsPaneTests {
+    @Test("A permission that nobody checked shows Not Checked, not Allowed")
+    func uncheckedPermissionIsNotAllowed() {
+        let controller = makeDeniedHost()
+
+        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Checked", "Not Checked"])
+    }
+
+    @Test("Opening the Permissions pane reads each permission from macOS")
+    func openingThePaneReadsEachPermission() async throws {
+        let controller = makeDeniedHost()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: PermissionsPane(controller: controller))
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+
+        try await waitUntilMain {
+            HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"]
+        }
+
+        #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
+    }
+
+    private func makeDeniedHost() -> HostSessionController {
+        HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: false),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: false)
+        )
+    }
+}

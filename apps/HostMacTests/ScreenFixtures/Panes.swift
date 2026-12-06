@@ -31,8 +31,8 @@ enum PaneFixture: View {
             return host
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)
-            host.accessibilityBannerMessage =
-                "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            host.screenRecordingPermission = .allowed
+            host.accessibilityPermission = .notAllowed
             return host
         }
     }

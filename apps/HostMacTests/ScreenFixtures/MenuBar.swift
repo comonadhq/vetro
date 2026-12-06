@@ -16,8 +16,7 @@ enum MenuBarFixture: View {
         host.listeningPort = 47800
         switch self {
         case .idle:
-            host.accessibilityBannerMessage =
-                "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            host.accessibilityPermission = .notAllowed
             host.isForcedViewOnly = true
             host.isViewOnly = true
         case .sharing:

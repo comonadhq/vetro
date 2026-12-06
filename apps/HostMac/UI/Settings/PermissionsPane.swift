@@ -43,15 +43,19 @@ enum HostPermission: CaseIterable, Identifiable, Sendable {
 }
 
 extension HostSessionController {
-    func isAllowed(_ permission: HostPermission) -> Bool {
+    func permissionStatus(_ permission: HostPermission) -> HostPermissionStatus {
         switch permission {
-        case .screenRecording: screenRecordingBannerMessage == nil
-        case .accessibility: accessibilityBannerMessage == nil
+        case .screenRecording: screenRecordingPermission
+        case .accessibility: accessibilityPermission
         }
     }
 
     func permissionStateWord(_ permission: HostPermission) -> String {
-        isAllowed(permission) ? "Allowed" : "Not Allowed"
+        switch permissionStatus(permission) {
+        case .unchecked: "Not Checked"
+        case .allowed: "Allowed"
+        case .notAllowed: "Not Allowed"
+        }
     }
 }
 
@@ -80,14 +84,17 @@ struct PermissionsPane: View {
                 .buttonStyle(.kit())
             }
         }
+        .task {
+            await controller.recheckPermissions()
+        }
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {
-        let isAllowed = controller.isAllowed(permission)
+        let isNotAllowed = controller.permissionStatus(permission) == .notAllowed
         return HStack(spacing: 10) {
             Text(controller.permissionStateWord(permission))
-                .foregroundStyle(isAllowed ? palette.textSecondary.color : palette.textDestructive.color)
-            if !isAllowed, let url = permission.settingsURL {
+                .foregroundStyle(isNotAllowed ? palette.textDestructive.color : palette.textSecondary.color)
+            if isNotAllowed, let url = permission.settingsURL {
                 Button("Open System Settings") {
                     NSWorkspace.shared.open(url)
                 }
