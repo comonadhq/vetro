@@ -19,8 +19,6 @@ B12/S1 and B12/S2 are the sessions of the B12 brief. "None" means that B12 does 
 | W2 | The same deck with a dark trackpad panel and a ring at the touch point. |
 | W3 | A foldable phone in tabletop pose. The Mac screen fills the top half. The keyboard fills the bottom half, with a layout chip and an F1 to F12 chip above the keys. The bar sits at the bottom edge. |
 | W4 | An iPad with a hardware keyboard. The Mac screen fills the iPad, with no on-screen controls. |
-| W5 | A phone on a stand with a hardware keyboard. The Mac screen fills the phone in landscape. |
-| W6 | Two diagrams. A phone reaches a Mac at home through a tailnet. A Mac switches between monitors. |
 
 ## Client screens that exist today
 
@@ -29,10 +27,10 @@ B12/S1 and B12/S2 are the sessions of the B12 brief. "None" means that B12 does 
 | C1 | Lobby, `WorkspaceLobbyView.swift` | P2, P1 bar | A plain list. Device Group chips come first. Route tag capsules, a waveform button, a Remote Access section and a Security and Plan section. No Settings entry. Input Check sits in the bar. | Title Vetro. A round Settings button and a round Pair button in the bar. One card of Macs, each with a laptop or desktop glyph, name, address, one status word and an info button. An Add Mac row. A Device Group filter only when groups exist. An empty state with the Vetro mark and one Pair a Mac button. | B12/S2 |
 | C2 | Remote Access section, `RemoteAccessSection.swift` | P1 | A lobby section with one Tailscale row. | Removed. The Tailscale row moves to the Settings sheet. This reverses B10 D29. | B12/S2 |
 | C3 | Security and Plan section, inside the lobby | P1 | Face ID Lock, plan, upgrade and mode rows in the lobby. | Face ID Lock moves to Settings, Security. Plan and Upgrade move to Settings, Plan. Mode moves to Settings, Diagnostics. | B12/S2 |
-| C4 | Tailscale page, `TailnetPageView.swift` | P3, P4 | The default inset list. Rows have no grouped cards or footnotes. | A signed-in card with the account and tailnet name. The Remote access toggle with a subtitle. The device name row with a footnote. A Connection card with the address, expiry and home relay region. A Paired Macs card with path words and a footnote. A red Sign Out row at the bottom. No third-party logo (B10 D19). | B12/S2 |
+| C4 | Tailscale page, `TailnetPageView.swift` | P3, P4 | The default inset list. Rows have no grouped cards. | A signed-in card with the account and tailnet name. The Remote access toggle with a subtitle. The device name row with a footnote. A Connection card with the address, expiry and home relay region. A Paired Macs card with path words and a footnote. A red Sign Out row at the bottom. No third-party logo (B10 D19). | B12/S2 |
 | C5 | Tailnet sign-in sheet, `TailnetSignInSheetView.swift` | P5 | A form with a Close text button. | A round close button, one subtitle line, a name field card with a footnote, a progress line and one primary button. The approval rows show as a reach card. | B12/S1 |
 | C6 | Pair Mac sheet, `PairingSheetView.swift` | P5, M1 | A QR and Manual segmented control. A section with the title "One-Time Noise Credentials". | The scanner fills the sheet, with a rounded viewfinder and one instruction line. A round close button. "Enter Details Instead" opens a manual page of grouped fields with footnotes. The success state shows a glyph, the Mac name and the address. | B12/S1 |
-| C7 | Workspace, `WorkspaceRootView.swift` | W1, W2, W3 | A top strip with the Mac name, 6 bordered buttons and a red Done button. | A slim status pill on top with the Mac name, the route word and a View-Only or Read-Only badge. The deck in the controls region has a bar row with the input switch, zoom, Display and Focus, and More. More holds Input Check, Connection Check, the sign-in action and Disconnect. The center slot stays free for the B05/S2 dictation button. | B12/S1 |
+| C7 | Workspace, `WorkspaceRootView.swift` | W1, W2, W3 | A top strip with the Mac name, 6 bordered buttons and a red Done button. | A slim status pill on top with the Mac name, the route word and a View-Only or Read-Only badge. The deck in the controls region has a bar row with the input switch, zoom, Display and Focus, and More. More holds Input Check, Connection Check, the sign-in action and Disconnect. The center slot stays free for the B05/S3 dictation button. | B12/S1 |
 | C8 | Mac keyboard, `MacKeyboardView.swift` | W1, W3 | A modifier strip with text labels, no number row, no function row, no arrow keys and a 123 key. | A function row, a number row, 3 letter rows and a modifier row with inverted-T arrow keys. Each modifier shows its glyph and a small word. The function row switches between system actions and F1 to F12. | B12/S1 |
 | C9 | Trackpad, `TrackpadSurfaceView.swift` | W2 | A flat gray rectangle. | A dark rounded panel inside the deck. A ring shows at each touch point. | B12/S1 |
 | C10 | Zoom control, `ZoomScaleControlView.swift` | W1 | A control in the top strip. | A compact control in the bar row. | B12/S1 |
@@ -68,7 +66,7 @@ B12/S1 and B12/S2 are the sessions of the B12 brief. "None" means that B12 does 
 | N15 | Control plane, UDP, device count and VPN rows on the Tailscale page | No | B10 D26 removed them. | None |
 | N16 | Interface page with a layout mode | No | The deck follows the pose and the width. | None |
 | N17 | Keyboard layout chip | No | The Client sends Mac keycodes, and the Mac applies its own input source. | None |
-| N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S2 builds them. B12 keeps the center and leading slots free. | B05/S2 |
+| N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S3 builds them. B12 keeps the center and leading slots free. | B05/S3 |
 | N19 | Media, brightness and volume keys | Yes | They need a new input event and a new protocol version. B12 D17 keeps them in scope. | B12/S3 |
 
 ## Host screens that exist today
