@@ -21,6 +21,7 @@ struct DualWebSocketHardeningTests {
         let sockets = try await StalledHostSockets(port: server.listen(port: 0))
         defer { sockets.cancel() }
         await waitUntilHostTracks(trackedStreams, streamCount: 2)
+        #expect(await sockets.mediaClientUpgraded())
         await server.stop()
 
         #expect(await sockets.rawClientSeesClose())
@@ -44,6 +45,7 @@ struct DualWebSocketHardeningTests {
         await waitUntilHostTracks(trackedStreams, streamCount: 2)
 
         #expect(await sockets.rawClientSeesClose())
+        #expect(await sockets.mediaClientUpgraded())
         #expect(await sockets.mediaClientSeesClose())
         #expect(await server.inFlightStreams.isEmpty)
     }
