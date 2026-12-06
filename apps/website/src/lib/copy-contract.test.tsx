@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { DownloadBand } from "@/components/home/download-band";
 import { Specs } from "@/components/home/specs";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
@@ -66,14 +67,17 @@ test("the download is a Mac build with the protocol version of the current iPhon
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
   assert.equal(protocolVersion(released), protocolVersion(current));
-  const footerReleaseLinks = [...renderToStaticMarkup(<SiteFooter />).matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map(
-    (match) => match[1],
-  );
-  assert.deepEqual(footerReleaseLinks, [
-    `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
-    `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`,
-    "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml",
-  ]);
+  const releaseLinks = (markup: string) =>
+    [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
+  const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
+  const tag = `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`;
+  const appcast = "https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml";
+  assert.deepEqual(releaseLinks(renderToStaticMarkup(<DownloadBand />)), [dmg, tag]);
+  assert.deepEqual(releaseLinks(renderToStaticMarkup(<SiteFooter />)), [dmg, tag, appcast]);
+  const filesWithReleaseLiterals = walk("src")
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-beta/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(filesWithReleaseLiterals, [join("src", "lib", "site.ts")]);
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
   assert.match(heroBeta, /isn't on the App Store yet/);
