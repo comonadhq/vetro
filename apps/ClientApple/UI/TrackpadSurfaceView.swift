@@ -29,6 +29,12 @@ final class TrackpadControlUIView: UIView {
     }
 
     private var touchIdentifiers: [ObjectIdentifier: Int] = [:]
+    private var suppressedFingerTouches: Set<ObjectIdentifier> = []
+    private(set) var contentPinchTracker = ContentZoomPinchTracker()
+    private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
+        target: self,
+        action: #selector(handleTrackpadPinch(_:))
+    )
     private let rings = TrackpadTouchRings()
     private var nextTouchID = 1
     private var holdTimer: Timer?
@@ -66,6 +72,12 @@ final class TrackpadControlUIView: UIView {
         guard store.isWorkspaceFocused else {
             return
         }
+        guard !contentPinchTracker.isActive else {
+            for touch in fingerTouches {
+                suppressedFingerTouches.insert(ObjectIdentifier(touch))
+            }
+            return
+        }
         let samples = makeSamples(from: fingerTouches)
         guard !samples.isEmpty else {
             return
@@ -98,11 +110,18 @@ final class TrackpadControlUIView: UIView {
         guard store.isWorkspaceFocused else {
             return
         }
-        let samples = makeSamples(from: fingerTouches)
+        let activeFingers = fingerTouches.filter { !suppressedFingerTouches.contains(ObjectIdentifier($0)) }
+        guard !contentPinchTracker.isActive else {
+            for touch in activeFingers {
+                suppressedFingerTouches.insert(ObjectIdentifier(touch))
+            }
+            return
+        }
+        let samples = makeSamples(from: activeFingers)
         guard !samples.isEmpty else {
             return
         }
-        rings.move(fingerTouches, in: self)
+        rings.move(activeFingers, in: self)
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesMoved(
             samples,
@@ -133,7 +152,8 @@ final class TrackpadControlUIView: UIView {
                 : []
             store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
         }
-        let samples = makeSamples(from: fingerTouches)
+        let unsuppressedFingers = extractUnsuppressedFingers(from: fingerTouches)
+        let samples = makeSamples(from: unsuppressedFingers)
         removeIdentifiers(for: fingerTouches)
         rings.hide(fingerTouches)
         cancelHoldTimerIfIdle()
@@ -159,6 +179,9 @@ final class TrackpadControlUIView: UIView {
         guard !fingerTouches.isEmpty else {
             return
         }
+        for touch in fingerTouches {
+            suppressedFingerTouches.remove(ObjectIdentifier(touch))
+        }
         removeIdentifiers(for: fingerTouches)
         rings.hide(fingerTouches)
         holdTimer?.invalidate()
@@ -180,6 +203,27 @@ final class TrackpadControlUIView: UIView {
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
         addGestureRecognizer(scrollPan)
+        pinchGestureRecognizer.cancelsTouchesInView = false
+        addGestureRecognizer(pinchGestureRecognizer)
+    }
+
+    @objc private func handleTrackpadPinch(_ recognizer: UIPinchGestureRecognizer) {
+        handleContentPinch(state: recognizer.state, scale: recognizer.scale)
+    }
+
+    func handleContentPinch(state: UIGestureRecognizer.State, scale: CGFloat) {
+        guard store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
+            contentPinchTracker.reset()
+            return
+        }
+        if state == .began {
+            suppressActiveFingersForPinch()
+        }
+        let events = contentPinchTracker.handlePinch(state: state, scale: scale)
+        guard !events.isEmpty else {
+            return
+        }
+        store.enqueueTrackpadOutput(TrackpadGestureOutput(events: events, haptic: nil))
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
@@ -298,6 +342,32 @@ final class TrackpadControlUIView: UIView {
     }
 }
 
+private extension TrackpadControlUIView {
+    func extractUnsuppressedFingers(from touches: [UITouch]) -> [UITouch] {
+        var unsuppressed: [UITouch] = []
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            if suppressedFingerTouches.remove(key) == nil, touchIdentifiers[key] != nil {
+                unsuppressed.append(touch)
+            }
+        }
+        return unsuppressed
+    }
+
+    func suppressActiveFingersForPinch() {
+        store.cancelScrollMomentum()
+        for key in touchIdentifiers.keys {
+            suppressedFingerTouches.insert(key)
+        }
+        touchIdentifiers.removeAll()
+        rings.hideAll()
+        holdTimer?.invalidate()
+        holdTimer = nil
+        let cancelled = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
+        handleOutput(cancelled, allowWhileUnfocused: true)
+    }
+}
+
 @MainActor
 private final class TrackpadTouchRings {
     private static let diameter: CGFloat = 46
@@ -326,6 +396,13 @@ private final class TrackpadTouchRings {
         for touch in touches {
             rings.removeValue(forKey: ObjectIdentifier(touch))?.removeFromSuperlayer()
         }
+    }
+
+    func hideAll() {
+        for ring in rings.values {
+            ring.removeFromSuperlayer()
+        }
+        rings.removeAll()
     }
 
     func showPreview(at point: CGPoint?, in view: UIView) {
