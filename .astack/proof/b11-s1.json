@@ -174,6 +174,26 @@
     {
       "path": "apps/website/**",
       "obligation": "PRICE-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/Tests/**",
+      "obligation": "FREE-TAILNET-1"
+    },
+    {
+      "path": "Sources/TransportCore/FailoverPlanner.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/FailoverPlannerTests.swift",
+      "obligation": "FREE-ROUTE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPairingTests+RouteDenial.swift",
+      "obligation": "FREE-ROUTE-1"
     }
   ],
   "domain": {
