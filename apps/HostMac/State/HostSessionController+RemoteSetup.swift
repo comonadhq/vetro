@@ -202,8 +202,8 @@ extension HostSessionController {
             if activePairingOffer?.mode == .manualDetails {
                 return
             }
-            let current = activePairingOffer.flatMap { offer in
-                offer.ticket.expiresAtUnixSeconds > clock() && offer.tailnetAdvert == tailnetAdvert ? offer : nil
+            let current = try activePairingOffer.flatMap { offer in
+                try isPairingOfferCurrent(offer) ? offer : nil
             }
             let shown = if let current {
                 current
@@ -217,6 +217,16 @@ extension HostSessionController {
                 return
             }
         }
+    }
+
+    private func isPairingOfferCurrent(_ offer: ActivePairingOffer) throws -> Bool {
+        guard offer.ticket.expiresAtUnixSeconds > clock(),
+              offer.tailnetAdvert == tailnetAdvert,
+              let port = listeningPort
+        else {
+            return false
+        }
+        return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
     }
 
     func renewStaleQRCodeOffer() async {

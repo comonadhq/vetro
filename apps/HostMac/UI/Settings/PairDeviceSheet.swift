@@ -190,7 +190,11 @@ struct PairDeviceSheet: View {
     }
 
     private var offerRenewalKey: String {
-        "\(controller.isHosting)-\(controller.activePairingOffer?.ticket.offerID.uuidString ?? "none")"
+        [
+            "\(controller.isHosting)",
+            controller.activePairingOffer?.ticket.offerID.uuidString ?? "none",
+            controller.cloudflareState.activeRoute?.canonicalString ?? "no-tunnel"
+        ].joined(separator: "-")
     }
 
     private func showOffer(_ mode: PairingChannelMode) {

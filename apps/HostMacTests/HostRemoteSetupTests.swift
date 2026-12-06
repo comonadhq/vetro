@@ -214,6 +214,23 @@ struct HostRemoteSetupTests {
         await controller.stopHosting()
     }
 
+    @Test("The Pair Device code renews while valid when it lacks the current tunnel route")
+    func pairingOfferRenewsWhenATunnelRouteStarts() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        let withoutTunnel = try await controller.beginPairing(mode: .qrCode)
+        let tunnel = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        controller.cloudflareState.activeRoute = tunnel
+
+        let renewal = Task { try await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != withoutTunnel.ticket.ticketID }
+        renewal.cancel()
+        try await renewal.value
+
+        #expect(controller.activePairingOffer?.advertisedRoutes == withoutTunnel.advertisedRoutes + [tunnel])
+        await controller.stopHosting()
+    }
+
     @Test("A Manual Details offer from the menu bar stays in place when the node signs in after it shows")
     func manualDetailsOfferStaysWhenTheNodeSignsIn() async throws {
         let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
