@@ -73,8 +73,16 @@ private final class LocalOnlyHostName {
         let name = "vetro-quic-\(UUID().uuidString.lowercased()).local"
         connection = created
         host = .name(name, nil)
-        DNSServiceSetDispatchQueue(created, callbackQueue)
-        let status = await reply.wait { context in
+        var isRegistered = false
+        defer {
+            if !isRegistered {
+                unregister()
+            }
+        }
+        guard Int(DNSServiceSetDispatchQueue(created, callbackQueue)) == kDNSServiceErr_NoError else {
+            throw NetworkAdapterError.connectionFailed("mDNSResponder refused the callback queue of \(name)")
+        }
+        let status = try await reply.wait { context in
             var recordRef: DNSRecordRef?
             return record.address.withUnsafeBytes { address in
                 DNSServiceRegisterRecord(
@@ -99,9 +107,9 @@ private final class LocalOnlyHostName {
             }
         }
         guard Int(status) == kDNSServiceErr_NoError else {
-            unregister()
             throw NetworkAdapterError.connectionFailed("mDNSResponder refused the record of \(name): \(status)")
         }
+        isRegistered = true
     }
 
     func unregister() {
@@ -110,24 +118,41 @@ private final class LocalOnlyHostName {
 }
 
 private final class RegistrationReply: Sendable {
-    private let waiter = Mutex<CheckedContinuation<DNSServiceErrorType, Never>?>(nil)
+    private let waiter = Mutex<CheckedContinuation<DNSServiceErrorType, any Error>?>(nil)
 
-    func wait(registering register: (UnsafeMutableRawPointer) -> DNSServiceErrorType) async -> DNSServiceErrorType {
-        await withCheckedContinuation { continuation in
-            waiter.withLock { $0 = continuation }
-            let status = register(Unmanaged.passUnretained(self).toOpaque())
-            if Int(status) != kDNSServiceErr_NoError {
-                resume(with: status)
+    func wait(
+        registering register: (UnsafeMutableRawPointer) -> DNSServiceErrorType
+    ) async throws -> DNSServiceErrorType {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                waiter.withLock { $0 = continuation }
+                if Task.isCancelled {
+                    cancel()
+                    return
+                }
+                let status = register(Unmanaged.passUnretained(self).toOpaque())
+                if Int(status) != kDNSServiceErr_NoError {
+                    resume(with: status)
+                }
             }
+        } onCancel: {
+            cancel()
         }
     }
 
     func resume(with status: DNSServiceErrorType) {
-        let continuation = waiter.withLock { waiter in
+        takeWaiter()?.resume(returning: status)
+    }
+
+    private func cancel() {
+        takeWaiter()?.resume(throwing: CancellationError())
+    }
+
+    private func takeWaiter() -> CheckedContinuation<DNSServiceErrorType, any Error>? {
+        waiter.withLock { waiter in
             defer { waiter = nil }
             return waiter
         }
-        continuation?.resume(returning: status)
     }
 }
 
