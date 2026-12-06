@@ -355,22 +355,23 @@ extension DualWebSocketTeardownAndHeartbeatTests {
         #expect(expiredAt < .milliseconds(2500))
     }
 
-    @Test("Peer heartbeat pings that always arrive first never postpone the local ping or its expiry")
-    func peerHeartbeatPingsDoNotPostponeLocalExpiry() {
+    @Test("A peer ping 1 ms before the interval gets its pong at once and moves neither the local ping nor the expiry")
+    func peerPingBeforeIntervalKeepsExactLocalPingAndExpiryTimes() {
         let policy = ControlHeartbeatPolicy.default
         let t0 = ContinuousClock.now
         var heartbeat = ControlHeartbeat(policy: policy, now: t0)
-        let cadence = heartbeat.tickCadence
-        let peerPing = ControlMessage.ping(timestampMs: ControlHeartbeat.correlationBit | 1)
-        var expiredAt: Duration?
-        for step in 1 ... 200 {
-            let now = t0 + cadence * step
-            _ = heartbeat.receive(peerPing, at: now - .milliseconds(1))
-            if heartbeat.tick(at: now) == .expired {
-                expiredAt = now - t0
-                break
-            }
-        }
-        #expect(expiredAt == policy.interval + policy.timeout)
+        let peerTag = ControlHeartbeat.correlationBit | 7
+        let pingAt = t0 + policy.interval
+        let expiryAt = pingAt + policy.timeout
+
+        let pong = heartbeat.receive(.ping(timestampMs: peerTag), at: pingAt - .milliseconds(1))
+        #expect(pong == .sendPong(timestampMs: peerTag))
+        #expect(heartbeat.tick(at: pingAt - .milliseconds(1)) == .none)
+        #expect(heartbeat.tick(at: pingAt) == .sendPing(timestampMs: ControlHeartbeat.correlationBit | 1))
+        let lateTag = ControlHeartbeat.correlationBit | 8
+        let latePong = heartbeat.receive(.ping(timestampMs: lateTag), at: expiryAt - .milliseconds(1))
+        #expect(latePong == .sendPong(timestampMs: lateTag))
+        #expect(heartbeat.tick(at: expiryAt - .milliseconds(1)) == .none)
+        #expect(heartbeat.tick(at: expiryAt) == .expired)
     }
 }
