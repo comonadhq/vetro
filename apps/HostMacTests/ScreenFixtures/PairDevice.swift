@@ -44,7 +44,7 @@ enum PairDeviceFixture: View {
         return host
     }
 
-    private func makeOffer(mode: PairingChannelMode) throws -> ActivePairingOffer {
+    func makeOffer(mode: PairingChannelMode) throws -> ActivePairingOffer {
         let publicKey = NoisePrivateKey().publicKey
         let preSharedKey = try NoisePreSharedKey(rawBytes: Data(repeating: 0x5C, count: NoisePreSharedKey.byteCount))
         let expiresAt = Int64(Date().timeIntervalSince1970) + 54

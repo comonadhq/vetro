@@ -41,4 +41,17 @@ struct HostPairingApprovalTests {
         #expect(text.contains("Approve Quick Tunnel pairing for Field Tablet?"))
         #expect(text.contains("Deny"))
     }
+
+    @Test("Each pairing surface shows a pending manual code with Deny", arguments: Surface.allCases)
+    func surfaceShowsPendingManualCode(surface: Surface) throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.isHosting = true
+        host.listeningPort = 47800
+        host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
+
+        let text = try surface.text(of: host)
+
+        #expect(text.contains("Match code 482913?"))
+        #expect(text.contains("Deny"))
+    }
 }
