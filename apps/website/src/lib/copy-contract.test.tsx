@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -52,8 +53,21 @@ test("home title, description, and h1", () => {
   assert.equal(site.h1, "Control your Mac from anywhere, with your iPhone or iPad");
 });
 
-test("download name stays in the url and cask, not in the fine print", () => {
-  assert.match(site.dmgUrl, /VetroHost-0\.2\.0-beta\.2\.dmg$/);
+function protocolVersion(swiftSource: string): number {
+  const match = /currentProtocolVersion: UInt16 = (\d+)/.exec(swiftSource);
+  assert.ok(match?.[1], "currentProtocolVersion is missing");
+  return Number(match[1]);
+}
+
+test("the download is a Mac build with the protocol version of the current iPhone app", () => {
+  const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
+  const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
+  const current = readFileSync(join("..", "..", protocolSource), "utf8");
+  assert.equal(protocolVersion(released), protocolVersion(current));
+  assert.equal(
+    site.dmgUrl,
+    `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
+  );
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
   assert.match(heroBeta, /isn't on the App Store yet/);
@@ -63,7 +77,7 @@ test("software application offers match the on-page prices", () => {
   const data = softwareApplicationJsonLd();
   assert.equal(data.name, "Vetro for Mac");
   assert.equal(data.operatingSystem, "macOS 26 or later");
-  assert.equal(data.softwareVersion, "0.2.0-beta.2");
+  assert.equal(data.softwareVersion, site.version);
   const prices = data.offers.map((offer) => offer.price);
   assert.deepEqual(prices, ["0", "15.99", "39.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
