@@ -12,33 +12,40 @@ public actor InputEngine {
     var surfaceState: InputSurfaceState = .unavailable
     var surfaceRevisionCounter = RevisionCounter()
     var liveWindowChecker: (any LiveWindowGeometryChecking)?
+    let enableNativeMagnifyEvents: Bool
 
     public internal(set) var injectedActionCount = 0
     public internal(set) var releaseInvocationCount = 0
     public internal(set) var lastReleaseReason: InputReleaseReason?
+    public internal(set) var magnifyFallbackCount = 0
+    public internal(set) var lastMagnifyFallbackReason: String?
 
     public init(
         injector: any HIDEventInjector,
         permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         displayBounds: DisplayBounds = .defaultBounds,
-        liveWindowChecker: (any LiveWindowGeometryChecking)? = nil
+        liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
+        enableNativeMagnifyEvents: Bool = false
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
         self.displayBounds = displayBounds
         self.liveWindowChecker = liveWindowChecker
+        self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
     }
 
     #if os(macOS)
         public init(
             permissionChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
             displayBounds: DisplayBounds = .defaultBounds,
-            liveWindowChecker: (any LiveWindowGeometryChecking)? = nil
+            liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
+            enableNativeMagnifyEvents: Bool = false
         ) {
             injector = CGEventInjector()
             self.permissionChecker = permissionChecker
             self.displayBounds = displayBounds
             self.liveWindowChecker = liveWindowChecker
+            self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
         }
     #endif
 
@@ -114,7 +121,38 @@ public actor InputEngine {
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        if case let .contentZoom(phase, magnificationDelta) = event {
+            try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
+            return
+        }
         let actions = tracker.translate(event, bounds: displayBounds)
+        for action in actions {
+            try injector.inject(action)
+            injectedActionCount += 1
+        }
+    }
+
+    func injectContentZoom(
+        phase: ContentZoomPhase,
+        magnificationDelta: Double
+    ) throws(InputEngineError) {
+        guard magnificationDelta.isFinite else {
+            return
+        }
+        if enableNativeMagnifyEvents {
+            do {
+                try injector.inject(.magnify(phase: phase, magnificationDelta: magnificationDelta))
+                injectedActionCount += 1
+                if phase == .ended || phase == .cancelled {
+                    tracker.resetContentZoomAccumulator()
+                }
+                return
+            } catch {
+                magnifyFallbackCount += 1
+                lastMagnifyFallbackReason = String(describing: error)
+            }
+        }
+        let actions = tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta)
         for action in actions {
             try injector.inject(action)
             injectedActionCount += 1

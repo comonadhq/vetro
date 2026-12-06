@@ -58,3 +58,10 @@ rung R3
 - Pure Swift `NSClassFromString` with KVC and `unsafeBitCast`. Rejected because untyped casts spread SPI assumptions into Swift actors and hide selector checks.
 - Dual v1 and v2 protocol grammar with a pairing URI `sv=2` hint. Rejected because Vetro is pre-v1.0 and dual grammar adds maintenance complexity with no public v1 user base.
 - Single shared media drop queue across video, audio, and bulk file transfers. Rejected because dropping video or audio frames can corrupt reliable file transfers or evict recovery keyframes.
+
+> Amended 2026-12-06: `VetroHost` isolates two more private macOS bridges behind runtime checks (B15 D17).
+> First, `MagnifyEventSPI` in macOS-only `InputEngine` builds magnify events from private `CGEvent` fields 55, 110, 113, and 132.
+> It stays behind a Host flag that is off by default.
+> It checks `NSEvent(cgEvent:)` at run time and falls back to Command-Plus or Command-Minus steps if that check fails.
+> Second, the B14 lock shim checks the macOS lock function at run time and falls back to the lock shortcut.
+> Both stay in the Developer ID Host only, with 0 symbols in the iOS Client binary.

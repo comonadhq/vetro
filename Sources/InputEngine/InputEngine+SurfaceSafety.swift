@@ -106,6 +106,13 @@ public extension InputEngine {
         else {
             throw .staleSurfaceToken
         }
+        if case let .contentZoom(phase, magnificationDelta) = input.event {
+            if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
+                try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
+            }
+            try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
+            return
+        }
         let actions = try translateForSurface(input.event, geometry: geometry)
         for action in actions {
             try injector.inject(action)

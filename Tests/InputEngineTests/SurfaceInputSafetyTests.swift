@@ -364,12 +364,12 @@ struct SurfaceInputSafetyTests {
         checker.setValidation(.valid)
         try await engine.handleSurfaceInput(scroll, sessionID: sessionID, sessionPhase: phase)
         #expect(checker.checkedTargets.last == .pointer(liveInside))
-        #expect(injector.recordedActions().last == .scroll(
+        #expect(injector.recordedActions().last == .scroll(ScrollInjection(
             deltaX: 3,
             deltaY: -12,
             isPrecise: true,
             location: liveInside
-        ))
+        )))
         #if os(macOS)
             let cgEvent = try #require(
                 CGEventInjector.makeScrollEvent(
