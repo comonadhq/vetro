@@ -464,7 +464,8 @@
     {
       "criterion": "PRICE-2",
       "controls": [
-        "upgrade-sheet-prices"
+        "upgrade-sheet-prices",
+        "price-load-failure"
       ]
     },
     {

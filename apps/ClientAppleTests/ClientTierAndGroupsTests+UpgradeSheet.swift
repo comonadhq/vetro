@@ -72,7 +72,9 @@ extension ClientTierAndGroupsTests {
             .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
     }
 
-    @Test("A failed product load shows 0 buy rows and no country line, and a partial load shows only its loaded row")
+    @Test(
+        "A failed load shows no buy row or country line, and a partial load only its rows [control:price-load-failure]"
+    )
     func unloadedProductsShowNoBuyRowAndNoCountryLine() async {
         let keychain = InMemoryClientKeychainBackend()
         let store = makePolicyStore(

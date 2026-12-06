@@ -45,7 +45,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 - The yearly and one-time product IDs do not change (`StoreKitProductID` in `StoreKitEntitlementAdapter.swift`).
 - The test file `apps/ClientAppleTests/Resources/Vetro.storekit` sells the yearly product at 15.99 and the one-time product at 39.99.
-- The fallback prices are "$15.99 / year" and "$39.99 once". A sheet row shows its fallback price only when StoreKit returns no product for that row.
+- The product load gives `StoreProductLoad.loaded` with the products and the storefront code, or `StoreProductLoad.failed` (`apps/ClientApple/Billing/StoreKitBillingClient.swift`). The Client makes up no price.
+- A failed load shows 0 buy rows, no country line, and one line that prices are not available, with a retry. A partial load shows only its loaded rows.
 - `canUseManagedRelay` stays false. The Client has no Tunnels tier, product ID or purchase path.
 
 ## Upgrade sheet and prompts
@@ -85,8 +86,8 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 
 - On Free, `routeAccess` passes the local network route of each Host, the tailnet route of the included Host only, and 0 Cloudflare routes. On Personal and self-built, it passes each route [criterion:FREE-ROUTE-1].
 - The route rule applies before each pairing dial and each Session dial. A tailnet dial to an extra Host, and each Cloudflare dial on Free, start 0 transports and open the upgrade sheet. The Client node stops in the background on each tier [criterion:FREE-TAILNET-1].
-- A StoreKit test session on `Vetro.storekit` returns 2 products at 15.99 a year and 39.99 once. Each fallback price agrees with its product [criterion:PRICE-1].
-- With the 2 products loaded, the upgrade sheet rows show $15.99 a year and $39.99 once. Each row takes its price from its product, not from a fallback price [criterion:PRICE-2].
+- A StoreKit test session on `Vetro.storekit` returns 2 products at 15.99 a year and 39.99 once, with the same 2 product IDs [criterion:PRICE-1].
+- With the 2 products loaded, the upgrade sheet rows show $15.99 a year and $39.99 once. Each row takes its price from its loaded product. A failed load shows 0 buy rows [criterion:PRICE-2].
 - A storefront of GB gives the country line for the United Kingdom. No storefront gives no country line [criterion:STOREFRONT-1].
 - `reachHost` gives the renew state for an expired key and the sign-in state for a node that never signed in. The lobby card for an expired key names Renew [criterion:RENEW-1].
 
@@ -97,8 +98,9 @@ The B10/S2 contract in `docs/reference/b10-s2-remote-setup-contract.md` gives th
 | FREE-ROUTE-1 | `free-route-access` | `Tests/TransportCoreTests/RouteAccessTests.swift` | "Free passes LAN and included Host tailnet only. Personal and self-built pass all" |
 | FREE-TAILNET-1 | `client-tailscale-tier-gate` | `apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift` | "Free extra-Host tailnet dials and pairing start 0 transports" |
 | FREE-TAILNET-1 | `tn-client-node-gate` | `Tests/NetworkAdaptersTests/ClientTailnetTests.swift` | "Background, switch off or no sign-in opens 0 node sockets" |
-| PRICE-1 | `storekit-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift` | "StoreKit sells Personal at 15.99 a year and 39.99 once, and each fallback matches" |
+| PRICE-1 | `storekit-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift` | "StoreKit sells Personal at 15.99 a year and 39.99 once with the same 2 product IDs" |
 | PRICE-2 | `upgrade-sheet-prices` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products" |
+| PRICE-2 | `price-load-failure` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A failed load shows no buy row or country line, and a partial load only its rows" |
 | STOREFRONT-1 | `storefront-line` | `apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift` | "A storefront code gives its country line, and no known storefront gives none" |
 | RENEW-1 | `renew-expired-key` | `Tests/TransportCoreTests/TailnetReachTests.swift` | "An expired key gives Renew, and a node that never signed in gives Sign in" |
 

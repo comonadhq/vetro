@@ -21,7 +21,7 @@
     },
     {
       "path": "docs/self-building.md",
-      "obligation": "PRICE-2"
+      "obligation": "PRICE-1"
     },
     {
       "path": "formal/TailscaleTransportSafety.*",
@@ -173,7 +173,7 @@
     },
     {
       "path": "apps/website/**",
-      "obligation": "PRICE-2"
+      "obligation": "PRICE-1"
     }
   ],
   "domain": {
