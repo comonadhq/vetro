@@ -9,25 +9,6 @@ public enum HostAllowance: Equatable, Sendable {
     case selfBuilt
 }
 
-public enum TransportRouteKind: Equatable, Sendable {
-    case localNetwork
-    case tailnet
-    case cloudflareTunnel
-}
-
-public extension TransportRoute {
-    var kind: TransportRouteKind {
-        switch self {
-        case .localNetwork:
-            .localNetwork
-        case .tailnet:
-            .tailnet
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            .cloudflareTunnel
-        }
-    }
-}
-
 public enum RouteDenial: Equatable, Sendable {
     case extraHost
     case cloudflareTunnel
@@ -39,7 +20,7 @@ public enum RouteAccess: Equatable, Sendable {
 }
 
 public func routeAccess(_ route: TransportRoute, for allowance: HostAllowance) -> RouteAccess {
-    switch route.kind {
+    switch route {
     case .localNetwork:
         .allowed
     case .tailnet:
@@ -49,7 +30,7 @@ public func routeAccess(_ route: TransportRoute, for allowance: HostAllowance) -
         case .free(.extra):
             .needsPersonal(.extraHost)
         }
-    case .cloudflareTunnel:
+    case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
         switch allowance {
         case .personal, .selfBuilt:
             .allowed
