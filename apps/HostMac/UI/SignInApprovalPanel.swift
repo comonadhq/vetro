@@ -74,6 +74,15 @@ struct SignInApprovalPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 6) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                Text("Vetro Host")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Self.palette.textSecondary.color)
+            }
             HStack(alignment: .top, spacing: 12) {
                 KitGlyphTile(systemImage: "person.badge.key.fill", tint: .blue, size: 40)
                 VStack(alignment: .leading, spacing: 4) {
