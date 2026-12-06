@@ -80,16 +80,16 @@ struct PairingCloudflareAuthState: Equatable, Sendable {
     }
 }
 
+enum PairingSheetPage: Sendable {
+    case scanner
+    case manual
+}
+
 struct PairingSheetView: View {
     let store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
 
-    private enum Mode: String, CaseIterable {
-        case qrCode = "QR Code"
-        case manual = "Manual"
-    }
-
-    @State private var mode: Mode = .qrCode
+    @State private var page: PairingSheetPage
     @State private var qrURIText = ""
     @State private var manualInput = ManualPairingInput()
     @State private var errorMessage: String?
@@ -100,184 +100,72 @@ struct PairingSheetView: View {
     @State private var joinedHost: PairedHostRecord?
     @State private var updateNotice: String?
 
+    init(store: WorkspaceStore, startPage: PairingSheetPage = .scanner) {
+        self.store = store
+        _page = State(initialValue: startPage)
+    }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                if let joinedHost {
-                    joinedHostSection(joinedHost)
-                } else {
-                    pairingContent
-                }
-            }
-            .navigationTitle("Pair Mac")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(joinedHost == nil ? "Close" : "Done") {
-                        cancelPairing()
-                        dismiss()
-                    }
-                }
-            }
-            .onDisappear {
+        KitSheet(
+            title: sheetTitle,
+            subtitle: sheetSubtitle,
+            onBack: joinedHost == nil && page == .manual ? { page = .scanner } : nil,
+            onClose: {
                 cancelPairing()
-            }
-            .onChange(of: store.pendingTailnetPairingStep()) { _, step in
-                resumePendingTailnetPairing(step)
-            }
-            .sheet(
-                item: Binding(
-                    get: { authState.presentedPrompt },
-                    set: { newValue in
-                        if newValue == nil {
-                            authState.dismissPresented()
-                        } else {
-                            authState.presentedPrompt = newValue
-                        }
-                    }
-                )
-            ) { prompt in
-                CloudflareAuthSheetView(store: store, hostname: prompt.hostname) {
-                    handleCloudflareAuthSaved(for: prompt)
-                }
-            }
-        }
-    }
-
-    private var pairingContent: some View {
-        VStack(spacing: 16) {
-            Picker("Pairing Method", selection: $mode) {
-                ForEach(Mode.allCases, id: \.self) { option in
-                    Text(option.rawValue).tag(option)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-
-            if case let .pairing(provisionalSAS) = store.connectionState {
-                provisionalSASBanner(provisionalSAS)
-            }
-
-            if let updateNotice {
-                PairingUpdateNoticeView(message: updateNotice)
-                    .padding(.horizontal)
-            }
-
-            if let pending = store.pendingTailnetPairing,
-               case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
-                TailnetJoinCardView(
-                    store: store,
-                    reach: reach,
-                    hostName: pending.hostName,
-                    retryHost: nil,
-                    onUpgrade: openUpgrade
-                )
-                .padding(.horizontal)
-            } else if let errorMessage {
-                VStack(spacing: 6) {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                    if let pendingPrompt = authState.pendingRetryPrompt {
-                        Button("Configure Cloudflare Access (\(pendingPrompt.hostname))") {
-                            authState.openPendingRetryPrompt()
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                dismiss()
+            },
+            content: {
+                if let joinedHost {
+                    joinedHostPage(joinedHost)
+                } else {
+                    switch page {
+                    case .scanner: scannerPage
+                    case .manual: manualPage
                     }
                 }
-                .padding(.horizontal)
             }
-
-            if mode == .qrCode {
-                qrPairingSection
-            } else {
-                manualPairingForm
-            }
+        )
+        .onDisappear {
+            cancelPairing()
         }
-    }
-
-    private func provisionalSASBanner(_ sas: String?) -> some View {
-        VStack(spacing: 6) {
-            Text(sas == nil ? "Completing Noise pairing..." : "Confirm Code on Mac")
-                .font(.caption.weight(.semibold))
-            if let sas {
-                Text(sas)
-                    .font(.title2.monospacedDigit().bold())
-            }
+        .onChange(of: store.pendingTailnetPairingStep()) { _, step in
+            resumePendingTailnetPairing(step)
         }
-        .frame(maxWidth: .infinity)
-        .padding(12)
-        .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
-    }
-
-    private var qrPairingSection: some View {
-        VStack(spacing: 14) {
-            QRCameraScannerView(
-                resetToken: scanResetToken,
-                onScannedCode: { code in
-                    submitQRURI(code)
-                },
-                onCameraError: { error in
-                    errorMessage = error.userMessage
+        .sheet(
+            item: Binding(
+                get: { authState.presentedPrompt },
+                set: { newValue in
+                    if newValue == nil {
+                        authState.dismissPresented()
+                    } else {
+                        authState.presentedPrompt = newValue
+                    }
                 }
             )
-            .frame(height: 240)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .padding(.horizontal)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Or paste a pairing URI")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField("vetro://pair?...", text: $qrURIText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-                Button("Pair from URI") {
-                    submitQRURI(qrURIText)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isPairing || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        ) { prompt in
+            CloudflareAuthSheetView(store: store, hostname: prompt.hostname) {
+                handleCloudflareAuthSaved(for: prompt)
             }
-            .padding(.horizontal)
-            Spacer()
         }
     }
 
-    private var manualPairingForm: some View {
-        Form {
-            Section("Mac Endpoint") {
-                TextField("Host IP, cf://..., or cfq://...", text: $manualInput.hostAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("Port (optional for cf:// / cfq://)", text: $manualInput.portString)
-                    .keyboardType(.numberPad)
-                TextField("Display Name (optional)", text: $manualInput.hostName)
-            }
-            Section("One-Time Noise Credentials") {
-                TextField("Host Public Key (base64url)", text: $manualInput.hostPublicKeyBase64URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("Pre-Shared Key (base64url)", text: $manualInput.preSharedKeyBase64URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-            Section {
-                if let cfHostname = parsedManualCloudflareHostname {
-                    Button("Configure Cloudflare Access") {
-                        authState.openManualConfiguration(
-                            forHostname: cfHostname,
-                            currentManualInput: manualInput
-                        )
-                    }
-                }
-                Button(isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
-                    submitManualPairing(manualInput)
-                }
-                .disabled(isPairing)
-            }
+    private var sheetTitle: String {
+        guard joinedHost == nil else {
+            return "Paired"
+        }
+        return switch page {
+        case .scanner: "Pair Mac"
+        case .manual: "Enter Details"
+        }
+    }
+
+    private var sheetSubtitle: String? {
+        guard joinedHost == nil else {
+            return nil
+        }
+        return switch page {
+        case .scanner: "Open Pair Device in Vetro Host on your Mac, then scan its code."
+        case .manual: "Copy each value from the manual details in Vetro Host."
         }
     }
 
@@ -381,12 +269,164 @@ struct PairingSheetView: View {
     }
 }
 
+private let palette = KitPalette.standard
+
 private extension PairingSheetView {
-    func joinedHostSection(_ host: PairedHostRecord) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Paired with \(host.hostName)", systemImage: "checkmark.circle.fill")
-                .font(.headline)
-                .foregroundStyle(.primary)
+    var scannerPage: some View {
+        KitScrollPage {
+            pairingNotices
+            palette.card.color
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    QRCameraScannerView(
+                        resetToken: scanResetToken,
+                        onScannedCode: { code in
+                            submitQRURI(code)
+                        },
+                        onCameraError: { error in
+                            errorMessage = error.userMessage
+                        }
+                    )
+                }
+                .overlay {
+                    ViewfinderCorners()
+                        .stroke(KitTint.blue.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .padding(24)
+                        .accessibilityHidden(true)
+                }
+                .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity)
+            Button {
+                page = .manual
+            } label: {
+                Text("Enter Details Instead")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+        }
+    }
+
+    var manualPage: some View {
+        KitScrollPage {
+            pairingNotices
+            KitSection(header: "Pairing Link", footer: "Paste the vetro://pair link from your Mac.") {
+                KitFieldRow(title: "Link") {
+                    TextField("Pairing Link", text: $qrURIText, prompt: Text(verbatim: "vetro://pair?..."))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                KitActionRow(title: "Pair from Link") {
+                    submitQRURI(qrURIText)
+                }
+                .disabled(isPairing || qrURIText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            KitSection(header: "Mac", footer: "An IP address needs a port. A cf:// or cfq:// address needs no port.") {
+                KitFieldRow(title: "Address") {
+                    TextField("Address", text: $manualInput.hostAddress, prompt: Text(verbatim: "192.168.1.20"))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                KitFieldRow(title: "Port") {
+                    TextField("Port", text: $manualInput.portString, prompt: Text("Number"))
+                        .keyboardType(.numberPad)
+                }
+                KitFieldRow(title: "Name") {
+                    TextField("Name", text: $manualInput.hostName, prompt: Text("Optional"))
+                }
+                if let cfHostname = parsedManualCloudflareHostname {
+                    KitActionRow(title: "Configure Cloudflare Access") {
+                        authState.openManualConfiguration(
+                            forHostname: cfHostname,
+                            currentManualInput: manualInput
+                        )
+                    }
+                }
+            }
+            KitSection(
+                header: "Pairing Keys",
+                footer: "Your Mac shows both keys in its manual details. The pre-shared key works one time."
+            ) {
+                KitFieldRow(title: "Host Key") {
+                    TextField("Host Public Key", text: $manualInput.hostPublicKeyBase64URL, prompt: Text("Base64URL"))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                KitFieldRow(title: "Pre-Shared Key") {
+                    TextField("Pre-Shared Key", text: $manualInput.preSharedKeyBase64URL, prompt: Text("Base64URL"))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+            }
+            KitPrimaryButton(title: isPairing ? "Waiting for Mac Approval..." : "Pair Manually") {
+                submitManualPairing(manualInput)
+            }
+            .disabled(isPairing)
+        }
+    }
+
+    @ViewBuilder var pairingNotices: some View {
+        if case let .pairing(provisionalSAS) = store.connectionState {
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
+                    title: provisionalSAS == nil ? "Completing Noise pairing..." : "Confirm Code on Mac"
+                ) {
+                    if let provisionalSAS {
+                        Text(provisionalSAS)
+                            .font(.title2.monospacedDigit().bold())
+                            .foregroundStyle(palette.textPrimary.color)
+                    }
+                }
+            }
+        }
+        if let updateNotice {
+            PairingUpdateNoticeView(message: updateNotice)
+        }
+        if let pending = store.pendingTailnetPairing,
+           case let .waitForReach(reach)? = store.pendingTailnetPairingStep() {
+            TailnetJoinCardView(
+                store: store,
+                reach: reach,
+                hostName: pending.hostName,
+                retryHost: nil,
+                onUpgrade: openUpgrade
+            )
+        } else if let errorMessage {
+            KitCard {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .red),
+                    title: errorMessage
+                )
+                if let pendingPrompt = authState.pendingRetryPrompt {
+                    KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                        authState.openPendingRetryPrompt()
+                    }
+                }
+            }
+        }
+    }
+
+    func joinedHostPage(_ host: PairedHostRecord) -> some View {
+        KitScrollPage {
+            VStack(spacing: 6) {
+                KitGlyphTile(systemImage: "laptopcomputer", tint: .green, size: 64)
+                    .padding(.bottom, 6)
+                Text(host.hostName)
+                    .font(.title2.bold())
+                    .foregroundStyle(palette.textPrimary.color)
+                if let address = host.endpoints.first {
+                    Text(address)
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(palette.textSecondary.color)
+                        .textSelection(.enabled)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
             TailnetJoinCardView(
                 store: store,
                 reach: store.tailnetReach(for: host),
@@ -394,9 +434,7 @@ private extension PairingSheetView {
                 retryHost: host,
                 onUpgrade: openUpgrade
             )
-            Spacer()
         }
-        .padding()
     }
 
     func openUpgrade(_ reason: UpgradePromptReason) {
@@ -428,5 +466,23 @@ private extension PairingSheetView {
         case .waitForReach, nil:
             break
         }
+    }
+}
+
+private struct ViewfinderCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let arm = min(rect.width, rect.height) * 0.16
+        var path = Path()
+        for (corner, horizontal, vertical) in [
+            (CGPoint(x: rect.minX, y: rect.minY), arm, arm),
+            (CGPoint(x: rect.maxX, y: rect.minY), -arm, arm),
+            (CGPoint(x: rect.minX, y: rect.maxY), arm, -arm),
+            (CGPoint(x: rect.maxX, y: rect.maxY), -arm, -arm)
+        ] {
+            path.move(to: CGPoint(x: corner.x, y: corner.y + vertical))
+            path.addLine(to: corner)
+            path.addLine(to: CGPoint(x: corner.x + horizontal, y: corner.y))
+        }
+        return path
     }
 }

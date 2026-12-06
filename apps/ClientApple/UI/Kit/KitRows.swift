@@ -86,7 +86,7 @@ struct KitValueRow: View {
     }
 }
 
-private struct KitGlyphTile: View {
+struct KitGlyphTile: View {
     let systemImage: String
     let tint: KitTint
     let size: CGFloat

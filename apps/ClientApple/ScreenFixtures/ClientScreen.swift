@@ -58,22 +58,4 @@
             }
         }
     }
-
-    struct ScreenPlaceholder: View {
-        let title: String
-        let fixture: String
-
-        var body: some View {
-            VStack(spacing: 8) {
-                KitSectionHeader(title: title)
-                KitCard {
-                    KitValueRow(title: "Fixture", value: fixture)
-                }
-                KitFooter(text: "This screen has no fixture yet.")
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(KitPalette.standard.canvas.color)
-        }
-    }
 #endif

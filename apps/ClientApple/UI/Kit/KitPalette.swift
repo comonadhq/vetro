@@ -58,10 +58,12 @@ enum KitTextToken: CaseIterable, Sendable {
     case secondary
     case badge
     case barGlyph
+    case action
+    case destructive
 
     var surfaces: [KitSurfaceToken] {
         switch self {
-        case .primary, .secondary: [.canvas, .card]
+        case .primary, .secondary, .action, .destructive: [.canvas, .card]
         case .badge: [.badge]
         case .barGlyph: [.barButton]
         }
@@ -78,6 +80,8 @@ struct KitPalette: Sendable {
     var textSecondary: KitTone
     var textBadge: KitTone
     var textBarGlyph: KitTone
+    var textAction: KitTone
+    var textDestructive: KitTone
 
     func tone(of surface: KitSurfaceToken) -> KitTone {
         switch surface {
@@ -94,6 +98,8 @@ struct KitPalette: Sendable {
         case .secondary: textSecondary
         case .badge: textBadge
         case .barGlyph: textBarGlyph
+        case .action: textAction
+        case .destructive: textDestructive
         }
     }
 
@@ -106,7 +112,9 @@ struct KitPalette: Sendable {
         textPrimary: KitTone(light: 0x15171C, dark: 0xF3F4F7),
         textSecondary: KitTone(light: 0x5E6370, dark: 0x9EA3AE),
         textBadge: KitTone(light: 0x3E4350, dark: 0xD0D3DA),
-        textBarGlyph: KitTone(light: 0x15171C, dark: 0xF3F4F7)
+        textBarGlyph: KitTone(light: 0x15171C, dark: 0xF3F4F7),
+        textAction: KitTone(light: 0x1F5FD1, dark: 0x6FA8FF),
+        textDestructive: KitTone(light: 0xC4281C, dark: 0xFF7A70)
     )
 }
 
