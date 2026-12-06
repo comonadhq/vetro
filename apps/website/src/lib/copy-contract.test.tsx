@@ -6,12 +6,12 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { RichText } from "@/components/rich-text";
-import { featureGroups, plans, standouts } from "@/lib/features";
+import { curious, featureGroups, plans, standouts } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
-import { heroBeta, heroFinePrint, scenes } from "@/lib/page-copy";
+import { heroBeta, heroFinePrint, heroLead, scenes, specsComing, specsLater } from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
@@ -111,10 +111,8 @@ test("faq json-ld matches the visible answer text", () => {
   }
 });
 
-test("coming in 1.0 is only on the tagged answers", () => {
-  const tagged = [
-    "Do I need Tailscale?",
-    "Can I use Vetro away from home?",
+test("coming in 1.0 and later are only on the tagged answers", () => {
+  const comingIn10 = [
     "Can I see how busy my Mac is?",
     "Can it delete things without asking?",
     "Can I dictate into the Mac?",
@@ -123,32 +121,72 @@ test("coming in 1.0 is only on the tagged answers", () => {
     "Does the clipboard work between the devices?",
     "Can I wake, sleep or lock the Mac?",
     "Does it keep the Mac awake?",
-    "Does my Mac need to be on?",
   ];
+  const later = ["Can I use Vetro away from home?", "Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
-    if (tagged.includes(item.question)) {
-      assert.match(answer, /Coming in 1\.0/);
+    if (comingIn10.includes(item.question)) {
+      assert.match(answer, /Coming in 1\.0/, item.question);
     } else {
-      assert.doesNotMatch(answer, /Coming in 1\.0/);
+      assert.doesNotMatch(answer, /Coming in 1\.0/, item.question);
+    }
+    if (later.includes(item.question)) {
+      assert.match(answer, /Later/, item.question);
+    } else {
+      assert.doesNotMatch(answer, /Later/, item.question);
     }
   }
   const launch = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Launch at Startup.");
-  assert.equal(launch?.coming, undefined);
+  assert.equal(launch?.availability, undefined);
   const dictate = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Dictate into the Mac.");
-  assert.equal(dictate?.coming, true);
-  assert.equal(standouts[0]?.coming, true);
-  assert.equal(standouts[1]?.coming, undefined);
-  assert.equal(standouts[2]?.coming, undefined);
-  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.coming, true);
-  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.coming, undefined);
-  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.coming, undefined);
+  assert.equal(dictate?.availability, "1.0");
+  assert.equal(standouts[0]?.availability, undefined);
+  assert.equal(standouts[1]?.availability, undefined);
+  assert.equal(standouts[2]?.availability, undefined);
+  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.availability, "1.0");
+  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.availability, undefined);
+  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.availability, undefined);
   const sofa = scenes.find((scene) => scene.title === "From the sofa");
   assert.ok(sofa);
   assert.match(plainText(sofa.body), /Coming in 1\.0 Vetro can keep the Mac awake/);
   const keyboard = scenes.find((scene) => scene.title === "A keyboard on the iPad");
   assert.ok(keyboard);
   assert.doesNotMatch(plainText(keyboard.body), /Coming in 1\.0/);
+});
+
+type LabelledCopy = { readonly text: string; readonly availability: unknown };
+
+function labelledCopy(value: unknown, inherited?: unknown): LabelledCopy[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => labelledCopy(entry, inherited));
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  const availability = "availability" in value ? value.availability : inherited;
+  const own =
+    "text" in value && typeof value.text === "string"
+      ? [{ text: value.text, availability }]
+      : "title" in value && typeof value.title === "string"
+        ? [{ text: value.title, availability }]
+        : [];
+  return [...own, ...Object.values(value).flatMap((entry) => labelledCopy(entry, availability))];
+}
+
+test("Tailscale copy has no label, and each wake line says Later", () => {
+  const copy = labelledCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
+  const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
+  assert.ok(wake.length > 0);
+  assert.ok(tailscale.length > 0);
+  for (const item of wake) {
+    assert.equal(item.availability, "later", item.text);
+  }
+  for (const item of tailscale) {
+    assert.equal(item.availability, undefined, item.text);
+  }
+  assert.doesNotMatch(specsComing, /\bwake\b/i);
+  assert.match(specsLater, /\bwake\b/i);
 });
 
 test("the four guides are in the sitemap with their own titles", () => {

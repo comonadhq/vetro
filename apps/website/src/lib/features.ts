@@ -1,10 +1,10 @@
-import { link, text, type TextRun } from "@/lib/rich-text";
+import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { encryptionRuns, reportingRuns, routeRuns } from "@/lib/technical-copy";
 
 export type FeatureItem = {
   readonly title: string;
-  readonly coming?: boolean;
+  readonly availability?: Availability;
   readonly body?: readonly TextRun[];
 };
 
@@ -16,7 +16,7 @@ export type FeatureGroup = {
 
 export type Standout = {
   readonly title: string;
-  readonly coming?: boolean;
+  readonly availability?: Availability;
   readonly body: readonly TextRun[];
 };
 
@@ -25,7 +25,6 @@ export const featuresHeading = "What you can do from your phone";
 export const standouts: readonly Standout[] = [
   {
     title: "A built-in tunnel. No Tailscale app.",
-    coming: true,
     body: [
       text(
         "Away from home, sign in to Tailscale once on your Mac and scan a code. You don't need the Tailscale app. With Vetro Personal, you can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel stays off until you turn it on, asks for your approval on the Mac, and closes when it's idle. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. Vetro tries your home Wi-Fi first, then Tailscale, then a tunnel, and starts again if your network changes.",
@@ -127,7 +126,7 @@ export const featureGroups: readonly FeatureGroup[] = [
     items: [
       {
         title: "Dictate into the Mac.",
-        coming: true,
+        availability: "1.0",
         body: [
           text(
             "Use the microphone on your iPhone or iPad. The audio stays on your device and isn't sent to Vetro.",
@@ -136,17 +135,17 @@ export const featureGroups: readonly FeatureGroup[] = [
       },
       {
         title: "Hear the Mac.",
-        coming: true,
+        availability: "1.0",
         body: [text("The sound from your Mac plays on your phone or iPad.")],
       },
       {
         title: "Send a file or a photo.",
-        coming: true,
+        availability: "1.0",
         body: [text("It arrives in the Downloads folder on your Mac, up to 100 MB.")],
       },
       {
         title: "Copy on one device and paste on the other.",
-        coming: true,
+        availability: "1.0",
         body: [
           text(
             "Copy on the Mac is ready to paste on your phone. To copy from your phone onto the Mac, you tap to send it. In view-only, the clipboard isn't shared.",
@@ -160,12 +159,12 @@ export const featureGroups: readonly FeatureGroup[] = [
     items: [
       {
         title: "See how busy the Mac is.",
-        coming: true,
+        availability: "1.0",
         body: [text("From your iPhone or iPad, you can see CPU, memory and free disk space.")],
       },
       {
         title: "Clear caches and junk, or uninstall an app.",
-        coming: true,
+        availability: "1.0",
         body: [text("Every clean-up shows a preview first, and asks you to confirm.")],
       },
     ],
@@ -174,13 +173,18 @@ export const featureGroups: readonly FeatureGroup[] = [
     heading: "Wake, sleep and lock",
     items: [
       {
-        title: "Wake, sleep or lock your Mac",
-        coming: true,
+        title: "Sleep or lock your Mac",
+        availability: "1.0",
+        body: [text("From your iPhone or iPad.")],
+      },
+      {
+        title: "Wake your Mac",
+        availability: "later",
         body: [text("From your iPhone or iPad.")],
       },
       {
         title: "Keep the Mac awake",
-        coming: true,
+        availability: "1.0",
         body: [text("While you're connected.")],
       },
     ],
@@ -197,7 +201,6 @@ export const featureGroups: readonly FeatureGroup[] = [
       },
       {
         title: "Away from home, sign in to Tailscale in Vetro.",
-        coming: true,
         body: [
           text(
             "You don't need the Tailscale app. The free tier reaches one Mac over Tailscale. You can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. Both tunnels are part of Vetro Personal.",

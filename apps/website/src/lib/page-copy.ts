@@ -1,13 +1,13 @@
-import { coming, link, text, type TextRun } from "@/lib/rich-text";
+import { coming, later, link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
 export const heroLead: readonly TextRun[] = [
   text(
     "Vetro for Mac is free remote control for your Mac. At home it runs on your Wi-Fi. Away from home, ",
   ),
-  coming("sign in to Tailscale in Vetro"),
+  text("sign in to Tailscale in Vetro"),
   text(" for one Mac at no cost. Vetro Personal adds more Macs and Cloudflare Tunnels. "),
-  coming("You don't need the Tailscale app."),
+  text("You don't need the Tailscale app."),
 ];
 
 export const heroBeta = "This is a public beta, and the iPhone and iPad app isn't on the App Store yet.";
@@ -18,7 +18,7 @@ export const scenesHeading = "Where you might use it.";
 
 export type Scene = {
   readonly title: string;
-  readonly coming?: boolean;
+  readonly availability?: Availability;
   readonly body: readonly TextRun[];
 };
 
@@ -36,15 +36,15 @@ export const scenes: readonly Scene[] = [
     title: "From the train",
     body: [
       text("You started something on your Mac and left. From your phone, check how it's getting on. "),
-      coming("If the Mac is asleep, you can wake it. "),
+      later("If the Mac is asleep, you can wake it. "),
       text("Away from home, "),
-      coming("sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
+      text("sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
       text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
     ],
   },
   {
     title: "Check on your Mac and tidy it up",
-    coming: true,
+    availability: "1.0",
     body: [
       text(
         "From your iPhone or iPad, see how busy the Mac is: its CPU, memory and free disk space. You can clear caches and junk to free up space, or uninstall an app. Every clean-up shows a preview first, and asks you to confirm.",
@@ -53,7 +53,7 @@ export const scenes: readonly Scene[] = [
   },
   {
     title: "Talk it in",
-    coming: true,
+    availability: "1.0",
     body: [
       text(
         "Dictate into your Mac with the microphone on your iPhone or iPad. The audio stays on your device. It isn't sent to Vetro.",
@@ -62,25 +62,30 @@ export const scenes: readonly Scene[] = [
   },
   {
     title: "Hear the Mac",
-    coming: true,
+    availability: "1.0",
     body: [text("Hear the sound from your Mac on your phone or iPad.")],
   },
   {
     title: "Send a file",
-    coming: true,
+    availability: "1.0",
     body: [text("Send a file or a photo to your Mac. It arrives in your Downloads folder.")],
   },
   {
     title: "Copy here, paste there",
-    coming: true,
+    availability: "1.0",
     body: [
       text("Copy on your Mac and paste on your phone. To copy from your phone onto the Mac, you tap to send it."),
     ],
   },
   {
-    title: "Wake it, or put it to sleep",
-    coming: true,
-    body: [text("Wake your Mac from your iPhone or iPad, put it to sleep, or lock it.")],
+    title: "Put it to sleep, or lock it",
+    availability: "1.0",
+    body: [text("Put your Mac to sleep, or lock it, from your iPhone or iPad.")],
+  },
+  {
+    title: "Wake it",
+    availability: "later",
+    body: [text("Wake a sleeping Mac from your iPhone or iPad.")],
   },
   {
     title: "A Mac with no screen",
@@ -179,7 +184,9 @@ export const specsLine =
   "Mac: macOS 26 or later, on Apple silicon and Intel. iPhone and iPad: iOS 26 or iPadOS 26 or later. Free for one Mac at home or over Tailscale, Vetro Personal for more Macs and Cloudflare Tunnels. End-to-end encrypted. Open source, MIT. Vetro for Mac is free. No Vetro account.";
 
 export const specsComing =
-  "Dictate into the Mac, hear its sound, send files, and copy between devices. Wake, sleep or lock the Mac, and keep it awake while you're connected. See CPU, memory and free disk space. Clear caches and junk, or uninstall an app, with a preview first.";
+  "Dictate into the Mac, hear its sound, send files, and copy between devices. Sleep or lock the Mac, and keep it awake while you're connected. See CPU, memory and free disk space. Clear caches and junk, or uninstall an app, with a preview first.";
+
+export const specsLater = "Wake a sleeping Mac from your iPhone or iPad.";
 
 export const downloadHeading = "Download Vetro for Mac";
 

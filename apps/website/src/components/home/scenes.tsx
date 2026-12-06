@@ -1,4 +1,4 @@
-import { ComingIn10 } from "@/components/coming-in-10";
+import { AvailabilityBadge } from "@/components/availability-badge";
 import { RichText } from "@/components/rich-text";
 import { scenes, scenesHeading } from "@/lib/page-copy";
 
@@ -16,7 +16,7 @@ export function Scenes() {
           >
             <h3 className="text-xl tracking-tight">
               {scene.title}
-              {scene.coming ? <ComingIn10 className="ml-2" /> : null}
+              {scene.availability ? <AvailabilityBadge availability={scene.availability} className="ml-2" /> : null}
             </h3>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
               <RichText runs={scene.body} />

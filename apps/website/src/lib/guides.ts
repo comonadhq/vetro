@@ -1,4 +1,4 @@
-import { coming, code, link, text, type TextRun } from "@/lib/rich-text";
+import { code, later, link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { encryptionRuns, reportingRuns, routeRuns } from "@/lib/technical-copy";
 
@@ -105,7 +105,7 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            coming(
+            text(
               "Away from home, sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
             ),
             text(
@@ -159,7 +159,7 @@ export const guides: readonly Guide[] = [
           text(
             "Not at home. On your own Wi-Fi, Vetro connects directly, with no Tailscale and no change to your router. ",
           ),
-          coming(
+          text(
             "To reach your Mac from elsewhere, sign in to Tailscale in Vetro. You don't need the Tailscale app. ",
           ),
           text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
@@ -174,7 +174,7 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            coming(
+            text(
               "If you want the Mac when you're out, sign in to Tailscale once on the Mac and scan a code. The free tier reaches one Mac this way. You don't install the Tailscale app on the Mac or on the phone.",
             ),
           ],
@@ -291,7 +291,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text("Leave the Mac signed in. "),
-            coming("If it goes to sleep, you can wake it from the phone or iPad."),
+            later("If it goes to sleep, you can wake it from the phone or iPad."),
           ],
         ],
       },
@@ -380,7 +380,7 @@ export const guides: readonly Guide[] = [
       {
         kind: "answer",
         runs: [
-          coming(
+          text(
             "Away from home, sign in to Tailscale in Vetro. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
           ),
           text(
@@ -397,7 +397,7 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            coming(
+            text(
               "Away from home, sign in to Tailscale once on the Mac and scan a code. You don't need the Tailscale app. The free tier reaches one Mac this way. ",
             ),
             text("For more Macs, use Vetro Personal. Personal is $15.99 a year or $39.99 once, in US dollars."),
@@ -408,7 +408,7 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            coming("If the Mac is asleep, you can wake it. "),
+            later("If the Mac is asleep, you can wake it. "),
             text("After a restart, sign in on the Mac first. Vetro doesn't sign in for you."),
           ],
         ],
