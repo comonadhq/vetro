@@ -1,0 +1,209 @@
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+struct DeckBarView: View {
+    let bar: DeckBar
+    let store: WorkspaceStore
+    let buttonSize: CGFloat
+    let onOpenInputCheck: () -> Void
+    let onOpenConnectionCheck: (() -> Void)?
+    let performTailnetAction: (TailnetJoinAction) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            cluster(bar.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear
+                .frame(width: DeckMetrics.centerSlotWidth, height: buttonSize)
+                .accessibilityHidden(true)
+            cluster(bar.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(height: buttonSize)
+    }
+
+    private func cluster(_ items: [DeckBarItem]) -> some View {
+        HStack(spacing: DeckMetrics.barSpacing) {
+            ForEach(items, id: \.self) { item in
+                itemView(item)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func itemView(_ item: DeckBarItem) -> some View {
+        switch item {
+        case .shortcutSlot:
+            EmptyView()
+        case let .action(action):
+            actionView(action)
+        case .more:
+            moreMenu
+        }
+    }
+
+    @ViewBuilder
+    private func actionView(_ action: DeckAction) -> some View {
+        switch action {
+        case .inputSwitch:
+            DeckInputSwitch(mode: store.inputMode, height: buttonSize) { store.inputMode = $0 }
+        case .zoom:
+            ZoomScaleControlView(
+                zoomScale: store.cursorState.zoomScale,
+                viewportCenter: store.cursorState.activeViewportCenter,
+                height: buttonSize,
+                onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
+            )
+        case .signIn:
+            Button {
+                perform(.signIn)
+            } label: {
+                Label(title(of: .signIn), systemImage: systemImage(of: .signIn))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(height: buttonSize)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(KitTint.blue.color).interactive(), in: .capsule)
+            .accessibilityIdentifier("workspace.tailnetSignInButton")
+        case .displayFocus, .inputCheck, .connectionCheck, .disconnect:
+            Button {
+                perform(action)
+            } label: {
+                Image(systemName: systemImage(of: action))
+                    .font(.system(size: buttonSize * 0.4, weight: .semibold))
+                    .foregroundStyle(palette.textBarGlyph.color)
+                    .frame(width: buttonSize, height: buttonSize)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
+            .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
+            .accessibilityLabel(title(of: action))
+            .accessibilityIdentifier(action == .displayFocus ? "workspace.displayFocusButton" : "workspace.\(action)")
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Section {
+                ForEach(bar.more.filter { $0 != .disconnect }, id: \.self) { action in
+                    menuButton(action)
+                }
+            }
+            if bar.more.contains(.disconnect) {
+                Section {
+                    menuButton(.disconnect)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: buttonSize * 0.4, weight: .semibold))
+                .foregroundStyle(palette.textBarGlyph.color)
+                .frame(width: buttonSize, height: buttonSize)
+                .contentShape(.circle)
+        }
+        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("workspace.moreButton")
+    }
+
+    private func menuButton(_ action: DeckAction) -> some View {
+        Button(role: action == .disconnect ? .destructive : nil) {
+            perform(action)
+        } label: {
+            Label(title(of: action), systemImage: systemImage(of: action))
+        }
+        .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
+    }
+
+    private func perform(_ action: DeckAction) {
+        switch action {
+        case .inputSwitch:
+            store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
+        case .zoom:
+            store.setZoomScale(ClientZoomPolicy.nextTapZoomScale(from: store.cursorState.zoomScale), centeredAt: nil)
+        case .displayFocus:
+            store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .inputCheck:
+            onOpenInputCheck()
+        case .connectionCheck:
+            onOpenConnectionCheck?()
+        case .signIn:
+            if let signIn = store.workspaceSignInAction {
+                performTailnetAction(signIn)
+            }
+        case .disconnect:
+            Task { await store.disconnect(reason: "user disconnected") }
+        }
+    }
+
+    private func title(of action: DeckAction) -> String {
+        switch action {
+        case .inputSwitch: "Switch Input"
+        case .zoom: "Zoom"
+        case .displayFocus: "Display & Focus"
+        case .inputCheck: "Input Check"
+        case .connectionCheck: "Connection Check"
+        case .signIn: store.workspaceSignInAction?.title ?? "Sign In"
+        case .disconnect: "Disconnect"
+        }
+    }
+
+    private func systemImage(of action: DeckAction) -> String {
+        switch action {
+        case .inputSwitch: "rectangle.and.hand.point.up.left"
+        case .zoom: "plus.magnifyingglass"
+        case .displayFocus: store.focusedWindowInfo != nil ? "macwindow" : "display.2"
+        case .inputCheck: "checkmark.shield"
+        case .connectionCheck: "antenna.radiowaves.left.and.right"
+        case .signIn: "point.3.connected.trianglepath.dotted"
+        case .disconnect: "xmark.circle"
+        }
+    }
+}
+
+private struct DeckInputSwitch: View {
+    let mode: WorkspaceInputSurfaceMode
+    let height: CGFloat
+    let onSelect: (WorkspaceInputSurfaceMode) -> Void
+
+    private var segmentHeight: CGFloat {
+        max(1, height - 6)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(.trackpad, systemImage: "rectangle.and.hand.point.up.left")
+            segment(.macKeyboard, systemImage: "keyboard")
+        }
+        .padding(3)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Input")
+        .accessibilityValue(mode.rawValue)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            onSelect(mode == .trackpad ? .macKeyboard : .trackpad)
+        }
+        .accessibilityIdentifier("workspace.inputSwitch")
+    }
+
+    private func segment(_ target: WorkspaceInputSurfaceMode, systemImage: String) -> some View {
+        let isSelected = mode == target
+        return Button {
+            onSelect(target)
+        } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: segmentHeight * 0.45, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.white : palette.textBarGlyph.color)
+                .frame(width: segmentHeight * 1.3, height: segmentHeight)
+                .background(isSelected ? KitTint.blue.color : Color.clear, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+    }
+}

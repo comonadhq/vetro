@@ -1,6 +1,8 @@
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct WorkspaceRootView: View {
     private static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
@@ -11,6 +13,7 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.displayScale) private var displayScale
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
@@ -41,10 +44,9 @@ struct WorkspaceRootView: View {
     var body: some View {
         ZStack {
             Group {
-                if case let .connected(hostName, displays, hostInputEnabled) = store.connectionState {
+                if case let .connected(hostName, _, hostInputEnabled) = store.connectionState {
                     connectedWorkspace(
                         hostName: hostName,
-                        displays: displays,
                         hostInputEnabled: hostInputEnabled
                     )
                 } else {
@@ -165,7 +167,6 @@ struct WorkspaceRootView: View {
 
     private func connectedWorkspace(
         hostName: String,
-        displays: [DisplayDescriptor],
         hostInputEnabled: Bool
     ) -> some View {
         GeometryReader { proxy in
@@ -182,8 +183,8 @@ struct WorkspaceRootView: View {
             let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
             workspaceRegions(
                 layout: layout,
+                containerSize: proxy.size,
                 hostName: hostName,
-                displays: displays,
                 hostInputEnabled: hostInputEnabled
             )
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -204,7 +205,7 @@ struct WorkspaceRootView: View {
                 observedHingeAngleDegrees = angle
             }
         )
-        .background(Color(.systemBackground))
+        .background(palette.canvas.color)
         .background(
             PhysicalKeyboardCaptureView(
                 store: store,
@@ -218,16 +219,15 @@ struct WorkspaceRootView: View {
 
     private func workspaceRegions(
         layout: WorkspaceLayoutRects,
+        containerSize: CGSize,
         hostName: String,
-        displays: [DisplayDescriptor],
         hostInputEnabled: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
-            workspaceUtilityStrip(
+            statusPillRow(
                 hostName: hostName,
-                displays: displays,
                 hostInputEnabled: hostInputEnabled,
-                isCompact: layout.pose.isCompactControls
+                height: min(32, layout.utilityStripFrame.height)
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
             .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
@@ -238,20 +238,23 @@ struct WorkspaceRootView: View {
                 .overlay {
                     IndirectPointerCaptureView(store: store)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .clipShape(.rect(cornerRadius: DeckMetrics.panelRadius, style: .continuous))
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
                 .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
                 .zIndex(0)
 
-            Group {
-                if store.inputMode == .trackpad {
-                    TrackpadSurfaceView(store: store)
-                } else {
-                    MacKeyboardView(store: store)
-                }
-            }
+            WorkspaceDeckView(
+                store: store,
+                pose: DeckPose(
+                    workspacePose: layout.pose,
+                    containerSize: containerSize,
+                    isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
+                ),
+                onOpenInputCheck: { showingInputCheck = true },
+                onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } }
+            )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
             .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
             .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
@@ -259,197 +262,58 @@ struct WorkspaceRootView: View {
         }
     }
 
-    private func workspaceUtilityStrip(
-        hostName: String,
-        displays _: [DisplayDescriptor],
-        hostInputEnabled: Bool,
-        isCompact: Bool
-    ) -> some View {
-        TailnetActionScope(
-            store: store,
-            retryHost: nil,
-            onUpgrade: { store.upgradePromptReason = $0 },
-            onOpenSignIn: { store.tailnetSignInSheet = $0 },
-            content: { perform in
-                utilityStripControls(
-                    hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    isCompact: isCompact,
-                    performTailnetAction: perform
-                )
-            }
-        )
-        .accessibilityIdentifier("workspace.utilityStrip")
+    private var activeHost: PairedHostRecord? {
+        guard let activeKey = store.activeConnectedHostPublicKeyHex else {
+            return nil
+        }
+        return store.pairedHosts.first { $0.publicKeyHex == activeKey }
     }
 }
 
 private extension WorkspaceRootView {
-    func utilityStripControls(
-        hostName: String,
-        hostInputEnabled: Bool,
-        isCompact: Bool,
-        performTailnetAction: @escaping (TailnetJoinAction) -> Void
-    ) -> some View {
-        HStack(spacing: isCompact ? 2 : 8) {
-            hostStatusHeader(hostName: hostName, hostInputEnabled: hostInputEnabled, isCompact: isCompact)
-            Spacer(minLength: 2)
-            if !isCompact {
-                if let action = store.workspaceSignInAction {
-                    tailnetSignInButton(action, perform: performTailnetAction)
-                }
-                displayFocusTriggerButton
-            }
-            ZoomScaleControlView(
-                zoomScale: store.cursorState.zoomScale,
-                viewportCenter: store.cursorState.activeViewportCenter,
-                isCompact: isCompact,
-                onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
+    func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
+        let badge: WorkspaceAccessBadge? = if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
+            .readOnly
+        } else if !hostInputEnabled {
+            .viewOnly
+        } else {
+            nil
+        }
+        return HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            WorkspaceStatusPill(
+                hostName: hostName,
+                route: store.activeTransportRoute,
+                badge: badge,
+                height: height,
+                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
             )
-            Button {
-                store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
-            } label: {
-                Image(systemName: store.inputMode == .trackpad ? "keyboard" : "hand.tap")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(isCompact ? .small : .regular)
-            if isCompact {
-                compactToolsMenu(signInAction: store.workspaceSignInAction, performTailnetAction: performTailnetAction)
-            } else {
-                Button {
-                    showingInputCheck = true
-                } label: {
-                    Image(systemName: "checkmark.shield")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
-            }
-            Button("Done", role: .destructive) {
-                Task { await store.disconnect(reason: "user disconnected") }
-            }
-            .font(.caption.weight(.semibold))
-            .buttonStyle(.bordered)
-            .controlSize(isCompact ? .small : .regular)
+            Spacer(minLength: 0)
         }
-    }
-
-    var displayFocusTriggerButton: some View {
-        Button {
-            store.displayFocusState.isDisplayFocusSheetPresented = true
-        } label: {
-            Image(systemName: store.focusedWindowInfo != nil ? "macwindow" : "display.2")
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("workspace.displayFocusButton")
-    }
-
-    func tailnetSignInButton(
-        _ action: TailnetJoinAction,
-        perform: @escaping (TailnetJoinAction) -> Void
-    ) -> some View {
-        Button {
-            perform(action)
-        } label: {
-            Label(action.title, systemImage: "point.3.connected.trianglepath.dotted")
-                .font(.caption.weight(.semibold))
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.regular)
-        .accessibilityIdentifier("workspace.tailnetSignInButton")
-    }
-
-    func compactToolsMenu(
-        signInAction: TailnetJoinAction?,
-        performTailnetAction: @escaping (TailnetJoinAction) -> Void
-    ) -> some View {
-        Menu {
-            if let signInAction {
-                Button {
-                    performTailnetAction(signInAction)
-                } label: {
-                    Label(signInAction.title, systemImage: "point.3.connected.trianglepath.dotted")
-                }
-            }
-            Button {
-                store.displayFocusState.isDisplayFocusSheetPresented = true
-            } label: {
-                Label("Display & Focus", systemImage: "display.2")
-            }
-            Button {
-                showingInputCheck = true
-            } label: {
-                Label("Input Check", systemImage: "checkmark.shield")
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .accessibilityIdentifier("workspace.displayFocusButton")
     }
 
     func surfaceNoticeBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: "display.trianglebadge.exclamationmark")
-                .foregroundStyle(.orange)
+                .foregroundStyle(KitTint.orange.color)
+                .accessibilityHidden(true)
             Text(message)
-                .font(.caption.weight(.medium))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
                 .lineLimit(2)
             Spacer(minLength: 4)
             Button("Dismiss") {
                 store.dismissSurfaceNotice()
             }
-            .font(.caption2.weight(.semibold))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-    }
-
-    func hostStatusHeader(
-        hostName: String,
-        hostInputEnabled: Bool,
-        isCompact: Bool
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Button {
-                if let activeKey = store.activeConnectedHostPublicKeyHex,
-                   let activeHost = store.pairedHosts.first(where: { $0.publicKeyHex == activeKey }) {
-                    connectionCheckHost = activeHost
-                }
-            } label: {
-                Text(hostName)
-                    .font(isCompact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
             .buttonStyle(.plain)
-            if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
-                Button("Read-Only") {
-                    store.upgradePromptReason = .readOnlyHost(hostName: hostName)
-                }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.orange)
-                .buttonStyle(.plain)
-            } else if !hostInputEnabled {
-                Text("View-Only")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.orange)
-            } else if case .tailnet = store.activeTransportRoute {
-                Text("Tailscale")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            } else if case .cloudflareNamedTunnel = store.activeTransportRoute {
-                Text("Cloudflare")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            } else if case .cloudflareQuickTunnel = store.activeTransportRoute {
-                Text("Quick Tunnel")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.textPrimary.color)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
     }
 
     func measureRegionFrame(

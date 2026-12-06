@@ -28,12 +28,14 @@ struct VideoDisplaySurfaceView: View {
                         .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
                 if renderer.renderedFrameCount == 0 {
-                    ContentUnavailableView(
-                        "Waiting for Mac Display",
-                        systemImage: "display",
-                        description: Text("Waiting for the first keyframe from your Mac.")
-                    )
-                    .foregroundStyle(.white.opacity(0.8))
+                    VStack(spacing: 8) {
+                        Image(systemName: "display")
+                            .font(.system(size: 28, weight: .regular))
+                        Text("Waiting for the Mac screen")
+                            .font(.footnote.weight(.medium))
+                    }
+                    .foregroundStyle(.white.opacity(0.72))
+                    .accessibilityElement(children: .combine)
                     .frame(width: containerSize.width, height: containerSize.height)
                 }
                 if cursorState.isCursorVisibleInViewport {
