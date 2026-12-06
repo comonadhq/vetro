@@ -62,6 +62,7 @@ enum LoopbackAddressRecord: Sendable {
 private final class LocalOnlyHostName {
     let host: NWEndpoint.Host
     private let connection: DNSServiceRef
+    private let callbackQueue = DispatchQueue(label: "uk.co.comonad.vetro.test.local-only-name")
     private let reply = RegistrationReply()
 
     init(resolvingTo record: LoopbackAddressRecord) async throws {
@@ -72,7 +73,7 @@ private final class LocalOnlyHostName {
         let name = "vetro-quic-\(UUID().uuidString.lowercased()).local"
         connection = created
         host = .name(name, nil)
-        DNSServiceSetDispatchQueue(created, DispatchQueue(label: "uk.co.comonad.vetro.test.local-only-name"))
+        DNSServiceSetDispatchQueue(created, callbackQueue)
         let status = await reply.wait { context in
             var recordRef: DNSRecordRef?
             return record.address.withUnsafeBytes { address in
@@ -98,13 +99,13 @@ private final class LocalOnlyHostName {
             }
         }
         guard Int(status) == kDNSServiceErr_NoError else {
-            DNSServiceRefDeallocate(created)
+            unregister()
             throw NetworkAdapterError.connectionFailed("mDNSResponder refused the record of \(name): \(status)")
         }
     }
 
     func unregister() {
-        DNSServiceRefDeallocate(connection)
+        callbackQueue.sync { DNSServiceRefDeallocate(connection) }
     }
 }
 
