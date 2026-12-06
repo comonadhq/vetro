@@ -12,6 +12,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - An endpoint that is not a host and port gets no required local endpoint.
 - The dial path does not redial after error 48.
 - Route dials resolve a host name to IP literals first (`TailscaleAddressClassifier.resolveDialTarget`). So they take the IP literal cases.
+- In the tests, a host name that is an IP literal takes the port of an earlier flow when it gets no required local endpoint. Then the second dial fails with error 48.
+- A name that Network.framework resolves to IPv4 only or to IPv6 only connects with `[::]:0`. In the tests it got a fresh local port also with no required local endpoint.
 
 ## Dual-WSS probe bind clock
 
@@ -19,15 +21,21 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - The Host keeps a probe bind TTL of 10 s on that clock.
 - `ProbeBindDeadline` holds one deadline on the probe bind clock (`Sources/NetworkAdapters/HostDualWebSocketServer+Probe.swift`).
 - That deadline drives the cleanup task, the bind check and the prune check in `pruneExpiredBinds` (`HostDualWebSocketServer+Media.swift`).
-- `ManualTestClock` lets a test move the probe bind clock (`Tests/NetworkAdaptersTests/ManualTestClock.swift`).
+- `ManualTestClock` lets a test move the probe bind clock, and gives its count of pending sleeps (`Tests/NetworkAdaptersTests/ManualTestClock.swift`).
+- The ordered probe test waits until the manual clock holds a pending cleanup sleep. Only then does it move the clock.
 
 ## Test waits
 
-- The 2 Dual-WSS shutdown tests wait until the Host tracks the raw and the media socket. Then they wait on each close event.
+- `HostDualWebSocketServer` calls the stream tracked hook that a test sets, each time it starts to track a stream (`setStreamTrackedHook`).
+- The 2 shutdown tests of the Dual-WSS server subscribe to these events before the sockets connect, and wait for 2 events (`Tests/NetworkAdaptersTests/StalledHostSockets.swift`).
+- Both tests require a successful media upgrade. Then they wait on each close event.
+- The deadline test sets the media bind timer to 120 s, past the suite limit. So only the 0.2 s handshake deadline can close the stalled media socket.
 - The pure heartbeat tests check the pong, the local ping and the expiry at exact `Duration` values.
+- A peer ping with the tag of the outstanding local ping gets a pong, and it clears no local ping.
 - The heartbeat teardown test waits on the Client close and the Host disconnect event. It has no 2.85 s or 3 s check.
 - `waitUntilFailoverCondition` has no deadline of its own (`apps/ClientAppleTests/ClientFailoverTestDoubles.swift`).
 - That helper returns when its condition holds. It records an issue when the suite time limit cancels the test.
+- The changed failover tests wait on the store state, or on a later path update that the store reads after the Wi-Fi return. They hold no fixed sleep.
 - Each changed timing test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
 - Step 7 changed only how each Host test makes its settings. Those Host suites have no suite time limit.
 
@@ -47,35 +55,39 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `.github/workflows/relay-perf.yml` runs the budget test on each push to main.
 - It also runs the budget test on each PR that changes `Packages/VetroTailnet/go/relay/`, `go.mod`, `go.sum` or `build-tags` in `Packages/VetroTailnet/go/`.
 - With `VETRO_RELAY_PERF_DELAY=5ms`, the relay sleeps 5 ms for each datagram, and the budget test fails.
+- The relay perf job also runs `go vet` with the `relayperf` tag.
+- The functional relay test accepts a DERP path. Only the budget test waits for a direct path.
 
 ## Host test settings
 
 - `HostTailnetSettings.init` and `HostSessionController.init` have no default settings (`apps/HostMac/State/`).
-- The live Host passes `UserDefaults.standard`. The test path of `makeInitialController` makes a private suite (`apps/HostMac/VetroHostApp.swift`).
+- `makeInitialController` takes the live defaults from its caller (`apps/HostMac/VetroHostApp.swift`).
+- The live Host passes `UserDefaults.standard`. The test path of `makeInitialController` makes a private suite.
+- The smoke test gives both paths a private suite with a stored sign-in. The test path reads no stored sign-in, and the live path reads it.
 - Each Host test passes a private suite from `makeIsolatedHostTailnetSettings` (`apps/HostMacTests/HostTailnetTestDoubles.swift`).
 - 0 files in `apps/HostMacTests/` mention `UserDefaults.standard`.
 
 ## Acceptance criteria
 
-- 2 QUIC dials by host name to a Host on a former Client port both connect. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
-- `stop()` and the handshake deadline each close a stalled raw socket and a stalled media socket. The 2 tests have 0 sleeps and 0 fixed timeouts [criterion:DWSS-STOP-1].
+- A Host listens on a former Client port. 2 QUIC dials by a host name that resolves to IPv4 only, or to IPv6 only, both connect. Dials by IP literal names connect too, and IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
+- `stop()` and the handshake deadline each close a stalled raw socket and an upgraded, stalled media socket. The 2 tests wait on events, with 0 sleeps and 0 test timeouts [criterion:DWSS-STOP-1].
 - `waitUntilFailoverCondition` ends only when its condition holds or the suite time limit cancels the test [criterion:FAILOVER-WAIT-1].
 - The ordered probe test waits for a pending cleanup sleep on a manual clock, and moves that clock by the probe bind TTL. Then the cleanup task drops the bind, and the bind count falls to 0. A cleanup on another clock fails it [criterion:PROBE-TTL-1].
-- A peer ping 1 ms before the interval gets its pong at that time. The local ping and the expiry keep their exact times [criterion:HEARTBEAT-1].
+- A peer ping 1 ms before the interval, and a peer ping with the outstanding tag, each get a pong. The local ping and the expiry keep their exact times [criterion:HEARTBEAT-1].
 - `go test` with the build tags asserts no p50 or loss budget. The relay perf job asserts them [criterion:RELAY-PERF-1].
-- With a stored sign-in in the defaults of the installed Host, each VetroHost test passes [criterion:HOST-DEFAULTS-1].
+- With a stored sign-in in the live defaults, the test path of `makeInitialController` reads no stored sign-in, and each VetroHost test passes [criterion:HOST-DEFAULTS-1].
 
 ## Controls
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| QUIC-NAME-1 | `quic-host-name-dial` | `Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift` | "Two QUIC dials by host name connect on a port that an earlier Client used" |
+| QUIC-NAME-1 | `quic-host-name-dial` | `Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift` | "Two QUIC dials by a resolved host name connect on a former Client port" |
 | DWSS-STOP-1 | `dwss-stop` | `Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift` | "Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets" |
 | FAILOVER-WAIT-1 | `fo-client-lan-failover` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Wi-Fi drop fails over LAN to Tailscale and survives Wi-Fi return" |
 | FAILOVER-WAIT-1 | `fo-suffix-and-exhaustion` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Post-probe failures try suffix routes and exhaustion waits for path" |
 | FAILOVER-WAIT-1 | `fo-invalidation-and-precedence` | `apps/ClientAppleTests/ClientFailoverInvalidationTests.swift` | "Invalidation closes stale candidates without installing backend" |
 | PROBE-TTL-1 | `fo-ordered-probe` | `Tests/NetworkAdaptersTests/TransportIntegrationFailoverTests.swift` | "Ordered probe selects LAN over Tailscale and Cloudflare and cancels losers" |
-| HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "A peer ping 1 ms before the interval gets a pong and moves no local ping or expiry" |
+| HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "Peer pings before the interval or with the outstanding tag move no ping or expiry" |
 | RELAY-PERF-1 | `relay-perf-budget` | `.github/workflows/relay-perf.yml` | "Run the relay p50 and loss budget test" |
 | HOST-DEFAULTS-1 | `host-test-defaults` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in" |
 
@@ -83,6 +95,7 @@ The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No contr
 
 These tests also guard the criteria, with no marker:
 
+- QUIC-NAME-1: "Two QUIC dials by an IP literal host name connect on a port that an earlier Client used" in `QuicHostNameDialTests.swift`.
 - QUIC-NAME-1: "A probe dials beside an active Session when the Host listens on a port that an earlier Client used" in `QuicTransportTests.swift`.
 - DWSS-STOP-1: "Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically" in `DualWebSocketHardeningTests.swift`.
 - FAILOVER-WAIT-1: each test of `ClientFailoverEdgeRegressionTests.swift` that calls `waitUntilFailoverCondition`.

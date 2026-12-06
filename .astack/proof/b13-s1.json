@@ -315,7 +315,8 @@
       "makeClientQuicParameters gives each Client QUIC dial to a host and port a required local endpoint on port 0, so Network.framework picks a fresh local port",
       "an IPv4 literal gets 0.0.0.0 port 0, and an IPv6 literal or a host name gets [::] port 0",
       "HostDualWebSocketServer drops a probe media bind after probeBindTTL on probeBindClock, which is the continuous clock unless a test gives another clock",
-      "HostSessionController takes its tailnet settings from its caller, and the live Host passes UserDefaults.standard"
+      "HostDualWebSocketServer calls the stream tracked hook that a test sets, each time it starts to track a stream",
+      "HostSessionController takes its tailnet settings from its caller. makeInitialController takes the live defaults from its caller, and the live Host passes UserDefaults.standard"
     ],
     "deletionTest": "Without freshEphemeralLocalEndpoint, each QUIC dial path picks its local endpoint again, and a dial to an IP literal, or to a host name that is an IP literal, again takes the port of an earlier flow and fails with error 48.",
     "alternatives": [
@@ -415,6 +416,7 @@
     "The model still holds one allowRemote switch for each remote route, so FreeNeverDialsRemote does not show the rule of routeAccess for each route. #77 tracks that, in B13/S3. The negative control uses OrderedRoutePriority, which does not read that switch.",
     "The StoreKit tier case of #35 stays open for B13/S3. No control of this change covers it.",
     "The vetro-v1 roadmap plan docs sit in the scope under QUIC-NAME-1, the first criterion of the plan, because each scope row names one criterion.",
-    "No control fails when waitUntilFailoverCondition gets a fixed deadline back, because such a control must wait past that deadline. The FAILOVER-WAIT-1 controls run the helper in the failover flows."
+    "No control fails when waitUntilFailoverCondition gets a fixed deadline back, because such a control must wait past that deadline. The FAILOVER-WAIT-1 controls run the helper in the failover flows.",
+    "The deadline test of DWSS-STOP-1 sets a handshake deadline of 0.2 s, and the media upgrade must finish inside it. The test has no other wall-clock dependency."
   ]
 }
