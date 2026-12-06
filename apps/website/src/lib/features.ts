@@ -16,7 +16,6 @@ export type FeatureGroup = {
 
 export type Standout = {
   readonly title: string;
-  readonly availability?: Availability;
   readonly body: readonly TextRun[];
 };
 

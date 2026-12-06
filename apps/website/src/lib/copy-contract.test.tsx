@@ -146,9 +146,6 @@ test("coming in 1.0 and later are only on the tagged answers [control:site-faq-l
   assert.equal(launch?.availability, undefined);
   const dictate = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Dictate into the Mac.");
   assert.equal(dictate?.availability, "1.0");
-  assert.equal(standouts[0]?.availability, undefined);
-  assert.equal(standouts[1]?.availability, undefined);
-  assert.equal(standouts[2]?.availability, undefined);
   assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.availability, "1.0");
   assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.availability, undefined);
   assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.availability, undefined);
