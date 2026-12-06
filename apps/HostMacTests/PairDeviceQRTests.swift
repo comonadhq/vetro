@@ -22,7 +22,7 @@ struct PairDeviceQRTests {
     }
 
     @Test(
-        "A QR detector reads the pairing URI back from the tile with the Vetro mark",
+        "A QR detector reads the pairing URI back from the tile with the Vetro mark [control:pair-qr-decodes]",
         arguments: TileAppearance.allCases
     )
     func tileWithMarkDecodesToThePairingURI(appearance: TileAppearance) throws {
@@ -41,7 +41,7 @@ struct PairDeviceQRTests {
         #expect(try qrPayloads(in: image) == [uri])
     }
 
-    @Test("A blank tile with the Vetro mark decodes to nothing")
+    @Test("A blank tile with the Vetro mark decodes to nothing [control:pair-qr-blank-tile]")
     func blankTileDecodesToNothing() throws {
         let image = try render(PairingCodeTile(qrURI: ""), in: .light)
 

@@ -56,7 +56,9 @@ struct MacKeyboardLayoutTests {
         }
     }
 
-    @Test("No two keys on a keyboard page share a keycode, outside the paired modifiers")
+    @Test(
+        "No two keys on a page share a keycode, outside the paired modifiers [control:keyboard-unique-keycodes]"
+    )
     func keysOnEachPageSendDistinctKeycodes() {
         for layout in Self.everyLayout {
             let sharedKeycodes = Dictionary(grouping: layout.caps, by: \.scancode).filter { $0.value.count > 1 }
@@ -80,7 +82,7 @@ struct MacKeyboardLayoutTests {
         }
     }
 
-    @Test("The four arrow keys send 0x7B to 0x7E on each page and width")
+    @Test("The four arrow keys send 0x7B to 0x7E on each page and width [control:keyboard-arrow-keycodes]")
     func arrowKeysSendMacArrowKeycodes() {
         for layout in Self.everyLayout {
             let arrows = layout.caps.filter { ["←", "→", "↓", "↑"].contains($0.label) }

@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct HostSettingsPaneTests {
     @Test(
-        "The sidebar search keeps each pane whose title or keyword holds the query, in pane order",
+        "The search keeps each pane whose title or keyword holds the query, in order [control:settings-pane-search]",
         arguments: [
             ("", HostSettingsSearchResult.panes([.remoteAccess, .devices, .general, .permissions])),
             ("updat", .panes([.general])),
@@ -18,7 +18,7 @@ struct HostSettingsPaneTests {
         #expect(HostSettingsPane.search(query) == expected)
     }
 
-    @Test("A first launch with no remote route opens Settings at Remote Access, and a saved route opens nothing")
+    @Test("A first launch opens Remote Access only when no remote route is saved [control:settings-first-launch]")
     func firstLaunchWithNoRemoteRouteOpensRemoteAccess() throws {
         let suiteName = "settings-launch-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

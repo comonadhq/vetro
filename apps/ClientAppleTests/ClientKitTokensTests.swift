@@ -9,12 +9,12 @@ struct ClientKitTokensTests {
         let expectedRatio: Double
     }
 
-    @Test("Each text token reaches 4.5:1 on each of its surfaces in light and in dark")
+    @Test("Each text token reaches 4.5:1 on each of its surfaces in light and in dark [control:kit-text-contrast]")
     func standardPaletteMeetsTextContrast() {
         #expect(KitContrast.failures(in: .standard).isEmpty)
     }
 
-    @Test("A text token set to its card color fails on the card in light and in dark")
+    @Test("A text token set to its card color fails on the card in light and in dark [control:kit-contrast-negative]")
     func textTokenEqualToCardColorFails() {
         var palette = KitPalette.standard
         palette.textPrimary = palette.card
