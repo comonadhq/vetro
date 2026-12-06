@@ -31,6 +31,12 @@ jobs:
           go-version-file: Packages/VetroTailnet/go/go.mod
           cache: false
 
+      - name: Vet the relay perf test
+        working-directory: Packages/VetroTailnet/go
+        run: |
+          GO_TAGS=$(tr -d '[:space:]' < build-tags)
+          go vet -tags "$GO_TAGS,relayperf" ./relay/
+
       - name: "Run the relay p50 and loss budget test [control:relay-perf-budget]"
         working-directory: Packages/VetroTailnet/go
         run: |
