@@ -55,12 +55,17 @@ struct VetroHostSmokeTests {
 
     @Test("Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in [control:host-test-defaults]")
     @MainActor
-    func hostBootstrapSkipsSystemKeychainIdentityStore() {
+    func hostBootstrapSkipsSystemKeychainIdentityStore() throws {
         let failingBackend = StubIdentityKeychainBackend()
         failingBackend.setFailError(.peerPersistenceFailed("must not touch Keychain during tests"))
+        let liveDomain = "uk.co.comonad.vetro.host.test-host.\(UUID().uuidString)"
+        let liveDefaults = try #require(UserDefaults(suiteName: liveDomain))
+        defer { liveDefaults.removePersistentDomain(forName: liveDomain) }
+        HostTailnetSettings(defaults: liveDefaults).setHasStoredSignIn(true)
 
         let testController = HostAppBootstrap.makeInitialController(
             environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
+            liveDefaults: liveDefaults,
             identityStore: HostIdentityStore(backend: failingBackend),
             tailnetStateKeyStore: HostTailnetStateKeyStore(backend: failingBackend)
         )
@@ -72,6 +77,7 @@ struct VetroHostSmokeTests {
 
         let liveController = HostAppBootstrap.makeInitialController(
             environment: [:],
+            liveDefaults: liveDefaults,
             identityStore: HostIdentityStore(backend: failingBackend),
             tailnetStateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
         )
@@ -79,5 +85,6 @@ struct VetroHostSmokeTests {
         #expect(liveController.hostPublicKey == nil)
         #expect(liveController.lastErrorMessage != nil)
         #expect(liveController.hostTailnet != nil)
+        #expect(liveController.tailnetSettings.hasStoredSignIn)
     }
 }

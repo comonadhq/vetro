@@ -39,6 +39,7 @@ enum HostAppBootstrap {
     @MainActor
     static func makeInitialController(
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        liveDefaults: UserDefaults,
         identityStore: @autoclosure () -> HostIdentityStore = HostIdentityStore(),
         tailnetStateKeyStore: @autoclosure () -> HostTailnetStateKeyStore = HostTailnetStateKeyStore()
     ) -> HostSessionController {
@@ -55,7 +56,7 @@ enum HostAppBootstrap {
                 tailnetSettings: HostTailnetSettings(defaults: testDefaults)
             )
         }
-        let tailnetSettings = HostTailnetSettings(defaults: .standard)
+        let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
             virtualDisplayManager: VetroDisplayManager(),
@@ -149,7 +150,7 @@ struct VetroHostApp: App {
     private let presentsRemoteSetupAtLaunch: Bool
 
     init() {
-        let initialController = HostAppBootstrap.makeInitialController()
+        let initialController = HostAppBootstrap.makeInitialController(liveDefaults: .standard)
         let initialLifecycle = HostAppBootstrap.makeInitialLifecycleStore()
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
