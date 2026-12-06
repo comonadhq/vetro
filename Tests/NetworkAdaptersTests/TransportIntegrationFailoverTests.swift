@@ -76,6 +76,7 @@ struct TransportIntegrationFailoverTests {
 
         try await abandonProbeAfterHostRegistersBind(port: cfPort, clientKey: clientKey, hostKey: hostKey)
         #expect(await cfServer.pendingProbeBindCount >= 1)
+        await waitUntil { probeBindClock.pendingSleepCount >= 1 }
         await probeBindClock.advance(by: cfServer.probeBindTTL)
         await waitUntil { await cfServer.pendingProbeBindCount == 0 }
 

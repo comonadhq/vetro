@@ -45,6 +45,10 @@ final class ManualTestClock: Clock {
         .zero
     }
 
+    var pendingSleepCount: Int {
+        state.withLock { $0.sleepers.count }
+    }
+
     func sleep(until deadline: Instant, tolerance _: Duration?) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {
