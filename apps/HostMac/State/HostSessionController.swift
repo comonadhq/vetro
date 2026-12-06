@@ -281,7 +281,15 @@ final class HostSessionController {
         guard hostingEpoch == startedEpoch else { return }
         await installServerCallbacks(on: activeServer)
         guard hostingEpoch == startedEpoch else { return }
-        let boundPort = try await activeServer.listen(port: port)
+        let boundPort: UInt16
+        do {
+            boundPort = try await activeServer.listen(port: port)
+        } catch {
+            if hostingEpoch == startedEpoch {
+                lastError = HostErrorNotice(area: .hosting, message: "Vetro could not start hosting: \(error)")
+            }
+            throw error
+        }
         guard hostingEpoch == startedEpoch else {
             await activeServer.stop()
             return

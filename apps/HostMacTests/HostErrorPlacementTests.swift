@@ -62,6 +62,52 @@ struct HostErrorPlacementTests {
         #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
     }
 
+    @Test("A Start Hosting listener failure shows its reason in the Remote Access hosting card")
+    func startHostingListenerFailureShowsInTheHostingCard() async throws {
+        let portHolder = makeRemoteSetupHost(hostTailnet: nil)
+        try await portHolder.startHosting(port: 0)
+        let takenPort = try #require(portHolder.listeningPort)
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.startHosting(port: takenPort)
+        }
+
+        let reason = try #require(controller.errorMessage(in: .hosting))
+        let text = try visibleText(
+            of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
+            size: CGSize(width: 700, height: 360)
+        )
+
+        let lead = "Vetro could not start hosting: listenerFailed("
+        #expect(reason.hasPrefix(lead))
+        #expect(text.contains(lead))
+        await portHolder.stopHosting()
+    }
+
+    @Test("A Start Named Tunnel with an invalid Access Team Domain shows its reason in the Cloudflare group")
+    func invalidTeamDomainShowsInTheCloudflareGroup() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        controller.cloudflareState.accessTeamDomain = "my team.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "vetro-aud"
+        await #expect(throws: NetworkAdapterError.cloudflareJWKSUnavailable("invalid Cloudflare Access team domain")) {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com",
+                tunnelToken: "cf-token",
+                loopbackPort: 0
+            )
+        }
+
+        let reason = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
+
+        let text = try visibleText(of: VStack(spacing: 8) {
+            HostCloudflareSectionView(controller: controller)
+        }.frame(width: 640))
+
+        #expect(text.contains(reason))
+        await controller.stopHosting()
+    }
+
     @Test("A tunnel failure shows its reason in the Cloudflare group")
     func tunnelFailureShowsInTheCloudflareGroup() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

@@ -351,11 +351,17 @@ extension HostSessionController {
         guard let resolvedPolicy else {
             return nil
         }
-        return try CloudflareAccessJWKSValidator(
-            policy: resolvedPolicy,
-            fetcher: cloudflareJWKSFetcher,
-            clock: clock
-        )
+        do throws(NetworkAdapterError) {
+            return try CloudflareAccessJWKSValidator(
+                policy: resolvedPolicy,
+                fetcher: cloudflareJWKSFetcher,
+                clock: clock
+            )
+        } catch {
+            let message = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
+            lastError = HostErrorNotice(area: .tunnel, message: message)
+            throw error
+        }
     }
 
     private func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {
