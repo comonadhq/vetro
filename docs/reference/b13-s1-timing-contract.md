@@ -31,6 +31,15 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - Each changed timing test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
 - Step 7 changed only how each Host test makes its settings. Those Host suites have no suite time limit.
 
+## Product timeouts that tests set
+
+- Some changed tests set a product timeout of the code under test. These timeouts are product parameters, not test waits.
+- A test that sets one of these timeouts can fail when the Mac stalls for longer than that timeout.
+- `probeWinner` gives each QUIC and Dual-WSS probe a timeout of 1 s (`TransportIntegrationFailoverTests.swift`). A probe to a stopped route ends at that timeout.
+- `probeWinner` also gives `perRouteTimeout` 1 s, and `OrderedRouteProbe` does not read that value.
+- The deadline test of DWSS-STOP-1 sets a handshake deadline of 0.2 s. The media upgrade must finish inside that deadline.
+- The suffix fallback test sets connect and Welcome timeouts of 80 ms (`ClientFailoverTests.swift`).
+
 ## Relay latency budget
 
 - `go test` with the build tags runs a functional relay check over a test tailnet, and no p50 or loss budget (`Packages/VetroTailnet/go/relay/measure_test.go`).
