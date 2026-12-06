@@ -185,7 +185,6 @@ extension WorkspaceStore {
     private func makeFailoverPlanner(for record: PairedHostRecord) -> FailoverPlanner? {
         try? FailoverPlanner(
             routes: plannerSeedRoutes(for: record),
-            allowRemote: true,
             baseBackoffMs: UInt64(max(0, failoverConfig.baseBackoffSeconds * 1000)),
             maxBackoffMs: UInt64(max(0, failoverConfig.maxBackoffSeconds * 1000)),
             maxCycles: failoverConfig.maxCycles

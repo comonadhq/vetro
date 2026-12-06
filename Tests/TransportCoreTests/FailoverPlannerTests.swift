@@ -74,31 +74,6 @@ struct FailoverPlannerTests {
         #expect(try planner.nextAttempt() == first)
     }
 
-    @Test("Free remote filtering removes remote routes while keeping LAN and fails when none remain")
-    func freeFilteringRemovesRemoteRoutes() throws {
-        let mixed: [TransportRoute] = [
-            .cloudflareQuickTunnel(hostname: "quick.trycloudflare.com"),
-            .cloudflareNamedTunnel(hostname: "mac.example.com"),
-            .tailnet(studioTailnet),
-            .localNetwork(host: "192.168.1.10", port: 7443)
-        ]
-
-        let planner = try FailoverPlanner(routes: mixed, allowRemote: false)
-        #expect(planner.orderedRoutes == [.localNetwork(host: "192.168.1.10", port: 7443)])
-
-        let remoteOnly: [TransportRoute] = [
-            .tailnet(studioTailnet),
-            .cloudflareNamedTunnel(hostname: "mac.example.com")
-        ]
-        #expect(throws: TransportError.noAvailableRoutes) {
-            _ = try FailoverPlanner(routes: remoteOnly, allowRemote: false)
-        }
-
-        let fullPlanner = try FailoverPlanner(routes: mixed, allowRemote: true)
-        let lanOnly = try fullPlanner.filtered(allowRemote: false)
-        #expect(lanOnly.orderedRoutes == [.localNetwork(host: "192.168.1.10", port: 7443)])
-    }
-
     @Test("FailoverPlanner nextCycle exposes ordered cycle routes and capped backoff")
     func failoverNextCycleOrderingAndBackoff() throws {
         let routes: [TransportRoute] = [
