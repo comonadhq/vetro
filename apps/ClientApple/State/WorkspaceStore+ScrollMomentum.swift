@@ -3,7 +3,12 @@ import Foundation
 
 extension WorkspaceStore {
     func cancelScrollMomentum(emitEndedIfDispatched: Bool = false) {
-        scrollMomentumGeneration &+= 1
+        let hadActiveCoast = scrollMomentumCoast != nil
+            || scrollMomentumTask != nil
+            || activeScrollMomentumBeganDispatched
+        if !emitEndedIfDispatched || hadActiveCoast {
+            scrollMomentumGeneration &+= 1
+        }
         scrollMomentumTask?.cancel()
         scrollMomentumTask = nil
         scrollMomentumCoast = nil
@@ -22,7 +27,7 @@ extension WorkspaceStore {
         }
         let ended = InputEvent.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
         keyboardForwarder.recordEmittedEvents([ended])
-        enqueueInputEvents([ended])
+        enqueueInputEvents([ended], momentumGeneration: scrollMomentumGeneration)
     }
 
     func shouldSendOrdinaryInput(

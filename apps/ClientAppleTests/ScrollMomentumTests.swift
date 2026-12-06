@@ -182,7 +182,9 @@ struct ScrollMomentumTests {
         #expect(store.scrollMomentumCoast == nil)
         #expect(store.stepActiveScrollMomentum(dt: 1.0 / 60.0) == nil)
     }
+}
 
+extension ScrollMomentumTests {
     @Test("Cancelling momentum drops queued deltas and emits ended only when began dispatched while allowed")
     func cancellingMomentumDropsQueuedDeltasAndBalancesTerminalPhase() async throws {
         let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: true)
@@ -342,6 +344,32 @@ struct ScrollMomentumTests {
         #expect(await transport.sentInputEvents == [
             .scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began))
         ])
+    }
+
+    @Test("Queued momentum ended drops if workspace blurs and refocuses before transport resumes")
+    func queuedMomentumEndedDropsAcrossBlurAndRefocus() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let coast = try #require(ScrollMomentumCoast(velocityX: 0, velocityY: 1200))
+
+        store.startScrollMomentum(coast, frameInterval: .milliseconds(1))
+        await transport.waitUntilFirstInputPaused()
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        trackpadView.touchesBegan([MomentumDirectTouch(location: CGPoint(x: 100, y: 90))], with: nil)
+        await store.setWorkspaceFocused(false)
+        await store.setWorkspaceFocused(true)
+
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let sent = await transport.sentInputEvents
+        #expect(sent.count == 1)
+        guard case .scroll(_, _, true, .momentum(.began)) = sent.first else {
+            Issue.record("Expected only began frame after blur/refocus, got \(sent)")
+            return
+        }
     }
 }
 
