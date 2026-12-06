@@ -9,7 +9,6 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case modifierFlags(KeyModifiers)
     case unicodeText(String)
-    case systemShortcut(SystemAction)
 }
 
 public protocol HIDEventInjector: Sendable {
@@ -48,8 +47,6 @@ public protocol HIDEventInjector: Sendable {
                 try postFlagsChanged(source: source, modifiers: modifiers)
             case let .unicodeText(text):
                 try postUnicodeText(source: source, text: text)
-            case let .systemShortcut(shortcut):
-                try postSystemShortcut(source: source, shortcut: shortcut)
             }
         }
 
@@ -191,24 +188,6 @@ public protocol HIDEventInjector: Sendable {
                 keyUp.post(tap: .cghidEventTap)
                 index = end
             }
-        }
-
-        private func postSystemShortcut(source: CGEventSource, shortcut: SystemAction) throws(InputEngineError) {
-            let (keyCode, modifiers): (UInt16, KeyModifiers) = switch shortcut {
-            case .spotlight:
-                (49, [.command])
-            case .missionControl:
-                (126, [.control])
-            case .spaceLeft:
-                (123, [.control])
-            case .spaceRight:
-                (124, [.control])
-            case .appSwitcher:
-                (48, [.command])
-            }
-            try postKeyEvent(source: source, scancode: keyCode, isDown: true, modifiers: modifiers)
-            try postKeyEvent(source: source, scancode: keyCode, isDown: false, modifiers: modifiers)
-            try postFlagsChanged(source: source, modifiers: [])
         }
 
         private static func cgMouseButton(for button: MouseButton) -> CGMouseButton {

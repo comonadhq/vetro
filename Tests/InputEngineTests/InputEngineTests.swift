@@ -170,7 +170,9 @@ struct InputEngineTests {
             .mouseButton(button: .left, isDown: true, x: 250, y: 250),
             .mouseDragged(button: .left, x: 750, y: 375),
             .unicodeText("ship vetronow"),
-            .systemShortcut(.missionControl)
+            .key(scancode: 126, isDown: true, modifiers: [.control]),
+            .key(scancode: 126, isDown: false, modifiers: [.control]),
+            .modifierFlags([])
         ])
     }
 
