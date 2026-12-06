@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { RichText } from "@/components/rich-text";
+import { SiteFooter } from "@/components/site-footer";
 import { curious, featureGroups, plans, standouts } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
@@ -279,4 +280,42 @@ test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal",
   for (const sentence of sentences) {
     assert.doesNotMatch(sentence, /not the free tier/i);
   }
+});
+
+test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names", () => {
+  const marks = [
+    "Apple",
+    "iPhone",
+    "iPad",
+    "iPadOS",
+    "Mac",
+    "Mac mini",
+    "macOS",
+    "Face ID",
+    "Touch ID",
+    "FileVault",
+    "Bonjour",
+    "App Store",
+    "Safari",
+    "Siri",
+    "AirDrop",
+    "Cloudflare",
+    "Tailscale",
+    "WireGuard",
+  ];
+  const footer = visibleText(renderToStaticMarkup(<SiteFooter />));
+  const credit = /Apple, .* Jason A\. Donenfeld\./.exec(footer)?.[0] ?? "";
+  const copy = walk("src")
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n")
+    .replace(credit, "");
+  const named = marks.filter((mark) => new RegExp(`\\b${mark}\\b`).test(copy));
+  assert.ok(named.includes("Tailscale"));
+  for (const mark of named) {
+    assert.match(credit, new RegExp(`\\b${mark}\\b`), mark);
+  }
+  assert.match(credit, /trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions/);
+  assert.match(credit, /Cloudflare is a trademark of Cloudflare, Inc\./);
+  assert.match(credit, /Tailscale is a trademark of Tailscale Inc\./);
 });

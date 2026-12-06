@@ -188,6 +188,9 @@ export const specsComing =
 
 export const specsLater = "Wake a sleeping Mac from your iPhone or iPad.";
 
+export const trademarkCredit =
+  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault and Bonjour are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare is a trademark of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
+
 export const downloadHeading = "Download Vetro for Mac";
 
 export const downloadBody = `It's free. This is the public beta, version ${site.version}, and it needs macOS 26 or later, on Apple silicon or Intel. Then pair your iPhone or iPad.`;

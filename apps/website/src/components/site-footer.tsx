@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { guidePath, guides } from "@/lib/guides";
+import { trademarkCredit } from "@/lib/page-copy";
 import { site } from "@/lib/site";
 
 export function SiteFooter() {
@@ -80,6 +81,9 @@ export function SiteFooter() {
             </li>
           </ul>
         </div>
+      </div>
+      <div className="mx-auto max-w-6xl border-t border-border px-4 py-6 md:px-6">
+        <p className="text-xs leading-5 text-muted-foreground">{trademarkCredit}</p>
       </div>
     </footer>
   );
