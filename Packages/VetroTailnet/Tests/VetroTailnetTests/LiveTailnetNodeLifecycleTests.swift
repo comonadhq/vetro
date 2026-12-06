@@ -67,7 +67,7 @@ extension LiveTailnetNodeDriverTests {
             try await tailnet.resetState()
             try await runFromStoredSignIn(tailnet)
             let nextNode = try #require(await awaitRunningNode(driver))
-            try await tailnet.apply(tier: .free, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+            try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
 
             #expect(failedStart == .failed(.stateUnreadable))
             #expect(nextNode.stableNodeID != firstNode.stableNodeID)
@@ -76,7 +76,7 @@ extension LiveTailnetNodeDriverTests {
 }
 
 private func runFromStoredSignIn(_ tailnet: ClientTailnet) async throws(TailnetDriverError) {
-    try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+    try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
 }
 
 private func awaitRunningNode(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf? {

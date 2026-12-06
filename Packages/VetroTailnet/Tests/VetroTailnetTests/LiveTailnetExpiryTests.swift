@@ -81,7 +81,6 @@ private func withClientTailnet(
     var failure: (any Error)?
     do {
         try await tailnet.apply(
-            tier: .personal,
             presence: .foreground,
             remoteAccessOn: true,
             hasStoredSignIn: hasStoredSignIn
@@ -90,7 +89,7 @@ private func withClientTailnet(
     } catch {
         failure = error
     }
-    try await tailnet.apply(tier: .personal, presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
+    try await tailnet.apply(presence: .background, remoteAccessOn: true, hasStoredSignIn: true)
     if let failure {
         throw failure
     }

@@ -12,7 +12,7 @@ struct LiveTailnetSignOutTests {
             let configuration = try nodeConfiguration(TailnetPair.clientName, stateRoot: stateRoot)
             let driver = LiveTailnetNodeDriver(controlURL: control.url)
             let tailnet = ClientTailnet(driver: driver, configuration: configuration)
-            try await tailnet.apply(tier: .personal, presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
+            try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: true)
             let waiting = try await awaitStatus(of: driver) { $0.signInURL != nil }
             try await control.completeSignIn(#require(waiting.signInURL))
             _ = try await awaitRunning(driver)
