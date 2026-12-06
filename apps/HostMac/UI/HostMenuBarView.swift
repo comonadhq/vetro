@@ -151,7 +151,7 @@ struct HostMenuBarView: View {
 
     private var footer: some View {
         HStack {
-            Text("Version \(version)")
+            Text(version)
                 .font(.caption)
                 .foregroundStyle(palette.textSecondary.color)
             Spacer()

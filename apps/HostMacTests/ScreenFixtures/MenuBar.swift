@@ -37,6 +37,10 @@ private struct MenuBarScreen: View {
     }
 
     var body: some View {
-        HostMenuBarView(controller: host, version: "1.0.0 (10000999)", settingsRoute: .constant(.remoteAccess))
+        HostMenuBarView(
+            controller: host,
+            version: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999").displayString,
+            settingsRoute: .constant(.remoteAccess)
+        )
     }
 }
