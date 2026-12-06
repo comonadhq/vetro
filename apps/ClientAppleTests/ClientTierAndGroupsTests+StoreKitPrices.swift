@@ -4,7 +4,9 @@ import Testing
 @testable import VetroClient
 
 extension ClientTierAndGroupsTests {
-    @Test("Vetro.storekit sells Personal at 15.99 a year and 39.99 once, and each fallback price matches it")
+    @Test(
+        "StoreKit sells Personal at 15.99 a year and 39.99 once, and each fallback matches [control:storekit-prices]"
+    )
     func storeKitSellsPersonalAtCurrentPrices() async throws {
         let session = try makeCleanStoreKitSession()
         defer { session.resetToDefaultState() }

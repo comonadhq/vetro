@@ -24,7 +24,9 @@ extension ClientTierAndGroupsTests {
         }
     }
 
-    @Test("With the 2 products of Vetro.storekit loaded, the sheet rows show $15.99 a year and $39.99 once")
+    @Test(
+        "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products [control:upgrade-sheet-prices]"
+    )
     func upgradeSheetRowsShowEachLoadedProductPrice() async throws {
         let session = try makeCleanStoreKitSession()
         defer { session.resetToDefaultState() }
@@ -38,7 +40,7 @@ extension ClientTierAndGroupsTests {
     }
 
     @Test(
-        "The country line names the App Store country of a storefront code, and no known storefront gives no line",
+        "A storefront code gives its country line, and no known storefront gives none [control:storefront-line]",
         arguments: [
             ("GBR", "App Store country or region: United Kingdom"),
             ("ZZZ", nil),

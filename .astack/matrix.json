@@ -11,6 +11,7 @@
     "docs/reference/b05-s1-display-focus-contract.md",
     "docs/reference/b10-s1-tailnet-node-contract.md",
     "docs/reference/b10-s2-remote-setup-contract.md",
+    "docs/reference/b11-s1-pricing-contract.md",
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md"
   ],
@@ -63,6 +64,12 @@
     "apps/ClientAppleTests/VetroClientSmokeTests.swift",
     "apps/ClientAppleTests/TailnetExpiryFailoverTests.swift",
     "apps/ClientAppleTests/SignInApprovalSenderTests.swift",
+    "Tests/TransportCoreTests/RouteAccessTests.swift",
+    "Tests/TransportCoreTests/TailnetReachTests.swift",
+    "apps/ClientAppleTests/ClientTailscaleTests+FreeTailnet.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests+HostAllowance.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
     "scripts/verify-xcode-cloud-setup.sh",
     "scripts/verify-host-dmg-packaging.sh"
   ],
@@ -433,6 +440,43 @@
       "controls": [
         "rename-returned-name-line",
         "rename-saved-name-wins"
+      ]
+    },
+    {
+      "criterion": "FREE-ROUTE-1",
+      "controls": [
+        "free-route-access"
+      ]
+    },
+    {
+      "criterion": "FREE-TAILNET-1",
+      "controls": [
+        "client-tailscale-tier-gate",
+        "tn-client-node-gate"
+      ]
+    },
+    {
+      "criterion": "PRICE-1",
+      "controls": [
+        "storekit-prices"
+      ]
+    },
+    {
+      "criterion": "PRICE-2",
+      "controls": [
+        "upgrade-sheet-prices"
+      ]
+    },
+    {
+      "criterion": "STOREFRONT-1",
+      "controls": [
+        "storefront-line"
+      ]
+    },
+    {
+      "criterion": "RENEW-1",
+      "controls": [
+        "renew-expired-key"
       ]
     }
   ],
