@@ -280,6 +280,9 @@ private struct KeyFace {
         case .spaceLeft: ("arrow.left.square", "Previous Space")
         case .spaceRight: ("arrow.right.square", "Next Space")
         case .appSwitcher: ("square.on.square", "App Switcher")
+        case .appExpose: ("rectangle.on.rectangle", "App Exposé")
+        case .showDesktop: ("macwindow.on.rectangle", "Show Desktop")
+        case .showApps: ("square.grid.3x3", "Apps")
         }
     }
 

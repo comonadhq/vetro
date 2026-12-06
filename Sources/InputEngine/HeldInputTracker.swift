@@ -90,6 +90,8 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
+        case .systemAction(.showApps):
+            return [.openAppsView]
         case let .systemAction(action):
             guard let shortcut = SystemShortcutTable.systemShortcut(for: action) else {
                 return []

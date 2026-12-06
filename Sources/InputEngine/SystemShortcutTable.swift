@@ -23,6 +23,12 @@ public enum SystemShortcutTable {
             SystemShortcut(scancode: 124, modifiers: [.control])
         case .appSwitcher:
             SystemShortcut(scancode: 48, modifiers: [.command])
+        case .appExpose:
+            SystemShortcut(scancode: 125, modifiers: [.control])
+        case .showDesktop:
+            SystemShortcut(scancode: 103, modifiers: [])
+        case .showApps:
+            nil
         }
     }
 }
