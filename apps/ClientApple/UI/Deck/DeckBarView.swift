@@ -15,7 +15,7 @@ struct DeckBarView: View {
             cluster(bar.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear
-                .frame(width: DeckMetrics.centerSlotWidth, height: buttonSize)
+                .frame(width: DeckMetrics.clusterGap, height: buttonSize)
                 .accessibilityHidden(true)
             cluster(bar.trailing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -62,7 +62,9 @@ struct DeckBarView: View {
                 Label(title(of: .signIn), systemImage: systemImage(of: .signIn))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
                     .padding(.horizontal, 14)
+                    .frame(maxWidth: DeckMetrics.signInMaxWidth)
                     .frame(height: buttonSize)
                     .contentShape(.capsule)
             }
@@ -171,16 +173,16 @@ private struct DeckInputSwitch: View {
     let height: CGFloat
     let onSelect: (WorkspaceInputSurfaceMode) -> Void
 
-    private var segmentHeight: CGFloat {
-        max(1, height - 6)
+    private var segmentSize: CGSize {
+        DeckMetrics.inputSwitchSegmentSize(forBarHeight: height)
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: DeckMetrics.inputSwitchSegmentSpacing) {
             segment(.trackpad, systemImage: "rectangle.and.hand.point.up.left")
             segment(.macKeyboard, systemImage: "keyboard")
         }
-        .padding(3)
+        .padding(DeckMetrics.inputSwitchInset)
         .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Input")
@@ -198,9 +200,9 @@ private struct DeckInputSwitch: View {
             onSelect(target)
         } label: {
             Image(systemName: systemImage)
-                .font(.system(size: segmentHeight * 0.45, weight: .semibold))
+                .font(.system(size: segmentSize.height * 0.45, weight: .semibold))
                 .foregroundStyle(isSelected ? Color.white : palette.textBarGlyph.color)
-                .frame(width: segmentHeight * 1.3, height: segmentHeight)
+                .frame(width: segmentSize.width, height: segmentSize.height)
                 .background(isSelected ? KitTint.blue.color : Color.clear, in: .capsule)
                 .contentShape(.capsule)
         }

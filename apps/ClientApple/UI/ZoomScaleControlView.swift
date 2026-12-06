@@ -22,8 +22,10 @@ struct ZoomScaleControlView: View {
         Text(label)
             .font(.subheadline.monospacedDigit().weight(.semibold))
             .foregroundStyle(gesturePhase.isScrubbing ? Color.white : palette.textBarGlyph.color)
-            .padding(.horizontal, 12)
-            .frame(minWidth: height * 1.3, minHeight: height, maxHeight: height)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 6)
+            .frame(width: DeckMetrics.zoomWidth(forBarHeight: height), height: height)
             .background(
                 gesturePhase.isScrubbing
                     ? KitTint.blue.color

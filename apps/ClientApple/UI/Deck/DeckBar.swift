@@ -48,6 +48,9 @@ struct DeckContext: Equatable, Sendable {
 
 struct DeckBar: Equatable, Sendable {
     static let roomyWidth: CGFloat = 700
+    static let overflowOrder: [DeckAction] = [
+        .signIn, .connectionCheck, .inputCheck, .zoom, .displayFocus, .inputSwitch
+    ]
 
     let edge: DeckBarEdge
     let leading: [DeckBarItem]
@@ -59,13 +62,20 @@ func deckBarItems(for context: DeckContext) -> DeckBar {
     let offered = DeckAction.allCases.filter { $0 != .signIn || context.offersSignIn }
     let isRoomy = context.width >= DeckBar.roomyWidth
     let leadingActions: [DeckAction] = isRoomy ? [.inputSwitch, .zoom, .inputCheck] : [.inputSwitch, .zoom]
-    let roomyTrailing: [DeckAction] = isRoomy ? [.connectionCheck, .signIn] : []
-    let trailingActions = roomyTrailing.filter(offered.contains) + [.displayFocus]
-    let inBar = leadingActions + trailingActions
-    return DeckBar(
-        edge: context.pose == .tabletop ? .belowInput : .aboveInput,
-        leading: [.shortcutSlot] + leadingActions.map(DeckBarItem.action),
-        trailing: trailingActions.map(DeckBarItem.action) + [.more],
-        more: offered.filter { !inBar.contains($0) }
-    )
+    let trailingActions: [DeckAction] = (isRoomy ? [.connectionCheck, .signIn] : []) + [.displayFocus]
+    func bar(keeping kept: [DeckAction]) -> DeckBar {
+        DeckBar(
+            edge: context.pose == .tabletop ? .belowInput : .aboveInput,
+            leading: [.shortcutSlot] + leadingActions.filter(kept.contains).map(DeckBarItem.action),
+            trailing: trailingActions.filter(kept.contains).map(DeckBarItem.action) + [.more],
+            more: offered.filter { !kept.contains($0) }
+        )
+    }
+    let preferred = (leadingActions + trailingActions).filter(offered.contains)
+    let kept = DeckBar.overflowOrder.reduce(preferred) { kept, action in
+        DeckMetrics.minimumWidth(of: bar(keeping: kept), barHeight: DeckMetrics.barHeight) > context.width
+            ? kept.filter { $0 != action }
+            : kept
+    }
+    return bar(keeping: kept)
 }
