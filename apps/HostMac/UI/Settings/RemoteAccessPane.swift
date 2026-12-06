@@ -7,7 +7,7 @@ private let palette = KitPalette.standard
 
 struct RemoteAccessPane: View {
     @Bindable var controller: HostSessionController
-    @State private var isPairing = false
+    @Binding var isPairDevicePresented: Bool
 
     var body: some View {
         KitPage {
@@ -28,9 +28,6 @@ struct RemoteAccessPane: View {
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary.color)
                 .frame(maxWidth: .infinity)
-        }
-        .sheet(isPresented: $isPairing) {
-            PairDeviceSheet(controller: controller)
         }
         .onAppear {
             NSApplication.shared.activate()
@@ -69,7 +66,7 @@ struct RemoteAccessPane: View {
 
     private var pairButton: some View {
         Button {
-            isPairing = true
+            isPairDevicePresented = true
         } label: {
             Label("Pair", systemImage: "qrcode")
         }

@@ -69,8 +69,12 @@ private struct PaneScreen: View {
     var body: some View {
         switch stores {
         case let .success((controller, lifecycleStore)):
-            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, selection: .constant(fixture.pane))
-                .frame(width: 880, height: 560)
+            HostSettingsView(
+                controller: controller,
+                lifecycleStore: lifecycleStore,
+                route: .constant(HostSettingsRoute(pane: fixture.pane))
+            )
+            .frame(width: 880, height: 560)
         case let .failure(error):
             Text(verbatim: "The \(fixture) fixture failed: \(error)")
         }

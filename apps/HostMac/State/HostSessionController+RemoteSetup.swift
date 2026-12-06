@@ -197,8 +197,8 @@ extension HostSessionController {
         }
     }
 
-    func keepRemoteSetupOfferFresh() async {
-        while !Task.isCancelled, isHosting, remoteSetup.nodeState.runningNode != nil {
+    func keepPairingOfferFresh() async {
+        while !Task.isCancelled, isHosting {
             if activePairingOffer?.mode == .manualDetails {
                 return
             }

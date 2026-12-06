@@ -112,7 +112,7 @@ private struct RemoteAccessScreen: View {
             HostSettingsView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
-                selection: .constant(.remoteAccess)
+                route: .constant(.remoteAccess)
             )
             .frame(width: 880, height: fixture.windowHeight)
         case let .failure(error):

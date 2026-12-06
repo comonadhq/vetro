@@ -30,20 +30,3 @@ enum HostScreen: String, CaseIterable, Sendable {
         }
     }
 }
-
-struct HostScreenPlaceholder: View {
-    let title: String
-    let fixture: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.title2.bold())
-            Text("Fixture: \(fixture)")
-            Text("This screen has no fixture yet.")
-                .foregroundStyle(.secondary)
-        }
-        .padding(24)
-        .frame(width: 480, height: 320, alignment: .topLeading)
-    }
-}

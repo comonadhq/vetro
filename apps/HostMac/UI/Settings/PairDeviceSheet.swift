@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 
 struct PairDeviceSheet: View {
     let controller: HostSessionController
+    @State private var isRenewingOffer = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -21,7 +22,11 @@ struct PairDeviceSheet: View {
         .frame(width: 460)
         .background(palette.canvas.color)
         .task(id: offerRenewalKey) {
-            await controller.keepRemoteSetupOfferFresh()
+            isRenewingOffer = true
+            await controller.keepPairingOfferFresh()
+            if !Task.isCancelled {
+                isRenewingOffer = false
+            }
         }
     }
 
@@ -82,7 +87,7 @@ struct PairDeviceSheet: View {
                     manualDetails(offer)
                 }
             }
-        } else if controller.remoteSetup.nodeState.runningNode != nil {
+        } else if isRenewingOffer {
             ProgressView()
         } else {
             Button("Show QR Code") {

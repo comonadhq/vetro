@@ -2,12 +2,20 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct HostSettingsRoute: Equatable {
+    var pane: HostSettingsPane
+    var isPairDevicePresented = false
+
+    static let remoteAccess = HostSettingsRoute(pane: .remoteAccess)
+    static let pairDevice = HostSettingsRoute(pane: .remoteAccess, isPairDevicePresented: true)
+}
+
 struct HostSettingsView: View {
     static let windowID = "settings"
 
     let controller: HostSessionController
     let lifecycleStore: HostAppLifecycleStore
-    @Binding var selection: HostSettingsPane
+    @Binding var route: HostSettingsRoute
     @State private var query = ""
 
     var body: some View {
@@ -21,8 +29,8 @@ struct HostSettingsView: View {
                     switch HostSettingsPane.search(query) {
                     case let .panes(panes):
                         ForEach(panes) { pane in
-                            PaneRow(pane: pane, isSelected: pane == selection) {
-                                selection = pane
+                            PaneRow(pane: pane, isSelected: pane == route.pane) {
+                                route.pane = pane
                             }
                         }
                     case let .noMatch(line):
@@ -37,15 +45,18 @@ struct HostSettingsView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {
             detail
-                .navigationTitle(selection.title)
+                .navigationTitle(route.pane.title)
         }
         .frame(minWidth: 820, minHeight: 560)
+        .sheet(isPresented: $route.isPairDevicePresented) {
+            PairDeviceSheet(controller: controller)
+        }
     }
 
     @ViewBuilder private var detail: some View {
-        switch selection {
+        switch route.pane {
         case .remoteAccess:
-            RemoteAccessPane(controller: controller)
+            RemoteAccessPane(controller: controller, isPairDevicePresented: $route.isPairDevicePresented)
         case .devices:
             DevicesPane(controller: controller)
         case .general:

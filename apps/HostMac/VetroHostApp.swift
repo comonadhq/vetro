@@ -139,7 +139,7 @@ struct VetroHostApp: App {
     @NSApplicationDelegateAdaptor(HostApplicationDelegate.self) private var appDelegate
     @State private var controller: HostSessionController
     @State private var lifecycleStore: HostAppLifecycleStore
-    @State private var settingsPane: HostSettingsPane
+    @State private var settingsRoute: HostSettingsRoute
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
     private let settingsLaunchPane: HostSettingsPane?
@@ -150,7 +150,7 @@ struct VetroHostApp: App {
         let launchPane = HostSettingsPane.firstLaunchPane(for: initialController)
         _controller = State(initialValue: initialController)
         _lifecycleStore = State(initialValue: initialLifecycle)
-        _settingsPane = State(initialValue: launchPane ?? .remoteAccess)
+        _settingsRoute = State(initialValue: HostSettingsRoute(pane: launchPane ?? .remoteAccess))
         settingsLaunchPane = launchPane
         let badge = badgeWindowController
         initialController.setSharingBadgeObserver { visible, isViewOnly in
@@ -165,12 +165,16 @@ struct VetroHostApp: App {
             "Vetro Host",
             systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
         ) {
-            HostMenuBarView(controller: controller, lifecycleStore: lifecycleStore, settingsPane: $settingsPane)
+            HostMenuBarView(
+                controller: controller,
+                version: lifecycleStore.versionDisplayString,
+                settingsRoute: $settingsRoute
+            )
         }
         .menuBarExtraStyle(.window)
 
         Window("Vetro Host Settings", id: HostSettingsView.windowID) {
-            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, selection: $settingsPane)
+            HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, route: $settingsRoute)
         }
         .defaultSize(width: 880, height: 680)
         .windowResizability(.contentMinSize)

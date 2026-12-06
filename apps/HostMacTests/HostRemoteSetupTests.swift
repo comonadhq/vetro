@@ -181,13 +181,36 @@ struct HostRemoteSetupTests {
         let manual = try await controller.beginPairing(mode: .manualDetails)
 
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { await controller.keepRemoteSetupOfferFresh() }
+            group.addTask { await controller.keepPairingOfferFresh() }
             group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
             await group.next()
             group.cancelAll()
         }
 
         #expect(controller.activePairingOffer == manual)
+        await controller.stopHosting()
+    }
+
+    @Test("The Pair Device code renews on the local network path when its ticket expires")
+    func pairingOfferRenewsOnTheLocalNetworkPath() async throws {
+        let now = Mutex<Int64>(1_800_000_000)
+        let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { now.withLock { $0 } })
+        try await controller.startHosting(port: 0)
+        let expired = try await controller.beginPairing(mode: .qrCode)
+        let renewedAt = now.withLock { clock in
+            clock += PairingTicket.defaultTTLSeconds
+            return clock
+        }
+
+        let renewal = Task { await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
+        renewal.cancel()
+        await renewal.value
+
+        let renewed = try #require(controller.activePairingOffer)
+        #expect(renewed.mode == .qrCode)
+        #expect(renewed.ticket.ticketID != expired.ticket.ticketID)
+        #expect(renewed.ticket.expiresAtUnixSeconds == renewedAt + PairingTicket.defaultTTLSeconds)
         await controller.stopHosting()
     }
 
