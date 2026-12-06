@@ -124,6 +124,7 @@ final class WorkspaceStore {
     @ObservationIgnored var activeScrollBeganSources: Set<ScrollInputSource> = []
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
+    @ObservationIgnored var lastDispatchedPointerPosition: (x: Float, y: Float)?
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
     @ObservationIgnored var pendingSurfaceWriteCompleted = false

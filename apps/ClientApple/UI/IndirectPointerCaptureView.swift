@@ -325,12 +325,16 @@ private extension IndirectPointerCaptureUIView {
         }
         let wasDragging = store.pictureTouchEngine.isDragging
         let dragRevision = activeDragSurfaceRevision
+        let allowDragLiftMove = store.isWorkspaceFocused
+            && store.isEffectiveInputEnabled
+            && store.readyInputSurfaceRevision != nil
         let output = store.pictureTouchEngine.touchesEnded(
             samples,
             at: timestamp,
             containerSize: bounds.size,
             videoSize: store.videoRenderer.videoSize,
-            cursor: &store.cursorState
+            cursor: &store.cursorState,
+            allowDragLiftMove: allowDragLiftMove
         )
         if !store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = nil

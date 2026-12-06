@@ -225,7 +225,9 @@ struct DirectPictureTouchTests {
         #expect(abs(store.cursorState.zoomScale - 2.0) < 0.001)
         #expect(await transport.sentInputEvents.isEmpty)
     }
+}
 
+extension DirectPictureTouchTests {
     @Test("Drag lift move obeys send-time focus check")
     func dragLiftMoveObeysFocusCheck() async throws {
         let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
@@ -351,6 +353,47 @@ struct DirectPictureTouchTests {
         }
         #expect(reachedLiftPoint == false)
         #expect(upInput?.surfaceRevision == 1)
+        guard case let .pointerButton(.left, false, upX, upY) = upInput?.event else {
+            Issue.record("Expected left button release, got \(String(describing: upInput))")
+            return
+        }
+        #expect(abs(upX - 0.375) < 0.01)
+        #expect(abs(upY - 0.5) < 0.01)
+        #expect(abs(store.cursorState.normalizedPosition.x - 0.375) < 0.01)
+    }
+
+    @Test("Queued drag lift blocked before send still releases at the last dispatched coordinate")
+    func queuedDragLiftBlockedBeforeSendReleasesAtLastDispatchedCoordinate() async throws {
+        let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        store.enqueueInputEvents([
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.375, normalizedY: 0.5)
+        ])
+        await transport.waitUntilFirstInputPaused()
+
+        store.enqueueInputEvents([.pointerMove(normalizedX: 0.875, normalizedY: 0.5)])
+        store.enqueueButtonReleases(
+            [.pointerButton(button: .left, isDown: false, normalizedX: 0.875, normalizedY: 0.5)],
+            preferredSurfaceRevision: 1
+        )
+        store.displayFocusState.pendingRequestID = UUID()
+        await transport.resumeFirstInput()
+        await store.sendQueueTail?.value
+
+        let inputs = await transport.sentSurfaceInputs
+        let upInput = inputs.first {
+            if case .pointerButton(.left, false, _, _) = $0.event {
+                return true
+            }
+            return false
+        }
+        guard case let .pointerButton(.left, false, upX, upY) = upInput?.event else {
+            Issue.record("Expected left button release on paused transport, got \(inputs)")
+            return
+        }
+        #expect(abs(upX - 0.375) < 0.01)
+        #expect(abs(upY - 0.5) < 0.01)
     }
 }
 

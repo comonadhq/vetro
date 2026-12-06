@@ -465,15 +465,18 @@ extension WorkspaceStore {
             } else {
                 dispatchedHeldScancodes.remove(scancode)
             }
-        case let .pointerButton(button, isDown, _, _):
+        case let .pointerButton(button, isDown, normalizedX, normalizedY):
+            lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
             } else {
                 dispatchedHeldButtons.remove(button)
             }
+        case let .pointerMove(normalizedX, normalizedY):
+            lastDispatchedPointerPosition = (normalizedX, normalizedY)
         case let .scroll(_, _, _, phase):
             recordDispatchedScrollPhase(phase, source: scrollSource)
-        case .pointerMove, .dictatedText, .systemAction, .contentZoom:
+        case .dictatedText, .systemAction, .contentZoom:
             break
         }
     }

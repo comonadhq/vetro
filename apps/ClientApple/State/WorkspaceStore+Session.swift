@@ -7,7 +7,7 @@ import TransportCore
 private enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, scrollTag: ScrollDispatchTag = .none)
-    case releaseInput(InputEvent, WireFrame)
+    case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
 private struct ConnectedSessionDraft {
@@ -130,8 +130,7 @@ extension WorkspaceStore {
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
-        dispatchedHeldScancodes.removeAll()
-        dispatchedHeldButtons.removeAll()
+        resetDispatchedInputTracking()
         activeTransportRoute = draft.route
         activeShortAuthenticationString = draft.sas
         isResponderFocused = true
@@ -184,8 +183,7 @@ extension WorkspaceStore {
         activeSessionToken = UUID()
         sendQueueTail?.cancel()
         sendQueueTail = nil
-        dispatchedHeldScancodes.removeAll()
-        dispatchedHeldButtons.removeAll()
+        resetDispatchedInputTracking()
         receiveLoopTask?.cancel()
         receiveLoopTask = nil
         let transportToClose = activeTransport
@@ -261,19 +259,19 @@ extension WorkspaceStore {
             return nil
         }
         let entries: [OutboundFrameEntry] = events.compactMap { event in
+            if isCleanupBatch {
+                return .releaseInput(event, surfaceRevision: surfaceRevision)
+            }
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                return .releaseInput(event, surfaceRevision: surfaceRevision)
+            }
+            if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
+                return .releaseInput(event, surfaceRevision: surfaceRevision)
+            }
             guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
                   let frame = try? WireFrame(channel: .input, payload: payload)
             else {
                 return nil
-            }
-            if isCleanupBatch {
-                return .releaseInput(event, frame)
-            }
-            if case .pointerButton(_, isDown: false, _, _) = event {
-                return .releaseInput(event, frame)
-            }
-            if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
-                return .releaseInput(event, frame)
             }
             return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision, scrollTag: scrollTag)
         }
@@ -330,8 +328,10 @@ extension WorkspaceStore {
             recordDispatchedInput(event, scrollSource: scrollTag.activeSource)
             lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
-        case let .releaseInput(event, frame):
-            guard shouldForwardRelease(event) else {
+        case let .releaseInput(event, surfaceRevision):
+            guard shouldForwardRelease(event),
+                  let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
+            else {
                 return
             }
             try? await transport.sendFrame(frame)
@@ -469,8 +469,7 @@ extension WorkspaceStore {
         }
         sendQueueTail?.cancel()
         sendQueueTail = nil
-        dispatchedHeldScancodes.removeAll()
-        dispatchedHeldButtons.removeAll()
+        resetDispatchedInputTracking()
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil

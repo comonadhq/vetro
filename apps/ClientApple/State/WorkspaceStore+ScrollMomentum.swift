@@ -120,6 +120,37 @@ extension WorkspaceStore {
         }
     }
 
+    func resetDispatchedInputTracking() {
+        dispatchedHeldScancodes.removeAll()
+        dispatchedHeldButtons.removeAll()
+        lastDispatchedPointerPosition = nil
+    }
+
+    func resolvedReleaseFrame(for event: InputEvent, surfaceRevision: UInt64) -> WireFrame? {
+        let resolvedEvent: InputEvent
+        let canUseEventPosition = isEffectiveInputEnabled
+            && isWorkspaceFocused
+            && readyInputSurfaceRevision == surfaceRevision
+        if case let .pointerButton(button, false, _, _) = event,
+           !canUseEventPosition,
+           let safePosition = lastDispatchedPointerPosition {
+            resolvedEvent = .pointerButton(
+                button: button,
+                isDown: false,
+                normalizedX: safePosition.x,
+                normalizedY: safePosition.y
+            )
+        } else {
+            resolvedEvent = event
+        }
+        guard let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: resolvedEvent).encode(),
+              let frame = try? WireFrame(channel: .input, payload: payload)
+        else {
+            return nil
+        }
+        return frame
+    }
+
     func enqueueButtonReleases(_ events: [InputEvent], preferredSurfaceRevision: UInt64?) {
         guard !events.isEmpty else {
             return

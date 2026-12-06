@@ -126,7 +126,8 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         containerSize: CGSize,
         videoSize: CGSize,
-        cursor: inout PredictedCursorState
+        cursor: inout PredictedCursorState,
+        allowDragLiftMove: Bool = true
     ) -> TrackpadGestureOutput {
         let viewport = Viewport(containerSize: containerSize, videoSize: videoSize)
         for sample in samples {
@@ -146,7 +147,8 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 touchID: touchID,
                 endedSamples: samples,
                 viewport: viewport,
-                cursor: &cursor
+                cursor: &cursor,
+                allowLiftMove: allowDragLiftMove
             )
         case let .twoFingerCandidate(candidate):
             return finishTwoFingerCandidate(
@@ -358,7 +360,8 @@ private extension DirectPictureTouchEngine {
         touchID: Int,
         endedSamples: [TrackpadTouchSample],
         viewport: Viewport,
-        cursor: inout PredictedCursorState
+        cursor: inout PredictedCursorState,
+        allowLiftMove: Bool
     ) -> TrackpadGestureOutput {
         guard activeTouches.isEmpty || endedSamples.contains(where: { $0.id == touchID }) else {
             return .empty
@@ -366,7 +369,9 @@ private extension DirectPictureTouchEngine {
         mode = activeTouches.isEmpty ? .idle : .suppressed
         cursor.isDragging = false
         var events: [InputEvent] = []
-        if let endSample = endedSamples.first(where: { $0.id == touchID }), viewport.isValid {
+        if allowLiftMove,
+           let endSample = endedSamples.first(where: { $0.id == touchID }),
+           viewport.isValid {
             let previous = cursor.normalizedPosition
             let mapped = mapAndApply(endSample.location, viewport: viewport, cursor: &cursor)
             if abs(mapped.x - previous.x) > 1e-5 || abs(mapped.y - previous.y) > 1e-5 {
