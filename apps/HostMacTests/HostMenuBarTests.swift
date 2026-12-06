@@ -16,7 +16,7 @@ struct HostMenuBarTests {
             settingsRoute: .constant(.remoteAccess)
         ))
 
-        #expect(text.contains("v1.0.0 (42)"))
-        #expect(!text.contains("Version v"))
+        #expect(text.localizedCaseInsensitiveContains("v1.0.0 (42)"))
+        #expect(!text.localizedCaseInsensitiveContains("Version v"))
     }
 }

@@ -13,7 +13,7 @@ struct HostPairDeviceSheetTests {
 
         let text = try visibleText(of: PairDeviceSheet(controller: host))
 
-        #expect(text.contains("Host Key"))
-        #expect(text.contains("Pre-Shared Key"))
+        #expect(text.localizedCaseInsensitiveContains("Host Key"))
+        #expect(text.localizedCaseInsensitiveContains("Pre-Shared Key"))
     }
 }

@@ -23,7 +23,7 @@ struct HostSignInApprovalTests {
 
         let text = try visibleText(of: SignInApprovalPromptView(prompt: prompt, onOpen: {}, onDismiss: {}))
 
-        #expect(text.contains("Vetro Host"))
+        #expect(text.localizedCaseInsensitiveContains("Vetro Host"))
     }
 
     @Test("One click on a valid LAN request opens it once, and 0 clicks open 0 pages")

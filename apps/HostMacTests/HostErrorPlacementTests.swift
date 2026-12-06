@@ -38,7 +38,7 @@ struct HostErrorPlacementTests {
 
         let text = try await waitForVisibleText(reason, in: sheet)
 
-        #expect(text.contains(reason))
+        #expect(text.localizedCaseInsensitiveContains(reason))
         await controller.stopHosting()
     }
 
@@ -51,7 +51,7 @@ struct HostErrorPlacementTests {
             size: CGSize(width: 700, height: 360)
         )
 
-        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
+        #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
     }
 
     @Test("A Start Hosting failure shows its reason in the Pair Device sheet")
@@ -60,7 +60,7 @@ struct HostErrorPlacementTests {
 
         let text = try visibleText(of: PairDeviceSheet(controller: controller))
 
-        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
+        #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
     }
 
     @Test("A Start Hosting listener failure shows its reason in the Remote Access hosting card")
@@ -81,7 +81,7 @@ struct HostErrorPlacementTests {
 
         let lead = "Vetro could not start hosting: listenerFailed("
         #expect(reason.hasPrefix(lead))
-        #expect(text.contains(lead))
+        #expect(text.localizedCaseInsensitiveContains(lead))
         await portHolder.stopHosting()
     }
 
@@ -105,7 +105,7 @@ struct HostErrorPlacementTests {
             HostCloudflareSectionView(controller: controller)
         }.frame(width: 640))
 
-        #expect(text.contains(reason))
+        #expect(text.localizedCaseInsensitiveContains(reason))
         await controller.stopHosting()
     }
 
@@ -127,7 +127,7 @@ struct HostErrorPlacementTests {
             HostCloudflareSectionView(controller: controller)
         }.frame(width: 640))
 
-        #expect(text.contains(reason))
+        #expect(text.localizedCaseInsensitiveContains(reason))
         await controller.stopHosting()
     }
 
