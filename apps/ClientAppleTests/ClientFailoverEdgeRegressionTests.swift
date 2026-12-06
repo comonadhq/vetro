@@ -138,14 +138,13 @@ struct ClientFailoverEdgeRegressionTests {
 
         store.beginAutomaticFailover(for: hostRecord, reason: "dropped")
         try await waitUntilFailoverCondition {
-            await candidate.closed
+            if case .failed = store.connectionState {
+                return true
+            }
+            return false
         }
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(store.connectionState.isReconnecting == false)
+        #expect(await candidate.closed)
         #expect(store.failoverStatus == .idle)
-        if case .failed = store.connectionState {} else {
-            Issue.record("Expected .failed state after Keychain persistence error, got \(store.connectionState)")
-        }
     }
 
     @Test("Preserved revocation before hello send stops failover instead of dialing next route")
