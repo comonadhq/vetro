@@ -21,7 +21,6 @@ public protocol HIDEventInjector: Sendable {
     import CoreGraphics
 
     public struct CGEventInjector: HIDEventInjector {
-        private static let appsLauncherBundleIdentifier = "com.apple.apps.launcher"
         private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
 
         public init() {}
@@ -73,14 +72,9 @@ public protocol HIDEventInjector: Sendable {
         }
 
         private func openAppsView() throws(InputEngineError) {
-            let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.appsLauncherBundleIdentifier)
-                ?? Self.appsApplicationURL
-            guard FileManager.default.fileExists(atPath: appURL.path) else {
-                throw .eventCreationFailed("Apps launcher unavailable")
+            guard NSWorkspace.shared.open(Self.appsApplicationURL) else {
+                throw .eventCreationFailed("failed to open Apps view")
             }
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.activates = true
-            NSWorkspace.shared.openApplication(at: appURL, configuration: configuration, completionHandler: nil)
         }
 
         public static func cgEventFlags(for modifiers: KeyModifiers) -> CGEventFlags {

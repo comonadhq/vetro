@@ -11,7 +11,7 @@ The plan in `docs/plans/vetro-v1/B15.md` and ADR 0011 record the decisions of th
 - `appExpose` maps to 125 with Control, `showDesktop` maps to 103 with no modifiers, and `showApps` maps to `nil`.
 - `HeldInputTracker` translates a shortcut-backed `SystemAction` into key-down, key-up, and (when modifiers are non-empty) a modifier clear event (`Sources/InputEngine/HeldInputTracker.swift`).
 - `HeldInputTracker` translates `.systemAction(.showApps)` to `InjectedHIDAction.openAppsView`.
-- `CGEventInjector` removes `postSystemShortcut` and `InjectedHIDAction.systemShortcut`, and handles `.openAppsView` by opening `com.apple.apps.launcher` (`/System/Applications/Apps.app`) through `NSWorkspace` (`Sources/InputEngine/EventInjector.swift`).
+- `CGEventInjector` removes `postSystemShortcut` and `InjectedHIDAction.systemShortcut`, and handles `.openAppsView` by opening `/System/Applications/Apps.app` with `NSWorkspace.shared.open(_:)` (`Sources/InputEngine/EventInjector.swift`).
 - Every `SystemAction`, including `.showApps`, passes through `InputEngine.validateInputGate` (`Sources/InputEngine/InputEngine.swift`). View-only, forced view-only, and pre-handshake states throw and inject 0 actions.
 
 ## Wire protocol version 4
