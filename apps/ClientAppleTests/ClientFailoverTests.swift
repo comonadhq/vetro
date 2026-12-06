@@ -311,7 +311,9 @@ private extension ClientFailoverTests {
 
         lanReachable.set(true)
         monitor.emit(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
-        try await Task.sleep(for: .milliseconds(60))
+        let laterWiFiUpdate = NetworkPathSnapshot(isSatisfied: true, kind: .wifi, interfaceIdentifiers: ["en0"])
+        monitor.emit(laterWiFiUpdate)
+        try await waitUntilFailoverCondition { store.lastNetworkPathSnapshot == laterWiFiUpdate }
 
         #expect(store.connectionState.isConnected)
         #expect(store.activeSessionToken == remoteToken)
