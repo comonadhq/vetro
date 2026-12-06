@@ -12,6 +12,27 @@ enum TrackpadHapticCue: Equatable, Sendable {
     case dragEnded
 }
 
+enum SwipeFingers: Equatable, Sendable {
+    case three
+    case four
+
+    init?(touchCount: Int) {
+        switch touchCount {
+        case 3:
+            self = .three
+        case 4:
+            self = .four
+        default:
+            return nil
+        }
+    }
+}
+
+enum SwipeOutcome: Equatable, Sendable {
+    case none
+    case action(SystemAction)
+}
+
 struct TrackpadGestureOutput: Equatable, Sendable {
     let events: [InputEvent]
     let haptic: TrackpadHapticCue?

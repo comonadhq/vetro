@@ -105,7 +105,7 @@ extension TrackpadGestureEngine {
         case .twoFingerScroll:
             emitScroll(dx: currentCentroid().x - previousCentroid.x, dy: currentCentroid().y - previousCentroid.y)
         case let .swipePending(fingerCount, startCentroid):
-            handleThreeFingerMove(fingerCount: fingerCount, startCentroid: startCentroid)
+            handleSwipeMove(fingerCount: fingerCount, startCentroid: startCentroid)
         case .idle, .swipeCommitted:
             .empty
         }
@@ -206,10 +206,14 @@ extension TrackpadGestureEngine {
         }
     }
 
-    mutating func handleThreeFingerMove(fingerCount: Int, startCentroid: CGPoint) -> TrackpadGestureOutput {
+    mutating func handleSwipeMove(fingerCount: Int, startCentroid: CGPoint) -> TrackpadGestureOutput {
         guard activeTouches.count == fingerCount,
-              activeTouches.count >= 3,
-              let action = Self.detectThreeFingerSwipe(from: startCentroid, to: currentCentroid())
+              let fingers = SwipeFingers(touchCount: fingerCount),
+              case let .action(action) = Self.detectSwipe(
+                  fingers: fingers,
+                  from: startCentroid,
+                  to: currentCentroid()
+              )
         else {
             return .empty
         }
@@ -398,15 +402,23 @@ extension TrackpadGestureEngine {
         hypot(end.x - start.x, end.y - start.y)
     }
 
-    static func detectThreeFingerSwipe(from start: CGPoint, to end: CGPoint) -> SystemAction? {
+    static func detectSwipe(fingers: SwipeFingers, from start: CGPoint, to end: CGPoint) -> SwipeOutcome {
         let dx = end.x - start.x
         let dy = end.y - start.y
-        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
-            return dx < 0 ? .spaceRight : .spaceLeft
+        switch fingers {
+        case .three:
+            if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
+                return .action(dx < 0 ? .spaceRight : .spaceLeft)
+            }
+            if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
+                return .action(dy < 0 ? .missionControl : .appExpose)
+            }
+            return .none
+        case .four:
+            if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
+                return .action(dy < 0 ? .showApps : .showDesktop)
+            }
+            return .none
         }
-        if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
-            return dy < 0 ? .missionControl : .appSwitcher
-        }
-        return nil
     }
 }

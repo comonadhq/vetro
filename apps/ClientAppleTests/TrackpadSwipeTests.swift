@@ -70,4 +70,62 @@ struct TrackpadSwipeTests {
         #expect(afterCommit.events.isEmpty)
         #expect(afterCommit.haptic == nil)
     }
+
+    struct SwipeDirectionCase: Sendable {
+        let fingerCount: Int
+        let dx: CGFloat
+        let dy: CGFloat
+        let expected: SystemAction?
+    }
+
+    private static let swipeDirectionCases: [SwipeDirectionCase] = [
+        SwipeDirectionCase(fingerCount: 3, dx: 0, dy: 64, expected: .appExpose),
+        SwipeDirectionCase(fingerCount: 3, dx: 0, dy: -64, expected: .missionControl),
+        SwipeDirectionCase(fingerCount: 3, dx: -64, dy: 0, expected: .spaceRight),
+        SwipeDirectionCase(fingerCount: 3, dx: 64, dy: 0, expected: .spaceLeft),
+        SwipeDirectionCase(fingerCount: 4, dx: 0, dy: -64, expected: .showApps),
+        SwipeDirectionCase(fingerCount: 4, dx: 0, dy: 64, expected: .showDesktop),
+        SwipeDirectionCase(fingerCount: 4, dx: -64, dy: 0, expected: nil),
+        SwipeDirectionCase(fingerCount: 4, dx: 64, dy: 0, expected: nil),
+        SwipeDirectionCase(fingerCount: 5, dx: 0, dy: 64, expected: nil)
+    ]
+
+    @Test(
+        "Three- and four-finger swipes map each direction to one action [control:swipe-maps-each-direction]",
+        arguments: Self.swipeDirectionCases
+    )
+    func swipesMapEachDirectionToExpectedAction(swipeCase: SwipeDirectionCase) {
+        var engine = TrackpadGestureEngine()
+        var cursor = PredictedCursorState()
+        let surface = CGSize(width: 400, height: 400)
+
+        let startSamples = (0 ..< swipeCase.fingerCount).map { index in
+            TrackpadTouchSample(id: index + 1, location: CGPoint(x: 100 + CGFloat(index * 30), y: 150))
+        }
+        let movedSamples = startSamples.map { sample in
+            TrackpadTouchSample(
+                id: sample.id,
+                location: CGPoint(x: sample.location.x + swipeCase.dx, y: sample.location.y + swipeCase.dy)
+            )
+        }
+        let secondMoveSamples = movedSamples.map { sample in
+            TrackpadTouchSample(
+                id: sample.id,
+                location: CGPoint(x: sample.location.x + swipeCase.dx, y: sample.location.y + swipeCase.dy)
+            )
+        }
+
+        _ = engine.touchesBegan(startSamples, at: 1.0, surfaceSize: surface, cursor: &cursor)
+        let firstMove = engine.touchesMoved(movedSamples, at: 1.05, surfaceSize: surface, cursor: &cursor)
+        let expectedEvents: [InputEvent] = swipeCase.expected.map { [.systemAction($0)] } ?? []
+        #expect(firstMove.events == expectedEvents)
+        #expect(firstMove.haptic == nil)
+        #expect(firstMove.events.contains(.systemAction(.appSwitcher)) == false)
+
+        let secondMove = engine.touchesMoved(secondMoveSamples, at: 1.1, surfaceSize: surface, cursor: &cursor)
+        #expect(secondMove.events.isEmpty)
+        #expect(secondMove.haptic == nil)
+
+        _ = engine.touchesEnded(secondMoveSamples, at: 1.15, surfaceSize: surface, cursor: &cursor)
+    }
 }

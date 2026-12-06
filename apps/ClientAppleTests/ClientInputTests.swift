@@ -189,7 +189,7 @@ struct ClientInputTests {
         }
     }
 
-    @Test("Three-finger swipes emit Spaces, Mission Control, and App Switcher once per gesture")
+    @Test("Three-finger swipes emit Spaces, Mission Control, and App Exposé once per gesture")
     func threeFingerSwipesEmitSystemActions() {
         var engine = TrackpadGestureEngine()
         var cursor = PredictedCursorState()
@@ -198,7 +198,7 @@ struct ClientInputTests {
             SwipeCase(dx: -64, dy: 0, expected: .spaceRight),
             SwipeCase(dx: 64, dy: 0, expected: .spaceLeft),
             SwipeCase(dx: 0, dy: -64, expected: .missionControl),
-            SwipeCase(dx: 0, dy: 64, expected: .appSwitcher)
+            SwipeCase(dx: 0, dy: 64, expected: .appExpose)
         ]
 
         var nextID = 10
