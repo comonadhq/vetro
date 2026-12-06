@@ -117,6 +117,7 @@ nonisolated extension MacKeyboardView {
         let bottom: [KeyCap]
         let sizing: RowSizing
         let bottomLeading: Role
+        let bottomTrailing: [Role]
 
         var caps: [KeyCap] {
             top + middle + bottom
@@ -176,6 +177,7 @@ nonisolated extension MacKeyboardView {
                 sizing: block.sizing,
                 keys: [Key(role: block.bottomLeading, span: edgeSpan)]
                     + block.bottom.map { typing($0) }
+                    + block.bottomTrailing.map { Key(role: $0, span: edgeSpan) }
                     + [typing(deleteBackward, span: edgeSpan)]
             )
         ]
@@ -234,6 +236,7 @@ nonisolated extension MacKeyboardView {
     private static let tab = KeyCap(id: "tab", label: "⇥", scancode: MacKeycodeMap.tab)
     private static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
     private static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
+    private static let rightShift = Role.modifier(ModifierKey(modifier: .shift, side: .right))
     private static let space = KeyCap(id: "space", label: "Space", scancode: MacKeycodeMap.space)
 
     private static let arrowKeys: [KeyCap] = [
@@ -318,7 +321,8 @@ nonisolated extension MacKeyboardView {
             KeyCap(id: "m", label: "M", scancode: 0x2E)
         ],
         sizing: .units,
-        bottomLeading: .modifier(ModifierKey(modifier: .shift, side: .left))
+        bottomLeading: .modifier(ModifierKey(modifier: .shift, side: .left)),
+        bottomTrailing: []
     )
 
     private static let punctuationBlock = CharacterBlock(
@@ -340,7 +344,8 @@ nonisolated extension MacKeyboardView {
             KeyCap(id: "/", label: "/", scancode: 0x2C)
         ],
         sizing: .weights,
-        bottomLeading: .page(.shiftedSymbols)
+        bottomLeading: .page(.shiftedSymbols),
+        bottomTrailing: [rightShift]
     )
 
     private static let shiftedPunctuationBlock = CharacterBlock(
@@ -362,6 +367,7 @@ nonisolated extension MacKeyboardView {
             KeyCap(id: "?", label: "?", scancode: 0x2C, extraModifiers: [.shift])
         ],
         sizing: .weights,
-        bottomLeading: .page(.symbols)
+        bottomLeading: .page(.symbols),
+        bottomTrailing: [rightShift]
     )
 }

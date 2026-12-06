@@ -116,15 +116,16 @@ struct MacKeyboardLayoutTests {
         )
     }
 
-    @Test("After a page change, the next key gets only the latched modifiers that the new page shows")
-    func pageChangeDropsLatchedModifiersThatTheNewPageHides() throws {
+    @Test("After a page change, a latched Shift and Command reach the next key, also an arrow on a symbol page")
+    func pageChangeKeepsTheLatchedShiftForAnArrow() throws {
         struct PageCase {
             let page: MacKeyboardView.Page
             let label: String
             let sent: KeyModifiers
         }
         let cases = [
-            PageCase(page: .symbols, label: "1", sent: [.command]),
+            PageCase(page: .symbols, label: "→", sent: [.shift, .command]),
+            PageCase(page: .shiftedSymbols, label: "→", sent: [.shift, .command]),
             PageCase(page: .letters, label: "A", sent: [.shift, .command])
         ]
         for width in MacKeyboardView.WidthClass.allCases {

@@ -73,6 +73,7 @@ The references are input only. This document uses a neutral key for each referen
 - `WorkspaceStatusPill` shows the Mac name, the route word and a View-Only or Read-Only badge (`apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift`).
 - `MacKeyboardView.layout(page:functionRow:width:)` gives the function row, the number row, 3 character rows and a modifier row with the 4 arrow keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
 - The function row switches between Esc with the 5 actions of `SystemAction`, and F1 to F12.
+- Each page shows a Shift key. The 2 symbol pages show it after "/", as a Mac keyboard does. Thus Shift with an arrow works on each page.
 - `TrackpadSurfaceView` draws a ring at each touch point on a dark rounded panel (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
 
 ## Client sheets and banners
