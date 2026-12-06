@@ -30,6 +30,7 @@ final class TrackpadControlUIView: UIView {
 
     private var touchIdentifiers: [ObjectIdentifier: Int] = [:]
     private var suppressedFingerTouches: Set<ObjectIdentifier> = []
+    private var isDragPriorityTouchSequence = false
     private(set) var contentPinchTracker = ContentZoomPinchTracker()
     private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
         target: self,
@@ -91,6 +92,7 @@ final class TrackpadControlUIView: UIView {
             surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
+        syncDragPinchPriority()
         scheduleHoldTimerIfNeeded()
         handleOutput(output)
     }
@@ -129,6 +131,7 @@ final class TrackpadControlUIView: UIView {
             surfaceSize: bounds.size,
             cursor: &store.cursorState
         )
+        syncDragPinchPriority()
         handleOutput(output)
     }
 
@@ -204,6 +207,7 @@ final class TrackpadControlUIView: UIView {
         scrollPan.allowedTouchTypes = []
         addGestureRecognizer(scrollPan)
         pinchGestureRecognizer.cancelsTouchesInView = false
+        pinchGestureRecognizer.delegate = self
         addGestureRecognizer(pinchGestureRecognizer)
     }
 
@@ -216,6 +220,11 @@ final class TrackpadControlUIView: UIView {
             contentPinchTracker.reset()
             return
         }
+        if hasDragPinchPriority {
+            isDragPriorityTouchSequence = true
+            contentPinchTracker.reset()
+            return
+        }
         if state == .began {
             suppressActiveFingersForPinch()
         }
@@ -224,6 +233,13 @@ final class TrackpadControlUIView: UIView {
             return
         }
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: events, haptic: nil))
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === pinchGestureRecognizer, hasDragPinchPriority {
+            return false
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {
@@ -252,8 +268,22 @@ final class TrackpadControlUIView: UIView {
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }
+}
 
-    private func scheduleHoldTimerIfNeeded() {
+extension TrackpadControlUIView: UIGestureRecognizerDelegate {}
+
+private extension TrackpadControlUIView {
+    var hasDragPinchPriority: Bool {
+        isDragPriorityTouchSequence || store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging
+    }
+
+    func syncDragPinchPriority() {
+        if store.trackpadEngine.isHoldCueArmed || store.trackpadEngine.isDragging {
+            isDragPriorityTouchSequence = true
+        }
+    }
+
+    func scheduleHoldTimerIfNeeded() {
         holdTimer?.invalidate()
         guard touchIdentifiers.count == 1 else {
             holdTimer = nil
@@ -272,19 +302,20 @@ final class TrackpadControlUIView: UIView {
                     at: CACurrentMediaTime(),
                     cursor: &self.store.cursorState
                 )
+                self.syncDragPinchPriority()
                 self.handleOutput(output)
             }
         }
     }
 
-    private func cancelHoldTimerIfIdle() {
+    func cancelHoldTimerIfIdle() {
         if touchIdentifiers.isEmpty {
             holdTimer?.invalidate()
             holdTimer = nil
         }
     }
 
-    private func handleOutput(_ output: TrackpadGestureOutput, allowWhileUnfocused: Bool = false) {
+    func handleOutput(_ output: TrackpadGestureOutput, allowWhileUnfocused: Bool = false) {
         if let haptic = output.haptic {
             switch haptic {
             case .dragCueArmed:
@@ -299,7 +330,7 @@ final class TrackpadControlUIView: UIView {
         store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused)
     }
 
-    private func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
+    func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
         var finger: [UITouch] = []
         var indirect: [UITouch] = []
         for touch in touches {
@@ -320,7 +351,7 @@ final class TrackpadControlUIView: UIView {
         return (finger, indirect)
     }
 
-    private func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
+    func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
         touches.map { touch in
             let key = ObjectIdentifier(touch)
             let identifier: Int
@@ -335,14 +366,15 @@ final class TrackpadControlUIView: UIView {
         }
     }
 
-    private func removeIdentifiers(for touches: [UITouch]) {
+    func removeIdentifiers(for touches: [UITouch]) {
         for touch in touches {
             touchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
         }
+        if touchIdentifiers.isEmpty {
+            isDragPriorityTouchSequence = false
+        }
     }
-}
 
-private extension TrackpadControlUIView {
     func extractUnsuppressedFingers(from touches: [UITouch]) -> [UITouch] {
         var unsuppressed: [UITouch] = []
         for touch in touches {

@@ -120,6 +120,102 @@ struct ContentZoomPinchTests {
         ])
         #expect(tracker.isActive == false)
     }
+
+    @Test("Hold-and-drag keeps priority over trackpad pinch for its touch sequence")
+    func holdDragKeepsPriorityOverTrackpadPinch() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+
+        let anchor = PinchDirectTouch(location: CGPoint(x: 80, y: 90))
+        trackpadView.touchesBegan([anchor], with: nil)
+        _ = store.trackpadEngine.evaluateHoldTimer(
+            at: CACurrentMediaTime() + TrackpadGestureEngine.holdCueDurationSeconds + 0.05,
+            cursor: &store.cursorState
+        )
+        #expect(store.trackpadEngine.isHoldCueArmed)
+
+        let dragFinger = PinchDirectTouch(location: CGPoint(x: 140, y: 90))
+        trackpadView.touchesBegan([dragFinger], with: nil)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer) == false)
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.5)
+        #expect(store.trackpadEngine.isHoldCueArmed)
+
+        dragFinger.location = CGPoint(x: 200, y: 90)
+        trackpadView.touchesMoved([dragFinger], with: nil)
+        #expect(store.trackpadEngine.isDragging)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer) == false)
+
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.8)
+        trackpadView.handleContentPinch(state: .ended, scale: 1.8)
+        #expect(store.trackpadEngine.isDragging)
+
+        trackpadView.touchesEnded([dragFinger], with: nil)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer) == false)
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.5)
+        trackpadView.touchesEnded([anchor], with: nil)
+        #expect(trackpadView.gestureRecognizerShouldBegin(trackpadView.pinchGestureRecognizer))
+        await store.sendQueueTail?.value
+
+        let eventsDuringDrag = await transport.sentInputEvents
+        #expect(containsContentZoom(in: eventsDuringDrag) == false)
+        #expect(containsLeftButton(isDown: true, in: eventsDuringDrag))
+        #expect(containsLeftButton(isDown: false, in: eventsDuringDrag))
+
+        let countBeforeFreshPinch = eventsDuringDrag.count
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.4)
+        trackpadView.handleContentPinch(state: .ended, scale: 1.4)
+        await store.sendQueueTail?.value
+
+        let allEvents = await transport.sentInputEvents
+        let freshEvents = Array(allEvents.dropFirst(countBeforeFreshPinch))
+        #expect(freshEvents.count == 3)
+        guard case .contentZoom(.began, _) = freshEvents.first else {
+            Issue.record("Expected fresh contentZoom after drag touches lifted, got \(freshEvents)")
+            return
+        }
+    }
+
+    private func containsContentZoom(in events: [InputEvent]) -> Bool {
+        events.contains {
+            if case .contentZoom = $0 {
+                return true
+            }
+            return false
+        }
+    }
+
+    private func containsLeftButton(isDown expected: Bool, in events: [InputEvent]) -> Bool {
+        events.contains {
+            if case let .pointerButton(.left, isDown, _, _) = $0 {
+                return isDown == expected
+            }
+            return false
+        }
+    }
+}
+
+private final class PinchDirectTouch: UITouch {
+    var location: CGPoint
+
+    init(location: CGPoint) {
+        self.location = location
+        super.init()
+    }
+
+    override var type: UITouch.TouchType {
+        .direct
+    }
+
+    override func location(in _: UIView?) -> CGPoint {
+        location
+    }
 }
 
 private struct PinchBiometricPort: BiometricAuthPort {
