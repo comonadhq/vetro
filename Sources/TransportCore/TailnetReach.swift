@@ -82,6 +82,7 @@ public enum TailnetReach: Equatable, Sendable {
     case upgrade(RouteDenial)
     case turnOn
     case signIn
+    case renew
     case finishSignIn(URL)
     case awaitingApproval
     case contactingTailscale
@@ -107,9 +108,11 @@ public func reachHost(_ input: TailnetReachInput) -> TailnetReach {
         return .turnOn
     }
     switch input.node {
-    case .stopped, .signedOut:
+    case .stopped, .signedOut(.notSignedIn):
         return .signIn
-    case let .awaitingLogin(url, _):
+    case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+        return .renew
+    case let .awaitingLogin(url, reason: .notSignedIn):
         return .finishSignIn(url)
     case .awaitingApproval:
         return .awaitingApproval

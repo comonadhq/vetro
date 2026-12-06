@@ -69,7 +69,7 @@ struct TailnetJoinCard: Equatable, Sendable {
         switch reach {
         case .lanOnly, .connected:
             nil
-        case .upgrade, .turnOn, .signIn:
+        case .upgrade, .turnOn, .signIn, .renew:
             .offer
         case .finishSignIn, .awaitingApproval, .contactingTailscale, .findingRoute:
             .progress

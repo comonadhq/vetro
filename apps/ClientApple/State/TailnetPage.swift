@@ -42,11 +42,12 @@ struct TailnetPageStatus: Equatable, Sendable {
                 showsProgress: false
             )
         case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+            let renew = TailnetReachSummary.renew
             self.init(
-                word: "Expired",
+                word: renew.word,
                 title: "Sign-in expired",
-                line: "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
-                action: .renew,
+                line: renew.line,
+                action: renew.action,
                 showsProgress: false
             )
         case let .awaitingLogin(url, reason: .notSignedIn):

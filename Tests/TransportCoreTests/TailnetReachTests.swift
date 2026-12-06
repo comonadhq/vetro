@@ -11,6 +11,15 @@ struct TailnetReachTests {
         }
     }
 
+    @Test("An expired key gives Renew, and a node that never signed in gives Sign in [control:renew-expired-key]")
+    func expiredKeyGivesRenew() throws {
+        let url = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
+        #expect(try reachHost(Self.input(node: .signedOut(.keyExpired))) == .renew)
+        #expect(try reachHost(Self.input(node: .awaitingLogin(url, reason: .keyExpired))) == .renew)
+        #expect(try reachHost(Self.input(node: .signedOut(.notSignedIn))) == .signIn)
+        #expect(try reachHost(Self.input(node: .awaitingLogin(url, reason: .notSignedIn))) == .finishSignIn(url))
+    }
+
     @Test("A stale Running status gives Finding a route until a fresh status shows the tested peer")
     func staleRunningWaitsForFreshStatus() throws {
         let stale = try Self.input(peer: TailnetHostPeerReport(isOnline: true, isFresh: false, routeTest: .passed))
@@ -119,7 +128,6 @@ struct TailnetReachTests {
     }
 
     private static func rows() throws -> [(TailnetReachInput, TailnetReach)] {
-        let url = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let untested = TailnetHostPeerReport(isOnline: true, isFresh: true, routeTest: .untested)
         let offline = TailnetHostPeerReport(isOnline: false, isFresh: true, routeTest: .passed)
         let routeFailed = TailnetHostPeerReport(
@@ -133,8 +141,6 @@ struct TailnetReachTests {
             (input(allowance: .free(.extra), isRemoteAccessOn: false), .upgrade(.extraHost)),
             (input(isRemoteAccessOn: false, node: .stopped), .turnOn),
             (input(node: .stopped), .signIn),
-            (input(node: .signedOut(.keyExpired)), .signIn),
-            (input(node: .awaitingLogin(url, reason: .keyExpired)), .finishSignIn(url)),
             (input(node: .awaitingApproval), .awaitingApproval),
             (input(node: .starting), .contactingTailscale),
             (input(node: .failed(.controlUnreachable)), .failed(.node(.controlUnreachable))),

@@ -134,6 +134,8 @@ struct TailnetPageMappingTests {
         #expect(rows.map(\.pathWord) == ["Direct", "Peer relay", "Offline"])
     }
 
+    private static let renewLine = "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+
     private static func reachRows() throws -> [(TailnetReach, TailnetReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         return [
@@ -148,6 +150,7 @@ struct TailnetPageMappingTests {
             ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),
             (.signIn, summary("Sign in", "Sign in once on this device to join the tailnet of Studio Mac.", .signIn)),
+            (.renew, summary("Expired", renewLine, .renew)),
             (
                 .finishSignIn(signInURL),
                 summary("Sign in", "Finish sign-in in the browser sheet.", .continueSignIn(signInURL))
@@ -222,12 +225,7 @@ struct TailnetPageMappingTests {
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )
-        let renew = page(
-            "Expired",
-            "Sign-in expired",
-            "Renew sign-in to keep remote access. This device keeps its name and its pairings.",
-            .renew
-        )
+        let renew = page("Expired", "Sign-in expired", renewLine, .renew)
         return try [
             (.stopped, signIn),
             (.signedOut(.notSignedIn), signIn),
