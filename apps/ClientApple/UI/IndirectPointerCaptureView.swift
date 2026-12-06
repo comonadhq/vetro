@@ -351,8 +351,8 @@ private extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.remove(ObjectIdentifier(touch))
         }
         removeDirectIdentifiers(for: directTouches)
-        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState)
-        store.enqueueTrackpadOutput(output, allowWhileUnfocused: true)
+        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        store.dispatchCancelledTouchOutput(output)
     }
 
     func suppressAndCancelDirectPictureTouches() {
@@ -361,8 +361,8 @@ private extension IndirectPointerCaptureUIView {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
-        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState)
-        store.enqueueTrackpadOutput(output, allowWhileUnfocused: true)
+        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        store.dispatchCancelledTouchOutput(output)
     }
 
     func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {

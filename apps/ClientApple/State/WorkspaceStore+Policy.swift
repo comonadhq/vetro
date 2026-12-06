@@ -471,11 +471,15 @@ extension WorkspaceStore {
             }
         case let .scroll(_, _, _, phase):
             switch phase {
+            case .active(.began):
+                activeScrollBeganDispatched = true
+            case .active(.ended), .active(.cancelled):
+                activeScrollBeganDispatched = false
             case .momentum(.began):
                 activeScrollMomentumBeganDispatched = true
             case .momentum(.ended):
                 activeScrollMomentumBeganDispatched = false
-            case .none, .active, .momentum(.changed):
+            case .none, .active(.changed), .active(.mayBegin), .momentum(.changed):
                 break
             }
         case .pointerMove, .dictatedText, .systemAction, .contentZoom:

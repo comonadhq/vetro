@@ -184,22 +184,27 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         }
     }
 
-    mutating func cancelActiveTouches(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+    mutating func cancelActiveTouches(
+        cursor: inout PredictedCursorState,
+        emitScrollCancel: Bool = false
+    ) -> TrackpadGestureOutput {
         let wasDragging = isDragging
+        let wasScrolling = mode == .twoFingerScroll
         activeTouches.removeAll()
         mode = .idle
         scrollVelocityTracker.reset()
         cursor.isDragging = false
-        guard wasDragging else {
-            return .empty
-        }
-        let pos = cursor.normalizedPosition
-        return TrackpadGestureOutput(
-            events: [
+        var events: [InputEvent] = []
+        if wasDragging {
+            let pos = cursor.normalizedPosition
+            events.append(
                 .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
-            ],
-            haptic: nil
-        )
+            )
+        }
+        if emitScrollCancel, wasScrolling {
+            events.append(.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)))
+        }
+        return TrackpadGestureOutput(events: events, haptic: nil)
     }
 }
 

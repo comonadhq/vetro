@@ -263,6 +263,103 @@ struct ScrollMomentumTests {
             return
         }
     }
+
+    @Test("UIKit cancel or pinch takeover emits active scroll cancelled when input stays allowed")
+    func activeScrollCancelEmitsCancelledPhaseWhenInputAllowed() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: false)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+
+        let f1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
+        let f2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        trackpadView.touchesBegan([f1, f2], with: nil)
+        f1.location = CGPoint(x: 100, y: 120)
+        f2.location = CGPoint(x: 150, y: 120)
+        trackpadView.touchesMoved([f1, f2], with: nil)
+        trackpadView.touchesCancelled([f1, f2], with: nil)
+        await store.sendQueueTail?.value
+
+        let afterTrackpadCancel = await transport.sentInputEvents
+        #expect(afterTrackpadCancel == [
+            .scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began)),
+            .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))
+        ])
+
+        let p1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
+        let p2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        trackpadView.touchesBegan([p1, p2], with: nil)
+        p1.location = CGPoint(x: 100, y: 120)
+        p2.location = CGPoint(x: 150, y: 120)
+        trackpadView.touchesMoved([p1, p2], with: nil)
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        await store.sendQueueTail?.value
+
+        let sentAfterPinch = await transport.sentInputEvents
+        let afterPinchTakeover = Array(sentAfterPinch.dropFirst(afterTrackpadCancel.count))
+        #expect(afterPinchTakeover == [
+            .scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began)),
+            .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)),
+            .contentZoom(phase: .began, magnificationDelta: 0)
+        ])
+
+        let pictureView = IndirectPointerCaptureUIView(store: store)
+        pictureView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let baselineCount = sentAfterPinch.count
+        let d1 = MomentumMutableTouch(location: CGPoint(x: 140, y: 90))
+        let d2 = MomentumMutableTouch(location: CGPoint(x: 180, y: 90))
+        pictureView.touchesBegan([d1, d2], with: nil)
+        d1.location = CGPoint(x: 140, y: 120)
+        d2.location = CGPoint(x: 180, y: 120)
+        pictureView.touchesMoved([d1, d2], with: nil)
+        pictureView.handlePinch(state: .began, scale: 1.0, location: CGPoint(x: 160, y: 120), touchCount: 2)
+        await store.sendQueueTail?.value
+
+        let sentAfterPicture = await transport.sentInputEvents
+        let afterPicturePinch = Array(sentAfterPicture.dropFirst(baselineCount))
+        #expect(afterPicturePinch.last == .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)))
+    }
+
+    @Test("Blur during active scroll suppresses active scroll cancelled phase")
+    func blurDuringActiveScrollSuppressesCancelledPhase() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: false)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let b1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
+        let b2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        trackpadView.touchesBegan([b1, b2], with: nil)
+        b1.location = CGPoint(x: 100, y: 120)
+        b2.location = CGPoint(x: 150, y: 120)
+        trackpadView.touchesMoved([b1, b2], with: nil)
+        await store.sendQueueTail?.value
+        await store.setWorkspaceFocused(false)
+        trackpadView.touchesCancelled([b1, b2], with: nil)
+        await store.sendQueueTail?.value
+
+        #expect(await transport.sentInputEvents == [
+            .scroll(deltaX: 0, deltaY: 30, isPrecise: true, phase: .active(.began))
+        ])
+    }
+}
+
+private final class MomentumMutableTouch: UITouch {
+    var location: CGPoint
+
+    init(location: CGPoint) {
+        self.location = location
+        super.init()
+    }
+
+    override var type: UITouch.TouchType {
+        .direct
+    }
+
+    override func location(in _: UIView?) -> CGPoint {
+        location
+    }
 }
 
 private final class MomentumDirectTouch: UITouch {

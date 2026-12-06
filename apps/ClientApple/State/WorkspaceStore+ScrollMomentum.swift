@@ -15,6 +15,9 @@ extension WorkspaceStore {
               isEffectiveInputEnabled,
               connectionState.isConnected
         else {
+            if !emitEndedIfDispatched {
+                activeScrollBeganDispatched = false
+            }
             return
         }
         let ended = InputEvent.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
@@ -23,7 +26,7 @@ extension WorkspaceStore {
     }
 
     func shouldSendOrdinaryInput(
-        _: InputEvent,
+        _ event: InputEvent,
         revision surfaceRevision: UInt64,
         coast momentumGeneration: UInt64?
     ) -> Bool {
@@ -33,7 +36,31 @@ extension WorkspaceStore {
         if let momentumGeneration, momentumGeneration != scrollMomentumGeneration {
             return false
         }
+        if case .scroll(_, _, _, .active(.cancelled)) = event, !activeScrollBeganDispatched {
+            return false
+        }
         return true
+    }
+
+    func dispatchCancelledTouchOutput(_ output: TrackpadGestureOutput) {
+        var releaseEvents: [InputEvent] = []
+        var ordinaryEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !releaseEvents.isEmpty {
+            enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: releaseEvents, haptic: nil),
+                allowWhileUnfocused: true
+            )
+        }
+        if !ordinaryEvents.isEmpty {
+            enqueueTrackpadOutput(TrackpadGestureOutput(events: ordinaryEvents, haptic: nil))
+        }
     }
 
     func startScrollMomentum(_ coast: ScrollMomentumCoast, frameInterval: Duration = .milliseconds(16)) {

@@ -170,21 +170,26 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         return finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
     }
 
-    mutating func cancelActiveTouches(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+    mutating func cancelActiveTouches(
+        cursor: inout PredictedCursorState,
+        emitScrollCancel: Bool = false
+    ) -> TrackpadGestureOutput {
         let wasDragging = isDragging
+        let wasScrolling = mode == .twoFingerScroll
         activeTouches.removeAll()
         mode = .idle
         scrollVelocityTracker.reset()
         cursor.resetCueAndDrag()
-        guard wasDragging else {
-            return .empty
-        }
-        let pos = cursor.normalizedPosition
-        return TrackpadGestureOutput(
-            events: [
+        var events: [InputEvent] = []
+        if wasDragging {
+            let pos = cursor.normalizedPosition
+            events.append(
                 .pointerButton(button: .left, isDown: false, normalizedX: Float(pos.x), normalizedY: Float(pos.y))
-            ],
-            haptic: .dragEnded
-        )
+            )
+        }
+        if emitScrollCancel, wasScrolling {
+            events.append(.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled)))
+        }
+        return TrackpadGestureOutput(events: events, haptic: wasDragging ? .dragEnded : nil)
     }
 }

@@ -189,8 +189,8 @@ final class TrackpadControlUIView: UIView {
         rings.hide(fingerTouches)
         holdTimer?.invalidate()
         holdTimer = nil
-        let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
-        handleOutput(output, allowWhileUnfocused: true)
+        let output = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        handleCancelledOutput(output)
     }
 
     override func layoutSubviews() {
@@ -395,8 +395,20 @@ private extension TrackpadControlUIView {
         rings.hideAll()
         holdTimer?.invalidate()
         holdTimer = nil
-        let cancelled = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState)
-        handleOutput(cancelled, allowWhileUnfocused: true)
+        let cancelled = store.trackpadEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        handleCancelledOutput(cancelled)
+    }
+
+    func handleCancelledOutput(_ output: TrackpadGestureOutput) {
+        if let haptic = output.haptic {
+            switch haptic {
+            case .dragCueArmed:
+                holdFeedback.impactOccurred()
+            case .dragEnded:
+                releaseFeedback.impactOccurred()
+            }
+        }
+        store.dispatchCancelledTouchOutput(output)
     }
 }
 

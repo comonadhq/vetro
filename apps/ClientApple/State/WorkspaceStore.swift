@@ -120,6 +120,7 @@ final class WorkspaceStore {
     @ObservationIgnored var scrollMomentumTask: Task<Void, Never>?
     @ObservationIgnored var scrollMomentumGeneration: UInt64 = 0
     @ObservationIgnored var activeScrollMomentumBeganDispatched = false
+    @ObservationIgnored var activeScrollBeganDispatched = false
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
