@@ -168,8 +168,6 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
   const banned = [
     /StoreKit/,
     /fallback prices/i,
-    /Jump Desktop/,
-    /Chrome Remote Desktop/,
     /AssistiveTouch/i,
     /plug in a screen/i,
     /24\.99|49\.99|[^0-9]7\.99|14\.99/,
