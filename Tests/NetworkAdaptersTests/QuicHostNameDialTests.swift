@@ -9,7 +9,7 @@ import Testing
 @Suite("QUIC Dials by Host Name", .timeLimit(.minutes(1)))
 struct QuicHostNameDialTests {
     @Test(
-        "Two QUIC dials by a resolved host name connect on a former Client port [control:quic-host-name-dial]",
+        "Two QUIC dials by a resolved host name connect on a former Client port",
         arguments: [LoopbackAddressRecord.ipv4Only, .ipv6Only]
     )
     func twoResolvedHostNameDialsConnectOnFormerClientPort(record: LoopbackAddressRecord) async throws {
@@ -19,7 +19,7 @@ struct QuicHostNameDialTests {
     }
 
     @Test(
-        "Two QUIC dials by an IP literal host name connect on a port that an earlier Client used",
+        "Two QUIC dials by an IP literal host name connect on a former Client port [control:quic-host-name-dial]",
         arguments: [NWEndpoint.Host.name("127.0.0.1", nil), .name("::1", nil)]
     )
     func twoIPLiteralNameDialsConnectOnFormerClientPort(host: NWEndpoint.Host) async throws {

@@ -13,6 +13,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - The dial path does not redial after error 48.
 - Route dials resolve a host name to IP literals first (`TailscaleAddressClassifier.resolveDialTarget`). So they take the IP literal cases.
 - In the tests, a host name that is an IP literal takes the port of an earlier flow when it gets no required local endpoint. Then the second dial fails with error 48.
+- This IP literal name case, `127.0.0.1` or `::1` as a `.name` host, is the error 48 case of QUIC-NAME-1.
 - A name that Network.framework resolves to IPv4 only or to IPv6 only connects with `[::]:0`. In the tests it got a fresh local port also with no required local endpoint.
 
 ## Dual-WSS probe bind clock
@@ -69,7 +70,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- A Host listens on a former Client port. 2 QUIC dials by a host name that resolves to IPv4 only, or to IPv6 only, both connect. Dials by IP literal names connect too, and IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
+- A Host listens on a former Client port. 2 QUIC dials by an IP literal host name both connect. With no required local endpoint for a name, the second dial fails with error 48. Dials by names that resolve to IPv4 only, or to IPv6 only, connect too. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
 - `stop()` and the handshake deadline each close a stalled raw socket and an upgraded, stalled media socket. The 2 tests wait on events, with 0 sleeps and 0 test timeouts [criterion:DWSS-STOP-1].
 - `waitUntilFailoverCondition` ends only when its condition holds or the suite time limit cancels the test [criterion:FAILOVER-WAIT-1].
 - The ordered probe test waits for a pending cleanup sleep on a manual clock, and moves that clock by the probe bind TTL. Then the cleanup task drops the bind, and the bind count falls to 0. A cleanup on another clock fails it [criterion:PROBE-TTL-1].
@@ -81,7 +82,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
-| QUIC-NAME-1 | `quic-host-name-dial` | `Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift` | "Two QUIC dials by a resolved host name connect on a former Client port" |
+| QUIC-NAME-1 | `quic-host-name-dial` | `Tests/NetworkAdaptersTests/QuicHostNameDialTests.swift` | "Two QUIC dials by an IP literal host name connect on a former Client port" |
 | DWSS-STOP-1 | `dwss-stop` | `Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift` | "Tunnel shutdown closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets" |
 | FAILOVER-WAIT-1 | `fo-client-lan-failover` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Wi-Fi drop fails over LAN to Tailscale and survives Wi-Fi return" |
 | FAILOVER-WAIT-1 | `fo-suffix-and-exhaustion` | `apps/ClientAppleTests/ClientFailoverTests.swift` | "Post-probe failures try suffix routes and exhaustion waits for path" |
@@ -95,7 +96,7 @@ The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No contr
 
 These tests also guard the criteria, with no marker:
 
-- QUIC-NAME-1: "Two QUIC dials by an IP literal host name connect on a port that an earlier Client used" in `QuicHostNameDialTests.swift`.
+- QUIC-NAME-1: "Two QUIC dials by a resolved host name connect on a former Client port" in `QuicHostNameDialTests.swift`. It passes also with no required local endpoint for a name.
 - QUIC-NAME-1: "A probe dials beside an active Session when the Host listens on a port that an earlier Client used" in `QuicTransportTests.swift`.
 - DWSS-STOP-1: "Handshake deadline closes stalled pre-upgrade TCP and stalled /v1/ws/media sockets automatically" in `DualWebSocketHardeningTests.swift`.
 - FAILOVER-WAIT-1: each test of `ClientFailoverEdgeRegressionTests.swift` that calls `waitUntilFailoverCondition`.
