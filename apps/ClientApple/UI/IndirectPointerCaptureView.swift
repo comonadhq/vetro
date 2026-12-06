@@ -28,6 +28,9 @@ enum PinchZoomPhase: Equatable, Sendable {
 final class IndirectPointerCaptureUIView: UIView {
     var store: WorkspaceStore
     private(set) var pinchPhase: PinchZoomPhase = .idle
+    private var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
+    private var suppressedDirectTouches: Set<ObjectIdentifier> = []
+    private var nextDirectTouchID = 1
     private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
         target: self,
         action: #selector(handleScreenPinch(_:))
@@ -49,57 +52,61 @@ final class IndirectPointerCaptureUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        guard let indirect = touches.first(where: { $0.type == .indirectPointer }) else {
-            return
+        let (directTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
+            let buttons = PhysicalPointerClassifier.buttons(
+                fromRawMask: event?.buttonMask.rawValue ?? 0,
+                defaultToPrimary: true
+            )
+            store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
         }
-        let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
-        let buttons = PhysicalPointerClassifier.buttons(
-            fromRawMask: event?.buttonMask.rawValue ?? 0,
-            defaultToPrimary: true
-        )
-        store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
+        handleDirectTouchesBegan(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesMoved(touches, with: event)
-        guard let indirect = touches.first(where: { $0.type == .indirectPointer }) else {
-            return
+        let (directTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
+            let rawMask = event?.buttonMask.rawValue ?? 0
+            let activeButtons: Set<MouseButton>? = rawMask == 0
+                ? nil
+                : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
+            store.enqueueIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
         }
-        let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
-        let rawMask = event?.buttonMask.rawValue ?? 0
-        let activeButtons: Set<MouseButton>? = rawMask == 0
-            ? nil
-            : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
-        store.enqueueIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
+        handleDirectTouchesMoved(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
-        guard let indirect = touches.first(where: { $0.type == .indirectPointer }) else {
-            return
+        let (directTouches, indirectTouches) = partitionTouches(touches)
+        if let indirect = indirectTouches.first {
+            let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
+            let hasOtherActiveIndirect = (event?.allTouches ?? []).contains { candidate in
+                candidate.type == .indirectPointer
+                    && !touches.contains(candidate)
+                    && candidate.phase != .ended
+                    && candidate.phase != .cancelled
+            }
+            let remaining: Set<MouseButton> = hasOtherActiveIndirect
+                ? PhysicalPointerClassifier.buttons(
+                    fromRawMask: event?.buttonMask.rawValue ?? 0,
+                    defaultToPrimary: false
+                )
+                : []
+            store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
         }
-        let (location, size) = mappedPointerCoordinates(for: indirect.location(in: self))
-        let hasOtherActiveIndirect = (event?.allTouches ?? []).contains { candidate in
-            candidate.type == .indirectPointer
-                && !touches.contains(candidate)
-                && candidate.phase != .ended
-                && candidate.phase != .cancelled
-        }
-        let remaining: Set<MouseButton> = hasOtherActiveIndirect
-            ? PhysicalPointerClassifier.buttons(
-                fromRawMask: event?.buttonMask.rawValue ?? 0,
-                defaultToPrimary: false
-            )
-            : []
-        store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
+        handleDirectTouchesEnded(directTouches, timestamp: event?.timestamp ?? CACurrentMediaTime())
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesCancelled(touches, with: event)
-        guard touches.contains(where: { $0.type == .indirectPointer }) else {
-            return
+        let (directTouches, indirectTouches) = partitionTouches(touches)
+        if !indirectTouches.isEmpty {
+            store.enqueueCancelIndirectPointerButtons()
         }
-        store.enqueueCancelIndirectPointerButtons()
+        handleDirectTouchesCancelled(directTouches)
     }
 
     private func installSurfaceGestures() {
@@ -182,6 +189,7 @@ final class IndirectPointerCaptureUIView: UIView {
             pinchPhase = .idle
             return
         }
+        suppressAndCancelDirectPictureTouches()
         let anchorHostPoint = store.cursorState.normalizedPoint(
             for: location,
             in: bounds.size,
@@ -246,5 +254,141 @@ final class IndirectPointerCaptureUIView: UIView {
             videoSize: store.videoRenderer.videoSize
         )
         return (normalized, CGSize(width: 1, height: 1))
+    }
+}
+
+private extension IndirectPointerCaptureUIView {
+    func handleDirectTouchesBegan(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        guard pinchPhase == .idle, store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
+            for touch in directTouches {
+                suppressedDirectTouches.insert(ObjectIdentifier(touch))
+            }
+            return
+        }
+        let samples = makeDirectSamples(from: directTouches)
+        let output = store.pictureTouchEngine.touchesBegan(
+            samples,
+            at: timestamp,
+            containerSize: bounds.size,
+            videoSize: store.videoRenderer.videoSize,
+            cursor: &store.cursorState
+        )
+        store.enqueueTrackpadOutput(output)
+    }
+
+    func handleDirectTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        let activeDirect = directTouches.filter { !suppressedDirectTouches.contains(ObjectIdentifier($0)) }
+        guard !activeDirect.isEmpty else {
+            return
+        }
+        guard pinchPhase == .idle, store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
+            for touch in activeDirect {
+                suppressedDirectTouches.insert(ObjectIdentifier(touch))
+            }
+            suppressAndCancelDirectPictureTouches()
+            return
+        }
+        let samples = makeDirectSamples(from: activeDirect)
+        let output = store.pictureTouchEngine.touchesMoved(
+            samples,
+            at: timestamp,
+            containerSize: bounds.size,
+            videoSize: store.videoRenderer.videoSize,
+            cursor: &store.cursorState
+        )
+        store.enqueueTrackpadOutput(output)
+    }
+
+    func handleDirectTouchesEnded(_ directTouches: [UITouch], timestamp: TimeInterval) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        var unsuppressed: [UITouch] = []
+        for touch in directTouches {
+            let key = ObjectIdentifier(touch)
+            if suppressedDirectTouches.remove(key) == nil, directTouchIdentifiers[key] != nil {
+                unsuppressed.append(touch)
+            }
+        }
+        let samples = makeDirectSamples(from: unsuppressed)
+        removeDirectIdentifiers(for: directTouches)
+        guard !samples.isEmpty else {
+            return
+        }
+        let wasDragging = store.pictureTouchEngine.isDragging
+        let output = store.pictureTouchEngine.touchesEnded(
+            samples,
+            at: timestamp,
+            containerSize: bounds.size,
+            videoSize: store.videoRenderer.videoSize,
+            cursor: &store.cursorState
+        )
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: wasDragging)
+    }
+
+    func handleDirectTouchesCancelled(_ directTouches: [UITouch]) {
+        guard !directTouches.isEmpty else {
+            return
+        }
+        for touch in directTouches {
+            suppressedDirectTouches.remove(ObjectIdentifier(touch))
+        }
+        removeDirectIdentifiers(for: directTouches)
+        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState)
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: true)
+    }
+
+    func suppressAndCancelDirectPictureTouches() {
+        for key in directTouchIdentifiers.keys {
+            suppressedDirectTouches.insert(key)
+        }
+        directTouchIdentifiers.removeAll()
+        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState)
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: true)
+    }
+
+    func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {
+        var direct: [UITouch] = []
+        var indirect: [UITouch] = []
+        for touch in touches {
+            let kind: PointerTouchKind = switch touch.type {
+            case .indirectPointer:
+                .indirectPointer
+            case .pencil:
+                .pencil
+            default:
+                .directTouch
+            }
+            if PhysicalPointerClassifier.classify(touchKind: kind) == .physicalMouse {
+                indirect.append(touch)
+            } else {
+                direct.append(touch)
+            }
+        }
+        return (direct, indirect)
+    }
+
+    func makeDirectSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
+        touches.map { touch in
+            let key = ObjectIdentifier(touch)
+            let identifier: Int
+            if let existing = directTouchIdentifiers[key] {
+                identifier = existing
+            } else {
+                identifier = nextDirectTouchID
+                nextDirectTouchID += 1
+                directTouchIdentifiers[key] = identifier
+            }
+            return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
+        }
+    }
+
+    func removeDirectIdentifiers(for touches: [UITouch]) {
+        for touch in touches {
+            directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
+        }
     }
 }

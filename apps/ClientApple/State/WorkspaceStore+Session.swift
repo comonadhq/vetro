@@ -455,6 +455,7 @@ extension WorkspaceStore {
         }
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         activeSessionToken = UUID()
         if activeConnectToken == token {

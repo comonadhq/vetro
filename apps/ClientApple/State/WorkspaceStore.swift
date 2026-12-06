@@ -104,6 +104,7 @@ final class WorkspaceStore {
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()
+    var pictureTouchEngine = DirectPictureTouchEngine()
     var physicalPointerTracker = PhysicalPointerButtonTracker()
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer

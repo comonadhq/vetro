@@ -421,6 +421,8 @@ extension WorkspaceStore {
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return nil
@@ -432,6 +434,8 @@ extension WorkspaceStore {
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return
