@@ -1,0 +1,32 @@
+import XCTest
+
+@MainActor
+final class SheetLayoutUITests: XCTestCase {
+    private static let screenArgument = "--vetro-ui-test-screen"
+    private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func testAPairingErrorShowsOnScreenWhenTheUserSubmitsAtTheBottomOfTheForm() {
+        let app = launch("pair-mac-manual", textSize: "UICTContentSizeCategoryXXXL")
+        let submit = app.buttons["Pair Manually"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 10))
+        for _ in 0 ..< 6 where !submit.isHittable {
+            app.swipeUp()
+        }
+        submit.tap()
+        let error = app.staticTexts["Host address is required."]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertTrue(error.isHittable, "the error shows outside the visible part of the form")
+    }
+
+    private func launch(_ screen: String, textSize: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, textSize]
+        app.launch()
+        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
+        return app
+    }
+}

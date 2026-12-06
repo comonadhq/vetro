@@ -310,8 +310,18 @@ private extension PairingSheetView {
     }
 
     var manualPage: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                pairingNotices
+            }
+            .frame(maxWidth: KitMetrics.sheetWidth)
+            .padding(.horizontal, KitMetrics.rowInset)
+            manualForm
+        }
+    }
+
+    var manualForm: some View {
         KitScrollPage {
-            pairingNotices
             KitSection(header: "Pairing Link", footer: "Paste the vetro://pair link from your Mac.") {
                 KitFieldRow(title: "Link") {
                     TextField("Pairing Link", text: $qrURIText, prompt: Text(verbatim: "vetro://pair?..."))
