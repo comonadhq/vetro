@@ -17,9 +17,10 @@ struct DualWebSocketHardeningTests {
             peerStore: InMemoryPeerStore(),
             handshakeTimeoutSeconds: handshakeDeadlinePastSuiteLimit
         )
+        let trackedStreams = await trackedStreamEvents(of: server)
         let sockets = try await StalledHostSockets(port: server.listen(port: 0))
         defer { sockets.cancel() }
-        await waitUntilHostTracks(server, streamCount: 2)
+        await waitUntilHostTracks(trackedStreams, streamCount: 2)
         await server.stop()
 
         #expect(await sockets.rawClientSeesClose())
@@ -35,9 +36,10 @@ struct DualWebSocketHardeningTests {
             handshakeTimeoutSeconds: 0.2
         )
         defer { Task { await server.stop() } }
+        let trackedStreams = await trackedStreamEvents(of: server)
         let sockets = try await StalledHostSockets(port: server.listen(port: 0))
         defer { sockets.cancel() }
-        await waitUntilHostTracks(server, streamCount: 2)
+        await waitUntilHostTracks(trackedStreams, streamCount: 2)
 
         #expect(await sockets.rawClientSeesClose())
         #expect(await sockets.mediaClientSeesClose())
@@ -449,50 +451,5 @@ private actor HardeningPauseGate {
         pausedWaiter = nil
         releaseWaiter?.resume()
         releaseWaiter = nil
-    }
-}
-
-private struct StalledHostSockets {
-    let raw: NWConnection
-    let urlSession: URLSession
-    let media: URLSessionWebSocketTask
-
-    init(port: UInt16) async throws {
-        raw = try NWConnection(host: .ipv4(.loopback), port: #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
-        try await waitUntilConnectionReady(raw, queue: DispatchQueue(label: "uk.co.comonad.vetro.test.stalled-raw"))
-        urlSession = URLSession(configuration: .ephemeral)
-        media = try urlSession.webSocketTask(with: #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/media")))
-        media.resume()
-    }
-
-    func rawClientSeesClose() async -> Bool {
-        let sawClose = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                raw.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
-                    continuation.resume(returning: error != nil || isComplete || (data?.isEmpty ?? true))
-                }
-            }
-        } onCancel: { raw.cancel() }
-        return sawClose && !Task.isCancelled
-    }
-
-    func mediaClientSeesClose() async -> Bool {
-        let sawClose = await withTaskCancellationHandler {
-            await (try? media.receive()) == nil
-        } onCancel: { media.cancel() }
-        return sawClose && !Task.isCancelled
-    }
-
-    func cancel() {
-        raw.cancel()
-        urlSession.invalidateAndCancel()
-    }
-}
-
-private func waitUntilHostTracks(_ server: HostDualWebSocketServer, streamCount: Int) async {
-    var trackedStreamIDs: Set<UUID> = []
-    while trackedStreamIDs.count < streamCount, !Task.isCancelled {
-        await trackedStreamIDs.formUnion(server.inFlightStreams.keys)
-        await Task.yield()
     }
 }

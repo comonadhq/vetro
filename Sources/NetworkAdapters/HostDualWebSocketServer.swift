@@ -48,6 +48,7 @@ public actor HostDualWebSocketServer {
     var mediaWriteInterceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?
     var mediaRegistrationHook: (@Sendable () async -> Void)?
     var mediaReadySendHook: (@Sendable () async throws(NetworkAdapterError) -> Void)?
+    var streamTrackedHook: (@Sendable (UUID) -> Void)?
     var quickTunnelLastActivityUnixSeconds: Int64?
     var quickTunnelExpiryProvider: QuickTunnelExpiryProvider?
     private(set) var noiseHandshakeAttemptCount = 0
@@ -186,6 +187,10 @@ public actor HostDualWebSocketServer {
         mediaReadySendHook = hook
     }
 
+    func setStreamTrackedHook(_ hook: (@Sendable (UUID) -> Void)?) {
+        streamTrackedHook = hook
+    }
+
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
@@ -321,6 +326,7 @@ private extension HostDualWebSocketServer {
         }
         let stream = LoopbackWebSocketStream(connection: connection, queue: queue)
         inFlightStreams[connectionID] = stream
+        streamTrackedHook?(connectionID)
         connectingConnections.removeValue(forKey: connectionID)
         guard !isStopped, acceptedEpoch == serverEpoch else {
             inFlightStreams.removeValue(forKey: connectionID)
