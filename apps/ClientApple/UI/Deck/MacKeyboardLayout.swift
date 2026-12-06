@@ -129,6 +129,13 @@ nonisolated extension MacKeyboardView {
             + bottomRows(page: page, width: width)
     }
 
+    static func shownModifiers(page: Page, functionRow: FunctionRow, width: WidthClass) -> KeyModifiers {
+        layout(page: page, functionRow: functionRow, width: width)
+            .flatMap(\.keys)
+            .compactMap(\.modifierKey)
+            .reduce(into: []) { $0.insert($1.modifier) }
+    }
+
     static var symbolLayerKeys: [KeyCap] {
         digitRow + punctuationBlock.caps + shiftedDigitRow + shiftedPunctuationBlock.caps
     }

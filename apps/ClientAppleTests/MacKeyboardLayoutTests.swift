@@ -116,6 +116,36 @@ struct MacKeyboardLayoutTests {
         )
     }
 
+    @Test("After a page change, the next key gets only the latched modifiers that the new page shows")
+    func pageChangeDropsLatchedModifiersThatTheNewPageHides() throws {
+        struct PageCase {
+            let page: MacKeyboardView.Page
+            let label: String
+            let sent: KeyModifiers
+        }
+        let cases = [
+            PageCase(page: .symbols, label: "1", sent: [.command]),
+            PageCase(page: .letters, label: "A", sent: [.shift, .command])
+        ]
+        for width in MacKeyboardView.WidthClass.allCases {
+            for pageCase in cases {
+                var forwarder = PhysicalKeyboardForwarder()
+                forwarder.toggleOnScreenModifier(.shift)
+                forwarder.toggleOnScreenModifier(.command)
+                forwarder.limitOnScreenModifiers(
+                    to: MacKeyboardView.shownModifiers(page: pageCase.page, functionRow: .systemActions, width: width)
+                )
+                let rows = MacKeyboardView.layout(page: pageCase.page, functionRow: .systemActions, width: width)
+                let cap = try #require(rows.flatMap(\.keys).compactMap(\.cap).first { $0.label == pageCase.label })
+                let events = forwarder.tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers)
+                #expect(
+                    events.first == .key(scancode: cap.scancode, isDown: true, modifiers: pageCase.sent),
+                    "\(pageCase.label) on the \(pageCase.page) page, \(width) width"
+                )
+            }
+        }
+    }
+
     @Test("The function row switches between Esc with the 5 system actions, and F1 to F12")
     func functionRowSwitchesBetweenSystemActionsAndFunctionKeys() throws {
         for width in MacKeyboardView.WidthClass.allCases {

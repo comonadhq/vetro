@@ -54,17 +54,17 @@ struct MacKeyboardView: View {
     private func keyRow(_ row: Row, metrics: KeyboardMetrics, height: CGFloat) -> some View {
         HStack(spacing: metrics.keySpacing) {
             ForEach(Array(zip(row.keys, metrics.widths(for: row))), id: \.0.id) { key, width in
-                keyButton(key, width: width, height: height)
+                keyButton(key, widthClass: metrics.widthClass, width: width, height: height)
             }
         }
         .frame(width: metrics.keyboardWidth)
     }
 
-    private func keyButton(_ key: Key, width: CGFloat, height: CGFloat) -> some View {
+    private func keyButton(_ key: Key, widthClass: WidthClass, width: CGFloat, height: CGFloat) -> some View {
         let face = KeyFace(role: key.role)
         let isActive = isActive(key.role)
         return Button {
-            press(key.role)
+            press(key.role, widthClass: widthClass)
         } label: {
             KeyCapLabel(face: face, width: width, height: height)
         }
@@ -85,7 +85,7 @@ struct MacKeyboardView: View {
         }
     }
 
-    private func press(_ role: Role) {
+    private func press(_ role: Role, widthClass: WidthClass) {
         switch role {
         case let .type(cap):
             Task { await store.tapOnScreenKey(scancode: cap.scancode, extraModifiers: cap.extraModifiers) }
@@ -95,6 +95,9 @@ struct MacKeyboardView: View {
             Task { await store.triggerSystemAction(action) }
         case let .page(target):
             page = target
+            store.keyboardForwarder.limitOnScreenModifiers(
+                to: Self.shownModifiers(page: target, functionRow: functionRow, width: widthClass)
+            )
         case .functionRowToggle:
             functionRow = functionRow.toggled
         }
