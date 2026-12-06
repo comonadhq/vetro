@@ -288,14 +288,6 @@
       "obligation": "PANES-1"
     },
     {
-      "path": "docs/plans/vetro-v1/B12.md",
-      "obligation": "KIT-1"
-    },
-    {
-      "path": "docs/plans/vetro-v1/index.md",
-      "obligation": "KIT-1"
-    },
-    {
       "path": "docs/reference/b10-s1-tailnet-node-contract.md",
       "obligation": "KIT-1"
     },

@@ -208,8 +208,8 @@ struct HostSessionControllerTests {
     }
 
     @Test("A permission that is off shows Not Allowed, and one that is on shows Allowed")
-    func permissionStateWordFollowsTheLastCheck() async {
-        let controller = makeHostFixture(accessibilityTrusted: false).controller
+    func permissionStateWordFollowsTheLastCheck() async throws {
+        let controller = try makeHostFixture(accessibilityTrusted: false).controller
 
         await controller.recheckPermissions()
 

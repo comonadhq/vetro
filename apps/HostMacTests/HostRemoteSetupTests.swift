@@ -342,7 +342,9 @@ struct HostRemoteSetupTests {
 
         #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
     }
+}
 
+extension HostRemoteSetupTests {
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -360,7 +362,7 @@ struct HostRemoteSetupTests {
 @MainActor
 func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
-    tailnetSettings: HostTailnetSettings,
+    tailnetSettings: HostTailnetSettings = makePrivateHostTailnetSettings(),
     peerStore: any PeerStore = InMemoryPeerStore(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     remoteSetupClock: any Clock<Duration> = ContinuousClock(),
