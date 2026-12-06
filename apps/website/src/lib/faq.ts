@@ -32,7 +32,7 @@ export const faqs = [
     answer: [
       text("Not at home. At home, Vetro runs on your Wi-Fi. "),
       coming(
-        "When you're away, sign in to Tailscale in Vetro. You don't need the Tailscale app. You can also use a Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel is part of Vetro Personal, not the free tier.",
+        "When you're away, sign in to Tailscale in Vetro. You don't need the Tailscale app. With Vetro Personal, you can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel.",
       ),
     ],
   },

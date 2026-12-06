@@ -114,7 +114,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "A Quick Tunnel is another Cloudflare path. It is part of Vetro Personal, not the free tier. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
+              "A Quick Tunnel is another Cloudflare path. It is part of Vetro Personal too. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
             ),
           ],
           [
@@ -151,7 +151,7 @@ export const guides: readonly Guide[] = [
     title: "Do I need Tailscale?",
     documentTitle: "Do I need Tailscale to control my Mac from my iPhone? | Vetro for Mac",
     description:
-      "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro, or use a Cloudflare Tunnel.",
+      "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro. Vetro Personal adds a Cloudflare Tunnel.",
     blocks: [
       {
         kind: "answer",
@@ -162,7 +162,7 @@ export const guides: readonly Guide[] = [
           coming(
             "To reach your Mac from elsewhere, sign in to Tailscale in Vetro. You don't need the Tailscale app. ",
           ),
-          text("You can also use a Cloudflare Tunnel."),
+          text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
         ],
       },
       {
@@ -180,7 +180,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "If you already use a Cloudflare Tunnel, you can use that instead, or as well. Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. A Quick Tunnel is part of Personal, stays off until you turn it on, and needs approval on the Mac.",
+              "With Vetro Personal, you can use your own Cloudflare Tunnel instead, or as well. Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. A Quick Tunnel is part of Personal, stays off until you turn it on, and needs approval on the Mac.",
             ),
           ],
         ],
@@ -404,7 +404,7 @@ export const guides: readonly Guide[] = [
           ],
           [
             text(
-              "With Vetro Personal, you can also use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. A Quick Tunnel is part of Vetro Personal, not the free tier. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
+              "With Vetro Personal, you can also use a Cloudflare Tunnel. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. A Quick Tunnel is part of Vetro Personal too. It stays off until you turn it on, asks for approval on the Mac, and closes when it's idle.",
             ),
           ],
           [

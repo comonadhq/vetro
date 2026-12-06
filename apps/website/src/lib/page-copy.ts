@@ -39,7 +39,7 @@ export const scenes: readonly Scene[] = [
       coming("If the Mac is asleep, you can wake it. "),
       text("Away from home, "),
       coming("sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
-      text("You can also use a Cloudflare Tunnel."),
+      text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
     ],
   },
   {

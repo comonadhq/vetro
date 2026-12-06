@@ -28,7 +28,7 @@ export const standouts: readonly Standout[] = [
     coming: true,
     body: [
       text(
-        "Away from home, sign in to Tailscale once on your Mac and scan a code. You don't need the Tailscale app. You can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel is part of Vetro Personal, not the free tier. It stays off until you turn it on, asks for your approval on the Mac, and closes when it's idle. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. Vetro tries your home Wi-Fi first, then Tailscale, then a tunnel, and starts again if your network changes.",
+        "Away from home, sign in to Tailscale once on your Mac and scan a code. You don't need the Tailscale app. With Vetro Personal, you can also use your own Cloudflare Tunnel, or switch on a Quick Tunnel. A Quick Tunnel stays off until you turn it on, asks for your approval on the Mac, and closes when it's idle. You don't install Cloudflare's tunnel tool yourself. Vetro fetches a pinned copy. Vetro tries your home Wi-Fi first, then Tailscale, then a tunnel, and starts again if your network changes.",
       ),
     ],
   },
