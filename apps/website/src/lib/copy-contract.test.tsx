@@ -60,7 +60,7 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the download is a Mac build with the protocol version of the current iPhone app", () => {
+test("the download is a Mac build with the protocol version of the current iPhone app [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
@@ -112,7 +112,7 @@ test("faq json-ld matches the visible answer text", () => {
   }
 });
 
-test("coming in 1.0 and later are only on the tagged answers", () => {
+test("coming in 1.0 and later are only on the tagged answers [control:site-faq-labels]", () => {
   const comingIn10 = [
     "Can I see how busy my Mac is?",
     "Can it delete things without asking?",
@@ -174,7 +174,7 @@ function labelledCopy(value: unknown, inherited?: unknown): LabelledCopy[] {
   return [...own, ...Object.values(value).flatMap((entry) => labelledCopy(entry, availability))];
 }
 
-test("Tailscale copy has no label, and each wake line says Later", () => {
+test("Tailscale copy has no label, and each wake line says Later [control:site-feature-labels]", () => {
   const copy = labelledCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
   const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
   const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
@@ -282,7 +282,7 @@ test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal",
   }
 });
 
-test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names", () => {
+test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {
   const marks = [
     "Apple",
     "iPhone",

@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "change": "website-mac-build-and-feature-labels",
+  "base": "2932fb20f9fe9b65800e2b520c4b0f8cab42d8c2",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": ".github/workflows/website.yml",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "formal/WebsiteCopyContract.*",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/site.ts",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/rich-text.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/lib/faq.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/lib/features.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/lib/guides.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/lib/technical-copy.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/lib/page-copy.ts",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/components/availability-badge.tsx",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/components/coming-in-10.tsx",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/components/rich-text.tsx",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/components/home/**",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/src/components/site-footer.tsx",
+      "obligation": "SITE-CREDIT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/website/src/lib/site.ts",
+      "symbol": "site"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Tailnet Node"
+    ],
+    "invariants": [
+      {
+        "name": "A site publish offers a Mac build with the protocol version of the Client",
+        "modelRef": "LiveOfferMatchesClientAtPublish"
+      },
+      {
+        "name": "Each published feature label matches the availability of that feature",
+        "modelRef": "LiveLabelsMatchAvailability"
+      },
+      {
+        "name": "The published footer credits each mark that the copy names",
+        "modelRef": "LiveCreditsEachNamedMark"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0009-protocol-v3-client-sign-in-request.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SITE-OFFER-1",
+        "SITE-LABEL-1",
+        "SITE-CREDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The website copy offers the Mac build of the Client protocol version, labels each feature by its availability and credits each named mark"
+    },
+    "objects": [
+      {
+        "name": "TextRun",
+        "link": {
+          "path": "apps/website/src/lib/rich-text.ts",
+          "symbol": "TextRun"
+        }
+      },
+      {
+        "name": "PlainCopy",
+        "link": {
+          "path": "apps/website/src/lib/rich-text.ts",
+          "symbol": "availabilityLabels"
+        }
+      },
+      {
+        "name": "SiteRelease",
+        "link": {
+          "path": "apps/website/src/lib/site.ts",
+          "symbol": "site"
+        }
+      },
+      {
+        "name": "FooterCredit",
+        "link": {
+          "path": "apps/website/src/lib/page-copy.ts",
+          "symbol": "trademarkCredit"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "plainText",
+        "from": "TextRun",
+        "to": "PlainCopy",
+        "link": {
+          "path": "apps/website/src/lib/rich-text.ts",
+          "symbol": "plainText"
+        },
+        "effects": []
+      },
+      {
+        "name": "SiteFooter",
+        "from": "SiteRelease",
+        "to": "FooterCredit",
+        "link": {
+          "path": "apps/website/src/components/site-footer.tsx",
+          "symbol": "SiteFooter"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "String equality of the plain copy of each run list, and string equality of the visible footer text",
+    "laws": [],
+    "typedWitness": "apps/website/src/lib/copy-contract.test.tsx"
+  },
+  "abstraction": {
+    "hides": "The release URLs of the offered Mac build, the text of each availability label and the text of the trademark credit",
+    "callersKnow": [
+      "site.version names the offered Mac build, and site.releaseUrl and site.dmgUrl take that version",
+      "coming gives a run with the availability 1.0, and later gives a run with the availability later",
+      "plainText puts the label text of a run before the text of that run",
+      "SiteFooter shows trademarkCredit under its columns"
+    ],
+    "deletionTest": "Without availabilityLabels, the badge and plainText each need their own label text, so the visible FAQ text and the FAQ JSON-LD text can drift apart",
+    "alternatives": [
+      {
+        "name": "A second boolean flag for later features",
+        "rejectedBecause": "Two flags let one run be both Coming in 1.0 and Later"
+      },
+      {
+        "name": "A protocol version field in site.ts",
+        "rejectedBecause": "The field restates a fact of the tag, so a wrong value passes the test"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/site.ts",
+          "symbol": "site"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/copy-contract.test.tsx",
+          "symbol": "protocolVersion"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/rich-text.ts",
+          "symbol": "later"
+        },
+        "modelAction": "EditCopy"
+      }
+    ],
+    "omitted": [
+      "The model has no git, tags or release files. The copy test reads the protocol version of the tag with git",
+      "The model has 3 features and 2 marks. The copy test reads each run, item and scene of the site, and each mark of its list",
+      "The model does not stop a raise of the Client protocol while the site offers an older build. The copy test runs only on a website change"
+    ]
+  },
+  "model": {
+    "module": "formal/WebsiteCopyContract.tla",
+    "config": "formal/WebsiteCopyContract.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Protocol versions 2 and 3, the features tailscale, sleep and wake, the marks Apple and Tailscale, one draft copy and one live copy"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "LiveOfferMatchesClientAtPublish",
+      "LiveLabelsMatchAvailability",
+      "LiveCreditsEachNamedMark"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/WebsiteCopyContract.tla",
+    "action": "Publish",
+    "original": "    /\\ draftOffer = clientProtocol\n",
+    "replacement": "    /\\ draftOffer \\in Protocols\n",
+    "defect": "A publish that does not compare the offered build with the Client protocol lets the site offer a Mac build that the iPhone app cannot pair with, violating LiveOfferMatchesClientAtPublish",
+    "expect": {
+      "kind": "invariant",
+      "name": "LiveOfferMatchesClientAtPublish"
+    }
+  },
+  "limits": [
+    "The finite model proves that a publish behind the copy test offers the Client protocol version, labels each feature by its availability and credits each named mark.",
+    "The model has no git, no release files and no markup. The copy test reads the tag with git and renders the footer, and npm test, lint, tsc and next build check the concrete site.",
+    "The copy test cannot see a Mac build that is missing from GitHub Releases. The 0.2.0-beta.3 release has its DMG, and the cask and the update feed give the same version.",
+    "The version 1.0 feature set follows index question 3, option A, which is still a draft. A change of that answer changes the labels."
+  ]
+}
