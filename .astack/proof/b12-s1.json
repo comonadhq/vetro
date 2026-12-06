@@ -398,6 +398,10 @@
     {
       "path": "apps/HostMacTests/HostSessionEdgeTests.swift",
       "obligation": "PANES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
+      "obligation": "PANES-1"
     }
   ],
   "domain": {
