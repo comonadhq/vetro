@@ -47,7 +47,7 @@ struct PairingApprovalRow: View {
             row(
                 glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .orange),
                 title: "Approve Quick Tunnel pairing for \(prompt.clientName)?",
-                subtitle: "SAS: \(prompt.shortAuthenticationString)",
+                subtitle: "Session Code: \(prompt.shortAuthenticationString)",
                 isSubtitleMonospaced: true
             )
         }

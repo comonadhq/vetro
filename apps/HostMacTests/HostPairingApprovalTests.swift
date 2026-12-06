@@ -54,4 +54,21 @@ struct HostPairingApprovalTests {
         #expect(text.contains("Match code 482913?"))
         #expect(text.contains("Deny"))
     }
+
+    @Test("The Quick Tunnel approval names its code Session Code, as the rest of the Host does")
+    func quickTunnelApprovalNamesTheSessionCode() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.isHosting = true
+        host.listeningPort = 47800
+        host.cloudflareState.pendingQuickTunnelApproval = PendingQuickTunnelApprovalPrompt(
+            attemptID: UUID(),
+            clientName: "Field Tablet",
+            shortAuthenticationString: "731905"
+        )
+
+        let text = try Surface.pairDeviceSheet.text(of: host)
+
+        #expect(text.contains("Session Code: 731905"))
+        #expect(!text.contains("SAS"))
+    }
 }
