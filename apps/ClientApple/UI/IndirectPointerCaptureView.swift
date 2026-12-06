@@ -277,7 +277,7 @@ private extension IndirectPointerCaptureUIView {
             containerSize: bounds.size,
             cursor: &store.cursorState
         )
-        store.enqueueTrackpadOutput(output)
+        store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
     }
 
     func handleDirectTouchesMoved(_ directTouches: [UITouch], timestamp: TimeInterval) {
@@ -304,7 +304,7 @@ private extension IndirectPointerCaptureUIView {
         if !wasDragging, store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = store.readyInputSurfaceRevision
         }
-        store.enqueueTrackpadOutput(output)
+        store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
     }
 
     func handleDirectTouchesEnded(_ directTouches: [UITouch], timestamp: TimeInterval) {
@@ -346,11 +346,14 @@ private extension IndirectPointerCaptureUIView {
                 }
             }
             if !ordinaryEvents.isEmpty {
-                store.enqueueTrackpadOutput(TrackpadGestureOutput(events: ordinaryEvents, haptic: nil))
+                store.enqueueTrackpadOutput(
+                    TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                    scrollSource: .directPicture
+                )
             }
             store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
         } else {
-            store.enqueueTrackpadOutput(output)
+            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
         }
     }
 
@@ -364,7 +367,7 @@ private extension IndirectPointerCaptureUIView {
         removeDirectIdentifiers(for: directTouches)
         activeDragSurfaceRevision = nil
         let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
-        store.dispatchCancelledTouchOutput(output)
+        store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
     }
 
     func suppressAndCancelDirectPictureTouches() {
@@ -375,7 +378,7 @@ private extension IndirectPointerCaptureUIView {
         directTouchIdentifiers.removeAll()
         activeDragSurfaceRevision = nil
         let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
-        store.dispatchCancelledTouchOutput(output)
+        store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
     }
 
     func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {

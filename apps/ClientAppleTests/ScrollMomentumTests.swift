@@ -274,8 +274,8 @@ extension ScrollMomentumTests {
         let trackpadView = TrackpadControlUIView(store: store)
         trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
 
-        let f1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
-        let f2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        let f1 = MomentumDirectTouch(location: CGPoint(x: 100, y: 90))
+        let f2 = MomentumDirectTouch(location: CGPoint(x: 150, y: 90))
         trackpadView.touchesBegan([f1, f2], with: nil)
         f1.location = CGPoint(x: 100, y: 120)
         f2.location = CGPoint(x: 150, y: 120)
@@ -289,8 +289,8 @@ extension ScrollMomentumTests {
             .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))
         ])
 
-        let p1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
-        let p2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        let p1 = MomentumDirectTouch(location: CGPoint(x: 100, y: 90))
+        let p2 = MomentumDirectTouch(location: CGPoint(x: 150, y: 90))
         trackpadView.touchesBegan([p1, p2], with: nil)
         p1.location = CGPoint(x: 100, y: 120)
         p2.location = CGPoint(x: 150, y: 120)
@@ -309,8 +309,8 @@ extension ScrollMomentumTests {
         let pictureView = IndirectPointerCaptureUIView(store: store)
         pictureView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let baselineCount = sentAfterPinch.count
-        let d1 = MomentumMutableTouch(location: CGPoint(x: 140, y: 90))
-        let d2 = MomentumMutableTouch(location: CGPoint(x: 180, y: 90))
+        let d1 = MomentumDirectTouch(location: CGPoint(x: 140, y: 90))
+        let d2 = MomentumDirectTouch(location: CGPoint(x: 180, y: 90))
         pictureView.touchesBegan([d1, d2], with: nil)
         d1.location = CGPoint(x: 140, y: 120)
         d2.location = CGPoint(x: 180, y: 120)
@@ -330,8 +330,8 @@ extension ScrollMomentumTests {
 
         let trackpadView = TrackpadControlUIView(store: store)
         trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
-        let b1 = MomentumMutableTouch(location: CGPoint(x: 100, y: 90))
-        let b2 = MomentumMutableTouch(location: CGPoint(x: 150, y: 90))
+        let b1 = MomentumDirectTouch(location: CGPoint(x: 100, y: 90))
+        let b2 = MomentumDirectTouch(location: CGPoint(x: 150, y: 90))
         trackpadView.touchesBegan([b1, b2], with: nil)
         b1.location = CGPoint(x: 100, y: 120)
         b2.location = CGPoint(x: 150, y: 120)
@@ -371,9 +371,45 @@ extension ScrollMomentumTests {
             return
         }
     }
+
+    @Test("Ending one scroll does not suppress active cancel for a concurrent scroll on the other surface")
+    func endingOneScrollPreservesActiveCancelForConcurrentOtherSurfaceScroll() async throws {
+        let (store, transport) = try await makeGatedConnectedStore(pauseFirstInput: false)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let pictureView = IndirectPointerCaptureUIView(store: store)
+        pictureView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+
+        let t1 = MomentumDirectTouch(location: CGPoint(x: 100, y: 90))
+        let t2 = MomentumDirectTouch(location: CGPoint(x: 150, y: 90))
+        trackpadView.touchesBegan([t1, t2], with: nil)
+        t1.location = CGPoint(x: 100, y: 120)
+        t2.location = CGPoint(x: 150, y: 120)
+        trackpadView.touchesMoved([t1, t2], with: nil)
+
+        let p1 = MomentumDirectTouch(location: CGPoint(x: 140, y: 90))
+        let p2 = MomentumDirectTouch(location: CGPoint(x: 180, y: 90))
+        pictureView.touchesBegan([p1, p2], with: nil)
+        p1.location = CGPoint(x: 140, y: 120)
+        p2.location = CGPoint(x: 180, y: 120)
+        pictureView.touchesMoved([p1, p2], with: nil)
+
+        trackpadView.touchesEnded([t1, t2], with: nil)
+        pictureView.touchesCancelled([p1, p2], with: nil)
+        await store.sendQueueTail?.value
+
+        #expect(await transport.sentInputEvents.last == .scroll(
+            deltaX: 0,
+            deltaY: 0,
+            isPrecise: true,
+            phase: .active(.cancelled)
+        ))
+    }
 }
 
-private final class MomentumMutableTouch: UITouch {
+private final class MomentumDirectTouch: UITouch {
     var location: CGPoint
 
     init(location: CGPoint) {
@@ -387,23 +423,6 @@ private final class MomentumMutableTouch: UITouch {
 
     override func location(in _: UIView?) -> CGPoint {
         location
-    }
-}
-
-private final class MomentumDirectTouch: UITouch {
-    let fixedLocation: CGPoint
-
-    init(location: CGPoint) {
-        fixedLocation = location
-        super.init()
-    }
-
-    override var type: UITouch.TouchType {
-        .direct
-    }
-
-    override func location(in _: UIView?) -> CGPoint {
-        fixedLocation
     }
 }
 

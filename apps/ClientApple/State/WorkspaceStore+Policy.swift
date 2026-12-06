@@ -331,7 +331,8 @@ extension WorkspaceStore {
     @discardableResult
     func enqueueTrackpadOutput(
         _ output: TrackpadGestureOutput,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        scrollSource: ScrollInputSource = .trackpad
     ) -> Task<Void, Never>? {
         guard !output.events.isEmpty || output.momentumCoast != nil,
               (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused
@@ -344,7 +345,8 @@ extension WorkspaceStore {
             task = enqueueInputEvents(
                 output.events,
                 allowWhileViewOnly: allowWhileUnfocused,
-                allowWhileUnfocused: allowWhileUnfocused
+                allowWhileUnfocused: allowWhileUnfocused,
+                scrollTag: .source(scrollSource)
             )
         }
         if !allowWhileUnfocused, let coast = output.momentumCoast {
@@ -428,7 +430,7 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
-        cancelScrollMomentum()
+        resetScrollTrackingForBlockedInput()
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
@@ -442,7 +444,7 @@ extension WorkspaceStore {
     }
 
     func releaseHeldInputsForHostViewOnly() async {
-        cancelScrollMomentum()
+        resetScrollTrackingForBlockedInput()
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
@@ -455,7 +457,7 @@ extension WorkspaceStore {
         await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    func recordDispatchedInput(_ event: InputEvent) {
+    func recordDispatchedInput(_ event: InputEvent, scrollSource: ScrollInputSource? = nil) {
         switch event {
         case let .key(scancode, isDown, _):
             if isDown {
@@ -470,18 +472,7 @@ extension WorkspaceStore {
                 dispatchedHeldButtons.remove(button)
             }
         case let .scroll(_, _, _, phase):
-            switch phase {
-            case .active(.began):
-                activeScrollBeganDispatched = true
-            case .active(.ended), .active(.cancelled):
-                activeScrollBeganDispatched = false
-            case .momentum(.began):
-                activeScrollMomentumBeganDispatched = true
-            case .momentum(.ended):
-                activeScrollMomentumBeganDispatched = false
-            case .none, .active(.changed), .active(.mayBegin), .momentum(.changed):
-                break
-            }
+            recordDispatchedScrollPhase(phase, source: scrollSource)
         case .pointerMove, .dictatedText, .systemAction, .contentZoom:
             break
         }

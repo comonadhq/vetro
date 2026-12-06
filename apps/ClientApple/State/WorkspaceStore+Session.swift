@@ -6,7 +6,7 @@ import TransportCore
 
 private enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
-    case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, coast: UInt64? = nil)
+    case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, scrollTag: ScrollDispatchTag = .none)
     case releaseInput(InputEvent, WireFrame)
 }
 
@@ -241,7 +241,7 @@ extension WorkspaceStore {
         allowWhileViewOnly: Bool = false,
         allowWhileUnfocused: Bool = false,
         allowKeyUpCleanup: Bool = false,
-        momentumGeneration: UInt64? = nil,
+        scrollTag: ScrollDispatchTag = .none,
         preferredSurfaceRevision: UInt64? = nil
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
@@ -275,7 +275,7 @@ extension WorkspaceStore {
             if allowKeyUpCleanup, case .key(_, isDown: false, _) = event {
                 return .releaseInput(event, frame)
             }
-            return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision, coast: momentumGeneration)
+            return .ordinaryInput(event, frame, surfaceRevision: surfaceRevision, scrollTag: scrollTag)
         }
         return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
     }
@@ -323,11 +323,11 @@ extension WorkspaceStore {
             } catch {
                 onResult?(false)
             }
-        case let .ordinaryInput(event, frame, surfaceRevision, momentumGeneration):
-            guard shouldSendOrdinaryInput(event, revision: surfaceRevision, coast: momentumGeneration) else {
+        case let .ordinaryInput(event, frame, surfaceRevision, scrollTag):
+            guard shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: scrollTag) else {
                 return
             }
-            recordDispatchedInput(event)
+            recordDispatchedInput(event, scrollSource: scrollTag.source)
             lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, frame):
@@ -455,7 +455,7 @@ extension WorkspaceStore {
         let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
-        cancelScrollMomentum()
+        resetScrollTrackingForBlockedInput()
         _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)

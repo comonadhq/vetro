@@ -1,7 +1,51 @@
 import CoreProtocol
 import Foundation
 
+enum ScrollInputSource: Hashable, Sendable {
+    case trackpad
+    case directPicture
+}
+
+struct ScrollDispatchTag: Equatable, Sendable {
+    let coast: UInt64?
+    let source: ScrollInputSource?
+
+    static let none = ScrollDispatchTag(coast: nil, source: nil)
+
+    static func coast(_ generation: UInt64) -> ScrollDispatchTag {
+        ScrollDispatchTag(coast: generation, source: nil)
+    }
+
+    static func source(_ source: ScrollInputSource) -> ScrollDispatchTag {
+        ScrollDispatchTag(coast: nil, source: source)
+    }
+}
+
 extension WorkspaceStore {
+    func resetScrollTrackingForBlockedInput() {
+        cancelScrollMomentum()
+        activeScrollBeganSources.removeAll()
+    }
+
+    func recordDispatchedScrollPhase(_ phase: ScrollGesturePhase, source: ScrollInputSource?) {
+        switch phase {
+        case .active(.began):
+            if let source {
+                activeScrollBeganSources.insert(source)
+            }
+        case .active(.ended), .active(.cancelled):
+            if let source {
+                activeScrollBeganSources.remove(source)
+            }
+        case .momentum(.began):
+            activeScrollMomentumBeganDispatched = true
+        case .momentum(.ended):
+            activeScrollMomentumBeganDispatched = false
+        case .none, .active(.changed), .active(.mayBegin), .momentum(.changed):
+            break
+        }
+    }
+
     func cancelScrollMomentum(emitEndedIfDispatched: Bool = false) {
         let hadActiveCoast = scrollMomentumCoast != nil
             || scrollMomentumTask != nil
@@ -20,34 +64,36 @@ extension WorkspaceStore {
               isEffectiveInputEnabled,
               connectionState.isConnected
         else {
-            if !emitEndedIfDispatched {
-                activeScrollBeganDispatched = false
-            }
             return
         }
         let ended = InputEvent.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
         keyboardForwarder.recordEmittedEvents([ended])
-        enqueueInputEvents([ended], momentumGeneration: scrollMomentumGeneration)
+        enqueueInputEvents([ended], scrollTag: .coast(scrollMomentumGeneration))
     }
 
     func shouldSendOrdinaryInput(
         _ event: InputEvent,
         revision surfaceRevision: UInt64,
-        coast momentumGeneration: UInt64?
+        scrollTag: ScrollDispatchTag
     ) -> Bool {
         guard isEffectiveInputEnabled, isWorkspaceFocused, readyInputSurfaceRevision == surfaceRevision else {
             return false
         }
-        if let momentumGeneration, momentumGeneration != scrollMomentumGeneration {
+        if let momentumGeneration = scrollTag.coast, momentumGeneration != scrollMomentumGeneration {
             return false
         }
-        if case .scroll(_, _, _, .active(.cancelled)) = event, !activeScrollBeganDispatched {
-            return false
+        if case .scroll(_, _, _, .active(.cancelled)) = event {
+            guard let source = scrollTag.source, activeScrollBeganSources.contains(source) else {
+                return false
+            }
         }
         return true
     }
 
-    func dispatchCancelledTouchOutput(_ output: TrackpadGestureOutput) {
+    func dispatchCancelledTouchOutput(
+        _ output: TrackpadGestureOutput,
+        scrollSource: ScrollInputSource = .trackpad
+    ) {
         var releaseEvents: [InputEvent] = []
         var ordinaryEvents: [InputEvent] = []
         for event in output.events {
@@ -60,11 +106,15 @@ extension WorkspaceStore {
         if !releaseEvents.isEmpty {
             enqueueTrackpadOutput(
                 TrackpadGestureOutput(events: releaseEvents, haptic: nil),
-                allowWhileUnfocused: true
+                allowWhileUnfocused: true,
+                scrollSource: scrollSource
             )
         }
         if !ordinaryEvents.isEmpty {
-            enqueueTrackpadOutput(TrackpadGestureOutput(events: ordinaryEvents, haptic: nil))
+            enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: scrollSource
+            )
         }
     }
 
@@ -103,7 +153,7 @@ extension WorkspaceStore {
                     return
                 }
                 self.keyboardForwarder.recordEmittedEvents([event])
-                self.enqueueInputEvents([event], momentumGeneration: generation)
+                self.enqueueInputEvents([event], scrollTag: .coast(generation))
                 if self.scrollMomentumCoast == nil {
                     return
                 }

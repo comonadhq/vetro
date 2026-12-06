@@ -327,7 +327,7 @@ private extension TrackpadControlUIView {
         guard !output.events.isEmpty || output.momentumCoast != nil else {
             return
         }
-        store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused)
+        store.enqueueTrackpadOutput(output, allowWhileUnfocused: allowWhileUnfocused, scrollSource: .trackpad)
     }
 
     func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
@@ -408,7 +408,7 @@ private extension TrackpadControlUIView {
                 releaseFeedback.impactOccurred()
             }
         }
-        store.dispatchCancelledTouchOutput(output)
+        store.dispatchCancelledTouchOutput(output, scrollSource: .trackpad)
     }
 }
 
