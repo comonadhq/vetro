@@ -11,6 +11,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - Port 0 makes Network.framework pick a fresh local port. So a dial cannot take the port of an earlier flow with the swapped port pair.
 - An endpoint that is not a host and port gets no required local endpoint.
 - The dial path does not redial after error 48.
+- Route dials resolve a host name to IP literals first (`TailscaleAddressClassifier.resolveDialTarget`). So they take the IP literal cases.
 
 ## Dual-WSS probe bind clock
 
@@ -27,7 +28,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - The heartbeat teardown test waits on the Client close and the Host disconnect event. It has no 2.85 s or 3 s check.
 - `waitUntilFailoverCondition` has no deadline of its own (`apps/ClientAppleTests/ClientFailoverTestDoubles.swift`).
 - That helper returns when its condition holds. It records an issue when the suite time limit cancels the test.
-- Each changed test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
+- Each changed timing test suite has a time limit of 1 min. A wait with no deadline ends at that limit.
+- Step 7 changed only how each Host test makes its settings. Those Host suites have no suite time limit.
 
 ## Relay latency budget
 
@@ -49,7 +51,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - 2 QUIC dials by host name to a Host on a former Client port both connect. IP literal dials keep their fresh local port [criterion:QUIC-NAME-1].
 - `stop()` and the handshake deadline each close a stalled raw socket and a stalled media socket. The 2 tests have 0 sleeps and 0 fixed timeouts [criterion:DWSS-STOP-1].
 - `waitUntilFailoverCondition` ends only when its condition holds or the suite time limit cancels the test [criterion:FAILOVER-WAIT-1].
-- The ordered probe test moves a manual clock past the probe bind TTL, and the bind count falls to 0. A bind that never expires fails it [criterion:PROBE-TTL-1].
+- The ordered probe test waits for a pending cleanup sleep on a manual clock, and moves that clock by the probe bind TTL. Then the cleanup task drops the bind, and the bind count falls to 0. A cleanup on another clock fails it [criterion:PROBE-TTL-1].
 - A peer ping 1 ms before the interval gets its pong at that time. The local ping and the expiry keep their exact times [criterion:HEARTBEAT-1].
 - `go test` with the build tags asserts no p50 or loss budget. The relay perf job asserts them [criterion:RELAY-PERF-1].
 - With a stored sign-in in the defaults of the installed Host, each VetroHost test passes [criterion:HOST-DEFAULTS-1].
@@ -67,6 +69,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 | HEARTBEAT-1 | `heartbeat-times` | `Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift` | "A peer ping 1 ms before the interval gets a pong and moves no local ping or expiry" |
 | RELAY-PERF-1 | `relay-perf-budget` | `.github/workflows/relay-perf.yml` | "Run the relay p50 and loss budget test" |
 | HOST-DEFAULTS-1 | `host-test-defaults` | `apps/HostMacTests/VetroHostSmokeTests.swift` | "Test-host bootstrap uses no Keychain, no Tailnet Node and no stored sign-in" |
+
+The FAILOVER-WAIT-1 controls run the wait helper in the failover flows. No control fails when the helper gets a fixed deadline back, because such a control must wait past that deadline.
 
 These tests also guard the criteria, with no marker:
 

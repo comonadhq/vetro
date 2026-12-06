@@ -60,6 +60,10 @@
       "obligation": "QUIC-NAME-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/StalledHostSockets.swift",
+      "obligation": "DWSS-STOP-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/TransportIntegrationFailoverTests.swift",
       "obligation": "PROBE-TTL-1"
     },
@@ -313,7 +317,7 @@
       "HostDualWebSocketServer drops a probe media bind after probeBindTTL on probeBindClock, which is the continuous clock unless a test gives another clock",
       "HostSessionController takes its tailnet settings from its caller, and the live Host passes UserDefaults.standard"
     ],
-    "deletionTest": "Without freshEphemeralLocalEndpoint, each QUIC dial path picks its local endpoint again, and a dial by host name again takes the port of an earlier flow and fails with error 48.",
+    "deletionTest": "Without freshEphemeralLocalEndpoint, each QUIC dial path picks its local endpoint again, and a dial to an IP literal, or to a host name that is an IP literal, again takes the port of an earlier flow and fails with error 48.",
     "alternatives": [
       {
         "name": "A redial after error 48",
@@ -321,7 +325,7 @@
       },
       {
         "name": "Resolve the host name first and pick its address family",
-        "rejectedBecause": "Network.framework resolves the name later, and a resolve first skips Happy Eyeballs"
+        "rejectedBecause": "Route dials already resolve a name to IP literals in TailscaleAddressClassifier.resolveDialTarget, so they take the IP literal cases. A name that reaches makeClientQuicParameters keeps the resolution of Network.framework"
       },
       {
         "name": "A longer probe bind TTL in the test",
@@ -339,28 +343,35 @@
       {
         "concrete": {
           "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Probe.swift",
-          "symbol": "registerProbeSubsession"
+          "symbol": "completeProbeMediaBind"
         },
         "modelAction": "ProbeSucceed"
       },
       {
         "concrete": {
-          "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
-          "symbol": "pruneExpiredBinds"
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Probe.swift",
+          "symbol": "reclaimProbeBind"
+        },
+        "modelAction": "ProbeFail"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "preferred"
         },
         "modelAction": "InstallWinner"
       },
       {
         "concrete": {
-          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
-          "symbol": "stop"
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+          "symbol": "terminateSession"
         },
         "modelAction": "DropControlLane"
       }
     ],
     "omitted": [
       "The model has no local ports or address families. The host name dial test covers the fresh local port",
-      "The model has no clocks or TTL values. The ordered probe test moves a manual clock past the probe bind TTL",
+      "The model has no clocks or TTL values. The ordered probe test moves a manual clock by the probe bind TTL, and the cleanup task drops the bind. The TTL prune in pruneExpiredBinds has no model action",
       "The model has no heartbeat times. The pure heartbeat tests check exact Duration values",
       "The model has no Host settings, test waits or relay latency. The VetroHost tests, the failover tests and the relay perf job cover them"
     ]
@@ -403,6 +414,7 @@
     "The relay perf job measures latency on a GitHub runner. go test with the build tags checks only that the relay carries a datagram both ways.",
     "The model still holds one allowRemote switch for each remote route, so FreeNeverDialsRemote does not show the rule of routeAccess for each route. #77 tracks that, in B13/S3. The negative control uses OrderedRoutePriority, which does not read that switch.",
     "The StoreKit tier case of #35 stays open for B13/S3. No control of this change covers it.",
-    "The vetro-v1 roadmap plan docs sit in the scope under QUIC-NAME-1, the first criterion of the plan, because each scope row names one criterion."
+    "The vetro-v1 roadmap plan docs sit in the scope under QUIC-NAME-1, the first criterion of the plan, because each scope row names one criterion.",
+    "No control fails when waitUntilFailoverCondition gets a fixed deadline back, because such a control must wait past that deadline. The FAILOVER-WAIT-1 controls run the helper in the failover flows."
   ]
 }
