@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "change": "b15-s2-direct-touch-momentum-and-content-pinch",
+  "base": "62aba7f7e471e304adea3f781b06a40e4631fc38",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": ".astack/proof/b15-s1.json",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": ".astack/proof/b15-s2.json",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "Sources/CoreProtocol/InputEvent.swift",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "Sources/InputEngine/EventInjector.swift",
+      "obligation": "SCROLL-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/HeldInputTracker.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/InputEngine.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/MagnifyEventSPI.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "Tests/InputEngineTests/ScrollAndZoomInputTests.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/SurfaceInputSafetyTests.swift",
+      "obligation": "SCROLL-HOST-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/ContentZoomPinchTracker.swift",
+      "obligation": "PINCH-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/DirectPictureTouchEngine.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/PhysicalKeyboardForwarder.swift",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "apps/ClientApple/Input/ScrollMomentumCoast.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/TrackpadGestureEngine.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+ScrollMomentum.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/IndirectPointerCaptureView.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadSurfaceView.swift",
+      "obligation": "PINCH-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/PredictedCursorState.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientInputTests.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ContentZoomPinchTests.swift",
+      "obligation": "PINCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/DirectPictureTouchTests.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ScrollMomentumTests.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "docs/adr/0007-virtual-display-and-media-channels.md",
+      "obligation": "ZOOM-HOST-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "WIRE-2"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "TOUCH-1"
+    },
+    {
+      "path": "docs/reference/b15-s2-gestures-contract.md",
+      "obligation": "WIRE-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Input/DirectPictureTouchEngine.swift",
+      "symbol": "DirectPictureTouchEngine"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No pointer, scroll, key, or content zoom event injects while the Session is inactive, view-only, forced view-only, or untrusted",
+        "modelRef": "NoInjectionWhenBlocked"
+      },
+      {
+        "name": "An inactive, view-only, or forced view-only Session holds no keys or mouse buttons",
+        "modelRef": "NoStuckInputsWhenInactiveOrViewOnly"
+      },
+      {
+        "name": "Forced view-only always disables input",
+        "modelRef": "ForcedViewOnlyDisablesInput"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WIRE-2",
+        "SCROLL-HOST-1",
+        "ZOOM-HOST-1",
+        "TOUCH-1",
+        "MOMENTUM-1",
+        "PINCH-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "ScrollMomentumCoast",
+        "link": {
+          "path": "apps/ClientApple/Input/ScrollMomentumCoast.swift",
+          "symbol": "ScrollMomentumCoast"
+        }
+      },
+      {
+        "name": "InputEvent",
+        "link": {
+          "path": "Sources/CoreProtocol/InputEvent.swift",
+          "symbol": "InputEvent"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "stepMomentum",
+        "from": "ScrollMomentumCoast",
+        "to": "InputEvent",
+        "link": {
+          "path": "apps/ClientApple/Input/ScrollMomentumCoast.swift",
+          "symbol": "stepMomentum"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "derived Equatable equality on ScrollMomentumCoast, ScrollGesturePhase, InputEvent, ScrollInjection, and InjectedHIDAction",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/Input/ScrollMomentumCoast.swift"
+  },
+  "abstraction": {
+    "hides": "local zoom viewport coordinate transforms, exponential scroll momentum decay, logarithmic pinch scale accumulation, and private macOS magnify CGEvent fields",
+    "callersKnow": [
+      "DirectPictureTouchEngine maps taps, drags, and two-finger pans through PredictedCursorState without shifting local zoom viewportOffset",
+      "ScrollMomentumCoast.stepMomentum decays flick velocity deterministically through momentum began, changed, and ended phases with no wall-clock sleeps",
+      "ContentZoomPinchTracker converts trackpad pinch scale ratios into signed contentZoom deltas without modifying local zoomScale",
+      "InputEngine gates every scroll and contentZoom event, uses Command-Plus or Command-Minus by default, and falls back with a count when native magnify fails"
+    ],
+    "deletionTest": "Without DirectPictureTouchEngine, ScrollMomentumCoast, and ContentZoomPinchTracker, UIKit views mix gesture state, viewport math, deceleration timers, and transport dispatch in one untestable layer.",
+    "alternatives": [
+      {
+        "name": "Run a Host-side scroll momentum timer inside InputEngine",
+        "rejectedBecause": "B15 D11 keeps momentum on the Client so every coast event passes the Host gate and stops on view-only with no Host timer state"
+      },
+      {
+        "name": "Send Command-Plus or Command-Minus key events directly from the Client on pinch",
+        "rejectedBecause": "B15 D12 uses InputEvent tag 7 so the Host owns the default key-step mapping and optional MagnifyEventSPI flag while keeping private symbols out of the Client binary"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "handleInput"
+        },
+        "modelAction": "ProcessKeyPress"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "setInputEnabled"
+        },
+        "modelAction": "ToggleViewOnlyOn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "setInputEnabled"
+        },
+        "modelAction": "ToggleViewOnlyOff"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "endSession"
+        },
+        "modelAction": "DisconnectSession"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "endSession"
+        },
+        "modelAction": "StopHosting"
+      }
+    ],
+    "omitted": [
+      "The model has no viewport zoom transforms, drag coordinates, or pinch suppression rules. DirectPictureTouchTests and ContentZoomPinchTests cover them",
+      "The model has no exponential momentum velocity curve or phase sequencing. ScrollMomentumTests and ScrollAndZoomInputTests cover Client stepping and Host CGEvent phase fields",
+      "The model has no CoreProtocol v5 wire bytes or private magnify SPI fields. MessageCodecLawTests, SessionStateMachineTests, VetroFuzz, and ScrollAndZoomInputTests cover them"
+    ]
+  },
+  "model": {
+    "module": "formal/HostInputSafety.tla",
+    "config": "formal/HostInputSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two keys, two mouse buttons, one Host, one Session, view-only, forced view-only, and Accessibility trust toggling"
+    ],
+    "fairness": [
+      "WF_vars(\\E k \\in Keys : ProcessKeyPress(k))"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoInjectionWhenBlocked",
+      "NoStuckInputsWhenInactiveOrViewOnly",
+      "PendingReleasePreservesOSHeldInputs",
+      "BadgeMatchesActiveSession",
+      "ForcedViewOnlyDisablesInput"
+    ],
+    "properties": [
+      "PendingInputDetectsAccessibilityLoss"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostInputSafety.tla",
+    "action": "ProcessKeyPress",
+    "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted\n",
+    "replacement": "    /\\ IF sessionActive\n",
+    "defect": "Skipping the inputEnabled, forcedViewOnly, and accessibilityTrusted guards in ProcessKeyPress lets blocked input inject into the Host, violating NoInjectionWhenBlocked",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoInjectionWhenBlocked"
+    }
+  },
+  "limits": [
+    "The finite model proves that blocked Host input states never inject events and clear held inputs.",
+    "The Swift tests verify protocol v5 encoding, Host scroll phase fields, gated content zoom with MagnifyEventSPI fallback, direct picture touch mapping, momentum coast stepping, and trackpad content pinch isolation.",
+    "No automated test posts live CGEvents on the build Mac; real hardware validation of all B15/S1 and B15/S2 gestures runs in Step 7 walk B on iPhone, iPad, and Mac."
+  ]
+}
