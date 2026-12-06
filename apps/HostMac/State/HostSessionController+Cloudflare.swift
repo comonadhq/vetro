@@ -330,6 +330,12 @@ extension HostSessionController {
         cloudflareState.pendingQuickTunnelApproval = nil
         if let waiter = quickTunnelApprovalWaiter {
             quickTunnelApprovalWaiter = nil
+            if !approved,
+               var offer = activePairingOffer,
+               offer.manualCodeCheck == .approved(attemptID: waiter.attemptID) {
+                offer.manualCodeCheck = .denied
+                activePairingOffer = offer
+            }
             waiter.continuation.resume(returning: approved)
         }
     }

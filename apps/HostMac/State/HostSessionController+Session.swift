@@ -76,7 +76,7 @@ extension HostSessionController {
         if let waiter = manualSASWaiter {
             manualSASWaiter = nil
             if var offer = activePairingOffer, offer.ticket.ticketID == waiter.ticketID {
-                offer.manualCodeCheck = approved ? .notAsked : .denied
+                offer.manualCodeCheck = approved ? .approved(attemptID: waiter.attemptID) : .denied
                 activePairingOffer = offer
             }
             waiter.continuation.resume(returning: approved)

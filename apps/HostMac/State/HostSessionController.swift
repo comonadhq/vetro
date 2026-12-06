@@ -57,6 +57,7 @@ struct ManualOfferEndpoint: Equatable, Identifiable, Sendable {
 enum ManualCodeCheck: Equatable, Sendable {
     case notAsked
     case awaiting(String)
+    case approved(attemptID: UUID)
     case denied
 }
 

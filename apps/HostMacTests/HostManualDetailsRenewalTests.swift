@@ -1,3 +1,4 @@
+import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Synchronization
@@ -34,6 +35,45 @@ struct HostManualDetailsRenewalTests {
 
         #expect(controller.activePairingOffer?.mode == .manualDetails)
         #expect(controller.activePairingOffer?.manualPreSharedKey != denied.manualPreSharedKey)
+        _ = await attempt.result
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Manual Details shows a fresh key after the Host denies the Quick Tunnel pairing of an approved code")
+    func manualDetailsRenewsAfterAQuickTunnelDeny() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://amber-fox-42.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let used = try await controller.beginPairing(mode: .manualDetails)
+        let client = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        let attempt = Task {
+            try await client.pair(
+                endpoint: endpoint,
+                hostPublicKey: hostPublicKey,
+                ticketID: used.ticket.ticketID,
+                preSharedKey: used.ticket.preSharedKey,
+                clientName: "Quick Phone"
+            )
+        }
+        try await waitUntilMain { controller.activePairingOffer?.pendingManualSAS != nil }
+        let codeRow = try #require(controller.pendingPairingApprovals.first)
+        controller.resolve(codeRow, approved: true)
+        try await waitUntilMain { controller.cloudflareState.pendingQuickTunnelApproval != nil }
+        let quickTunnelRow = try #require(controller.pendingPairingApprovals.first)
+
+        controller.resolve(quickTunnelRow, approved: false)
+        let renewal = Task { try await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != used.ticket.ticketID }
+        renewal.cancel()
+        try await renewal.value
+
+        #expect(controller.activePairingOffer?.mode == .manualDetails)
+        #expect(controller.activePairingOffer?.manualPreSharedKey != used.manualPreSharedKey)
         _ = await attempt.result
         await client.close()
         await controller.stopHosting()

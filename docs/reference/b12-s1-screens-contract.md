@@ -95,7 +95,7 @@ The references are input only. This document uses a neutral key for each referen
 
 - The Pair Device sheet sits on the Settings window. The Pair button and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
-- `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It keeps a Manual Details offer (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
+- `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
 - The sheet shows the manual details and the code prompt in place of the QR code.
 
 ## Menu bar panel
