@@ -15,7 +15,23 @@ func visibleText(of view: some View, size: CGSize? = nil) throws -> String {
     window.isReleasedWhenClosed = false
     window.contentView = hostingView
     hostingView.layoutSubtreeIfNeeded()
-    let bounds = hostingView.bounds
+    return try recognizedText(in: hostingView)
+}
+
+@MainActor
+func waitForVisibleText(_ expected: String, in view: NSView, timeout: Duration = .seconds(2)) async throws -> String {
+    let deadline = ContinuousClock.now + timeout
+    var text = try recognizedText(in: view)
+    while !text.contains(expected), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(20))
+        text = try recognizedText(in: view)
+    }
+    return text
+}
+
+@MainActor
+func recognizedText(in view: NSView) throws -> String {
+    let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
     let bitmap = try #require(NSBitmapImageRep(
         bitmapDataPlanes: nil,
@@ -30,7 +46,7 @@ func visibleText(of view: some View, size: CGSize? = nil) throws -> String {
         bitsPerPixel: 0
     ))
     bitmap.size = bounds.size
-    hostingView.cacheDisplay(in: bounds, to: bitmap)
+    view.cacheDisplay(in: bounds, to: bitmap)
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = false

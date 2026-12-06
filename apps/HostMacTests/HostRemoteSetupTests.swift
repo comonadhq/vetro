@@ -180,10 +180,10 @@ struct HostRemoteSetupTests {
         try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
         let manual = try await controller.beginPairing(mode: .manualDetails)
 
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await controller.keepPairingOfferFresh() }
-            group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
-            await group.next()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await controller.keepPairingOfferFresh() }
+            group.addTask { try await Task.sleep(for: .milliseconds(500)) }
+            try await group.next()
             group.cancelAll()
         }
 
@@ -202,10 +202,10 @@ struct HostRemoteSetupTests {
             return clock
         }
 
-        let renewal = Task { await controller.keepPairingOfferFresh() }
+        let renewal = Task { try await controller.keepPairingOfferFresh() }
         try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
         renewal.cancel()
-        await renewal.value
+        try await renewal.value
 
         let renewed = try #require(controller.activePairingOffer)
         #expect(renewed.mode == .qrCode)

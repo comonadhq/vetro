@@ -88,3 +88,15 @@ struct KitFooter: View {
             .padding(.bottom, 12)
     }
 }
+
+struct KitErrorText: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.callout)
+            .foregroundStyle(palette.textDestructive.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

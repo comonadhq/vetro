@@ -329,10 +329,8 @@ final class HostSessionController {
         let routes = try buildPairingRoutes(advertisedHost: advertisedHost, port: port)
         let advert = tailnetAdvert
         guard let primaryAddress = manualAddress(from: routes, fallback: advertisedHost) else {
-            lastErrorMessage = "No reachable LAN or Tailscale address is available for pairing."
             throw TransportError.noAvailableRoutes
         }
-        lastErrorMessage = nil
         resolvePendingManualSAS(false)
         let ticket = await activeServer.beginPairing(mode: mode)
         await pairingRegistry.purgeExpired(nowUnixSeconds: clock())

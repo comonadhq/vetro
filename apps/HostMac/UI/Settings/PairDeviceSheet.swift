@@ -1,12 +1,14 @@
 import AppKit
 import NetworkAdapters
 import SwiftUI
+import TransportCore
 
 private let palette = KitPalette.standard
 
 struct PairDeviceSheet: View {
     let controller: HostSessionController
     @State private var isRenewingOffer = true
+    @State private var pairingFailure: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,10 +25,17 @@ struct PairDeviceSheet: View {
         .background(palette.canvas.color)
         .task(id: offerRenewalKey) {
             isRenewingOffer = true
-            await controller.keepPairingOfferFresh()
+            do {
+                try await controller.keepPairingOfferFresh()
+            } catch {
+                pairingFailure = Self.failureLine(for: error)
+            }
             if !Task.isCancelled {
                 isRenewingOffer = false
             }
+        }
+        .onChange(of: controller.activePairingOffer?.ticket.offerID) {
+            pairingFailure = nil
         }
     }
 
@@ -76,6 +85,9 @@ struct PairDeviceSheet: View {
             }
         } else {
             VStack(spacing: 16) {
+                if let pairingFailure {
+                    KitErrorText(text: pairingFailure)
+                }
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
                 offerContent
             }
@@ -179,6 +191,20 @@ struct PairDeviceSheet: View {
     }
 
     private func showOffer(_ mode: PairingChannelMode) {
-        Task { _ = try? await controller.beginPairing(mode: mode) }
+        Task {
+            do {
+                try await controller.beginPairing(mode: mode)
+                pairingFailure = nil
+            } catch {
+                pairingFailure = Self.failureLine(for: error)
+            }
+        }
+    }
+
+    private static func failureLine(for error: any Error) -> String {
+        if case TransportError.noAvailableRoutes = error {
+            return "No reachable LAN or Tailscale address is available for pairing."
+        }
+        return "Vetro could not make a pairing code: \(error)"
     }
 }

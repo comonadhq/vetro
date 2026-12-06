@@ -197,7 +197,7 @@ extension HostSessionController {
         }
     }
 
-    func keepPairingOfferFresh() async {
+    func keepPairingOfferFresh() async throws {
         while !Task.isCancelled, isHosting {
             if activePairingOffer?.mode == .manualDetails {
                 return
@@ -205,13 +205,10 @@ extension HostSessionController {
             let current = activePairingOffer.flatMap { offer in
                 offer.ticket.expiresAtUnixSeconds > clock() && offer.tailnetAdvert == tailnetAdvert ? offer : nil
             }
-            let shown: ActivePairingOffer
-            if let current {
-                shown = current
-            } else if let fresh = try? await beginPairing(mode: .qrCode) {
-                shown = fresh
+            let shown = if let current {
+                current
             } else {
-                return
+                try await beginPairing(mode: .qrCode)
             }
             let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
             do {
