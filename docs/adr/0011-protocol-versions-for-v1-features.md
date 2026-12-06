@@ -1,0 +1,70 @@
+# 0011. CoreProtocol upgrades to version 4 and reserves wire numbers for v1.0 features
+
+Status: Accepted
+Date: 2026-12-06
+Ticket: #55, #59
+Supersedes: none
+Amends: 0009
+
+## Context
+
+ADR 0009 D1 raised `CoreProtocol` to `protocolVersion = 3` and added `ControlMessage` tag 17. `SystemAction` has 5 values at raw values 1 to 5, and `InputEvent.decode` throws `valueOutOfRange` on any other value.
+
+Before v1.0, six wire sessions add new system actions, scroll phases, content zoom, and control messages across parallel blocks (`B05`, `B12`, `B14`, `B15`, and `B16`). Two sessions that pick the same raw value or tag break each other on rebase.
+
+B15/S1 needs three new `SystemAction` values for App Exposé, Show Desktop, and Apps. A version 3 Host throws `valueOutOfRange` on values 6 to 8 after the Session starts, which gives the user no actionable reason.
+
+## Decisions
+
+### D1. B15/S1 adds SystemAction raw values 6 to 8 and raises the protocol version from 3 to 4
+
+`SystemAction` adds `appExpose = 6`, `showDesktop = 7`, and `showApps = 8`. `appSwitcher` stays at raw value 5 for Command-Tab on the keyboard function row.
+
+`ControlMessage.currentProtocolVersion` moves from 3 to 4. Host `hello` and Client `welcome` keep the exact match rule for version numbers. A version 3 peer fails at `hello` or `welcome` with `unsupportedProtocolVersion(3)` and shows the update message.
+
+The Host maps `appExpose` to Control-Down (scancode 125) and `showDesktop` to F11 (scancode 103) inside `SystemShortcutTable`. For `showApps`, `InputEngine` opens the macOS Apps launcher through the `InputEngine` gate, so view-only, forced view-only, and pre-handshake states inject 0 actions.
+
+### D2. Each M3 wire session uses reserved wire numbers and takes the next free protocol version
+
+Every wire session before v1.0 reserves disjoint numbers now, and takes the next free `currentProtocolVersion` when it merges. Each later wire session of M3 records its new version and wire changes in a dated amend block in this ADR.
+
+Reserved wire numbers for M3 and M4 (`index D20`):
+
+- `SystemAction` raw values 6 to 8: B15/S1 (`appExpose`, `showDesktop`, `showApps`).
+- `SystemAction` raw values 9 to 24: B12/S3 (media, brightness, and volume keys).
+- `InputEvent` tag 7: B15/S2 (content zoom with phase and magnification delta).
+- `ControlMessage` tags 18 to 27: B05/S2 and B05/S3.
+- `ControlMessage` tags 28 to 32: B14/S1.
+- `ControlMessage` tags 33 to 39: B14/S2.
+- `ControlMessage` tag 40: B16/S1.
+- `ControlMessage` tags 41 and up: M4.
+
+## Domain and effects
+
+Terms. Host, Client, Session
+
+```domain
+context Protocol
+agg  ControlSession @ Sources/CoreProtocol/SessionStateMachine.swift: SessionStateMachine
+inv  PR1 ControlSession: hello and welcome accept only ControlMessage.currentProtocolVersion
+inv  PR2 ControlSession: InputEvent decodes SystemAction raw values 1 to 8 and rejects 0 and 9
+inv  PR3 ControlSession: system actions inject no events when input is blocked
+step decodeInputEvent : Data -> Eff<never, ProtocolError, InputEvent>
+law  L1 PR1 a hello or welcome of version 3 fails with unsupportedProtocolVersion  check: tsc
+law  L2 PR2 all eight SystemAction values round-trip and raw values 0 and 9 fail with valueOutOfRange  check: tsc
+law  L3 PR3 no system action injects while view-only, forced view-only, or pre-handshake  check: tla HostInputSafety.NoInjectionWhenBlocked
+rung R4
+```
+
+## Consequences
+
+- A version 3 Host or Client cannot start a Session with a version 4 peer. Beta users update both apps together before v1.0.
+- An older peer fails at `hello` with the update line, not with `valueOutOfRange` on the first swipe.
+- Parallel wire branches of M3 never collide on `SystemAction` raw values, `InputEvent` tags, or `ControlMessage` tags.
+- Later wire sessions of M3 append a dated amend block here instead of one new ADR for each protocol version.
+
+## Alternatives considered
+
+- Create one new ADR for each protocol version bump across B15, B12, B05, B14, and B16. Rejected because six short ADRs split the reservation table across six files.
+- Add feature negotiation to `hello` and `welcome` in B15/S1. Rejected because beta apps before v1.0 update together, and B05 D3 rejected dual protocol grammar before the B06/S1 audit.
+- Remap `appSwitcher` (raw value 5) to Control-Down. Rejected because the function row of the keyboard uses raw value 5 for Command-Tab (`B15 D2`).
