@@ -2,159 +2,116 @@ import AppKit
 import NetworkAdapters
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct HostMenuBarView: View {
     @Bindable var controller: HostSessionController
-    @Bindable var lifecycleStore: HostAppLifecycleStore
+    let version: String
+    @Binding var settingsRoute: HostSettingsRoute
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            headerSection
-            if let banner = controller.accessibilityBannerMessage {
-                accessibilityBanner(banner)
+            statusHeader
+            if controller.accessibilityBannerMessage != nil || controller.screenRecordingBannerMessage != nil {
+                permissionBanners
             }
-            if let captureBanner = controller.screenRecordingBannerMessage {
-                screenRecordingBanner(captureBanner)
+            PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
+            sessionCard
+            actions
+            footer
+        }
+        .padding(14)
+        .frame(width: 320)
+        .background(palette.canvas.color)
+    }
+
+    private var statusHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: KitMetrics.tileGap) {
+                KitGlyphTile(
+                    systemImage: "desktopcomputer",
+                    tint: controller.isHosting ? .green : .gray,
+                    size: 30
+                )
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Vetro Host")
+                        .font(.headline)
+                        .foregroundStyle(palette.textPrimary.color)
+                    Text(statusLine)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if controller.isSharingBadgeVisible {
+                    Label(controller.isViewOnly ? "View-Only" : "Sharing", systemImage: "record.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Self.sharingBadgeTone(isViewOnly: controller.isViewOnly).color)
+                }
             }
             if let errorMessage = controller.lastErrorMessage {
                 Text(errorMessage)
                     .font(.caption)
-                    .foregroundStyle(.red)
-            }
-            controlsSection
-            remoteAccessSection
-            if controller.isHosting {
-                Divider()
-                HostCloudflareSectionView(controller: controller)
-                Divider()
-                pairingSection
-            }
-            pairedPeersSection
-            Divider()
-            HostAppSettingsSectionView(lifecycleStore: lifecycleStore)
-            Divider()
-            footerSection
-        }
-        .padding(14)
-        .frame(width: 320)
-    }
-
-    private var headerSection: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Vetro Host")
-                    .font(.headline)
-                Text(statusLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if controller.isSharingBadgeVisible {
-                Label(controller.isViewOnly ? "View-Only" : "Sharing", systemImage: "record.circle.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(controller.isViewOnly ? .orange : .red)
+                    .foregroundStyle(palette.textDestructive.color)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private var remoteAccessSection: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Remote Access")
-                    .font(.caption.weight(.semibold))
-                Text(remoteAccessSummary)
-                    .font(controller.tailscaleRoute == nil ? .caption2 : .caption2.monospaced())
-                    .foregroundStyle(controller.tailscaleRoute == nil ? Color.secondary : Color.green)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let join = controller.remoteSetup.lastJoin {
-                    Text(join.line)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            Button("Set Up Remote Access") {
-                openWindow(id: RemoteSetupView.windowID)
-                NSApplication.shared.activate()
-            }
-            .controlSize(.small)
-        }
-    }
-
-    private var remoteAccessSummary: String {
-        guard controller.isTailnetAvailable else {
-            return "Not available"
-        }
-        guard controller.isHosting else {
-            return controller.remoteSetupStep.line
-        }
-        return controller.tailscaleStatusSummary
-    }
-
-    private func accessibilityBanner(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
-            HStack(spacing: 8) {
-                Button("Open Settings") {
-                    if let url = URL(
-                        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-                    ) {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-                .controlSize(.small)
-                Button("Recheck") {
-                    Task { await controller.recheckPermissions() }
-                }
-                .controlSize(.small)
-            }
-        }
-        .padding(8)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func screenRecordingBanner(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(message, systemImage: "video.slash.fill")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                Button("Open Settings") {
-                    if let url = URL(
-                        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-                    ) {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-                .controlSize(.small)
-                Button("Recheck") {
-                    Task { await controller.recheckPermissions() }
-                }
-                .controlSize(.small)
-            }
-        }
-        .padding(8)
-        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var controlsSection: some View {
+    private var permissionBanners: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Button(controller.isHosting ? "Stop Hosting" : "Start Hosting") {
-                    Task {
-                        if controller.isHosting {
-                            await controller.stopHosting()
-                        } else {
-                            try? await controller.startHosting()
-                        }
+            if let message = controller.accessibilityBannerMessage {
+                permissionBanner(
+                    message,
+                    systemImage: "exclamationmark.triangle.fill",
+                    tint: .orange,
+                    settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                )
+            }
+            if let message = controller.screenRecordingBannerMessage {
+                permissionBanner(
+                    message,
+                    systemImage: "video.slash.fill",
+                    tint: .gray,
+                    settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                )
+            }
+        }
+    }
+
+    private func permissionBanner(
+        _ message: String,
+        systemImage: String,
+        tint: KitTint,
+        settingsURL: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(message, systemImage: systemImage)
+                .font(.callout)
+                .foregroundStyle(palette.textPrimary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Open System Settings") {
+                    if let url = URL(string: settingsURL) {
+                        NSWorkspace.shared.open(url)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.isHosting ? .red : .accentColor)
-                Spacer()
+                .buttonStyle(.kit())
+                Button("Recheck") {
+                    Task { await controller.recheckPermissions() }
+                }
+                .buttonStyle(.kit())
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.color.opacity(0.14), in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+    }
+
+    private var sessionCard: some View {
+        KitCard {
+            KitRow(title: "View-Only", subtitle: "Clients can watch this Mac but not control it.") {
                 Toggle(
                     "View-Only",
                     isOn: Binding(
@@ -162,118 +119,41 @@ struct HostMenuBarView: View {
                         set: { next in Task { await controller.setViewOnly(next) } }
                     )
                 )
+                .toggleStyle(.switch)
+                .labelsHidden()
                 .disabled(controller.isForcedViewOnly)
             }
             if let sas = controller.activeShortAuthenticationString {
-                Text("Session SAS: \(sas)")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                KitValueRow(title: "Session Code", value: sas)
             }
             if let surfaceSummary = controller.surfaceStatusSummary {
-                Text("Surface: \(surfaceSummary)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                KitValueRow(title: "Screen", value: surfaceSummary)
             }
         }
     }
 
-    private var pairingSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pair New Client")
-                .font(.subheadline.weight(.semibold))
-            HStack(spacing: 8) {
-                Button("QR Code") {
-                    Task { _ = try? await controller.beginPairing(mode: .qrCode) }
-                }
-                Button("Manual Details") {
-                    Task { _ = try? await controller.beginPairing(mode: .manualDetails) }
-                }
+    private var actions: some View {
+        HStack(spacing: 8) {
+            Button {
+                openSettings(.pairDevice)
+            } label: {
+                Label("Pair Device", systemImage: "qrcode")
             }
-            .controlSize(.small)
-            if let offer = controller.activePairingOffer {
-                pairingOfferCard(offer)
+            .buttonStyle(.kit(.prominent))
+            Button {
+                openSettings(.remoteAccess)
+            } label: {
+                Label("Settings", systemImage: "gearshape")
             }
+            .buttonStyle(.kit())
         }
     }
 
-    private func pairingOfferCard(_ offer: ActivePairingOffer) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if offer.mode == .qrCode, let cgImage = QRCodeRenderer.renderCGImage(from: offer.qrURI) {
-                Image(decorative: cgImage, scale: 1)
-                    .interpolation(.none)
-                    .resizable()
-                    .frame(width: 148, height: 148)
-            }
-            ForEach(offer.manualCopyableEndpoints) { endpoint in
-                copyableField(title: endpoint.title, value: endpoint.value)
-            }
-            copyableField(title: "Public Key", value: offer.manualPublicKey)
-            if offer.mode == .manualDetails {
-                copyableField(title: "One-time PSK", value: offer.manualPreSharedKey)
-            }
-            if let pendingSAS = offer.pendingManualSAS {
-                HStack(spacing: 8) {
-                    Text("Match SAS \(pendingSAS)?")
-                        .font(.caption.monospaced().weight(.semibold))
-                    Button("Approve") { controller.approveManualSAS() }
-                        .controlSize(.small)
-                    Button("Deny") { controller.denyManualSAS() }
-                        .controlSize(.small)
-                }
-            }
-        }
-        .padding(8)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func copyableField(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(value, forType: .string)
-                }
-                .controlSize(.mini)
-            }
-            Text(value)
-                .font(.caption2.monospaced())
-                .textSelection(.enabled)
-        }
-    }
-
-    private var pairedPeersSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Paired Clients (\(controller.pairedPeers.count))")
-                .font(.subheadline.weight(.semibold))
-            if controller.pairedPeers.isEmpty {
-                Text("No paired devices yet.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(controller.pairedPeers, id: \.publicKeyHex) { peer in
-                    HStack {
-                        Text(peer.name)
-                            .font(.caption)
-                        Spacer()
-                        Button("Revoke", role: .destructive) {
-                            Task { try? await controller.revokePeer(peer) }
-                        }
-                        .controlSize(.small)
-                    }
-                }
-            }
-        }
-    }
-
-    private var footerSection: some View {
+    private var footer: some View {
         HStack {
-            Text("\(HostRuntimeInfo.statusSummary) · \(lifecycleStore.versionDisplayString)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            Text(version)
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary.color)
             Spacer()
             Button("Quit") {
                 Task {
@@ -281,8 +161,18 @@ struct HostMenuBarView: View {
                     NSApplication.shared.terminate(nil)
                 }
             }
-            .controlSize(.small)
+            .buttonStyle(.kit())
         }
+    }
+
+    static func sharingBadgeTone(isViewOnly: Bool) -> KitTone {
+        isViewOnly ? palette.textCaution : palette.textDestructive
+    }
+
+    private func openSettings(_ route: HostSettingsRoute) {
+        settingsRoute = route
+        openWindow(id: HostSettingsView.windowID)
+        NSApplication.shared.activate()
     }
 }
 

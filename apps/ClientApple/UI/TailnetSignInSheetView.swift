@@ -2,6 +2,8 @@ import SafariServices
 import SwiftUI
 import TransportCore
 
+private let palette = KitPalette.standard
+
 struct TailnetSignInSheetView: View {
     private struct StallKey: Equatable {
         let state: TailnetNodeState
@@ -48,69 +50,60 @@ struct TailnetSignInSheetView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Device name", text: $deviceName)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .disabled(hasStarted)
-                } header: {
-                    Text("Name on your tailnet")
-                } footer: {
-                    Text("This device joins as \(nodeName.rawValue).")
-                }
-
-                if hasStarted, let offer = store.signInApprovalOffer {
-                    SignInApprovalSection(store: store, offer: offer)
-                }
-
-                Section {
-                    if hasStarted {
-                        startedRow
-                    } else {
-                        Button("Sign in to your tailnet") {
-                            start()
+        KitSheet(
+            title: "Remote Access",
+            subtitle: "Sign in once, and Vetro reaches your Macs over your tailnet.",
+            onClose: { dismiss() },
+            content: {
+                KitScrollPage {
+                    KitSection(header: "Name on Your Tailnet", footer: "This device joins as \(nodeName.rawValue).") {
+                        KitFieldRow(title: "Device Name") {
+                            TextField("Device name", text: $deviceName)
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .disabled(hasStarted)
                         }
                     }
-                } footer: {
-                    Text("The Tailscale sign-in page opens here. Vetro is not made by Tailscale.")
-                }
-            }
-            .navigationTitle("Remote Access")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        dismiss()
+                    if hasStarted, let offer = store.signInApprovalOffer {
+                        SignInApprovalSection(store: store, offer: offer)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if hasStarted {
+                            startedRow
+                        } else {
+                            KitPrimaryButton(title: "Sign in to your tailnet") {
+                                start()
+                            }
+                        }
+                        KitFooter(text: "The Tailscale sign-in page opens here. Vetro is not made by Tailscale.")
                     }
                 }
             }
-            .sheet(item: signInPrompt) { prompt in
-                SafariSignInView(url: prompt.url)
-                    .ignoresSafeArea()
+        )
+        .sheet(item: signInPrompt) { prompt in
+            SafariSignInView(url: prompt.url)
+                .ignoresSafeArea()
+        }
+        .task(id: stallKey) {
+            let waited = stallKey
+            guard await (try? Task.sleep(for: .seconds(TailnetReachSummary.stallSeconds))) != nil else {
+                return
             }
-            .task(id: stallKey) {
-                let waited = stallKey
-                guard await (try? Task.sleep(for: .seconds(TailnetReachSummary.stallSeconds))) != nil else {
-                    return
-                }
-                stalledKey = waited
+            stalledKey = waited
+        }
+        .onChange(of: store.tailnetNodeState) { _, state in
+            guard hasStarted else {
+                return
             }
-            .onChange(of: store.tailnetNodeState) { _, state in
-                guard hasStarted else {
-                    return
-                }
-                switch state {
-                case .running, .awaitingApproval:
-                    dismiss()
-                case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
-                    break
-                }
+            switch state {
+            case .running, .awaitingApproval:
+                dismiss()
+            case .stopped, .starting, .signedOut, .awaitingLogin, .failed:
+                break
             }
-            .onDisappear {
-                store.endTailnetSignIn()
-            }
+        }
+        .onDisappear {
+            store.endTailnetSignIn()
         }
     }
 
@@ -122,20 +115,21 @@ struct TailnetSignInSheetView: View {
             isBrowserClosed: awaitingSignInURL != nil && browserURL == nil
         ) {
         case .continueSignIn:
-            Button(store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
+            KitPrimaryButton(title: store.signInApprovalOffer == nil ? "Continue Sign-In" : "Sign In Here") {
                 closedSignInURL = nil
                 signInHereURL = awaitingSignInURL
             }
         case .signIn:
-            Button(TailnetJoinAction.signIn.title) {
+            KitPrimaryButton(title: TailnetJoinAction.signIn.title) {
                 start()
             }
         case let .progress(line):
             HStack(spacing: 10) {
                 ProgressView()
                 Text(line)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
             }
+            .frame(maxWidth: .infinity, minHeight: 44)
         case let .blocked(reason):
             blockedRow(reason: reason, action: .retry) {
                 start()
@@ -158,10 +152,9 @@ struct TailnetSignInSheetView: View {
         action: TailnetJoinAction,
         perform: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(reason, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-            Button(action.title, action: perform)
+        KitCard {
+            KitRow(glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange), title: reason)
+            KitActionRow(title: action.title, action: perform)
         }
     }
 

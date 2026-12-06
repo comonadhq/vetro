@@ -8,39 +8,30 @@ struct InputCheckSheetView: View {
         let forwarder = store.keyboardForwarder
         let counters = forwarder.counters
 
-        NavigationStack {
-            List {
-                Section("Physical Keyboard Forwarding") {
-                    LabeledContent("State", value: forwarder.isForwardingPaused ? "Paused" : "Active")
-                    LabeledContent("Held Keys", value: "\(forwarder.heldScancodes.count)")
-                    LabeledContent("Keys Pressed", value: "\(counters.keysPressedCount)")
-                    LabeledContent("Keys Released", value: "\(counters.keysReleasedCount)")
-                    LabeledContent("Synthetic Blur Releases", value: "\(counters.syntheticReleasesCount)")
+        KitSheet(title: "Input Check", onClose: { dismiss() }, content: {
+            KitScrollPage {
+                KitSection(header: "Physical Keyboard Forwarding") {
+                    KitValueRow(title: "State", value: forwarder.isForwardingPaused ? "Paused" : "Active")
+                    KitValueRow(title: "Held Keys", value: "\(forwarder.heldScancodes.count)")
+                    KitValueRow(title: "Keys Pressed", value: "\(counters.keysPressedCount)")
+                    KitValueRow(title: "Keys Released", value: "\(counters.keysReleasedCount)")
+                    KitValueRow(title: "Synthetic Blur Releases", value: "\(counters.syntheticReleasesCount)")
                 }
-                Section("Pointer, Scroll, and Shortcuts") {
-                    LabeledContent("Pointer Events", value: "\(counters.pointerEventsCount)")
-                    LabeledContent("Scroll Events", value: "\(counters.scrollEventsCount)")
-                    LabeledContent("System Actions", value: "\(counters.systemActionsCount)")
-                    LabeledContent("Last Event", value: counters.lastEventSummary)
+                KitSection(header: "Pointer, Scroll, and Shortcuts") {
+                    KitValueRow(title: "Pointer Events", value: "\(counters.pointerEventsCount)")
+                    KitValueRow(title: "Scroll Events", value: "\(counters.scrollEventsCount)")
+                    KitValueRow(title: "System Actions", value: "\(counters.systemActionsCount)")
+                    KitValueRow(title: "Last Event", value: counters.lastEventSummary)
                 }
-                Section("Video Decoder") {
-                    LabeledContent("Rendered Frames", value: "\(store.videoRenderer.renderedFrameCount)")
-                    LabeledContent("Keyframe Requests", value: "\(store.videoRenderer.keyframeRequestCount)")
-                    LabeledContent(
-                        "Dropped Awaiting IDR",
+                KitSection(header: "Video Decoder") {
+                    KitValueRow(title: "Rendered Frames", value: "\(store.videoRenderer.renderedFrameCount)")
+                    KitValueRow(title: "Keyframe Requests", value: "\(store.videoRenderer.keyframeRequestCount)")
+                    KitValueRow(
+                        title: "Dropped Awaiting IDR",
                         value: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
                     )
                 }
             }
-            .navigationTitle("Input Check")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
-            }
-        }
+        })
     }
 }

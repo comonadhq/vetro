@@ -181,14 +181,54 @@ struct HostRemoteSetupTests {
         try controller.applyTailnetNodeState(.running(makeTailnetSelf()))
         let manual = try await controller.beginPairing(mode: .manualDetails)
 
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await controller.keepRemoteSetupOfferFresh() }
-            group.addTask { try? await Task.sleep(for: .milliseconds(500)) }
-            await group.next()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await controller.keepPairingOfferFresh() }
+            group.addTask { try await Task.sleep(for: .milliseconds(500)) }
+            try await group.next()
             group.cancelAll()
         }
 
         #expect(controller.activePairingOffer == manual)
+        await controller.stopHosting()
+    }
+
+    @Test("The Pair Device code renews on the local network path when its ticket expires")
+    func pairingOfferRenewsOnTheLocalNetworkPath() async throws {
+        let now = Mutex<Int64>(1_800_000_000)
+        let controller = makeRemoteSetupHost(hostTailnet: nil, clock: { now.withLock { $0 } })
+        try await controller.startHosting(port: 0)
+        let expired = try await controller.beginPairing(mode: .qrCode)
+        let renewedAt = now.withLock { clock in
+            clock += PairingTicket.defaultTTLSeconds
+            return clock
+        }
+
+        let renewal = Task { try await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != expired.ticket.ticketID }
+        renewal.cancel()
+        try await renewal.value
+
+        let renewed = try #require(controller.activePairingOffer)
+        #expect(renewed.mode == .qrCode)
+        #expect(renewed.ticket.ticketID != expired.ticket.ticketID)
+        #expect(renewed.ticket.expiresAtUnixSeconds == renewedAt + PairingTicket.defaultTTLSeconds)
+        await controller.stopHosting()
+    }
+
+    @Test("The Pair Device code renews while valid when it lacks the current tunnel route")
+    func pairingOfferRenewsWhenATunnelRouteStarts() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        let withoutTunnel = try await controller.beginPairing(mode: .qrCode)
+        let tunnel = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
+        controller.cloudflareState.activeRoute = tunnel
+
+        let renewal = Task { try await controller.keepPairingOfferFresh() }
+        try await waitUntilMain { controller.activePairingOffer?.ticket.ticketID != withoutTunnel.ticket.ticketID }
+        renewal.cancel()
+        try await renewal.value
+
+        #expect(controller.activePairingOffer?.advertisedRoutes == withoutTunnel.advertisedRoutes + [tunnel])
         await controller.stopHosting()
     }
 
@@ -302,7 +342,9 @@ struct HostRemoteSetupTests {
 
         #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
     }
+}
 
+extension HostRemoteSetupTests {
     @Test("The tailnet state key is made once as 256 bits and read back on the next launch")
     func tailnetStateKeyIsMadeOnceAndReadBack() throws {
         let backend = StubIdentityKeychainBackend()
@@ -320,7 +362,7 @@ struct HostRemoteSetupTests {
 @MainActor
 func makeRemoteSetupHost(
     hostTailnet: HostTailnet?,
-    tailnetSettings: HostTailnetSettings,
+    tailnetSettings: HostTailnetSettings = makePrivateHostTailnetSettings(),
     peerStore: any PeerStore = InMemoryPeerStore(),
     clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
     remoteSetupClock: any Clock<Duration> = ContinuousClock(),

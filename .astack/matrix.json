@@ -15,7 +15,8 @@
     "docs/reference/testflight-xcode-cloud.md",
     "docs/reference/host-dmg-release.md",
     "docs/reference/b13-s1-timing-contract.md",
-    "docs/reference/website-mac-build-contract.md"
+    "docs/reference/website-mac-build-contract.md",
+    "docs/reference/b12-s1-screens-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -79,7 +80,12 @@
     "Tests/NetworkAdaptersTests/ManualTestClock.swift",
     "Packages/VetroTailnet/go/relay/measure_perf_test.go",
     ".github/workflows/relay-perf.yml",
-    "apps/website/src/lib/copy-contract.test.tsx"
+    "apps/website/src/lib/copy-contract.test.tsx",
+    "apps/ClientAppleTests/ClientKitTokensTests.swift",
+    "apps/ClientAppleTests/DeckBarTests.swift",
+    "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
+    "apps/HostMacTests/HostSettingsPaneTests.swift",
+    "apps/HostMacTests/PairDeviceQRTests.swift"
   ],
   "links": [
     {
@@ -549,6 +555,41 @@
       "criterion": "SITE-CREDIT-1",
       "controls": [
         "site-trademark-credit"
+      ]
+    },
+    {
+      "criterion": "KIT-1",
+      "controls": [
+        "kit-text-contrast",
+        "kit-contrast-negative"
+      ]
+    },
+    {
+      "criterion": "PANES-1",
+      "controls": [
+        "settings-pane-search",
+        "settings-first-launch"
+      ]
+    },
+    {
+      "criterion": "DECK-1",
+      "controls": [
+        "deck-keeps-core-actions",
+        "deck-shows-each-action-once"
+      ]
+    },
+    {
+      "criterion": "KEYS-1",
+      "controls": [
+        "keyboard-unique-keycodes",
+        "keyboard-arrow-keycodes"
+      ]
+    },
+    {
+      "criterion": "QR-1",
+      "controls": [
+        "pair-qr-decodes",
+        "pair-qr-blank-tile"
       ]
     }
   ],

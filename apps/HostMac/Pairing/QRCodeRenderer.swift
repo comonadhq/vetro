@@ -2,14 +2,23 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
 
+enum QRCorrectionLevel: String, Sendable {
+    case medium = "M"
+    case high = "H"
+}
+
 enum QRCodeRenderer {
-    static func renderCGImage(from payload: String, scale: CGFloat = 8) -> CGImage? {
+    static func renderCGImage(
+        from payload: String,
+        correctionLevel: QRCorrectionLevel = .medium,
+        scale: CGFloat = 8
+    ) -> CGImage? {
         guard !payload.isEmpty, scale > 0 else {
             return nil
         }
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(payload.utf8)
-        filter.correctionLevel = "M"
+        filter.correctionLevel = correctionLevel.rawValue
         guard let outputImage = filter.outputImage else {
             return nil
         }

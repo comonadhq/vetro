@@ -153,10 +153,20 @@ extension HostSessionController {
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
-        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, let tailnet = hostTailnet else {
+        guard remoteSetup.isWindowVisible, remoteSetupWatch == nil, hostTailnet != nil else {
             return
         }
-        remoteSetupWatch = watchRemoteSetup(tailnet)
+        remoteSetupWatch = Task { await followPairedClientPaths() }
+    }
+
+    func followPairedClientPaths() async {
+        guard let tailnet = hostTailnet else {
+            return
+        }
+        let statuses = await tailnet.statusUpdates()
+        async let followed: Void = followRemoteSetupStatuses(statuses)
+        await pingPairedClientsUntilCancelled(through: tailnet)
+        await followed
     }
 
     func remoteSetupDidClose() async {
@@ -197,21 +207,16 @@ extension HostSessionController {
         }
     }
 
-    func keepRemoteSetupOfferFresh() async {
-        while !Task.isCancelled, isHosting, remoteSetup.nodeState.runningNode != nil {
-            if activePairingOffer?.mode == .manualDetails {
-                return
+    func keepPairingOfferFresh() async throws {
+        while !Task.isCancelled, isHosting {
+            let mode = activePairingOffer?.mode ?? .qrCode
+            let current = try activePairingOffer.flatMap { offer in
+                try isPairingOfferCurrent(offer) ? offer : nil
             }
-            let current = activePairingOffer.flatMap { offer in
-                offer.ticket.expiresAtUnixSeconds > clock() && offer.tailnetAdvert == tailnetAdvert ? offer : nil
-            }
-            let shown: ActivePairingOffer
-            if let current {
-                shown = current
-            } else if let fresh = try? await beginPairing(mode: .qrCode) {
-                shown = fresh
+            let shown = if let current {
+                current
             } else {
-                return
+                try await beginPairing(mode: mode)
             }
             let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
             do {
@@ -219,6 +224,21 @@ extension HostSessionController {
             } catch {
                 return
             }
+        }
+    }
+
+    private func isPairingOfferCurrent(_ offer: ActivePairingOffer) throws -> Bool {
+        guard offer.ticket.expiresAtUnixSeconds > clock() else {
+            return false
+        }
+        switch offer.mode {
+        case .qrCode:
+            guard offer.tailnetAdvert == tailnetAdvert, let port = listeningPort else {
+                return false
+            }
+            return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
+        case .manualDetails:
+            return offer.manualCodeCheck != .denied
         }
     }
 
@@ -249,7 +269,7 @@ extension HostSessionController {
             relayPort = try await relayServer.listen()
         } catch {
             await discardTailnetRelay(relayServer)
-            lastErrorMessage = "Vetro could not open its local tailnet relay port."
+            lastError = HostErrorNotice(area: .tailnet, message: "Vetro could not open its local tailnet relay port.")
             return
         }
         guard isHosting, hostingEpoch == epoch, tailnetRelayServer === relayServer else {
@@ -326,15 +346,6 @@ extension HostSessionController {
         }
         remoteSetup.signInPage = .opened(signInURL)
         openURL(signInURL)
-    }
-
-    private func watchRemoteSetup(_ tailnet: HostTailnet) -> Task<Void, Never> {
-        Task {
-            let statuses = await tailnet.statusUpdates()
-            async let followed: Void = followRemoteSetupStatuses(statuses)
-            await pingPairedClientsUntilCancelled(through: tailnet)
-            await followed
-        }
     }
 
     private func followRemoteSetupStatuses(_ statuses: AsyncStream<TailnetNodeStatus>) async {

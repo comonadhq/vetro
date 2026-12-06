@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct FailoverStatusBannerView: View {
     let store: WorkspaceStore
 
@@ -7,33 +9,31 @@ struct FailoverStatusBannerView: View {
         if store.failoverStatus.isVisibleBanner {
             HStack(spacing: 10) {
                 statusIcon
-                VStack(alignment: .leading, spacing: 2) {
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(store.failoverStatus.titleText)
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary.color)
                         .lineLimit(2)
                     Text(store.failoverStatus.detailText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(palette.textSecondary.color)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 Button(store.failoverStatus.isReconnecting ? "Cancel" : "Dismiss") {
                     store.cancelFailover()
                 }
-                .font(.caption.weight(.semibold))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textAction.color)
                 .accessibilityIdentifier("vetro.failoverBanner.cancel")
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1)
-            )
+            .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
             .padding(.horizontal, 12)
-            .padding(.top, 8)
+            .padding(.top, 6)
             .accessibilityIdentifier("vetro.failoverBanner")
         }
     }
@@ -48,10 +48,10 @@ struct FailoverStatusBannerView: View {
                 .controlSize(.small)
         case .waitingForNetwork:
             Image(systemName: "wifi.slash")
-                .foregroundStyle(.orange)
+                .foregroundStyle(KitTint.orange.color)
         case .exhausted:
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(KitTint.orange.color)
         }
     }
 }

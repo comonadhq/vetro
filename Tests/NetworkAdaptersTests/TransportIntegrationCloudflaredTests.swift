@@ -51,7 +51,7 @@ struct TransportIntegrationCloudflaredTests {
         }
 
         _ = try await clientAQuic.connect(host: "127.0.0.1", port: quicPort, hostPublicKey: hostKey.publicKey)
-        #expect(await arbiter.activeTransportKind == .localNetwork)
+        try await waitForActiveTransportKind(.localNetwork, on: arbiter)
 
         let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: dualWSSPort)
         do {
@@ -62,7 +62,7 @@ struct TransportIntegrationCloudflaredTests {
         }
 
         _ = try await clientADualWSS.connect(endpoint: wssEndpoint, hostPublicKey: hostKey.publicKey)
-        #expect(await arbiter.activeTransportKind == .cloudflareNamedTunnel)
+        try await waitForActiveTransportKind(.cloudflareNamedTunnel, on: arbiter)
         #expect(await arbiter.activePeerPublicKey == clientAKey.publicKey)
 
         try await arbiter.revokePeer(publicKey: clientAKey.publicKey)
@@ -72,6 +72,12 @@ struct TransportIntegrationCloudflaredTests {
             Issue.record("Expected revoked peer to be rejected on Dual-WSS")
         } catch {
             #expect(error == .unauthorizedPeer)
+        }
+    }
+
+    private func waitForActiveTransportKind(_ kind: PeerTransportKind, on arbiter: HostSessionArbiter) async throws {
+        while await arbiter.activeTransportKind != kind {
+            try await Task.sleep(for: .milliseconds(10))
         }
     }
 
