@@ -230,6 +230,7 @@ test("Tailscale copy has no label, and each wake line says Later and names the s
   ]);
   assert.ok(laterLines.length > 0);
   for (const line of [...laterLines, specsLater]) {
+    assert.match(line, /\bwake\b/i, line);
     assert.match(line, /\bsame network\b/, line);
   }
   for (const block of [...problems, ...showcaseSlides, ...macAppTabs, ...faqs, ...guides]) {
