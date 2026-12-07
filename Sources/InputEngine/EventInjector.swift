@@ -32,6 +32,7 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case modifierFlags(KeyModifiers)
     case unicodeText(String)
     case openAppsView
+    case systemDefinedKey(keyType: Int32, isDown: Bool)
     case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
 }
 
@@ -78,6 +79,8 @@ public protocol HIDEventInjector: Sendable {
                 try postUnicodeText(source: requireEventSource(), text: text)
             case .openAppsView:
                 try openAppsView()
+            case let .systemDefinedKey(keyType, isDown):
+                try postSystemDefinedKey(keyType: keyType, isDown: isDown)
             case let .magnify(phase, magnificationDelta):
                 try postMagnifyEvent(
                     source: requireEventSource(),
