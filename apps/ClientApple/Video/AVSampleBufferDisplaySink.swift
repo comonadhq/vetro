@@ -26,7 +26,6 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     private var observerToken: NotificationObserverToken?
     private var readyObserverToken: NotificationObserverToken?
     private var isPresentationTrackingEnabled = false
-    private var flushGeneration: UInt64 = 0
     private var enqueuedSinceLastFlush = false
     private var offscreenReadinessTask: Task<Void, Never>?
 
@@ -91,7 +90,6 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     func flushAndRemoveDisplayedImage() {
         offscreenReadinessTask?.cancel()
         offscreenReadinessTask = nil
-        flushGeneration &+= 1
         enqueuedSinceLastFlush = false
         onReadyForDisplayChanged?(false)
         replaceDisplayLayerSynchronously()
@@ -164,11 +162,10 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
 
     private func scheduleOffscreenReadinessCheck() {
         offscreenReadinessTask?.cancel()
-        let generation = flushGeneration
         offscreenReadinessTask = Task { @MainActor [weak self] in
             let deadline = ContinuousClock.now + .milliseconds(300)
             while !Task.isCancelled, ContinuousClock.now < deadline {
-                guard let self, self.flushGeneration == generation else {
+                guard let self else {
                     return
                 }
                 if self.isReadyForDisplay {
