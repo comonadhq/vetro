@@ -96,18 +96,6 @@ struct MacRemovalConfirmationState: Equatable, Sendable {
         pendingHost = nil
         return host
     }
-
-    @MainActor
-    static func confirmRemoval(
-        of state: inout Self,
-        in store: WorkspaceStore
-    ) async -> PairedHostRecord? {
-        guard let host = state.takePendingHost() else {
-            return nil
-        }
-        await store.removeHost(host)
-        return host
-    }
 }
 
 enum MacDetailsModel {

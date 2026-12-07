@@ -89,8 +89,12 @@ struct MacDetailsTests {
         #expect(store.pairedHosts.count == 2)
 
         flow.requestRemoval(of: first)
-        let removed = await MacRemovalConfirmationState.confirmRemoval(of: &flow, in: store)
-        #expect(removed == first)
+        let pending = flow.takePendingHost()
+        let confirmed = try #require(pending)
+        #expect(confirmed == first)
+        let secondTake = flow.takePendingHost()
+        #expect(secondTake == nil)
+        await store.removeHost(confirmed)
         #expect(flow.pendingHost == nil)
         #expect(store.pairedHosts.map(\.hostName) == ["MacBook Pro"])
     }
