@@ -52,6 +52,19 @@ struct SettingsIndexTests {
         }
     }
 
+    @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
+    func aboutBundlesFullLicenseNotices() {
+        let content = AboutSettingsContent(version: "0.2.0", build: "28", buildMode: "Client ready")
+        let visible = content.allVisibleStrings.joined(separator: "\n")
+
+        #expect(visible.contains("Copyright (c) 2026 Comonad Limited"))
+        #expect(visible.contains("Permission is hereby granted, free of charge"))
+        #expect(visible.contains("Copyright (c) 2020 Tailscale Inc & contributors."))
+        #expect(visible.contains("Redistribution and use in source and binary forms"))
+        #expect(visible.contains("DISCLAIMED"))
+        #expect(visible.contains("public domain"))
+    }
+
     @Test("Appearance preference defaults to system and maps each case to its ColorScheme")
     func appearancePreferenceMapsSchemes() {
         #expect(ClientAppearancePreference.system.colorScheme == nil)
