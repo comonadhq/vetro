@@ -1,18 +1,18 @@
 {
   "version": 1,
   "change": "b13-s2-edge-cases-and-durable-revoke",
-  "base": "c715a9770167e16534e3d797d05b98438a0608bb",
+  "base": "88e9fc5145527e0ae8a71b82a00d4b709c17633f",
   "scope": [
     {
       "path": ".astack/matrix.json",
       "obligation": "REVOKE-1"
     },
     {
-      "path": ".astack/proof/b12-s3.json",
+      "path": ".astack/proof/b13-s2.json",
       "obligation": "REVOKE-1"
     },
     {
-      "path": ".astack/proof/b13-s2.json",
+      "path": ".astack/proof/website-v1-0-0-beta-1.json",
       "obligation": "REVOKE-1"
     },
     {
