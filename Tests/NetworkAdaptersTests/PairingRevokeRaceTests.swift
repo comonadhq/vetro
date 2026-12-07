@@ -167,6 +167,45 @@ struct PairingRevokeRaceTests {
         await restartedServer.stop()
     }
 
+    @Test("Revoke disconnects the active session and frees the slot even when mark cleanup fails")
+    func revokeDisconnectsActiveSessionAndFreesSlotWhenMarkClearFails() async throws {
+        let hostKey = NoisePrivateKey()
+        let revokedKey = NoisePrivateKey()
+        let otherKey = NoisePrivateKey()
+        let markURL = makeTemporaryMarkURL()
+        defer { try? FileManager.default.removeItem(at: markURL.deletingLastPathComponent()) }
+
+        let backing = DurableTestPeerBacking(initialPeers: [
+            PairedPeer(id: "rev-1", name: "Revoked iPhone", publicKey: revokedKey.publicKey, pairedAtUnixSeconds: 10),
+            PairedPeer(id: "other-1", name: "Other iPad", publicKey: otherKey.publicKey, pairedAtUnixSeconds: 20)
+        ])
+        let peerStore = StoppablePeerStore(backing: backing)
+        let markStore = StoppableRevokeMarkStore(fileURL: markURL)
+        await markStore.setClearMarkError(.connectionClosed)
+        let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore, revokeMarkStore: markStore)
+        let port = try await server.listen(port: 0)
+
+        let revokedClient = ClientQuicTransport(clientStaticKey: revokedKey)
+        _ = try await revokedClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        #expect(await server.arbiter.activePeerPublicKey == revokedKey.publicKey)
+
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            try await server.revokePeer(publicKey: revokedKey.publicKey)
+        }
+
+        #expect(await server.arbiter.activePeerPublicKey == nil)
+        #expect(try await peerStore.containsPeer(publicKey: revokedKey.publicKey) == false)
+        #expect(try await FileRevokeMarkStore(fileURL: markURL).loadMarks() == [revokedKey.publicKey])
+
+        let otherClient = ClientQuicTransport(clientStaticKey: otherKey)
+        _ = try await otherClient.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        #expect(await server.arbiter.activePeerPublicKey == otherKey.publicKey)
+
+        await otherClient.close()
+        await revokedClient.close()
+        await server.stop()
+    }
+
     private func initialPeers(
         for stopPoint: RevokeStopPoint,
         keptPeer: PairedPeer,

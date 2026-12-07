@@ -74,11 +74,11 @@ extension HostSessionArbiter {
         for pending in invalidatePendingHandshakes(for: publicKey) {
             await closeInvalidatedPendingHandshake(pending, reason: reason)
         }
+        await disconnectDisplacedSessions(for: publicKey)
+        await disconnectActiveSession(for: publicKey, reason: reason)
         if activePeerRevokeCalls[publicKey] == 1 {
             try await clearDurableRevokeMark(for: publicKey)
         }
-        await disconnectDisplacedSessions(for: publicKey)
-        await disconnectActiveSession(for: publicKey, reason: reason)
     }
 
     private func waitForInFlightPairingSaves(for publicKey: NoisePublicKey) async throws(NetworkAdapterError) {

@@ -181,6 +181,7 @@ actor StoppablePeerStore: PeerStore {
 actor StoppableRevokeMarkStore: RevokeMarkStore {
     private let underlying: FileRevokeMarkStore
     private var isStopped = false
+    private var clearMarkError: NetworkAdapterError?
     private var trapOnSave = false
     private var saveEntered = false
     private var saveEnteredWaiter: CheckedContinuation<Void, Never>?
@@ -234,7 +235,14 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
         }
     }
 
+    func setClearMarkError(_ error: NetworkAdapterError?) {
+        clearMarkError = error
+    }
+
     func clearMark(for publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
+        if let clearMarkError {
+            throw clearMarkError
+        }
         guard !isStopped else { throw .connectionClosed }
         try await underlying.clearMark(for: publicKey)
     }
