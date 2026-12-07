@@ -141,7 +141,7 @@ private struct SampleBufferLayerRepresentable: UIViewRepresentable {
 
 @MainActor
 private final class DisplayLayerContainerView: UIView {
-    private var attachedLayer: AVSampleBufferDisplayLayer?
+    private weak var attachedLayer: AVSampleBufferDisplayLayer?
     private var targetLayerFrame: CGRect = .zero
 
     override init(frame: CGRect) {
@@ -159,7 +159,13 @@ private final class DisplayLayerContainerView: UIView {
         targetLayerFrame = layerFrame
         if attachedLayer !== displayLayer {
             attachedLayer?.removeFromSuperlayer()
-            layer.addSublayer(displayLayer)
+            for sublayer in layer.sublayers ?? []
+                where sublayer is AVSampleBufferDisplayLayer && sublayer !== displayLayer {
+                sublayer.removeFromSuperlayer()
+            }
+            if displayLayer.superlayer !== layer {
+                layer.addSublayer(displayLayer)
+            }
             attachedLayer = displayLayer
         }
         applyLayerFrame()
@@ -171,12 +177,13 @@ private final class DisplayLayerContainerView: UIView {
     }
 
     private func applyLayerFrame() {
-        guard let attachedLayer else {
+        let activeLayer = attachedLayer ?? layer.sublayers?.compactMap { $0 as? AVSampleBufferDisplayLayer }.last
+        guard let activeLayer else {
             return
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        attachedLayer.frame = targetLayerFrame
+        activeLayer.frame = targetLayerFrame
         CATransaction.commit()
     }
 }
