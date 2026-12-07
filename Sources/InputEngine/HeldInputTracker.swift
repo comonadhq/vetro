@@ -165,7 +165,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 actions.append(.key(scancode: scancode, isDown: false, modifiers: [.command]))
             }
             if !actions.isEmpty {
-                actions.append(.modifierFlags([]))
+                actions.append(.modifierFlags(activeModifiers))
             }
         }
         if phase == .ended {

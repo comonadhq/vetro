@@ -301,6 +301,20 @@ struct ScrollAndZoomInputTests {
     }
 }
 
+extension ScrollAndZoomInputTests {
+    @Test("Keyboard content zoom restores held modifier flags after synthetic Command step")
+    func keyboardZoomRestoresHeldModifierFlags() {
+        var tracker = HeldInputTracker()
+        _ = tracker.translate(.key(scancode: 0x38, isDown: true, modifiers: [.shift]), mappedPoint: nil)
+        let actions = tracker.translate(.contentZoom(phase: .changed, magnificationDelta: 0.16), mappedPoint: nil)
+        #expect(actions == [
+            .key(scancode: 0x18, isDown: true, modifiers: [.command]),
+            .key(scancode: 0x18, isDown: false, modifiers: [.command]),
+            .modifierFlags([.shift])
+        ])
+    }
+}
+
 private struct ActivePhaseExpectation {
     let phase: ScrollPhase
     let cgPhase: CGScrollPhase
