@@ -40,7 +40,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     let hingeAngleDegrees: Double?
     let divisionRegion: FoldDivisionRegion?
     let isCompactWidth: Bool
-    let isRegularInBothAxes: Bool
+    let isPad: Bool
     let hasHardwareInput: Bool
 
     init(
@@ -49,7 +49,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         hingeAngleDegrees: Double?,
         divisionRegion: FoldDivisionRegion?,
         isCompactWidth: Bool,
-        isRegularInBothAxes: Bool = false,
+        isPad: Bool = false,
         hasHardwareInput: Bool = false
     ) {
         self.containerSize = containerSize
@@ -57,7 +57,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         self.hingeAngleDegrees = hingeAngleDegrees
         self.divisionRegion = divisionRegion
         self.isCompactWidth = isCompactWidth
-        self.isRegularInBothAxes = isRegularInBothAxes
+        self.isPad = isPad
         self.hasHardwareInput = hasHardwareInput
     }
 
@@ -65,7 +65,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         containerSize: CGSize,
         observation: FoldObservation,
         horizontalSizeClass: UserInterfaceSizeClass?,
-        verticalSizeClass: UserInterfaceSizeClass? = nil,
+        isPad: Bool = false,
         hasHardwareInput: Bool = false
     ) {
         self.containerSize = containerSize
@@ -73,7 +73,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         hingeAngleDegrees = observation.hingeAngleDegrees
         divisionRegion = observation.divisionRegion
         isCompactWidth = horizontalSizeClass == .compact || containerSize.width <= 375
-        isRegularInBothAxes = horizontalSizeClass == .regular && verticalSizeClass == .regular
+        self.isPad = isPad
         self.hasHardwareInput = hasHardwareInput
     }
 }
@@ -179,7 +179,7 @@ enum FoldGeometryAdapter {
             }
         }
 
-        if snapshot.isRegularInBothAxes, snapshot.hasHardwareInput {
+        if snapshot.isPad, snapshot.hasHardwareInput {
             return .fullScreen
         }
 

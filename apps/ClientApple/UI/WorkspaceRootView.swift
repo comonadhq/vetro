@@ -33,6 +33,7 @@ enum WorkspaceRootConnectAction {
 struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
+    var isPadOverride: Bool?
     var hardwareInputOverride: Bool?
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
     #if DEBUG

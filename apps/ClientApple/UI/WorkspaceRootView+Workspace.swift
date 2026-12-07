@@ -1,5 +1,6 @@
 import CoreProtocol
 import SwiftUI
+import UIKit
 
 private let palette = KitPalette.standard
 
@@ -20,7 +21,7 @@ extension WorkspaceRootView {
                 containerSize: proxy.size,
                 observation: foldObservationOverride ?? liveObservation,
                 horizontalSizeClass: horizontalSizeClass,
-                verticalSizeClass: verticalSizeClass,
+                isPad: isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad),
                 hasHardwareInput: hardwareInputOverride ?? observedHardwareInput
             )
             let layout = FoldGeometryAdapter.computeLayout(for: snapshot)

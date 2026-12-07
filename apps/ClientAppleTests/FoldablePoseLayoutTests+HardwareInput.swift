@@ -6,7 +6,7 @@ import UIKit
 @testable import VetroClient
 
 extension FoldablePoseLayoutTests {
-    @Test("On iPad with a hardware keyboard or pointer, video fills the safe area and the deck hides")
+    @Test("On iPad with a hardware keyboard or pointer, video fills the safe area even in compact width")
     func iPadWithHardwareInputFillsSafeAreaAndHidesDeck() {
         let iPadSize = CGSize(width: 1180, height: 820)
         let iPadKeyboard = FoldGeometrySnapshot(
@@ -15,7 +15,7 @@ extension FoldablePoseLayoutTests {
             hingeAngleDegrees: nil,
             divisionRegion: nil,
             isCompactWidth: false,
-            isRegularInBothAxes: true,
+            isPad: true,
             hasHardwareInput: true
         )
         let fullLayout = FoldGeometryAdapter.computeLayout(for: iPadKeyboard)
@@ -26,13 +26,27 @@ extension FoldablePoseLayoutTests {
         #expect(fullLayout.hasZeroOverlap)
         #expect(fullLayout.fitsInside(iPadSize))
 
+        let compactIPadSize = CGSize(width: 320, height: 820)
+        let compactIPad = FoldGeometrySnapshot(
+            containerSize: compactIPadSize,
+            observation: .unavailable,
+            horizontalSizeClass: .compact,
+            isPad: true,
+            hasHardwareInput: true
+        )
+        let compactIPadLayout = FoldGeometryAdapter.computeLayout(for: compactIPad)
+        #expect(compactIPadLayout.pose == .fullScreen)
+        #expect(compactIPadLayout.videoFrame == CGRect(origin: .zero, size: compactIPadSize))
+        #expect(compactIPadLayout.controlsFrame == .zero)
+        #expect(compactIPadLayout.utilityStripFrame == .zero)
+
         let iPadTouchOnly = FoldGeometrySnapshot(
             containerSize: iPadSize,
             hingePosture: .unavailable,
             hingeAngleDegrees: nil,
             divisionRegion: nil,
             isCompactWidth: false,
-            isRegularInBothAxes: true,
+            isPad: true,
             hasHardwareInput: false
         )
         let touchLayout = FoldGeometryAdapter.computeLayout(for: iPadTouchOnly)
@@ -46,7 +60,7 @@ extension FoldablePoseLayoutTests {
             hingeAngleDegrees: nil,
             divisionRegion: nil,
             isCompactWidth: true,
-            isRegularInBothAxes: false,
+            isPad: false,
             hasHardwareInput: true
         )
         let phoneLayout = FoldGeometryAdapter.computeLayout(for: phoneWithKeyboard)
@@ -54,8 +68,17 @@ extension FoldablePoseLayoutTests {
         #expect(phoneLayout.controlsFrame.height > 0)
     }
 
-    @Test("Mounted iPad workspace with a hardware keyboard fills the safe area and keeps More on screen")
-    func mountedIPadWorkspaceWithHardwareKeyboardFillsSafeAreaAndKeepsMore() async throws {
+    @Test(
+        "Mounted iPad workspace with a hardware keyboard fills the safe area and keeps More on screen",
+        arguments: [
+            (CGSize(width: 1024, height: 768), UserInterfaceSizeClass.regular),
+            (CGSize(width: 320, height: 768), UserInterfaceSizeClass.compact)
+        ] as [(CGSize, UserInterfaceSizeClass)]
+    )
+    func mountedIPadWorkspaceWithHardwareKeyboardFillsSafeAreaAndKeepsMore(
+        windowSize: CGSize,
+        horizontalClass: UserInterfaceSizeClass
+    ) async throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -65,18 +88,19 @@ extension FoldablePoseLayoutTests {
         )
         let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
-        let windowFrame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let windowFrame = CGRect(origin: .zero, size: windowSize)
 
         try await TestWindowLease.withWindow(frame: windowFrame) { window in
             var measured = WorkspaceMeasuredFrames()
             let host = UIHostingController(
                 rootView: WorkspaceRootView(
                     store: store,
+                    isPadOverride: true,
                     hardwareInputOverride: true,
                     onMeasuredFramesChange: { measured = $0 }
                 )
             )
-            host.traitOverrides.horizontalSizeClass = .regular
+            host.traitOverrides.horizontalSizeClass = horizontalClass == .compact ? .compact : .regular
             host.traitOverrides.verticalSizeClass = .regular
             host.safeAreaRegions = []
             window.rootViewController = host
