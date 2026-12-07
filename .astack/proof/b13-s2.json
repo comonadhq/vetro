@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "change": "b13-s2-edge-cases-and-durable-revoke",
+  "base": "c715a9770167e16534e3d797d05b98438a0608bb",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": ".astack/proof/b12-s3.json",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": ".astack/proof/b13-s2.json",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256",
+      "obligation": "RELAY-CAP-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/relay/relay.go",
+      "obligation": "RELAY-CAP-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/relay/relay_test.go",
+      "obligation": "RELAY-CAP-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/RevokeMarks.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/GatedPeerStore.swift",
+      "obligation": "READY-ACK-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingRevokeTestDoubles.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/QuicLifecycleConcurrencyTests.swift",
+      "obligation": "READY-ACK-1"
+    },
+    {
+      "path": "apps/ClientApple/Diagnostics/WalkTrace.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/DiagnosticsSettingsView.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+      "obligation": "KEYFRAME-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift",
+      "obligation": "KEYFRAME-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WalkTraceTests.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/HostMac/Security/HostRevokeMarks.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostTailnetSettings.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostDefaultsCleanupTests.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostRemoteSetupTests.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostTailnetTestDoubles.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/KeychainPeerStoreTests.swift",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/RemoteAccess.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+      "obligation": "HOST-PLIST-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "REVOKE-1"
+    },
+    {
+      "path": "docs/reference/b13-s2-edge-cases-contract.md",
+      "obligation": "REVOKE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "symbol": "HostSessionArbiter"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Tailnet Node"
+    ],
+    "invariants": [
+      {
+        "name": "Every active Session peer belongs to pairedPeers and is not revoked",
+        "modelRef": "ActivePeerIsAuthorized"
+      },
+      {
+        "name": "No Pairing ticket authorizes more than one peer save",
+        "modelRef": "SingleUsePairingTicket"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0001-noise-ikpsk2-crypto.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D3"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "READY-ACK-1",
+        "KEYFRAME-1",
+        "RELAY-CAP-1",
+        "REVOKE-1",
+        "WALK-TRACE-1",
+        "HOST-PLIST-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "WalkTraceRecorder",
+        "link": {
+          "path": "apps/ClientApple/Diagnostics/WalkTrace.swift",
+          "symbol": "WalkTraceRecorder"
+        }
+      },
+      {
+        "name": "WalkTraceExport",
+        "link": {
+          "path": "apps/ClientApple/Diagnostics/WalkTrace.swift",
+          "symbol": "WalkTraceExport"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "makeExport",
+        "from": "WalkTraceRecorder",
+        "to": "WalkTraceExport",
+        "link": {
+          "path": "apps/ClientApple/Diagnostics/WalkTrace.swift",
+          "symbol": "makeExport"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on NoisePublicKey, PairedPeer, WalkTraceSummary, and WalkTraceExport",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/Diagnostics/WalkTrace.swift"
+  },
+  "abstraction": {
+    "hides": "Durable revoke-mark persistence, in-flight pairing save continuations, relay global-cap heaviest-node LRU eviction, walk-trace nanosecond recording, and private Host test defaults lifecycle",
+    "callersKnow": [
+      "HostSessionArbiter.revokePeer persists a durable revoke mark, waits for in-flight pairing saves of that Client, deletes the peer, and clears the mark",
+      "HostQuicServer.listen and HostDualWebSocketServer.listen apply pending revoke marks before accepting connections",
+      "Relay.flowFor evicts the least recently used flow of a node holding the most flows at MaxFlows while keeping each node at MaxFlowsPerNode or fewer",
+      "HardwareVideoRenderer sends one keyframe request when dropping delta frames while awaiting a keyframe and zero when the surface is unavailable",
+      "WalkTraceRecorder is off by default, records only presented frames and dispatched inputs when on, and exports JSON with p95 summary figures",
+      "HostTailnetSettings.inMemory and withPrivateTestDefaults leave zero Vetro plist files in ~/Library/Preferences"
+    ],
+    "deletionTest": "Without RevokeMarkStore and HostSessionArbiter+PairingSaves, a stale pairing save can write a revoked peer after revokePeer returns or survive a Host stop before rollback runs.",
+    "alternatives": [
+      {
+        "name": "Add a conditional save method to the public PeerStore protocol",
+        "rejectedBecause": "B13 D4 keeps the wait in HostSessionArbiter so PeerStore and all five conformers keep their existing interface"
+      },
+      {
+        "name": "Split pairing save and revoke writes inside formal/HostSession.tla",
+        "rejectedBecause": "B13 D12 keeps HostSession.tla atomic and proves split-write crash interleavings with gated store tests at rung R3"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "revokePeer"
+        },
+        "modelAction": "RevokePeer"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "persistAndInstallPairedPeer"
+        },
+        "modelAction": "PairClient"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift",
+          "symbol": "authenticateReconnectPeer"
+        },
+        "modelAction": "StartReconnect"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "FinishReconnect"
+      }
+    ],
+    "omitted": [
+      "The model has no split PeerStore write and rollback steps or durable revoke marks. PairingRevokeRaceTests and QuicLifecycleConcurrencyTests cover those interleavings and simulated Host stops",
+      "The model has no tailnet relay flow tables or xcframework checksums. relay_test.go and build-tailnet-xcframework.sh cover them",
+      "The model has no Client video decoder keyframe requests, walk trace timestamps, or Host UserDefaults plist files. HardwareVideoRendererKeyframeTests, WalkTraceTests, and HostDefaultsCleanupTests cover them"
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two clients (c1, c2), two single-use pairing tickets (1, 2), one active peer slot, view-only toggle, and peer revocation"
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "SingleUsePairingTicket"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostSession.tla",
+    "action": "RevokePeer",
+    "original": "    /\\ activePeer' = IF activePeer = c THEN \"none\" ELSE activePeer\n",
+    "replacement": "    /\\ UNCHANGED activePeer\n",
+    "defect": "Leaving activePeer connected after removing c from pairedPeers in RevokePeer violates ActivePeerIsAuthorized",
+    "expect": {
+      "kind": "invariant",
+      "name": "ActivePeerIsAuthorized"
+    }
+  },
+  "limits": [
+    "The finite model proves that revoked peers never remain authorized as activePeer and that pairing tickets remain single-use.",
+    "The gated store tests verify zero writes after revokePeer returns and zero revoked records across five simulated Host stop points.",
+    "Real-hardware 60 fps and sub-25 ms LAN measurements for #10 run in Walk A using the Diagnostics walk trace export."
+  ]
+}

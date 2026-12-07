@@ -19,7 +19,8 @@
     "docs/reference/b12-s1-screens-contract.md",
     "docs/reference/b15-s1-swipes-contract.md",
     "docs/reference/b15-s2-gestures-contract.md",
-    "docs/reference/b12-s3-media-keys-contract.md"
+    "docs/reference/b12-s3-media-keys-contract.md",
+    "docs/reference/b13-s2-edge-cases-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -99,7 +100,13 @@
     "apps/ClientAppleTests/SettingsIndexTests.swift",
     "apps/ClientAppleTests/BiometryPresentationTests.swift",
     "Tests/InputEngineTests/SystemMediaKeyTests.swift",
-    "apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift"
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift",
+    "Tests/NetworkAdaptersTests/QuicLifecycleConcurrencyTests.swift",
+    "apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift",
+    "Packages/VetroTailnet/go/relay/relay_test.go",
+    "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
+    "apps/ClientAppleTests/WalkTraceTests.swift",
+    "apps/HostMacTests/HostDefaultsCleanupTests.swift"
   ],
   "links": [
     {
@@ -709,6 +716,42 @@
       "criterion": "FULLSCREEN-1",
       "controls": [
         "workspace-manual-fullscreen"
+      ]
+    },
+    {
+      "criterion": "READY-ACK-1",
+      "controls": [
+        "ready-ack-keeps-second-pairing"
+      ]
+    },
+    {
+      "criterion": "KEYFRAME-1",
+      "controls": [
+        "renderer-requests-one-keyframe"
+      ]
+    },
+    {
+      "criterion": "RELAY-CAP-1",
+      "controls": [
+        "relay-global-limit-evicts-heaviest-node"
+      ]
+    },
+    {
+      "criterion": "REVOKE-1",
+      "controls": [
+        "revoke-waits-for-pairing-save"
+      ]
+    },
+    {
+      "criterion": "WALK-TRACE-1",
+      "controls": [
+        "walk-trace-records-present-and-input"
+      ]
+    },
+    {
+      "criterion": "HOST-PLIST-1",
+      "controls": [
+        "host-tests-leave-zero-plists"
       ]
     }
   ],
