@@ -305,42 +305,41 @@ struct HostRemoteSetupTests {
 
     @Test("The first launch opens Remote Setup once, and not when a named tunnel route is saved")
     func firstLaunchOpensRemoteSetupOnceUnlessARouteIsSaved() throws {
-        let suiteName = "remote-setup-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let savedStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-        try savedStore.save(
-            config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
-            tunnelToken: "cf-secret-token"
-        )
-        let savedRouteHost = try makeRemoteSetupHost(
-            hostTailnet: nil,
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            cloudflareConfigStore: savedStore
-        )
-        let newHost = try makeRemoteSetupHost(
-            hostTailnet: nil,
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-        )
+        try withPrivateTestDefaults(prefix: "remote-setup") { defaults in
+            let savedStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
+            try savedStore.save(
+                config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
+                tunnelToken: "cf-secret-token"
+            )
+            let savedRouteHost = try makeRemoteSetupHost(
+                hostTailnet: nil,
+                tailnetSettings: makeIsolatedHostTailnetSettings(),
+                cloudflareConfigStore: savedStore
+            )
+            let newHost = try makeRemoteSetupHost(
+                hostTailnet: nil,
+                tailnetSettings: makeIsolatedHostTailnetSettings(),
+                cloudflareConfigStore: HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
+            )
 
-        let opensWithSavedRoute = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            for: savedRouteHost,
-            environment: [:],
-            userDefaults: defaults
-        )
-        let opensOnFirstLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            for: newHost,
-            environment: [:],
-            userDefaults: defaults
-        )
-        let opensOnNextLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            for: newHost,
-            environment: [:],
-            userDefaults: defaults
-        )
+            let opensWithSavedRoute = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+                for: savedRouteHost,
+                environment: [:],
+                userDefaults: defaults
+            )
+            let opensOnFirstLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+                for: newHost,
+                environment: [:],
+                userDefaults: defaults
+            )
+            let opensOnNextLaunch = HostAppBootstrap.claimFirstLaunchRemoteSetup(
+                for: newHost,
+                environment: [:],
+                userDefaults: defaults
+            )
 
-        #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
+            #expect([opensWithSavedRoute, opensOnFirstLaunch, opensOnNextLaunch] == [false, true, false])
+        }
     }
 }
 

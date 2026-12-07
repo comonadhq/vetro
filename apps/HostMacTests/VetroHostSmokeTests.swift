@@ -58,33 +58,32 @@ struct VetroHostSmokeTests {
     func hostBootstrapSkipsSystemKeychainIdentityStore() throws {
         let failingBackend = StubIdentityKeychainBackend()
         failingBackend.setFailError(.peerPersistenceFailed("must not touch Keychain during tests"))
-        let liveDomain = "uk.co.comonad.vetro.host.test-host.\(UUID().uuidString)"
-        let liveDefaults = try #require(UserDefaults(suiteName: liveDomain))
-        defer { liveDefaults.removePersistentDomain(forName: liveDomain) }
-        HostTailnetSettings(defaults: liveDefaults).setHasStoredSignIn(true)
+        try withPrivateTestDefaults(prefix: "uk.co.comonad.vetro.host.test-host") { liveDefaults in
+            HostTailnetSettings(defaults: liveDefaults).setHasStoredSignIn(true)
 
-        let testController = HostAppBootstrap.makeInitialController(
-            environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
-            liveDefaults: liveDefaults,
-            identityStore: HostIdentityStore(backend: failingBackend),
-            tailnetStateKeyStore: HostTailnetStateKeyStore(backend: failingBackend)
-        )
-        #expect(testController.identityStore == nil)
-        #expect(testController.hostPublicKey != nil)
-        #expect(testController.lastErrorMessage == nil)
-        #expect(testController.hostTailnet == nil)
-        #expect(testController.tailnetSettings.hasStoredSignIn == false)
+            let testController = HostAppBootstrap.makeInitialController(
+                environment: ["XCTestConfigurationFilePath": "/tmp/test.xctestconfiguration"],
+                liveDefaults: liveDefaults,
+                identityStore: HostIdentityStore(backend: failingBackend),
+                tailnetStateKeyStore: HostTailnetStateKeyStore(backend: failingBackend)
+            )
+            #expect(testController.identityStore == nil)
+            #expect(testController.hostPublicKey != nil)
+            #expect(testController.lastErrorMessage == nil)
+            #expect(testController.hostTailnet == nil)
+            #expect(testController.tailnetSettings.hasStoredSignIn == false)
 
-        let liveController = HostAppBootstrap.makeInitialController(
-            environment: [:],
-            liveDefaults: liveDefaults,
-            identityStore: HostIdentityStore(backend: failingBackend),
-            tailnetStateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
-        )
-        #expect(liveController.identityStore != nil)
-        #expect(liveController.hostPublicKey == nil)
-        #expect(liveController.lastErrorMessage != nil)
-        #expect(liveController.hostTailnet != nil)
-        #expect(liveController.tailnetSettings.hasStoredSignIn)
+            let liveController = HostAppBootstrap.makeInitialController(
+                environment: [:],
+                liveDefaults: liveDefaults,
+                identityStore: HostIdentityStore(backend: failingBackend),
+                tailnetStateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend())
+            )
+            #expect(liveController.identityStore != nil)
+            #expect(liveController.hostPublicKey == nil)
+            #expect(liveController.lastErrorMessage != nil)
+            #expect(liveController.hostTailnet != nil)
+            #expect(liveController.tailnetSettings.hasStoredSignIn)
+        }
     }
 }
