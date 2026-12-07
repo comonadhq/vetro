@@ -132,9 +132,9 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
   },
   {
     id: "routes",
-    eyebrow: "Automatic failover",
+    eyebrow: "Connection Check",
     title: "Three encrypted routes. Checked live.",
-    body: "Connection Check tests Wi-Fi, Tailscale and Cloudflare Tunnel and picks the fastest path.",
+    body: "See reachability and latency for Wi-Fi, Tailscale and Cloudflare Tunnel, then choose a route. Automatic failover tries routes in priority order.",
     lightSrc: "/screens/client-connection-check-light.webp",
     darkSrc: "/screens/client-connection-check-dark.webp",
     width: 750,
