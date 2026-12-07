@@ -25,9 +25,8 @@ struct MessageCodecLawTests {
         #expect(decoded == event)
     }
 
-    @Test("All eight SystemAction values round-trip and raw values 0 and 9 fail [control:wire-system-actions]")
+    @Test("Baseline and swipe SystemAction values 1 to 8 round-trip [control:wire-system-actions]")
     func systemActionWireBoundsAndRoundTrip() throws {
-        #expect(SystemAction.allCases.count == 8)
         #expect(SystemAction.appExpose.rawValue == 6)
         #expect(SystemAction.showDesktop.rawValue == 7)
         #expect(SystemAction.showApps.rawValue == 8)
@@ -37,11 +36,33 @@ struct MessageCodecLawTests {
             #expect(reencoded == Data([6, rawValue]))
             #expect(try InputEvent.decode(reencoded) == decoded)
         }
+    }
+
+    @Test(
+        "All 16 SystemAction values round-trip at v6 and 0 or 17 fail [control:wire-media-system-actions-v6]"
+    )
+    func mediaSystemActionsWireBoundsAndRoundTrip() throws {
+        #expect(ControlMessage.currentProtocolVersion == 6)
+        #expect(SystemAction.allCases.count == 16)
+        #expect(SystemAction.brightnessDown.rawValue == 9)
+        #expect(SystemAction.brightnessUp.rawValue == 10)
+        #expect(SystemAction.mediaPrevious.rawValue == 11)
+        #expect(SystemAction.mediaPlayPause.rawValue == 12)
+        #expect(SystemAction.mediaNext.rawValue == 13)
+        #expect(SystemAction.volumeMute.rawValue == 14)
+        #expect(SystemAction.volumeDown.rawValue == 15)
+        #expect(SystemAction.volumeUp.rawValue == 16)
+        for rawValue in UInt8(1) ... UInt8(16) {
+            let decoded = try InputEvent.decode(Data([6, rawValue]))
+            let reencoded = try decoded.encode()
+            #expect(reencoded == Data([6, rawValue]))
+            #expect(try InputEvent.decode(reencoded) == decoded)
+        }
         for action in SystemAction.allCases {
             let event = InputEvent.systemAction(action)
             #expect(try InputEvent.decode(event.encode()) == event)
         }
-        for invalidRaw in [UInt8(0), UInt8(9)] {
+        for invalidRaw in [UInt8(0), UInt8(17)] {
             #expect(throws: ProtocolError.valueOutOfRange("unknown system action \(invalidRaw)")) {
                 _ = try InputEvent.decode(Data([6, invalidRaw]))
             }
