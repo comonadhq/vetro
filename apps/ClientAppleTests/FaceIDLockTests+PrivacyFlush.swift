@@ -68,6 +68,7 @@ extension FaceIDLockTests {
             let previousRevision = renderer.displayLayerRevision
             let scene = try #require(window.windowScene)
 
+            window.rootViewController = nil
             NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
 
             #expect(renderer.displayLayerRevision > previousRevision)
@@ -75,6 +76,9 @@ extension FaceIDLockTests {
             #expect(sink.displayLayer.superlayer != nil)
             #expect(sink.displayLayer.sampleBufferRenderer.displayedPixelBuffer() == nil)
             try await waitUntilPrivacyCondition { previousLayer == nil }
+
+            window.rootViewController = host
+            window.layoutIfNeeded()
 
             await store.handleScenePhaseChange(.background)
             await store.handleScenePhaseChange(.active)
@@ -89,7 +93,7 @@ extension FaceIDLockTests {
     }
 
     private func waitUntilPrivacyCondition(condition: @MainActor () -> Bool) async throws {
-        while !condition() {
+        while !autoreleasepool(invoking: condition) {
             try Task.checkCancellation()
             try await Task.sleep(for: .milliseconds(10))
         }

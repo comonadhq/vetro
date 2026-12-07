@@ -20,7 +20,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `AVSampleBufferDisplaySink.flushAndRemoveDisplayedImage` flushes the previous layer and replaces `displayLayer` synchronously with a new `AVSampleBufferDisplayLayer` in the same superlayer and frame.
 - `AVSampleBufferDisplaySink` rebinds decode failure, readiness, and `DisplayPresentationObserver` notifications on the replacement layer while preserving `isPresentationTrackingEnabled`.
 - `HardwareVideoRenderer` tracks `displayLayerRevision` through `@Observable` so SwiftUI rebinds the replacement layer (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
-- `DisplayLayerContainerView` holds `attachedLayer` weakly so the replaced layer and its `CVPixelBuffer` deallocate synchronously (`apps/ClientApple/UI/VideoDisplaySurfaceView.swift`).
+- `SampleBufferLayerRepresentable` resolves `renderer.displayLayer` on demand, and `DisplayLayerContainerView` holds `attachedLayer` weakly so SwiftUI does not retain the replaced layer (`apps/ClientApple/UI/VideoDisplaySurfaceView.swift`).
 - `privacyFlushReplacesAndReleasesDisplayLayerThenResumesOnUnlock` verifies layer replacement, deallocation, nil `displayedPixelBuffer()`, and post-unlock keyframe rendering (`apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift`).
 - `.github/workflows/ci.yml` adds `ios-client-latest` on `xcode-27` to run `VetroClient` and `VetroClientSelfHosted` tests on the newest iOS simulator with `SKTestSession` priming.
 
