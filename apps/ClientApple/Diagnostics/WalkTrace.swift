@@ -1,10 +1,22 @@
+import CoreTransferable
 import Foundation
 import Observation
 import QuartzCore
+import UniformTypeIdentifiers
 
 enum DisplayPresentationEvent: Equatable, Sendable {
     case presented(timestampNs: UInt64)
     case unmeasuredBatch(frameCount: Int, completedAtNs: UInt64)
+}
+
+struct WalkTraceExportDocument: Transferable {
+    let exportData: @MainActor @Sendable () throws -> Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { document in
+            try await document.exportData()
+        }
+    }
 }
 
 struct PresentationMetricsTracker: Equatable, Sendable {
@@ -34,6 +46,16 @@ struct PresentationMetricsTracker: Equatable, Sendable {
 }
 
 struct WalkTraceSummary: Equatable, Sendable, Codable {
+    static let empty = WalkTraceSummary(
+        frameCount: 0,
+        unmeasuredFrameCount: 0,
+        batchedPollCount: 0,
+        inputCount: 0,
+        unmeasuredInputCount: 0,
+        p95FrameIntervalMs: nil,
+        p95InputToNextFrameMs: nil
+    )
+
     let frameCount: Int
     let unmeasuredFrameCount: Int
     let batchedPollCount: Int
@@ -62,6 +84,8 @@ struct WalkTraceExport: Equatable, Sendable, Codable {
 final class WalkTraceRecorder {
     typealias NowNanoseconds = @Sendable () -> UInt64
 
+    static let defaultLiveSummaryRefreshIntervalNs: UInt64 = 250_000_000
+
     nonisolated static func monotonicNanoseconds(fromMediaTime seconds: CFTimeInterval) -> UInt64 {
         guard seconds.isFinite, seconds > 0 else {
             return 0
@@ -70,26 +94,34 @@ final class WalkTraceRecorder {
     }
 
     private(set) var isEnabled: Bool
-    private(set) var framePresentTimesNs: [UInt64] = []
-    private(set) var frameIntervalsNs: [UInt64] = []
-    private(set) var inputTimesNs: [UInt64] = []
-    private(set) var inputToNextFrameTimesNs: [UInt64] = []
-    private(set) var unmeasuredFrameCount = 0
-    private(set) var batchedPollCount = 0
-    private(set) var unmeasuredInputCount = 0
+    private(set) var liveSummary: WalkTraceSummary = .empty
+    private(set) var hasRecordedSamples = false
+
+    @ObservationIgnored private(set) var framePresentTimesNs: [UInt64] = []
+    @ObservationIgnored private(set) var frameIntervalsNs: [UInt64] = []
+    @ObservationIgnored private(set) var inputTimesNs: [UInt64] = []
+    @ObservationIgnored private(set) var inputToNextFrameTimesNs: [UInt64] = []
+    @ObservationIgnored private(set) var unmeasuredFrameCount = 0
+    @ObservationIgnored private(set) var batchedPollCount = 0
+    @ObservationIgnored private(set) var unmeasuredInputCount = 0
 
     @ObservationIgnored private let nowNanoseconds: NowNanoseconds
+    @ObservationIgnored private let liveSummaryRefreshIntervalNs: UInt64
     @ObservationIgnored private var pendingInputTimesNs: [UInt64] = []
     @ObservationIgnored private var lastMeasuredFramePresentNs: UInt64?
+    @ObservationIgnored private var cachedSummary: WalkTraceSummary? = .empty
+    @ObservationIgnored private var lastLiveSummaryRefreshNs: UInt64?
     @ObservationIgnored var onEnabledChanged: ((Bool) -> Void)?
 
     init(
         isEnabled: Bool = false,
+        liveSummaryRefreshIntervalNs: UInt64 = WalkTraceRecorder.defaultLiveSummaryRefreshIntervalNs,
         nowNanoseconds: @escaping NowNanoseconds = {
             WalkTraceRecorder.monotonicNanoseconds(fromMediaTime: CACurrentMediaTime())
         }
     ) {
         self.isEnabled = isEnabled
+        self.liveSummaryRefreshIntervalNs = liveSummaryRefreshIntervalNs
         self.nowNanoseconds = nowNanoseconds
     }
 
@@ -98,6 +130,7 @@ final class WalkTraceRecorder {
         if !enabled {
             pendingInputTimesNs.removeAll()
             lastMeasuredFramePresentNs = nil
+            publishLiveSummary(at: nowNanoseconds())
         }
         onEnabledChanged?(enabled)
     }
@@ -112,6 +145,10 @@ final class WalkTraceRecorder {
         unmeasuredFrameCount = 0
         batchedPollCount = 0
         unmeasuredInputCount = 0
+        cachedSummary = .empty
+        lastLiveSummaryRefreshNs = nil
+        hasRecordedSamples = false
+        liveSummary = .empty
     }
 
     func recordInputSent() {
@@ -121,6 +158,7 @@ final class WalkTraceRecorder {
         let timestampNs = nowNanoseconds()
         inputTimesNs.append(timestampNs)
         pendingInputTimesNs.append(timestampNs)
+        markMutated(at: timestampNs)
     }
 
     func recordFramePresented(at timestampNs: UInt64? = nil) {
@@ -134,18 +172,18 @@ final class WalkTraceRecorder {
         }
         lastMeasuredFramePresentNs = presentNs
         framePresentTimesNs.append(presentNs)
-        guard !pendingInputTimesNs.isEmpty else {
-            return
-        }
-        var remainingInputs: [UInt64] = []
-        for inputNs in pendingInputTimesNs {
-            if inputNs <= presentNs {
-                inputToNextFrameTimesNs.append(presentNs - inputNs)
-            } else {
-                remainingInputs.append(inputNs)
+        if !pendingInputTimesNs.isEmpty {
+            var remainingInputs: [UInt64] = []
+            for inputNs in pendingInputTimesNs {
+                if inputNs <= presentNs {
+                    inputToNextFrameTimesNs.append(presentNs - inputNs)
+                } else {
+                    remainingInputs.append(inputNs)
+                }
             }
+            pendingInputTimesNs = remainingInputs
         }
-        pendingInputTimesNs = remainingInputs
+        markMutated(at: max(nowNanoseconds(), presentNs))
     }
 
     func recordUnmeasuredPresentationBatch(frameCount: Int, completedAtNs: UInt64) {
@@ -155,24 +193,27 @@ final class WalkTraceRecorder {
         unmeasuredFrameCount += frameCount
         batchedPollCount += 1
         lastMeasuredFramePresentNs = nil
-        guard !pendingInputTimesNs.isEmpty else {
-            return
-        }
-        var remainingInputs: [UInt64] = []
-        for inputNs in pendingInputTimesNs {
-            if inputNs <= completedAtNs {
-                unmeasuredInputCount += 1
-            } else {
-                remainingInputs.append(inputNs)
+        if !pendingInputTimesNs.isEmpty {
+            var remainingInputs: [UInt64] = []
+            for inputNs in pendingInputTimesNs {
+                if inputNs <= completedAtNs {
+                    unmeasuredInputCount += 1
+                } else {
+                    remainingInputs.append(inputNs)
+                }
             }
+            pendingInputTimesNs = remainingInputs
         }
-        pendingInputTimesNs = remainingInputs
+        markMutated(at: max(nowNanoseconds(), completedAtNs))
     }
 
     var summary: WalkTraceSummary {
+        if let cachedSummary {
+            return cachedSummary
+        }
         let frameIntervalsMs = frameIntervalsNs.map { Double($0) / 1_000_000.0 }
         let inputLatenciesMs = inputToNextFrameTimesNs.map { Double($0) / 1_000_000.0 }
-        return WalkTraceSummary(
+        let computed = WalkTraceSummary(
             frameCount: framePresentTimesNs.count,
             unmeasuredFrameCount: unmeasuredFrameCount,
             batchedPollCount: batchedPollCount,
@@ -181,6 +222,8 @@ final class WalkTraceRecorder {
             p95FrameIntervalMs: Self.nearestRankPercentile(frameIntervalsMs, percentile: 0.95),
             p95InputToNextFrameMs: Self.nearestRankPercentile(inputLatenciesMs, percentile: 0.95)
         )
+        cachedSummary = computed
+        return computed
     }
 
     func makeExport() -> WalkTraceExport {
@@ -201,13 +244,30 @@ final class WalkTraceRecorder {
         return try encoder.encode(makeExport())
     }
 
-    func exportJSONString() -> String {
-        guard let data = try? exportJSONData(),
-              let text = String(data: data, encoding: .utf8)
-        else {
-            return "{}"
+    private func markMutated(at timestampNs: UInt64) {
+        cachedSummary = nil
+        let isFirstSample = !hasRecordedSamples
+        if isFirstSample {
+            hasRecordedSamples = true
         }
-        return text
+        if isFirstSample || shouldRefreshLiveSummary(at: timestampNs) {
+            publishLiveSummary(at: timestampNs)
+        }
+    }
+
+    private func shouldRefreshLiveSummary(at timestampNs: UInt64) -> Bool {
+        guard let lastRefresh = lastLiveSummaryRefreshNs else {
+            return true
+        }
+        return timestampNs >= lastRefresh && timestampNs - lastRefresh >= liveSummaryRefreshIntervalNs
+    }
+
+    private func publishLiveSummary(at timestampNs: UInt64) {
+        let current = summary
+        lastLiveSummaryRefreshNs = timestampNs
+        if liveSummary != current {
+            liveSummary = current
+        }
     }
 
     static func nearestRankPercentile(_ values: [Double], percentile: Double) -> Double? {

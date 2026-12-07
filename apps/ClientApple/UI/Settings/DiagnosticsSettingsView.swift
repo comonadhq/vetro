@@ -11,7 +11,7 @@ struct DiagnosticsSettingsView: View {
     }
 
     var body: some View {
-        let traceSummary = trace.summary
+        let traceSummary = trace.liveSummary
         KitScrollPage {
             KitSection(header: "Client") {
                 KitValueRow(title: "Mode", value: ClientRuntimeInfo.statusSummary)
@@ -58,8 +58,9 @@ struct DiagnosticsSettingsView: View {
                     value: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
                 )
                 ShareLink(
-                    item: trace.exportJSONString(),
-                    subject: Text("Vetro Walk Trace")
+                    item: WalkTraceExportDocument { try trace.exportJSONData() },
+                    subject: Text("Vetro Walk Trace"),
+                    preview: SharePreview("Vetro Walk Trace")
                 ) {
                     HStack(spacing: 12) {
                         KitGlyphTile(systemImage: "square.and.arrow.up", tint: .blue, size: 30)
@@ -72,14 +73,8 @@ struct DiagnosticsSettingsView: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 }
-                .disabled(
-                    traceSummary.frameCount == 0 &&
-                        traceSummary.unmeasuredFrameCount == 0 &&
-                        trace.inputTimesNs.isEmpty
-                )
-                if traceSummary.frameCount > 0 ||
-                    traceSummary.unmeasuredFrameCount > 0 ||
-                    !trace.inputTimesNs.isEmpty {
+                .disabled(!trace.hasRecordedSamples)
+                if trace.hasRecordedSamples {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "trash", tint: .red),
                         title: "Reset Trace",

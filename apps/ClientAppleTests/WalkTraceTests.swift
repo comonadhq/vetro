@@ -2,8 +2,10 @@ import CoreMedia
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Observation
 import Synchronization
 import Testing
+import UniformTypeIdentifiers
 @testable import VetroClient
 
 @MainActor
@@ -304,7 +306,9 @@ struct WalkTraceTests {
 
         #expect(trace.inputTimesNs == [100_000_000, 115_000_000])
     }
+}
 
+extension WalkTraceTests {
     @Test("DisplayPresentationObserver uses refresh timestamps and quarantines delayed batched metrics")
     func displayPresentationObserverUsesRefreshTimestampsAndQuarantinesDelayedBatches() throws {
         let clock = ManualTraceClock(startNs: 0)
@@ -394,6 +398,58 @@ struct WalkTraceTests {
         clock.set(81_000_000)
         completions.removeFirst()(VideoPerformanceMetricsSnapshot(totalFrames: 5, droppedFrames: 0))
         #expect(trace.framePresentTimesNs == [80_000_000])
+    }
+
+    @Test("DiagnosticsSettingsView throttles live summary updates and exports trace JSON on demand")
+    func diagnosticsViewThrottlesLiveSummaryAndExportsOnDemand() async throws {
+        let clock = ManualTraceClock(startNs: 1_000_000_000)
+        let trace = WalkTraceRecorder(isEnabled: true, nowNanoseconds: { clock.now() })
+        let sink = TraceTestDisplaySink(nowNanoseconds: { clock.now() })
+        let renderer = HardwareVideoRenderer(sink: sink, walkTrace: trace)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            videoRenderer: renderer,
+            enableBonjour: false
+        )
+        trace.recordFramePresented(at: 1_000_000_000)
+        #expect(trace.liveSummary.frameCount == 1)
+
+        let invalidationCount = Mutex(0)
+        withObservationTracking {
+            _ = DiagnosticsSettingsView(store: store).body
+        } onChange: {
+            invalidationCount.withLock { $0 += 1 }
+        }
+
+        clock.set(1_016_000_000)
+        trace.recordFramePresented(at: 1_016_000_000)
+        #expect(invalidationCount.withLock { $0 } == 0)
+        #expect(trace.liveSummary.frameCount == 1)
+        #expect(trace.summary.frameCount == 2)
+
+        clock.set(1_260_000_000)
+        trace.recordFramePresented(at: 1_260_000_000)
+        #expect(invalidationCount.withLock { $0 } == 1)
+        #expect(trace.liveSummary.frameCount == 3)
+
+        clock.set(1_276_000_000)
+        trace.recordFramePresented(at: 1_276_000_000)
+        #expect(trace.liveSummary.frameCount == 3)
+        trace.setEnabled(false)
+        #expect(trace.liveSummary.frameCount == 4)
+
+        let exportCalls = Mutex(0)
+        let document = WalkTraceExportDocument {
+            exportCalls.withLock { $0 += 1 }
+            return try trace.exportJSONData()
+        }
+        #expect(exportCalls.withLock { $0 } == 0)
+        let data = try await document.exported(as: .json)
+        #expect(exportCalls.withLock { $0 } == 1)
+        let decoded = try JSONDecoder().decode(WalkTraceExport.self, from: data)
+        #expect(decoded.summary.frameCount == 4)
     }
 
     private func makeObserver(
