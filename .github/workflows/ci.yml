@@ -166,7 +166,7 @@ jobs:
   ios-client-latest:
     name: VetroClient iOS Tests (Xcode 27.2)
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -186,11 +186,13 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; ver=lambda k: tuple(int(n) for n in re.findall(r'\d+', k.split('iOS',1)[1])); ips=[x['udid'] for k,v in sorted(((k,v) for k,v in d.items() if 'iOS' in k and ver(k) >= (27, 2)), key=lambda kv: ver(kv[0]), reverse=True) for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print(ips[0] if ips else '')")
+          SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; m=lambda k: re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?', k); ver=lambda k: tuple(int(g) for g in m(k).groups() if g is not None); ips=[(x['udid'], k, x['name']) for k,v in sorted(((k,v) for k,v in d.items() if m(k) and ver(k) >= (27, 2)), key=lambda kv: ver(kv[0]), reverse=True) for x in v if 'iPhone' in x['name'] and x.get('isAvailable')]; print('\t'.join(ips[0]) if ips else '')")
+          IFS=$'\t' read -r SIM_UDID SIM_RUNTIME SIM_NAME <<<"$SIM_INFO"
           if [ -z "$SIM_UDID" ]; then
             echo "No available iOS 27.2+ Simulator found for VetroClient tests" >&2
             exit 1
           fi
+          echo "Selected simulator: $SIM_NAME ($SIM_RUNTIME, $SIM_UDID)"
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
