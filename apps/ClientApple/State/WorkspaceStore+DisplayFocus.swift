@@ -271,6 +271,8 @@ extension WorkspaceStore {
         let previousSurface = previousOutcome?.surface
         if previousOutcome?.surfaceRevision != outcome.surfaceRevision {
             resetScrollTrackingForBlockedInput()
+            _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+            _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         }
         displayFocusState.activeOutcome = outcome
         if outcome.surfaceRevision > 0 {

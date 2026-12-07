@@ -124,6 +124,10 @@
       "obligation": "PINCH-1"
     },
     {
+      "path": "apps/ClientAppleTests/DirectPictureTouchTests+Safety.swift",
+      "obligation": "TOUCH-1"
+    },
+    {
       "path": "apps/ClientAppleTests/DirectPictureTouchTests.swift",
       "obligation": "TOUCH-1"
     },

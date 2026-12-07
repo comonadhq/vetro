@@ -31,6 +31,7 @@ final class IndirectPointerCaptureUIView: UIView {
     private var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
     private var suppressedDirectTouches: Set<ObjectIdentifier> = []
     private var nextDirectTouchID = 1
+    private var activeDirectTouchSurfaceRevision: UInt64?
     private var activeDragSurfaceRevision: UInt64?
     private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
         target: self,
@@ -264,10 +265,24 @@ private extension IndirectPointerCaptureUIView {
             return
         }
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
-        guard pinchPhase == .idle, store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
-            for touch in directTouches {
-                suppressedDirectTouches.insert(ObjectIdentifier(touch))
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        if directTouchIdentifiers.isEmpty {
+            guard pinchPhase == .idle,
+                  store.isWorkspaceFocused,
+                  store.isEffectiveInputEnabled,
+                  let readyRevision = store.readyInputSurfaceRevision
+            else {
+                suppressDirectTouches(directTouches)
+                return
             }
+            activeDirectTouchSurfaceRevision = readyRevision
+        } else if pinchPhase != .idle
+            || !store.isWorkspaceFocused
+            || !store.isEffectiveInputEnabled
+            || activeDirectTouchSurfaceRevision == nil
+            || activeDirectTouchSurfaceRevision != currentOutcomeRevision {
+            suppressDirectTouches(directTouches)
+            suppressAndCancelDirectPictureTouches(emitScrollCancel: false)
             return
         }
         let samples = makeDirectSamples(from: directTouches)
@@ -285,11 +300,16 @@ private extension IndirectPointerCaptureUIView {
         guard !activeDirect.isEmpty else {
             return
         }
-        guard pinchPhase == .idle, store.isWorkspaceFocused, store.isEffectiveInputEnabled else {
-            for touch in activeDirect {
-                suppressedDirectTouches.insert(ObjectIdentifier(touch))
-            }
-            suppressAndCancelDirectPictureTouches()
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = activeDirectTouchSurfaceRevision != nil
+            && activeDirectTouchSurfaceRevision == currentOutcomeRevision
+        guard pinchPhase == .idle,
+              store.isWorkspaceFocused,
+              store.isEffectiveInputEnabled,
+              surfaceMatches
+        else {
+            suppressDirectTouches(activeDirect)
+            suppressAndCancelDirectPictureTouches(emitScrollCancel: surfaceMatches)
             return
         }
         let wasDragging = store.pictureTouchEngine.isDragging
@@ -302,7 +322,7 @@ private extension IndirectPointerCaptureUIView {
             cursor: &store.cursorState
         )
         if !wasDragging, store.pictureTouchEngine.isDragging {
-            activeDragSurfaceRevision = store.readyInputSurfaceRevision
+            activeDragSurfaceRevision = activeDirectTouchSurfaceRevision ?? store.readyInputSurfaceRevision
         }
         store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
     }
@@ -311,16 +331,16 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
-        var unsuppressed: [UITouch] = []
-        for touch in directTouches {
-            let key = ObjectIdentifier(touch)
-            if suppressedDirectTouches.remove(key) == nil, directTouchIdentifiers[key] != nil {
-                unsuppressed.append(touch)
-            }
-        }
+        let sequenceRevision = activeDirectTouchSurfaceRevision
+        let unsuppressed = extractUnsuppressedDirectTouches(from: directTouches)
         let samples = makeDirectSamples(from: unsuppressed)
         removeDirectIdentifiers(for: directTouches)
         guard !samples.isEmpty else {
+            return
+        }
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        guard let sequenceRevision, sequenceRevision == currentOutcomeRevision else {
+            suppressAndCancelDirectPictureTouches(emitScrollCancel: false)
             return
         }
         let wasDragging = store.pictureTouchEngine.isDragging
@@ -339,50 +359,85 @@ private extension IndirectPointerCaptureUIView {
         if !store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = nil
         }
-        if wasDragging {
-            var ordinaryEvents: [InputEvent] = []
-            var releaseEvents: [InputEvent] = []
-            for event in output.events {
-                if case .pointerButton(_, isDown: false, _, _) = event {
-                    releaseEvents.append(event)
-                } else {
-                    ordinaryEvents.append(event)
-                }
-            }
-            if !ordinaryEvents.isEmpty {
-                store.enqueueTrackpadOutput(
-                    TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
-                    scrollSource: .directPicture
-                )
-            }
-            store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
-        } else {
-            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
-        }
+        dispatchDirectTouchEndOutput(output, wasDragging: wasDragging, dragRevision: dragRevision)
     }
 
     func handleDirectTouchesCancelled(_ directTouches: [UITouch]) {
         guard !directTouches.isEmpty else {
             return
         }
+        let sequenceRevision = activeDirectTouchSurfaceRevision
+        let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
+        let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
         for touch in directTouches {
             suppressedDirectTouches.remove(ObjectIdentifier(touch))
         }
         removeDirectIdentifiers(for: directTouches)
         activeDragSurfaceRevision = nil
-        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        let output = store.pictureTouchEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: surfaceMatches
+        )
         store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
     }
 
-    func suppressAndCancelDirectPictureTouches() {
+    func suppressAndCancelDirectPictureTouches(emitScrollCancel: Bool = true) {
         store.cancelScrollMomentum(emitEndedIfDispatched: true)
         for key in directTouchIdentifiers.keys {
             suppressedDirectTouches.insert(key)
         }
         directTouchIdentifiers.removeAll()
+        activeDirectTouchSurfaceRevision = nil
         activeDragSurfaceRevision = nil
-        let output = store.pictureTouchEngine.cancelActiveTouches(cursor: &store.cursorState, emitScrollCancel: true)
+        let output = store.pictureTouchEngine.cancelActiveTouches(
+            cursor: &store.cursorState,
+            emitScrollCancel: emitScrollCancel
+        )
         store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
+    }
+
+    func suppressDirectTouches(_ touches: [UITouch]) {
+        for touch in touches {
+            suppressedDirectTouches.insert(ObjectIdentifier(touch))
+        }
+    }
+
+    func extractUnsuppressedDirectTouches(from touches: [UITouch]) -> [UITouch] {
+        var unsuppressed: [UITouch] = []
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            if suppressedDirectTouches.remove(key) == nil, directTouchIdentifiers[key] != nil {
+                unsuppressed.append(touch)
+            }
+        }
+        return unsuppressed
+    }
+
+    func dispatchDirectTouchEndOutput(
+        _ output: TrackpadGestureOutput,
+        wasDragging: Bool,
+        dragRevision: UInt64?
+    ) {
+        guard wasDragging else {
+            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+            return
+        }
+        var ordinaryEvents: [InputEvent] = []
+        var releaseEvents: [InputEvent] = []
+        for event in output.events {
+            if case .pointerButton(_, isDown: false, _, _) = event {
+                releaseEvents.append(event)
+            } else {
+                ordinaryEvents.append(event)
+            }
+        }
+        if !ordinaryEvents.isEmpty {
+            store.enqueueTrackpadOutput(
+                TrackpadGestureOutput(events: ordinaryEvents, haptic: nil),
+                scrollSource: .directPicture
+            )
+        }
+        store.enqueueButtonReleases(releaseEvents, preferredSurfaceRevision: dragRevision)
     }
 
     func partitionTouches(_ touches: Set<UITouch>) -> (direct: [UITouch], indirect: [UITouch]) {
@@ -424,6 +479,9 @@ private extension IndirectPointerCaptureUIView {
     func removeDirectIdentifiers(for touches: [UITouch]) {
         for touch in touches {
             directTouchIdentifiers.removeValue(forKey: ObjectIdentifier(touch))
+        }
+        if directTouchIdentifiers.isEmpty {
+            activeDirectTouchSurfaceRevision = nil
         }
     }
 }
