@@ -1,5 +1,10 @@
+import CoreGraphics
 import CoreProtocol
+import CryptoNoise
+import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("Mac Keyboard Layout")
@@ -147,8 +152,15 @@ struct MacKeyboardLayoutTests {
         }
     }
 
-    @Test("The function row switches between Esc with the 5 system actions, and Esc with F1 to F12")
+    @Test(
+        "Function row cycles system actions, media controls, and F1 to F12 [control:keyboard-media-row-layout]"
+    )
     func functionRowSwitchesBetweenSystemActionsAndFunctionKeys() throws {
+        #expect(MacKeyboardView.FunctionRow.allCases == [.systemActions, .mediaControls, .functionKeys])
+        #expect(MacKeyboardView.FunctionRow.systemActions.toggled == .mediaControls)
+        #expect(MacKeyboardView.FunctionRow.mediaControls.toggled == .functionKeys)
+        #expect(MacKeyboardView.FunctionRow.functionKeys.toggled == .systemActions)
+
         for width in MacKeyboardView.WidthClass.allCases {
             let systemRow = try #require(
                 MacKeyboardView.layout(page: .letters, functionRow: .systemActions, width: width).first
@@ -160,6 +172,25 @@ struct MacKeyboardLayoutTests {
                     == [.spotlight, .missionControl, .spaceLeft, .spaceRight, .appSwitcher]
             )
 
+            let mediaRow = try #require(
+                MacKeyboardView.layout(page: .letters, functionRow: .mediaControls, width: width).first
+            )
+            #expect(mediaRow.keys.first?.role == .functionRowToggle)
+            #expect(mediaRow.keys.compactMap(\.cap).map(\.label) == ["Esc"])
+            #expect(
+                mediaRow.keys.compactMap(\.systemAction)
+                    == [
+                        .brightnessDown,
+                        .brightnessUp,
+                        .mediaPrevious,
+                        .mediaPlayPause,
+                        .mediaNext,
+                        .volumeMute,
+                        .volumeDown,
+                        .volumeUp
+                    ]
+            )
+
             let functionKeyRow = try #require(
                 MacKeyboardView.layout(page: .letters, functionRow: .functionKeys, width: width).first
             )
@@ -167,5 +198,106 @@ struct MacKeyboardLayoutTests {
             #expect(functionKeyRow.keys.compactMap(\.cap).map(\.label) == ["Esc"] + (1 ... 12).map { "F\($0)" })
             #expect(functionKeyRow.keys.compactMap(\.systemAction).isEmpty)
         }
+    }
+
+    @MainActor
+    @Test("Media controls row fits 320 pt portrait width with non-overlapping key frames")
+    func mediaControlsRowFitsNarrowPortraitWidth() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let suiteName = "vetro.test.keyboard.media.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(MacKeyboardView.FunctionRow.mediaControls.rawValue, forKey: MacKeyboardView.functionRowStorageKey)
+
+        let mediaNames = [
+            "Brightness Down", "Brightness Up",
+            "Previous Track", "Play or Pause", "Next Track",
+            "Mute", "Volume Down", "Volume Up"
+        ]
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 320)) { window in
+            var observedFrames: [String: CGRect] = [:]
+            let measured = MacKeyboardView(store: store)
+                .defaultAppStorage(defaults)
+                .onPreferenceChange(MacKeyboardKeyFramesKey.self) { frames in
+                    observedFrames = frames
+                }
+            let host = UIHostingController(rootView: measured)
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            let deadline = ContinuousClock.now + .seconds(2)
+            while !mediaNames.allSatisfy({ observedFrames[$0] != nil }), ContinuousClock.now < deadline {
+                window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            let mediaFrames = try mediaNames.map { name -> CGRect in
+                let frame = try #require(observedFrames[name], "Missing frame for \(name)")
+                #expect(frame.width >= 22)
+                #expect(frame.height >= 24)
+                #expect(frame.minX >= -1)
+                #expect(frame.maxX <= 321)
+                return frame
+            }
+            for pair in zip(mediaFrames, mediaFrames.dropFirst()) {
+                #expect(pair.0.maxX <= pair.1.minX + 0.5)
+            }
+        }
+    }
+
+    @MainActor
+    @Test("Media, brightness, and volume actions forward over an active session and stop when view-only")
+    func mediaActionsForwardOverActiveSessionAndStopWhenViewOnly() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let transport = GatedOrderTransport(pauseFirstInput: false)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+        try await store.connect(to: host)
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.readyInputSurfaceRevision != nil)
+
+        await store.triggerSystemAction(.mediaPlayPause)
+        await store.triggerSystemAction(.brightnessUp)
+        await store.triggerSystemAction(.volumeDown)
+        let sent = await transport.sentInputEvents
+        #expect(
+            sent == [
+                .systemAction(.mediaPlayPause),
+                .systemAction(.brightnessUp),
+                .systemAction(.volumeDown)
+            ]
+        )
+
+        let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
+        await store.triggerSystemAction(.volumeUp)
+        #expect(await transport.sentInputEvents == sent)
+        await store.disconnect(reason: "test complete")
     }
 }

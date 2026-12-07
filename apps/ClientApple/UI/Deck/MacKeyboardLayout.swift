@@ -24,10 +24,23 @@ nonisolated extension MacKeyboardView {
 
     enum FunctionRow: String, CaseIterable, Sendable {
         case systemActions
+        case mediaControls
         case functionKeys
 
         var toggled: Self {
-            self == .systemActions ? .functionKeys : .systemActions
+            switch self {
+            case .systemActions: .mediaControls
+            case .mediaControls: .functionKeys
+            case .functionKeys: .systemActions
+            }
+        }
+
+        var accessibilityTitle: String {
+            switch self {
+            case .systemActions: "System Actions"
+            case .mediaControls: "Media Controls"
+            case .functionKeys: "F1 to F12"
+            }
         }
     }
 
@@ -155,6 +168,8 @@ nonisolated extension MacKeyboardView {
         let keys: [Key] = switch functionRow {
         case .systemActions:
             [typing(escape)] + functionRowSystemActions.map { Key(role: .system($0), span: 1) }
+        case .mediaControls:
+            [typing(escape)] + functionRowMediaActions.map { Key(role: .system($0), span: 1) }
         case .functionKeys:
             ([escape] + functionKeys).map { typing($0) }
         }
@@ -238,6 +253,17 @@ nonisolated extension MacKeyboardView {
         .spaceLeft,
         .spaceRight,
         .appSwitcher
+    ]
+
+    private static let functionRowMediaActions: [SystemAction] = [
+        .brightnessDown,
+        .brightnessUp,
+        .mediaPrevious,
+        .mediaPlayPause,
+        .mediaNext,
+        .volumeMute,
+        .volumeDown,
+        .volumeUp
     ]
 
     private static let escape = KeyCap(id: "esc", label: "Esc", scancode: MacKeycodeMap.escape)

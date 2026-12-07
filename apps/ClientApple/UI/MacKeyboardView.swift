@@ -71,7 +71,12 @@ struct MacKeyboardView: View {
         .buttonStyle(KeyCapButtonStyle(isSpecial: face.isSpecial, isActive: isActive))
         .background(keyFrameReporter(for: face.frameName))
         .accessibilityLabel(face.spokenName)
+        .accessibilityValue(accessibilityValue(for: key.role))
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private func accessibilityValue(for role: Role) -> String {
+        role == .functionRowToggle ? functionRow.accessibilityTitle : ""
     }
 
     private func isActive(_ role: Role) -> Bool {
@@ -79,7 +84,7 @@ struct MacKeyboardView: View {
         case let .modifier(key):
             store.keyboardForwarder.onScreenModifiers.contains(key.modifier)
         case .functionRowToggle:
-            functionRow == .functionKeys
+            functionRow != .systemActions
         case .type, .system, .page:
             false
         }

@@ -6,6 +6,7 @@
     enum WorkspaceFixture: View {
         case trackpad
         case keyboard
+        case mediaKeys
         case functionKeys
         case tabletop
         case surfaceNotice
@@ -17,12 +18,16 @@
         fileprivate var inputMode: WorkspaceInputSurfaceMode {
             switch self {
             case .trackpad, .surfaceNotice: .trackpad
-            case .keyboard, .functionKeys, .tabletop: .macKeyboard
+            case .keyboard, .mediaKeys, .functionKeys, .tabletop: .macKeyboard
             }
         }
 
         fileprivate var functionRow: MacKeyboardView.FunctionRow {
-            self == .functionKeys ? .functionKeys : .systemActions
+            switch self {
+            case .mediaKeys: .mediaControls
+            case .functionKeys: .functionKeys
+            case .trackpad, .keyboard, .tabletop, .surfaceNotice: .systemActions
+            }
         }
     }
 
