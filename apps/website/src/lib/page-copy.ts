@@ -220,7 +220,7 @@ export const macAppTabs: readonly MacTab[] = [
   {
     id: "permissions",
     label: "Permissions",
-    caption: "Only Screen Recording and Accessibility. Leave Accessibility off and Vetro stays view-only.",
+    caption: "Screen Recording and Accessibility, plus Local Network access for LAN pairing. Leave Accessibility off and Vetro stays view-only.",
     lightSrc: "/screens/host-permissions-light.webp",
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,
@@ -251,7 +251,7 @@ export const steps: readonly Step[] = [
     emphasis: "start hosting",
     paragraphs: [
       [
-        text("Download the free Mac app, allow Screen Recording and Accessibility, and click Start Hosting. "),
+        text("Download the free Mac app, allow Screen Recording, Accessibility and Local Network access, and click Start Hosting. "),
         link("Download for Mac", site.dmgUrl),
         text("."),
       ],
