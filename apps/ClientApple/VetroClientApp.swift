@@ -134,10 +134,16 @@ enum ClientAppBootstrap {
 struct VetroClientApp: App {
     @State private var store: WorkspaceStore
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(ClientAppearancePreference.storageKey) private var appearanceRawValue = ClientAppearancePreference
+        .system.rawValue
     #if DEBUG
         private let showPrivacySnapshotSentinel: Bool
         private let galleryLaunch: ClientGalleryLaunch?
     #endif
+
+    private var preferredAppearance: ColorScheme? {
+        (ClientAppearancePreference(rawValue: appearanceRawValue) ?? .system).colorScheme
+    }
 
     init() {
         _store = State(initialValue: ClientAppBootstrap.makeInitialStore())
@@ -158,12 +164,14 @@ struct VetroClientApp: App {
                         store: store,
                         showPrivacySnapshotSentinel: showPrivacySnapshotSentinel
                     )
+                    .preferredColorScheme(preferredAppearance)
                     .onChange(of: scenePhase) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }
                 }
             #else
                 WorkspaceRootView(store: store)
+                    .preferredColorScheme(preferredAppearance)
                     .onChange(of: scenePhase) { _, nextPhase in
                         _ = store.applyScenePhaseChangeSynchronously(nextPhase)
                     }

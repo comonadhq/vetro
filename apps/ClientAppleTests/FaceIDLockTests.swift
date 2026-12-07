@@ -319,6 +319,45 @@ struct FaceIDLockTests {
         #expect(controller.setLockEnabled(false) == true)
         #expect(controller.isLockEnabled == false)
     }
+
+    @Test("Engaging app lock dismisses presented sheets so the unlock overlay is never covered")
+    func engagingAppLockDismissesPresentedSheets() async throws {
+        let sink = TrackingDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink)
+        let biometricPort = StubBiometricAuthPort()
+        let lockController = FaceIDLockController(
+            authPort: biometricPort,
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let store = makeConnectedStore(renderer: renderer, lockController: lockController)
+        lockController.setLockEnabled(true)
+        store.upgradePromptReason = .manual
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let host = UIHostingController(rootView: WorkspaceRootView(store: store))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+
+            try await waitUntil { host.presentedViewController != nil }
+
+            await store.handleScenePhaseChange(.background)
+            await store.handleScenePhaseChange(.active)
+            #expect(lockController.shouldBlockVideoFrames)
+
+            let dismissed = await pollUntil(timeout: .seconds(2)) {
+                host.presentedViewController == nil && store.upgradePromptReason == nil
+            }
+            #expect(dismissed)
+
+            store.tailnetSignInSheet = .signIn
+            store.upgradePromptReason = .cloudflareTunnel
+            let latePresented = await pollUntil(timeout: .milliseconds(300)) {
+                host.presentedViewController != nil
+            }
+            #expect(latePresented == false)
+        }
+    }
 }
 
 private struct PixelRGBA: Equatable {

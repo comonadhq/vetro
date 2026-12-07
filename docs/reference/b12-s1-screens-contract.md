@@ -1,9 +1,9 @@
-# B12/S1 Screens Contract
+# B12/S1 and B12/S2 Screens Contract
 
-This document maps each B12/S1 screen to its reference key.
-It gives the facts of the B12/S1 code, each with its file.
-It maps the criteria of B12/S1 to automated controls.
-The plan `docs/plans/vetro-v1/B12.md` records the decisions D1 to D18.
+This document maps each B12/S1 and B12/S2 screen to its reference key.
+It gives the facts of the B12/S1 and B12/S2 code, each with its file.
+It maps the criteria of B12/S1 and B12/S2 to automated controls.
+The plan `docs/plans/vetro-v1/B12.md` records the decisions D1 to D22.
 
 ## Reference keys
 
@@ -21,10 +21,11 @@ The references are input only. This document uses a neutral key for each referen
 | W1 | A phone workspace. The Mac screen on top and a deck below it, with a bar row and a full Mac keyboard. |
 | W2 | The same deck with a dark trackpad panel and a ring at the touch point. |
 | W3 | A foldable phone in tabletop pose. The Mac screen fills the top half, and the bar sits at the bottom edge. |
+| W4 | An iPad with a hardware keyboard. The Mac screen fills the window, with a floating More control. |
 
 ## Screen map
 
-`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 25 screens under `.build/screens/<app>/`.
+`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 42 screens under `.build/screens/<app>/`.
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
@@ -42,6 +43,23 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
 | Client | `failover-banner` | W1 | The failover banner as a glass capsule. |
+| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, Macs count badge, close button and bottom search. |
+| Client | `settings-search-empty` | P1 | The Settings search empty card for a query with 0 matches. |
+| Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
+| Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with grouped Input Check value rows. |
+| Client | `settings-security` | P1 | The Security page with the device biometry lock switch and session protection rows. |
+| Client | `settings-plan` | P1 | The Plan page with current tier rows, Upgrade button and Restore Purchases action. |
+| Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session and video decoder rows. |
+| Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
+| Client | `macs` | P2 | The Macs page with paired Mac rows, info buttons, Add Mac and Device Groups. |
+| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Mac Kind, group and Remove Mac. |
+| Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
+| Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
+| Client | `upgrade` | P1 | The Vetro Personal sheet with StoreKit plan prices, country line and Restore Purchases. |
+| Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
+| Client | `lobby` | P2 | The lobby with Settings and Pair buttons, one card of Macs and an Add Mac card. |
+| Client | `lobby-empty` | P2 | The empty lobby with the Vetro mark and one Pair a Mac button. |
+| Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |
 | Host | `remote-access-signed-out` | M2 | The same pane before sign-in. |
 | Host | `remote-access-expiring` | M2 | The same pane with a key that expires soon. |
@@ -85,6 +103,21 @@ The references are input only. This document uses a neutral key for each referen
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
 - `FailoverStatusBannerView` is a glass capsule (`apps/ClientApple/UI/FailoverStatusBannerView.swift`).
 
+## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
+
+- `SettingsIndex.settingsSearch(_:)` keeps each row whose title or keyword holds the query, in section order (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
+- `SettingsSheetView` groups the 8 destinations in 3 cards with a bottom search field (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`).
+- `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
+- `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
+- `MacsPageView`, `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
+- `WorkspaceLobbyView` shows Settings and Pair buttons, one card of Macs, an Add Mac card and an empty state with the Vetro mark (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
+- `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
+- `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
+- `HardwareInputObserverModifier` tracks connected keyboards and pointers, and `WorkspaceRootView` keeps `More` on screen in a dark overlay bar (`apps/ClientApple/Layout/WorkspaceLayoutObservers.swift`).
+- `biometryPresentation(_:)` maps `LAContextBiometryType` to Face ID, Touch ID, Optic ID or App Lock labels and glyphs (`apps/ClientApple/Security/BiometryPresentation.swift`).
+- `FaceIDLockController`, `PrivacyLockOverlayView` and `SecuritySettingsView` read `lockPresentation` instead of fixed Face ID text (`apps/ClientApple/Security/FaceIDLockController.swift`).
+
 ## Host Settings window
 
 - `HostSettingsPane.search(_:)` keeps each pane whose title or keyword holds the query, in pane order. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
@@ -115,6 +148,8 @@ The references are input only. This document uses a neutral key for each referen
 - The deck has 4 poses and 3 widths: 320, 393 and 1024 pt. In each, Disconnect, the input switch and Display and Focus show one time, in the bar or in More [criterion:DECK-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
+- In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
+- Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. Lock toggle, overlay and messages read that function [criterion:BIOMETRY-1].
 
 ## Controls
 
@@ -130,11 +165,15 @@ The references are input only. This document uses a neutral key for each referen
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The four arrow keys send 0x7B to 0x7E on each page and width" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
+| SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |
+| BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
 
 These tests also guard the screens, with no marker:
 
 - "The Pair Device code renews on the local network path when its ticket expires" in `apps/HostMacTests/HostRemoteSetupTests.swift`.
 - "Opening the General pane refreshes startup status changed in System Settings" in `apps/HostMacTests/HostReleaseLifecycleTests.swift`.
+- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Kind inference.
+- `FoldablePoseLayoutTests+HardwareInput` in `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` checks full-screen iPad layout and the overlay More bar.
 - `PrivacySnapshotUITests` in `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` makes sure that the privacy lock covers the App Switcher snapshot.
 
 The owner approves the look of each screen from its PNGs. No automated control examines the look.

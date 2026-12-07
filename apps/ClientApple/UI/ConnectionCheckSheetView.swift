@@ -2,6 +2,8 @@ import NetworkAdapters
 import SwiftUI
 import TransportCore
 
+private let palette = KitPalette.standard
+
 struct ConnectionCheckSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
@@ -10,194 +12,86 @@ struct ConnectionCheckSheetView: View {
     @State private var connectErrorMessage: String?
     @State private var cloudflareAuthHostname: String?
 
-    var body: some View {
-        NavigationStack {
-            List {
-                hostSummarySection
-                Section("Tailnet") {
-                    TailnetReachCard(store: store, host: host, onUpgrade: openUpgrade)
-                }
-                routesSection
-                if let connectErrorMessage {
-                    Section {
-                        Label(connectErrorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                }
-            }
-            .navigationTitle("Connection Check")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        store.cancelConnectionCheck()
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Run Again") {
-                        Task { await store.runConnectionCheck(for: host) }
-                    }
-                    .disabled(store.isRunningConnectionCheck)
-                }
-            }
-            .task(id: host.publicKeyHex) {
-                await store.runConnectionCheck(for: host)
-            }
-            .onDisappear {
-                store.cancelConnectionCheck()
-            }
-            .sheet(
-                isPresented: Binding(
-                    get: { cloudflareAuthHostname != nil },
-                    set: { presented in
-                        if !presented {
-                            cloudflareAuthHostname = nil
-                        }
-                    }
-                )
-            ) {
-                if let hostname = cloudflareAuthHostname {
-                    CloudflareAuthSheetView(store: store, hostname: hostname) {
-                        Task { await store.runConnectionCheck(for: host) }
-                    }
-                }
-            }
-        }
+    private var hostSubtitle: String {
+        let count = host.parsedRoutes.count
+        return "\(host.hostName) · \(count) \(count == 1 ? "route" : "routes")"
     }
 
-    private var hostSummarySection: some View {
-        Section {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(host.hostName)
-                        .font(.headline)
-                    Text("\(host.parsedRoutes.count) configured route(s)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    var body: some View {
+        KitSheet(
+            title: "Connection Check",
+            subtitle: hostSubtitle,
+            onClose: {
+                store.cancelConnectionCheck()
+                dismiss()
+            },
+            content: {
+                KitScrollPage {
+                    KitSection(header: "Tailnet") {
+                        TailnetReachCard(store: store, host: host, onUpgrade: openUpgrade)
+                    }
+                    routesSection
+                    if let connectErrorMessage {
+                        KitCard {
+                            KitRow(
+                                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                                title: connectErrorMessage
+                            )
+                        }
+                    }
+                    KitCard {
+                        KitActionRow(title: store.isRunningConnectionCheck ? "Checking..." : "Run Again") {
+                            Task { await store.runConnectionCheck(for: host) }
+                        }
+                        .disabled(store.isRunningConnectionCheck)
+                    }
                 }
-                Spacer()
-                if store.isRunningConnectionCheck {
-                    ProgressView()
+            }
+        )
+        .task(id: host.publicKeyHex) {
+            await store.runConnectionCheck(for: host)
+        }
+        .onDisappear {
+            store.cancelConnectionCheck()
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { cloudflareAuthHostname != nil },
+                set: { presented in
+                    if !presented {
+                        cloudflareAuthHostname = nil
+                    }
+                }
+            )
+        ) {
+            if let hostname = cloudflareAuthHostname {
+                CloudflareAuthSheetView(store: store, hostname: hostname) {
+                    Task { await store.runConnectionCheck(for: host) }
                 }
             }
         }
     }
 
     private var routesSection: some View {
-        Section("Routes") {
+        KitSection(header: "Routes") {
             if store.diagnosticResults.isEmpty {
                 if store.isRunningConnectionCheck {
-                    Text("Checking saved routes...")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    KitRow(title: "Checking saved routes...") {
+                        ProgressView()
+                    }
                 } else {
-                    Text("No saved routes for this Mac.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    KitRow(title: "No saved routes for this Mac.")
                 }
             } else {
                 ForEach(store.diagnosticResults) { result in
-                    routeRow(result)
+                    ConnectionCheckRouteRow(
+                        result: result,
+                        onConnect: { connect(using: result.route) },
+                        onUpgrade: { openUpgrade(for: result.route) },
+                        onConfigureCloudflare: { cloudflareAuthHostname = $0 }
+                    )
                 }
             }
-        }
-    }
-
-    private func routeRow(_ result: RouteDiagnosticResult) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(result.label, systemImage: iconName(for: result.route))
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                statusBadge(result.status)
-            }
-            Text(result.route.canonicalString)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            routeFooter(result)
-        }
-        .padding(.vertical, 4)
-    }
-
-    @ViewBuilder
-    private func routeFooter(_ result: RouteDiagnosticResult) -> some View {
-        switch result.status {
-        case .reachable:
-            Button("Connect via \(result.label)") {
-                connect(using: result.route)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-        case let .tierRestricted(reason):
-            Text(reason)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Button("Upgrade to Vetro Personal") {
-                openUpgrade(for: result.route)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        case let .authFailed(reason):
-            Text(reason)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if case let .cloudflareNamedTunnel(hostname) = result.route {
-                Button("Configure Cloudflare Access") {
-                    cloudflareAuthHostname = hostname
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-        case let .peerDeniedByHost(reason), let .unreachable(reason), let .unsupportedInRelease(reason):
-            Text(reason)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func statusBadge(_ status: RouteDiagnosticStatus) -> some View {
-        let title: String
-        let color: Color
-        switch status {
-        case let .reachable(latencyMs):
-            title = "Reachable · \(latencyMs) ms"
-            color = .green
-        case .tierRestricted:
-            title = "Vetro Personal Required"
-            color = .orange
-        case .authFailed:
-            title = "Auth Failed"
-            color = .red
-        case .peerDeniedByHost:
-            title = "Denied by Host"
-            color = .red
-        case .unreachable:
-            title = "Unreachable"
-            color = .secondary
-        case .unsupportedInRelease:
-            title = "Unavailable"
-            color = .secondary
-        }
-        return Text(title)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.16), in: Capsule())
-            .foregroundStyle(color)
-    }
-
-    private func iconName(for route: TransportRoute) -> String {
-        switch route {
-        case .localNetwork:
-            "wifi"
-        case .tailnet:
-            "network"
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            "cloud"
         }
     }
 
@@ -237,6 +131,135 @@ struct ConnectionCheckSheetView: View {
     }
 }
 
+private struct ConnectionCheckRouteRow: View {
+    let result: RouteDiagnosticResult
+    let onConnect: () -> Void
+    let onUpgrade: () -> Void
+    let onConfigureCloudflare: (String) -> Void
+
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+
+    var body: some View {
+        HStack(alignment: .top, spacing: KitMetrics.tileGap) {
+            KitGlyphTile(systemImage: glyphName, tint: glyphTint, size: tileSize)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(result.label)
+                        .font(.body)
+                        .foregroundStyle(palette.textPrimary.color)
+                    Spacer(minLength: 4)
+                    statusBadge
+                }
+                Text(result.route.canonicalString)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(palette.textSecondary.color)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let detailLine {
+                    Text(detailLine)
+                        .font(.footnote)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let action = routeAction {
+                    Button(action.title, action: action.perform)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                        .buttonStyle(.plain)
+                        .padding(.top, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 12)
+        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + tileSize + KitMetrics.tileGap)
+    }
+
+    private var glyphName: String {
+        switch result.route {
+        case .localNetwork:
+            "wifi"
+        case .tailnet:
+            "point.3.connected.trianglepath.dotted"
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            "cloud.fill"
+        }
+    }
+
+    private var glyphTint: KitTint {
+        switch result.route {
+        case .localNetwork:
+            .blue
+        case .tailnet:
+            .teal
+        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
+            .orange
+        }
+    }
+
+    private var detailLine: String? {
+        switch result.status {
+        case .reachable:
+            nil
+        case let .tierRestricted(reason),
+             let .authFailed(reason),
+             let .peerDeniedByHost(reason),
+             let .unreachable(reason),
+             let .unsupportedInRelease(reason):
+            reason
+        }
+    }
+
+    private var routeAction: (title: String, perform: () -> Void)? {
+        switch result.status {
+        case .reachable:
+            ("Connect via \(result.label)", onConnect)
+        case .tierRestricted:
+            ("Upgrade to Vetro Personal", onUpgrade)
+        case .authFailed:
+            if case let .cloudflareNamedTunnel(hostname) = result.route {
+                ("Configure Cloudflare Access", { onConfigureCloudflare(hostname) })
+            } else {
+                nil
+            }
+        case .peerDeniedByHost, .unreachable, .unsupportedInRelease:
+            nil
+        }
+    }
+
+    private var statusBadge: some View {
+        let (title, dotColor): (String, Color) = switch result.status {
+        case let .reachable(latencyMs):
+            ("Reachable · \(latencyMs) ms", KitTint.green.color)
+        case .tierRestricted:
+            ("Personal", KitTint.orange.color)
+        case .authFailed:
+            ("Auth Failed", KitTint.red.color)
+        case .peerDeniedByHost:
+            ("Denied", KitTint.red.color)
+        case .unreachable:
+            ("Unreachable", KitTint.gray.color)
+        case .unsupportedInRelease:
+            ("Unavailable", KitTint.gray.color)
+        }
+        return HStack(spacing: 5) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.textBadge.color)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(palette.badge.color, in: .capsule)
+    }
+}
+
 private struct TailnetReachCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
@@ -247,31 +270,41 @@ private struct TailnetReachCard: View {
         TailnetStallScope(phase: reach) { isStalled, onRetry in
             let summary = TailnetReachSummary(reach: reach, hostName: host.hostName, isStalled: isStalled)
             TailnetActionScope(store: store, retryHost: host, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "point.3.connected.trianglepath.dotted")
-                        .font(.title3)
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 28, height: 28)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(summary.word)
-                            .font(.subheadline.weight(.semibold))
-                        Text(summary.line)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let action = summary.action {
-                            Button(action.title) {
-                                perform(action)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .padding(.top, 2)
-                        }
+                KitRow(
+                    glyph: KitRowGlyph(
+                        systemImage: "point.3.connected.trianglepath.dotted",
+                        tint: tint(for: reach)
+                    ),
+                    title: summary.word,
+                    subtitle: summary.line
+                ) {
+                    if reach == .ready || reach == .connected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(KitTint.green.color)
+                            .accessibilityLabel("Ready")
+                    } else if reach == .contactingTailscale || reach == .findingRoute, !isStalled {
+                        ProgressView()
                     }
-                    Spacer(minLength: 0)
                 }
-                .padding(.vertical, 4)
+                if let action = summary.action {
+                    KitActionRow(title: action.title) {
+                        perform(action)
+                    }
+                }
             }
+        }
+    }
+
+    private func tint(for reach: TailnetReach) -> KitTint {
+        switch reach {
+        case .ready, .connected:
+            .green
+        case .wrongAccount, .offline, .failed:
+            .orange
+        case .lanOnly, .upgrade, .turnOn, .signIn, .renew, .finishSignIn,
+             .awaitingApproval, .contactingTailscale, .findingRoute:
+            .blue
         }
     }
 }

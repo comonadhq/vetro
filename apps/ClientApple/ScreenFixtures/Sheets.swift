@@ -88,7 +88,10 @@
         ) -> WorkspaceStore {
             let preferences = InMemoryClientPreferenceBackend()
             preferences.set(fixture == .privacyLock, forKey: FaceIDLockController.preferenceKey)
-            let lock = FaceIDLockController(preferences: preferences)
+            let lock = FaceIDLockController(
+                authPort: FixedBiometryFixturePort(biometry: .faceID),
+                preferences: preferences
+            )
             if fixture == .privacyLock {
                 lock.handleSceneWillDeactivateOrBackground(isBackground: true)
             }

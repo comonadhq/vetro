@@ -2,6 +2,8 @@ import NetworkAdapters
 import SwiftUI
 import TransportCore
 
+private let palette = KitPalette.standard
+
 struct TailnetPageView: View {
     let store: WorkspaceStore
     let onUpgrade: (UpgradePromptReason) -> Void
@@ -9,35 +11,15 @@ struct TailnetPageView: View {
     var body: some View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
             TailnetActionScope(store: store, retryHost: nil, onUpgrade: onUpgrade, onRetry: onRetry) { perform in
-                List {
-                    Section {
-                        TailnetPageStatusCard(status: store.tailnetPageStatus(isStalled: isStalled), onAction: perform)
-                        if let hint = store.tailnetExpiryHint {
-                            TailnetExpiryHintRow(hint: hint, onAction: perform)
-                        }
-                        remoteAccessToggle
-                    } footer: {
-                        if let failure = store.tailnetSignOutFailure {
-                            Label(tailnetSignOutFailureLine(failure), systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                        }
-                    }
+                KitScrollPage {
+                    statusSection(isStalled: isStalled, perform: perform)
                     deviceNameSection
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
                     }
-                    if store.isTailnetSignOutOffered {
-                        Section {
-                            Button(TailnetJoinAction.signOut.title, role: .destructive) {
-                                perform(.signOut)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    Section {} footer: {
-                        Text("Vetro is not made by Tailscale.")
-                    }
+                    signOutAndFootnoteSection(perform: perform)
                 }
+                .background(palette.canvas.color.ignoresSafeArea())
             }
         }
         .navigationTitle("Tailscale")
@@ -47,62 +29,127 @@ struct TailnetPageView: View {
         }
     }
 
-    private var remoteAccessToggle: some View {
-        Toggle(
-            isOn: Binding(
-                get: { store.isRemoteAccessOn },
-                set: { isOn in Task { await store.setRemoteAccessOn(isOn) } }
-            )
-        ) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Remote access")
-                Text("Vetro reaches your tailnet by itself. No VPN app is needed.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func statusSection(
+        isStalled: Bool,
+        perform: @escaping (TailnetJoinAction) -> Void
+    ) -> some View {
+        let status = store.tailnetPageStatus(isStalled: isStalled)
+        return KitCard {
+            KitRow(
+                glyph: KitRowGlyph(
+                    systemImage: "point.3.connected.trianglepath.dotted",
+                    tint: statusTint(for: status)
+                ),
+                title: status.title,
+                subtitle: status.line
+            ) {
+                if status.showsProgress {
+                    ProgressView()
+                }
             }
+            if let action = status.action {
+                KitActionRow(title: action.title) {
+                    perform(action)
+                }
+            }
+            if let hint = store.tailnetExpiryHint {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                    title: hint.title,
+                    subtitle: "Renew sign-in when it ends, or turn off key expiry for this device in the admin console."
+                )
+                KitActionRow(title: TailnetJoinAction.openAdminConsole.title) {
+                    perform(.openAdminConsole)
+                }
+            }
+            if let failure = store.tailnetSignOutFailure {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    title: tailnetSignOutFailureLine(failure)
+                )
+            }
+            remoteAccessToggle
         }
     }
 
+    private func statusTint(for status: TailnetPageStatus) -> KitTint {
+        switch status.word {
+        case "Connected":
+            .green
+        case "Expired", "Waiting for approval", "Offline":
+            .orange
+        default:
+            .blue
+        }
+    }
+
+    private var remoteAccessToggle: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
+            title: "Remote access",
+            subtitle: "Vetro reaches your tailnet by itself. No VPN app is needed."
+        ) {
+            Toggle(
+                "Remote access",
+                isOn: Binding(
+                    get: { store.isRemoteAccessOn },
+                    set: { isOn in Task { await store.setRemoteAccessOn(isOn) } }
+                )
+            )
+            .labelsHidden()
+        }
+    }
+
+    private var deviceNameFooter: String {
+        if let snapshot = store.tailnetStatus {
+            return tailnetDeviceNameFooter(
+                savedName: store.tailnetSettings.nodeName,
+                returnedName: snapshot.node.nodeName
+            )
+        }
+        let nodeName = TailnetNodeName.vetroNode(deviceName: store.clientDeviceName)
+        return "This device joins your tailnet as \(nodeName.rawValue)."
+    }
+
     private var deviceNameSection: some View {
-        Section {
+        KitSection(footer: deviceNameFooter) {
             TailnetDeviceNameRow(store: store)
-        } footer: {
-            if let snapshot = store.tailnetStatus {
-                Text(tailnetDeviceNameFooter(
-                    savedName: store.tailnetSettings.nodeName,
-                    returnedName: snapshot.node.nodeName
-                ))
-            } else {
-                let nodeName = TailnetNodeName.vetroNode(deviceName: store.clientDeviceName)
-                Text("This device joins your tailnet as \(nodeName.rawValue).")
-            }
         }
     }
 
     @ViewBuilder
     private func nodeSections(_ snapshot: TailnetStatusSnapshot) -> some View {
-        Section("Connection") {
+        KitSection(header: "Connection") {
             ForEach(tailnetConnectionRows(from: snapshot), id: \.title) { row in
-                LabeledContent(row.title, value: row.value)
+                KitValueRow(title: row.title, value: row.value)
             }
         }
         let hosts = store.tailnetPageHosts
         if !hosts.isEmpty {
-            Section {
+            KitSection(
+                header: "Paired Macs",
+                footer: "Direct is a straight path to the Mac, and it is the fastest. "
+                    + "Peer relay means that another of your devices carries the traffic. "
+                    + "Relay means that a Tailscale relay server carries the traffic. "
+                    + "Idle means that no traffic flows now. Offline means that the Mac is not on the tailnet."
+            ) {
                 ForEach(hosts) { host in
-                    LabeledContent(host.nodeName, value: host.pathWord)
+                    KitValueRow(title: host.nodeName, value: host.pathWord)
                 }
-            } header: {
-                Text("Paired Macs")
-            } footer: {
-                Text(
-                    "Direct is a straight path to the Mac, and it is the fastest. "
-                        + "Peer relay means that another of your devices carries the traffic. "
-                        + "Relay means that a Tailscale relay server carries the traffic. "
-                        + "Idle means that no traffic flows now. Offline means that the Mac is not on the tailnet."
-                )
             }
+        }
+    }
+
+    @ViewBuilder
+    private func signOutAndFootnoteSection(perform: @escaping (TailnetJoinAction) -> Void) -> some View {
+        if store.isTailnetSignOutOffered {
+            KitSection(footer: "Vetro is not made by Tailscale.") {
+                KitActionRow(title: TailnetJoinAction.signOut.title, role: .destructive) {
+                    perform(.signOut)
+                }
+            }
+        } else {
+            KitFooter(text: "Vetro is not made by Tailscale.")
         }
     }
 }
@@ -118,10 +165,8 @@ private struct TailnetDeviceNameRow: View {
     }
 
     var body: some View {
-        LabeledContent("Device name") {
+        KitFieldRow(title: "Device name") {
             TextField("Device name", text: $draft)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondary)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
@@ -146,71 +191,5 @@ private struct TailnetDeviceNameRow: View {
             await store.renameTailnetDevice(to: name)
             draft = store.clientDeviceName
         }
-    }
-}
-
-private struct TailnetExpiryHintRow: View {
-    let hint: TailnetExpiryHint
-    let onAction: (TailnetJoinAction) -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "clock.badge.exclamationmark")
-                .font(.title3)
-                .foregroundStyle(.orange)
-                .frame(width: 36, height: 36)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(hint.title)
-                    .font(.subheadline.weight(.semibold))
-                Text("Renew sign-in when it ends, or turn off key expiry for this device in the admin console.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(TailnetJoinAction.openAdminConsole.title) {
-                    onAction(.openAdminConsole)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .padding(.top, 2)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-private struct TailnetPageStatusCard: View {
-    let status: TailnetPageStatus
-    let onAction: (TailnetJoinAction) -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 36, height: 36)
-                .background(Color(.tertiarySystemFill), in: Circle())
-            VStack(alignment: .leading, spacing: 4) {
-                Text(status.title)
-                    .font(.headline)
-                Text(status.line)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let action = status.action {
-                    Button(action.title) {
-                        onAction(action)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .padding(.top, 4)
-                }
-            }
-            Spacer(minLength: 0)
-            if status.showsProgress {
-                ProgressView()
-            }
-        }
-        .padding(.vertical, 4)
     }
 }

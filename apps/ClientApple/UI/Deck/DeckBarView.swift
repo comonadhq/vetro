@@ -2,6 +2,12 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct DeckToggleAction {
+    let title: String
+    let systemImage: String
+    let perform: @MainActor () -> Void
+}
+
 struct DeckBarView: View {
     let bar: DeckBar
     let store: WorkspaceStore
@@ -9,6 +15,7 @@ struct DeckBarView: View {
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
     let performTailnetAction: (TailnetJoinAction) -> Void
+    var deckToggle: DeckToggleAction?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -90,13 +97,60 @@ struct DeckBarView: View {
     }
 
     private var moreMenu: some View {
+        DeckMoreMenuButton(
+            actions: bar.more,
+            store: store,
+            buttonSize: buttonSize,
+            onOpenInputCheck: onOpenInputCheck,
+            onOpenConnectionCheck: onOpenConnectionCheck,
+            performTailnetAction: performTailnetAction,
+            deckToggle: deckToggle
+        )
+    }
+
+    private func perform(_ action: DeckAction) {
+        DeckActionRunner.perform(
+            action,
+            store: store,
+            onOpenInputCheck: onOpenInputCheck,
+            onOpenConnectionCheck: onOpenConnectionCheck,
+            performTailnetAction: performTailnetAction
+        )
+    }
+
+    private func title(of action: DeckAction) -> String {
+        DeckActionRunner.title(of: action, store: store)
+    }
+
+    private func systemImage(of action: DeckAction) -> String {
+        DeckActionRunner.systemImage(of: action, store: store)
+    }
+}
+
+struct DeckMoreMenuButton: View {
+    let actions: [DeckAction]
+    let store: WorkspaceStore
+    let buttonSize: CGFloat
+    let onOpenInputCheck: () -> Void
+    let onOpenConnectionCheck: (() -> Void)?
+    let performTailnetAction: (TailnetJoinAction) -> Void
+    var deckToggle: DeckToggleAction?
+
+    var body: some View {
         Menu {
             Section {
-                ForEach(bar.more.filter { $0 != .disconnect }, id: \.self) { action in
+                if let deckToggle {
+                    Button {
+                        deckToggle.perform()
+                    } label: {
+                        Label(deckToggle.title, systemImage: deckToggle.systemImage)
+                    }
+                }
+                ForEach(actions.filter { $0 != .disconnect }, id: \.self) { action in
                     menuButton(action)
                 }
             }
-            if bar.more.contains(.disconnect) {
+            if actions.contains(.disconnect) {
                 Section {
                     menuButton(.disconnect)
                 }
@@ -115,14 +169,32 @@ struct DeckBarView: View {
 
     private func menuButton(_ action: DeckAction) -> some View {
         Button(role: action == .disconnect ? .destructive : nil) {
-            perform(action)
+            DeckActionRunner.perform(
+                action,
+                store: store,
+                onOpenInputCheck: onOpenInputCheck,
+                onOpenConnectionCheck: onOpenConnectionCheck,
+                performTailnetAction: performTailnetAction
+            )
         } label: {
-            Label(title(of: action), systemImage: systemImage(of: action))
+            Label(
+                DeckActionRunner.title(of: action, store: store),
+                systemImage: DeckActionRunner.systemImage(of: action, store: store)
+            )
         }
         .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
     }
+}
 
-    private func perform(_ action: DeckAction) {
+enum DeckActionRunner {
+    @MainActor
+    static func perform(
+        _ action: DeckAction,
+        store: WorkspaceStore,
+        onOpenInputCheck: () -> Void,
+        onOpenConnectionCheck: (() -> Void)?,
+        performTailnetAction: (TailnetJoinAction) -> Void
+    ) {
         switch action {
         case .inputSwitch:
             store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
@@ -143,7 +215,8 @@ struct DeckBarView: View {
         }
     }
 
-    private func title(of action: DeckAction) -> String {
+    @MainActor
+    static func title(of action: DeckAction, store: WorkspaceStore) -> String {
         switch action {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"
@@ -155,7 +228,8 @@ struct DeckBarView: View {
         }
     }
 
-    private func systemImage(of action: DeckAction) -> String {
+    @MainActor
+    static func systemImage(of action: DeckAction, store: WorkspaceStore) -> String {
         switch action {
         case .inputSwitch: "rectangle.and.hand.point.up.left"
         case .zoom: "plus.magnifyingglass"

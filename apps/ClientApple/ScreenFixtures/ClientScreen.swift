@@ -16,6 +16,23 @@
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
         case failoverBanner = "failover-banner"
+        case settings
+        case settingsSearchEmpty = "settings-search-empty"
+        case settingsGeneral = "settings-general"
+        case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
+        case settingsSecurity = "settings-security"
+        case settingsPlan = "settings-plan"
+        case settingsDiagnostics = "settings-diagnostics"
+        case settingsAbout = "settings-about"
+        case macs
+        case macDetails = "mac-details"
+        case tailscalePage = "tailscale-page"
+        case tailnetJoinCard = "tailnet-join-card"
+        case upgrade
+        case connectionCheck = "connection-check"
+        case lobby
+        case lobbyEmpty = "lobby-empty"
+        case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
     struct ClientGalleryLaunch {
@@ -55,6 +72,23 @@
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
             case .failoverBanner: SheetFixture.failoverBanner
+            case .settings: SettingsFixture.root
+            case .settingsSearchEmpty: SettingsFixture.searchEmpty
+            case .settingsGeneral: SettingsFixture.general
+            case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
+            case .settingsSecurity: SettingsFixture.security
+            case .settingsPlan: SettingsFixture.plan
+            case .settingsDiagnostics: SettingsFixture.diagnostics
+            case .settingsAbout: SettingsFixture.about
+            case .macs: MacsFixture.list
+            case .macDetails: MacsFixture.details
+            case .tailscalePage: TailnetFixture.page
+            case .tailnetJoinCard: TailnetFixture.joinCard
+            case .upgrade: TailnetFixture.upgrade
+            case .connectionCheck: TailnetFixture.connectionCheck
+            case .lobby: LobbyFixture.populated
+            case .lobbyEmpty: LobbyFixture.empty
+            case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }
     }

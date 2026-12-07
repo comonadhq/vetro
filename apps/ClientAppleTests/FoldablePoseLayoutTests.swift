@@ -258,7 +258,7 @@ struct FoldablePoseLayoutTests {
     }
 }
 
-private extension FoldablePoseLayoutTests {
+extension FoldablePoseLayoutTests {
     func assertMountedWorkspaceHasNoOverlap(
         store: WorkspaceStore,
         observation: FoldObservation,
