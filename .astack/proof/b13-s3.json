@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "change": "b13-s3-storekit-ios27-failover-model",
+  "base": "f46baa11a4b4eb249d63b647f6b94b272a130558",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": ".astack/proof/b13-s2.json",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": ".astack/proof/b13-s3.json",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "obligation": "IOS27-FLUSH-1"
+    },
+    {
+      "path": "apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift",
+      "obligation": "STOREKIT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/VideoDisplaySurfaceView.swift",
+      "obligation": "IOS27-FLUSH-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/AVSampleBufferDisplaySink.swift",
+      "obligation": "IOS27-FLUSH-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+      "obligation": "IOS27-FLUSH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitPrices.swift",
+      "obligation": "STOREKIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
+      "obligation": "STOREKIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests+UpgradeSheet.swift",
+      "obligation": "STOREKIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTierAndGroupsTests.swift",
+      "obligation": "STOREKIT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift",
+      "obligation": "IOS27-FLUSH-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": "docs/reference/b04-s1-failover-contract.md",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": "formal/TransportFailoverSafety.cfg",
+      "obligation": "FAILOVER-MODEL-1"
+    },
+    {
+      "path": "formal/TransportFailoverSafety.tla",
+      "obligation": "FAILOVER-MODEL-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/FailoverPlanner.swift",
+      "symbol": "FailoverPlanner"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Transport Route",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "Failover never dials or installs a route outside the allowed route set of the active Host",
+        "modelRef": "DisallowedRoutesNeverDialed"
+      },
+      {
+        "name": "OrderedRouteProbe installs the highest-priority succeeding eligible route with zero duplicate installs",
+        "modelRef": "OrderedRoutePriority"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0010-pricing-v2.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "STOREKIT-1",
+        "IOS27-FLUSH-1",
+        "FAILOVER-MODEL-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostAllowance",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "HostAllowance"
+        }
+      },
+      {
+        "name": "RouteAccess",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "RouteAccess"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "routeAccess",
+        "from": "HostAllowance",
+        "to": "RouteAccess",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "routeAccess"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on HostAllowance, RouteAccess, ClientEntitlementSnapshot, and DisplayLayerStatus",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/RouteAccess.swift"
+  },
+  "abstraction": {
+    "hides": "StoreKit 2 observer teardown synchronization, synchronous AVSampleBufferDisplayLayer replacement on privacy flush, and per-Host allowed route sets in the failover safety model",
+    "callersKnow": [
+      "StoreKitEntitlementAdapter.stopObservingUpdates awaits exit of its cancelled Transaction.updates task before returning",
+      "AVSampleBufferDisplaySink.flushAndRemoveDisplayedImage replaces its AVSampleBufferDisplayLayer synchronously so displayedPixelBuffer() is nil on iOS 26.5 and iOS 27.2",
+      "HardwareVideoRenderer bumps displayLayerRevision and DisplayLayerContainerView holds attachedLayer weakly so SwiftUI rebinds the replacement layer while the old layer deallocates",
+      "TransportFailoverSafety models per-Host allowedRoutes matching routeAccess and enforces DisallowedRoutesNeverDialed under TLC"
+    ],
+    "deletionTest": "Without synchronous display-layer replacement in AVSampleBufferDisplaySink, iOS 27 retains the last decoded CVPixelBuffer after privacy blanking. Without per-Host allowedRoutes in TransportFailoverSafety, TLC cannot distinguish a Free included Host dialing Tailscale from dialing Cloudflare.",
+    "alternatives": [
+      {
+        "name": "Weaken or skip displayedPixelBuffer() == nil checks on iOS 27",
+        "rejectedBecause": "B13 D20 requires fixing the video layer root cause so both privacy cover and pixel buffer clearing hold on iOS 27"
+      },
+      {
+        "name": "Add sleeps or retries around StoreKit tier and storefront assertions",
+        "rejectedBecause": "B13 D1 requires removing teardown, transaction update, and storefront races at their root cause"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "routeAccess"
+        },
+        "modelAction": "StartProbe"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "preferred"
+        },
+        "modelAction": "InstallWinner"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/FailoverPlanner.swift",
+          "symbol": "resetForNetworkChange"
+        },
+        "modelAction": "ResetCycleOnPathChange"
+      }
+    ],
+    "omitted": [
+      "The failover model omits StoreKit 2 XPC transactions and storefront overrides. ClientTierAndGroupsTests and ClientTierAndGroupsTests+StoreKitSession cover them on iOS 26.5 and iOS 27.2",
+      "The failover model omits AVSampleBufferDisplayLayer pixel buffers and UIWindow privacy covers. FaceIDLockTests and FaceIDLockTests+PrivacyFlush cover them on iOS 26.5 and iOS 27.2"
+    ]
+  },
+  "model": {
+    "module": "formal/TransportFailoverSafety.tla",
+    "config": "formal/TransportFailoverSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Four routes (1 LAN, 2 Tailscale, 3 Cloudflare Named, 4 Cloudflare Quick), two Hosts (included, extra), three tiers (free, personal, selfBuilt), two epochs, and two capture sub-epochs"
+    ],
+    "fairness": [
+      "WF_vars(FlushPendingRelease)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "DisallowedRoutesNeverDialed",
+      "OrderedRoutePriority",
+      "SymmetricTeardownAndInputRelease",
+      "EpochFencedCongestion"
+    ],
+    "properties": [
+      "DroppedInputsEventuallyRelease"
+    ]
+  },
+  "negative": {
+    "file": "formal/TransportFailoverSafety.tla",
+    "action": "StartProbe",
+    "original": "    /\\ probeState[r] = \"idle\"\n    /\\ EligibleRoute(r)\n",
+    "replacement": "    /\\ probeState[r] = \"idle\"\n    /\\ (EligibleRoute(r) \\/ (tier = \"free\" /\\ activeHost = \"included\" /\\ r \\in TunnelRoutes))\n",
+    "defect": "Letting a Free included Host probe Cloudflare Tunnel routes violates DisallowedRoutesNeverDialed",
+    "expect": {
+      "kind": "invariant",
+      "name": "DisallowedRoutesNeverDialed"
+    }
+  },
+  "limits": [
+    "The finite model proves per-Host routeAccess gating, priority order, symmetric Dual-WSS teardown, and epoch-fenced congestion updates across 28,838 distinct states.",
+    "iOS 27.2 storekitd caches Sandbox on the first app process when no Octane configuration exists on disk yet, so the newest-iOS CI job primes SKTestSession before running the full Client suites.",
+    "Walk A real-hardware #70 bursts stay in B13/S4 per B13 D24."
+  ]
+}
