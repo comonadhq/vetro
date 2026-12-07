@@ -1,25 +1,137 @@
 #if DEBUG
+    import CryptoNoise
+    import Foundation
+    import NetworkAdapters
     import SwiftUI
+    import TransportCore
 
     enum LobbyFixture: View {
         case populated
         case empty
 
         var body: some View {
-            KitSheet(title: title) {} content: {
-                KitScrollPage {
-                    KitSection {
-                        KitRow(title: title, subtitle: "Placeholder fixture")
-                    }
+            LobbyFixtureScreen(fixture: self)
+        }
+    }
+
+    private struct LobbyFixtureScreen: View {
+        private static let fixtureNow: Int64 = 1_796_620_000
+        private static let studioKey = NoisePrivateKey().publicKey.hexString
+        private static let bookKey = NoisePrivateKey().publicKey.hexString
+
+        let fixture: LobbyFixture
+        private let hostStore: PairedHostStore
+        private let studioHost: PairedHostRecord
+        private let laptopHost: PairedHostRecord
+        @State private var store: WorkspaceStore
+
+        init(fixture: LobbyFixture) {
+            self.fixture = fixture
+            let backend = InMemoryClientKeychainBackend()
+            hostStore = PairedHostStore(backend: backend)
+            studioHost = PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: Self.studioKey,
+                endpoints: [
+                    "lan://192.168.1.24:47800",
+                    "ts://studio-vetro.tail1a2b3.ts.net"
+                ],
+                pairedAtUnixSeconds: Self.fixtureNow - 86400,
+                lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
+                stableNodeID: "nStudio1CNTRL"
+            )
+            laptopHost = PairedHostRecord(
+                hostName: "MacBook Pro",
+                publicKeyHex: Self.bookKey,
+                endpoints: [
+                    "lan://192.168.1.31:47800"
+                ],
+                pairedAtUnixSeconds: Self.fixtureNow - 43200,
+                lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
+            )
+            let store = Self.makeStore(backend: backend, hostStore: hostStore)
+            if fixture == .populated {
+                Self.seedRunningTailnet(in: store)
+            }
+            _store = State(initialValue: store)
+        }
+
+        var body: some View {
+            WorkspaceLobbyView(
+                store: store,
+                onOpenSettings: {},
+                onOpenPairing: {},
+                onOpenMacDetails: { _ in },
+                onOpenConnectionCheck: { _ in },
+                onOpenCloudflareAuth: { _ in },
+                onOpenUpgrade: { _ in }
+            )
+            .task {
+                guard fixture == .populated else {
+                    return
                 }
+                _ = try? await hostStore.saveHost(studioHost)
+                _ = try? await hostStore.saveHost(laptopHost)
+                await store.loadPairedHosts()
             }
         }
 
-        private var title: String {
-            switch self {
-            case .populated: "Vetro"
-            case .empty: "No Paired Macs"
+        private static func makeStore(
+            backend: InMemoryClientKeychainBackend,
+            hostStore: PairedHostStore
+        ) -> WorkspaceStore {
+            let suiteName = "uk.co.comonad.vetro.fixture.lobby.\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+            defaults.removePersistentDomain(forName: suiteName)
+            let settings = ClientTailnetSettings(defaults: defaults)
+            settings.setRemoteAccessOn(true)
+            settings.setHasStoredSignIn(true)
+            settings.setDeviceName("iPhone 17 Pro")
+            return WorkspaceStore(
+                hostStore: hostStore,
+                identityStore: ClientIdentityStore(backend: backend),
+                groupStore: DeviceGroupStore(backend: backend),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+                faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+                enableBonjour: false,
+                clock: { fixtureNow },
+                tailnetSettings: settings,
+                networkPathMonitor: nil
+            )
+        }
+
+        private static func seedRunningTailnet(in store: WorkspaceStore) {
+            guard let selfID = try? TailnetStableNodeID(validating: "nClient1CNTRL"),
+                  let nodeName = try? TailnetNodeName(validating: "iphone-17-pro-vetro"),
+                  let studioID = try? TailnetStableNodeID(validating: "nStudio1CNTRL")
+            else {
+                return
             }
+            let selfNode = TailnetSelf(
+                stableNodeID: selfID,
+                nodeName: nodeName,
+                account: TailnetAccount(
+                    loginName: "alex@example.com",
+                    tailnetName: "alex@example.com",
+                    magicDNSSuffix: "tail1a2b3.ts.net"
+                ),
+                addresses: ["100.84.12.19"],
+                keyExpiry: nil
+            )
+            store.tailnetNodeState = .running(selfNode)
+            store.tailnetRouteTests[studioKey] = .passed
+            store.tailnetStatus = TailnetStatusSnapshot(
+                node: selfNode,
+                homeRelayRegion: "Frankfurt (fra)",
+                peers: [
+                    TailnetPeerSnapshot(
+                        stableNodeID: studioID,
+                        dnsName: "studio-vetro.tail1a2b3.ts.net.",
+                        path: .direct
+                    )
+                ],
+                readAt: Date()
+            )
         }
     }
 #endif

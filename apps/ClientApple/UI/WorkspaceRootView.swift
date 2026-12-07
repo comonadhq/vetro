@@ -3,6 +3,15 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+private enum PendingRootSheet {
+    case pairing
+    case groupManager
+    case connectionCheck(PairedHostRecord)
+    case cloudflareAuth(String)
+    case upgrade(UpgradePromptReason)
+    case tailnetSignIn(TailnetSignInSheet)
+}
+
 struct WorkspaceRootView: View {
     private static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
@@ -15,6 +24,9 @@ struct WorkspaceRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.displayScale) private var displayScale
+    @State private var showingSettingsSheet = false
+    @State private var detailsHost: PairedHostRecord?
+    @State private var pendingSheet: PendingRootSheet?
     @State private var showingPairingSheet = false
     @State private var showingInputCheck = false
     @State private var showingGroupManager = false
@@ -24,7 +36,9 @@ struct WorkspaceRootView: View {
     @State private var observedHingeAngleDegrees: Double?
 
     private var isAnyModalPresented: Bool {
-        showingPairingSheet
+        showingSettingsSheet
+            || detailsHost != nil
+            || showingPairingSheet
             || showingInputCheck
             || showingGroupManager
             || store.tailnetSignInSheet != nil
@@ -52,13 +66,12 @@ struct WorkspaceRootView: View {
                 } else {
                     WorkspaceLobbyView(
                         store: store,
-                        onOpenInputCheck: { showingInputCheck = true },
+                        onOpenSettings: { showingSettingsSheet = true },
                         onOpenPairing: { showingPairingSheet = true },
-                        onOpenGroupManager: { showingGroupManager = true },
+                        onOpenMacDetails: { detailsHost = $0 },
                         onOpenConnectionCheck: { connectionCheckHost = $0 },
                         onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
-                        onOpenUpgrade: { store.upgradePromptReason = $0 },
-                        onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
+                        onOpenUpgrade: { store.upgradePromptReason = $0 }
                     )
                 }
             }
@@ -90,6 +103,27 @@ struct WorkspaceRootView: View {
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
             }
+        }
+        .sheet(isPresented: $showingSettingsSheet, onDismiss: presentPendingSheet) {
+            SettingsSheetView(
+                store: store,
+                onOpenPairing: { queueAfterSettings(.pairing) },
+                onOpenGroupManager: { queueAfterSettings(.groupManager) },
+                onOpenConnectionCheck: { queueAfterSettings(.connectionCheck($0)) },
+                onOpenCloudflareAuth: { queueAfterSettings(.cloudflareAuth($0)) },
+                onOpenUpgrade: { queueAfterSettings(.upgrade($0)) },
+                onOpenTailnetSignIn: { queueAfterSettings(.tailnetSignIn($0)) }
+            )
+        }
+        .sheet(item: $detailsHost, onDismiss: presentPendingSheet) { host in
+            MacDetailsSheetView(
+                store: store,
+                host: host,
+                onOpenConnectionCheck: { queueAfterDetails(.connectionCheck(host)) },
+                onOpenCloudflareAuth: { queueAfterDetails(.cloudflareAuth($0)) },
+                onOpenUpgrade: { queueAfterDetails(.upgrade($0)) },
+                onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
+            )
         }
         .sheet(isPresented: $showingPairingSheet) {
             PairingSheetView(store: store)
@@ -271,6 +305,37 @@ struct WorkspaceRootView: View {
 }
 
 private extension WorkspaceRootView {
+    func queueAfterSettings(_ next: PendingRootSheet) {
+        pendingSheet = next
+        showingSettingsSheet = false
+    }
+
+    func queueAfterDetails(_ next: PendingRootSheet) {
+        pendingSheet = next
+        detailsHost = nil
+    }
+
+    func presentPendingSheet() {
+        guard let next = pendingSheet else {
+            return
+        }
+        pendingSheet = nil
+        switch next {
+        case .pairing:
+            showingPairingSheet = true
+        case .groupManager:
+            showingGroupManager = true
+        case let .connectionCheck(host):
+            connectionCheckHost = host
+        case let .cloudflareAuth(hostname):
+            cloudflareAuthHostname = hostname
+        case let .upgrade(reason):
+            store.upgradePromptReason = reason
+        case let .tailnetSignIn(sheet):
+            store.tailnetSignInSheet = sheet
+        }
+    }
+
     func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
         let badge: WorkspaceAccessBadge? = if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
             .readOnly
