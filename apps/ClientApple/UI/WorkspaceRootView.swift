@@ -398,6 +398,7 @@ private extension WorkspaceRootView {
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         }
+        .environment(\.colorScheme, .dark)
         .padding(12)
     }
 
