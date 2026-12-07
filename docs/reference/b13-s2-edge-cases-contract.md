@@ -37,10 +37,12 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 ## Client walk trace and Diagnostics export
 
-- `WalkTraceRecorder` records monotonic nanosecond frame present times and input-to-present latencies when `isEnabled` is true (`apps/ClientApple/Diagnostics/WalkTrace.swift`).
+- `WalkTraceRecorder` records monotonic nanosecond frame present times and input-to-next-frame times when `isEnabled` is true (`apps/ClientApple/Diagnostics/WalkTrace.swift`).
 - `WalkTraceRecorder` is off by default and records zero timestamps while off.
-- `HardwareVideoRenderer` calls `walkTrace.recordFramePresented()` only when `reconcilePresentedSurfaceRevision` confirms display readiness, so dropped frames add zero present times (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
-- `WorkspaceStore.recordDispatchedInput` calls `videoRenderer.walkTrace.recordInputSent()` (`apps/ClientApple/State/WorkspaceStore+Policy.swift`).
+- `DisplayPresentationObserver` reads `AVVideoPerformanceMetrics` on display refresh ticks while tracing is on (`apps/ClientApple/Video/DisplayPresentationObserver.swift`).
+- `HardwareVideoRenderer` records a present time only on `onFramePresented` callbacks, so delayed or dropped frames add zero false times (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
+- `WalkTraceExport` labels its latency scope as input-to-next-frame and relies on the 240 fps camera spot check for end-to-end latency in `#10`.
+- `WorkspaceStore` calls `videoRenderer.walkTrace.recordInputSent()` in both ordinary and release input dispatch paths (`apps/ClientApple/State/WorkspaceStore+Policy.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
 - `DiagnosticsSettingsView` shows a Walk Trace toggle, live counts, p95 figures, a `ShareLink` JSON export, and a Reset Trace action (`apps/ClientApple/UI/Settings/DiagnosticsSettingsView.swift`).
 
 ## Host test defaults cleanup

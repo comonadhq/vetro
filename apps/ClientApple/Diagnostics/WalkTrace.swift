@@ -31,15 +31,19 @@ struct WalkTraceSummary: Equatable, Sendable, Codable {
     let frameCount: Int
     let inputCount: Int
     let p95FrameIntervalMs: Double?
-    let p95InputToPresentMs: Double?
+    let p95InputToNextFrameMs: Double?
 }
 
 struct WalkTraceExport: Equatable, Sendable, Codable {
+    static let clientInputToNextFrameScope =
+        "client-input-to-next-frame; use 240 fps camera spot check for end-to-end latency"
+
     let version: Int
+    let latencyScope: String
     let summary: WalkTraceSummary
     let framePresentTimesNs: [UInt64]
     let inputTimesNs: [UInt64]
-    let inputToPresentTimesNs: [UInt64]
+    let inputToNextFrameTimesNs: [UInt64]
 }
 
 @MainActor
@@ -50,7 +54,7 @@ final class WalkTraceRecorder {
     private(set) var isEnabled: Bool
     private(set) var framePresentTimesNs: [UInt64] = []
     private(set) var inputTimesNs: [UInt64] = []
-    private(set) var inputToPresentTimesNs: [UInt64] = []
+    private(set) var inputToNextFrameTimesNs: [UInt64] = []
 
     @ObservationIgnored private let nowNanoseconds: NowNanoseconds
     @ObservationIgnored private var pendingInputTimesNs: [UInt64] = []
@@ -75,7 +79,7 @@ final class WalkTraceRecorder {
     func reset() {
         framePresentTimesNs.removeAll()
         inputTimesNs.removeAll()
-        inputToPresentTimesNs.removeAll()
+        inputToNextFrameTimesNs.removeAll()
         pendingInputTimesNs.removeAll()
     }
 
@@ -97,7 +101,7 @@ final class WalkTraceRecorder {
         if !pendingInputTimesNs.isEmpty {
             for inputNs in pendingInputTimesNs {
                 let latencyNs = presentNs >= inputNs ? presentNs - inputNs : 0
-                inputToPresentTimesNs.append(latencyNs)
+                inputToNextFrameTimesNs.append(latencyNs)
             }
             pendingInputTimesNs.removeAll(keepingCapacity: true)
         }
@@ -105,22 +109,23 @@ final class WalkTraceRecorder {
 
     var summary: WalkTraceSummary {
         let frameIntervalsMs = computeFrameIntervalsMs()
-        let inputLatenciesMs = inputToPresentTimesNs.map { Double($0) / 1_000_000.0 }
+        let inputLatenciesMs = inputToNextFrameTimesNs.map { Double($0) / 1_000_000.0 }
         return WalkTraceSummary(
             frameCount: framePresentTimesNs.count,
-            inputCount: inputToPresentTimesNs.count,
+            inputCount: inputToNextFrameTimesNs.count,
             p95FrameIntervalMs: Self.nearestRankPercentile(frameIntervalsMs, percentile: 0.95),
-            p95InputToPresentMs: Self.nearestRankPercentile(inputLatenciesMs, percentile: 0.95)
+            p95InputToNextFrameMs: Self.nearestRankPercentile(inputLatenciesMs, percentile: 0.95)
         )
     }
 
     func makeExport() -> WalkTraceExport {
         WalkTraceExport(
             version: 1,
+            latencyScope: WalkTraceExport.clientInputToNextFrameScope,
             summary: summary,
             framePresentTimesNs: framePresentTimesNs,
             inputTimesNs: inputTimesNs,
-            inputToPresentTimesNs: inputToPresentTimesNs
+            inputToNextFrameTimesNs: inputToNextFrameTimesNs
         )
     }
 

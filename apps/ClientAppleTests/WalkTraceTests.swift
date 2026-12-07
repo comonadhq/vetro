@@ -136,13 +136,14 @@ struct WalkTraceTests {
         let exportedData = try trace.exportJSONData()
         let exported = try JSONDecoder().decode(WalkTraceExport.self, from: exportedData)
 
+        #expect(exported.latencyScope == WalkTraceExport.clientInputToNextFrameScope)
         #expect(exported.framePresentTimesNs.count == 300)
         #expect(exported.inputTimesNs.count == 20)
-        #expect(exported.inputToPresentTimesNs.count == 20)
+        #expect(exported.inputToNextFrameTimesNs.count == 20)
         #expect(exported.summary.frameCount == 300)
         #expect(exported.summary.inputCount == 20)
         #expect(exported.summary.p95FrameIntervalMs == 44.5)
-        #expect(exported.summary.p95InputToPresentMs == 19.0)
+        #expect(exported.summary.p95InputToNextFrameMs == 19.0)
     }
 
     @Test("With the walk trace off, the renderer records zero present times and zero inputs")
@@ -161,9 +162,9 @@ struct WalkTraceTests {
 
         #expect(trace.framePresentTimesNs.isEmpty)
         #expect(trace.inputTimesNs.isEmpty)
-        #expect(trace.inputToPresentTimesNs.isEmpty)
+        #expect(trace.inputToNextFrameTimesNs.isEmpty)
         #expect(trace.summary.p95FrameIntervalMs == nil)
-        #expect(trace.summary.p95InputToPresentMs == nil)
+        #expect(trace.summary.p95InputToNextFrameMs == nil)
     }
 
     @Test("A ready sink that delays or drops frames records only actual presentation times")

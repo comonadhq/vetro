@@ -31,7 +31,8 @@ struct DiagnosticsSettingsView: View {
 
             KitSection(
                 header: "Walk Trace",
-                footer: "Records frame present and input times in memory for local export."
+                footer: "Records frame present and input-to-next-frame times locally. " +
+                    "Use a 240 fps camera spot check for end-to-end latency."
             ) {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .blue),
@@ -50,8 +51,8 @@ struct DiagnosticsSettingsView: View {
                 KitValueRow(title: "Recorded Inputs", value: "\(traceSummary.inputCount)")
                 KitValueRow(title: "p95 Frame Interval", value: formattedMilliseconds(traceSummary.p95FrameIntervalMs))
                 KitValueRow(
-                    title: "p95 Input to Present",
-                    value: formattedMilliseconds(traceSummary.p95InputToPresentMs)
+                    title: "p95 Input to Next Frame",
+                    value: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
                 )
                 ShareLink(
                     item: trace.exportJSONString(),
