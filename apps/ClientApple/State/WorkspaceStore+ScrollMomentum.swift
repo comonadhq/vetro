@@ -148,6 +148,13 @@ extension WorkspaceStore {
         else {
             return nil
         }
+        switch resolvedEvent {
+        case let .pointerButton(_, _, normalizedX, normalizedY),
+             let .pointerMove(normalizedX, normalizedY):
+            lastDispatchedPointerPosition = (normalizedX, normalizedY)
+        case .key, .scroll, .dictatedText, .systemAction, .contentZoom:
+            break
+        }
         return frame
     }
 

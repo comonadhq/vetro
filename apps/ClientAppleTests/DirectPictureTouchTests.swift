@@ -395,6 +395,41 @@ extension DirectPictureTouchTests {
         #expect(abs(upX - 0.375) < 0.01)
         #expect(abs(upY - 0.5) < 0.01)
     }
+
+    @Test("Forwarded button release updates last dispatched pointer coordinate for later blocked cleanup")
+    func forwardedButtonReleaseUpdatesLastDispatchedPointerPosition() async throws {
+        let (store, transport) = try await makeConnectedStore(pauseFirstInput: false)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let view = IndirectPointerCaptureUIView(store: store)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
+        view.touchesBegan([finger], with: nil)
+        finger.location = CGPoint(x: 120, y: 90)
+        view.touchesMoved([finger], with: nil)
+        let size = view.bounds.size
+        await store.handleIndirectPointerBegan(location: CGPoint(x: 120, y: 90), in: size, buttons: [.right])
+        await store.handleIndirectPointerEnded(location: CGPoint(x: 200, y: 90), in: size, remainingButtons: [])
+
+        store.displayFocusState.pendingRequestID = UUID()
+        finger.location = CGPoint(x: 280, y: 90)
+        view.touchesEnded([finger], with: nil)
+        await store.sendQueueTail?.value
+
+        let inputs = await transport.sentSurfaceInputs
+        let leftUp = inputs.first {
+            if case .pointerButton(.left, false, _, _) = $0.event {
+                return true
+            }
+            return false
+        }
+        guard case let .pointerButton(.left, false, upX, upY) = leftUp?.event else {
+            Issue.record("Expected left button release, got \(inputs)")
+            return
+        }
+        #expect(abs(upX - 0.625) < 0.01)
+        #expect(abs(upY - 0.5) < 0.01)
+    }
 }
 
 private final class SyntheticDirectTouch: UITouch {
