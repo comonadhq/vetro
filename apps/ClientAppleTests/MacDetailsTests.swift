@@ -238,6 +238,64 @@ struct MacDetailsTests {
             Issue.record("Expected failed connectionState, got \(store.connectionState)")
         }
     }
+
+    @Test("Device group selection routes tier denials through onOpenUpgrade and assigns when entitled")
+    func groupSelectionRoutesDenialsThroughCallback() async throws {
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800"],
+            pairedAtUnixSeconds: 1_796_558_400,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let freeBackend = InMemoryClientKeychainBackend()
+        let freeHostStore = PairedHostStore(backend: freeBackend)
+        try await freeHostStore.saveHost(host)
+        let freeStore = WorkspaceStore(
+            hostStore: freeHostStore,
+            identityStore: ClientIdentityStore(backend: freeBackend),
+            groupStore: DeviceGroupStore(backend: freeBackend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil
+        )
+        freeStore.deviceGroups = [DeviceGroup(id: "work", name: "Work", createdAtUnixSeconds: 1_796_558_400)]
+        await freeStore.loadPairedHosts()
+
+        var promptedReason: UpgradePromptReason?
+        let deniedTask = MacDetailsModel.handleGroupSelection("work", for: host, in: freeStore) { reason in
+            promptedReason = reason
+        }
+        #expect(deniedTask == nil)
+        #expect(promptedReason == .deviceGroups)
+        #expect(freeStore.upgradePromptReason == nil)
+
+        let entitledBackend = InMemoryClientKeychainBackend()
+        let entitledHostStore = PairedHostStore(backend: entitledBackend)
+        try await entitledHostStore.saveHost(host)
+        let entitledStore = WorkspaceStore(
+            hostStore: entitledHostStore,
+            identityStore: ClientIdentityStore(backend: entitledBackend),
+            groupStore: DeviceGroupStore(backend: entitledBackend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil
+        )
+        entitledStore.deviceGroups = [DeviceGroup(id: "work", name: "Work", createdAtUnixSeconds: 1_796_558_400)]
+        await entitledStore.loadPairedHosts()
+
+        var entitledUpgradeCalled = false
+        let assignedTask = try #require(
+            MacDetailsModel.handleGroupSelection("work", for: host, in: entitledStore) { _ in
+                entitledUpgradeCalled = true
+            }
+        )
+        await assignedTask.value
+        #expect(entitledUpgradeCalled == false)
+        #expect(entitledStore.pairedHosts.first?.groupID == "work")
+    }
 }
 
 private struct FailingIdentityKeychainBackend: ClientKeychainBackend {

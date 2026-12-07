@@ -145,6 +145,21 @@ enum MacDetailsModel {
     }
 
     @MainActor
+    static func handleGroupSelection(
+        _ selectedGroupID: String,
+        for host: PairedHostRecord,
+        in store: WorkspaceStore,
+        onUpgrade: (UpgradePromptReason) -> Void
+    ) -> Task<Void, Never>? {
+        guard store.entitlementSnapshot.canManageDeviceGroups else {
+            onUpgrade(.deviceGroups)
+            return nil
+        }
+        let target: String? = selectedGroupID.isEmpty ? nil : selectedGroupID
+        return Task { await store.assignHost(host, toGroupID: target) }
+    }
+
+    @MainActor
     private static func cloudflareStateWord(
         for route: TransportRoute,
         host: PairedHostRecord,

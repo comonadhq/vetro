@@ -168,8 +168,10 @@ struct MacDetailsSheetView: View {
                         selection: Binding(
                             get: { host.groupID ?? "" },
                             set: { nextID in
-                                let target: String? = nextID.isEmpty ? nil : nextID
-                                Task { await store.assignHost(host, toGroupID: target) }
+                                _ = MacDetailsModel.handleGroupSelection(nextID, for: host, in: store) { reason in
+                                    dismiss()
+                                    onOpenUpgrade(reason)
+                                }
                             }
                         )
                     ) {
