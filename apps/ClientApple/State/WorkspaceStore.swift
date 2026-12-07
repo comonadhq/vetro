@@ -104,6 +104,7 @@ final class WorkspaceStore {
 
     var cursorState = PredictedCursorState()
     var trackpadEngine = TrackpadGestureEngine()
+    var pictureTouchEngine = DirectPictureTouchEngine()
     var physicalPointerTracker = PhysicalPointerButtonTracker()
     var keyboardForwarder = PhysicalKeyboardForwarder()
     let videoRenderer: HardwareVideoRenderer
@@ -115,8 +116,15 @@ final class WorkspaceStore {
     var receiveLoopTask: Task<Void, Never>?
     @ObservationIgnored var sendQueueTail: Task<Void, Never>?
     @ObservationIgnored var sendQueueGeneration: UInt64 = 0
+    @ObservationIgnored var scrollMomentumCoast: ScrollMomentumCoast?
+    @ObservationIgnored var scrollMomentumTask: Task<Void, Never>?
+    @ObservationIgnored var scrollMomentumGeneration: UInt64 = 0
+    @ObservationIgnored var scrollBlockedInputGeneration: UInt64 = 0
+    @ObservationIgnored var activeScrollMomentumBeganDispatched = false
+    @ObservationIgnored var activeScrollBeganSources: Set<ScrollInputSource> = []
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
+    @ObservationIgnored var lastDispatchedPointerPosition: (x: Float, y: Float)?
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
     @ObservationIgnored var pendingSurfaceWriteCompleted = false

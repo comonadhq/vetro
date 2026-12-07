@@ -2,11 +2,17 @@ import CoreProtocol
 import Foundation
 
 public struct HeldInputTracker: Equatable, Sendable {
+    public static let contentZoomStepThreshold: Double = 0.12
+    public static let zoomInScancode: UInt16 = 0x18
+    public static let zoomOutScancode: UInt16 = 0x1B
+    private static let maxZoomStepsPerEvent = 4
+
     public private(set) var heldKeys: Set<UInt16> = []
     public private(set) var activeModifiers: KeyModifiers = []
     public private(set) var heldMouseButtons: Set<MouseButton> = []
     public private(set) var lastPointerX: Double = 0
     public private(set) var lastPointerY: Double = 0
+    private var pendingContentZoomDelta: Double = 0
 
     public init() {}
 
@@ -22,7 +28,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
-        case .scroll, .key, .dictatedText, .systemAction:
+        case .scroll, .key, .dictatedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -38,14 +44,15 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, _, _):
             guard let mappedPoint else { return [] }
             return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
-        case let .scroll(deltaX, deltaY, isPrecise):
-            return [.scroll(
+        case let .scroll(deltaX, deltaY, isPrecise, phase):
+            return [.scroll(ScrollInjection(
                 deltaX: Double(deltaX),
                 deltaY: Double(deltaY),
                 isPrecise: isPrecise,
-                location: mappedPoint
-            )]
-        case .key, .dictatedText, .systemAction:
+                location: mappedPoint,
+                phase: phase
+            ))]
+        case .key, .dictatedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -77,8 +84,13 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
         switch event {
-        case let .scroll(deltaX, deltaY, isPrecise):
-            return [.scroll(deltaX: Double(deltaX), deltaY: Double(deltaY), isPrecise: isPrecise)]
+        case let .scroll(deltaX, deltaY, isPrecise, phase):
+            return [.scroll(ScrollInjection(
+                deltaX: Double(deltaX),
+                deltaY: Double(deltaY),
+                isPrecise: isPrecise,
+                phase: phase
+            ))]
         case let .key(scancode, isDown, modifiers):
             if isDown {
                 heldKeys.insert(scancode)
@@ -104,9 +116,62 @@ public struct HeldInputTracker: Equatable, Sendable {
                 actions.append(.modifierFlags([]))
             }
             return actions
+        case let .contentZoom(phase, magnificationDelta):
+            return translateContentZoomKeySteps(phase: phase, magnificationDelta: Double(magnificationDelta))
         case .pointerMove, .pointerButton:
             return []
         }
+    }
+
+    public mutating func resetContentZoomAccumulator() {
+        pendingContentZoomDelta = 0
+    }
+
+    public mutating func translateContentZoomKeySteps(
+        phase: ContentZoomPhase,
+        magnificationDelta: Double
+    ) -> [InjectedHIDAction] {
+        guard magnificationDelta.isFinite else {
+            return []
+        }
+        switch phase {
+        case .began:
+            pendingContentZoomDelta = magnificationDelta
+        case .changed, .ended:
+            pendingContentZoomDelta += magnificationDelta
+        case .cancelled:
+            pendingContentZoomDelta = 0
+            return []
+        }
+
+        let magnitude = abs(pendingContentZoomDelta)
+        var actions: [InjectedHIDAction] = []
+        if magnitude >= Self.contentZoomStepThreshold {
+            let isZoomIn = pendingContentZoomDelta > 0
+            let scancode = isZoomIn ? Self.zoomInScancode : Self.zoomOutScancode
+            let rawStepsFloat = (magnitude / Self.contentZoomStepThreshold).rounded(.towardZero)
+            let maxStepsFloat = Double(Self.maxZoomStepsPerEvent)
+            let steps: Int
+            if !rawStepsFloat.isFinite || rawStepsFloat > maxStepsFloat {
+                steps = Self.maxZoomStepsPerEvent
+                pendingContentZoomDelta = 0
+            } else {
+                steps = Int(rawStepsFloat)
+                let consumed = Double(steps) * Self.contentZoomStepThreshold
+                pendingContentZoomDelta += isZoomIn ? -consumed : consumed
+            }
+            for _ in 0 ..< steps {
+                actions.append(.key(scancode: scancode, isDown: true, modifiers: [.command]))
+                actions.append(.key(scancode: scancode, isDown: false, modifiers: [.command]))
+            }
+            if !actions.isEmpty {
+                actions.append(.modifierFlags(activeModifiers))
+            }
+        }
+        if phase == .ended {
+            pendingContentZoomDelta = 0
+        }
+        return actions
     }
 
     public mutating func releaseAllActions() -> [InjectedHIDAction] {
@@ -123,6 +188,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         heldMouseButtons.removeAll()
         heldKeys.removeAll()
         activeModifiers = []
+        pendingContentZoomDelta = 0
         return actions
     }
 

@@ -91,7 +91,7 @@ Blocks.
 - B12 Give each Client and Host screen the approved look, deck, Settings and biometry lock labels (#83). Lane. c. Brief. B12.md.
 - B13 Make each gate pass on a busy Mac, and fix B10 and iOS 27 bugs (#34, #35, #66, #67, #68, #70, #77, #78, #85). Lane. b. Brief. B13.md.
 - B14 Keep a paired Mac awake, lock and sleep it, read its load and free its disk (#45, #46, #47, #48, #49). Lane. b. Depends on. B12. Brief. B14.md.
-- B15 Give the Client touch gestures that act like a Mac trackpad (#53, #54, #55, #56, #57, #58, #59, #60). Lane. c. Depends on. B12. Brief. B15.md.
+- B15 Give the Client touch gestures that act like a Mac trackpad (#53, #54, #56, #57, #58, #60). Lane. c. Depends on. B12. Brief. B15.md.
 - B16 Cut frame work for a hidden picture, and add VoiceOver and nine languages (#61, #62). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
 - B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. stub.
 - B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B16, B19. Brief. stub.

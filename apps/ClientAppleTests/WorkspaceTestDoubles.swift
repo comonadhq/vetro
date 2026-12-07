@@ -47,6 +47,7 @@ enum TestWindowLease {
 
 actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentInputEvents: [InputEvent] = []
+    private(set) var sentSurfaceInputs: [SurfaceInput] = []
     private(set) var closed = false
     private let shouldPauseFirstInput: Bool
     private var initialFramesQueued = false
@@ -97,6 +98,7 @@ actor GatedOrderTransport: ClientTransportSession {
             return
         }
         sentInputEvents.append(surfaceInput.event)
+        sentSurfaceInputs.append(surfaceInput)
         if shouldPauseFirstInput, !pausedFirstInput {
             pausedFirstInput = true
             firstInputPauseWaiter?.resume()
@@ -105,6 +107,10 @@ actor GatedOrderTransport: ClientTransportSession {
                 firstInputResumeGate = continuation
             }
         }
+    }
+
+    func enqueueInbound(_ frame: WireFrame) {
+        deliverInbound(frame)
     }
 
     private func deliverInbound(_ frame: WireFrame) {

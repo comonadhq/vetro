@@ -3,13 +3,25 @@ import CoreProtocol
 import Foundation
 
 extension TrackpadGestureEngine {
+    struct MoveContext {
+        let samples: [TrackpadTouchSample]
+        let timestamp: TimeInterval
+        let previousTouches: [Int: CGPoint]
+        let previousCentroid: CGPoint
+        let surfaceSize: CGSize
+    }
+
     mutating func updateModeOnTouchDown(samples: [TrackpadTouchSample], at timestamp: TimeInterval) {
         let count = activeTouches.count
         switch mode {
         case .idle:
             mode = initialMode(touchCount: count, firstSample: samples.first, at: timestamp)
+            if case .twoFingerCandidate = mode {
+                scrollVelocityTracker.reset(at: timestamp)
+            }
         case .singleFingerCandidate:
             if count == 2 {
+                scrollVelocityTracker.reset(at: timestamp)
                 mode = .twoFingerCandidate(
                     TwoFingerCandidateState(
                         startPoints: activeTouches,
@@ -64,10 +76,7 @@ extension TrackpadGestureEngine {
     }
 
     mutating func handleMoveForCurrentMode(
-        samples: [TrackpadTouchSample],
-        previousTouches: [Int: CGPoint],
-        previousCentroid: CGPoint,
-        surfaceSize: CGSize,
+        _ context: MoveContext,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         switch mode {
@@ -75,35 +84,44 @@ extension TrackpadGestureEngine {
             handleSingleCandidateMove(
                 touchID: touchID,
                 startPoint: startPoint,
-                previousTouches: previousTouches,
-                surfaceSize: surfaceSize,
+                previousTouches: context.previousTouches,
+                surfaceSize: context.surfaceSize,
                 cursor: &cursor
             )
         case .singleFingerMove:
             handleRelativeMove(
-                samples: samples,
-                previousTouches: previousTouches,
-                surfaceSize: surfaceSize,
+                samples: context.samples,
+                previousTouches: context.previousTouches,
+                surfaceSize: context.surfaceSize,
                 cursor: &cursor
             )
         case let .holdCueArmed(cue):
             handleHoldCueMove(
                 cue: cue,
-                previousTouches: previousTouches,
-                surfaceSize: surfaceSize,
+                previousTouches: context.previousTouches,
+                surfaceSize: context.surfaceSize,
                 cursor: &cursor
             )
         case let .dragging(_, dragTouchID):
             handleDragMove(
                 dragTouchID: dragTouchID,
-                previousTouches: previousTouches,
-                surfaceSize: surfaceSize,
+                previousTouches: context.previousTouches,
+                surfaceSize: context.surfaceSize,
                 cursor: &cursor
             )
         case let .twoFingerCandidate(candidate):
-            handleTwoFingerCandidateMove(candidate: candidate, previousCentroid: previousCentroid)
+            handleTwoFingerCandidateMove(
+                candidate: candidate,
+                previousCentroid: context.previousCentroid,
+                at: context.timestamp
+            )
         case .twoFingerScroll:
-            emitScroll(dx: currentCentroid().x - previousCentroid.x, dy: currentCentroid().y - previousCentroid.y)
+            emitTrackedScroll(
+                dx: currentCentroid().x - context.previousCentroid.x,
+                dy: currentCentroid().y - context.previousCentroid.y,
+                at: context.timestamp,
+                phase: .active(.changed)
+            )
         case let .swipePending(fingerCount, startCentroid):
             handleSwipeMove(fingerCount: fingerCount, startCentroid: startCentroid)
         case .idle, .swipeCommitted:
@@ -169,7 +187,8 @@ extension TrackpadGestureEngine {
 
     mutating func handleTwoFingerCandidateMove(
         candidate: TwoFingerCandidateState,
-        previousCentroid: CGPoint
+        previousCentroid: CGPoint,
+        at timestamp: TimeInterval
     ) -> TrackpadGestureOutput {
         let drifted = candidate.tapDisqualified
             || exceededTwoFingerDrift(touches: activeTouches, startPoints: candidate.startPoints)
@@ -182,7 +201,12 @@ extension TrackpadGestureEngine {
         let nextCentroid = currentCentroid()
         if Self.distance(from: candidate.startCentroid, to: nextCentroid) > Self.twoFingerTapMaxDriftPoints {
             mode = .twoFingerScroll
-            return emitScroll(dx: nextCentroid.x - previousCentroid.x, dy: nextCentroid.y - previousCentroid.y)
+            return emitTrackedScroll(
+                dx: nextCentroid.x - previousCentroid.x,
+                dy: nextCentroid.y - previousCentroid.y,
+                at: timestamp,
+                phase: .active(.began)
+            )
         }
         if drifted, !candidate.tapDisqualified {
             mode = .twoFingerCandidate(
@@ -314,10 +338,31 @@ extension TrackpadGestureEngine {
         case let .holdCueArmed(cue):
             finishHoldCueArmed(cue: cue, endedSamples: endedSamples, cursor: &cursor)
             return .empty
-        case .twoFingerScroll, .swipePending, .singleFingerMove, .swipeCommitted, .idle:
+        case .twoFingerScroll:
+            return finishTwoFingerScroll(at: timestamp, cursor: &cursor)
+        case .swipePending, .singleFingerMove, .swipeCommitted, .idle:
             finishActiveContacts(cursor: &cursor)
             return .empty
         }
+    }
+
+    mutating func finishTwoFingerScroll(
+        at timestamp: TimeInterval,
+        cursor: inout PredictedCursorState
+    ) -> TrackpadGestureOutput {
+        guard activeTouches.count < minimumContacts(for: .twoFingerScroll) else {
+            return .empty
+        }
+        mode = .idle
+        cursor.resetCueAndDrag()
+        let velocity = scrollVelocityTracker.velocity(at: timestamp)
+        scrollVelocityTracker.reset()
+        let coast = ScrollMomentumCoast(velocityX: Double(velocity.dx), velocityY: Double(velocity.dy))
+        return TrackpadGestureOutput(
+            events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.ended))],
+            haptic: nil,
+            momentumCoast: coast
+        )
     }
 
     func minimumContacts(for currentMode: Mode) -> Int {
@@ -380,8 +425,17 @@ extension TrackpadGestureEngine {
         )
     }
 
-    func emitScroll(dx: CGFloat, dy: CGFloat) -> TrackpadGestureOutput {
-        TrackpadGestureOutput(events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true)], haptic: nil)
+    mutating func emitTrackedScroll(
+        dx: CGFloat,
+        dy: CGFloat,
+        at timestamp: TimeInterval,
+        phase: ScrollGesturePhase
+    ) -> TrackpadGestureOutput {
+        scrollVelocityTracker.record(dx: dx, dy: dy, at: timestamp)
+        return TrackpadGestureOutput(
+            events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: phase)],
+            haptic: nil
+        )
     }
 
     func currentCentroid() -> CGPoint {

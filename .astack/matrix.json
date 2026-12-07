@@ -17,7 +17,8 @@
     "docs/reference/b13-s1-timing-contract.md",
     "docs/reference/website-mac-build-contract.md",
     "docs/reference/b12-s1-screens-contract.md",
-    "docs/reference/b15-s1-swipes-contract.md"
+    "docs/reference/b15-s1-swipes-contract.md",
+    "docs/reference/b15-s2-gestures-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -89,7 +90,11 @@
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
     "apps/HostMacTests/PairDeviceQRTests.swift",
-    "apps/ClientAppleTests/TrackpadSwipeTests.swift"
+    "apps/ClientAppleTests/TrackpadSwipeTests.swift",
+    "Tests/InputEngineTests/ScrollAndZoomInputTests.swift",
+    "apps/ClientAppleTests/DirectPictureTouchTests.swift",
+    "apps/ClientAppleTests/ScrollMomentumTests.swift",
+    "apps/ClientAppleTests/ContentZoomPinchTests.swift"
   ],
   "links": [
     {
@@ -625,6 +630,43 @@
       "controls": [
         "wire-system-actions",
         "vd-proto-version"
+      ]
+    },
+    {
+      "criterion": "WIRE-2",
+      "controls": [
+        "wire-scroll-and-zoom-v5",
+        "vd-proto-version"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-1",
+      "controls": [
+        "host-scroll-phase-fields"
+      ]
+    },
+    {
+      "criterion": "ZOOM-HOST-1",
+      "controls": [
+        "host-content-zoom-gate"
+      ]
+    },
+    {
+      "criterion": "TOUCH-1",
+      "controls": [
+        "picture-touch-maps-viewport"
+      ]
+    },
+    {
+      "criterion": "MOMENTUM-1",
+      "controls": [
+        "scroll-momentum-phases"
+      ]
+    },
+    {
+      "criterion": "PINCH-1",
+      "controls": [
+        "trackpad-content-pinch"
       ]
     }
   ],

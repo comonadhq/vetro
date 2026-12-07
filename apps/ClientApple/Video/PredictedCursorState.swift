@@ -46,9 +46,15 @@ struct PredictedCursorState: Equatable, Sendable {
     }
 
     @discardableResult
-    mutating func applyAbsolutePosition(normalizedX: CGFloat, normalizedY: CGFloat) -> CGPoint {
+    mutating func applyAbsolutePosition(
+        normalizedX: CGFloat,
+        normalizedY: CGFloat,
+        followViewport: Bool = true
+    ) -> CGPoint {
         normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
-        followPointerWithinViewport()
+        if followViewport {
+            followPointerWithinViewport()
+        }
         return normalizedPosition
     }
 

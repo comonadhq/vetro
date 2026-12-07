@@ -48,6 +48,73 @@ struct MessageCodecLawTests {
         }
     }
 
+    @Test(
+        "Scroll phases and contentZoom tag 7 round-trip and reject bad bytes [control:wire-scroll-and-zoom-v5]"
+    )
+    func scrollPhasesAndContentZoomWireBounds() throws {
+        let plain = InputEvent.scroll(deltaX: 1.5, deltaY: -12.5, isPrecise: true, phase: .none)
+        #expect(try InputEvent.decode(plain.encode()) == plain)
+        for phase in ScrollPhase.allCases {
+            let event = InputEvent.scroll(deltaX: 1.5, deltaY: -12.5, isPrecise: true, phase: .active(phase))
+            #expect(try InputEvent.decode(event.encode()) == event)
+        }
+        for momentum in ScrollMomentumPhase.allCases {
+            let event = InputEvent.scroll(deltaX: 0, deltaY: -6.25, isPrecise: true, phase: .momentum(momentum))
+            #expect(try InputEvent.decode(event.encode()) == event)
+        }
+
+        let bothError = ProtocolError.valueOutOfRange("scroll cannot carry active and momentum phase together")
+        #expect(throws: ProtocolError.valueOutOfRange("unknown scroll phase 6")) {
+            _ = try InputEvent.decode(Self.rawScrollWire(dx: 0, dy: 0, phase: 6, momentum: 0))
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("unknown scroll momentum phase 4")) {
+            _ = try InputEvent.decode(Self.rawScrollWire(dx: 0, dy: 0, phase: 0, momentum: 4))
+        }
+        #expect(throws: bothError) {
+            _ = try InputEvent.decode(Self.rawScrollWire(dx: 0, dy: -1, phase: 1, momentum: 1))
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("non-finite float")) {
+            _ = try InputEvent.decode(Self.rawScrollWire(dx: .nan, dy: 0, phase: 0, momentum: 0))
+        }
+
+        for phase in ContentZoomPhase.allCases {
+            let event = InputEvent.contentZoom(phase: phase, magnificationDelta: 0.25)
+            let encoded = try event.encode()
+            #expect(encoded.first == 7)
+            #expect(try InputEvent.decode(encoded) == event)
+        }
+        for invalidRaw in [UInt8(0), UInt8(5)] {
+            #expect(throws: ProtocolError.valueOutOfRange("unknown content zoom phase \(invalidRaw)")) {
+                _ = try InputEvent.decode(Self.rawContentZoomWire(phase: invalidRaw, delta: 0.1))
+            }
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("magnification delta must be finite")) {
+            _ = try InputEvent.contentZoom(phase: .changed, magnificationDelta: .infinity).encode()
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("non-finite float")) {
+            _ = try InputEvent.decode(Self.rawContentZoomWire(phase: 2, delta: .nan))
+        }
+    }
+
+    private static func rawScrollWire(dx: Float, dy: Float, phase: UInt8, momentum: UInt8) -> Data {
+        var writer = BinaryWriter()
+        writer.writeUInt8(3)
+        writer.writeFloat(dx)
+        writer.writeFloat(dy)
+        writer.writeBool(true)
+        writer.writeUInt8(phase)
+        writer.writeUInt8(momentum)
+        return writer.data
+    }
+
+    private static func rawContentZoomWire(phase: UInt8, delta: Float) -> Data {
+        var writer = BinaryWriter()
+        writer.writeUInt8(7)
+        writer.writeUInt8(phase)
+        writer.writeFloat(delta)
+        return writer.data
+    }
+
     @Test("SurfaceInput round-trip law and zero revision rejection")
     func surfaceInputRoundTrips() throws {
         let input = try SurfaceInput(

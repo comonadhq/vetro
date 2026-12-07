@@ -58,7 +58,7 @@ struct SessionStateMachineTests {
 
     @Test(
         "Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]",
-        arguments: [UInt16(1), 2, 3, 99]
+        arguments: [UInt16(1), 2, 3, 4, 99]
     )
     func unsupportedProtocolVersionRejected(version: UInt16) throws {
         var hostMachine = SessionStateMachine(role: .host)

@@ -116,7 +116,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             case .scroll:
                 counters.scrollEventsCount += 1
                 counters.lastEventSummary = Self.describeEvent(event)
-            case .systemAction:
+            case .systemAction, .contentZoom:
                 counters.systemActionsCount += 1
                 counters.lastEventSummary = Self.describeEvent(event)
             case .key, .dictatedText:
@@ -131,7 +131,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             String(format: "Move (%.2f, %.2f)", x, y)
         case let .pointerButton(button, isDown, _, _):
             "\(button) \(isDown ? "down" : "up")"
-        case let .scroll(dx, dy, _):
+        case let .scroll(dx, dy, _, _):
             String(format: "Scroll (%.1f, %.1f)", dx, dy)
         case let .key(scancode, isDown, _):
             "Key \(isDown ? "down" : "up") 0x\(String(scancode, radix: 16))"
@@ -139,6 +139,8 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             "Dictated text"
         case let .systemAction(action):
             "Action \(action)"
+        case let .contentZoom(phase, delta):
+            String(format: "Zoom %@ (%.2f)", String(describing: phase), delta)
         }
     }
 }

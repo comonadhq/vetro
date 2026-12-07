@@ -29,6 +29,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 
 enum HostAppBootstrap {
     static let remoteSetupOfferedKey = "didOfferRemoteSetup"
+    static let enableNativeMagnifyEventsKey = "uk.co.comonad.vetro.host.enableNativeMagnifyEvents"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil
@@ -59,6 +60,7 @@ enum HostAppBootstrap {
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
+            enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,

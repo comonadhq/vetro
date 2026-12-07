@@ -331,17 +331,28 @@ extension WorkspaceStore {
     @discardableResult
     func enqueueTrackpadOutput(
         _ output: TrackpadGestureOutput,
-        allowWhileUnfocused: Bool = false
+        allowWhileUnfocused: Bool = false,
+        scrollSource: ScrollInputSource = .trackpad
     ) -> Task<Void, Never>? {
-        guard !output.events.isEmpty, (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused else {
+        guard !output.events.isEmpty || output.momentumCoast != nil,
+              (isWorkspaceFocused && isEffectiveInputEnabled) || allowWhileUnfocused
+        else {
             return nil
         }
-        keyboardForwarder.recordEmittedEvents(output.events)
-        return enqueueInputEvents(
-            output.events,
-            allowWhileViewOnly: allowWhileUnfocused,
-            allowWhileUnfocused: allowWhileUnfocused
-        )
+        var task: Task<Void, Never>?
+        if !output.events.isEmpty {
+            keyboardForwarder.recordEmittedEvents(output.events)
+            task = enqueueInputEvents(
+                output.events,
+                allowWhileViewOnly: allowWhileUnfocused,
+                allowWhileUnfocused: allowWhileUnfocused,
+                scrollTag: .activeSource(scrollSource)
+            )
+        }
+        if !allowWhileUnfocused, let coast = output.momentumCoast {
+            startScrollMomentum(coast)
+        }
+        return task
     }
 
     func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
@@ -357,6 +368,7 @@ extension WorkspaceStore {
         guard isWorkspaceFocused, isEffectiveInputEnabled else {
             return nil
         }
+        cancelScrollMomentum(emitEndedIfDispatched: true)
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
@@ -418,9 +430,12 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
+        resetScrollTrackingForBlockedInput()
         var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return nil
@@ -429,9 +444,12 @@ extension WorkspaceStore {
     }
 
     func releaseHeldInputsForHostViewOnly() async {
+        resetScrollTrackingForBlockedInput()
         var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
+        let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
         guard !releaseEvents.isEmpty else {
             return
@@ -439,7 +457,7 @@ extension WorkspaceStore {
         await dispatchInputEvents(releaseEvents, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    func recordDispatchedInput(_ event: InputEvent) {
+    func recordDispatchedInput(_ event: InputEvent, scrollSource: ScrollInputSource? = nil) {
         switch event {
         case let .key(scancode, isDown, _):
             if isDown {
@@ -447,13 +465,18 @@ extension WorkspaceStore {
             } else {
                 dispatchedHeldScancodes.remove(scancode)
             }
-        case let .pointerButton(button, isDown, _, _):
+        case let .pointerButton(button, isDown, normalizedX, normalizedY):
+            lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
             } else {
                 dispatchedHeldButtons.remove(button)
             }
-        case .pointerMove, .scroll, .dictatedText, .systemAction:
+        case let .pointerMove(normalizedX, normalizedY):
+            lastDispatchedPointerPosition = (normalizedX, normalizedY)
+        case let .scroll(_, _, _, phase):
+            recordDispatchedScrollPhase(phase, source: scrollSource)
+        case .dictatedText, .systemAction, .contentZoom:
             break
         }
     }

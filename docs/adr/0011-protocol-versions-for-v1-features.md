@@ -39,6 +39,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 - `ControlMessage` tag 40: B16/S1.
 - `ControlMessage` tags 41 and up: M4.
 
+> Amended 2026-12-06: B15/S2 raises `ControlMessage.currentProtocolVersion` from 4 to 5. `InputEvent.scroll` appends a `ScrollPhase` byte (`0...5`) and a `ScrollMomentumPhase` byte (`0...3`) and rejects active and momentum phases together. `InputEvent` adds tag 7 (`contentZoom`) with `ContentZoomPhase` (`1...4`) and a finite `Float` magnification delta. Version 4 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(4)`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

@@ -1,15 +1,38 @@
 import CoreProtocol
 import Foundation
 
+public struct ScrollInjection: Equatable, Sendable {
+    public let deltaX: Double
+    public let deltaY: Double
+    public let isPrecise: Bool
+    public let location: GlobalPointerPoint?
+    public let phase: ScrollGesturePhase
+
+    public init(
+        deltaX: Double,
+        deltaY: Double,
+        isPrecise: Bool,
+        location: GlobalPointerPoint? = nil,
+        phase: ScrollGesturePhase = .none
+    ) {
+        self.deltaX = deltaX
+        self.deltaY = deltaY
+        self.isPrecise = isPrecise
+        self.location = location
+        self.phase = phase
+    }
+}
+
 public enum InjectedHIDAction: Equatable, Sendable {
     case mouseMove(x: Double, y: Double)
     case mouseDragged(button: MouseButton, x: Double, y: Double)
     case mouseButton(button: MouseButton, isDown: Bool, x: Double, y: Double)
-    case scroll(deltaX: Double, deltaY: Double, isPrecise: Bool, location: GlobalPointerPoint? = nil)
+    case scroll(ScrollInjection)
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case modifierFlags(KeyModifiers)
     case unicodeText(String)
     case openAppsView
+    case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
 }
 
 public protocol HIDEventInjector: Sendable {
@@ -40,14 +63,8 @@ public protocol HIDEventInjector: Sendable {
             case let .mouseButton(button, isDown, x, y):
                 let eventType = Self.buttonEventType(for: button, isDown: isDown)
                 try postMouseEvent(source: requireEventSource(), type: eventType, button: button, x: x, y: y)
-            case let .scroll(deltaX, deltaY, isPrecise, location):
-                try postScrollEvent(
-                    source: requireEventSource(),
-                    deltaX: deltaX,
-                    deltaY: deltaY,
-                    isPrecise: isPrecise,
-                    location: location
-                )
+            case let .scroll(scroll):
+                try postScrollEvent(source: requireEventSource(), scroll: scroll)
             case let .key(scancode, isDown, modifiers):
                 try postKeyEvent(
                     source: requireEventSource(),
@@ -61,6 +78,12 @@ public protocol HIDEventInjector: Sendable {
                 try postUnicodeText(source: requireEventSource(), text: text)
             case .openAppsView:
                 try openAppsView()
+            case let .magnify(phase, magnificationDelta):
+                try postMagnifyEvent(
+                    source: requireEventSource(),
+                    phase: phase,
+                    magnificationDelta: magnificationDelta
+                )
             }
         }
 
@@ -130,12 +153,39 @@ public protocol HIDEventInjector: Sendable {
             return Int32(rounded)
         }
 
+        public static func cgScrollPhase(for phase: ScrollPhase) -> Int64 {
+            switch phase {
+            case .began:
+                Int64(CGScrollPhase.began.rawValue)
+            case .changed:
+                Int64(CGScrollPhase.changed.rawValue)
+            case .ended:
+                Int64(CGScrollPhase.ended.rawValue)
+            case .cancelled:
+                Int64(CGScrollPhase.cancelled.rawValue)
+            case .mayBegin:
+                Int64(CGScrollPhase.mayBegin.rawValue)
+            }
+        }
+
+        public static func cgMomentumPhase(for phase: ScrollMomentumPhase) -> Int64 {
+            switch phase {
+            case .began:
+                Int64(CGMomentumScrollPhase.begin.rawValue)
+            case .changed:
+                Int64(CGMomentumScrollPhase.continuous.rawValue)
+            case .ended:
+                Int64(CGMomentumScrollPhase.end.rawValue)
+            }
+        }
+
         public static func makeScrollEvent(
             source: CGEventSource?,
             deltaX: Double,
             deltaY: Double,
             isPrecise: Bool,
-            location: GlobalPointerPoint?
+            location: GlobalPointerPoint?,
+            phase: ScrollGesturePhase = .none
         ) -> CGEvent? {
             let units: CGScrollEventUnit = isPrecise ? .pixel : .line
             let wheel1 = Self.clampedScrollWheelDelta(deltaY)
@@ -153,24 +203,48 @@ public protocol HIDEventInjector: Sendable {
             if let location {
                 event.location = CGPoint(x: location.x, y: location.y)
             }
+            switch phase {
+            case .none:
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+            case let .active(activePhase):
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: cgScrollPhase(for: activePhase))
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+            case let .momentum(momentumPhase):
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: cgMomentumPhase(for: momentumPhase))
+            }
             return event
         }
 
         private func postScrollEvent(
             source: CGEventSource,
-            deltaX: Double,
-            deltaY: Double,
-            isPrecise: Bool,
-            location: GlobalPointerPoint?
+            scroll: ScrollInjection
         ) throws(InputEngineError) {
             guard let event = Self.makeScrollEvent(
                 source: source,
-                deltaX: deltaX,
-                deltaY: deltaY,
-                isPrecise: isPrecise,
-                location: location
+                deltaX: scroll.deltaX,
+                deltaY: scroll.deltaY,
+                isPrecise: scroll.isPrecise,
+                location: scroll.location,
+                phase: scroll.phase
             ) else {
                 throw .eventCreationFailed("failed to construct scroll CGEvent")
+            }
+            event.post(tap: .cghidEventTap)
+        }
+
+        private func postMagnifyEvent(
+            source: CGEventSource,
+            phase: ContentZoomPhase,
+            magnificationDelta: Double
+        ) throws(InputEngineError) {
+            guard let event = MagnifyEventSPI.makeMagnifyEvent(
+                source: source,
+                phase: phase,
+                magnificationDelta: magnificationDelta
+            ) else {
+                throw .eventCreationFailed("magnify SPI unavailable")
             }
             event.post(tap: .cghidEventTap)
         }

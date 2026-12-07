@@ -204,6 +204,7 @@ final class HostSessionController {
             try VideoToolboxEncoder(configuration: config)
         },
         inputInjector: any HIDEventInjector = CGEventInjector(),
+        enableNativeMagnifyEvents: Bool = false,
         accessibilityChecker: any AccessibilityPermissionChecking = SystemAccessibilityPermissionChecker(),
         screenRecordingChecker: any ScreenRecordingPermissionChecking = SystemScreenRecordingPermissionChecker(),
         displayBoundsResolver: @escaping @Sendable (UInt32) -> DisplayBounds? = { DisplayBounds.resolveForDisplay($0) },
@@ -253,7 +254,8 @@ final class HostSessionController {
         inputEngine = InputEngine(
             injector: inputInjector,
             permissionChecker: accessibilityChecker,
-            liveWindowChecker: windowGeometryChecker
+            liveWindowChecker: windowGeometryChecker,
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents
         )
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
         loadSavedCloudflareDraft()
