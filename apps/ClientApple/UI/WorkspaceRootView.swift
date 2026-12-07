@@ -31,8 +31,6 @@ enum WorkspaceRootConnectAction {
 }
 
 struct WorkspaceRootView: View {
-    private static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
-
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
     var hardwareInputOverride: Bool?
@@ -40,22 +38,22 @@ struct WorkspaceRootView: View {
     #if DEBUG
         var showPrivacySnapshotSentinel = false
     #endif
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.displayScale) private var displayScale
-    @State private var showingSettingsSheet = false
-    @State private var detailsHost: PairedHostRecord?
-    @State private var pendingSheet: PendingRootSheet?
-    @State private var showingPairingSheet = false
-    @State private var showingInputCheck = false
-    @State private var showingGroupManager = false
-    @State private var connectionCheckHost: PairedHostRecord?
-    @State private var cloudflareAuthHostname: String?
-    @State private var observedHingePosture: DeviceHingePosture = .unavailable
-    @State private var observedHingeAngleDegrees: Double?
-    @State private var observedHardwareInput = false
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.displayScale) var displayScale
+    @State var showingSettingsSheet = false
+    @State var detailsHost: PairedHostRecord?
+    @State var pendingSheet: PendingRootSheet?
+    @State var showingPairingSheet = false
+    @State var showingInputCheck = false
+    @State var showingGroupManager = false
+    @State var connectionCheckHost: PairedHostRecord?
+    @State var cloudflareAuthHostname: String?
+    @State var observedHingePosture: DeviceHingePosture = .unavailable
+    @State var observedHingeAngleDegrees: Double?
+    @State var observedHardwareInput = false
 
-    private var isAnyModalPresented: Bool {
+    var isAnyModalPresented: Bool {
         showingSettingsSheet
             || detailsHost != nil
             || showingPairingSheet
@@ -212,6 +210,16 @@ struct WorkspaceRootView: View {
                 PersonalUpgradeSheetView(store: store, reason: reason)
             }
         }
+        .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
+            if isBlocked {
+                dismissAllSheetsForLock()
+            }
+        }
+        .onAppear {
+            if store.faceIDLockController.shouldBlockVideoFrames {
+                dismissAllSheetsForLock()
+            }
+        }
         .onChange(of: isAnyModalPresented) { _, modalPresented in
             Task {
                 await store.setModalPresented(modalPresented)
@@ -222,122 +230,7 @@ struct WorkspaceRootView: View {
         }
     }
 
-    private func connectedWorkspace(
-        hostName: String,
-        hostInputEnabled: Bool
-    ) -> some View {
-        GeometryReader { proxy in
-            let liveObservation = FoldObservation(
-                hingePosture: observedHingePosture,
-                hingeAngleDegrees: observedHingeAngleDegrees,
-                divisionRegion: FoldGeometryAdapter.activeDivisionRegion(in: proxy)
-            )
-            let snapshot = FoldGeometrySnapshot(
-                containerSize: proxy.size,
-                observation: foldObservationOverride ?? liveObservation,
-                horizontalSizeClass: horizontalSizeClass,
-                verticalSizeClass: verticalSizeClass,
-                hasHardwareInput: hardwareInputOverride ?? observedHardwareInput
-            )
-            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
-            workspaceRegions(
-                layout: layout,
-                containerSize: proxy.size,
-                hostName: hostName,
-                hostInputEnabled: hostInputEnabled
-            )
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-            .coordinateSpace(name: Self.workspaceCoordinateSpace)
-            .onAppear {
-                store.updateViewportPixels(size: proxy.size, scale: displayScale)
-            }
-            .onChange(of: proxy.size) { _, newSize in
-                store.updateViewportPixels(size: newSize, scale: displayScale)
-            }
-            .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
-                onMeasuredFramesChange?(frames)
-            }
-        }
-        .modifier(
-            HingeStateObserverModifier { posture, angle in
-                observedHingePosture = posture
-                observedHingeAngleDegrees = angle
-            }
-        )
-        .modifier(
-            HardwareInputObserverModifier { hasHardwareInput in
-                observedHardwareInput = hasHardwareInput
-            }
-        )
-        .background(palette.canvas.color)
-        .background(
-            PhysicalKeyboardCaptureView(
-                store: store,
-                shouldCaptureFocus: store.isSceneActive
-                    && !isAnyModalPresented
-                    && !store.faceIDLockController.shouldBlockVideoFrames
-            )
-            .frame(width: 0, height: 0)
-        )
-    }
-
-    private func workspaceRegions(
-        layout: WorkspaceLayoutRects,
-        containerSize: CGSize,
-        hostName: String,
-        hostInputEnabled: Bool
-    ) -> some View {
-        ZStack(alignment: .topLeading) {
-            VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
-                .overlay {
-                    IndirectPointerCaptureView(store: store)
-                }
-                .clipShape(
-                    .rect(
-                        cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
-                        style: .continuous
-                    )
-                )
-                .contentShape(Rectangle())
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-                .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
-                .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
-                .zIndex(0)
-
-            if layout.pose == .fullScreen {
-                floatingFullScreenBar(hostName: hostName, hostInputEnabled: hostInputEnabled)
-                    .frame(width: containerSize.width, height: containerSize.height, alignment: .topTrailing)
-                    .zIndex(2)
-            } else {
-                statusPillRow(
-                    hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    height: min(32, layout.utilityStripFrame.height)
-                )
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
-                .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
-                .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
-                .zIndex(2)
-
-                WorkspaceDeckView(
-                    store: store,
-                    pose: DeckPose(
-                        workspacePose: layout.pose,
-                        containerSize: containerSize,
-                        isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
-                    ),
-                    onOpenInputCheck: { showingInputCheck = true },
-                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } }
-                )
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
-                .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
-                .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
-                .zIndex(1)
-            }
-        }
-    }
-
-    private var activeHost: PairedHostRecord? {
+    var activeHost: PairedHostRecord? {
         guard let activeKey = store.activeConnectedHostPublicKeyHex else {
             return nil
         }
@@ -356,8 +249,23 @@ private extension WorkspaceRootView {
         detailsHost = nil
     }
 
+    func dismissAllSheetsForLock() {
+        showingSettingsSheet = false
+        detailsHost = nil
+        pendingSheet = nil
+        showingPairingSheet = false
+        showingInputCheck = false
+        showingGroupManager = false
+        connectionCheckHost = nil
+        cloudflareAuthHostname = nil
+        store.tailnetSignInSheet = nil
+        store.displayFocusState.isDisplayFocusSheetPresented = false
+        store.upgradePromptReason = nil
+    }
+
     func presentPendingSheet() {
-        guard let next = pendingSheet else {
+        guard !store.faceIDLockController.shouldBlockVideoFrames, let next = pendingSheet else {
+            pendingSheet = nil
             return
         }
         pendingSheet = nil
@@ -376,108 +284,6 @@ private extension WorkspaceRootView {
             store.upgradePromptReason = reason
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
-        }
-    }
-
-    func floatingFullScreenBar(hostName: String, hostInputEnabled: Bool) -> some View {
-        let badge: WorkspaceAccessBadge? = if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
-            .readOnly
-        } else if !hostInputEnabled {
-            .viewOnly
-        } else {
-            nil
-        }
-        let menuActions: [DeckAction] = [
-            .displayFocus,
-            .inputCheck,
-            .connectionCheck
-        ]
-            + (store.workspaceSignInAction != nil ? [.signIn] : [])
-            + [.disconnect]
-
-        return HStack(spacing: 8) {
-            WorkspaceStatusPill(
-                hostName: hostName,
-                route: store.activeTransportRoute,
-                badge: badge,
-                height: 36,
-                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-            )
-            TailnetActionScope(
-                store: store,
-                retryHost: nil,
-                onUpgrade: { store.upgradePromptReason = $0 },
-                onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                content: { perform in
-                    DeckMoreMenuButton(
-                        actions: menuActions,
-                        store: store,
-                        buttonSize: 36,
-                        onOpenInputCheck: { showingInputCheck = true },
-                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        performTailnetAction: perform
-                    )
-                }
-            )
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
-        }
-        .environment(\.colorScheme, .dark)
-        .padding(12)
-    }
-
-    func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
-        let badge: WorkspaceAccessBadge? = if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
-            .readOnly
-        } else if !hostInputEnabled {
-            .viewOnly
-        } else {
-            nil
-        }
-        return HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            WorkspaceStatusPill(
-                hostName: hostName,
-                route: store.activeTransportRoute,
-                badge: badge,
-                height: height,
-                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-            )
-            Spacer(minLength: 0)
-        }
-    }
-
-    func surfaceNoticeBanner(_ message: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "display.trianglebadge.exclamationmark")
-                .foregroundStyle(KitTint.orange.color)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
-            Spacer(minLength: 4)
-            Button("Dismiss") {
-                store.dismissSurfaceNotice()
-            }
-            .buttonStyle(.plain)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(palette.textPrimary.color)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-    }
-
-    func measureRegionFrame(
-        _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
-    ) -> some View {
-        GeometryReader { regionProxy in
-            Color.clear.preference(
-                key: WorkspaceRegionFramesKey.self,
-                value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
-            )
         }
     }
 }
