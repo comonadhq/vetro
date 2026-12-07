@@ -39,7 +39,9 @@ extension ClientTierAndGroupsTests {
         _ body: @MainActor (SKTestSession) async throws -> Void
     ) async throws {
         let session = try makeCleanStoreKitSession()
-        try await waitForStorefront(countryCode: "USA")
+        try await resetStorefrontToUSA(on: session)
+        session.disableDialogs = true
+        session.askToBuyEnabled = false
         var bodyError: (any Error)?
         do {
             try await body(session)
@@ -47,36 +49,77 @@ extension ClientTierAndGroupsTests {
             bodyError = error
         }
         session.clearTransactions()
-        session.resetToDefaultState()
-        session.storefront = "USA"
         if let bodyError {
-            try? await waitForStorefront(countryCode: "USA")
+            try? await resetStorefrontToUSA(on: session)
             throw bodyError
         }
-        try await waitForStorefront(countryCode: "USA")
+        try await resetStorefrontToUSA(on: session)
     }
 
     func setStorefront(_ countryCode: String, on session: SKTestSession) async throws {
-        session.storefront = countryCode
-        try await waitForStorefront(countryCode: countryCode)
+        if await Storefront.current?.countryCode == countryCode {
+            session.storefront = countryCode
+            #expect(await Storefront.current?.countryCode == countryCode)
+            return
+        }
+        try await awaitStorefrontUpdate(to: countryCode) {
+            session.storefront = countryCode
+        }
     }
 
-    func waitForStorefront(countryCode: String) async throws {
-        while await Storefront.current?.countryCode != countryCode {
-            try Task.checkCancellation()
-            try await Task.sleep(for: .milliseconds(10))
+    private func resetStorefrontToUSA(on session: SKTestSession) async throws {
+        if await Storefront.current?.countryCode == "USA" {
+            session.resetToDefaultState()
+            session.storefront = "USA"
+            #expect(await Storefront.current?.countryCode == "USA")
+            return
         }
+        try await awaitStorefrontUpdate(to: "USA") {
+            session.resetToDefaultState()
+            session.storefront = "USA"
+        }
+    }
+
+    private func awaitStorefrontUpdate(
+        to countryCode: String,
+        applying change: @MainActor () -> Void
+    ) async throws {
+        let (updates, updatesContinuation) = AsyncStream.makeStream(of: String.self)
+        let (ready, readyContinuation) = AsyncStream.makeStream(of: Void.self)
+        let observer = Task {
+            var iterator = Storefront.updates.makeAsyncIterator()
+            readyContinuation.yield(())
+            readyContinuation.finish()
+            while let storefront = await iterator.next() {
+                updatesContinuation.yield(storefront.countryCode)
+                if storefront.countryCode == countryCode {
+                    updatesContinuation.finish()
+                    return
+                }
+            }
+            updatesContinuation.finish()
+        }
+        defer {
+            observer.cancel()
+            updatesContinuation.finish()
+        }
+        for await _ in ready {}
+        change()
+        var matched = false
+        for await updatedCode in updates where updatedCode == countryCode {
+            matched = true
+            break
+        }
+        try Task.checkCancellation()
+        #expect(matched)
+        #expect(await Storefront.current?.countryCode == countryCode)
     }
 
     private func makeCleanStoreKitSession() throws -> SKTestSession {
         let bundle = Bundle(for: StoreKitTestBundleLocator.self)
         let storeKitURL = try #require(bundle.url(forResource: "Vetro", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: storeKitURL)
-        session.resetToDefaultState()
         session.clearTransactions()
-        session.storefront = "USA"
-        session.disableDialogs = true
-        session.askToBuyEnabled = false
         return session
     }
 

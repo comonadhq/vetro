@@ -8,7 +8,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `StoreKitEntitlementAdapter.stopObservingUpdates` cancels `updatesTask` and awaits `task?.value` before returning (`apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift`).
 - `LiveStoreKitBillingClient.observeTransactionUpdates` checks `Task.isCancelled` before finishing transactions and notifying callers.
-- `withCleanStoreKitSession` resets transactions, resets session state, sets `session.storefront = "USA"`, and waits for `Storefront.current` before and after each StoreKit test (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
+- `withCleanStoreKitSession` resets transactions, subscribes to `Storefront.updates` before changing storefronts back to `"USA"`, and checks `Storefront.current` (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
 - `storeKitTestSessionCoversAllTierLifecycleScenarios` buffers `onChange` snapshots in an `AsyncStream`, awaits the approved Ask-to-Buy snapshot before `restorePurchases()`, and awaits `stopObservingUpdates()` before session cleanup (`apps/ClientAppleTests/ClientTierAndGroupsTests.swift`).
 - `waitUntilMainActor` drops the fixed 5 s deadline and waits until the condition holds or the 1 min suite limit cancels the task.
 - `stopObservingUpdatesWaitsForInFlightUpdateTaskToExit` uses a gated client to verify `stopObservingUpdates` waits for the update task to exit (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
@@ -32,7 +32,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 ## Acceptance criteria
 
-- `stopObservingUpdates` awaits its cancelled task, and `ClientTierAndGroupsTests` waits on `onChange` and `Storefront.current`. Ten strict-pool background runs pass on iOS 26.5 and iOS 27.2 [criterion:STOREKIT-1].
+- `stopObservingUpdates` awaits its cancelled task, and `ClientTierAndGroupsTests` waits on `onChange` and `Storefront.updates`. Ten strict-pool background runs pass on iOS 26.5 and iOS 27.2 [criterion:STOREKIT-1].
 - Privacy flush replaces `AVSampleBufferDisplayLayer` synchronously so `displayedPixelBuffer()` returns nil on iOS 26.5 and iOS 27.2. Rendering resumes after unlock, and CI tests the newest iOS simulator [criterion:IOS27-FLUSH-1].
 - `formal/TransportFailoverSafety.tla` models per-Host `allowedRoutes` matching `routeAccess` and passes TLC with one worker. A Free-to-Cloudflare control fails `DisallowedRoutesNeverDialed`, and `docs/reference/b04-s1-failover-contract.md` names it [criterion:FAILOVER-MODEL-1].
 

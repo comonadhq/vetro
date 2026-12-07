@@ -70,6 +70,7 @@ extension ClientTierAndGroupsTests {
             #expect(PersonalUpgradeCopy
                 .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
         }
+        #expect(await Storefront.current?.countryCode == "USA")
     }
 
     @Test(
