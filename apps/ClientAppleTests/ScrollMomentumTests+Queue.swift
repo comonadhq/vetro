@@ -190,13 +190,19 @@ extension ScrollMomentumTests {
 
         trackpadView.touchesEnded([t1, t2], with: nil)
         pictureView.touchesCancelled([p1, p2], with: nil)
-        await store.sendQueueTail?.value
+        let cancelTask = store.sendQueueTail
+        store.cancelScrollMomentum()
+        await cancelTask?.value
 
-        #expect(await transport.sentInputEvents.last == .scroll(
-            deltaX: 0,
-            deltaY: 0,
-            isPrecise: true,
-            phase: .active(.cancelled)
+        let activePhases = await transport.sentInputEvents.compactMap { event -> ScrollPhase? in
+            guard case let .scroll(_, _, true, .active(phase)) = event else {
+                return nil
+            }
+            return phase
+        }
+        #expect(activePhases == [.began, .began, .ended, .cancelled])
+        #expect(await transport.sentInputEvents.contains(
+            .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))
         ))
     }
 
