@@ -162,11 +162,6 @@ extension FoldablePoseLayoutTests {
             enableBonjour: false
         )
         store.inputMode = .trackpad
-        #expect(!WorkspaceDeckVisibility.automatic.resolvesFullScreen(isPad: false, hasHardwareInput: false))
-        #expect(WorkspaceDeckVisibility.automatic.resolvesFullScreen(isPad: true, hasHardwareInput: true))
-        #expect(WorkspaceDeckVisibility.hidden.resolvesFullScreen(isPad: false, hasHardwareInput: false))
-        #expect(!WorkspaceDeckVisibility.shown.resolvesFullScreen(isPad: true, hasHardwareInput: true))
-
         let hardwareShown = WorkspaceDeckVisibility.showDeck(for: store, isPad: true, hasHardwareInput: true)
         #expect(hardwareShown == .shown)
         #expect(store.inputMode == .macKeyboard)

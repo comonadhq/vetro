@@ -18,14 +18,6 @@ enum WorkspaceDeckVisibility: Equatable, Sendable {
     case hidden
     case shown
 
-    func resolvesFullScreen(isPad: Bool, hasHardwareInput: Bool) -> Bool {
-        switch self {
-        case .automatic: isPad && hasHardwareInput
-        case .hidden: true
-        case .shown: false
-        }
-    }
-
     func afterHardwareInputChange(hasHardwareInput: Bool) -> Self {
         if !hasHardwareInput, self == .shown {
             return .automatic

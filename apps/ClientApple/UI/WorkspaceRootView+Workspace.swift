@@ -135,12 +135,7 @@ extension WorkspaceRootView {
                     ),
                     onOpenInputCheck: { showingInputCheck = true },
                     onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                    onHideDeck: {
-                        deckVisibility = WorkspaceDeckVisibility.hideDeck(
-                            isPad: isPadIdiom,
-                            hasHardwareInput: hasHardwareInput
-                        )
-                    }
+                    onHideDeck: hideDeck
                 )
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
                 .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
@@ -185,12 +180,7 @@ extension WorkspaceRootView {
                         buttonSize: 36,
                         onOpenInputCheck: { showingInputCheck = true },
                         onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        onHideDeck: {
-                            deckVisibility = WorkspaceDeckVisibility.hideDeck(
-                                isPad: isPadIdiom,
-                                hasHardwareInput: hasHardwareInput
-                            )
-                        },
+                        onHideDeck: hideDeck,
                         performTailnetAction: perform
                     )
                 }
@@ -199,6 +189,13 @@ extension WorkspaceRootView {
         .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         .environment(\.colorScheme, .dark)
         .padding(12)
+    }
+
+    private func hideDeck() {
+        deckVisibility = WorkspaceDeckVisibility.hideDeck(
+            isPad: isPadIdiom,
+            hasHardwareInput: hasHardwareInput
+        )
     }
 
     private func showDeckButton(showsKeyboardAction: Bool) -> some View {
