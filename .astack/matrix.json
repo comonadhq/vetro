@@ -18,7 +18,8 @@
     "docs/reference/website-mac-build-contract.md",
     "docs/reference/b12-s1-screens-contract.md",
     "docs/reference/b15-s1-swipes-contract.md",
-    "docs/reference/b15-s2-gestures-contract.md"
+    "docs/reference/b15-s2-gestures-contract.md",
+    "docs/reference/b12-s3-media-keys-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -96,7 +97,8 @@
     "apps/ClientAppleTests/ScrollMomentumTests.swift",
     "apps/ClientAppleTests/ContentZoomPinchTests.swift",
     "apps/ClientAppleTests/SettingsIndexTests.swift",
-    "apps/ClientAppleTests/BiometryPresentationTests.swift"
+    "apps/ClientAppleTests/BiometryPresentationTests.swift",
+    "Tests/InputEngineTests/SystemMediaKeyTests.swift"
   ],
   "links": [
     {
@@ -681,6 +683,25 @@
       "criterion": "BIOMETRY-1",
       "controls": [
         "biometry-presentation-maps-all-types"
+      ]
+    },
+    {
+      "criterion": "WIRE-MEDIA-1",
+      "controls": [
+        "wire-media-system-actions-v6",
+        "vd-proto-version"
+      ]
+    },
+    {
+      "criterion": "MEDIA-HOST-1",
+      "controls": [
+        "host-media-key-injection"
+      ]
+    },
+    {
+      "criterion": "KEYS-MEDIA-1",
+      "controls": [
+        "keyboard-media-row-layout"
       ]
     }
   ],

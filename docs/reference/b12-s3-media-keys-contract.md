@@ -1,0 +1,53 @@
+# B12/S3 Media, Brightness, and Volume Keys Contract
+
+This document gives the facts of the B12/S3 code, each with its file.
+It maps the criteria of B12/S3 to automated controls.
+The plan in `docs/plans/vetro-v1/B12.md` and ADR 0011 record the decisions of this change.
+
+## Wire protocol version 6
+
+- `SystemAction` adds 8 hardware keys at raw values 9 to 16 (`Sources/CoreProtocol/InputEvent.swift`).
+- Raw values are `brightnessDown = 9`, `brightnessUp = 10`, `mediaPrevious = 11`, `mediaPlayPause = 12`, `mediaNext = 13`, `volumeMute = 14`, `volumeDown = 15`, and `volumeUp = 16`.
+- `InputEvent.decode` accepts raw values 1 to 16 and rejects 0 and 17 with `ProtocolError.valueOutOfRange`.
+- `ControlMessage.currentProtocolVersion` is 6 (`Sources/CoreProtocol/ControlMessage.swift`).
+- Live QUIC and Dual-WSS connections check `currentProtocolVersion` in the Noise readiness tag, before `hello` or `welcome`.
+- Host `hello` and Client `welcome` keep the exact match rule, so a version 5 peer fails with `ProtocolError.unsupportedProtocolVersion(5)`.
+- ADR 0011 records protocol version 6 and `SystemAction` raw values 9 to 16 (`docs/adr/0011-protocol-versions-for-v1-features.md`).
+
+## Host system-defined media key injection
+
+- `SystemMediaKeyTable.mediaKeyType(for:)` maps `SystemAction` raw values 9 to 16 to macOS `NX_KEYTYPE_*` values (`3, 2, 18, 16, 17, 7, 1, 0`) and returns `nil` for raw values 1 to 8 (`Sources/InputEngine/SystemMediaKeyTable.swift`).
+- `HeldInputTracker` translates each media, brightness, or volume `SystemAction` into a key-down and key-up pair of `InjectedHIDAction.systemDefinedKey(keyType:isDown:)` (`Sources/InputEngine/HeldInputTracker.swift`).
+- `CGEventInjector.makeSystemDefinedKeyEvent` builds a public AppKit `NSEvent` system-defined event with subtype 8, state `0x0A` or `0x0B`, and `data2 = -1`. It reads `cgEvent` with 0 private SPI (`Sources/InputEngine/EventInjector+SystemDefinedKey.swift`).
+- `InputEngine` validates every media, brightness, and volume `SystemAction` through `validateInputGate` and uniform Focus Window frontmost checks (`Sources/InputEngine/InputEngine.swift`, `Sources/InputEngine/InputEngine+SurfaceSafety.swift`).
+- View-only, forced view-only, untrusted Accessibility, pre-handshake, and non-frontmost Focus Window states inject 0 events.
+
+## Client keyboard media controls row
+
+- `MacKeyboardView.FunctionRow` cycles `.systemActions`, `.mediaControls`, and `.functionKeys` (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
+- `.systemActions` keeps `fn`, `Esc`, and the 5 baseline system actions (`spotlight`, `missionControl`, `spaceLeft`, `spaceRight`, `appSwitcher`).
+- `.mediaControls` shows `fn`, `Esc`, and all 8 brightness, media, and volume keys in Mac top-row order.
+- `MacKeyboardView` highlights `fn` when `functionRow` is not `.systemActions`, announces the active row title for VoiceOver, and forwards taps through `WorkspaceStore.triggerSystemAction` (`apps/ClientApple/UI/MacKeyboardView.swift`).
+- `ClientScreen.workspaceMediaKeys` (`workspace-media-keys`) exports light and dark PNGs on iPhone and iPad alongside the 42 earlier screens (`apps/ClientApple/ScreenFixtures/ClientScreen.swift`, `apps/ClientApple/ScreenFixtures/Workspace.swift`).
+
+## Acceptance criteria
+
+- All 16 `SystemAction` values round-trip at protocol version 6. Raw values 0 and 17 fail with `valueOutOfRange`, and version 5 fails hello and welcome with `unsupportedProtocolVersion(5)` [criterion:WIRE-MEDIA-1].
+- `SystemMediaKeyTable` maps raw values 9 to 16 to `NX_KEYTYPE_*` values (`3, 2, 18, 16, 17, 7, 1, 0`). `CGEventInjector.makeSystemDefinedKeyEvent` encodes subtype 8 with `0x0A` down and `0x0B` up without live posting. Blocked Host gates inject 0 events [criterion:MEDIA-HOST-1].
+- `MacKeyboardView.FunctionRow` cycles `.systemActions`, `.mediaControls`, and `.functionKeys` across all 3 width classes with 0 duplicate keys. All 8 media, brightness, and volume keys fit 320 pt width and forward over active Sessions [criterion:KEYS-MEDIA-1].
+
+## Controls
+
+| Criterion | Control | Test file | Test |
+|---|---|---|---|
+| WIRE-MEDIA-1 | `wire-media-system-actions-v6` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "All 16 SystemAction values round-trip at v6 and 0 or 17 fail" |
+| WIRE-MEDIA-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
+| MEDIA-HOST-1 | `host-media-key-injection` | `Tests/InputEngineTests/SystemMediaKeyTests.swift` | "Media, brightness, and volume map to NX_KEYTYPE down/up" |
+| KEYS-MEDIA-1 | `keyboard-media-row-layout` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Function row cycles system actions, media controls, and F1 to F12" |
+
+## Formal model
+
+- `formal/HostInputSafety.tla` models the Host input gate across active Session state, view-only, forced view-only, and Accessibility trust.
+- `NoInjectionWhenBlocked` holds: no system key or media key injects when the Session is inactive, view-only, forced view-only, or untrusted.
+- `NoStuckInputsWhenInactiveOrViewOnly` and `ForcedViewOnlyDisablesInput` hold across disconnect, revocation, stop hosting, and Accessibility loss.
+- The model has no `NX_KEYTYPE_*` numbers or SwiftUI keyboard geometry. `SystemMediaKeyTests`, `MessageCodecLawTests`, and `MacKeyboardLayoutTests` cover them.

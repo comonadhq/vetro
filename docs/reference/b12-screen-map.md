@@ -2,7 +2,7 @@
 
 This table maps each current Client and Host screen to a reference screen, the gap and the target.
 The references are input only. The images stay outside the repo with the owner. The descriptions use Vetro words and name no source app, site or account.
-B12/S1 and B12/S2 are the sessions of the B12 brief. "None" means that B12 does not change the screen.
+B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B12 does not change the screen.
 
 ## Reference key
 
@@ -67,7 +67,7 @@ B12/S1 and B12/S2 are the sessions of the B12 brief. "None" means that B12 does 
 | N16 | Interface page with a layout mode | No | The deck follows the pose and the width. | None |
 | N17 | Keyboard layout chip | No | The Client sends Mac keycodes, and the Mac applies its own input source. | None |
 | N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S3 builds them. B12 keeps the center and leading slots free. | B05/S3 |
-| N19 | Media, brightness and volume keys | Yes | They need a new input event and a new protocol version. B12 D17 keeps them in scope. | B12/S3 |
+| N19 | Media, brightness and volume keys | Yes | They use `SystemAction` 9 to 16 at protocol version 6. B12 D22 and D23 keep them in scope. | B12/S3 |
 
 ## Host screens that exist today
 

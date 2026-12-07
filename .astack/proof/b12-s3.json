@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "change": "b12-s3-media-brightness-volume-keys",
+  "base": "cbae0789ad39942b101be404fa841235de68187d",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": ".astack/proof/b12-s2.json",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": ".astack/proof/b12-s3.json",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/InputEvent.swift",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Sources/InputEngine/EventInjector+SystemDefinedKey.swift",
+      "obligation": "MEDIA-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/EventInjector.swift",
+      "obligation": "MEDIA-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/HeldInputTracker.swift",
+      "obligation": "MEDIA-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/SystemMediaKeyTable.swift",
+      "obligation": "MEDIA-HOST-1"
+    },
+    {
+      "path": "Sources/InputEngine/SystemShortcutTable.swift",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/SystemMediaKeyTests.swift",
+      "obligation": "MEDIA-HOST-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Workspace.swift",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/MacKeyboardLayout.swift",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/MacKeyboardView.swift",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "docs/reference/b12-s1-screens-contract.md",
+      "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "docs/reference/b12-s3-media-keys-contract.md",
+      "obligation": "WIRE-MEDIA-1"
+    },
+    {
+      "path": "docs/reference/b12-screen-map.md",
+      "obligation": "KEYS-MEDIA-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/Deck/MacKeyboardLayout.swift",
+      "symbol": "MacKeyboardView"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No media, brightness, volume, or system key injects while the Session is inactive, view-only, forced view-only, or untrusted",
+        "modelRef": "NoInjectionWhenBlocked"
+      },
+      {
+        "name": "An inactive, view-only, or forced view-only Session holds no keys or mouse buttons",
+        "modelRef": "NoStuckInputsWhenInactiveOrViewOnly"
+      },
+      {
+        "name": "Forced view-only always disables input",
+        "modelRef": "ForcedViewOnlyDisablesInput"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WIRE-MEDIA-1",
+        "MEDIA-HOST-1",
+        "KEYS-MEDIA-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "SystemAction",
+        "link": {
+          "path": "Sources/CoreProtocol/InputEvent.swift",
+          "symbol": "SystemAction"
+        }
+      },
+      {
+        "name": "SystemMediaKeyTable",
+        "link": {
+          "path": "Sources/InputEngine/SystemMediaKeyTable.swift",
+          "symbol": "SystemMediaKeyTable"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "mediaKeyType",
+        "from": "SystemAction",
+        "to": "SystemMediaKeyTable",
+        "link": {
+          "path": "Sources/InputEngine/SystemMediaKeyTable.swift",
+          "symbol": "mediaKeyType"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "derived Equatable equality on SystemAction, InputEvent, InjectedHIDAction, and MacKeyboardView.Row",
+    "laws": [],
+    "typedWitness": "Sources/InputEngine/SystemMediaKeyTable.swift"
+  },
+  "abstraction": {
+    "hides": "macOS NX_KEYTYPE_* aux-control subtype 8 bit packing in NSEvent systemDefined events and function-row mode cycling across three keyboard width classes",
+    "callersKnow": [
+      "SystemAction 9 to 16 represent the 8 Mac brightness, media, and volume keys at protocol version 6",
+      "SystemMediaKeyTable.mediaKeyType(for:) maps each media action to its NX_KEYTYPE constant and returns nil for baseline and swipe actions",
+      "CGEventInjector.makeSystemDefinedKeyEvent builds public AppKit subtype 8 CGEvents with 0 private SPI",
+      "MacKeyboardView.FunctionRow cycles systemActions, mediaControls, and functionKeys while keeping the 5 baseline actions on systemActions"
+    ],
+    "deletionTest": "Without SystemMediaKeyTable and EventInjector+SystemDefinedKey, bit-packed NX_KEYTYPE event encoding leaks into HeldInputTracker and Host views and cannot be tested without live HID injection.",
+    "alternatives": [
+      {
+        "name": "Pack all 8 media keys onto the existing systemActions row",
+        "rejectedBecause": "B12 D11 keeps 10 keys on mediaControls so key targets remain readable at 320 pt while preserving all 5 baseline actions of B15 D2"
+      },
+      {
+        "name": "Use private IOHIDEvent or CGSSetDisplayBrightness SPI on the Host",
+        "rejectedBecause": "B12 D24 uses public AppKit NSEvent.otherEvent(.systemDefined) with subtype 8 so zero private symbols enter the Host or Client binaries"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "handleInput"
+        },
+        "modelAction": "ProcessKeyPress"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "setInputEnabled"
+        },
+        "modelAction": "ToggleViewOnlyOn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "setInputEnabled"
+        },
+        "modelAction": "ToggleViewOnlyOff"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "endSession"
+        },
+        "modelAction": "DisconnectSession"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "endSession"
+        },
+        "modelAction": "StopHosting"
+      }
+    ],
+    "omitted": [
+      "The model has no NX_KEYTYPE_* values or AppKit subtype 8 data1 bit layout. SystemMediaKeyTests covers them without live posting",
+      "The model has no CoreProtocol v6 wire bytes or version 5 rejection. MessageCodecLawTests, SessionStateMachineTests, and VetroFuzz cover them",
+      "The model has no SwiftUI keyboard row layout or 320 pt frame geometry. MacKeyboardLayoutTests and export-screens.sh cover them"
+    ]
+  },
+  "model": {
+    "module": "formal/HostInputSafety.tla",
+    "config": "formal/HostInputSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two keys, two mouse buttons, one Host, one Session, view-only, forced view-only, and Accessibility trust toggling"
+    ],
+    "fairness": [
+      "WF_vars(\\E k \\in Keys : ProcessKeyPress(k))"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoInjectionWhenBlocked",
+      "NoStuckInputsWhenInactiveOrViewOnly",
+      "PendingReleasePreservesOSHeldInputs",
+      "BadgeMatchesActiveSession",
+      "ForcedViewOnlyDisablesInput"
+    ],
+    "properties": [
+      "PendingInputDetectsAccessibilityLoss"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostInputSafety.tla",
+    "action": "ProcessKeyPress",
+    "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted\n",
+    "replacement": "    /\\ IF sessionActive\n",
+    "defect": "Skipping the inputEnabled, forcedViewOnly, and accessibilityTrusted guards in ProcessKeyPress lets blocked media or system keys inject into the Host, violating NoInjectionWhenBlocked",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoInjectionWhenBlocked"
+    }
+  },
+  "limits": [
+    "The finite model proves that blocked Host input states never inject events and clear held inputs.",
+    "The Swift tests verify protocol v6 encoding, NX_KEYTYPE_* mapping, AppKit subtype 8 CGEvent encoding without live posting, Focus Window non-frontmost rejection, and 3-mode Client keyboard row geometry.",
+    "macOS NX_KEYTYPE_BRIGHTNESS_UP and NX_KEYTYPE_BRIGHTNESS_DOWN adjust built-in and Apple displays; external monitors without DDC/CI and Vetro Display can ignore them, which B12/S4 validates on real hardware."
+  ]
+}
