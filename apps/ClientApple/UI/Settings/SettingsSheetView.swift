@@ -179,17 +179,15 @@ struct SettingsSheetView: View {
     private func destinationView(_ destination: SettingsDestination) -> some View {
         switch destination {
         case .macs:
-            KitScrollPage {
-                KitSection(header: "Paired Macs") {
-                    ForEach(store.pairedHosts) { host in
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
-                            title: host.hostName,
-                            subtitle: host.tailnetRoute?.magicDNSName ?? host.endpoints.first
-                        )
-                    }
-                }
-            }
+            MacsPageView(
+                store: store,
+                onOpenPairing: onOpenPairing,
+                onOpenGroupManager: onOpenGroupManager,
+                onOpenConnectionCheck: onOpenConnectionCheck,
+                onOpenCloudflareAuth: onOpenCloudflareAuth,
+                onOpenUpgrade: onOpenUpgrade,
+                onOpenTailnetSignIn: onOpenTailnetSignIn
+            )
         case .tailscale:
             TailnetPageView(store: store, onUpgrade: onOpenUpgrade)
         case .general:
