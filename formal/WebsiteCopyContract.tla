@@ -3,9 +3,8 @@ EXTENDS Naturals
 
 Protocols == {2, 3}
 Features == {"tailscale", "sleep", "wake"}
-Shipped == {"tailscale"}
 InVersion1 == {"tailscale", "sleep"}
-Labels == {"none", "1.0", "later"}
+Labels == {"none", "later"}
 Marks == {"Apple", "Tailscale"}
 
 VARIABLES
@@ -25,8 +24,7 @@ liveVars == <<liveOffer, liveClient, liveLabel, liveNamed, liveCredited>>
 vars == <<clientProtocol, draftVars, liveVars>>
 
 RequiredLabel(f) ==
-    IF f \in Shipped THEN "none"
-    ELSE IF f \in InVersion1 THEN "1.0"
+    IF f \in InVersion1 THEN "none"
     ELSE "later"
 
 TypeOK ==

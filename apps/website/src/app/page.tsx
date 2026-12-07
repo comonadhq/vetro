@@ -1,9 +1,12 @@
 import { DownloadBand } from "@/components/home/download-band";
 import { Faq } from "@/components/home/faq";
-import { Curious, Features, Plans } from "@/components/home/features";
+import { Curious, Plans } from "@/components/home/features";
 import { GuidesSection } from "@/components/home/guides-section";
 import { Hero } from "@/components/home/hero";
-import { Scenes } from "@/components/home/scenes";
+import { IpadSpotlight } from "@/components/home/ipad-spotlight";
+import { MacSpotlight } from "@/components/home/mac-spotlight";
+import { Problems } from "@/components/home/problems";
+import { Showcase } from "@/components/home/showcase";
 import { Specs } from "@/components/home/specs";
 import { Steps } from "@/components/home/steps";
 import { JsonLd } from "@/components/json-ld";
@@ -19,13 +22,15 @@ export const metadata = socialMetadata({
 
 export default function HomePage() {
   return (
-    <main id="content">
+    <main className="overflow-x-clip" id="content">
       <JsonLd data={homeJsonLd()} />
       <Hero />
-      <Scenes />
+      <Problems />
+      <Showcase />
+      <IpadSpotlight />
+      <MacSpotlight />
       <Steps />
       <Specs />
-      <Features />
       <Plans />
       <Curious />
       <Faq />

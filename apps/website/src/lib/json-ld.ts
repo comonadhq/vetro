@@ -48,7 +48,9 @@ export function softwareApplicationJsonLd() {
     featureList: [
       "Control your Mac from iPhone or iPad",
       "Works on home Wi-Fi with no router port",
-      "End-to-end encrypted",
+      "Built-in Tailscale with no separate Tailscale app",
+      "End-to-end encrypted on your Mac",
+      "Vetro Display virtual Retina screen and Focus Window",
       "Open source under the MIT licence",
     ],
     author: {

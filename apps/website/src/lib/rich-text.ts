@@ -1,7 +1,6 @@
-export type Availability = "1.0" | "later";
+export type Availability = "later";
 
 export const availabilityLabels = {
-  "1.0": "Coming in 1.0",
   later: "Later",
 } as const satisfies Record<Availability, string>;
 
@@ -14,10 +13,6 @@ export type TextRun = {
 
 export function text(value: string): TextRun {
   return { text: value };
-}
-
-export function coming(value: string): TextRun {
-  return { text: value, availability: "1.0" };
 }
 
 export function later(value: string): TextRun {

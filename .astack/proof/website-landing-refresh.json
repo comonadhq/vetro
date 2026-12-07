@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "change": "website-landing-refresh",
+  "base": "f46baa11a4b4eb249d63b647f6b94b272a130558",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "formal/WebsiteCopyContract.tla",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-LABEL-1"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "SITE-LABEL-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/website/src/lib/page-copy.ts",
+      "symbol": "specsRows"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Tailnet Node"
+    ],
+    "invariants": [
+      {
+        "name": "Version 1.0 features carry no pre-release label and post-1.0 wake features carry Later",
+        "modelRef": "LiveLabelsMatchAvailability"
+      },
+      {
+        "name": "A site publish offers a Mac build with the protocol version of the Client",
+        "modelRef": "LiveOfferMatchesClientAtPublish"
+      },
+      {
+        "name": "The footer credits every named third-party trademark on the site",
+        "modelRef": "LiveCreditsEachNamedMark"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SITE-OFFER-1",
+        "SITE-LABEL-1",
+        "SITE-CREDIT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The landing page declares Version 1.0 features without Coming in 1.0 labels, labels only same-network wake as Later, offers the matching Client protocol build, and credits all named marks"
+    },
+    "objects": [
+      {
+        "name": "LandingCopy",
+        "link": {
+          "path": "apps/website/src/lib/page-copy.ts",
+          "symbol": "specsRows"
+        }
+      },
+      {
+        "name": "SpecsSurface",
+        "link": {
+          "path": "apps/website/src/components/home/specs.tsx",
+          "symbol": "Specs"
+        }
+      },
+      {
+        "name": "FooterSurface",
+        "link": {
+          "path": "apps/website/src/components/site-footer.tsx",
+          "symbol": "SiteFooter"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "Specs",
+        "from": "LandingCopy",
+        "to": "SpecsSurface",
+        "link": {
+          "path": "apps/website/src/components/home/specs.tsx",
+          "symbol": "Specs"
+        },
+        "effects": []
+      },
+      {
+        "name": "SiteFooter",
+        "from": "LandingCopy",
+        "to": "FooterSurface",
+        "link": {
+          "path": "apps/website/src/components/site-footer.tsx",
+          "symbol": "SiteFooter"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Exact label agreement between RichText availability annotations, rendered Specs/FAQ/Footer HTML markup, and WebsiteCopyContract.tla RequiredLabel",
+    "laws": [],
+    "typedWitness": "apps/website/src/lib/copy-contract.test.tsx"
+  },
+  "abstraction": {
+    "hides": "Visual layout, @ui-sdk/react interactive primitives, and light/dark device screen WebP assets behind the typed copy modules",
+    "callersKnow": [
+      "Availability only permits 'later' for post-1.0 features, specsRows and faqs own visible text, and site.ts owns release URLs"
+    ],
+    "deletionTest": "Removing the single Availability union and copy-contract tests lets Coming in 1.0 badges or unlabelled wake promises slip into rendered pages",
+    "alternatives": [
+      {
+        "name": "Keep Coming in 1.0 badge beside Version 1.0 copy",
+        "rejectedBecause": "The app is unreleased and the site states the Version 1.0 scope directly, so Coming in 1.0 contradicts the feature declaration"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/rich-text.ts",
+          "symbol": "later"
+        },
+        "modelAction": "EditCopy"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/copy-contract.test.tsx",
+          "symbol": "labelledCopy"
+        },
+        "modelAction": "Publish"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits visual framing, responsive CSS, and browser interaction; headless Chrome verification covers dark/light desktop and 390px mobile rendering plus @ui-sdk/react Carousel, Tabs, Accordion, Collapsible, and Popover state changes",
+      "The copy test checks static asset files on disk and rendered HTML rather than remote GitHub Release HTTP status"
+    ]
+  },
+  "model": {
+    "module": "formal/WebsiteCopyContract.tla",
+    "config": "formal/WebsiteCopyContract.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Protocol versions 2 and 3, features tailscale, sleep and wake (tailscale and sleep in InVersion1), labels none and later, marks Apple and Tailscale, one draft and one live state"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "LiveOfferMatchesClientAtPublish",
+      "LiveLabelsMatchAvailability",
+      "LiveCreditsEachNamedMark"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/WebsiteCopyContract.tla",
+    "action": "Publish",
+    "original": "    /\\ \\A f \\in Features : draftLabel[f] = RequiredLabel(f)\n",
+    "replacement": "    /\\ \\A f \\in Features : draftLabel[f] \\in Labels\n",
+    "defect": "A publish that stops verifying draftLabel against RequiredLabel allows a Version 1.0 feature to be marked later or a post-1.0 wake feature to lose its later label, violating LiveLabelsMatchAvailability",
+    "expect": {
+      "kind": "invariant",
+      "name": "LiveLabelsMatchAvailability"
+    }
+  },
+  "limits": [
+    "The finite TLA+ model proves publish safety for protocol version, Version 1.0 vs Later labels, and trademark credits over bounded sets.",
+    "copy-contract.test.tsx checks the full TypeScript copy tree, rendered HTML, git tag protocol version, and public screen/icon assets; npm run lint, typecheck, and build verify the Next.js site.",
+    "Visual polish and interactive @ui-sdk/react behavior are verified in headless Chrome across dark/light desktop and mobile viewports."
+  ]
+}

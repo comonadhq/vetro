@@ -1,16 +1,25 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { RichText } from "@/components/rich-text";
 import { faqs } from "@/lib/faq";
+import { site } from "@/lib/site";
 
 export function Faq() {
   return (
-    <section className="border-b border-border" id="faq">
-      <div className="mx-auto grid max-w-6xl md:grid-cols-[0.7fr_1.3fr]">
-        <div className="px-4 py-16 md:px-6 md:py-20">
-          <h2 className="text-3xl tracking-tight md:text-4xl">Questions</h2>
+    <section className="border-b border-border py-16 md:py-24" id="faq">
+      <div className="mx-auto max-w-3xl px-4 md:px-6">
+        <div className="text-center">
+          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">FAQ</p>
+          <h2 className="mt-3 text-3xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">Questions</h2>
+          <p className="mt-3 text-sm text-muted-foreground sm:text-base">
+            Security or setup question?{" "}
+            <a className="font-medium text-foreground underline underline-offset-4" href={`mailto:${site.securityEmail}`}>
+              {site.securityEmail}
+            </a>
+          </p>
         </div>
-        <div className="border-t border-border px-4 md:border-t-0 md:border-l md:px-6">
-          <Accordion collapsible type="single">
+
+        <div className="mt-10 border-t border-border">
+          <Accordion>
             {faqs.map((item) => (
               <AccordionItem key={item.question} value={item.question}>
                 <AccordionTrigger>{item.question}</AccordionTrigger>

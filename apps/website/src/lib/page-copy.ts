@@ -1,199 +1,367 @@
-import { coming, later, link, text, type Availability, type TextRun } from "@/lib/rich-text";
+import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
+
+export const heroEyebrow = "macOS 26 · iOS 26 · Open source (MIT)";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "Vetro for Mac is free remote control for your Mac. At home it runs on your Wi-Fi. Away from home, ",
+    "A fast trackpad, Mac keyboard and screen for the Mac at your desk. Free on home Wi-Fi and built-in Tailscale, with no router ports, no Tailscale app and no account.",
   ),
-  text("sign in to Tailscale in Vetro"),
-  text(" for one Mac at no cost. Vetro Personal adds more Macs and Cloudflare Tunnels. "),
-  text("You don't need the Tailscale app."),
 ];
 
-export const heroBeta = "This is a public beta, and the iPhone and iPad app isn't on the App Store yet.";
+export const heroBeta =
+  "Public beta: Vetro for Mac is ready today. The iPhone and iPad app isn't on the App Store yet, or you can build it from source.";
 
-export const heroFinePrint = `Free Mac app. Public beta, version ${site.version}. Needs macOS 26 or later, on Apple silicon or Intel.`;
+export const heroFinePrint = `Free Mac app · v${site.version} · macOS 26 or later (Apple silicon & Intel)`;
 
-export const scenesHeading = "Where you might use it.";
+export const heroProofPoints = [
+  "Free for 1 Mac (Wi-Fi + Tailscale)",
+  "Noise end-to-end encrypted",
+  "Open source (MIT)",
+  "No Vetro account",
+] as const;
 
-export type Scene = {
-  readonly title: string;
-  readonly availability?: Availability;
+export type ProblemCard = {
+  readonly id: string;
+  readonly pain: string;
+  readonly solution: string;
   readonly body: readonly TextRun[];
+  readonly icon: "route" | "shield" | "hand" | "monitor";
 };
 
-export const scenes: readonly Scene[] = [
+export const problemsHeading = "Why remote Mac apps feel broken.";
+
+export const problemsLead = "Four daily frustrations, fixed in Vetro 1.0.";
+
+export const problems: readonly ProblemCard[] = [
   {
-    title: "From the sofa",
+    id: "routes",
+    pain: "Leaving home means opening router ports or running another VPN app.",
+    solution: "Direct on Wi-Fi. Built-in Tailscale away.",
+    icon: "route",
     body: [
       text(
-        "The Mac is in the study. You're in the other room with your iPad. Open Vetro and carry on. At home, it runs on your own Wi-Fi, and your router stays as it is. ",
-      ),
-      coming("Vetro can keep the Mac awake while you're connected."),
-    ],
-  },
-  {
-    title: "From the train",
-    body: [
-      text("You started something on your Mac and left. From your phone, check how it's getting on. "),
-      text("Away from home, "),
-      text("sign in to Tailscale in Vetro. You don't need the Tailscale app. "),
-      text("With Vetro Personal, you can also use a Cloudflare Tunnel."),
-    ],
-  },
-  {
-    title: "Check on your Mac and tidy it up",
-    availability: "1.0",
-    body: [
-      text(
-        "From your iPhone or iPad, see how busy the Mac is: its CPU, memory and free disk space. You can clear caches and junk to free up space, or uninstall an app. Every clean-up shows a preview first, and asks you to confirm.",
+        "Sign in to Tailscale once inside Vetro and scan a QR code—no Tailscale app needed. Vetro Personal adds your own Cloudflare Tunnel or Quick Tunnel with automatic failover.",
       ),
     ],
   },
   {
-    title: "Talk it in",
-    availability: "1.0",
+    id: "privacy",
+    pain: "Hosted relays and closed binaries ask you to take privacy on faith.",
+    solution: "Encrypted on your Mac. Open source.",
+    icon: "shield",
     body: [
       text(
-        "Dictate into your Mac with the microphone on your iPhone or iPad. The audio stays on your device. It isn't sent to Vetro.",
+        "Every frame and keystroke is encrypted on your Mac before it leaves, even through a tunnel. MIT source, Face ID app lock, no Vetro account, and no Lock Screen bypass.",
       ),
     ],
   },
   {
-    title: "Hear the Mac",
-    availability: "1.0",
-    body: [text("Hear the sound from your Mac on your phone or iPad.")],
-  },
-  {
-    title: "Send a file",
-    availability: "1.0",
-    body: [text("Send a file or a photo to your Mac. It arrives in your Downloads folder.")],
-  },
-  {
-    title: "Copy here, paste there",
-    availability: "1.0",
-    body: [
-      text("Copy on your Mac and paste on your phone. To copy from your phone onto the Mac, you tap to send it."),
-    ],
-  },
-  {
-    title: "Put it to sleep, or lock it",
-    availability: "1.0",
-    body: [text("Put your Mac to sleep, or lock it, from your iPhone or iPad.")],
-  },
-  {
-    title: "Wake it",
-    availability: "later",
-    body: [text("Wake a sleeping Mac on the same network from your iPhone or iPad.")],
-  },
-  {
-    title: "A Mac with no screen",
+    id: "controls",
+    pain: "Controlling macOS from a phone feels laggy and cramped.",
+    solution: "Native speed with real Mac gestures and keys.",
+    icon: "hand",
     body: [
       text(
-        "A Mac on a shelf with nothing plugged in? Vetro can open a sharp display sized to your phone or iPad. If your Mac can't do that, it keeps to a physical display.",
+        "Local Predicted Cursor, three- and four-finger Mac swipes, momentum scroll, 1×–8× zoom, a full Mac keyboard with media keys, plus physical keyboard and mouse support.",
       ),
     ],
   },
   {
-    title: "One window, nothing else",
+    id: "displays",
+    pain: "Headless Mac minis and quick checks shouldn't wait for your desk.",
+    solution: "Retina virtual screens and built-in Mac care.",
+    icon: "monitor",
     body: [
       text(
-        "Show just the window you need. If it moves, resizes or closes, Vetro lets go of the click. Nothing underneath gets hit by mistake.",
+        "Vetro Display opens a sharp screen with no monitor attached, Focus Window isolates one app, plus dictation, audio, clipboard, file drop, CPU and disk checks, sleep and lock.",
       ),
-    ],
-  },
-  {
-    title: "A keyboard on the iPad",
-    body: [
-      text(
-        "Connect a keyboard, or use a mouse, and work on your Mac the way you would at a desk. Or use the on-screen trackpad and Mac keyboard. Both work in the same session.",
-      ),
-    ],
-  },
-  {
-    title: "Just watching",
-    body: [
-      text("Keep an eye on something without touching it. View-only shows the picture and ignores input."),
     ],
   },
 ];
 
-export const stepsHeading = "How to control your Mac from your iPhone or iPad";
+export type ShowcaseSlide = {
+  readonly id: string;
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly body: string;
+  readonly lightSrc: string;
+  readonly darkSrc: string;
+  readonly width: number;
+  readonly height: number;
+  readonly alt: string;
+};
 
-export const stepsIntro =
-  "Install Vetro for Mac, allow two ordinary permissions, click Start Hosting, and pair your iPhone or iPad. That's the whole path.";
+export const showcaseHeading = "See Vetro up close.";
+
+export const showcaseSubheading = "Native iOS 26 screens built for speed and one-handed control.";
+
+export const showcaseSlides: readonly ShowcaseSlide[] = [
+  {
+    id: "trackpad",
+    eyebrow: "Trackpad & gestures",
+    title: "A Mac trackpad under your thumb.",
+    body: "Local Predicted Cursor, momentum scroll, direct touch, and three- or four-finger macOS swipes.",
+    lightSrc: "/screens/client-workspace-trackpad-light.webp",
+    darkSrc: "/screens/client-workspace-trackpad-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro on iPhone showing a Mac desktop above the on-screen trackpad with a touch indicator",
+  },
+  {
+    id: "keyboard",
+    eyebrow: "Mac keyboard",
+    title: "Every Mac modifier, one tap away.",
+    body: "Command, Option, Control, Escape, Spotlight and arrows—plus physical keyboard and mouse support.",
+    lightSrc: "/screens/client-workspace-keyboard-light.webp",
+    darkSrc: "/screens/client-workspace-keyboard-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro on iPhone showing a Mac terminal and checklist above the full Mac keyboard",
+  },
+  {
+    id: "media-keys",
+    eyebrow: "Media & brightness",
+    title: "Playback, volume and brightness keys.",
+    body: "Tap fn on the Mac keyboard for brightness, play, pause, skip, mute and volume from anywhere.",
+    lightSrc: "/screens/client-workspace-media-keys-light.webp",
+    darkSrc: "/screens/client-workspace-media-keys-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro on iPhone showing a Mac editing timeline above the brightness and media keys row",
+  },
+  {
+    id: "routes",
+    eyebrow: "Automatic failover",
+    title: "Three encrypted routes. Checked live.",
+    body: "Connection Check tests Wi-Fi, Tailscale and Cloudflare Tunnel and picks the fastest path.",
+    lightSrc: "/screens/client-connection-check-light.webp",
+    darkSrc: "/screens/client-connection-check-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro Connection Check screen showing Local Network at 8 ms, Tailscale at 24 ms, and Cloudflare Tunnel",
+  },
+  {
+    id: "tailscale",
+    eyebrow: "Built-in Tailscale",
+    title: "Away from home, with no VPN app.",
+    body: "Sign in to Tailscale inside Vetro once to reach one Mac anywhere at no cost.",
+    lightSrc: "/screens/client-tailscale-page-light.webp",
+    darkSrc: "/screens/client-tailscale-page-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro Tailscale settings screen showing signed-in tailnet status and paired Macs",
+  },
+  {
+    id: "display-focus",
+    eyebrow: "Displays & Focus Window",
+    title: "Headless display or one focused window.",
+    body: "Create a Retina Vetro Display for a monitor-free Mac mini, switch monitors, or follow one window.",
+    lightSrc: "/screens/client-display-focus-light.webp",
+    darkSrc: "/screens/client-display-focus-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro Display and Focus screen showing Vetro Display toggle, physical displays, and Focus Window list",
+  },
+  {
+    id: "privacy-lock",
+    eyebrow: "Privacy Lock",
+    title: "Hidden behind Face ID.",
+    body: "Lock Vetro on your phone so desktop previews clear immediately until Face ID unlocks the app.",
+    lightSrc: "/screens/client-privacy-lock-light.webp",
+    darkSrc: "/screens/client-privacy-lock-dark.webp",
+    width: 750,
+    height: 1631,
+    alt: "Vetro Locked screen hiding the desktop preview behind Face ID",
+  },
+];
+
+export const ipadHeading = "Your Mac, on iPad.";
+
+export const ipadSubheading =
+  "More room for code, timelines and terminals—with touch, Mac keys, or a physical keyboard and mouse.";
+
+export type MacTab = {
+  readonly id: string;
+  readonly label: string;
+  readonly caption: string;
+  readonly lightSrc: string;
+  readonly darkSrc: string;
+  readonly width: number;
+  readonly height: number;
+  readonly alt: string;
+};
+
+export const macAppHeading = "A native Mac app you can inspect.";
+
+export const macAppSubheading = "Quiet in your menu bar, ordinary macOS permissions, instant device revoke.";
+
+export const macAppTabs: readonly MacTab[] = [
+  {
+    id: "remote-access",
+    label: "Remote Access",
+    caption: "Start hosting, generate a two-minute QR code, check Direct vs Relay status, and configure Cloudflare Tunnels.",
+    lightSrc: "/screens/host-remote-access-light.webp",
+    darkSrc: "/screens/host-remote-access-dark.webp",
+    width: 1280,
+    height: 1586,
+    alt: "Vetro for Mac Remote Access settings showing Studio Mac hosting over Tailscale with paired devices",
+  },
+  {
+    id: "devices",
+    label: "Paired Devices",
+    caption: "See every paired iPhone and iPad and revoke access in one click. Revoked devices must pair again.",
+    lightSrc: "/screens/host-devices-light.webp",
+    darkSrc: "/screens/host-devices-dark.webp",
+    width: 1200,
+    height: 764,
+    alt: "Vetro for Mac Paired Devices settings listing paired iPhones and iPads with Revoke buttons",
+  },
+  {
+    id: "permissions",
+    label: "Permissions",
+    caption: "Only Screen Recording and Accessibility. Leave Accessibility off and Vetro stays view-only.",
+    lightSrc: "/screens/host-permissions-light.webp",
+    darkSrc: "/screens/host-permissions-dark.webp",
+    width: 1200,
+    height: 764,
+    alt: "Vetro for Mac Permissions settings showing Screen Recording and Accessibility status",
+  },
+];
+
+export const stepsHeading = "Connect to your Mac.";
+
+export const stepsAccentHeading = "Three steps. Once.";
+
+export const stepsIntro = "No router changes, no account signup, no separate VPN app.";
 
 export type Step = {
+  readonly accent: "blue" | "amber" | "teal";
   readonly title: string;
+  readonly emphasis: string;
   readonly paragraphs: readonly (readonly TextRun[])[];
+  readonly guideLabel: string;
+  readonly guideHref: string;
 };
 
 export const steps: readonly Step[] = [
   {
-    title: "Install Vetro for Mac",
+    accent: "blue",
+    title: "Install Vetro for Mac and ",
+    emphasis: "start hosting",
     paragraphs: [
       [
-        text("Download it and open it. It's free, and it needs macOS 26 or later. It runs on Apple silicon and Intel. "),
+        text("Download the free Mac app, allow Screen Recording and Accessibility, and click Start Hosting. "),
         link("Download for Mac", site.dmgUrl),
-        text(". "),
-        link("Install Vetro on a Mac", "/guides/install-vetro-on-mac"),
         text("."),
       ],
     ],
+    guideLabel: "Mac install guide",
+    guideHref: "/guides/install-vetro-on-mac",
   },
   {
-    title: "Allow two permissions, then start hosting",
+    accent: "amber",
+    title: "Scan one code to ",
+    emphasis: "pair on Wi-Fi",
     paragraphs: [
       [
         text(
-          "When your Mac asks, allow Screen Recording and Accessibility. These are ordinary Mac permissions. If you leave Accessibility off, Vetro stays view-only.",
-        ),
-      ],
-      [
-        text(
-          'Then click Start Hosting. Pairing is only offered once the Mac is already hosting. There\'s no second "share" step after you pair.',
-        ),
-      ],
-      [
-        text(
-          "The next time you open Vetro for Mac, click Start Hosting again before a paired phone or iPad can connect. There's a Launch at Startup option if you want the app to open when your Mac starts. It opens the app. It doesn't start hosting by itself.",
+          "Scan the two-minute QR code on your Mac (or enter manual details and confirm 6 digits) for direct encrypted control on your Wi-Fi.",
         ),
       ],
     ],
+    guideLabel: "Pairing guide",
+    guideHref: "/guides/pair-iphone-and-mac",
   },
   {
-    title: "Pair your iPhone or iPad",
+    accent: "teal",
+    title: "Sign in to Tailscale and ",
+    emphasis: "take it anywhere",
     paragraphs: [
       [
         text(
-          "Scan the QR code on your Mac with Vetro for iPhone and iPad. Or type the details in by hand. If you type them, you'll confirm a 6-digit code, and the pairing offer runs out after two minutes. Then connect. ",
+          "Optional. Sign in once inside Vetro with no Tailscale app—free for one Mac. Vetro Personal adds more Macs and Cloudflare Tunnels.",
         ),
-        link("Pair your iPhone or iPad with your Mac", "/guides/pair-iphone-and-mac"),
-        text(
-          ". The iPhone and iPad app isn't on the App Store yet. The code is open, and you can build the app yourself. ",
-        ),
-        link("Build Vetro yourself", "/guides/build-vetro-yourself"),
-        text("."),
       ],
     ],
+    guideLabel: "Do I need Tailscale?",
+    guideHref: "/guides/do-i-need-tailscale",
   },
 ];
 
-export const specsLine =
-  "Mac: macOS 26 or later, on Apple silicon and Intel. iPhone and iPad: iOS 26 or iPadOS 26 or later. Free for one Mac at home or over Tailscale, Vetro Personal for more Macs and Cloudflare Tunnels. End-to-end encrypted. Open source, MIT. Vetro for Mac is free. No Vetro account.";
-
-export const specsComing =
-  "Dictate into the Mac, hear its sound, send files, and copy between devices. Sleep or lock the Mac, and keep it awake while you're connected. See CPU, memory and free disk space. Clear caches and junk, or uninstall an app, with a preview first.";
+export type SpecRow = {
+  readonly label: string;
+  readonly value: string;
+  readonly availability?: Availability;
+};
 
 export const specsLater = "Wake a sleeping Mac on the same network from your iPhone or iPad.";
+
+export const specsHeading = "Version 1.0 specifications";
+
+export const specsRows: readonly SpecRow[] = [
+  {
+    label: "Devices",
+    value: "macOS 26+ (Apple silicon & Intel). iPhone or iPad on iOS / iPadOS 26+. Foldable poses on iOS 27.1+.",
+  },
+  {
+    label: "Routes",
+    value:
+      "Home Wi-Fi with no router port, built-in Tailscale with no Tailscale app (free for 1 Mac), plus your own Cloudflare Tunnel or Quick Tunnel with Vetro Personal.",
+  },
+  {
+    label: "Encryption",
+    value: "End-to-end encrypted on your Mac with Noise on Apple CryptoKit across every route, including inside tunnels.",
+  },
+  {
+    label: "Controls",
+    value:
+      "Local Predicted Cursor, trackpad with 3- and 4-finger Mac swipes, direct touch, 1×–8× zoom, Mac keyboard with media keys, hide-deck full screen, and physical keyboard or mouse.",
+  },
+  {
+    label: "Displays",
+    value: "Vetro Display virtual Retina screen for headless Macs, multi-monitor switching, Focus Window, and view-only mode.",
+  },
+  {
+    label: "Audio & files",
+    value: "On-device voice dictation, live Mac audio, two-way clipboard, and file drops up to 100 MB to Downloads.",
+  },
+  {
+    label: "Mac care & power",
+    value:
+      "Live CPU, memory and free disk view, preview-first cache cleanup and app uninstall, keep awake while connected, sleep and lock.",
+  },
+  {
+    label: "Privacy & source",
+    value: "MIT open source. No Vetro account, no telemetry, Face ID app lock, instant revoke, and no Lock Screen or FileVault bypass.",
+  },
+  {
+    label: "Price",
+    value: "Free for 1 Mac at home or over Tailscale. Vetro Personal is $15.99 a year or $39.99 once (USD). Vetro for Mac is free.",
+  },
+  {
+    label: "Planned later",
+    availability: "later",
+    value: specsLater,
+  },
+];
 
 export const trademarkCredit =
   "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
 
-export const downloadHeading = "Download Vetro for Mac";
+export const downloadHeading = "Get Vetro.";
 
-export const downloadBody = `It's free. This is the public beta, version ${site.version}, and it needs macOS 26 or later, on Apple silicon or Intel. Then pair your iPhone or iPad.`;
+export const downloadSubheading = "Free on Mac today. Open source all the way down.";
 
-export const guidesHeading = "Guides";
+export const downloadBody = `Vetro for Mac ${site.version} (public beta) for macOS 26 or later. Pair your iPhone or iPad on Wi-Fi or built-in Tailscale.`;
 
-export const guidesLead = "How to set Vetro up, and what happens to the session on the way.";
+export const guidesHeading = "Popular guides";
+
+export const guidesLead = "Short setup walkthroughs and technical explainers.";
+
+export const featuredGuideSlugs = [
+  "install-vetro-on-mac",
+  "do-i-need-tailscale",
+  "control-mac-mini-without-a-monitor",
+  "how-vetro-encryption-works",
+] as const;

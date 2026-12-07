@@ -1,39 +1,43 @@
 import Link from "next/link";
 
+import { VetroMark } from "@/components/vetro-mark";
 import { guidePath, guides } from "@/lib/guides";
 import { trademarkCredit } from "@/lib/page-copy";
 import { site } from "@/lib/site";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border">
+    <footer className="border-t border-border bg-background">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-4 md:px-6">
         <div>
-          <p className="text-sm font-semibold tracking-tight">Vetro</p>
-          <p className="mt-3 text-base leading-7 text-muted-foreground">
+          <Link className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight" href="/">
+            <VetroMark className="size-6" />
+            Vetro
+          </Link>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Vetro is a{" "}
             <a className="underline underline-offset-4 hover:text-foreground" href={site.comonadUrl}>
               Comonad
             </a>{" "}
-            product. The source is MIT.
+            product. Open source under the MIT licence.
           </p>
-          <p className="mt-4 text-sm text-muted-foreground">© 2026 Comonad Limited.</p>
+          <p className="mt-4 text-xs text-muted-foreground">© 2026 Comonad Limited.</p>
         </div>
         <div>
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Download</p>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>
-              <a className="hover:underline" href={site.dmgUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.dmgUrl}>
                 Vetro for Mac
               </a>
             </li>
             <li>
-              <a className="hover:underline" href={site.releaseUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.releaseUrl}>
                 GitHub release {site.version}
               </a>
             </li>
             <li>
-              <a className="hover:underline" href={site.appcastUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.appcastUrl}>
                 Sparkle appcast
               </a>
             </li>
@@ -41,10 +45,10 @@ export function SiteFooter() {
         </div>
         <div>
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Guides</p>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             {guides.map((guide) => (
               <li key={guide.slug}>
-                <Link className="hover:underline" href={guidePath(guide.slug)}>
+                <Link className="transition-colors hover:text-foreground hover:underline" href={guidePath(guide.slug)}>
                   {guide.title}
                 </Link>
               </li>
@@ -53,29 +57,35 @@ export function SiteFooter() {
         </div>
         <div>
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Project</p>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>
-              <a className="hover:underline" href={site.githubUrl}>
-                Source
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.githubUrl}>
+                Source on GitHub
               </a>
             </li>
             <li>
-              <a className="hover:underline" href={site.licenseUrl}>
-                Licence
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.licenseUrl}>
+                MIT Licence
               </a>
             </li>
             <li>
-              <Link className="hover:underline" href="/guides/build-vetro-yourself">
+              <Link
+                className="transition-colors hover:text-foreground hover:underline"
+                href="/guides/build-vetro-yourself"
+              >
                 Build from source
               </Link>
             </li>
             <li>
-              <a className="hover:underline" href={site.securityUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.securityUrl}>
                 Security policy
               </a>
             </li>
             <li>
-              <a className="hover:underline" href={`mailto:${site.securityEmail}`}>
+              <a
+                className="transition-colors hover:text-foreground hover:underline"
+                href={`mailto:${site.securityEmail}`}
+              >
                 {site.securityEmail}
               </a>
             </li>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -9,12 +9,22 @@ import { DownloadBand } from "@/components/home/download-band";
 import { Specs } from "@/components/home/specs";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
-import { curious, featureGroups, plans, standouts } from "@/lib/features";
+import { curious, plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guides } from "@/lib/guides";
 import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
-import { heroBeta, heroFinePrint, heroLead, scenes, specsComing, specsLater } from "@/lib/page-copy";
+import {
+  heroBeta,
+  heroFinePrint,
+  heroLead,
+  macAppTabs,
+  problems,
+  showcaseSlides,
+  specsLater,
+  specsRows,
+  steps,
+} from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
@@ -121,44 +131,26 @@ test("faq json-ld matches the visible answer text", () => {
   }
 });
 
-test("coming in 1.0 and later are only on the tagged answers [control:site-faq-labels]", () => {
-  const comingIn10 = [
-    "Can I see how busy my Mac is?",
-    "Can it delete things without asking?",
-    "Can I dictate into the Mac?",
-    "Can I hear the Mac?",
-    "Can I send files?",
-    "Does the clipboard work between the devices?",
-    "Can I wake, sleep or lock the Mac?",
-    "Does it keep the Mac awake?",
-  ];
-  const later = ["Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
+test("coming in 1.0 is removed everywhere, and later is only on wake answers [control:site-faq-labels]", () => {
+  const laterQuestions = ["Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
-    if (comingIn10.includes(item.question)) {
-      assert.match(answer, /Coming in 1\.0/, item.question);
-    } else {
-      assert.doesNotMatch(answer, /Coming in 1\.0/, item.question);
-    }
-    if (later.includes(item.question)) {
+    assert.doesNotMatch(answer, /Coming in 1\.0/, item.question);
+    if (laterQuestions.includes(item.question)) {
       assert.match(answer, /Later/, item.question);
     } else {
       assert.doesNotMatch(answer, /Later/, item.question);
     }
   }
-  const launch = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Launch at Startup.");
-  assert.equal(launch?.availability, undefined);
-  const dictate = featureGroups.flatMap((group) => group.items).find((item) => item.title === "Dictate into the Mac.");
-  assert.equal(dictate?.availability, "1.0");
-  assert.equal(scenes.find((scene) => scene.title === "Talk it in")?.availability, "1.0");
-  assert.equal(scenes.find((scene) => scene.title === "From the sofa")?.availability, undefined);
-  assert.equal(scenes.find((scene) => scene.title === "A keyboard on the iPad")?.availability, undefined);
-  const sofa = scenes.find((scene) => scene.title === "From the sofa");
-  assert.ok(sofa);
-  assert.match(plainText(sofa.body), /Coming in 1\.0 Vetro can keep the Mac awake/);
-  const keyboard = scenes.find((scene) => scene.title === "A keyboard on the iPad");
-  assert.ok(keyboard);
-  assert.doesNotMatch(plainText(keyboard.body), /Coming in 1\.0/);
+  const files = walk("src").filter((file) => (file.endsWith(".ts") || file.endsWith(".tsx")) && !file.endsWith(".test.tsx"));
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /Coming in 1\.0/i, file);
+  }
+  const wakeSpec = specsRows.find((row) => row.label === "Planned later");
+  assert.equal(wakeSpec?.availability, "later");
+  for (const slide of showcaseSlides) {
+    assert.doesNotMatch(slide.body, /Coming in 1\.0/);
+  }
 });
 
 type LabelledCopy = { readonly text: string; readonly availability: unknown };
@@ -171,12 +163,16 @@ function labelledCopy(value: unknown, inherited?: unknown): LabelledCopy[] {
     return [];
   }
   const availability = "availability" in value ? value.availability : inherited;
-  const own =
-    "text" in value && typeof value.text === "string"
-      ? [{ text: value.text, availability }]
-      : "title" in value && typeof value.title === "string"
-        ? [{ text: value.title, availability }]
-        : [];
+  const own: LabelledCopy[] = [];
+  if ("text" in value && typeof value.text === "string") {
+    own.push({ text: value.text, availability });
+  }
+  if ("title" in value && typeof value.title === "string") {
+    own.push({ text: value.title, availability });
+  }
+  if ("value" in value && typeof value.value === "string") {
+    own.push({ text: value.value, availability });
+  }
   return [...own, ...Object.values(value).flatMap((entry) => labelledCopy(entry, availability))];
 }
 
@@ -194,7 +190,18 @@ function laterCopy(value: unknown): string[] {
 }
 
 test("Tailscale copy has no label, and each wake line says Later and names the same network [control:site-feature-labels]", () => {
-  const copy = labelledCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  const copy = labelledCopy([
+    heroLead,
+    problems,
+    showcaseSlides,
+    macAppTabs,
+    steps,
+    plans,
+    curious,
+    faqs,
+    guides,
+    specsRows,
+  ]);
   const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
   const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
   assert.ok(wake.length > 0);
@@ -205,21 +212,47 @@ test("Tailscale copy has no label, and each wake line says Later and names the s
   for (const item of tailscale) {
     assert.equal(item.availability, undefined, item.text);
   }
-  assert.doesNotMatch(specsComing, /\bwake\b/i);
   assert.match(specsLater, /\bwake\b/i);
   const specs = visibleText(renderToStaticMarkup(<Specs />));
-  assert.ok(specs.includes(`Coming in 1.0 ${specsComing}`), specs);
+  assert.doesNotMatch(specs, /Coming in 1\.0/);
   assert.ok(specs.includes(`Later ${specsLater}`), specs);
-  const laterLines = laterCopy([heroLead, scenes, standouts, featureGroups, curious, faqs, guides]);
+  const laterLines = laterCopy([
+    heroLead,
+    problems,
+    showcaseSlides,
+    macAppTabs,
+    steps,
+    plans,
+    curious,
+    faqs,
+    guides,
+    specsRows,
+  ]);
   assert.ok(laterLines.length > 0);
   for (const line of [...laterLines, specsLater]) {
     assert.match(line, /\bsame network\b/, line);
   }
-  for (const block of [...scenes, ...faqs, ...guides]) {
+  for (const block of [...problems, ...showcaseSlides, ...macAppTabs, ...faqs, ...guides]) {
     const words = copyStrings(block).join(" ");
     if (/\bTailscale\b/.test(words)) {
       assert.doesNotMatch(words, /\bwake\b/i, words.slice(0, 80));
     }
+  }
+});
+
+test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
+  const assetPaths = [
+    ...showcaseSlides.flatMap((slide) => [slide.lightSrc, slide.darkSrc]),
+    ...macAppTabs.flatMap((tab) => [tab.lightSrc, tab.darkSrc]),
+    "/screens/ipad-workspace-keyboard-light.webp",
+    "/screens/ipad-workspace-keyboard-dark.webp",
+    "/icons/vetro-appicon-macos.svg",
+    "/icons/vetro-appicon-ios.svg",
+  ];
+  for (const rel of assetPaths) {
+    const full = join("public", rel.replace(/^\//, ""));
+    assert.ok(existsSync(full), `Missing asset: ${full}`);
+    assert.ok(statSync(full).size > 200, `Asset is too small: ${full}`);
   }
 });
 
@@ -294,8 +327,8 @@ function copyStrings(value: unknown): string[] {
 }
 
 test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal", () => {
-  const sentences = copyStrings([faqs, guides, standouts, featureGroups, plans, scenes]).flatMap((copy) =>
-    copy.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0),
+  const sentences = copyStrings([problems, showcaseSlides, macAppTabs, faqs, guides, plans, steps, specsRows]).flatMap(
+    (copy) => copy.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0),
   );
   const offers = sentences.flatMap((sentence, index) =>
     /\b(use|using)\b[^.]*\bCloudflare Tunnel\b/i.test(sentence)

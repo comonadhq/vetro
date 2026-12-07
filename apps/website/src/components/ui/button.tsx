@@ -1,16 +1,16 @@
-import { Slot } from "@radix-ui/react-slot";
+import { Button as UiButton } from "@ui-sdk/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4",
   {
     variants: {
       variant: {
         default: "bg-foreground text-background hover:bg-foreground/90",
-        outline: "border border-muted-foreground bg-background hover:bg-muted",
+        outline: "border border-border bg-surface-elevated text-foreground hover:bg-muted",
         ghost: "hover:bg-muted",
       },
       size: {
@@ -30,14 +30,9 @@ function Button({
   className,
   variant,
   size,
-  asChild = false,
   ...props
-}: ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}: ComponentProps<typeof UiButton> & VariantProps<typeof buttonVariants>) {
+  return <UiButton className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 }
 
 export { Button, buttonVariants };

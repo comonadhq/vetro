@@ -14,14 +14,14 @@ It maps the criteria of that change to automated controls.
 
 ## Feature labels
 
-- A label is one `Availability` value, `"1.0"` or `"later"` (`apps/website/src/lib/rich-text.ts`).
-- `availabilityLabels` gives the text of each value. "Coming in 1.0" is for a feature of version 1.0 that the beta builds do not have. "Later" is for a feature after version 1.0.
+- A label is one `Availability` value, `"later"` (`apps/website/src/lib/rich-text.ts`).
+- `availabilityLabels` gives the text `"Later"` for features planned after version 1.0.
 - `AvailabilityBadge` shows that text (`apps/website/src/components/availability-badge.tsx`).
-- The Tailscale sign-in is in the beta builds, so its copy has no label.
-- Sleep, lock, keep awake, the load view, the clean-up, dictation, audio, file drop and the clipboard keep "Coming in 1.0".
-- Wake is not in version 1.0, as the B14 brief and index question 3 say. Each wake line says "Later".
-- B18 plans wake on the same network only. Each "Later" line names the same network. A scene, an FAQ answer or a guide that names Tailscale does not offer wake.
-- The copy test finds each run, item and scene that names Tailscale or wake. A Tailscale line has no label, a wake line has "later", and each "later" line names the same network [criterion:SITE-LABEL-1].
+- The app is not released yet, so the site shows features of version 1.0 with no `"Coming in 1.0"` badge.
+- Tailscale sign-in, sleep, lock, keep awake, Mac load, clean-up, dictation, audio, file drop and clipboard carry no availability label.
+- Wake is not in version 1.0, as the B14 brief and index question 3 say. Each line about wake shows `"Later"`.
+- B18 plans wake on the same network only. Each `"Later"` line names the same network. A scene, an FAQ answer or a guide that names Tailscale does not offer wake.
+- The copy test makes sure that `"Coming in 1.0"` does not appear on the site. Each Tailscale line has no label, each wake line has `"later"`, and each `"later"` line names the same network [criterion:SITE-LABEL-1].
 
 ## Trademark credit
 
