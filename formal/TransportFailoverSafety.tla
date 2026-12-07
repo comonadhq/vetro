@@ -389,7 +389,11 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(FlushPendingRelease)
 
 DisallowedRoutesNeverDialed ==
     /\ disallowedDialViolations = 0
-    /\ allowedRoutes = [h \in Hosts |-> AllowedRoutesFor(tier, h)]
+    /\ (tier = "free") =>
+        (/\ allowedRoutes["included"] = {1, 2}
+         /\ allowedRoutes["extra"] = {1})
+    /\ (tier \in {"personal", "selfBuilt"}) =>
+        (allowedRoutes = [h \in Hosts |-> Routes])
     /\ (installedRoute = 0 \/ installedRoute \in allowedRoutes[activeHost])
     /\ \A r \in Routes :
         (r \notin allowedRoutes[activeHost]) => probeState[r] \notin {"running", "succeeded"}
