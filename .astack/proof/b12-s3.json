@@ -56,6 +56,10 @@
       "obligation": "MEDIA-HOST-1"
     },
     {
+      "path": "apps/ClientApple/Layout/FoldGeometryAdapter.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
       "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
       "obligation": "KEYS-MEDIA-1"
     },
@@ -64,12 +68,44 @@
       "obligation": "KEYS-MEDIA-1"
     },
     {
+      "path": "apps/ClientApple/UI/Deck/DeckBar.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckStyle.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
       "path": "apps/ClientApple/UI/Deck/MacKeyboardLayout.swift",
       "obligation": "KEYS-MEDIA-1"
     },
     {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
       "path": "apps/ClientApple/UI/MacKeyboardView.swift",
       "obligation": "KEYS-MEDIA-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/DeckBarTests.swift",
+      "obligation": "FULLSCREEN-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift",
+      "obligation": "FULLSCREEN-1"
     },
     {
       "path": "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
@@ -137,7 +173,8 @@
       "criteria": [
         "WIRE-MEDIA-1",
         "MEDIA-HOST-1",
-        "KEYS-MEDIA-1"
+        "KEYS-MEDIA-1",
+        "FULLSCREEN-1"
       ]
     }
   },
@@ -237,7 +274,7 @@
     "omitted": [
       "The model has no NX_KEYTYPE_* values or AppKit subtype 8 data1 bit layout. SystemMediaKeyTests covers them without live posting",
       "The model has no CoreProtocol v6 wire bytes or version 5 rejection. MessageCodecLawTests, SessionStateMachineTests, and VetroFuzz cover them",
-      "The model has no SwiftUI keyboard row layout or 320 pt frame geometry. MacKeyboardLayoutTests and export-screens.sh cover them"
+      "The model has no SwiftUI keyboard row layout, manual full-screen toggle, or 320 pt frame geometry. MacKeyboardLayoutTests, DeckBarTests, FoldablePoseLayoutTests, and export-screens.sh cover them"
     ]
   },
   "model": {

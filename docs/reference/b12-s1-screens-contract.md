@@ -25,7 +25,7 @@ The references are input only. This document uses a neutral key for each referen
 
 ## Screen map
 
-`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 43 screens under `.build/screens/<app>/`.
+`scripts/export-screens.sh all` writes a light and a dark PNG of each of these 44 screens under `.build/screens/<app>/`.
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
@@ -34,6 +34,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-media-keys` | W1 | The same keyboard with the 8 brightness, media and volume keys row. |
 | Client | `workspace-function-keys` | W1 | The same keyboard with the F1 to F12 row. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
+| Client | `workspace-fullscreen` | W4 | The full-screen Mac view after hiding the deck, with direct touch and a one-tap Show Keyboard button. |
 | Client | `surface-notice` | W1 | The surface notice as a glass capsule with a glyph, one line and one action. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
@@ -88,7 +89,7 @@ The references are input only. This document uses a neutral key for each referen
 - `deckBarItems(for:)` gives the bar items and the More items for one pose, width and sign-in offer (`apps/ClientApple/UI/Deck/DeckBar.swift`). It is a pure function.
 - The bar keeps its first slot for the shortcut bar. Each offered action shows one time, in the bar or in More.
 - At a width of 700 pt or more, Input Check, Connection Check and the sign-in action join the bar. Below that width, they stay in More with Disconnect.
-- When the bar is too narrow, Display and Focus moves to More first, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
+- When the bar is too narrow, Hide Keyboard or Hide Trackpad moves to More first, then Display and Focus, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `WorkspaceStatusPill` shows the Mac name, the route word and a View-Only or Read-Only badge (`apps/ClientApple/UI/Deck/WorkspaceStatusPill.swift`).
 - `MacKeyboardView.layout(page:functionRow:width:)` gives the function row, the number row, 3 character rows and a modifier row with the 4 arrow keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).

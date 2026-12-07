@@ -68,6 +68,7 @@ B12/S1, B12/S2 and B12/S3 are the sessions of the B12 brief. "None" means that B
 | N17 | Keyboard layout chip | No | The Client sends Mac keycodes, and the Mac applies its own input source. | None |
 | N18 | Dictation button and app shortcut glyphs in the bar | Yes | B05/S3 builds them. B12 keeps the center and leading slots free. | B05/S3 |
 | N19 | Media, brightness and volume keys | Yes | They use `SystemAction` 9 to 16 at protocol version 6. B12 D22 and D23 keep them in scope. | B12/S3 |
+| N20 | Manual full-screen workspace (`workspace-fullscreen`) | Yes | Hiding the deck gives direct touch across the full Mac screen with a one-tap Show Keyboard or Show Trackpad button (B12 D25). | B12/S3 |
 
 ## Host screens that exist today
 
