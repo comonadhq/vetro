@@ -9,11 +9,11 @@ extension HostSessionArbiter {
             guard (activePeerRevokeCalls[publicKey] ?? 0) == 0 else {
                 continue
             }
-            revocationGenerations[publicKey, default: 0] &+= 1
-            try await peerStore.revokePeer(publicKey: publicKey)
-            if (activePeerRevokeCalls[publicKey] ?? 0) == 0 {
-                try await clearDurableRevokeMark(for: publicKey)
-            }
+            try await revokePeerWithDurableMark(
+                publicKey: publicKey,
+                reason: "peer revoked",
+                persistMarkFirst: false
+            )
         }
     }
 
@@ -53,7 +53,8 @@ extension HostSessionArbiter {
 
     func revokePeerWithDurableMark(
         publicKey: NoisePublicKey,
-        reason: String
+        reason: String,
+        persistMarkFirst: Bool = true
     ) async throws(NetworkAdapterError) {
         activePeerRevokeCalls[publicKey, default: 0] += 1
         activeRevocations[publicKey, default: 0] += 1
@@ -62,7 +63,9 @@ extension HostSessionArbiter {
         activeSavedPairingAttempts.removeValue(forKey: publicKey)
         revocationGenerations[publicKey, default: 0] &+= 1
         try await waitForRevokeMarkClear(for: publicKey)
-        try await revokeMarkStore.saveMark(for: publicKey)
+        if persistMarkFirst {
+            try await revokeMarkStore.saveMark(for: publicKey)
+        }
         for pending in invalidatePendingHandshakes(for: publicKey) {
             await closeInvalidatedPendingHandshake(pending, reason: reason)
         }
