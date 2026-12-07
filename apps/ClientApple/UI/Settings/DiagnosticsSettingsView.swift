@@ -48,6 +48,9 @@ struct DiagnosticsSettingsView: View {
                     .labelsHidden()
                 }
                 KitValueRow(title: "Recorded Frames", value: "\(traceSummary.frameCount)")
+                if traceSummary.unmeasuredFrameCount > 0 {
+                    KitValueRow(title: "Unmeasured Frames", value: "\(traceSummary.unmeasuredFrameCount)")
+                }
                 KitValueRow(title: "Recorded Inputs", value: "\(traceSummary.inputCount)")
                 KitValueRow(title: "p95 Frame Interval", value: formattedMilliseconds(traceSummary.p95FrameIntervalMs))
                 KitValueRow(
@@ -69,8 +72,14 @@ struct DiagnosticsSettingsView: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 }
-                .disabled(traceSummary.frameCount == 0 && trace.inputTimesNs.isEmpty)
-                if traceSummary.frameCount > 0 || !trace.inputTimesNs.isEmpty {
+                .disabled(
+                    traceSummary.frameCount == 0 &&
+                        traceSummary.unmeasuredFrameCount == 0 &&
+                        trace.inputTimesNs.isEmpty
+                )
+                if traceSummary.frameCount > 0 ||
+                    traceSummary.unmeasuredFrameCount > 0 ||
+                    !trace.inputTimesNs.isEmpty {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "trash", tint: .red),
                         title: "Reset Trace",

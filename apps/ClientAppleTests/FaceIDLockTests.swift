@@ -83,7 +83,7 @@ private final class TrackingDisplaySink: VideoSampleDisplaySink {
     var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
-    var onFramePresented: (() -> Void)?
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     private(set) var enqueuedCount = 0
     private(set) var flushCount = 0
 

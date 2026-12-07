@@ -29,7 +29,7 @@ protocol VideoSampleDisplaySink: AnyObject {
     var isReadyForDisplay: Bool { get }
     var onStatusDidFail: (() -> Void)? { get set }
     var onReadyForDisplayChanged: ((Bool) -> Void)? { get set }
-    var onFramePresented: (() -> Void)? { get set }
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)? { get set }
     func setPresentationTrackingEnabled(_ enabled: Bool)
     func enqueue(_ sampleBuffer: CMSampleBuffer)
     func flushAndReset()
@@ -57,7 +57,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     let displayLayer: AVSampleBufferDisplayLayer
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
-    var onFramePresented: (() -> Void)?
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     private var presentationObserver: DisplayPresentationObserver?
     private var observerToken: NotificationObserverToken?
     private var readyObserverToken: NotificationObserverToken?
@@ -91,8 +91,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         readyObserverToken = NotificationObserverToken(readyObserver)
-        presentationObserver = DisplayPresentationObserver(renderer: renderer) { [weak self] in
-            self?.onFramePresented?()
+        presentationObserver = DisplayPresentationObserver(renderer: renderer) { [weak self] event in
+            self?.onPresentationEvent?(event)
         }
     }
 
@@ -233,8 +233,8 @@ final class HardwareVideoRenderer {
         sink.onReadyForDisplayChanged = { [weak self] isReady in
             self?.handleReadyForDisplayChanged(isReady)
         }
-        sink.onFramePresented = { [weak self] in
-            self?.walkTrace.recordFramePresented()
+        sink.onPresentationEvent = { [weak self] event in
+            self?.handlePresentationEvent(event)
         }
         walkTrace.onEnabledChanged = { [weak self] enabled in
             self?.sink.setPresentationTrackingEnabled(enabled)
@@ -461,6 +461,15 @@ final class HardwareVideoRenderer {
             return
         }
         presentedSurfaceRevision = pending
+    }
+
+    private func handlePresentationEvent(_ event: DisplayPresentationEvent) {
+        switch event {
+        case let .presented(timestampNs):
+            walkTrace.recordFramePresented(at: timestampNs)
+        case let .unmeasuredBatch(frameCount, completedAtNs):
+            walkTrace.recordUnmeasuredPresentationBatch(frameCount: frameCount, completedAtNs: completedAtNs)
+        }
     }
 
     private func requestKeyframeIfNeeded() {

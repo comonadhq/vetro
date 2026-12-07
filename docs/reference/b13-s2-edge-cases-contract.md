@@ -39,9 +39,10 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `WalkTraceRecorder` records monotonic nanosecond frame present times and input-to-next-frame times when `isEnabled` is true (`apps/ClientApple/Diagnostics/WalkTrace.swift`).
 - `WalkTraceRecorder` is off by default and records zero timestamps while off.
-- `DisplayPresentationObserver` reads `AVVideoPerformanceMetrics` on display refresh ticks while tracing is on (`apps/ClientApple/Video/DisplayPresentationObserver.swift`).
-- `HardwareVideoRenderer` records a present time only on `onFramePresented` callbacks, so delayed or dropped frames add zero false times (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
-- `WalkTraceExport` labels its latency scope as input-to-next-frame and relies on the 240 fps camera spot check for end-to-end latency in `#10`.
+- `DisplayPresentationObserver` reads `AVVideoPerformanceMetrics` on `CADisplayLink` ticks while tracing is on and passes refresh timestamps (`apps/ClientApple/Video/DisplayPresentationObserver.swift`).
+- `DisplayPresentationObserver` routes delayed polls, skipped refreshes, and multi-frame batches to `recordUnmeasuredPresentationBatch`, so duplicate timestamps never enter `p95FrameIntervalMs` or `inputToNextFrameTimesNs`.
+- `HardwareVideoRenderer` records a present time only on `.presented` events, so delayed or dropped frames add zero false times (`apps/ClientApple/Video/HardwareVideoRenderer.swift`).
+- `WalkTraceExport` labels its latency scope as vsync-sampled input-to-next-frame and relies on the 240 fps camera spot check for end-to-end latency in `#10`.
 - `WorkspaceStore` calls `videoRenderer.walkTrace.recordInputSent()` in both ordinary and release input dispatch paths (`apps/ClientApple/State/WorkspaceStore+Policy.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
 - `DiagnosticsSettingsView` shows a Walk Trace toggle, live counts, p95 figures, a `ShareLink` JSON export, and a Reset Trace action (`apps/ClientApple/UI/Settings/DiagnosticsSettingsView.swift`).
 
@@ -76,7 +77,7 @@ These tests also guard the criteria, with no marker:
 
 - RELAY-CAP-1: `TestFlowCapReplacesHeaviestNodeFlowForANewPeer` and `TestGlobalLimitEvictsHeaviestNodeAndKeepsSingleFlowNode` in `Packages/VetroTailnet/go/relay/relay_test.go`.
 - REVOKE-1: "A Host restart after a stop at each revoke or save write leaves zero records of the revoked Client" in `Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift` and "HostRevokeMarks persists marks across instances and HostSessionController applies them on start" in `apps/HostMacTests/KeychainPeerStoreTests.swift`.
-- WALK-TRACE-1: "With the walk trace off, the renderer records zero present times and zero inputs" and "A frame dropped by the display or decoder adds no present time" in `apps/ClientAppleTests/WalkTraceTests.swift`.
+- WALK-TRACE-1: "With the walk trace off, the renderer records zero present times and zero inputs", "A ready sink that delays or drops frames records only actual presentation times", and "DisplayPresentationObserver uses refresh timestamps and quarantines delayed batched metrics" in `apps/ClientAppleTests/WalkTraceTests.swift`.
 - HOST-PLIST-1: "Two private Host tailnet settings instances never share values" and "Zero HostMacTests source files touch the standard defaults suite" in `apps/HostMacTests/HostDefaultsCleanupTests.swift`.
 
 ## Formal model
