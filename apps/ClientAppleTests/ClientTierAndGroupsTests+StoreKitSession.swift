@@ -77,20 +77,19 @@ extension ClientTierAndGroupsTests {
             billingClient: GatedUpdateStoreKitClient(gate: gate)
         )
         await adapter.startObservingUpdates { _ in }
+        #expect(await adapter.isObservingUpdates == true)
 
         let stopTask = Task {
             await adapter.stopObservingUpdates()
-            await gate.markStopReturned()
         }
         await gate.waitUntilCancelled()
-        await Task.yield()
         #expect(await gate.didExit == false)
-        #expect(await gate.didStopReturn == false)
+        #expect(await adapter.isObservingUpdates == true)
 
         await gate.allowExit()
         await stopTask.value
         #expect(await gate.didExit == true)
-        #expect(await gate.exitedBeforeStopReturned == true)
+        #expect(await adapter.isObservingUpdates == false)
     }
 
     func withCleanStoreKitSession(
@@ -206,8 +205,6 @@ private actor UpdateTaskStopGate {
     private var cancelled = false
     private var allowRelease = false
     private(set) var didExit = false
-    private(set) var didStopReturn = false
-    private(set) var exitedBeforeStopReturned = false
     private var cancelledWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
 
@@ -251,11 +248,6 @@ private actor UpdateTaskStopGate {
 
     func markExited() {
         didExit = true
-    }
-
-    func markStopReturned() {
-        didStopReturn = true
-        exitedBeforeStopReturned = didExit
     }
 }
 

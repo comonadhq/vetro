@@ -366,11 +366,19 @@ actor StoreKitEntitlementAdapter {
         }
     }
 
+    var isObservingUpdates: Bool {
+        updatesTask != nil
+    }
+
     func stopObservingUpdates() async {
-        let task = updatesTask
-        updatesTask = nil
-        task?.cancel()
-        await task?.value
+        guard let task = updatesTask else {
+            return
+        }
+        task.cancel()
+        await task.value
+        if updatesTask == task {
+            updatesTask = nil
+        }
     }
 
     func checkTier() async -> ClientEntitlementSnapshot {
