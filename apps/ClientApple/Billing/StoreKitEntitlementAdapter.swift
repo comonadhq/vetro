@@ -301,9 +301,15 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
         Task.detached {
             var iterator = Transaction.updates.makeAsyncIterator()
             onReady()
-            while let result = await iterator.next() {
+            while !Task.isCancelled, let result = await iterator.next() {
+                if Task.isCancelled {
+                    break
+                }
                 if case let .verified(transaction) = result {
                     await transaction.finish()
+                    if Task.isCancelled {
+                        break
+                    }
                     await onVerifiedChange()
                 }
             }
@@ -360,9 +366,11 @@ actor StoreKitEntitlementAdapter {
         }
     }
 
-    func stopObservingUpdates() {
-        updatesTask?.cancel()
+    func stopObservingUpdates() async {
+        let task = updatesTask
         updatesTask = nil
+        task?.cancel()
+        await task?.value
     }
 
     func checkTier() async -> ClientEntitlementSnapshot {

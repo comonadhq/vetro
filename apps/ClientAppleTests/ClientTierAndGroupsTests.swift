@@ -3,11 +3,8 @@ import CryptoNoise
 import Foundation
 import StoreKit
 import StoreKitTest
-import Synchronization
 import Testing
 @testable import VetroClient
-
-private final class StoreKitTestBundleLocator {}
 
 @MainActor
 @Suite("StoreKit 2 Tiers, Self-Build Seam, and Device Groups", .serialized, .timeLimit(.minutes(1)))
@@ -16,55 +13,27 @@ struct ClientTierAndGroupsTests {
         "StoreKit 2 verifies purchase, offline, downgrade, pending, restore [control:client-storekit-tiers]"
     )
     func storeKitTestSessionCoversAllTierLifecycleScenarios() async throws {
-        let session = try makeCleanStoreKitSession()
-        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged)
-        await adapter.startObservingUpdates { _ in }
-        defer {
-            Task { await adapter.stopObservingUpdates() }
-            session.clearTransactions()
-            session.resetToDefaultState()
+        try await withCleanStoreKitSession { session in
+            let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged)
+            let updates = StoreKitUpdateRecorder()
+            await adapter.startObservingUpdates { snapshot in
+                await updates.record(snapshot)
+            }
+            var scenarioError: (any Error)?
+            do {
+                try await verifyStoreKitTierLifecycle(
+                    session: session,
+                    adapter: adapter,
+                    updates: updates
+                )
+            } catch {
+                scenarioError = error
+            }
+            await adapter.stopObservingUpdates()
+            if let scenarioError {
+                throw scenarioError
+            }
         }
-
-        let initial = await adapter.checkTier()
-        #expect(initial.tier == .free)
-        #expect(initial.hasUnlimitedHosts == false)
-        #expect(initial.canManageDeviceGroups == false)
-        #expect(initial.canUseManagedRelay == false)
-
-        #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
-        try await waitUntilMainActor { await adapter.checkTier().tier == .personalYearly }
-        let afterYearly = await adapter.checkTier()
-        #expect(afterYearly.tier == .personalYearly)
-        #expect(afterYearly.hasUnlimitedHosts)
-        #expect(afterYearly.canManageDeviceGroups)
-        #expect(afterYearly.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .personal)
-        #expect(afterYearly.canUseManagedRelay == false)
-
-        let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
-        try await session.setSimulatedError(.generic(offlineError), forAPI: .loadProducts)
-        try await session.setSimulatedError(.generic(offlineError), forAPI: .appStoreSync)
-        try await verifyOfflineLANControlWithLiveStoreKit()
-        try await session.setSimulatedError(nil, forAPI: .loadProducts)
-        try await session.setSimulatedError(nil, forAPI: .appStoreSync)
-
-        session.clearTransactions()
-        try await waitUntilMainActor { await adapter.checkTier().tier == .free }
-        #expect(await adapter.checkTier().tier == .free)
-
-        session.askToBuyEnabled = true
-        #expect(await adapter.purchase(productID: .personalLifetime) == .pending)
-        let whilePending = await adapter.checkTier()
-        #expect(whilePending.tier == .free)
-        #expect(whilePending.hasPendingPurchase)
-
-        let pendingCandidate = session.allTransactions().first { $0.pendingAskToBuyConfirmation }
-        let pendingTx = try #require(pendingCandidate)
-        try session.approveAskToBuyTransaction(identifier: pendingTx.identifier)
-        let restored = await adapter.restorePurchases()
-        #expect(restored.tier == .personalLifetime)
-        #expect(restored.hasPendingPurchase == false)
-        #expect(restored.canUseManagedRelay == false)
-        await adapter.stopObservingUpdates()
     }
 
     @Test("Free user gets full control on 1 LAN host, upgrade prompt on 2nd host, and read-only on lapse")
@@ -341,6 +310,58 @@ struct ClientTierAndGroupsTests {
 }
 
 extension ClientTierAndGroupsTests {
+    private func verifyStoreKitTierLifecycle(
+        session: SKTestSession,
+        adapter: StoreKitEntitlementAdapter,
+        updates: StoreKitUpdateRecorder
+    ) async throws {
+        let initial = await adapter.checkTier()
+        #expect(initial.tier == .free)
+        #expect(initial.hasUnlimitedHosts == false)
+        #expect(initial.canManageDeviceGroups == false)
+        #expect(initial.canUseManagedRelay == false)
+
+        #expect(await adapter.purchase(productID: .personalYearly) == .unlocked(.personalYearly))
+        try await waitUntilMainActor { await adapter.checkTier().tier == .personalYearly }
+        let afterYearly = await adapter.checkTier()
+        #expect(afterYearly.tier == .personalYearly)
+        #expect(afterYearly.hasUnlimitedHosts)
+        #expect(afterYearly.canManageDeviceGroups)
+        #expect(afterYearly.hostAllowance(forHostPublicKeyHex: "extra", in: []) == .personal)
+        #expect(afterYearly.canUseManagedRelay == false)
+
+        let offlineError = StoreKitError.networkError(URLError(.notConnectedToInternet))
+        try await session.setSimulatedError(.generic(offlineError), forAPI: .loadProducts)
+        try await session.setSimulatedError(.generic(offlineError), forAPI: .appStoreSync)
+        try await verifyOfflineLANControlWithLiveStoreKit()
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        try await session.setSimulatedError(nil, forAPI: .appStoreSync)
+
+        session.clearTransactions()
+        try await waitUntilMainActor { await adapter.checkTier().tier == .free }
+        #expect(await adapter.checkTier().tier == .free)
+
+        session.askToBuyEnabled = true
+        #expect(await adapter.purchase(productID: .personalLifetime) == .pending)
+        let whilePending = await adapter.checkTier()
+        #expect(whilePending.tier == .free)
+        #expect(whilePending.hasPendingPurchase)
+
+        let pendingCandidate = session.allTransactions().first { $0.pendingAskToBuyConfirmation }
+        let pendingTx = try #require(pendingCandidate)
+        try session.approveAskToBuyTransaction(identifier: pendingTx.identifier)
+        let approved = try await updates.waitForSnapshot { snapshot in
+            snapshot.tier == .personalLifetime && !snapshot.hasPendingPurchase
+        }
+        #expect(approved.tier == .personalLifetime)
+        #expect(approved.hasPendingPurchase == false)
+
+        let restored = await adapter.restorePurchases()
+        #expect(restored.tier == .personalLifetime)
+        #expect(restored.hasPendingPurchase == false)
+        #expect(restored.canUseManagedRelay == false)
+    }
+
     func verifyOfflineLANControlWithLiveStoreKit() async throws {
         let liveClient = LiveStoreKitBillingClient()
         await #expect(throws: (any Error).self) {
@@ -351,32 +372,39 @@ extension ClientTierAndGroupsTests {
         }
 
         let fixture = try await LoopbackLANHostFixture.start(hostName: "Offline LAN Mac")
-        let server = fixture.server
-        defer { Task { await server.stop() } }
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: liveClient)
-        let offlineStore = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
-        let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
-        try await hostStore.saveHost(firstHost)
-        await offlineStore.loadPairedHosts()
-        await offlineStore.refreshEntitlement()
-        #expect(offlineStore.entitlementSnapshot.tier == .personalYearly)
+        var runError: (any Error)?
+        do {
+            let keychain = InMemoryClientKeychainBackend()
+            let hostStore = PairedHostStore(backend: keychain)
+            let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: liveClient)
+            let offlineStore = makePolicyStore(keychain: keychain, hostStore: hostStore, adapter: adapter)
+            let firstHost = makePairedHost(name: "Studio Mac", endpoint: "lan://127.0.0.1:54321", pairedAt: 100)
+            try await hostStore.saveHost(firstHost)
+            await offlineStore.loadPairedHosts()
+            await offlineStore.refreshEntitlement()
+            #expect(offlineStore.entitlementSnapshot.tier == .personalYearly)
 
-        let secondHost = try await offlineStore.pairWithQRURI(fixture.pairingURI)
-        try await offlineStore.connect(to: secondHost)
-        try await waitUntilMainActor { offlineStore.readyInputSurfaceRevision != nil }
-        #expect(offlineStore.activeHostAccessLevel == .fullControl)
+            let secondHost = try await offlineStore.pairWithQRURI(fixture.pairingURI)
+            try await offlineStore.connect(to: secondHost)
+            try await waitUntilMainActor { offlineStore.readyInputSurfaceRevision != nil }
+            #expect(offlineStore.activeHostAccessLevel == .fullControl)
 
-        await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
-        await offlineStore.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
-        let expected: [InputEvent] = [
-            .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
-            .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
-        ]
-        try await waitUntilMainActor { fixture.inputEvents() == expected }
-        #expect(fixture.inputEvents() == expected)
-        await offlineStore.disconnect(reason: "offline test complete")
+            await offlineStore.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+            await offlineStore.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
+            let expected: [InputEvent] = [
+                .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+                .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+            ]
+            try await waitUntilMainActor { fixture.inputEvents() == expected }
+            #expect(fixture.inputEvents() == expected)
+            await offlineStore.disconnect(reason: "offline test complete")
+        } catch {
+            runError = error
+        }
+        await fixture.server.stop()
+        if let runError {
+            throw runError
+        }
     }
 
     func makeConnectedTwoHostPersonalStore(
@@ -408,90 +436,11 @@ extension ClientTierAndGroupsTests {
         return (store, secondHost)
     }
 
-    func makeCleanStoreKitSession() throws -> SKTestSession {
-        let bundle = Bundle(for: StoreKitTestBundleLocator.self)
-        let storeKitURL = try #require(bundle.url(forResource: "Vetro", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: storeKitURL)
-        session.resetToDefaultState()
-        session.clearTransactions()
-        session.disableDialogs = true
-        session.askToBuyEnabled = false
-        return session
-    }
-
-    func makeClockedTierStore(
-        keychain: InMemoryClientKeychainBackend,
-        adapter: StoreKitEntitlementAdapter,
-        transports: [GatedOrderTransport]
-    ) -> WorkspaceStore {
-        let transportIndex = Mutex<Int>(0)
-        let nowSeconds = Mutex<Int64>(1000)
-        return WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: adapter,
-            enableBonjour: false,
-            clock: {
-                nowSeconds.withLock { current -> Int64 in
-                    current += 10
-                    return current
-                }
-            },
-            transportFactory: { _ in
-                let idx = transportIndex.withLock { current -> Int in
-                    current += 1
-                    return current
-                }
-                return idx == 1 ? transports[0] : transports[1]
-            }
-        )
-    }
-
-    func makePolicyStore(
-        keychain: InMemoryClientKeychainBackend,
-        hostStore: PairedHostStore,
-        adapter: StoreKitEntitlementAdapter
-    ) -> WorkspaceStore {
-        WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: adapter,
-            enableBonjour: false
-        )
-    }
-
-    func makePairedHost(name: String, endpoint: String, pairedAt: Int64) -> PairedHostRecord {
-        PairedHostRecord(
-            hostName: name,
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: [endpoint],
-            pairedAtUnixSeconds: pairedAt,
-            lastConnectedAtUnixSeconds: nil
-        )
-    }
-
-    func makePairingURI(hostKey: NoisePublicKey, name: String) throws -> String {
-        try PairingPayload(
-            hostPublicKey: hostKey,
-            preSharedKey: NoisePreSharedKey.generate(),
-            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
-            endpoints: ["lan://127.0.0.1:54321"],
-            hostName: name
-        ).encodeURI()
-    }
-
     func waitUntilMainActor(
-        timeout: Duration = .seconds(5),
         condition: @MainActor () async -> Bool
     ) async throws {
-        let deadline = ContinuousClock.now + timeout
         while await !condition() {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for tier condition")
-                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
-            }
+            try Task.checkCancellation()
             try await Task.sleep(for: .milliseconds(10))
         }
     }

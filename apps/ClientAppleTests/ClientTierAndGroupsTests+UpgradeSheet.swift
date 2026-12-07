@@ -28,19 +28,19 @@ extension ClientTierAndGroupsTests {
         "The sheet rows show $15.99 a year and $39.99 once from the 2 loaded products [control:upgrade-sheet-prices]"
     )
     func upgradeSheetRowsShowEachLoadedProductPrice() async throws {
-        let session = try makeCleanStoreKitSession()
-        defer { session.resetToDefaultState() }
-        let store = makeLiveStoreKitPolicyStore()
+        try await withCleanStoreKitSession { _ in
+            let store = makeLiveStoreKitPolicyStore()
 
-        await store.loadStoreProducts()
-        guard case let .loaded(products, _) = store.productLoad else {
-            Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
-            return
+            await store.loadStoreProducts()
+            guard case let .loaded(products, _) = store.productLoad else {
+                Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
+                return
+            }
+            let rows = PersonalUpgradePlanRow.rows(for: products)
+
+            #expect(rows.map(\.productID) == [.personalYearly, .personalLifetime])
+            #expect(rows.map(\.price) == ["$15.99", "$39.99"])
         }
-        let rows = PersonalUpgradePlanRow.rows(for: products)
-
-        #expect(rows.map(\.productID) == [.personalYearly, .personalLifetime])
-        #expect(rows.map(\.price) == ["$15.99", "$39.99"])
     }
 
     @Test(
@@ -57,19 +57,19 @@ extension ClientTierAndGroupsTests {
 
     @Test("A GBR test storefront reaches the upgrade sheet as the United Kingdom line")
     func sessionStorefrontReachesTheCountryLine() async throws {
-        let session = try makeCleanStoreKitSession()
-        defer { session.resetToDefaultState() }
-        session.storefront = "GBR"
-        let store = makeLiveStoreKitPolicyStore()
+        try await withCleanStoreKitSession { session in
+            try await setStorefront("GBR", on: session)
+            let store = makeLiveStoreKitPolicyStore()
 
-        await store.loadStoreProducts()
-        guard case let .loaded(_, countryCode) = store.productLoad else {
-            Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
-            return
+            await store.loadStoreProducts()
+            guard case let .loaded(_, countryCode) = store.productLoad else {
+                Issue.record("Expected loaded products, got \(String(describing: store.productLoad))")
+                return
+            }
+
+            #expect(PersonalUpgradeCopy
+                .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
         }
-
-        #expect(PersonalUpgradeCopy
-            .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
     }
 
     @Test(
