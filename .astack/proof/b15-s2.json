@@ -112,6 +112,10 @@
       "obligation": "PINCH-1"
     },
     {
+      "path": "apps/ClientApple/UI/TrackpadTouchRings.swift",
+      "obligation": "PINCH-1"
+    },
+    {
       "path": "apps/ClientApple/Video/PredictedCursorState.swift",
       "obligation": "TOUCH-1"
     },

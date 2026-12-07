@@ -182,6 +182,45 @@ struct ContentZoomPinchTests {
         }
     }
 
+    @Test("Surface fallback suppresses active trackpad content pinch and in-flight finger sequence")
+    func surfaceFallbackSuppressesActiveTrackpadPinchAndFingerSequence() async throws {
+        let (store, transport) = try await makeConnectedStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        let trackpadView = TrackpadControlUIView(store: store)
+        trackpadView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.3)
+        await store.sendQueueTail?.value
+
+        try await switchToDisplaySurfaceRevision(2, store: store, transport: transport)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.8)
+        trackpadView.handleContentPinch(state: .ended, scale: 1.8)
+        await store.sendQueueTail?.value
+        #expect(await !transport.sentSurfaceInputs.contains { $0.surfaceRevision == 2 })
+
+        let finger = PinchDirectTouch(location: CGPoint(x: 120, y: 90))
+        trackpadView.touchesBegan([finger], with: nil)
+        try await switchToDisplaySurfaceRevision(3, store: store, transport: transport)
+        trackpadView.touchesEnded([finger], with: nil)
+        await store.sendQueueTail?.value
+        #expect(await !transport.sentSurfaceInputs.contains { $0.surfaceRevision == 3 })
+
+        trackpadView.handleContentPinch(state: .began, scale: 1.0)
+        trackpadView.handleContentPinch(state: .changed, scale: 1.4)
+        trackpadView.handleContentPinch(state: .ended, scale: 1.4)
+        await store.sendQueueTail?.value
+        #expect(await transport.sentSurfaceInputs.contains { input in
+            input.surfaceRevision == 3 && {
+                if case .contentZoom(.changed, _) = input.event {
+                    return true
+                }
+                return false
+            }()
+        })
+    }
+
     private func containsContentZoom(in events: [InputEvent]) -> Bool {
         events.contains {
             if case .contentZoom = $0 {
@@ -263,5 +302,39 @@ private extension ContentZoomPinchTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         return (store, transport)
+    }
+
+    func switchToDisplaySurfaceRevision(
+        _ revision: UInt64,
+        store: WorkspaceStore,
+        transport: GatedOrderTransport
+    ) async throws {
+        let info = try DisplaySurfaceInfo(
+            displayID: UInt32(revision),
+            isVirtual: false,
+            aspect: nil,
+            width: 320,
+            height: 180,
+            scaleFactor: 2
+        )
+        try await transport.enqueueInbound(
+            TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: info, surfaceRevision: revision)
+        )
+        try await transport.enqueueInbound(
+            TestVideoEncoderHelper.makeVideoWireFrame(
+                surfaceRevision: revision,
+                sequence: UInt64(90 + revision),
+                isKeyframe: true
+            )
+        )
+        let deadline = ContinuousClock.now + .seconds(2)
+        while store.readyInputSurfaceRevision != revision {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for surface revision \(revision)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(store.readyInputSurfaceRevision == revision)
     }
 }
