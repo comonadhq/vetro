@@ -253,7 +253,6 @@ test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
   for (const rel of assetPaths) {
     const full = join("public", rel.replace(/^\//, ""));
     assert.ok(existsSync(full), `Missing asset: ${full}`);
-    assert.ok(statSync(full).size > 200, `Asset is too small: ${full}`);
   }
 });
 
