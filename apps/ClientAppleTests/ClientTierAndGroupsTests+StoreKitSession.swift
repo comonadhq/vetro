@@ -9,63 +9,6 @@ import Testing
 
 private final class StoreKitTestBundleLocator {}
 
-actor StoreKitUpdateRecorder {
-    private struct Waiter {
-        let id: UUID
-        let predicate: @Sendable (ClientEntitlementSnapshot) -> Bool
-        let continuation: CheckedContinuation<ClientEntitlementSnapshot, any Error>
-    }
-
-    private var snapshots: [ClientEntitlementSnapshot] = []
-    private var waiters: [Waiter] = []
-
-    func record(_ snapshot: ClientEntitlementSnapshot) {
-        if let index = waiters.firstIndex(where: { $0.predicate(snapshot) }) {
-            let matched = waiters.remove(at: index)
-            matched.continuation.resume(returning: snapshot)
-            return
-        }
-        snapshots.append(snapshot)
-    }
-
-    func waitForSnapshot(
-        matching predicate: @escaping @Sendable (ClientEntitlementSnapshot) -> Bool
-    ) async throws -> ClientEntitlementSnapshot {
-        if let index = snapshots.firstIndex(where: predicate) {
-            let matched = snapshots[index]
-            snapshots.removeSubrange(...index)
-            return matched
-        }
-        try Task.checkCancellation()
-        let waiterID = UUID()
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                if let index = snapshots.firstIndex(where: predicate) {
-                    let matched = snapshots[index]
-                    snapshots.removeSubrange(...index)
-                    continuation.resume(returning: matched)
-                } else if Task.isCancelled {
-                    continuation.resume(throwing: CancellationError())
-                } else {
-                    waiters.append(Waiter(id: waiterID, predicate: predicate, continuation: continuation))
-                }
-            }
-        } onCancel: {
-            Task {
-                await self.cancelWaiter(id: waiterID)
-            }
-        }
-    }
-
-    private func cancelWaiter(id: UUID) {
-        guard let index = waiters.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-        let waiter = waiters.remove(at: index)
-        waiter.continuation.resume(throwing: CancellationError())
-    }
-}
-
 extension ClientTierAndGroupsTests {
     @Test(
         "stopObservingUpdates awaits in-flight transaction update exit [control:storekit-observer-teardown]"

@@ -15,9 +15,9 @@ struct ClientTierAndGroupsTests {
     func storeKitTestSessionCoversAllTierLifecycleScenarios() async throws {
         try await withCleanStoreKitSession { session in
             let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged)
-            let updates = StoreKitUpdateRecorder()
+            let (updates, updatesContinuation) = AsyncStream.makeStream(of: ClientEntitlementSnapshot.self)
             await adapter.startObservingUpdates { snapshot in
-                await updates.record(snapshot)
+                updatesContinuation.yield(snapshot)
             }
             var scenarioError: (any Error)?
             do {
@@ -30,6 +30,7 @@ struct ClientTierAndGroupsTests {
                 scenarioError = error
             }
             await adapter.stopObservingUpdates()
+            updatesContinuation.finish()
             if let scenarioError {
                 throw scenarioError
             }
@@ -313,7 +314,7 @@ extension ClientTierAndGroupsTests {
     private func verifyStoreKitTierLifecycle(
         session: SKTestSession,
         adapter: StoreKitEntitlementAdapter,
-        updates: StoreKitUpdateRecorder
+        updates: AsyncStream<ClientEntitlementSnapshot>
     ) async throws {
         let initial = await adapter.checkTier()
         #expect(initial.tier == .free)
@@ -350,9 +351,14 @@ extension ClientTierAndGroupsTests {
         let pendingCandidate = session.allTransactions().first { $0.pendingAskToBuyConfirmation }
         let pendingTx = try #require(pendingCandidate)
         try session.approveAskToBuyTransaction(identifier: pendingTx.identifier)
-        let approved = try await updates.waitForSnapshot { snapshot in
-            snapshot.tier == .personalLifetime && !snapshot.hasPendingPurchase
+        var approvedSnapshot: ClientEntitlementSnapshot?
+        for await snapshot in updates {
+            if snapshot.tier == .personalLifetime, !snapshot.hasPendingPurchase {
+                approvedSnapshot = snapshot
+                break
+            }
         }
+        let approved = try #require(approvedSnapshot)
         #expect(approved.tier == .personalLifetime)
         #expect(approved.hasPendingPurchase == false)
 

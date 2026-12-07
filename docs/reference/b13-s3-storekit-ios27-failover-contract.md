@@ -8,9 +8,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `StoreKitEntitlementAdapter.stopObservingUpdates` cancels `updatesTask` and awaits `task?.value` before returning (`apps/ClientApple/Billing/StoreKitEntitlementAdapter.swift`).
 - `LiveStoreKitBillingClient.observeTransactionUpdates` checks `Task.isCancelled` before finishing transactions and notifying callers.
-- `StoreKitUpdateRecorder` captures `onChange` entitlement snapshots through checked continuations with task cancellation support (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
-- `withCleanStoreKitSession` resets transactions, resets session state, sets `session.storefront = "USA"`, and waits for `Storefront.current` before and after each StoreKit test.
-- `storeKitTestSessionCoversAllTierLifecycleScenarios` awaits the approved Ask-to-Buy snapshot via `onChange` before calling `restorePurchases()`, and awaits `stopObservingUpdates()` before session cleanup (`apps/ClientAppleTests/ClientTierAndGroupsTests.swift`).
+- `withCleanStoreKitSession` resets transactions, resets session state, sets `session.storefront = "USA"`, and waits for `Storefront.current` before and after each StoreKit test (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
+- `storeKitTestSessionCoversAllTierLifecycleScenarios` buffers `onChange` snapshots in an `AsyncStream`, awaits the approved Ask-to-Buy snapshot before `restorePurchases()`, and awaits `stopObservingUpdates()` before session cleanup (`apps/ClientAppleTests/ClientTierAndGroupsTests.swift`).
 - `waitUntilMainActor` drops the fixed 5 s deadline and waits until the condition holds or the 1 min suite limit cancels the task.
 - `stopObservingUpdatesWaitsForInFlightUpdateTaskToExit` uses a gated client to verify `stopObservingUpdates` waits for the update task to exit (`apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift`).
 
