@@ -10,11 +10,25 @@ enum BiometricAuthOutcome: Equatable, Sendable {
 }
 
 protocol BiometricAuthPort: Sendable {
+    func biometryType() -> LAContextBiometryType
     func canEvaluateBiometrics() -> Bool
     func authenticate(reason: String) async -> BiometricAuthOutcome
 }
 
+extension BiometricAuthPort {
+    func biometryType() -> LAContextBiometryType {
+        canEvaluateBiometrics() ? .faceID : .none
+    }
+}
+
 struct LocalAuthenticationBiometricPort: BiometricAuthPort {
+    func biometryType() -> LAContextBiometryType {
+        let context = LAContext()
+        var error: NSError?
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        return LAContextBiometryType(context.biometryType)
+    }
+
     func canEvaluateBiometrics() -> Bool {
         let context = LAContext()
         var error: NSError?
@@ -24,15 +38,17 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
     func authenticate(reason: String) async -> BiometricAuthOutcome {
         let context = LAContext()
         var availabilityError: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError) else {
-            return .unavailable(availabilityError?.localizedDescription ?? "Face ID is unavailable.")
+        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError)
+        let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
+        guard canEvaluate else {
+            return .unavailable(availabilityError?.localizedDescription ?? presentation.unavailableMessage)
         }
         do {
             let success = try await context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
                 localizedReason: reason
             )
-            return success ? .authenticated : .failed("Face ID verification did not succeed.")
+            return success ? .authenticated : .failed(presentation.failedMessage)
         } catch let error as LAError {
             switch error.code {
             case .userCancel, .appCancel, .systemCancel:
@@ -117,13 +133,17 @@ final class FaceIDLockController {
         authPort.canEvaluateBiometrics()
     }
 
+    var lockPresentation: BiometryPresentation {
+        biometryPresentation(authPort.biometryType())
+    }
+
     @discardableResult
     func setLockEnabled(_ enabled: Bool) -> Bool {
         guard !isLocked, sceneState == .active else {
             return false
         }
         if enabled, !authPort.canEvaluateBiometrics() {
-            lastAuthOutcome = .unavailable("Face ID is unavailable on this device.")
+            lastAuthOutcome = .unavailable(lockPresentation.unavailableMessage)
             return false
         }
         isLockEnabled = enabled

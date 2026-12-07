@@ -6,6 +6,10 @@ struct PrivacyLockOverlayView: View {
     let store: WorkspaceStore
     @State private var isUnlocking = false
 
+    private var presentation: BiometryPresentation {
+        store.faceIDLockController.lockPresentation
+    }
+
     var body: some View {
         ZStack {
             palette.canvas.color
@@ -35,8 +39,8 @@ struct PrivacyLockOverlayView: View {
                         triggerUnlock()
                     } label: {
                         Label(
-                            isUnlocking ? "Verifying Face ID..." : "Unlock with Face ID",
-                            systemImage: "faceid"
+                            isUnlocking ? presentation.verifyingButtonTitle : presentation.unlockButtonTitle,
+                            systemImage: presentation.systemImage
                         )
                         .font(.body.weight(.semibold))
                         .frame(minWidth: 220, minHeight: 30)
@@ -56,7 +60,7 @@ struct PrivacyLockOverlayView: View {
     private var statusMessage: String {
         switch store.faceIDLockController.lastAuthOutcome {
         case .cancelled:
-            "Face ID was cancelled. Desktop frames remain hidden until unlocked."
+            presentation.cancelledMessage
         case let .unavailable(reason), let .failed(reason):
             reason
         case .authenticated, .none:

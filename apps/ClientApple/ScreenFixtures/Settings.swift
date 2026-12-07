@@ -91,7 +91,10 @@
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: mode),
-                faceIDLockController: FaceIDLockController(preferences: preferences),
+                faceIDLockController: FaceIDLockController(
+                    authPort: FixedBiometryFixturePort(biometry: .faceID),
+                    preferences: preferences
+                ),
                 enableBonjour: false,
                 networkPathMonitor: nil
             )
@@ -107,6 +110,22 @@
                 store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             }
             return store
+        }
+    }
+
+    struct FixedBiometryFixturePort: BiometricAuthPort {
+        let biometry: LAContextBiometryType
+
+        func biometryType() -> LAContextBiometryType {
+            biometry
+        }
+
+        func canEvaluateBiometrics() -> Bool {
+            biometry != .none
+        }
+
+        func authenticate(reason _: String) async -> BiometricAuthOutcome {
+            .authenticated
         }
     }
 #endif

@@ -3,6 +3,10 @@ import SwiftUI
 struct SecuritySettingsView: View {
     let store: WorkspaceStore
 
+    private var presentation: BiometryPresentation {
+        store.faceIDLockController.lockPresentation
+    }
+
     var body: some View {
         KitScrollPage {
             KitSection(
@@ -10,11 +14,11 @@ struct SecuritySettingsView: View {
                 footer: "When enabled, Vetro hides the Mac preview in the App Switcher and asks to unlock on return."
             ) {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "faceid", tint: .green),
-                    title: "Face ID Lock"
+                    glyph: KitRowGlyph(systemImage: presentation.systemImage, tint: .green),
+                    title: presentation.toggleTitle
                 ) {
                     Toggle(
-                        "Face ID Lock",
+                        presentation.toggleTitle,
                         isOn: Binding(
                             get: { store.faceIDLockController.isLockEnabled },
                             set: { _ = store.faceIDLockController.setLockEnabled($0) }
