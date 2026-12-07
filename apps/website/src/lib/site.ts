@@ -1,4 +1,4 @@
-const macBuildVersion = "0.2.0-beta.3";
+const macBuildVersion = "0.2.0-beta.4";
 const releasesUrl = "https://github.com/comonadhq/vetro/releases";
 
 export const site = {
