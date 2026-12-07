@@ -206,7 +206,48 @@ struct PairingRevokeRaceTests {
         await server.stop()
     }
 
-    private func initialPeers(
+    @Test("Stop while listen applies pending revoke marks rejects QUIC and Dual-WSS startup")
+    func stopDuringListenApplyPendingRevokeMarksRejectsStartup() async throws {
+        let hostKey = NoisePrivateKey()
+        let markURL = makeTemporaryMarkURL()
+        defer { try? FileManager.default.removeItem(at: markURL.deletingLastPathComponent()) }
+
+        let quicMarks = StoppableRevokeMarkStore(fileURL: markURL)
+        await quicMarks.armTrapOnLoadMarks()
+        let quicServer = HostQuicServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            revokeMarkStore: quicMarks
+        )
+        let quicListen = Task { try await quicServer.listen(port: 0) }
+        await quicMarks.waitUntilLoadMarksTrapped()
+        await quicServer.stop()
+        await quicMarks.releaseLoadMarksTrap()
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await quicListen.value
+        }
+        #expect(await quicServer.boundPort == nil)
+
+        let wsMarks = StoppableRevokeMarkStore(fileURL: markURL)
+        await wsMarks.armTrapOnLoadMarks()
+        let wsServer = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: InMemoryPeerStore(),
+            revokeMarkStore: wsMarks
+        )
+        let wsListen = Task { try await wsServer.listen(port: 0) }
+        await wsMarks.waitUntilLoadMarksTrapped()
+        await wsServer.stop()
+        await wsMarks.releaseLoadMarksTrap()
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await wsListen.value
+        }
+        #expect(await wsServer.boundPort == nil)
+    }
+}
+
+private extension PairingRevokeRaceTests {
+    func initialPeers(
         for stopPoint: RevokeStopPoint,
         keptPeer: PairedPeer,
         revokedKey: NoisePublicKey
@@ -222,7 +263,7 @@ struct PairingRevokeRaceTests {
         }
     }
 
-    private func runUntilSimulatedStop(stopPoint: RevokeStopPoint, fixture: SimulatedStopFixture) async throws {
+    func runUntilSimulatedStop(stopPoint: RevokeStopPoint, fixture: SimulatedStopFixture) async throws {
         switch stopPoint {
         case .afterMarkSaveBeforeHeldPeerSave:
             try await stopAfterMarkSaveBeforeHeldPeerSave(fixture)
@@ -253,7 +294,7 @@ struct PairingRevokeRaceTests {
         }
     }
 
-    private func stopAfterMarkSaveBeforeHeldPeerSave(_ fixture: SimulatedStopFixture) async throws {
+    func stopAfterMarkSaveBeforeHeldPeerSave(_ fixture: SimulatedStopFixture) async throws {
         await fixture.oldPeerStore.setTrap(.holdBeforeSavePeer)
         await fixture.oldMarkStore.armTrapAfterSaveMark()
         let (client, pairTask) = await startHeldPairing(fixture)
@@ -266,7 +307,7 @@ struct PairingRevokeRaceTests {
         await client.close()
     }
 
-    private func stopDuringHeldSaveRevoke(
+    func stopDuringHeldSaveRevoke(
         _ fixture: SimulatedStopFixture,
         nextTrap: StoppablePeerStore.Trap,
         expectStaleRecordPresent: Bool
@@ -292,7 +333,7 @@ struct PairingRevokeRaceTests {
         await client.close()
     }
 
-    private func stopDuringDirectRevoke(
+    func stopDuringDirectRevoke(
         _ fixture: SimulatedStopFixture,
         trap: StoppablePeerStore.Trap,
         expectRecordPresent: Bool
@@ -305,7 +346,7 @@ struct PairingRevokeRaceTests {
         await stopOldHost(fixture, revokeTask: revokeTask)
     }
 
-    private func startHeldPairing(
+    func startHeldPairing(
         _ fixture: SimulatedStopFixture
     ) async -> (ClientQuicTransport, Task<String, any Error>) {
         let ticket = await fixture.oldServer.beginPairing(mode: .qrCode)
@@ -322,7 +363,7 @@ struct PairingRevokeRaceTests {
         return (client, pairTask)
     }
 
-    private func stopOldHost(
+    func stopOldHost(
         _ fixture: SimulatedStopFixture,
         revokeTask: Task<Void, any Error>
     ) async {
@@ -333,7 +374,7 @@ struct PairingRevokeRaceTests {
         _ = await revokeTask.result
     }
 
-    private func makeTemporaryMarkURL() -> URL {
+    func makeTemporaryMarkURL() -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-revoke-marks-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("marks.json")

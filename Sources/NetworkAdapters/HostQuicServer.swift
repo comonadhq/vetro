@@ -225,15 +225,15 @@ public actor HostQuicServer {
         port: UInt16,
         startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
     ) async throws(NetworkAdapterError) -> UInt16 {
+        let startStopCount = stopCount
         try await arbiter.applyPendingRevokeMarks()
-        if !isStopped,
-           let existingListener = listener,
-           case .ready = existingListener.state,
-           port != 0,
-           listeningPort == port {
+        guard stopCount == startStopCount else {
+            throw .connectionClosed
+        }
+        if !isStopped, let existingListener = listener, case .ready = existingListener.state,
+           port != 0, listeningPort == port {
             return port
         }
-        let startStopCount = stopCount
         let nwListener = try ingress.makeListener(port: port)
         nextServerEpoch &+= 1
         let listenEpoch = nextServerEpoch

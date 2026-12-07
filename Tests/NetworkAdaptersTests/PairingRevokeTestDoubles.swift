@@ -183,13 +183,37 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
     private var isStopped = false
     private var clearMarkError: NetworkAdapterError?
     private var trapOnSave = false
+    private var trapOnLoad = false
     private var saveEntered = false
+    private var loadEntered = false
     private var saveEnteredWaiter: CheckedContinuation<Void, Never>?
+    private var loadEnteredWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
+    private var loadReleaseWaiter: CheckedContinuation<Void, Never>?
     private var hasReleased = false
+    private var hasReleasedLoad = false
 
     init(fileURL: URL) {
         underlying = FileRevokeMarkStore(fileURL: fileURL)
+    }
+
+    func armTrapOnLoadMarks() {
+        trapOnLoad = true
+        loadEntered = false
+        hasReleasedLoad = false
+    }
+
+    func waitUntilLoadMarksTrapped() async {
+        guard !loadEntered else { return }
+        await withCheckedContinuation { loadEnteredWaiter = $0 }
+    }
+
+    func releaseLoadMarksTrap() {
+        hasReleasedLoad = true
+        if let waiter = loadReleaseWaiter {
+            loadReleaseWaiter = nil
+            waiter.resume()
+        }
     }
 
     func armTrapAfterSaveMark() {
@@ -213,7 +237,18 @@ actor StoppableRevokeMarkStore: RevokeMarkStore {
     }
 
     func loadMarks() async throws(NetworkAdapterError) -> [NoisePublicKey] {
-        try await underlying.loadMarks()
+        if trapOnLoad {
+            trapOnLoad = false
+            loadEntered = true
+            if let waiter = loadEnteredWaiter {
+                loadEnteredWaiter = nil
+                waiter.resume()
+            }
+            if !hasReleasedLoad {
+                await withCheckedContinuation { loadReleaseWaiter = $0 }
+            }
+        }
+        return try await underlying.loadMarks()
     }
 
     func saveMark(for publicKey: NoisePublicKey) async throws(NetworkAdapterError) {
