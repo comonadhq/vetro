@@ -5,7 +5,7 @@ export const heroEyebrow = "macOS 26 · iOS 26 · Open source (MIT)";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "A fast trackpad, Mac keyboard and screen for the Mac at your desk. Free on home Wi-Fi and built-in Tailscale, with no router ports, no Tailscale app and no account.",
+    "A fast trackpad, Mac keyboard and screen for the Mac at your desk. Free on home Wi-Fi and built-in Tailscale, with no router ports, no Tailscale app and no Vetro account.",
   ),
 ];
 
@@ -41,7 +41,7 @@ export const problems: readonly ProblemCard[] = [
     icon: "route",
     body: [
       text(
-        "Sign in to Tailscale once inside Vetro and scan a QR code—no Tailscale app needed. Vetro Personal adds your own Cloudflare Tunnel or Quick Tunnel with automatic failover.",
+        "Sign in to Tailscale inside Vetro on your Mac and iPhone or iPad and scan a QR code—no Tailscale app needed. Vetro Personal adds your own Cloudflare Tunnel or Quick Tunnel with automatic failover.",
       ),
     ],
   },
@@ -145,7 +145,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "tailscale",
     eyebrow: "Built-in Tailscale",
     title: "Away from home, with no VPN app.",
-    body: "Sign in to Tailscale inside Vetro once to reach one Mac anywhere at no cost.",
+    body: "Sign in to the same Tailscale account inside Vetro on your Mac and iPhone or iPad to reach one Mac anywhere at no cost.",
     lightSrc: "/screens/client-tailscale-page-light.webp",
     darkSrc: "/screens/client-tailscale-page-dark.webp",
     width: 750,
@@ -280,7 +280,7 @@ export const steps: readonly Step[] = [
     paragraphs: [
       [
         text(
-          "Optional. Sign in once inside Vetro with no Tailscale app—free for one Mac. Vetro Personal adds more Macs and Cloudflare Tunnels.",
+          "Optional. Sign in to the same Tailscale account inside Vetro on your Mac and your iPhone or iPad—no Tailscale app needed, free for one Mac. Vetro Personal adds more Macs and Cloudflare Tunnels.",
         ),
       ],
     ],
