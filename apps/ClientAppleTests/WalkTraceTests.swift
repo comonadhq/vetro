@@ -1,5 +1,6 @@
 import CoreMedia
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import Synchronization
 import Testing
@@ -244,5 +245,58 @@ struct WalkTraceTests {
         tracker.syncBaseline(totalFrames: 10, droppedFrames: 0)
         #expect(tracker.advance(totalFrames: 11, droppedFrames: 1) == 0)
         #expect(tracker.advance(totalFrames: 12, droppedFrames: 1) == 1)
+    }
+
+    @Test("WorkspaceStore records both press and release timestamps for a click in the walk trace")
+    func workspaceStoreRecordsBothPointerPressAndReleaseTimestamps() async throws {
+        let clock = ManualTraceClock(startNs: 10_000_000)
+        let trace = WalkTraceRecorder(isEnabled: true, nowNanoseconds: { clock.now() })
+        let sink = TraceTestDisplaySink()
+        let renderer = HardwareVideoRenderer(sink: sink, walkTrace: trace)
+        let keychain = InMemoryClientKeychainBackend()
+        let transport = ScriptedDisplayFocusTransport()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            videoRenderer: renderer,
+            enableBonjour: false,
+            transportFactory: { _ in transport }
+        )
+        let display = DisplayDescriptor(
+            id: 1,
+            name: "Main",
+            width: 1920,
+            height: 1080,
+            scaleFactor: 2
+        )
+        store.activeTransport = transport
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+        store.displayFocusState.activeOutcome = try SurfaceOutcome(
+            requestID: nil,
+            surfaceRevision: 1,
+            surface: .display(
+                DisplaySurfaceInfo(
+                    displayID: 1,
+                    isVirtual: false,
+                    aspect: nil,
+                    width: 1920,
+                    height: 1080,
+                    scaleFactor: 2
+                )
+            )
+        )
+        let (keyPacket, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
+        #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
+
+        clock.set(100_000_000)
+        await store.dispatchInputEvents([
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
+        ])
+        clock.set(115_000_000)
+        await store.dispatchInputEvents([
+            .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+        ])
+
+        #expect(trace.inputTimesNs == [100_000_000, 115_000_000])
     }
 }
