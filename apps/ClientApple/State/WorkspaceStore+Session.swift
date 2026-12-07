@@ -82,24 +82,6 @@ extension WorkspaceStore {
         handedOffToReceiveLoop = try await activateConnectedSession(draft)
     }
 
-    private func preparePendingConnection(
-        for record: PairedHostRecord,
-        token: UUID
-    ) throws -> (transport: TailnetPathTransportSession, hostKey: NoisePublicKey) {
-        let identity = try identityStore.loadOrCreateStaticKey()
-        let hostKey = try record.noisePublicKey()
-        let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
-        lastErrorMessage = nil
-        activeConnectedHostPublicKeyHex = record.publicKeyHex
-        activeHostAccessLevel = accessLevel(for: record)
-        activeTransportRoute = nil
-        connectionState = .connecting(hostName: record.hostName)
-        activeSessionToken = token
-        activeTransport = transport
-        videoRenderer.resetForNewSession()
-        return (transport, hostKey)
-    }
-
     private func activateConnectedSession(_ draft: ConnectedSessionDraft) async throws -> Bool {
         let persisted = await (try? hostStore.updateLastConnected(
             publicKeyHex: draft.record.publicKeyHex,

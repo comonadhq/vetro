@@ -60,6 +60,14 @@
       "obligation": "BIOMETRY-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
+      "obligation": "SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "SETTINGS-1"
+    },
+    {
       "path": "apps/ClientApple/UI/ConnectionCheckSheetView.swift",
       "obligation": "TS-DIAG-1"
     },

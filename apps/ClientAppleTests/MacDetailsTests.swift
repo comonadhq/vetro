@@ -205,4 +205,51 @@ struct MacDetailsTests {
 
         #expect(store.lastErrorMessage == store.unsupportedProtocolVersionMessage(1))
     }
+
+    @Test("Connecting surfaces pre-handshake Keychain failures to the lobby")
+    func connectSurfacesPreHandshakeKeychainFailure() async throws {
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800"],
+            pairedAtUnixSeconds: 1_796_558_400,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let hostBackend = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: hostBackend)
+        try await hostStore.saveHost(host)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: FailingIdentityKeychainBackend()),
+            groupStore: DeviceGroupStore(backend: hostBackend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil
+        )
+        await store.loadPairedHosts()
+
+        try? await store.connect(to: host)
+
+        #expect(store.lastErrorMessage?.contains("Keychain locked") == true)
+        if case let .failed(message) = store.connectionState {
+            #expect(message.contains("Keychain locked"))
+        } else {
+            Issue.record("Expected failed connectionState, got \(store.connectionState)")
+        }
+    }
+}
+
+private struct FailingIdentityKeychainBackend: ClientKeychainBackend {
+    func readData(service _: String, account _: String) throws(ClientKeychainError) -> Data? {
+        throw .readFailed("Keychain locked")
+    }
+
+    func writeData(_: Data, service _: String, account _: String) throws(ClientKeychainError) {
+        throw .writeFailed("Keychain locked")
+    }
+
+    func deleteData(service _: String, account _: String) throws(ClientKeychainError) {
+        throw .deleteFailed("Keychain locked")
+    }
 }

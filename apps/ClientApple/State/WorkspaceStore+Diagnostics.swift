@@ -138,6 +138,33 @@ extension WorkspaceStore {
         }
     }
 
+    func preparePendingConnection(
+        for record: PairedHostRecord,
+        token: UUID
+    ) throws -> (transport: TailnetPathTransportSession, hostKey: NoisePublicKey) {
+        let identity: ClientIdentityLoadResult
+        let hostKey: NoisePublicKey
+        do {
+            identity = try identityStore.loadOrCreateStaticKey()
+            hostKey = try record.noisePublicKey()
+        } catch {
+            let message = (error as? ClientPairingError)?.userMessage ?? "\(error)"
+            connectionState = .failed(message)
+            lastErrorMessage = message
+            throw error
+        }
+        let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
+        lastErrorMessage = nil
+        activeConnectedHostPublicKeyHex = record.publicKeyHex
+        activeHostAccessLevel = accessLevel(for: record)
+        activeTransportRoute = nil
+        connectionState = .connecting(hostName: record.hostName)
+        activeSessionToken = token
+        activeTransport = transport
+        videoRenderer.resetForNewSession()
+        return (transport, hostKey)
+    }
+
     func enforcePostDialEntitlement(
         record: PairedHostRecord,
         route: TransportRoute,
