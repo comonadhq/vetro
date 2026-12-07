@@ -17,6 +17,7 @@ struct WorkspaceRootView: View {
 
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
+    var hardwareInputOverride: Bool?
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
     #if DEBUG
         var showPrivacySnapshotSentinel = false
@@ -34,6 +35,7 @@ struct WorkspaceRootView: View {
     @State private var cloudflareAuthHostname: String?
     @State private var observedHingePosture: DeviceHingePosture = .unavailable
     @State private var observedHingeAngleDegrees: Double?
+    @State private var observedHardwareInput = false
 
     private var isAnyModalPresented: Bool {
         showingSettingsSheet
@@ -212,7 +214,9 @@ struct WorkspaceRootView: View {
             let snapshot = FoldGeometrySnapshot(
                 containerSize: proxy.size,
                 observation: foldObservationOverride ?? liveObservation,
-                horizontalSizeClass: horizontalSizeClass
+                horizontalSizeClass: horizontalSizeClass,
+                verticalSizeClass: verticalSizeClass,
+                hasHardwareInput: hardwareInputOverride ?? observedHardwareInput
             )
             let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
             workspaceRegions(
@@ -239,6 +243,11 @@ struct WorkspaceRootView: View {
                 observedHingeAngleDegrees = angle
             }
         )
+        .modifier(
+            HardwareInputObserverModifier { hasHardwareInput in
+                observedHardwareInput = hasHardwareInput
+            }
+        )
         .background(palette.canvas.color)
         .background(
             PhysicalKeyboardCaptureView(
@@ -258,41 +267,52 @@ struct WorkspaceRootView: View {
         hostInputEnabled: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
-            statusPillRow(
-                hostName: hostName,
-                hostInputEnabled: hostInputEnabled,
-                height: min(32, layout.utilityStripFrame.height)
-            )
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
-            .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
-            .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
-            .zIndex(2)
-
             VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
                 .overlay {
                     IndirectPointerCaptureView(store: store)
                 }
-                .clipShape(.rect(cornerRadius: DeckMetrics.panelRadius, style: .continuous))
+                .clipShape(
+                    .rect(
+                        cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius,
+                        style: .continuous
+                    )
+                )
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .frame(width: layout.videoFrame.width, height: layout.videoFrame.height)
                 .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY)
                 .zIndex(0)
 
-            WorkspaceDeckView(
-                store: store,
-                pose: DeckPose(
-                    workspacePose: layout.pose,
-                    containerSize: containerSize,
-                    isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
-                ),
-                onOpenInputCheck: { showingInputCheck = true },
-                onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } }
-            )
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
-            .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
-            .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
-            .zIndex(1)
+            if layout.pose == .fullScreen {
+                floatingFullScreenBar(hostName: hostName, hostInputEnabled: hostInputEnabled)
+                    .frame(width: containerSize.width, height: containerSize.height, alignment: .topTrailing)
+                    .zIndex(2)
+            } else {
+                statusPillRow(
+                    hostName: hostName,
+                    hostInputEnabled: hostInputEnabled,
+                    height: min(32, layout.utilityStripFrame.height)
+                )
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
+                .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
+                .offset(x: layout.utilityStripFrame.minX, y: layout.utilityStripFrame.minY)
+                .zIndex(2)
+
+                WorkspaceDeckView(
+                    store: store,
+                    pose: DeckPose(
+                        workspacePose: layout.pose,
+                        containerSize: containerSize,
+                        isRegularInBothAxes: horizontalSizeClass == .regular && verticalSizeClass == .regular
+                    ),
+                    onOpenInputCheck: { showingInputCheck = true },
+                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } }
+                )
+                .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
+                .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
+                .offset(x: layout.controlsFrame.minX, y: layout.controlsFrame.minY)
+                .zIndex(1)
+            }
         }
     }
 
@@ -334,6 +354,51 @@ private extension WorkspaceRootView {
         case let .tailnetSignIn(sheet):
             store.tailnetSignInSheet = sheet
         }
+    }
+
+    func floatingFullScreenBar(hostName: String, hostInputEnabled: Bool) -> some View {
+        let badge: WorkspaceAccessBadge? = if store.activeHostAccessLevel == .readOnlyDueToTierLimit {
+            .readOnly
+        } else if !hostInputEnabled {
+            .viewOnly
+        } else {
+            nil
+        }
+        let menuActions: [DeckAction] = [
+            .displayFocus,
+            .inputCheck,
+            .connectionCheck
+        ]
+            + (store.workspaceSignInAction != nil ? [.signIn] : [])
+            + [.disconnect]
+
+        return HStack(spacing: 8) {
+            WorkspaceStatusPill(
+                hostName: hostName,
+                route: store.activeTransportRoute,
+                badge: badge,
+                height: 36,
+                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
+            )
+            TailnetActionScope(
+                store: store,
+                retryHost: nil,
+                onUpgrade: { store.upgradePromptReason = $0 },
+                onOpenSignIn: { store.tailnetSignInSheet = $0 },
+                content: { perform in
+                    DeckMoreMenuButton(
+                        actions: menuActions,
+                        store: store,
+                        buttonSize: 36,
+                        onOpenInputCheck: { showingInputCheck = true },
+                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                        performTailnetAction: perform
+                    )
+                }
+            )
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
+        }
+        .padding(12)
     }
 
     func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
