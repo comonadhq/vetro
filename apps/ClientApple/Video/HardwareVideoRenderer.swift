@@ -350,6 +350,7 @@ final class HardwareVideoRenderer {
         }
         if recoveryState != .streaming, !packet.isKeyframe {
             droppedFramesAwaitingKeyframe += 1
+            requestKeyframeIfNeeded()
             return .droppedAwaitingKeyframe
         }
         return enqueueDecodedSample(packet)
