@@ -102,4 +102,39 @@ struct MacDetailsTests {
         #expect(MacDeviceKind.inferred(from: "Studio Mac") == .studio)
         #expect(MacDeviceKind.inferred(from: "Office iMac") == .desktop)
     }
+
+    @Test("Lobby chunks attach a reach card under each Mac needing tailnet recovery and keep ready Macs in one card")
+    func lobbyChunksAttachReachCardBeneathAffectedMac() {
+        let studio = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "1", count: 64),
+            endpoints: ["ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1_796_558_400,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let book = PairedHostRecord(
+            hostName: "MacBook Pro",
+            publicKeyHex: String(repeating: "2", count: 64),
+            endpoints: ["lan://192.168.1.31:47800"],
+            pairedAtUnixSeconds: 1_796_558_500,
+            lastConnectedAtUnixSeconds: nil
+        )
+
+        let readyChunks = LobbyMacChunk.build(hosts: [studio, book]) { host in
+            host == studio ? .ready : .lanOnly
+        }
+        #expect(readyChunks.count == 1)
+        #expect(readyChunks[0].hosts == [studio, book])
+        #expect(readyChunks[0].reachCardHost == nil)
+
+        let recoveryChunks = LobbyMacChunk.build(hosts: [studio, book]) { host in
+            host == studio ? .signIn : .lanOnly
+        }
+        #expect(recoveryChunks.count == 2)
+        #expect(recoveryChunks[0].hosts == [studio])
+        #expect(recoveryChunks[0].reachCardHost == studio)
+        #expect(recoveryChunks[0].reachCardState == .signIn)
+        #expect(recoveryChunks[1].hosts == [book])
+        #expect(recoveryChunks[1].reachCardHost == nil)
+    }
 }

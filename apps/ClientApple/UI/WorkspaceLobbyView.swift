@@ -3,6 +3,37 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
+struct LobbyMacChunk: Equatable, Identifiable, Sendable {
+    let hosts: [PairedHostRecord]
+    let reachCardHost: PairedHostRecord?
+    let reachCardState: TailnetReach?
+
+    var id: String {
+        hosts.map(\.publicKeyHex).joined(separator: ",")
+    }
+
+    static func build(
+        hosts: [PairedHostRecord],
+        reach: (PairedHostRecord) -> TailnetReach
+    ) -> [Self] {
+        var chunks: [Self] = []
+        var buffer: [PairedHostRecord] = []
+        for host in hosts {
+            buffer.append(host)
+            let hostReach = reach(host)
+            if hostReach != .ready,
+               TailnetJoinCard(reach: hostReach, hostName: host.hostName, isStalled: false) != nil {
+                chunks.append(Self(hosts: buffer, reachCardHost: host, reachCardState: hostReach))
+                buffer = []
+            }
+        }
+        if !buffer.isEmpty {
+            chunks.append(Self(hosts: buffer, reachCardHost: nil, reachCardState: nil))
+        }
+        return chunks
+    }
+}
+
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
     let onOpenSettings: () -> Void
@@ -11,6 +42,7 @@ struct WorkspaceLobbyView: View {
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
     let onOpenCloudflareAuth: (String) -> Void
     let onOpenUpgrade: (UpgradePromptReason) -> Void
+    let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     @ScaledMetric(relativeTo: .body) private var barButtonDiameter: CGFloat = 44
 
@@ -141,17 +173,35 @@ struct WorkspaceLobbyView: View {
             .buttonStyle(.plain)
     }
 
+    @ViewBuilder
     private var pairedMacsCard: some View {
         let visibleHosts = store.hosts(inGroupID: store.selectedGroupID)
-        return KitCard {
-            if visibleHosts.isEmpty {
+        if visibleHosts.isEmpty {
+            KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .gray),
                     title: "No Macs in this group."
                 )
-            } else {
-                ForEach(visibleHosts) { host in
-                    pairedMacRow(host)
+            }
+        } else {
+            let chunks = LobbyMacChunk.build(hosts: visibleHosts) { store.tailnetReach(for: $0) }
+            VStack(spacing: 12) {
+                ForEach(chunks) { chunk in
+                    KitCard {
+                        ForEach(chunk.hosts) { host in
+                            pairedMacRow(host)
+                        }
+                    }
+                    if let reachHost = chunk.reachCardHost, let reach = chunk.reachCardState {
+                        TailnetJoinCardView(
+                            store: store,
+                            reach: reach,
+                            hostName: reachHost.hostName,
+                            retryHost: reachHost,
+                            onUpgrade: onOpenUpgrade,
+                            onOpenSignIn: onOpenTailnetSignIn
+                        )
+                    }
                 }
             }
         }

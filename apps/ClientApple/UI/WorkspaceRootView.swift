@@ -73,7 +73,8 @@ struct WorkspaceRootView: View {
                         onOpenMacDetails: { detailsHost = $0 },
                         onOpenConnectionCheck: { connectionCheckHost = $0 },
                         onOpenCloudflareAuth: { cloudflareAuthHostname = $0 },
-                        onOpenUpgrade: { store.upgradePromptReason = $0 }
+                        onOpenUpgrade: { store.upgradePromptReason = $0 },
+                        onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 }
                     )
                 }
             }
