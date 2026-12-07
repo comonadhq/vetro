@@ -173,7 +173,11 @@ extension WorkspaceStore {
 
     func startScrollMomentum(_ coast: ScrollMomentumCoast, frameInterval: Duration = .milliseconds(16)) {
         cancelScrollMomentum(emitEndedIfDispatched: true)
-        guard isWorkspaceFocused, isEffectiveInputEnabled, connectionState.isConnected else {
+        guard isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              connectionState.isConnected,
+              let surfaceRevision = readyInputSurfaceRevision
+        else {
             return
         }
         let generation = scrollMomentumGeneration
@@ -184,7 +188,8 @@ extension WorkspaceStore {
                       self.scrollMomentumGeneration == generation,
                       self.isWorkspaceFocused,
                       self.isEffectiveInputEnabled,
-                      self.connectionState.isConnected
+                      self.connectionState.isConnected,
+                      self.readyInputSurfaceRevision == surfaceRevision
                 else {
                     self?.cancelScrollMomentum()
                     return

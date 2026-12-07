@@ -84,6 +84,10 @@
       "obligation": "MOMENTUM-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+DisplayFocus.swift",
+      "obligation": "MOMENTUM-1"
+    },
+    {
       "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
       "obligation": "MOMENTUM-1"
     },
@@ -122,6 +126,10 @@
     {
       "path": "apps/ClientAppleTests/DirectPictureTouchTests.swift",
       "obligation": "TOUCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ScrollMomentumTests+Queue.swift",
+      "obligation": "MOMENTUM-1"
     },
     {
       "path": "apps/ClientAppleTests/ScrollMomentumTests.swift",
