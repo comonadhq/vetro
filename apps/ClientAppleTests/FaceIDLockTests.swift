@@ -349,6 +349,13 @@ struct FaceIDLockTests {
                 host.presentedViewController == nil && store.upgradePromptReason == nil
             }
             #expect(dismissed)
+
+            store.tailnetSignInSheet = .signIn
+            store.upgradePromptReason = .cloudflareTunnel
+            let latePresented = await pollUntil(timeout: .milliseconds(300)) {
+                host.presentedViewController != nil
+            }
+            #expect(latePresented == false)
         }
     }
 }

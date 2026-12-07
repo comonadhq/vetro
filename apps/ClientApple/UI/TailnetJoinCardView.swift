@@ -64,13 +64,22 @@ struct TailnetActionScope<Content: View>: View {
 
     var body: some View {
         content(perform)
-            .sheet(isPresented: $showingSignIn) {
+            .sheet(
+                isPresented: Binding(
+                    get: { !store.faceIDLockController.shouldBlockVideoFrames && showingSignIn },
+                    set: { isPresented in
+                        if !isPresented {
+                            showingSignIn = false
+                        }
+                    }
+                )
+            ) {
                 TailnetSignInSheetView(store: store, hasStarted: isRenewing)
             }
             .confirmationDialog(
                 confirmation?.title ?? "",
                 isPresented: Binding(
-                    get: { confirmation != nil },
+                    get: { !store.faceIDLockController.shouldBlockVideoFrames && confirmation != nil },
                     set: { isPresented in
                         if !isPresented {
                             confirmation = nil
@@ -85,6 +94,12 @@ struct TailnetActionScope<Content: View>: View {
                 }
             } message: { confirmation in
                 Text(confirmation.message)
+            }
+            .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
+                if isBlocked {
+                    showingSignIn = false
+                    confirmation = nil
+                }
             }
     }
 

@@ -54,17 +54,22 @@ struct WorkspaceRootView: View {
     @State var observedHingeAngleDegrees: Double?
     @State var observedHardwareInput = false
 
+    private var isPrivacyLocked: Bool {
+        store.faceIDLockController.shouldBlockVideoFrames
+    }
+
     var isAnyModalPresented: Bool {
-        showingSettingsSheet
-            || detailsHost != nil
-            || showingPairingSheet
-            || showingInputCheck
-            || showingGroupManager
-            || store.tailnetSignInSheet != nil
-            || store.displayFocusState.isDisplayFocusSheetPresented
-            || connectionCheckHost != nil
-            || cloudflareAuthHostname != nil
-            || store.upgradePromptReason != nil
+        !isPrivacyLocked
+            && (showingSettingsSheet
+                || detailsHost != nil
+                || showingPairingSheet
+                || showingInputCheck
+                || showingGroupManager
+                || store.tailnetSignInSheet != nil
+                || store.displayFocusState.isDisplayFocusSheetPresented
+                || connectionCheckHost != nil
+                || cloudflareAuthHostname != nil
+                || store.upgradePromptReason != nil)
     }
 
     private var activeDisplays: [DisplayDescriptor] {
@@ -124,7 +129,7 @@ struct WorkspaceRootView: View {
                 PrivacyLockOverlayView(store: store)
             }
         }
-        .sheet(isPresented: $showingSettingsSheet, onDismiss: presentPendingSheet) {
+        .sheet(isPresented: unlockedSheetBinding($showingSettingsSheet), onDismiss: presentPendingSheet) {
             SettingsSheetView(
                 store: store,
                 onConnectHost: { queueAfterSettings(.connect($0)) },
@@ -136,7 +141,7 @@ struct WorkspaceRootView: View {
                 onOpenTailnetSignIn: { queueAfterSettings(.tailnetSignIn($0)) }
             )
         }
-        .sheet(item: $detailsHost, onDismiss: presentPendingSheet) { host in
+        .sheet(item: unlockedItemSheetBinding($detailsHost), onDismiss: presentPendingSheet) { host in
             MacDetailsSheetView(
                 store: store,
                 host: host,
@@ -147,24 +152,24 @@ struct WorkspaceRootView: View {
                 onOpenTailnetSignIn: { queueAfterDetails(.tailnetSignIn($0)) }
             )
         }
-        .sheet(isPresented: $showingPairingSheet) {
+        .sheet(isPresented: unlockedSheetBinding($showingPairingSheet)) {
             PairingSheetView(store: store)
         }
-        .sheet(isPresented: $showingInputCheck) {
+        .sheet(isPresented: unlockedSheetBinding($showingInputCheck)) {
             InputCheckSheetView(store: store)
         }
-        .sheet(isPresented: $showingGroupManager) {
+        .sheet(isPresented: unlockedSheetBinding($showingGroupManager)) {
             DeviceGroupManagerSheetView(store: store)
         }
         .sheet(
-            isPresented: Binding(
+            isPresented: unlockedBoolBinding(
                 get: { store.displayFocusState.isDisplayFocusSheetPresented },
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
             )
         ) {
             DisplayFocusSheetView(store: store, displays: activeDisplays)
         }
-        .sheet(item: $connectionCheckHost) { host in
+        .sheet(item: unlockedItemSheetBinding($connectionCheckHost)) { host in
             ConnectionCheckSheetView(
                 store: store,
                 host: host,
@@ -172,7 +177,7 @@ struct WorkspaceRootView: View {
             )
         }
         .sheet(
-            isPresented: Binding(
+            isPresented: unlockedBoolBinding(
                 get: { cloudflareAuthHostname != nil },
                 set: { presented in
                     if !presented {
@@ -186,7 +191,7 @@ struct WorkspaceRootView: View {
             }
         }
         .sheet(
-            isPresented: Binding(
+            isPresented: unlockedBoolBinding(
                 get: { store.tailnetSignInSheet != nil },
                 set: { presented in
                     if !presented {
@@ -198,7 +203,7 @@ struct WorkspaceRootView: View {
             TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
         }
         .sheet(
-            isPresented: Binding(
+            isPresented: unlockedBoolBinding(
                 get: { store.upgradePromptReason != nil },
                 set: { presented in
                     if !presented {
@@ -240,6 +245,38 @@ struct WorkspaceRootView: View {
 }
 
 private extension WorkspaceRootView {
+    func unlockedSheetBinding(_ flag: Binding<Bool>) -> Binding<Bool> {
+        unlockedBoolBinding(
+            get: { flag.wrappedValue },
+            set: { presented in
+                if !presented {
+                    flag.wrappedValue = false
+                }
+            }
+        )
+    }
+
+    func unlockedBoolBinding(
+        get: @escaping () -> Bool,
+        set: @escaping (Bool) -> Void
+    ) -> Binding<Bool> {
+        Binding(
+            get: { !store.faceIDLockController.shouldBlockVideoFrames && get() },
+            set: set
+        )
+    }
+
+    func unlockedItemSheetBinding<Item>(_ item: Binding<Item?>) -> Binding<Item?> {
+        Binding(
+            get: { store.faceIDLockController.shouldBlockVideoFrames ? nil : item.wrappedValue },
+            set: { next in
+                if next == nil {
+                    item.wrappedValue = nil
+                }
+            }
+        )
+    }
+
     func queueAfterSettings(_ next: PendingRootSheet) {
         pendingSheet = next
         showingSettingsSheet = false
