@@ -240,8 +240,8 @@ private extension WorkspaceRootView {
     }
 
     func unlockedBoolBinding(
-        get: @escaping () -> Bool,
-        set: @escaping (Bool) -> Void
+        get: @escaping @MainActor @Sendable () -> Bool,
+        set: @escaping @MainActor @Sendable (Bool) -> Void
     ) -> Binding<Bool> {
         Binding(
             get: { !store.faceIDLockController.shouldBlockVideoFrames && get() },
@@ -249,7 +249,7 @@ private extension WorkspaceRootView {
         )
     }
 
-    func unlockedItemSheetBinding<Item>(_ item: Binding<Item?>) -> Binding<Item?> {
+    func unlockedItemSheetBinding<Item: Sendable>(_ item: Binding<Item?>) -> Binding<Item?> {
         Binding(
             get: { store.faceIDLockController.shouldBlockVideoFrames ? nil : item.wrappedValue },
             set: { next in
