@@ -7,6 +7,23 @@ struct VideoPerformanceMetricsSnapshot: Equatable, Sendable {
 }
 
 @MainActor
+private final class DisplayLinkProxy: NSObject {
+    weak var owner: DisplayPresentationObserver?
+
+    init(owner: DisplayPresentationObserver) {
+        self.owner = owner
+    }
+
+    @objc func handleDisplayRefresh(_ link: CADisplayLink) {
+        guard let owner else {
+            link.invalidate()
+            return
+        }
+        owner.handleDisplayLinkTick(link)
+    }
+}
+
+@MainActor
 final class DisplayPresentationObserver: NSObject {
     typealias MetricsLoader = @MainActor (@escaping @MainActor @Sendable (VideoPerformanceMetricsSnapshot?) -> Void)
         -> Void
@@ -40,7 +57,11 @@ final class DisplayPresentationObserver: NSObject {
         onPresentationEvent: @escaping (DisplayPresentationEvent) -> Void
     ) {
         self.init(
-            loadMetrics: { completion in
+            loadMetrics: { [weak renderer] completion in
+                guard let renderer else {
+                    completion(nil)
+                    return
+                }
                 renderer.loadVideoPerformanceMetrics { metrics in
                     let snapshot = metrics.map {
                         VideoPerformanceMetricsSnapshot(
@@ -88,7 +109,8 @@ final class DisplayPresentationObserver: NSObject {
             tracker.reset()
             needsBaselineSync = true
             if attachDisplayLink {
-                let link = CADisplayLink(target: self, selector: #selector(handleDisplayRefresh(_:)))
+                let proxy = DisplayLinkProxy(owner: self)
+                let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.handleDisplayRefresh(_:)))
                 link.add(to: .main, forMode: .common)
                 displayLink = link
             }
@@ -133,7 +155,7 @@ final class DisplayPresentationObserver: NSObject {
         )
     }
 
-    @objc private func handleDisplayRefresh(_ link: CADisplayLink) {
+    fileprivate func handleDisplayLinkTick(_ link: CADisplayLink) {
         let timestampNs = WalkTraceRecorder.monotonicNanoseconds(fromMediaTime: link.timestamp)
         let targetTimestampNs = WalkTraceRecorder.monotonicNanoseconds(fromMediaTime: link.targetTimestamp)
         handleDisplayRefresh(timestampNs: timestampNs, targetTimestampNs: targetTimestampNs)

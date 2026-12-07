@@ -108,6 +108,10 @@
       "obligation": "WALK-TRACE-1"
     },
     {
+      "path": "apps/ClientAppleTests/WalkTraceTests+Observer.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
       "path": "apps/ClientAppleTests/WalkTraceTests.swift",
       "obligation": "WALK-TRACE-1"
     },

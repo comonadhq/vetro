@@ -100,8 +100,9 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         presentationObserver?.setEnabled(enabled)
     }
 
-    deinit {
+    isolated deinit {
         offscreenReadinessTask?.cancel()
+        presentationObserver?.setEnabled(false)
     }
 
     var layerStatus: DisplayLayerStatus {
