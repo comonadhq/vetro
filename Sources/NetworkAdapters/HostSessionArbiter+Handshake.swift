@@ -235,6 +235,7 @@ extension HostSessionArbiter {
             }
             try? await peerStore.revokePeer(publicKey: remoteKey)
         }
+        await notifyPairingRollbackCompleted(for: remoteKey)
     }
 
     private func authenticateReconnectPeer(

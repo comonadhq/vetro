@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -190,7 +191,9 @@ struct QuicLifecycleConcurrencyTests {
         await server.stop()
     }
 
-    @Test("Earlier suspended pairing failing ready ack does not delete a second successful pairing record")
+    @Test(
+        "Earlier suspended pairing failing ready ack keeps second pairing [control:ready-ack-keeps-second-pairing]"
+    )
     func earlierSuspendedPairingFailureDoesNotDeleteSecondSuccessfulPairing() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -221,11 +224,35 @@ struct QuicLifecycleConcurrencyTests {
         )
         #expect(await server.activePeerPublicKey == clientKey.publicKey)
 
-        await firstChannel.close()
-        try await Task.sleep(for: .milliseconds(50))
-        await peerStore.releaseGate()
-        try await Task.sleep(for: .milliseconds(50))
+        let rollbackSignal = RollbackCompletionSignal()
+        let failedReadyAck = Mutex(false)
+        await server.arbiter.setPairingRollbackObserverForTesting { key in
+            if key == clientKey.publicKey {
+                await rollbackSignal.markCompleted(rolledBack: true)
+            }
+        }
+        await server.arbiter.setSessionEventHandler { event in
+            if case .connected = event {
+                await rollbackSignal.markCompleted(rolledBack: false)
+            }
+        }
+        await server.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
+            failedReadyAck.withLock { $0 = true }
+            throw .connectionClosed
+        }
 
+        await peerStore.releaseGate()
+        let didRollBack = await rollbackSignal.waitUntilCompleted()
+
+        await server.arbiter.setPairingRollbackObserverForTesting(nil)
+        await server.arbiter.setSessionEventHandler(nil)
+        await server.arbiter.setReadyDeliverySender { channel, bytes throws(NetworkAdapterError) in
+            try await channel.sendHandshakeBytes(bytes)
+        }
+        await firstChannel.close()
+
+        #expect(didRollBack)
+        #expect(failedReadyAck.withLock { $0 })
         #expect(try await peerStore.loadPeers().count == 1)
 
         await secondClient.close()
@@ -271,6 +298,48 @@ struct QuicLifecycleConcurrencyTests {
         let confirm = try session.encrypt(HandshakeConfirmation.clientTag)
         try await channel.sendLengthPrefixedCiphertext(confirm)
         return channel
+    }
+}
+
+private actor RollbackCompletionSignal {
+    private var outcome: Bool?
+    private var waiter: CheckedContinuation<Bool, Never>?
+
+    func markCompleted(rolledBack: Bool) {
+        guard outcome == nil else {
+            return
+        }
+        outcome = rolledBack
+        if let waiter {
+            self.waiter = nil
+            waiter.resume(returning: rolledBack)
+        }
+    }
+
+    func waitUntilCompleted() async -> Bool {
+        if let outcome {
+            return outcome
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if let outcome {
+                    continuation.resume(returning: outcome)
+                } else if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else {
+                    waiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter() }
+        }
+    }
+
+    private func cancelWaiter() {
+        if let waiter {
+            self.waiter = nil
+            waiter.resume(returning: false)
+        }
     }
 }
 

@@ -13,6 +13,7 @@ actor GatedPeerStore: PeerStore {
     private var peersByKeyHex: [String: PairedPeer] = [:]
     private var armedGate: GateOperation?
     private var hasEnteredGate = false
+    private var gateEnteredWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiter: CheckedContinuation<Void, Never>?
     private var hasReleasedGate = false
     private var hasEndedGatedSave = false
@@ -32,9 +33,26 @@ actor GatedPeerStore: PeerStore {
     }
 
     func waitUntilGateEntered() async {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !hasEnteredGate, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+        guard !hasEnteredGate else {
+            return
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if hasEnteredGate || Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    gateEnteredWaiter = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.resumeGateEnteredWaiter() }
+        }
+    }
+
+    private func resumeGateEnteredWaiter() {
+        if let waiter = gateEnteredWaiter {
+            gateEnteredWaiter = nil
+            waiter.resume()
         }
     }
 
@@ -105,6 +123,7 @@ actor GatedPeerStore: PeerStore {
         }
         armedGate = nil
         hasEnteredGate = true
+        resumeGateEnteredWaiter()
         guard !hasReleasedGate else {
             return true
         }

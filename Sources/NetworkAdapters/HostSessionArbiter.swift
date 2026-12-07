@@ -260,6 +260,7 @@ public actor HostSessionArbiter {
     var frameHandler: FrameHandler?
     var rejectedInputHandler: RejectedInputHandler?
     var sessionEventHandler: SessionEventHandler?
+    var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
 
     public init(
         hostStaticKey: NoisePrivateKey,
