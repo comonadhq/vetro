@@ -134,6 +134,7 @@ final class DisplayFocusTestSink: VideoSampleDisplaySink {
     var autoReadyOnEnqueue = true
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
     private(set) var enqueuedCount = 0
     private(set) var flushRemoveCount = 0
 

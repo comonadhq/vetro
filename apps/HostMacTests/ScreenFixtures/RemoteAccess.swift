@@ -26,9 +26,7 @@ enum RemoteAccessFixture: View {
 
     @MainActor
     func makeHost() throws -> HostSessionController {
-        let settings = try HostTailnetSettings(
-            defaults: #require(UserDefaults(suiteName: "vetro-screen-\(UUID().uuidString)"))
-        )
+        let settings = HostTailnetSettings.inMemory()
         switch self {
         case .signedIn:
             return try makeSignedInHost(settings: settings, keyExpiry: nil)

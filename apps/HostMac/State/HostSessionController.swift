@@ -124,6 +124,7 @@ final class HostSessionController {
     private(set) var hostPublicKey: NoisePublicKey?
 
     let peerStore: any PeerStore
+    let revokeMarkStore: any RevokeMarkStore
     let accessibilityChecker: any AccessibilityPermissionChecking
     let screenRecordingChecker: any ScreenRecordingPermissionChecking
     let displayBoundsResolver: @Sendable (UInt32) -> DisplayBounds?
@@ -199,6 +200,7 @@ final class HostSessionController {
         hostName: String = Host.current().localizedName ?? "Vetro Host",
         enableBonjour: Bool = true,
         peerStore: any PeerStore = KeychainPeerStore(),
+        revokeMarkStore: (any RevokeMarkStore)? = nil,
         captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
         encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory = { config throws(CaptureError) in
             try VideoToolboxEncoder(configuration: config)
@@ -228,6 +230,8 @@ final class HostSessionController {
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
+        self.revokeMarkStore = revokeMarkStore
+            ?? (peerStore is KeychainPeerStore ? HostRevokeMarks() : InMemoryRevokeMarkStore())
         self.accessibilityChecker = accessibilityChecker
         self.screenRecordingChecker = screenRecordingChecker
         self.displayBoundsResolver = displayBoundsResolver
@@ -391,41 +395,6 @@ final class HostSessionController {
         activePairingOffer = offer
         return offer
     }
-
-    func approveManualSAS(attemptID: UUID) {
-        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
-            return
-        }
-        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
-    }
-
-    func denyManualSAS(attemptID: UUID) {
-        guard manualSASWaiter?.attemptID == attemptID else {
-            return
-        }
-        resolvePendingManualSAS(false)
-    }
-
-    func revokePeer(_ peer: PairedPeer) async throws {
-        let publicKey: NoisePublicKey
-        do {
-            publicKey = try peer.noisePublicKey()
-        } catch {
-            throw NetworkAdapterError.noise(error)
-        }
-        if activePeerPublicKey == publicKey {
-            let revokedSessionID = activeSessionID
-            stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
-        }
-        if let activeServer = server {
-            try await activeServer.revokePeer(publicKey: publicKey)
-        } else {
-            try await peerStore.revokePeer(publicKey: publicKey)
-        }
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
-    }
 }
 
 extension HostSessionController {
@@ -441,6 +410,7 @@ extension HostSessionController {
         let arbiter = HostSessionArbiter(
             hostStaticKey: staticKey,
             peerStore: peerStore,
+            revokeMarkStore: revokeMarkStore,
             pairingRegistry: pairingRegistry,
             defaultInputEnabled: config.defaultInputEnabled,
             clock: clock,
@@ -473,28 +443,5 @@ extension HostSessionController {
             lastError = .identityLoadFailure
             throw .peerPersistenceFailed("\(error)")
         }
-    }
-
-    func clearActiveSessionState() {
-        isSharingBadgeVisible = false
-        isCaptureActive = false
-        endSignInApproval(of: activeSessionID)
-        activeSessionID = nil
-        activeTransportKind = .localNetwork
-        activeSessionWelcomeSent = false
-        surfaceState.resetForNewSession()
-        activePeerPublicKey = nil
-        activePeerName = nil
-        activeShortAuthenticationString = nil
-        notifyBadgeObserver()
-    }
-
-    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
-        onSharingBadgeChange = observer
-        observer?(isSharingBadgeVisible, isViewOnly)
-    }
-
-    func notifyBadgeObserver() {
-        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 }

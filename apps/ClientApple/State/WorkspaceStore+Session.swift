@@ -316,6 +316,7 @@ extension WorkspaceStore {
             else {
                 return
             }
+            videoRenderer.walkTrace.recordInputSent()
             try? await transport.sendFrame(frame)
         }
     }

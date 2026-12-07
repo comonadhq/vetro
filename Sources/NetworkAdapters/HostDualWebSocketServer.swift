@@ -36,6 +36,7 @@ public actor HostDualWebSocketServer {
     private var isStopped = false
     private var serverEpoch: UInt64 = 0
     private var nextServerEpoch: UInt64 = 0
+    private var stopCount: UInt64 = 0
     private var connectingConnections: [UUID: NWConnection] = [:]
     var inFlightStreams: [UUID: LoopbackWebSocketStream] = [:]
     private var inFlightTasks: [UUID: Task<Void, Never>] = [:]
@@ -101,6 +102,7 @@ public actor HostDualWebSocketServer {
     public init(
         hostStaticKey: NoisePrivateKey,
         peerStore: any PeerStore,
+        revokeMarkStore: any RevokeMarkStore = InMemoryRevokeMarkStore(),
         routeMode: HostDualWebSocketRouteMode = .namedTunnel(accessValidator: nil),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         defaultInputEnabled: Bool = true,
@@ -114,6 +116,7 @@ public actor HostDualWebSocketServer {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
             peerStore: peerStore,
+            revokeMarkStore: revokeMarkStore,
             pairingRegistry: pairingRegistry,
             defaultInputEnabled: defaultInputEnabled,
             clock: clock,
@@ -192,6 +195,11 @@ public actor HostDualWebSocketServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        let startStopCount = stopCount
+        try await arbiter.applyPendingRevokeMarks()
+        guard stopCount == startStopCount else {
+            throw .connectionClosed
+        }
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcpOptions)
@@ -224,6 +232,10 @@ public actor HostDualWebSocketServer {
             }
         }
         let readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
+        guard stopCount == startStopCount, listenEpoch > serverEpoch else {
+            nwListener.cancel()
+            throw .connectionClosed
+        }
         listener?.cancel()
         listener = nwListener
         listeningPort = readyPort
@@ -234,6 +246,7 @@ public actor HostDualWebSocketServer {
     }
 
     public func stop() async {
+        stopCount &+= 1
         isStopped = true
         nextServerEpoch &+= 1
         serverEpoch = nextServerEpoch

@@ -44,8 +44,9 @@ type Config struct {
 // one local port for each peer. The Relay drops a datagram from outside the
 // tailnet ranges or from an address that no node owns. A node holds at most
 // MaxFlowsPerNode flows over all of its addresses, and the Relay holds at most
-// MaxFlows. At a limit, a new peer replaces the least recently used flow of
-// its own node. With no such flow, the Relay drops the new peer.
+// MaxFlows. At MaxFlowsPerNode, a peer replaces the least recently used flow of
+// its own node. At MaxFlows, a peer below MaxFlowsPerNode replaces the least
+// recently used flow of a node holding the most flows.
 type Relay struct {
 	target          *net.UDPAddr
 	flowSource      *net.UDPAddr
@@ -222,8 +223,15 @@ func (r *Relay) flowFor(peer netip.AddrPort, listener net.PacketConn) (*flow, bo
 	if r.closed {
 		return nil, false
 	}
-	if len(r.byPeer) >= r.maxFlows || r.flowsNode[node] >= r.maxFlowsPerNode {
+	if r.flowsNode[node] >= r.maxFlowsPerNode {
 		oldest := r.leastRecentlyUsedFlowLocked(node)
+		if oldest == nil {
+			return nil, false
+		}
+		r.forgetFlowLocked(oldest)
+		oldest.conn.Close()
+	} else if len(r.byPeer) >= r.maxFlows {
+		oldest := r.evictionCandidateLocked(node)
 		if oldest == nil {
 			return nil, false
 		}
@@ -274,6 +282,28 @@ func (r *Relay) forgetFlowLocked(f *flow) {
 	if r.byPort[f.port] == f {
 		delete(r.byPort, f.port)
 	}
+}
+
+func (r *Relay) evictionCandidateLocked(node string) *flow {
+	maxCount := 0
+	for _, count := range r.flowsNode {
+		if count > maxCount {
+			maxCount = count
+		}
+	}
+	if maxCount == 0 {
+		return nil
+	}
+	if r.flowsNode[node] >= maxCount {
+		return r.leastRecentlyUsedFlowLocked(node)
+	}
+	var oldest *flow
+	for _, f := range r.byPeer {
+		if r.flowsNode[f.node] == maxCount && (oldest == nil || f.lastUse.Load() < oldest.lastUse.Load()) {
+			oldest = f
+		}
+	}
+	return oldest
 }
 
 func (r *Relay) leastRecentlyUsedFlowLocked(node string) *flow {

@@ -298,7 +298,7 @@ func TestIdleFlowClosesWhileTrafficKeepsItOpenAndItsPeerGetsANewFlowOnReturn(t *
 	}
 }
 
-func TestFlowCapDropsANewPeer(t *testing.T) {
+func TestFlowCapReplacesHeaviestNodeFlowForANewPeer(t *testing.T) {
 	tailnet := newMemPacketConn("100.100.7.1:47800")
 	target := startTarget(t, false)
 	r := startRelay(t, relay.Config{
@@ -311,15 +311,129 @@ func TestFlowCapDropsANewPeer(t *testing.T) {
 	})
 
 	tailnet.send("100.101.1.1:41000", "a1")
+	first := target.next(t)
 	tailnet.send("100.101.1.2:41000", "b1")
-	tailnet.send("100.101.1.1:41000", "a2")
+	second := target.next(t)
 
-	first, second := target.next(t), target.next(t)
-	if string(first.payload) != "a1" || string(second.payload) != "a2" {
-		t.Fatalf("target saw %q then %q; want a1 then a2", first.payload, second.payload)
+	if string(first.payload) != "a1" || string(second.payload) != "b1" {
+		t.Fatalf("target saw %q then %q; want a1 then b1", first.payload, second.payload)
 	}
-	if got, ok := r.PeerForLoopbackPort(first.addr.Port()); !ok || got.Addr() != netip.MustParseAddr("100.101.1.1") {
-		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want 100.101.1.1:41000, true", first.addr.Port(), got, ok)
+	if _, ok := r.PeerForLoopbackPort(first.addr.Port()); ok && first.addr.Port() != second.addr.Port() {
+		t.Errorf("evicted flow on port %d stayed open", first.addr.Port())
+	}
+	if got, ok := r.PeerForLoopbackPort(second.addr.Port()); !ok || got != netip.MustParseAddrPort("100.101.1.2:41000") {
+		t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want 100.101.1.2:41000, true", second.addr.Port(), got, ok)
+	}
+}
+
+func TestSixteenFourFlowNodesYieldLeastRecentlyUsedFlowToANewNode(t *testing.T) {
+	t.Run("[control:relay-global-limit-evicts-heaviest-node]", func(t *testing.T) {
+		const fullNodes, flowsPerNode = 16, 4
+		tailnet4 := newMemPacketConn("100.100.7.1:47800")
+		tailnet6 := newMemPacketConn("[fd7a:115c:a1e0::1]:47800")
+		target := startTarget(t, false)
+		owner := map[netip.Addr]string{}
+		type peerEntry struct {
+			peer netip.AddrPort
+			node string
+		}
+		var filled []peerEntry
+		for node := range fullNodes {
+			name := fmt.Sprintf("node-%d", node)
+			v4 := netip.AddrFrom4([4]byte{100, 101, 10, byte(node)})
+			v6 := netip.MustParseAddr(fmt.Sprintf("fd7a:115c:a1e0::10:%x", node))
+			owner[v4] = name
+			owner[v6] = name
+			filled = append(filled,
+				peerEntry{netip.AddrPortFrom(v4, 41000), name},
+				peerEntry{netip.AddrPortFrom(v4, 41001), name},
+				peerEntry{netip.AddrPortFrom(v6, 41000), name},
+				peerEntry{netip.AddrPortFrom(v6, 41001), name},
+			)
+		}
+		allowed := netip.MustParseAddrPort("100.101.1.1:41000")
+		owner[allowed.Addr()] = "allowed"
+		r := startRelay(t, relay.Config{
+			Listeners:       []net.PacketConn{tailnet4, tailnet6},
+			LoopbackPort:    target.port(),
+			IdleTimeout:     time.Minute,
+			MaxFlows:        fullNodes * flowsPerNode,
+			MaxFlowsPerNode: flowsPerNode,
+			NodeOf:          nodesOf(owner),
+		})
+
+		portOf := map[netip.AddrPort]uint16{}
+		for _, entry := range filled {
+			familyListener(entry.peer.Addr(), tailnet4, tailnet6).send(entry.peer.String(), entry.peer.String())
+			portOf[entry.peer] = target.next(t).addr.Port()
+		}
+		oldest := filled[0].peer
+
+		tailnet4.send(allowed.String(), "allowed")
+		got := target.next(t)
+		if string(got.payload) != "allowed" {
+			t.Fatalf("target saw %q; want allowed", got.payload)
+		}
+		if peer, ok := r.PeerForLoopbackPort(got.addr.Port()); !ok || peer != allowed {
+			t.Errorf("PeerForLoopbackPort(%d) = %v, %v; want %v, true", got.addr.Port(), peer, ok, allowed)
+		}
+		if peer, ok := r.PeerForLoopbackPort(portOf[oldest]); ok && peer == oldest {
+			t.Errorf("least recently used flow %v stayed open after global limit eviction", oldest)
+		}
+		held := map[string]int{}
+		for _, entry := range filled {
+			if peer, ok := r.PeerForLoopbackPort(portOf[entry.peer]); ok && peer == entry.peer {
+				held[entry.node]++
+			}
+		}
+		held["allowed"] = 1
+		total := 0
+		for name, count := range held {
+			if count > flowsPerNode {
+				t.Errorf("node %s holds %d flows; want <= %d", name, count, flowsPerNode)
+			}
+			total += count
+		}
+		if total != fullNodes*flowsPerNode {
+			t.Errorf("total open flows = %d; want %d", total, fullNodes*flowsPerNode)
+		}
+	})
+}
+
+func TestGlobalLimitEvictsHeaviestNodeAndKeepsSingleFlowNode(t *testing.T) {
+	tailnet := newMemPacketConn("100.100.7.1:47800")
+	target := startTarget(t, false)
+	quiet := netip.MustParseAddrPort("100.101.2.1:41000")
+	heavyAddr := netip.MustParseAddr("100.101.2.2")
+	newPeer := netip.MustParseAddrPort("100.101.2.3:41000")
+	r := startRelay(t, relay.Config{
+		Listeners:       []net.PacketConn{tailnet},
+		LoopbackPort:    target.port(),
+		IdleTimeout:     time.Minute,
+		MaxFlows:        4,
+		MaxFlowsPerNode: 4,
+		NodeOf:          nodePerAddress,
+	})
+
+	tailnet.send(quiet.String(), "quiet")
+	quietPort := target.next(t).addr.Port()
+	heavyPorts := make([]uint16, 3)
+	for i := range 3 {
+		peer := netip.AddrPortFrom(heavyAddr, uint16(41000+i))
+		tailnet.send(peer.String(), fmt.Sprintf("heavy-%d", i))
+		heavyPorts[i] = target.next(t).addr.Port()
+	}
+
+	tailnet.send(newPeer.String(), "new")
+	got := target.next(t)
+	if string(got.payload) != "new" {
+		t.Fatalf("target saw %q; want new", got.payload)
+	}
+	if peer, ok := r.PeerForLoopbackPort(quietPort); !ok || peer != quiet {
+		t.Errorf("single-flow node was evicted: PeerForLoopbackPort(%d) = %v, %v", quietPort, peer, ok)
+	}
+	if peer, ok := r.PeerForLoopbackPort(heavyPorts[0]); ok && peer == netip.AddrPortFrom(heavyAddr, 41000) {
+		t.Errorf("oldest flow of heaviest node stayed open")
 	}
 }
 

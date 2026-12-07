@@ -117,4 +117,39 @@ struct KeychainPeerStoreTests {
         try await reloadedStore.revokePeer(publicKey: key)
         #expect(try await reloadedStore.loadPeers().isEmpty)
     }
+
+    @Test("HostRevokeMarks persists marks across instances and HostSessionController applies them on start")
+    @MainActor
+    func hostRevokeMarksPersistAndApplyBeforeHostingAcceptsConnections() async throws {
+        let backend = FakeKeychainBackend()
+        let peerStore = KeychainPeerStore(backend: backend)
+        let firstMarks = HostRevokeMarks(backend: backend)
+        let revokedKey = NoisePrivateKey().publicKey
+        let keptKey = NoisePrivateKey().publicKey
+
+        try await peerStore.savePeer(
+            PairedPeer(id: "rev-1", name: "Revoked iPhone", publicKey: revokedKey, pairedAtUnixSeconds: 100)
+        )
+        try await peerStore.savePeer(
+            PairedPeer(id: "kept-1", name: "Kept iPad", publicKey: keptKey, pairedAtUnixSeconds: 200)
+        )
+        try await firstMarks.saveMark(for: revokedKey)
+
+        let freshMarks = HostRevokeMarks(backend: backend)
+        #expect(try await freshMarks.loadMarks() == [revokedKey])
+
+        let controller = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: peerStore,
+            revokeMarkStore: freshMarks,
+            tailnetSettings: makePrivateHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        #expect(controller.pairedPeers.map(\.publicKeyHex) == [keptKey.hexString])
+        #expect(try await peerStore.containsPeer(publicKey: revokedKey) == false)
+        #expect(try await HostRevokeMarks(backend: backend).loadMarks().isEmpty)
+    }
 }

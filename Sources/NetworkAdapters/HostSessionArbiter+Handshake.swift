@@ -184,6 +184,8 @@ extension HostSessionArbiter {
             tailnetNodeID: routeContext.tailnetNodeID
         )
         pendingHandshakes[attemptID]?.isPersistingPeer = true
+        beginInFlightPairingSave(for: remoteKey)
+        defer { endInFlightPairingSave(for: remoteKey) }
         try await writeTailnetNodeID(of: routeContext) { () async throws(NetworkAdapterError) in
             try await peerStore.savePeer(peer)
         }
@@ -235,6 +237,7 @@ extension HostSessionArbiter {
             }
             try? await peerStore.revokePeer(publicKey: remoteKey)
         }
+        await notifyPairingRollbackCompleted(for: remoteKey)
     }
 
     private func authenticateReconnectPeer(

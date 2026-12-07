@@ -29,9 +29,15 @@ protocol VideoSampleDisplaySink: AnyObject {
     var isReadyForDisplay: Bool { get }
     var onStatusDidFail: (() -> Void)? { get set }
     var onReadyForDisplayChanged: ((Bool) -> Void)? { get set }
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)? { get set }
+    func setPresentationTrackingEnabled(_ enabled: Bool)
     func enqueue(_ sampleBuffer: CMSampleBuffer)
     func flushAndReset()
     func flushAndRemoveDisplayedImage()
+}
+
+extension VideoSampleDisplaySink {
+    func setPresentationTrackingEnabled(_: Bool) {}
 }
 
 private final class NotificationObserverToken: @unchecked Sendable {
@@ -51,6 +57,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     let displayLayer: AVSampleBufferDisplayLayer
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
+    var onPresentationEvent: ((DisplayPresentationEvent) -> Void)?
+    private var presentationObserver: DisplayPresentationObserver?
     private var observerToken: NotificationObserverToken?
     private var readyObserverToken: NotificationObserverToken?
     private var pendingFlushGeneration: UInt64 = 0
@@ -83,10 +91,18 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         readyObserverToken = NotificationObserverToken(readyObserver)
+        presentationObserver = DisplayPresentationObserver(renderer: renderer) { [weak self] event in
+            self?.onPresentationEvent?(event)
+        }
     }
 
-    deinit {
+    func setPresentationTrackingEnabled(_ enabled: Bool) {
+        presentationObserver?.setEnabled(enabled)
+    }
+
+    isolated deinit {
         offscreenReadinessTask?.cancel()
+        presentationObserver?.setEnabled(false)
     }
 
     var layerStatus: DisplayLayerStatus {
@@ -130,6 +146,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         offscreenReadinessTask = nil
         enqueuedSinceLastFlush = false
         displayLayer.sampleBufferRenderer.flush()
+        presentationObserver?.syncBaselineOnFlush()
         onReadyForDisplayChanged?(false)
     }
 
@@ -145,6 +162,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
                 self?.handleFlushCompleted(generation: generation)
             }
         }
+        presentationObserver?.syncBaselineOnFlush()
     }
 
     private func handleFlushCompleted(generation: UInt64) {
@@ -198,14 +216,17 @@ final class HardwareVideoRenderer {
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
+    let walkTrace: WalkTraceRecorder
     private var keyframeRequestInFlight = false
     var onRequestKeyframe: (() -> Void)?
 
     init(
         sink: any VideoSampleDisplaySink = AVSampleBufferDisplaySink(),
+        walkTrace: WalkTraceRecorder = WalkTraceRecorder(),
         onRequestKeyframe: (() -> Void)? = nil
     ) {
         self.sink = sink
+        self.walkTrace = walkTrace
         self.onRequestKeyframe = onRequestKeyframe
         sink.onStatusDidFail = { [weak self] in
             self?.handleDisplayLayerFailure()
@@ -213,6 +234,13 @@ final class HardwareVideoRenderer {
         sink.onReadyForDisplayChanged = { [weak self] isReady in
             self?.handleReadyForDisplayChanged(isReady)
         }
+        sink.onPresentationEvent = { [weak self] event in
+            self?.handlePresentationEvent(event)
+        }
+        walkTrace.onEnabledChanged = { [weak self] enabled in
+            self?.sink.setPresentationTrackingEnabled(enabled)
+        }
+        sink.setPresentationTrackingEnabled(walkTrace.isEnabled)
     }
 
     var displayLayer: AVSampleBufferDisplayLayer? {
@@ -350,6 +378,7 @@ final class HardwareVideoRenderer {
         }
         if recoveryState != .streaming, !packet.isKeyframe {
             droppedFramesAwaitingKeyframe += 1
+            requestKeyframeIfNeeded()
             return .droppedAwaitingKeyframe
         }
         return enqueueDecodedSample(packet)
@@ -433,6 +462,15 @@ final class HardwareVideoRenderer {
             return
         }
         presentedSurfaceRevision = pending
+    }
+
+    private func handlePresentationEvent(_ event: DisplayPresentationEvent) {
+        switch event {
+        case let .presented(timestampNs):
+            walkTrace.recordFramePresented(at: timestampNs)
+        case let .unmeasuredBatch(frameCount, completedAtNs):
+            walkTrace.recordUnmeasuredPresentationBatch(frameCount: frameCount, completedAtNs: completedAtNs)
+        }
     }
 
     private func requestKeyframeIfNeeded() {

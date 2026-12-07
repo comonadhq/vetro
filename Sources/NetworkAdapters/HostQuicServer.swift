@@ -56,6 +56,7 @@ public actor HostQuicServer {
     public init(
         hostStaticKey: NoisePrivateKey,
         peerStore: any PeerStore,
+        revokeMarkStore: any RevokeMarkStore = InMemoryRevokeMarkStore(),
         configuration: HostQuicConfiguration = HostQuicConfiguration(),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
@@ -69,6 +70,7 @@ public actor HostQuicServer {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
             peerStore: peerStore,
+            revokeMarkStore: revokeMarkStore,
             pairingRegistry: pairingRegistry,
             defaultInputEnabled: configuration.defaultInputEnabled,
             clock: clock,
@@ -223,14 +225,15 @@ public actor HostQuicServer {
         port: UInt16,
         startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
     ) async throws(NetworkAdapterError) -> UInt16 {
-        if !isStopped,
-           let existingListener = listener,
-           case .ready = existingListener.state,
-           port != 0,
-           listeningPort == port {
+        let startStopCount = stopCount
+        try await arbiter.applyPendingRevokeMarks()
+        guard stopCount == startStopCount else {
+            throw .connectionClosed
+        }
+        if !isStopped, let existingListener = listener, case .ready = existingListener.state,
+           port != 0, listeningPort == port {
             return port
         }
-        let startStopCount = stopCount
         let nwListener = try ingress.makeListener(port: port)
         nextServerEpoch &+= 1
         let listenEpoch = nextServerEpoch

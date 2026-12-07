@@ -1,3 +1,4 @@
+import CoreFoundation
 import CryptoKit
 import CryptoNoise
 import Foundation
@@ -176,19 +177,34 @@ func makeHostTailnetStateDirectory() throws -> URL {
 }
 
 func makePrivateHostTailnetSettings() -> HostTailnetSettings {
-    guard let defaults = UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)") else {
-        preconditionFailure("A UUID suite name is never the app domain or the global domain.")
-    }
-    return HostTailnetSettings(defaults: defaults)
+    .inMemory()
 }
 
 func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
-    let defaults = try #require(UserDefaults(suiteName: "vetro-host-tailnet-tests-\(UUID().uuidString)"))
-    let settings = HostTailnetSettings(defaults: defaults)
+    let settings = HostTailnetSettings.inMemory()
     if hasStoredSignIn {
         settings.setHasStoredSignIn(true)
     }
     return settings
+}
+
+func withPrivateTestDefaults<T>(
+    prefix: String,
+    _ body: (UserDefaults) throws -> T
+) throws -> T {
+    let suiteName = "\(prefix)-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+    return try body(defaults)
+}
+
+func removePrivateTestDefaults(_ defaults: UserDefaults, suiteName: String) {
+    defaults.removePersistentDomain(forName: suiteName)
+    CFPreferencesAppSynchronize(suiteName as CFString)
+    let plistURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Preferences", isDirectory: true)
+        .appendingPathComponent("\(suiteName).plist")
+    try? FileManager.default.removeItem(at: plistURL)
 }
 
 func makeTailnetSelf(
