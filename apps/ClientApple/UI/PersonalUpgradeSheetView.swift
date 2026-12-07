@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct PersonalUpgradeSheetView: View {
     let store: WorkspaceStore
     let reason: UpgradePromptReason
@@ -8,89 +10,88 @@ struct PersonalUpgradeSheetView: View {
     @State private var statusMessage: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(reason.headline)
-                            .font(.headline)
-                        Text(PersonalUpgradeCopy.subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Text(PersonalUpgradeCopy.readOnlyNote)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        KitSheet(
+            title: PersonalUpgradeCopy.title,
+            onClose: {
+                store.upgradePromptReason = nil
+                dismiss()
+            },
+            content: {
+                KitScrollPage {
+                    KitSection(footer: PersonalUpgradeCopy.readOnlyNote) {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
+                            title: reason.headline,
+                            subtitle: PersonalUpgradeCopy.subtitle
+                        )
                     }
-                    .padding(.vertical, 4)
-                }
 
-                if store.entitlementSnapshot.hasPendingPurchase {
-                    Section {
-                        Label(PersonalUpgradeCopy.pendingLabel, systemImage: "clock.badge.exclamationmark")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                    if store.entitlementSnapshot.hasPendingPurchase {
+                        KitCard {
+                            KitRow(
+                                glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                                title: PersonalUpgradeCopy.pendingLabel
+                            )
+                        }
                     }
-                }
 
-                if let statusMessage {
-                    Section {
-                        Text(statusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    if let statusMessage {
+                        KitCard {
+                            KitRow(title: statusMessage)
+                        }
                     }
-                }
 
-                Section {
-                    plans
-                } header: {
-                    Text("Plans")
-                } footer: {
-                    if case let .loaded(_, countryCode) = store.productLoad,
-                       let countryLine = PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode) {
-                        Text(countryLine)
+                    KitSection(header: "Plans", footer: countryFooter) {
+                        plans
                     }
-                }
 
-                Section {
-                    Button(PersonalUpgradeCopy.restoreLabel) {
-                        restorePurchases()
-                    }
-                    .disabled(isBusy)
-                }
-            }
-            .navigationTitle(PersonalUpgradeCopy.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        store.upgradePromptReason = nil
-                        dismiss()
+                    KitCard {
+                        KitActionRow(title: PersonalUpgradeCopy.restoreLabel) {
+                            restorePurchases()
+                        }
+                        .disabled(isBusy)
                     }
                 }
             }
-            .task {
-                await store.loadStoreProducts()
-            }
+        )
+        .task {
+            await store.loadStoreProducts()
         }
+    }
+
+    private var countryFooter: String? {
+        guard case let .loaded(_, countryCode) = store.productLoad else {
+            return nil
+        }
+        return PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode)
     }
 
     @ViewBuilder
     private var plans: some View {
         switch store.productLoad {
         case nil:
-            ProgressView()
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Loading plans...")
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
         case let .loaded(products, _):
-            ForEach(PersonalUpgradePlanRow.rows(for: products)) { row in
-                planRow(row)
+            let rows = PersonalUpgradePlanRow.rows(for: products)
+            if rows.isEmpty {
+                KitRow(title: PersonalUpgradeCopy.noPlansForSale)
+            } else {
+                ForEach(rows) { row in
+                    planRow(row)
+                }
             }
         case let .failed(reason):
-            VStack(alignment: .leading, spacing: 4) {
-                Text(PersonalUpgradeCopy.pricesUnavailable)
-                Text(reason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Button(PersonalUpgradeCopy.retryLabel) {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                title: PersonalUpgradeCopy.pricesUnavailable,
+                subtitle: reason
+            )
+            KitActionRow(title: PersonalUpgradeCopy.retryLabel) {
                 Task { await store.loadStoreProducts() }
             }
             .disabled(isBusy)
@@ -98,22 +99,24 @@ struct PersonalUpgradeSheetView: View {
     }
 
     private func planRow(_ row: PersonalUpgradePlanRow) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title)
-                    .font(.subheadline.weight(.semibold))
-                Text(row.productID.planSubtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        KitRow(
+            glyph: KitRowGlyph(
+                systemImage: row.productID == .personalLifetime ? "infinity" : "calendar",
+                tint: row.productID == .personalLifetime ? .purple : .blue
+            ),
+            title: row.title,
+            subtitle: row.productID.planSubtitle,
+            action: isBusy ? nil : { buy(row.productID) },
+            trailing: {
+                Text(row.price)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(KitTint.blue.color, in: .capsule)
             }
-            Spacer()
-            Button(row.price) {
-                buy(row.productID)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .disabled(isBusy)
-        }
+        )
+        .opacity(isBusy ? 0.55 : 1)
     }
 
     private func buy(_ productID: StoreKitProductID) {

@@ -146,54 +146,47 @@ struct TailnetJoinCardContent: View {
     let onAction: (TailnetJoinAction) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            glyph
-                .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(card.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Text(card.line)
-                    .font(.footnote)
-                    .foregroundStyle(card.tone == .success ? Color.green : Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let action = card.action {
-                    Button(action.title) {
-                        onAction(action)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .padding(.top, 2)
+        KitCard {
+            KitRow(
+                glyph: glyph,
+                title: card.title,
+                subtitle: card.line
+            ) {
+                trailingIndicator
+            }
+            if let action = card.action {
+                KitActionRow(title: action.title) {
+                    onAction(action)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
+    }
+
+    private var glyph: KitRowGlyph {
+        switch card.tone {
+        case .offer:
+            KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .blue)
+        case .progress:
+            KitRowGlyph(systemImage: "dot.radiowaves.left.and.right", tint: .blue)
+        case .blocked:
+            KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange)
+        case .success:
+            KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .green)
+        }
     }
 
     @ViewBuilder
-    private var glyph: some View {
+    private var trailingIndicator: some View {
         switch card.tone {
-        case .offer:
-            Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-        case .progress:
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-                .symbolEffect(.variableColor.iterative)
-        case .blocked:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.title3)
-                .foregroundStyle(.orange)
         case .success:
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
-                .foregroundStyle(.green)
+                .foregroundStyle(KitTint.green.color)
+                .accessibilityLabel("Ready")
+        case .progress where card.action == nil:
+            ProgressView()
+        case .offer, .progress, .blocked:
+            EmptyView()
         }
     }
 }
@@ -202,24 +195,12 @@ struct PairingUpdateNoticeView: View {
     let message: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.title3)
-                .foregroundStyle(.orange)
-                .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(message)
-                    .font(.subheadline.weight(.semibold))
-                Text("This code comes from another Vetro version. Update both apps, then scan the new code.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
+        KitCard {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .orange),
+                title: message,
+                subtitle: "This code comes from another Vetro version. Update both apps, then scan the new code."
+            )
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
     }
 }

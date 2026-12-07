@@ -93,13 +93,19 @@ struct MacDetailsSheetView: View {
             let summary = TailnetReachSummary(reach: reach, hostName: host.hostName)
             KitSection(header: "Reach") {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
+                    glyph: KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .green),
                     title: summary.word,
                     subtitle: summary.line
-                )
+                ) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(KitTint.green.color)
+                        .accessibilityLabel(summary.word)
+                }
             }
         } else if TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: false) != nil {
-            KitSection(header: "Reach") {
+            VStack(alignment: .leading, spacing: 8) {
+                KitSectionHeader(title: "Reach")
                 TailnetJoinCardView(
                     store: store,
                     reach: reach,
