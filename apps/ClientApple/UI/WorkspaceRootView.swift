@@ -13,23 +13,6 @@ enum PendingRootSheet: Equatable, Sendable {
     case tailnetSignIn(TailnetSignInSheet)
 }
 
-enum WorkspaceRootConnectAction {
-    @MainActor
-    static func connect(to host: PairedHostRecord, in store: WorkspaceStore) async {
-        do {
-            try await store.connect(to: host)
-        } catch let error as ClientPairingError {
-            if case let .routeNeedsPersonal(denial) = error {
-                store.upgradePromptReason = store.upgradeReason(for: denial)
-                return
-            }
-            store.lastErrorMessage = error.userMessage
-        } catch {
-            store.lastErrorMessage = "\(error)"
-        }
-    }
-}
-
 struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
@@ -309,7 +292,7 @@ private extension WorkspaceRootView {
         pendingSheet = nil
         switch next {
         case let .connect(host):
-            Task { await WorkspaceRootConnectAction.connect(to: host, in: store) }
+            Task { try? await store.connect(to: host) }
         case .pairing:
             showingPairingSheet = true
         case .groupManager:

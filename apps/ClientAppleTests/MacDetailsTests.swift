@@ -1,3 +1,4 @@
+import CryptoNoise
 import Foundation
 import Testing
 import TransportCore
@@ -165,8 +166,43 @@ struct MacDetailsTests {
         )
         await store.loadPairedHosts()
 
-        await WorkspaceRootConnectAction.connect(to: host, in: store)
+        try? await store.connect(to: host)
 
         #expect(store.upgradePromptReason == .cloudflareTunnel)
+    }
+
+    @Test("Connecting preserves the protocol-version mismatch update instruction")
+    func connectPreservesProtocolVersionMismatchMessage() async throws {
+        let hostKey = NoisePrivateKey()
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["lan://192.168.1.24:47800"],
+            pairedAtUnixSeconds: 1_796_558_400,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let backend = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: backend)
+        try await hostStore.saveHost(host)
+        let transport = ScriptedFailoverTransport(
+            behaviorByTarget: [
+                "192.168.1.24:47800": .fail(.protocolViolation(.unsupportedProtocolVersion(1)))
+            ]
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: backend),
+            groupStore: DeviceGroupStore(backend: backend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil
+        )
+        await store.loadPairedHosts()
+
+        try? await store.connect(to: host)
+
+        #expect(store.lastErrorMessage == store.unsupportedProtocolVersionMessage(1))
     }
 }
