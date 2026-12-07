@@ -36,6 +36,7 @@ struct WorkspaceRootView: View {
     @State var observedHingePosture: DeviceHingePosture = .unavailable
     @State var observedHingeAngleDegrees: Double?
     @State var observedHardwareInput = false
+    @State var showsDeckOverHardwareInput = false
 
     private var isPrivacyLocked: Bool {
         store.faceIDLockController.shouldBlockVideoFrames

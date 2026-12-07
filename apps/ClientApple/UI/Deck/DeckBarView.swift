@@ -2,6 +2,12 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct DeckToggleAction {
+    let title: String
+    let systemImage: String
+    let perform: @MainActor () -> Void
+}
+
 struct DeckBarView: View {
     let bar: DeckBar
     let store: WorkspaceStore
@@ -9,6 +15,7 @@ struct DeckBarView: View {
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
     let performTailnetAction: (TailnetJoinAction) -> Void
+    var deckToggle: DeckToggleAction?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -96,7 +103,8 @@ struct DeckBarView: View {
             buttonSize: buttonSize,
             onOpenInputCheck: onOpenInputCheck,
             onOpenConnectionCheck: onOpenConnectionCheck,
-            performTailnetAction: performTailnetAction
+            performTailnetAction: performTailnetAction,
+            deckToggle: deckToggle
         )
     }
 
@@ -126,10 +134,18 @@ struct DeckMoreMenuButton: View {
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
     let performTailnetAction: (TailnetJoinAction) -> Void
+    var deckToggle: DeckToggleAction?
 
     var body: some View {
         Menu {
             Section {
+                if let deckToggle {
+                    Button {
+                        deckToggle.perform()
+                    } label: {
+                        Label(deckToggle.title, systemImage: deckToggle.systemImage)
+                    }
+                }
                 ForEach(actions.filter { $0 != .disconnect }, id: \.self) { action in
                     menuButton(action)
                 }

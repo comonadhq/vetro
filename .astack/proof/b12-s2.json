@@ -76,6 +76,10 @@
       "obligation": "CLI-POSE-1"
     },
     {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "CLI-POSE-1"
+    },
+    {
       "path": "apps/ClientApple/UI/Macs/**",
       "obligation": "SETTINGS-1"
     },

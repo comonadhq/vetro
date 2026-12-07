@@ -120,4 +120,52 @@ extension FoldablePoseLayoutTests {
             #expect(windowFrame.insetBy(dx: -1, dy: -1).contains(measured.floatingBarFrame))
         }
     }
+
+    @Test("iPad full-screen More menu exposes Show Keyboard and Hide Keyboard while hardware input stays connected")
+    func iPadFullScreenMoreMenuTogglesOnScreenKeyboard() throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false
+        )
+        store.inputMode = .trackpad
+        var showsDeck = false
+        let toggle: (Bool, Bool, Bool) -> DeckToggleAction? = { isPad, isFullScreen, hasHardwareInput in
+            WorkspaceRootView.hardwareDeckToggle(
+                isPad: isPad,
+                isFullScreen: isFullScreen,
+                hasHardwareInput: hasHardwareInput,
+                store: store,
+                onSetShowDeck: { showsDeck = $0 }
+            )
+        }
+
+        let showAction = try #require(toggle(true, true, true))
+        #expect(showAction.title == "Show Keyboard")
+        showAction.perform()
+        #expect(store.inputMode == .macKeyboard)
+        #expect(showsDeck)
+
+        let shownLayout = FoldGeometryAdapter.computeLayout(
+            for: FoldGeometrySnapshot(
+                containerSize: CGSize(width: 1180, height: 820),
+                observation: .unavailable,
+                horizontalSizeClass: .regular,
+                isPad: true,
+                hasHardwareInput: !showsDeck
+            )
+        )
+        #expect(shownLayout.pose == .standard)
+        #expect(shownLayout.controlsFrame.height > 0)
+
+        let hideAction = try #require(toggle(true, false, true))
+        #expect(hideAction.title == "Hide Keyboard")
+        hideAction.perform()
+        #expect(showsDeck == false)
+
+        #expect(toggle(false, false, true) == nil)
+        #expect(toggle(true, false, false) == nil)
+    }
 }
