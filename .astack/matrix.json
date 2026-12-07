@@ -94,7 +94,9 @@
     "Tests/InputEngineTests/ScrollAndZoomInputTests.swift",
     "apps/ClientAppleTests/DirectPictureTouchTests.swift",
     "apps/ClientAppleTests/ScrollMomentumTests.swift",
-    "apps/ClientAppleTests/ContentZoomPinchTests.swift"
+    "apps/ClientAppleTests/ContentZoomPinchTests.swift",
+    "apps/ClientAppleTests/SettingsIndexTests.swift",
+    "apps/ClientAppleTests/BiometryPresentationTests.swift"
   ],
   "links": [
     {
@@ -667,6 +669,18 @@
       "criterion": "PINCH-1",
       "controls": [
         "trackpad-content-pinch"
+      ]
+    },
+    {
+      "criterion": "SETTINGS-1",
+      "controls": [
+        "settings-search-filters-rows"
+      ]
+    },
+    {
+      "criterion": "BIOMETRY-1",
+      "controls": [
+        "biometry-presentation-maps-all-types"
       ]
     }
   ],
