@@ -88,6 +88,7 @@
             settings.setRemoteAccessOn(true)
             settings.setHasStoredSignIn(true)
             settings.setDeviceName("iPhone 17 Pro")
+            let now = fixtureNow
             return WorkspaceStore(
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
@@ -95,7 +96,7 @@
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
-                clock: { fixtureNow },
+                clock: { now },
                 tailnetSettings: settings,
                 networkPathMonitor: nil
             )

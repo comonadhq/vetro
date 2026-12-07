@@ -159,6 +159,7 @@
                 StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
             }
 
+            let now = fixtureNow
             let store = WorkspaceStore(
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
@@ -166,7 +167,7 @@
                 entitlementAdapter: adapter,
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
-                clock: { fixtureNow },
+                clock: { now },
                 connectionCheckProber: { host, _, _, _ in
                     host == "192.168.1.24" ? 8 : 24
                 },
