@@ -322,8 +322,6 @@ extension HostSessionArbiter {
         guard !isPeerRevoked(remoteKey, since: revocationGeneration) else {
             throw .unauthorizedPeer
         }
-        beginInFlightPairingSave(for: remoteKey)
-        defer { endInFlightPairingSave(for: remoteKey) }
         try await writeTailnetNodeID(of: routeContext) { () async throws(NetworkAdapterError) in
             try await peerStore.updateTailnetNodeID(nodeID, ofPeerWith: remoteKey)
         }

@@ -30,7 +30,7 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 
 - `RevokeMarkStore` defines `loadMarks`, `saveMark(for:)`, and `clearMark(for:)` (`Sources/NetworkAdapters/RevokeMarks.swift`).
 - `FileRevokeMarkStore` stores sorted public-key hex strings atomically on disk. `HostRevokeMarks` stores them in the macOS Keychain (`apps/HostMac/Security/HostRevokeMarks.swift`).
-- `persistAndInstallPairedPeer` and `saveTailnetNodeID` bracket each peer write and rollback with `beginInFlightPairingSave` and `endInFlightPairingSave` (`Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift`).
+- `persistAndInstallPairedPeer` brackets each pairing save and rollback with `beginInFlightPairingSave` and `endInFlightPairingSave` (`Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift`).
 - `HostSessionArbiter.revokePeer` writes the durable revoke mark first, invalidates pending handshakes, and waits for in-flight pairing saves of that Client. It then deletes the peer record and clears the mark (`Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift`).
 - `HostQuicServer.listen` and `HostDualWebSocketServer.listen` call `applyPendingRevokeMarks()` before binding listeners (`Sources/NetworkAdapters/HostQuicServer.swift`, `Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
 - `HostSessionController` passes `HostRevokeMarks` for Keychain-backed Hosts and applies pending marks on `startHosting` (`apps/HostMac/State/HostSessionController.swift`, `apps/HostMac/VetroHostApp.swift`).
