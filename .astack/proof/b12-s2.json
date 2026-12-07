@@ -100,6 +100,10 @@
       "obligation": "SETTINGS-1"
     },
     {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "CLI-POSE-1"
+    },
+    {
       "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
       "obligation": "CLI-POSE-1"
     },
@@ -109,6 +113,10 @@
     },
     {
       "path": "apps/ClientAppleTests/BiometryPresentationTests.swift",
+      "obligation": "BIOMETRY-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/FaceIDLockTests.swift",
       "obligation": "BIOMETRY-1"
     },
     {
