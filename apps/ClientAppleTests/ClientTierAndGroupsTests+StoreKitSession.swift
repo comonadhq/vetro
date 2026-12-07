@@ -48,7 +48,9 @@ extension ClientTierAndGroupsTests {
         } catch {
             bodyError = error
         }
-        session.clearTransactions()
+        if !session.allTransactions().isEmpty {
+            session.clearTransactions()
+        }
         if let bodyError {
             try? await resetStorefrontToUSA(on: session)
             throw bodyError
@@ -119,7 +121,9 @@ extension ClientTierAndGroupsTests {
         let bundle = Bundle(for: StoreKitTestBundleLocator.self)
         let storeKitURL = try #require(bundle.url(forResource: "Vetro", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: storeKitURL)
-        session.clearTransactions()
+        if !session.allTransactions().isEmpty {
+            session.clearTransactions()
+        }
         return session
     }
 

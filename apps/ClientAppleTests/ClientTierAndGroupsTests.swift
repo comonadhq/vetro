@@ -338,8 +338,19 @@ extension ClientTierAndGroupsTests {
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
         try await session.setSimulatedError(nil, forAPI: .appStoreSync)
 
-        session.clearTransactions()
-        try await waitUntilMainActor { await adapter.checkTier().tier == .free }
+        let yearlyTx = try #require(
+            session.allTransactions().first {
+                $0.productIdentifier == StoreKitProductID.personalYearly.rawValue
+            }
+        )
+        try session.refundTransaction(identifier: yearlyTx.identifier)
+        var downgradedSnapshot: ClientEntitlementSnapshot?
+        for await snapshot in updates where snapshot.tier == .free {
+            downgradedSnapshot = snapshot
+            break
+        }
+        let downgraded = try #require(downgradedSnapshot)
+        #expect(downgraded.tier == .free)
         #expect(await adapter.checkTier().tier == .free)
 
         session.askToBuyEnabled = true
