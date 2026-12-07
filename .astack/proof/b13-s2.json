@@ -76,7 +76,15 @@
       "obligation": "WALK-TRACE-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
       "path": "apps/ClientApple/UI/Settings/DiagnosticsSettingsView.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/DisplayPresentationObserver.swift",
       "obligation": "WALK-TRACE-1"
     },
     {
@@ -84,8 +92,20 @@
       "obligation": "KEYFRAME-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientDisplayFocusTestDoubles.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/FaceIDLockTests.swift",
+      "obligation": "WALK-TRACE-1"
+    },
+    {
       "path": "apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift",
       "obligation": "KEYFRAME-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/HardwareVideoRendererTests.swift",
+      "obligation": "WALK-TRACE-1"
     },
     {
       "path": "apps/ClientAppleTests/WalkTraceTests.swift",
@@ -238,7 +258,7 @@
       "HostQuicServer.listen and HostDualWebSocketServer.listen apply pending revoke marks before accepting connections",
       "Relay.flowFor evicts the least recently used flow of a node holding the most flows at MaxFlows while keeping each node at MaxFlowsPerNode or fewer",
       "HardwareVideoRenderer sends one keyframe request when dropping delta frames while awaiting a keyframe and zero when the surface is unavailable",
-      "WalkTraceRecorder is off by default, records only presented frames and dispatched inputs when on, and exports JSON with p95 summary figures",
+      "WalkTraceRecorder is off by default, records displayed frames and dispatched press and release inputs when on, and exports JSON with frame-interval and input-to-next-frame p95 summary figures",
       "HostTailnetSettings.inMemory and withPrivateTestDefaults leave zero Vetro plist files in ~/Library/Preferences"
     ],
     "deletionTest": "Without RevokeMarkStore and HostSessionArbiter+PairingSaves, a stale pairing save can write a revoked peer after revokePeer returns or survive a Host stop before rollback runs.",
