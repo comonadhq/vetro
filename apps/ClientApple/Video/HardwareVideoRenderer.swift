@@ -29,9 +29,15 @@ protocol VideoSampleDisplaySink: AnyObject {
     var isReadyForDisplay: Bool { get }
     var onStatusDidFail: (() -> Void)? { get set }
     var onReadyForDisplayChanged: ((Bool) -> Void)? { get set }
+    var onFramePresented: (() -> Void)? { get set }
+    func setPresentationTrackingEnabled(_ enabled: Bool)
     func enqueue(_ sampleBuffer: CMSampleBuffer)
     func flushAndReset()
     func flushAndRemoveDisplayedImage()
+}
+
+extension VideoSampleDisplaySink {
+    func setPresentationTrackingEnabled(_: Bool) {}
 }
 
 private final class NotificationObserverToken: @unchecked Sendable {
@@ -51,6 +57,8 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
     let displayLayer: AVSampleBufferDisplayLayer
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
+    var onFramePresented: (() -> Void)?
+    private var presentationObserver: DisplayPresentationObserver?
     private var observerToken: NotificationObserverToken?
     private var readyObserverToken: NotificationObserverToken?
     private var pendingFlushGeneration: UInt64 = 0
@@ -83,6 +91,13 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
             }
         }
         readyObserverToken = NotificationObserverToken(readyObserver)
+        presentationObserver = DisplayPresentationObserver(renderer: renderer) { [weak self] in
+            self?.onFramePresented?()
+        }
+    }
+
+    func setPresentationTrackingEnabled(_ enabled: Bool) {
+        presentationObserver?.setEnabled(enabled)
     }
 
     deinit {
@@ -130,6 +145,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
         offscreenReadinessTask = nil
         enqueuedSinceLastFlush = false
         displayLayer.sampleBufferRenderer.flush()
+        presentationObserver?.syncBaselineOnFlush()
         onReadyForDisplayChanged?(false)
     }
 
@@ -145,6 +161,7 @@ final class AVSampleBufferDisplaySink: VideoSampleDisplaySink {
                 self?.handleFlushCompleted(generation: generation)
             }
         }
+        presentationObserver?.syncBaselineOnFlush()
     }
 
     private func handleFlushCompleted(generation: UInt64) {
@@ -195,7 +212,6 @@ final class HardwareVideoRenderer {
     private var flushedEarlySurfaceRevision: UInt64 = 0
     private var surfaceAuthoritativelyUnavailable = false
     private var pendingKeyframeAfterUnavailable = false
-    private var pendingTracePresentationSequence: UInt64?
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
@@ -217,6 +233,13 @@ final class HardwareVideoRenderer {
         sink.onReadyForDisplayChanged = { [weak self] isReady in
             self?.handleReadyForDisplayChanged(isReady)
         }
+        sink.onFramePresented = { [weak self] in
+            self?.walkTrace.recordFramePresented()
+        }
+        walkTrace.onEnabledChanged = { [weak self] enabled in
+            self?.sink.setPresentationTrackingEnabled(enabled)
+        }
+        sink.setPresentationTrackingEnabled(walkTrace.isEnabled)
     }
 
     var displayLayer: AVSampleBufferDisplayLayer? {
@@ -242,7 +265,6 @@ final class HardwareVideoRenderer {
         flushedEarlySurfaceRevision = 0
         surfaceAuthoritativelyUnavailable = false
         pendingKeyframeAfterUnavailable = false
-        pendingTracePresentationSequence = nil
     }
 
     func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
@@ -258,7 +280,6 @@ final class HardwareVideoRenderer {
             minimumAcceptedSurfaceRevision = floor
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
-            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             recoveryState = .awaitingKeyframe
@@ -282,7 +303,6 @@ final class HardwareVideoRenderer {
         if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current < revision {
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
-            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             recoveryState = .awaitingKeyframe
@@ -301,7 +321,6 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
-        pendingTracePresentationSequence = nil
         recoveryState = .recoveringAfterFailure
         if surfaceAuthoritativelyUnavailable {
             pendingKeyframeAfterUnavailable = true
@@ -315,7 +334,6 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
-        pendingTracePresentationSequence = nil
         recoveryState = .awaitingKeyframe
     }
 
@@ -324,7 +342,6 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
-        pendingTracePresentationSequence = nil
         recoveryState = .awaitingKeyframe
     }
 
@@ -394,7 +411,6 @@ final class HardwareVideoRenderer {
             }
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
-            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             lastSequence = nil
@@ -421,7 +437,6 @@ final class HardwareVideoRenderer {
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))
             lastSequence = packet.sequence
             lastFrameTimestampUs = packet.timestampUs
-            pendingTracePresentationSequence = packet.sequence
             reconcilePresentedSurfaceRevision()
             return .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe)
         } catch {
@@ -446,10 +461,6 @@ final class HardwareVideoRenderer {
             return
         }
         presentedSurfaceRevision = pending
-        if pendingTracePresentationSequence != nil {
-            pendingTracePresentationSequence = nil
-            walkTrace.recordFramePresented()
-        }
     }
 
     private func requestKeyframeIfNeeded() {

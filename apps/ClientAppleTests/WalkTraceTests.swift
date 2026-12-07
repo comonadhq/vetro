@@ -7,38 +7,66 @@ import Testing
 
 @MainActor
 private final class TraceTestDisplaySink: VideoSampleDisplaySink {
+    enum EnqueueBehavior {
+        case presentImmediately
+        case delayPresentation
+        case dropWhileReady
+        case failLayer
+    }
+
     var layerStatus: DisplayLayerStatus = .rendering
     var isReadyForDisplay = true
-    var failOnNextEnqueue = false
-    var dropNextEnqueue = false
+    var nextEnqueueBehavior: EnqueueBehavior = .presentImmediately
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
+    var onFramePresented: (() -> Void)?
     private(set) var enqueuedCount = 0
+    private(set) var presentationTrackingEnabled = false
+    private(set) var pendingDelayedCount = 0
+
+    func setPresentationTrackingEnabled(_ enabled: Bool) {
+        presentationTrackingEnabled = enabled
+    }
 
     func enqueue(_: CMSampleBuffer) {
         enqueuedCount += 1
-        if failOnNextEnqueue {
-            failOnNextEnqueue = false
+        let behavior = nextEnqueueBehavior
+        nextEnqueueBehavior = .presentImmediately
+        switch behavior {
+        case .presentImmediately:
+            layerStatus = .rendering
+            isReadyForDisplay = true
+            onFramePresented?()
+        case .delayPresentation:
+            layerStatus = .rendering
+            isReadyForDisplay = true
+            pendingDelayedCount += 1
+        case .dropWhileReady:
+            layerStatus = .rendering
+            isReadyForDisplay = true
+        case .failLayer:
             layerStatus = .failed
             isReadyForDisplay = false
+        }
+    }
+
+    func presentDelayedFrame() {
+        guard pendingDelayedCount > 0 else {
             return
         }
-        if dropNextEnqueue {
-            dropNextEnqueue = false
-            isReadyForDisplay = false
-            return
-        }
-        layerStatus = .rendering
-        isReadyForDisplay = true
+        pendingDelayedCount -= 1
+        onFramePresented?()
     }
 
     func flushAndReset() {
+        pendingDelayedCount = 0
         layerStatus = .unknown
         isReadyForDisplay = false
         onReadyForDisplayChanged?(false)
     }
 
     func flushAndRemoveDisplayedImage() {
+        pendingDelayedCount = 0
         layerStatus = .unknown
         isReadyForDisplay = false
         onReadyForDisplayChanged?(false)
@@ -78,6 +106,7 @@ struct WalkTraceTests {
         let renderer = HardwareVideoRenderer(sink: sink, walkTrace: trace)
         let (keyPacket, deltaPacket) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
 
+        #expect(sink.presentationTrackingEnabled)
         #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
 
         var currentTimeNs: UInt64 = 1_000_000_000
@@ -124,6 +153,7 @@ struct WalkTraceTests {
         let renderer = HardwareVideoRenderer(sink: sink, walkTrace: trace)
         let (keyPacket, deltaPacket) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
 
+        #expect(sink.presentationTrackingEnabled == false)
         trace.recordInputSent()
         #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
         clock.advance(by: 16_000_000)
@@ -136,8 +166,8 @@ struct WalkTraceTests {
         #expect(trace.summary.p95InputToPresentMs == nil)
     }
 
-    @Test("A frame dropped by the display or decoder adds no present time")
-    func displayDroppedFramesAddNoPresentTime() throws {
+    @Test("A ready sink that delays or drops frames records only actual presentation times")
+    func readySinkDelayedAndDroppedFramesRecordOnlyActualPresentations() throws {
         let clock = ManualTraceClock(startNs: 10_000_000)
         let trace = WalkTraceRecorder(isEnabled: true, nowNanoseconds: { clock.now() })
         let sink = TraceTestDisplaySink()
@@ -148,40 +178,70 @@ struct WalkTraceTests {
         #expect(trace.framePresentTimesNs.isEmpty)
 
         #expect(renderer.decodeFrame(keyPacket) == .rendered(sequence: 0, isKeyframe: true))
+        #expect(sink.isReadyForDisplay)
         #expect(trace.framePresentTimesNs == [10_000_000])
 
-        clock.advance(by: 16_000_000)
-        sink.dropNextEnqueue = true
+        clock.set(26_000_000)
+        sink.nextEnqueueBehavior = .delayPresentation
         #expect(renderer.decodeFrame(deltaPacket) == .rendered(sequence: 1, isKeyframe: false))
+        #expect(sink.isReadyForDisplay)
         #expect(trace.framePresentTimesNs == [10_000_000])
 
-        clock.advance(by: 16_000_000)
-        let seq2 = try VideoFramePacket(
-            surfaceRevision: 1,
-            sequence: 2,
-            timestampUs: 1_033_333,
-            codec: .h264,
-            isKeyframe: false,
-            width: deltaPacket.width,
-            height: deltaPacket.height,
-            payload: deltaPacket.payload
-        )
-        sink.failOnNextEnqueue = true
-        #expect(renderer.decodeFrame(seq2) == .droppedAwaitingKeyframe)
-        #expect(trace.framePresentTimesNs == [10_000_000])
+        clock.set(34_000_000)
+        sink.presentDelayedFrame()
+        #expect(trace.framePresentTimesNs == [10_000_000, 34_000_000])
 
-        clock.advance(by: 16_000_000)
-        let recoveryKey = try VideoFramePacket(
+        clock.set(50_000_000)
+        let seq2 = try makePacket(sequence: 2, timestampUs: 1_033_333, isKeyframe: false, from: deltaPacket)
+        sink.nextEnqueueBehavior = .dropWhileReady
+        #expect(renderer.decodeFrame(seq2) == .rendered(sequence: 2, isKeyframe: false))
+        #expect(sink.isReadyForDisplay)
+        #expect(trace.framePresentTimesNs == [10_000_000, 34_000_000])
+
+        clock.set(66_000_000)
+        let seq3 = try makePacket(sequence: 3, timestampUs: 1_050_000, isKeyframe: false, from: deltaPacket)
+        sink.nextEnqueueBehavior = .failLayer
+        #expect(renderer.decodeFrame(seq3) == .droppedAwaitingKeyframe)
+        #expect(trace.framePresentTimesNs == [10_000_000, 34_000_000])
+
+        clock.set(82_000_000)
+        let recoveryKey = try makePacket(sequence: 4, timestampUs: 1_066_667, isKeyframe: true, from: keyPacket)
+        #expect(renderer.decodeFrame(recoveryKey) == .rendered(sequence: 4, isKeyframe: true))
+        #expect(trace.framePresentTimesNs == [10_000_000, 34_000_000, 82_000_000])
+        #expect(trace.summary.p95FrameIntervalMs == 48.0)
+    }
+
+    private func makePacket(
+        sequence: UInt64,
+        timestampUs: UInt64,
+        isKeyframe: Bool,
+        from template: VideoFramePacket
+    ) throws -> VideoFramePacket {
+        try VideoFramePacket(
             surfaceRevision: 1,
-            sequence: 3,
-            timestampUs: 1_050_000,
-            codec: .h264,
-            isKeyframe: true,
-            width: keyPacket.width,
-            height: keyPacket.height,
-            payload: keyPacket.payload
+            sequence: sequence,
+            timestampUs: timestampUs,
+            codec: template.codec,
+            isKeyframe: isKeyframe,
+            width: template.width,
+            height: template.height,
+            payload: template.payload
         )
-        #expect(renderer.decodeFrame(recoveryKey) == .rendered(sequence: 3, isKeyframe: true))
-        #expect(trace.framePresentTimesNs == [10_000_000, 58_000_000])
+    }
+
+    @Test("PresentationMetricsTracker emits deltas for displayed frames and zero for dropped frames")
+    func presentationMetricsTrackerExcludesDroppedFramesAndSyncsBaseline() {
+        var tracker = PresentationMetricsTracker()
+        tracker.syncBaseline(totalFrames: 100, droppedFrames: 2)
+
+        #expect(tracker.advance(totalFrames: 100, droppedFrames: 2) == 0)
+        #expect(tracker.advance(totalFrames: 101, droppedFrames: 2) == 1)
+        #expect(tracker.advance(totalFrames: 102, droppedFrames: 3) == 0)
+        #expect(tracker.advance(totalFrames: 104, droppedFrames: 3) == 2)
+
+        tracker.reset()
+        tracker.syncBaseline(totalFrames: 10, droppedFrames: 0)
+        #expect(tracker.advance(totalFrames: 11, droppedFrames: 1) == 0)
+        #expect(tracker.advance(totalFrames: 12, droppedFrames: 1) == 1)
     }
 }

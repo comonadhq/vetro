@@ -14,6 +14,7 @@ final class SpyVideoDisplaySink: VideoSampleDisplaySink {
     var isReadyForDisplay = true
     var onStatusDidFail: (() -> Void)?
     var onReadyForDisplayChanged: ((Bool) -> Void)?
+    var onFramePresented: (() -> Void)?
     private(set) var enqueuedBuffers: [CMSampleBuffer] = []
     private(set) var flushAndResetCount = 0
     private(set) var flushAndRemoveCount = 0

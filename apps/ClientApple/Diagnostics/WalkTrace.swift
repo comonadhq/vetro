@@ -1,6 +1,32 @@
 import Foundation
 import Observation
 
+struct PresentationMetricsTracker: Equatable, Sendable {
+    private var lastDisplayedCount: Int?
+
+    mutating func reset() {
+        lastDisplayedCount = nil
+    }
+
+    mutating func syncBaseline(totalFrames: Int, droppedFrames: Int) {
+        lastDisplayedCount = max(0, totalFrames - droppedFrames)
+    }
+
+    mutating func advance(totalFrames: Int, droppedFrames: Int) -> Int {
+        let displayed = max(0, totalFrames - droppedFrames)
+        guard let previous = lastDisplayedCount else {
+            lastDisplayedCount = displayed
+            return displayed
+        }
+        if displayed < previous {
+            lastDisplayedCount = displayed
+            return displayed
+        }
+        lastDisplayedCount = displayed
+        return displayed - previous
+    }
+}
+
 struct WalkTraceSummary: Equatable, Sendable, Codable {
     let frameCount: Int
     let inputCount: Int
@@ -28,6 +54,7 @@ final class WalkTraceRecorder {
 
     @ObservationIgnored private let nowNanoseconds: NowNanoseconds
     @ObservationIgnored private var pendingInputTimesNs: [UInt64] = []
+    @ObservationIgnored var onEnabledChanged: ((Bool) -> Void)?
 
     init(
         isEnabled: Bool = false,
@@ -42,6 +69,7 @@ final class WalkTraceRecorder {
         if !enabled {
             pendingInputTimesNs.removeAll()
         }
+        onEnabledChanged?(enabled)
     }
 
     func reset() {
