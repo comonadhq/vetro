@@ -42,6 +42,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     let isCompactWidth: Bool
     let isPad: Bool
     let hasHardwareInput: Bool
+    let prefersFullScreen: Bool
 
     init(
         containerSize: CGSize,
@@ -50,7 +51,8 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         divisionRegion: FoldDivisionRegion?,
         isCompactWidth: Bool,
         isPad: Bool = false,
-        hasHardwareInput: Bool = false
+        hasHardwareInput: Bool = false,
+        prefersFullScreen: Bool = false
     ) {
         self.containerSize = containerSize
         self.hingePosture = hingePosture
@@ -59,6 +61,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         self.isCompactWidth = isCompactWidth
         self.isPad = isPad
         self.hasHardwareInput = hasHardwareInput
+        self.prefersFullScreen = prefersFullScreen
     }
 
     init(
@@ -66,7 +69,8 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         observation: FoldObservation,
         horizontalSizeClass: UserInterfaceSizeClass?,
         isPad: Bool = false,
-        hasHardwareInput: Bool = false
+        hasHardwareInput: Bool = false,
+        prefersFullScreen: Bool = false
     ) {
         self.containerSize = containerSize
         hingePosture = observation.hingePosture
@@ -75,6 +79,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
         isCompactWidth = horizontalSizeClass == .compact || containerSize.width <= 375
         self.isPad = isPad
         self.hasHardwareInput = hasHardwareInput
+        self.prefersFullScreen = prefersFullScreen
     }
 }
 
@@ -164,6 +169,10 @@ enum FoldGeometryAdapter {
     private static let minimumVerticalPaneWidth: CGFloat = 170
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
+        if snapshot.prefersFullScreen {
+            return .fullScreen
+        }
+
         if let active = activeClippedCrease(from: snapshot) {
             switch active.orientation {
             case .horizontal:

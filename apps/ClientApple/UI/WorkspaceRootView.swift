@@ -13,11 +13,46 @@ enum PendingRootSheet: Equatable, Sendable {
     case tailnetSignIn(TailnetSignInSheet)
 }
 
+enum WorkspaceDeckVisibility: Equatable, Sendable {
+    case automatic
+    case hidden
+    case shown
+
+    func resolvesFullScreen(isPad: Bool, hasHardwareInput: Bool) -> Bool {
+        switch self {
+        case .automatic: isPad && hasHardwareInput
+        case .hidden: true
+        case .shown: false
+        }
+    }
+
+    func afterHardwareInputChange(hasHardwareInput: Bool) -> Self {
+        if !hasHardwareInput, self == .shown {
+            return .automatic
+        }
+        return self
+    }
+
+    @MainActor
+    static func showDeck(for store: WorkspaceStore, isPad: Bool, hasHardwareInput: Bool) -> Self {
+        if isPad, hasHardwareInput {
+            store.inputMode = .macKeyboard
+            return .shown
+        }
+        return .automatic
+    }
+
+    static func hideDeck(isPad: Bool, hasHardwareInput: Bool) -> Self {
+        (isPad && hasHardwareInput) ? .automatic : .hidden
+    }
+}
+
 struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
     var isPadOverride: Bool?
     var hardwareInputOverride: Bool?
+    var deckVisibilityOverride: WorkspaceDeckVisibility?
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
     #if DEBUG
         var showPrivacySnapshotSentinel = false
@@ -36,7 +71,7 @@ struct WorkspaceRootView: View {
     @State var observedHingePosture: DeviceHingePosture = .unavailable
     @State var observedHingeAngleDegrees: Double?
     @State var observedHardwareInput = false
-    @State var showsDeckOverHardwareInput = false
+    @State var deckVisibility: WorkspaceDeckVisibility = .automatic
 
     private var isPrivacyLocked: Bool {
         store.faceIDLockController.shouldBlockVideoFrames
@@ -208,6 +243,11 @@ struct WorkspaceRootView: View {
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
                 dismissAllSheetsForLock()
+            }
+        }
+        .onChange(of: store.connectionState.isConnected) { _, isConnected in
+            if !isConnected {
+                deckVisibility = .automatic
             }
         }
         .onChange(of: isAnyModalPresented) { _, modalPresented in

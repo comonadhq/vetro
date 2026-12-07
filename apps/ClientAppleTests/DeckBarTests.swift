@@ -58,6 +58,7 @@ struct DeckBarTests {
                     buttonSize: DeckMetrics.barHeight,
                     onOpenInputCheck: {},
                     onOpenConnectionCheck: {},
+                    onHideDeck: {},
                     performTailnetAction: { _ in }
                 )
                 let fitting = UIHostingController(rootView: barView)
@@ -78,6 +79,9 @@ struct DeckBarTests {
     @Test("Each offered deck action shows one time, in the bar or in More [control:deck-shows-each-action-once]")
     func eachOfferedActionShowsOnce() {
         let widths = Self.narrowDeckWidths + [393, DeckBar.roomyWidth - 1, DeckBar.roomyWidth, 1024]
+        #expect(DeckAction.allCases.count == 8)
+        let standardPhoneBar = deckBarItems(for: DeckContext(pose: .portrait, width: 373, offersSignIn: false))
+        #expect(standardPhoneBar.trailing.contains(.action(.hideDeck)))
         for pose in DeckPose.allCases {
             for width in widths {
                 for offersSignIn in [false, true] {

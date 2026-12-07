@@ -46,7 +46,8 @@ enum DeckMetrics {
         switch item {
         case .shortcutSlot:
             nil
-        case .more, .action(.displayFocus), .action(.inputCheck), .action(.connectionCheck), .action(.disconnect):
+        case .more, .action(.displayFocus), .action(.hideDeck), .action(.inputCheck),
+             .action(.connectionCheck), .action(.disconnect):
             barHeight
         case .action(.inputSwitch):
             inputSwitchSegmentSize(forBarHeight: barHeight).width * 2 + inputSwitchSegmentSpacing + inputSwitchInset * 2

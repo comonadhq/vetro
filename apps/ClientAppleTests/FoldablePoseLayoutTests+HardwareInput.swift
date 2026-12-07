@@ -121,8 +121,39 @@ extension FoldablePoseLayoutTests {
         }
     }
 
-    @Test("iPad full-screen More menu exposes Show Keyboard and Hide Keyboard while hardware input stays connected")
-    func iPadFullScreenMoreMenuTogglesOnScreenKeyboard() throws {
+    @Test("Manual full-screen hides the deck on iPhone and foldable poses and transitions cleanly")
+    func manualFullScreenPoseAndVisibilityTransitions() {
+        let phoneSize = CGSize(width: 390, height: 844)
+        let hiddenPhone = FoldGeometryAdapter.computeLayout(
+            for: FoldGeometrySnapshot(
+                containerSize: phoneSize,
+                observation: .unavailable,
+                horizontalSizeClass: .compact,
+                isPad: false,
+                hasHardwareInput: false,
+                prefersFullScreen: true
+            )
+        )
+        #expect(hiddenPhone.pose == .fullScreen)
+        #expect(hiddenPhone.videoFrame == CGRect(origin: .zero, size: phoneSize))
+        #expect(hiddenPhone.controlsFrame == .zero)
+        #expect(hiddenPhone.utilityStripFrame == .zero)
+
+        let hiddenTabletop = FoldGeometryAdapter.computeLayout(
+            for: FoldGeometrySnapshot(
+                containerSize: CGSize(width: 744, height: 820),
+                hingePosture: .partiallyOpen,
+                hingeAngleDegrees: 110,
+                divisionRegion: FoldDivisionRegion(
+                    frame: CGRect(x: 0, y: 398, width: 744, height: 24),
+                    isActive: true
+                ),
+                isCompactWidth: false,
+                prefersFullScreen: true
+            )
+        )
+        #expect(hiddenTabletop.pose == .fullScreen)
+
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -131,41 +162,65 @@ extension FoldablePoseLayoutTests {
             enableBonjour: false
         )
         store.inputMode = .trackpad
-        var showsDeck = false
-        let toggle: (Bool, Bool, Bool) -> DeckToggleAction? = { isPad, isFullScreen, hasHardwareInput in
-            WorkspaceRootView.hardwareDeckToggle(
-                isPad: isPad,
-                isFullScreen: isFullScreen,
-                hasHardwareInput: hasHardwareInput,
-                store: store,
-                onSetShowDeck: { showsDeck = $0 }
-            )
-        }
+        #expect(!WorkspaceDeckVisibility.automatic.resolvesFullScreen(isPad: false, hasHardwareInput: false))
+        #expect(WorkspaceDeckVisibility.automatic.resolvesFullScreen(isPad: true, hasHardwareInput: true))
+        #expect(WorkspaceDeckVisibility.hidden.resolvesFullScreen(isPad: false, hasHardwareInput: false))
+        #expect(!WorkspaceDeckVisibility.shown.resolvesFullScreen(isPad: true, hasHardwareInput: true))
 
-        let showAction = try #require(toggle(true, true, true))
-        #expect(showAction.title == "Show Keyboard")
-        showAction.perform()
+        let hardwareShown = WorkspaceDeckVisibility.showDeck(for: store, isPad: true, hasHardwareInput: true)
+        #expect(hardwareShown == .shown)
         #expect(store.inputMode == .macKeyboard)
-        #expect(showsDeck)
+        #expect(WorkspaceDeckVisibility.hideDeck(isPad: true, hasHardwareInput: true) == .automatic)
+        #expect(hardwareShown.afterHardwareInputChange(hasHardwareInput: false) == .automatic)
 
-        let shownLayout = FoldGeometryAdapter.computeLayout(
-            for: FoldGeometrySnapshot(
-                containerSize: CGSize(width: 1180, height: 820),
-                observation: .unavailable,
-                horizontalSizeClass: .regular,
-                isPad: true,
-                hasHardwareInput: !showsDeck
-            )
+        store.inputMode = .trackpad
+        #expect(WorkspaceDeckVisibility.hideDeck(isPad: false, hasHardwareInput: false) == .hidden)
+        #expect(WorkspaceDeckVisibility.hidden.afterHardwareInputChange(hasHardwareInput: false) == .hidden)
+        #expect(WorkspaceDeckVisibility.showDeck(for: store, isPad: false, hasHardwareInput: false) == .automatic)
+        #expect(store.inputMode == .trackpad)
+    }
+
+    @Test(
+        "Mounted iPhone manual full-screen keeps direct touch and controls [control:workspace-manual-fullscreen]"
+    )
+    func mountedPhoneManualFullScreenHidesDeckAndKeepsDirectTouch() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false
         )
-        #expect(shownLayout.pose == .standard)
-        #expect(shownLayout.controlsFrame.height > 0)
+        let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+        store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+        let windowFrame = CGRect(origin: .zero, size: CGSize(width: 390, height: 844))
 
-        let hideAction = try #require(toggle(true, false, true))
-        #expect(hideAction.title == "Hide Keyboard")
-        hideAction.perform()
-        #expect(showsDeck == false)
+        try await TestWindowLease.withWindow(frame: windowFrame) { window in
+            var measured = WorkspaceMeasuredFrames()
+            let host = UIHostingController(
+                rootView: WorkspaceRootView(
+                    store: store,
+                    isPadOverride: false,
+                    hardwareInputOverride: false,
+                    deckVisibilityOverride: .hidden,
+                    onMeasuredFramesChange: { measured = $0 }
+                )
+            )
+            host.safeAreaRegions = []
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
 
-        #expect(toggle(false, false, true) == nil)
-        #expect(toggle(true, false, false) == nil)
+            try await waitUntilMainActor {
+                window.layoutIfNeeded()
+                return measured.videoFrame.width > 100 && measured.floatingBarFrame.width >= 30
+            }
+
+            #expect(abs(measured.videoFrame.width - windowFrame.width) <= 1)
+            #expect(abs(measured.videoFrame.height - windowFrame.height) <= 1)
+            #expect(Self.firstSubview(ofType: TrackpadControlUIView.self, in: window) == nil)
+            #expect(Self.firstSubview(ofType: IndirectPointerCaptureUIView.self, in: window) != nil)
+            #expect(windowFrame.insetBy(dx: -1, dy: -1).contains(measured.floatingBarFrame))
+        }
     }
 }
