@@ -146,8 +146,8 @@ struct WorkspaceRootView: View {
             DeviceGroupManagerSheetView(store: store)
         }
         .sheet(
-            isPresented: unlockedBoolBinding(
-                get: { store.displayFocusState.isDisplayFocusSheetPresented },
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.displayFocusState.isDisplayFocusSheetPresented },
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
             )
         ) {
@@ -161,8 +161,8 @@ struct WorkspaceRootView: View {
             )
         }
         .sheet(
-            isPresented: unlockedBoolBinding(
-                get: { cloudflareAuthHostname != nil },
+            isPresented: Binding(
+                get: { !isPrivacyLocked && cloudflareAuthHostname != nil },
                 set: { presented in
                     if !presented {
                         cloudflareAuthHostname = nil
@@ -175,8 +175,8 @@ struct WorkspaceRootView: View {
             }
         }
         .sheet(
-            isPresented: unlockedBoolBinding(
-                get: { store.tailnetSignInSheet != nil },
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.tailnetSignInSheet != nil },
                 set: { presented in
                     if !presented {
                         store.tailnetSignInSheet = nil
@@ -187,8 +187,8 @@ struct WorkspaceRootView: View {
             TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
         }
         .sheet(
-            isPresented: unlockedBoolBinding(
-                get: { store.upgradePromptReason != nil },
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.upgradePromptReason != nil },
                 set: { presented in
                     if !presented {
                         store.upgradePromptReason = nil
@@ -230,23 +230,13 @@ struct WorkspaceRootView: View {
 
 private extension WorkspaceRootView {
     func unlockedSheetBinding(_ flag: Binding<Bool>) -> Binding<Bool> {
-        unlockedBoolBinding(
-            get: { flag.wrappedValue },
+        Binding(
+            get: { !isPrivacyLocked && flag.wrappedValue },
             set: { presented in
                 if !presented {
                     flag.wrappedValue = false
                 }
             }
-        )
-    }
-
-    func unlockedBoolBinding(
-        get: @escaping @MainActor @Sendable () -> Bool,
-        set: @escaping @MainActor @Sendable (Bool) -> Void
-    ) -> Binding<Bool> {
-        Binding(
-            get: { !store.faceIDLockController.shouldBlockVideoFrames && get() },
-            set: set
         )
     }
 
