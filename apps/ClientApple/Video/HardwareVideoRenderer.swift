@@ -195,17 +195,21 @@ final class HardwareVideoRenderer {
     private var flushedEarlySurfaceRevision: UInt64 = 0
     private var surfaceAuthoritativelyUnavailable = false
     private var pendingKeyframeAfterUnavailable = false
+    private var pendingTracePresentationSequence: UInt64?
 
     private let sink: any VideoSampleDisplaySink
     private let converter = AnnexBToSampleBufferConverter()
+    let walkTrace: WalkTraceRecorder
     private var keyframeRequestInFlight = false
     var onRequestKeyframe: (() -> Void)?
 
     init(
         sink: any VideoSampleDisplaySink = AVSampleBufferDisplaySink(),
+        walkTrace: WalkTraceRecorder = WalkTraceRecorder(),
         onRequestKeyframe: (() -> Void)? = nil
     ) {
         self.sink = sink
+        self.walkTrace = walkTrace
         self.onRequestKeyframe = onRequestKeyframe
         sink.onStatusDidFail = { [weak self] in
             self?.handleDisplayLayerFailure()
@@ -238,6 +242,7 @@ final class HardwareVideoRenderer {
         flushedEarlySurfaceRevision = 0
         surfaceAuthoritativelyUnavailable = false
         pendingKeyframeAfterUnavailable = false
+        pendingTracePresentationSequence = nil
     }
 
     func applyAuthoritativeSurfaceRevision(_ revision: UInt64) {
@@ -253,6 +258,7 @@ final class HardwareVideoRenderer {
             minimumAcceptedSurfaceRevision = floor
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
+            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             recoveryState = .awaitingKeyframe
@@ -276,6 +282,7 @@ final class HardwareVideoRenderer {
         if let current = pendingSurfaceRevision ?? presentedSurfaceRevision, current < revision {
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
+            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             recoveryState = .awaitingKeyframe
@@ -294,6 +301,7 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
+        pendingTracePresentationSequence = nil
         recoveryState = .recoveringAfterFailure
         if surfaceAuthoritativelyUnavailable {
             pendingKeyframeAfterUnavailable = true
@@ -307,6 +315,7 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
+        pendingTracePresentationSequence = nil
         recoveryState = .awaitingKeyframe
     }
 
@@ -315,6 +324,7 @@ final class HardwareVideoRenderer {
         converter.reset()
         presentedSurfaceRevision = nil
         pendingSurfaceRevision = nil
+        pendingTracePresentationSequence = nil
         recoveryState = .awaitingKeyframe
     }
 
@@ -384,6 +394,7 @@ final class HardwareVideoRenderer {
             }
             presentedSurfaceRevision = nil
             pendingSurfaceRevision = nil
+            pendingTracePresentationSequence = nil
             sink.flushAndRemoveDisplayedImage()
             converter.reset()
             lastSequence = nil
@@ -410,6 +421,7 @@ final class HardwareVideoRenderer {
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))
             lastSequence = packet.sequence
             lastFrameTimestampUs = packet.timestampUs
+            pendingTracePresentationSequence = packet.sequence
             reconcilePresentedSurfaceRevision()
             return .rendered(sequence: packet.sequence, isKeyframe: packet.isKeyframe)
         } catch {
@@ -434,6 +446,10 @@ final class HardwareVideoRenderer {
             return
         }
         presentedSurfaceRevision = pending
+        if pendingTracePresentationSequence != nil {
+            pendingTracePresentationSequence = nil
+            walkTrace.recordFramePresented()
+        }
     }
 
     private func requestKeyframeIfNeeded() {

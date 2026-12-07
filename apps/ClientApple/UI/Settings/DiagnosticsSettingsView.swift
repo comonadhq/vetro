@@ -1,10 +1,17 @@
 import CoreProtocol
 import SwiftUI
 
+private let diagnosticsPalette = KitPalette.standard
+
 struct DiagnosticsSettingsView: View {
     let store: WorkspaceStore
 
+    private var trace: WalkTraceRecorder {
+        store.videoRenderer.walkTrace
+    }
+
     var body: some View {
+        let traceSummary = trace.summary
         KitScrollPage {
             KitSection(header: "Client") {
                 KitValueRow(title: "Mode", value: ClientRuntimeInfo.statusSummary)
@@ -21,7 +28,63 @@ struct DiagnosticsSettingsView: View {
                     value: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
                 )
             }
+
+            KitSection(
+                header: "Walk Trace",
+                footer: "Records frame present and input times in memory for local export."
+            ) {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .blue),
+                    title: "Record Walk Trace"
+                ) {
+                    Toggle(
+                        "Record Walk Trace",
+                        isOn: Binding(
+                            get: { trace.isEnabled },
+                            set: { trace.setEnabled($0) }
+                        )
+                    )
+                    .labelsHidden()
+                }
+                KitValueRow(title: "Recorded Frames", value: "\(traceSummary.frameCount)")
+                KitValueRow(title: "Recorded Inputs", value: "\(traceSummary.inputCount)")
+                KitValueRow(title: "p95 Frame Interval", value: formattedMilliseconds(traceSummary.p95FrameIntervalMs))
+                KitValueRow(
+                    title: "p95 Input to Present",
+                    value: formattedMilliseconds(traceSummary.p95InputToPresentMs)
+                )
+                ShareLink(
+                    item: trace.exportJSONString(),
+                    subject: Text("Vetro Walk Trace")
+                ) {
+                    HStack(spacing: 12) {
+                        KitGlyphTile(systemImage: "square.and.arrow.up", tint: .blue, size: 30)
+                        Text("Export Walk Trace")
+                            .font(.body)
+                            .foregroundStyle(diagnosticsPalette.textAction.color)
+                        Spacer(minLength: 8)
+                    }
+                    .padding(.horizontal, KitMetrics.rowInset)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                }
+                .disabled(traceSummary.frameCount == 0 && trace.inputTimesNs.isEmpty)
+                if traceSummary.frameCount > 0 || !trace.inputTimesNs.isEmpty {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "trash", tint: .red),
+                        title: "Reset Trace",
+                        action: { trace.reset() }
+                    )
+                }
+            }
         }
+    }
+
+    private func formattedMilliseconds(_ value: Double?) -> String {
+        guard let value else {
+            return "—"
+        }
+        return String(format: "%.2f ms", value)
     }
 
     private var sessionStatusLabel: String {

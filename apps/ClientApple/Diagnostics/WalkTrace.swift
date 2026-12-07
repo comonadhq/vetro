@@ -1,0 +1,138 @@
+import Foundation
+import Observation
+
+struct WalkTraceSummary: Equatable, Sendable, Codable {
+    let frameCount: Int
+    let inputCount: Int
+    let p95FrameIntervalMs: Double?
+    let p95InputToPresentMs: Double?
+}
+
+struct WalkTraceExport: Equatable, Sendable, Codable {
+    let version: Int
+    let summary: WalkTraceSummary
+    let framePresentTimesNs: [UInt64]
+    let inputTimesNs: [UInt64]
+    let inputToPresentTimesNs: [UInt64]
+}
+
+@MainActor
+@Observable
+final class WalkTraceRecorder {
+    typealias NowNanoseconds = @Sendable () -> UInt64
+
+    private(set) var isEnabled: Bool
+    private(set) var framePresentTimesNs: [UInt64] = []
+    private(set) var inputTimesNs: [UInt64] = []
+    private(set) var inputToPresentTimesNs: [UInt64] = []
+
+    @ObservationIgnored private let nowNanoseconds: NowNanoseconds
+    @ObservationIgnored private var pendingInputTimesNs: [UInt64] = []
+
+    init(
+        isEnabled: Bool = false,
+        nowNanoseconds: @escaping NowNanoseconds = { DispatchTime.now().uptimeNanoseconds }
+    ) {
+        self.isEnabled = isEnabled
+        self.nowNanoseconds = nowNanoseconds
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
+        if !enabled {
+            pendingInputTimesNs.removeAll()
+        }
+    }
+
+    func reset() {
+        framePresentTimesNs.removeAll()
+        inputTimesNs.removeAll()
+        inputToPresentTimesNs.removeAll()
+        pendingInputTimesNs.removeAll()
+    }
+
+    func recordInputSent() {
+        guard isEnabled else {
+            return
+        }
+        let timestampNs = nowNanoseconds()
+        inputTimesNs.append(timestampNs)
+        pendingInputTimesNs.append(timestampNs)
+    }
+
+    func recordFramePresented() {
+        guard isEnabled else {
+            return
+        }
+        let presentNs = nowNanoseconds()
+        framePresentTimesNs.append(presentNs)
+        if !pendingInputTimesNs.isEmpty {
+            for inputNs in pendingInputTimesNs {
+                let latencyNs = presentNs >= inputNs ? presentNs - inputNs : 0
+                inputToPresentTimesNs.append(latencyNs)
+            }
+            pendingInputTimesNs.removeAll(keepingCapacity: true)
+        }
+    }
+
+    var summary: WalkTraceSummary {
+        let frameIntervalsMs = computeFrameIntervalsMs()
+        let inputLatenciesMs = inputToPresentTimesNs.map { Double($0) / 1_000_000.0 }
+        return WalkTraceSummary(
+            frameCount: framePresentTimesNs.count,
+            inputCount: inputToPresentTimesNs.count,
+            p95FrameIntervalMs: Self.nearestRankPercentile(frameIntervalsMs, percentile: 0.95),
+            p95InputToPresentMs: Self.nearestRankPercentile(inputLatenciesMs, percentile: 0.95)
+        )
+    }
+
+    func makeExport() -> WalkTraceExport {
+        WalkTraceExport(
+            version: 1,
+            summary: summary,
+            framePresentTimesNs: framePresentTimesNs,
+            inputTimesNs: inputTimesNs,
+            inputToPresentTimesNs: inputToPresentTimesNs
+        )
+    }
+
+    func exportJSONData() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(makeExport())
+    }
+
+    func exportJSONString() -> String {
+        guard let data = try? exportJSONData(),
+              let text = String(data: data, encoding: .utf8)
+        else {
+            return "{}"
+        }
+        return text
+    }
+
+    private func computeFrameIntervalsMs() -> [Double] {
+        guard framePresentTimesNs.count >= 2 else {
+            return []
+        }
+        var intervals: [Double] = []
+        intervals.reserveCapacity(framePresentTimesNs.count - 1)
+        for index in 1 ..< framePresentTimesNs.count {
+            let previous = framePresentTimesNs[index - 1]
+            let current = framePresentTimesNs[index]
+            let deltaNs = current >= previous ? current - previous : 0
+            intervals.append(Double(deltaNs) / 1_000_000.0)
+        }
+        return intervals
+    }
+
+    static func nearestRankPercentile(_ values: [Double], percentile: Double) -> Double? {
+        guard !values.isEmpty else {
+            return nil
+        }
+        let sorted = values.sorted()
+        let rank = Int(ceil(percentile * Double(sorted.count)))
+        let index = max(0, min(sorted.count - 1, rank - 1))
+        return sorted[index]
+    }
+}

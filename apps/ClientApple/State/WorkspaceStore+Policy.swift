@@ -458,6 +458,7 @@ extension WorkspaceStore {
     }
 
     func recordDispatchedInput(_ event: InputEvent, scrollSource: ScrollInputSource? = nil) {
+        videoRenderer.walkTrace.recordInputSent()
         switch event {
         case let .key(scancode, isDown, _):
             if isDown {
