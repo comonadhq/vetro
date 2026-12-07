@@ -17,7 +17,7 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 5
+    public static let currentProtocolVersion: UInt16 = 6
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128

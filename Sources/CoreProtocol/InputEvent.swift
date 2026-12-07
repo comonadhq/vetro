@@ -29,6 +29,14 @@ public enum SystemAction: UInt8, CaseIterable, Equatable, Sendable {
     case appExpose = 6
     case showDesktop = 7
     case showApps = 8
+    case brightnessDown = 9
+    case brightnessUp = 10
+    case mediaPrevious = 11
+    case mediaPlayPause = 12
+    case mediaNext = 13
+    case volumeMute = 14
+    case volumeDown = 15
+    case volumeUp = 16
 }
 
 public enum ScrollPhase: UInt8, CaseIterable, Equatable, Sendable {

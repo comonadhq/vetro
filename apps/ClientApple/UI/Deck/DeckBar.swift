@@ -23,6 +23,7 @@ enum DeckAction: CaseIterable, Sendable {
     case inputSwitch
     case zoom
     case displayFocus
+    case hideDeck
     case inputCheck
     case connectionCheck
     case signIn
@@ -49,7 +50,7 @@ struct DeckContext: Equatable, Sendable {
 struct DeckBar: Equatable, Sendable {
     static let roomyWidth: CGFloat = 700
     static let overflowOrder: [DeckAction] = [
-        .signIn, .connectionCheck, .inputCheck, .displayFocus, .inputSwitch, .zoom
+        .signIn, .connectionCheck, .inputCheck, .hideDeck, .displayFocus, .inputSwitch, .zoom
     ]
 
     let edge: DeckBarEdge
@@ -62,7 +63,7 @@ func deckBarItems(for context: DeckContext) -> DeckBar {
     let offered = DeckAction.allCases.filter { $0 != .signIn || context.offersSignIn }
     let isRoomy = context.width >= DeckBar.roomyWidth
     let leadingActions: [DeckAction] = isRoomy ? [.inputSwitch, .zoom, .inputCheck] : [.inputSwitch, .zoom]
-    let trailingActions: [DeckAction] = (isRoomy ? [.connectionCheck, .signIn] : []) + [.displayFocus]
+    let trailingActions: [DeckAction] = (isRoomy ? [.connectionCheck, .signIn] : []) + [.displayFocus, .hideDeck]
     func bar(keeping kept: [DeckAction]) -> DeckBar {
         DeckBar(
             edge: context.pose == .tabletop ? .belowInput : .aboveInput,

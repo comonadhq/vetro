@@ -71,7 +71,12 @@ struct MacKeyboardView: View {
         .buttonStyle(KeyCapButtonStyle(isSpecial: face.isSpecial, isActive: isActive))
         .background(keyFrameReporter(for: face.frameName))
         .accessibilityLabel(face.spokenName)
+        .accessibilityValue(accessibilityValue(for: key.role))
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private func accessibilityValue(for role: Role) -> String {
+        role == .functionRowToggle ? functionRow.accessibilityTitle : ""
     }
 
     private func isActive(_ role: Role) -> Bool {
@@ -79,7 +84,7 @@ struct MacKeyboardView: View {
         case let .modifier(key):
             store.keyboardForwarder.onScreenModifiers.contains(key.modifier)
         case .functionRowToggle:
-            functionRow == .functionKeys
+            functionRow != .systemActions
         case .type, .system, .page:
             false
         }
@@ -274,15 +279,37 @@ private struct KeyFace {
     }
 
     private static func systemActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String) {
+        if let media = mediaActionNames(action) {
+            return media
+        }
         switch action {
-        case .spotlight: ("magnifyingglass", "Spotlight")
-        case .missionControl: ("rectangle.3.group", "Mission Control")
-        case .spaceLeft: ("arrow.left.square", "Previous Space")
-        case .spaceRight: ("arrow.right.square", "Next Space")
-        case .appSwitcher: ("square.on.square", "App Switcher")
-        case .appExpose: ("rectangle.on.rectangle", "App Exposé")
-        case .showDesktop: ("macwindow.on.rectangle", "Show Desktop")
-        case .showApps: ("square.grid.3x3", "Apps")
+        case .spotlight: return ("magnifyingglass", "Spotlight")
+        case .missionControl: return ("rectangle.3.group", "Mission Control")
+        case .spaceLeft: return ("arrow.left.square", "Previous Space")
+        case .spaceRight: return ("arrow.right.square", "Next Space")
+        case .appSwitcher: return ("square.on.square", "App Switcher")
+        case .appExpose: return ("rectangle.on.rectangle", "App Exposé")
+        case .showDesktop: return ("macwindow.on.rectangle", "Show Desktop")
+        case .showApps: return ("square.grid.3x3", "Apps")
+        case .brightnessDown, .brightnessUp, .mediaPrevious, .mediaPlayPause,
+             .mediaNext, .volumeMute, .volumeDown, .volumeUp:
+            preconditionFailure("Unhandled media system action \(action)")
+        }
+    }
+
+    private static func mediaActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String)? {
+        switch action {
+        case .brightnessDown: ("sun.min", "Brightness Down")
+        case .brightnessUp: ("sun.max", "Brightness Up")
+        case .mediaPrevious: ("backward.fill", "Previous Track")
+        case .mediaPlayPause: ("playpause.fill", "Play or Pause")
+        case .mediaNext: ("forward.fill", "Next Track")
+        case .volumeMute: ("speaker.slash.fill", "Mute")
+        case .volumeDown: ("speaker.wave.1.fill", "Volume Down")
+        case .volumeUp: ("speaker.wave.3.fill", "Volume Up")
+        case .spotlight, .missionControl, .spaceLeft, .spaceRight,
+             .appSwitcher, .appExpose, .showDesktop, .showApps:
+            nil
         }
     }
 

@@ -5,7 +5,7 @@ struct WorkspaceDeckView: View {
     let pose: DeckPose
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
-    var deckToggle: DeckToggleAction?
+    let onHideDeck: () -> Void
 
     var body: some View {
         GeometryReader { proxy in
@@ -44,8 +44,8 @@ struct WorkspaceDeckView: View {
                     buttonSize: height,
                     onOpenInputCheck: onOpenInputCheck,
                     onOpenConnectionCheck: onOpenConnectionCheck,
-                    performTailnetAction: perform,
-                    deckToggle: deckToggle
+                    onHideDeck: onHideDeck,
+                    performTailnetAction: perform
                 )
             }
         )

@@ -105,6 +105,12 @@ public struct HeldInputTracker: Equatable, Sendable {
         case .systemAction(.showApps):
             return [.openAppsView]
         case let .systemAction(action):
+            if let mediaKeyType = SystemMediaKeyTable.mediaKeyType(for: action) {
+                return [
+                    .systemDefinedKey(keyType: mediaKeyType, isDown: true),
+                    .systemDefinedKey(keyType: mediaKeyType, isDown: false)
+                ]
+            }
             guard let shortcut = SystemShortcutTable.systemShortcut(for: action) else {
                 return []
             }

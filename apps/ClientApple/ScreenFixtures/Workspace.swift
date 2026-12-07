@@ -6,7 +6,9 @@
     enum WorkspaceFixture: View {
         case trackpad
         case keyboard
+        case mediaKeys
         case functionKeys
+        case fullScreen
         case tabletop
         case surfaceNotice
 
@@ -17,12 +19,16 @@
         fileprivate var inputMode: WorkspaceInputSurfaceMode {
             switch self {
             case .trackpad, .surfaceNotice: .trackpad
-            case .keyboard, .functionKeys, .tabletop: .macKeyboard
+            case .keyboard, .mediaKeys, .functionKeys, .fullScreen, .tabletop: .macKeyboard
             }
         }
 
         fileprivate var functionRow: MacKeyboardView.FunctionRow {
-            self == .functionKeys ? .functionKeys : .systemActions
+            switch self {
+            case .mediaKeys: .mediaControls
+            case .functionKeys: .functionKeys
+            case .trackpad, .keyboard, .fullScreen, .tabletop, .surfaceNotice: .systemActions
+            }
         }
     }
 
@@ -37,7 +43,11 @@
 
         var body: some View {
             GeometryReader { proxy in
-                WorkspaceRootView(store: store, foldObservationOverride: foldObservation(in: proxy.size))
+                WorkspaceRootView(
+                    store: store,
+                    foldObservationOverride: foldObservation(in: proxy.size),
+                    deckVisibilityOverride: fixture == .fullScreen ? .hidden : nil
+                )
             }
             .environment(\.trackpadPreviewTouch, fixture == .trackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
             .defaultAppStorage(keyboardDefaults)

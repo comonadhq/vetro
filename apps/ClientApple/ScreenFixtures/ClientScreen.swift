@@ -4,7 +4,9 @@
     enum ClientScreen: String, CaseIterable, Sendable {
         case workspaceTrackpad = "workspace-trackpad"
         case workspaceKeyboard = "workspace-keyboard"
+        case workspaceMediaKeys = "workspace-media-keys"
         case workspaceFunctionKeys = "workspace-function-keys"
+        case workspaceFullScreen = "workspace-fullscreen"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case pairMac = "pair-mac"
@@ -60,7 +62,9 @@
             switch screen {
             case .workspaceTrackpad: WorkspaceFixture.trackpad
             case .workspaceKeyboard: WorkspaceFixture.keyboard
+            case .workspaceMediaKeys: WorkspaceFixture.mediaKeys
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
+            case .workspaceFullScreen: WorkspaceFixture.fullScreen
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .pairMac: SheetFixture.pairMac

@@ -2,20 +2,14 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
-struct DeckToggleAction {
-    let title: String
-    let systemImage: String
-    let perform: @MainActor () -> Void
-}
-
 struct DeckBarView: View {
     let bar: DeckBar
     let store: WorkspaceStore
     let buttonSize: CGFloat
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
+    let onHideDeck: () -> Void
     let performTailnetAction: (TailnetJoinAction) -> Void
-    var deckToggle: DeckToggleAction?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -78,7 +72,7 @@ struct DeckBarView: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.tint(KitTint.blue.color).interactive(), in: .capsule)
             .accessibilityIdentifier("workspace.tailnetSignInButton")
-        case .displayFocus, .inputCheck, .connectionCheck, .disconnect:
+        case .displayFocus, .hideDeck, .inputCheck, .connectionCheck, .disconnect:
             Button {
                 perform(action)
             } label: {
@@ -92,7 +86,7 @@ struct DeckBarView: View {
             .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
             .disabled(action == .connectionCheck && onOpenConnectionCheck == nil)
             .accessibilityLabel(title(of: action))
-            .accessibilityIdentifier(action == .displayFocus ? "workspace.displayFocusButton" : "workspace.\(action)")
+            .accessibilityIdentifier(accessibilityID(of: action))
         }
     }
 
@@ -103,19 +97,31 @@ struct DeckBarView: View {
             buttonSize: buttonSize,
             onOpenInputCheck: onOpenInputCheck,
             onOpenConnectionCheck: onOpenConnectionCheck,
-            performTailnetAction: performTailnetAction,
-            deckToggle: deckToggle
+            onHideDeck: onHideDeck,
+            performTailnetAction: performTailnetAction
+        )
+    }
+
+    private var actionHandlers: DeckActionHandlers {
+        DeckActionHandlers(
+            onOpenInputCheck: onOpenInputCheck,
+            onOpenConnectionCheck: onOpenConnectionCheck,
+            onHideDeck: onHideDeck,
+            performTailnetAction: performTailnetAction
         )
     }
 
     private func perform(_ action: DeckAction) {
-        DeckActionRunner.perform(
-            action,
-            store: store,
-            onOpenInputCheck: onOpenInputCheck,
-            onOpenConnectionCheck: onOpenConnectionCheck,
-            performTailnetAction: performTailnetAction
-        )
+        DeckActionRunner.perform(action, store: store, handlers: actionHandlers)
+    }
+
+    private func accessibilityID(of action: DeckAction) -> String {
+        switch action {
+        case .displayFocus: "workspace.displayFocusButton"
+        case .hideDeck: "workspace.hideDeckButton"
+        case .inputSwitch, .zoom, .inputCheck, .connectionCheck, .signIn, .disconnect:
+            "workspace.\(action)"
+        }
     }
 
     private func title(of action: DeckAction) -> String {
@@ -133,19 +139,12 @@ struct DeckMoreMenuButton: View {
     let buttonSize: CGFloat
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
+    let onHideDeck: () -> Void
     let performTailnetAction: (TailnetJoinAction) -> Void
-    var deckToggle: DeckToggleAction?
 
     var body: some View {
         Menu {
             Section {
-                if let deckToggle {
-                    Button {
-                        deckToggle.perform()
-                    } label: {
-                        Label(deckToggle.title, systemImage: deckToggle.systemImage)
-                    }
-                }
                 ForEach(actions.filter { $0 != .disconnect }, id: \.self) { action in
                     menuButton(action)
                 }
@@ -172,9 +171,12 @@ struct DeckMoreMenuButton: View {
             DeckActionRunner.perform(
                 action,
                 store: store,
-                onOpenInputCheck: onOpenInputCheck,
-                onOpenConnectionCheck: onOpenConnectionCheck,
-                performTailnetAction: performTailnetAction
+                handlers: DeckActionHandlers(
+                    onOpenInputCheck: onOpenInputCheck,
+                    onOpenConnectionCheck: onOpenConnectionCheck,
+                    onHideDeck: onHideDeck,
+                    performTailnetAction: performTailnetAction
+                )
             )
         } label: {
             Label(
@@ -186,15 +188,16 @@ struct DeckMoreMenuButton: View {
     }
 }
 
+struct DeckActionHandlers {
+    let onOpenInputCheck: () -> Void
+    let onOpenConnectionCheck: (() -> Void)?
+    let onHideDeck: () -> Void
+    let performTailnetAction: (TailnetJoinAction) -> Void
+}
+
 enum DeckActionRunner {
     @MainActor
-    static func perform(
-        _ action: DeckAction,
-        store: WorkspaceStore,
-        onOpenInputCheck: () -> Void,
-        onOpenConnectionCheck: (() -> Void)?,
-        performTailnetAction: (TailnetJoinAction) -> Void
-    ) {
+    static func perform(_ action: DeckAction, store: WorkspaceStore, handlers: DeckActionHandlers) {
         switch action {
         case .inputSwitch:
             store.inputMode = store.inputMode == .trackpad ? .macKeyboard : .trackpad
@@ -202,13 +205,15 @@ enum DeckActionRunner {
             store.setZoomScale(ClientZoomPolicy.nextTapZoomScale(from: store.cursorState.zoomScale), centeredAt: nil)
         case .displayFocus:
             store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .hideDeck:
+            handlers.onHideDeck()
         case .inputCheck:
-            onOpenInputCheck()
+            handlers.onOpenInputCheck()
         case .connectionCheck:
-            onOpenConnectionCheck?()
+            handlers.onOpenConnectionCheck?()
         case .signIn:
             if let signIn = store.workspaceSignInAction {
-                performTailnetAction(signIn)
+                handlers.performTailnetAction(signIn)
             }
         case .disconnect:
             Task { await store.disconnect(reason: "user disconnected") }
@@ -221,6 +226,7 @@ enum DeckActionRunner {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"
         case .displayFocus: "Display & Focus"
+        case .hideDeck: store.inputMode == .macKeyboard ? "Hide Keyboard" : "Hide Trackpad"
         case .inputCheck: "Input Check"
         case .connectionCheck: "Connection Check"
         case .signIn: store.workspaceSignInAction?.title ?? "Sign In"
@@ -234,6 +240,9 @@ enum DeckActionRunner {
         case .inputSwitch: "rectangle.and.hand.point.up.left"
         case .zoom: "plus.magnifyingglass"
         case .displayFocus: store.focusedWindowInfo != nil ? "macwindow" : "display.2"
+        case .hideDeck: store.inputMode == .macKeyboard
+            ? "keyboard.chevron.compact.down"
+            : "arrow.up.left.and.arrow.down.right"
         case .inputCheck: "checkmark.shield"
         case .connectionCheck: "antenna.radiowaves.left.and.right"
         case .signIn: "point.3.connected.trianglepath.dotted"

@@ -27,7 +27,15 @@ public enum SystemShortcutTable {
             SystemShortcut(scancode: 125, modifiers: [.control])
         case .showDesktop:
             SystemShortcut(scancode: 103, modifiers: [])
-        case .showApps:
+        case .showApps,
+             .brightnessDown,
+             .brightnessUp,
+             .mediaPrevious,
+             .mediaPlayPause,
+             .mediaNext,
+             .volumeMute,
+             .volumeDown,
+             .volumeUp:
             nil
         }
     }

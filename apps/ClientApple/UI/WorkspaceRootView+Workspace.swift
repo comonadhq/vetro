@@ -7,27 +7,6 @@ private let palette = KitPalette.standard
 extension WorkspaceRootView {
     static let workspaceCoordinateSpace = "WorkspaceLayoutSpace"
 
-    static func hardwareDeckToggle(
-        isPad: Bool,
-        isFullScreen: Bool,
-        hasHardwareInput: Bool,
-        store: WorkspaceStore,
-        onSetShowDeck: @escaping @MainActor (Bool) -> Void
-    ) -> DeckToggleAction? {
-        guard isPad, hasHardwareInput else {
-            return nil
-        }
-        if isFullScreen {
-            return DeckToggleAction(title: "Show Keyboard", systemImage: "keyboard") {
-                store.inputMode = .macKeyboard
-                onSetShowDeck(true)
-            }
-        }
-        return DeckToggleAction(title: "Hide Keyboard", systemImage: "keyboard.chevron.compact.down") {
-            onSetShowDeck(false)
-        }
-    }
-
     func connectedWorkspace(
         hostName: String,
         hostInputEnabled: Bool
@@ -44,9 +23,7 @@ extension WorkspaceRootView {
         .modifier(
             HardwareInputObserverModifier { hasHardwareInput in
                 observedHardwareInput = hasHardwareInput
-                if !hasHardwareInput {
-                    showsDeckOverHardwareInput = false
-                }
+                deckVisibility = deckVisibility.afterHardwareInputChange(hasHardwareInput: hasHardwareInput)
             }
         )
         .background(palette.canvas.color)
@@ -61,13 +38,20 @@ extension WorkspaceRootView {
         )
     }
 
+    private var isPadIdiom: Bool {
+        isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    private var hasHardwareInput: Bool {
+        hardwareInputOverride ?? observedHardwareInput
+    }
+
     private func workspaceGeometryContent(
         proxy: GeometryProxy,
         hostName: String,
         hostInputEnabled: Bool
     ) -> some View {
-        let isPad = isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
-        let hasHardwareInput = hardwareInputOverride ?? observedHardwareInput
+        let activeVisibility = deckVisibilityOverride ?? deckVisibility
         let liveObservation = FoldObservation(
             hingePosture: observedHingePosture,
             hingeAngleDegrees: observedHingeAngleDegrees,
@@ -77,23 +61,16 @@ extension WorkspaceRootView {
             containerSize: proxy.size,
             observation: foldObservationOverride ?? liveObservation,
             horizontalSizeClass: horizontalSizeClass,
-            isPad: isPad,
-            hasHardwareInput: hasHardwareInput && !showsDeckOverHardwareInput
+            isPad: isPadIdiom,
+            hasHardwareInput: hasHardwareInput && activeVisibility != .shown,
+            prefersFullScreen: activeVisibility == .hidden
         )
         let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
-        let deckToggle = Self.hardwareDeckToggle(
-            isPad: isPad,
-            isFullScreen: layout.pose == .fullScreen,
-            hasHardwareInput: hasHardwareInput,
-            store: store,
-            onSetShowDeck: { showsDeckOverHardwareInput = $0 }
-        )
         return workspaceRegions(
             layout: layout,
             containerSize: proxy.size,
             hostName: hostName,
-            hostInputEnabled: hostInputEnabled,
-            deckToggle: deckToggle
+            hostInputEnabled: hostInputEnabled
         )
         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
@@ -112,8 +89,7 @@ extension WorkspaceRootView {
         layout: WorkspaceLayoutRects,
         containerSize: CGSize,
         hostName: String,
-        hostInputEnabled: Bool,
-        deckToggle: DeckToggleAction?
+        hostInputEnabled: Bool
     ) -> some View {
         ZStack(alignment: .topLeading) {
             VideoDisplaySurfaceView(renderer: store.videoRenderer, cursorState: store.cursorState)
@@ -135,8 +111,7 @@ extension WorkspaceRootView {
             if layout.pose == .fullScreen {
                 floatingFullScreenBar(
                     hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    deckToggle: deckToggle
+                    hostInputEnabled: hostInputEnabled
                 )
                 .frame(width: containerSize.width, height: containerSize.height, alignment: .topTrailing)
                 .zIndex(2)
@@ -160,7 +135,7 @@ extension WorkspaceRootView {
                     ),
                     onOpenInputCheck: { showingInputCheck = true },
                     onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                    deckToggle: deckToggle
+                    onHideDeck: hideDeck
                 )
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
                 .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
@@ -172,10 +147,10 @@ extension WorkspaceRootView {
 
     func floatingFullScreenBar(
         hostName: String,
-        hostInputEnabled: Bool,
-        deckToggle: DeckToggleAction?
+        hostInputEnabled: Bool
     ) -> some View {
         let badge = accessBadge(hostInputEnabled: hostInputEnabled)
+        let showsKeyboardAction = store.inputMode == .macKeyboard || (isPadIdiom && hasHardwareInput)
         let menuActions: [DeckAction] = [
             .displayFocus,
             .inputCheck,
@@ -192,6 +167,7 @@ extension WorkspaceRootView {
                 height: 36,
                 onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
             )
+            showDeckButton(showsKeyboardAction: showsKeyboardAction)
             TailnetActionScope(
                 store: store,
                 retryHost: nil,
@@ -204,15 +180,42 @@ extension WorkspaceRootView {
                         buttonSize: 36,
                         onOpenInputCheck: { showingInputCheck = true },
                         onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        performTailnetAction: perform,
-                        deckToggle: deckToggle
+                        onHideDeck: hideDeck,
+                        performTailnetAction: perform
                     )
                 }
             )
-            .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         }
+        .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         .environment(\.colorScheme, .dark)
         .padding(12)
+    }
+
+    private func hideDeck() {
+        deckVisibility = WorkspaceDeckVisibility.hideDeck(
+            isPad: isPadIdiom,
+            hasHardwareInput: hasHardwareInput
+        )
+    }
+
+    private func showDeckButton(showsKeyboardAction: Bool) -> some View {
+        Button {
+            deckVisibility = WorkspaceDeckVisibility.showDeck(
+                for: store,
+                isPad: isPadIdiom,
+                hasHardwareInput: hasHardwareInput
+            )
+        } label: {
+            Image(systemName: showsKeyboardAction ? "keyboard" : "rectangle.and.hand.point.up.left")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.textBarGlyph.color)
+                .frame(width: 36, height: 36)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
+        .accessibilityLabel(showsKeyboardAction ? "Show Keyboard" : "Show Trackpad")
+        .accessibilityIdentifier("workspace.showDeckButton")
     }
 
     func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
