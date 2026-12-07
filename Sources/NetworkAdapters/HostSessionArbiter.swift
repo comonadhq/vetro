@@ -207,6 +207,7 @@ public actor HostSessionArbiter {
     public let hostStaticKey: NoisePrivateKey
 
     let peerStore: any PeerStore
+    let revokeMarkStore: any RevokeMarkStore
     let pairingRegistry: PairingRegistry
     let clock: Clock
     var manualSASVerifier: ManualSASVerifier
@@ -244,6 +245,11 @@ public actor HostSessionArbiter {
     var activeManualOfferID: UUID?
     var revocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeRevocations: [NoisePublicKey: Int] = [:]
+    var activePeerRevokeCalls: [NoisePublicKey: Int] = [:]
+    var inFlightPairingSaves: [NoisePublicKey: Int] = [:]
+    var inFlightPairingSaveWaiters: [NoisePublicKey: [UUID: CheckedContinuation<Void, Never>]] = [:]
+    var clearingRevokeMarks: Set<NoisePublicKey> = []
+    var revokeMarkClearWaiters: [NoisePublicKey: [UUID: CheckedContinuation<Void, Never>]] = [:]
     var committedPairingRevocationGenerations: [NoisePublicKey: UInt64] = [:]
     var activeSavedPairingAttempts: [NoisePublicKey: [UUID: UInt64]] = [:]
     var readyDeliverySender: @Sendable (any HostSessionWireChannel, Data) async throws(NetworkAdapterError) -> Void = {
@@ -261,10 +267,12 @@ public actor HostSessionArbiter {
     var rejectedInputHandler: RejectedInputHandler?
     var sessionEventHandler: SessionEventHandler?
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
+    var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
 
     public init(
         hostStaticKey: NoisePrivateKey,
         peerStore: any PeerStore,
+        revokeMarkStore: any RevokeMarkStore = InMemoryRevokeMarkStore(),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         defaultInputEnabled: Bool = true,
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
@@ -278,6 +286,7 @@ public actor HostSessionArbiter {
     ) {
         self.hostStaticKey = hostStaticKey
         self.peerStore = peerStore
+        self.revokeMarkStore = revokeMarkStore
         self.pairingRegistry = pairingRegistry
         self.defaultInputEnabled = defaultInputEnabled
         self.clock = clock
@@ -413,35 +422,7 @@ public actor HostSessionArbiter {
         publicKey: NoisePublicKey,
         reason: String = "peer revoked"
     ) async throws(NetworkAdapterError) {
-        activeRevocations[publicKey, default: 0] += 1
-        defer { decrementActiveRevocation(for: publicKey) }
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        for pending in invalidatePendingHandshakes(for: publicKey) {
-            await closeInvalidatedPendingHandshake(pending, reason: reason)
-        }
-        try await peerStore.revokePeer(publicKey: publicKey)
-        committedPairingRevocationGenerations.removeValue(forKey: publicKey)
-        activeSavedPairingAttempts.removeValue(forKey: publicKey)
-        revocationGenerations[publicKey, default: 0] &+= 1
-        for pending in invalidatePendingHandshakes(for: publicKey) {
-            await closeInvalidatedPendingHandshake(pending, reason: reason)
-        }
-        await disconnectDisplacedSessions(for: publicKey)
-        guard let active = activeConnection, active.peerPublicKey == publicKey else {
-            return
-        }
-        if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
-           let frame = try? WireFrame(channel: .control, payload: payload) {
-            try? await sendFrame(frame, forSession: active.id)
-        }
-        if activeConnection?.id == active.id {
-            activeConnection = nil
-        }
-        stopControlWriter(for: active.id, cause: .connectionClosed)
-        await active.mediaSender?.closeMedia()
-        await active.channel.closeGracefully()
+        try await revokePeerWithDurableMark(publicKey: publicKey, reason: reason)
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {

@@ -101,6 +101,7 @@ public actor HostDualWebSocketServer {
     public init(
         hostStaticKey: NoisePrivateKey,
         peerStore: any PeerStore,
+        revokeMarkStore: any RevokeMarkStore = InMemoryRevokeMarkStore(),
         routeMode: HostDualWebSocketRouteMode = .namedTunnel(accessValidator: nil),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         defaultInputEnabled: Bool = true,
@@ -114,6 +115,7 @@ public actor HostDualWebSocketServer {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
             peerStore: peerStore,
+            revokeMarkStore: revokeMarkStore,
             pairingRegistry: pairingRegistry,
             defaultInputEnabled: defaultInputEnabled,
             clock: clock,
@@ -192,6 +194,7 @@ public actor HostDualWebSocketServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        try await arbiter.applyPendingRevokeMarks()
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcpOptions)

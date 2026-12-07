@@ -109,16 +109,14 @@ struct QuicLifecycleConcurrencyTests {
         }
 
         await peerStore.waitUntilGateEntered()
-        try await server.revokePeer(publicKey: clientKey.publicKey)
-        await peerStore.releaseGate()
-        await peerStore.waitUntilGatedSaveEnds()
+        try await revokePeerWhileReleasingHeldSave(on: server, publicKey: clientKey.publicKey, peerStore: peerStore)
 
         let outcome = await pairTask.result
         if case .success = outcome {
             Issue.record("Pairing must fail when the peer is revoked while savePeer is suspended")
         }
         #expect(await server.activePeerPublicKey == nil)
-        #expect(await peerStore.hasNoRecord(of: clientKey.publicKey, within: .seconds(5)))
+        #expect(try await peerStore.loadPeers().isEmpty)
 
         await client.close()
         await server.stop()
@@ -159,18 +157,14 @@ struct QuicLifecycleConcurrencyTests {
         )
         #expect(await server.activePeerPublicKey == clientKey.publicKey)
 
-        try await server.revokePeer(publicKey: clientKey.publicKey)
-        #expect(try await peerStore.loadPeers().isEmpty)
-
-        await peerStore.releaseGate()
-        await peerStore.waitUntilGatedSaveEnds()
+        try await revokePeerWhileReleasingHeldSave(on: server, publicKey: clientKey.publicKey, peerStore: peerStore)
 
         let firstOutcome = await firstPairTask.result
         if case .success = firstOutcome {
             Issue.record("Earlier suspended pairing must fail after peer revocation")
         }
         #expect(await server.activePeerPublicKey == nil)
-        #expect(await peerStore.hasNoRecord(of: clientKey.publicKey, within: .seconds(5)))
+        #expect(try await peerStore.loadPeers().isEmpty)
 
         let reconnectClient = ClientQuicTransport(clientStaticKey: clientKey)
         let reconnectOutcome: Result<String, any Error>
@@ -298,6 +292,27 @@ struct QuicLifecycleConcurrencyTests {
         let confirm = try session.encrypt(HandshakeConfirmation.clientTag)
         try await channel.sendLengthPrefixedCiphertext(confirm)
         return channel
+    }
+
+    private func revokePeerWhileReleasingHeldSave(
+        on server: HostQuicServer,
+        publicKey: NoisePublicKey,
+        peerStore: GatedPeerStore
+    ) async throws {
+        let revokeWaitEntered = AsyncSignal()
+        await server.arbiter.setRevokeWaitObserverForTesting { key in
+            if key == publicKey {
+                await revokeWaitEntered.signal()
+            }
+        }
+        let revokeTask = Task {
+            try await server.revokePeer(publicKey: publicKey)
+        }
+        await revokeWaitEntered.wait()
+        await peerStore.releaseGate()
+        try await revokeTask.value
+        await peerStore.waitUntilGatedSaveEnds()
+        await server.arbiter.setRevokeWaitObserverForTesting(nil)
     }
 }
 

@@ -56,6 +56,7 @@ public actor HostQuicServer {
     public init(
         hostStaticKey: NoisePrivateKey,
         peerStore: any PeerStore,
+        revokeMarkStore: any RevokeMarkStore = InMemoryRevokeMarkStore(),
         configuration: HostQuicConfiguration = HostQuicConfiguration(),
         pairingRegistry: PairingRegistry = PairingRegistry(),
         clock: @escaping Clock = { Int64(Date().timeIntervalSince1970) },
@@ -69,6 +70,7 @@ public actor HostQuicServer {
         arbiter = HostSessionArbiter(
             hostStaticKey: hostStaticKey,
             peerStore: peerStore,
+            revokeMarkStore: revokeMarkStore,
             pairingRegistry: pairingRegistry,
             defaultInputEnabled: configuration.defaultInputEnabled,
             clock: clock,
@@ -223,6 +225,7 @@ public actor HostQuicServer {
         port: UInt16,
         startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
     ) async throws(NetworkAdapterError) -> UInt16 {
+        try await arbiter.applyPendingRevokeMarks()
         if !isStopped,
            let existingListener = listener,
            case .ready = existingListener.state,

@@ -53,6 +53,7 @@ enum HostAppBootstrap {
                 hostStaticKey: NoisePrivateKey(),
                 enableBonjour: false,
                 peerStore: InMemoryPeerStore(),
+                revokeMarkStore: InMemoryRevokeMarkStore(),
                 virtualDisplayManager: PhysicalDisplayOnly(),
                 tailnetSettings: HostTailnetSettings(defaults: testDefaults)
             )
@@ -60,6 +61,7 @@ enum HostAppBootstrap {
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         return HostSessionController(
             identityStore: identityStore(),
+            revokeMarkStore: HostRevokeMarks(),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),

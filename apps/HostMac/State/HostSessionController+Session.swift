@@ -337,4 +337,64 @@ extension HostSessionController {
             .cloudflareTunnel
         }
     }
+
+    func clearActiveSessionState() {
+        isSharingBadgeVisible = false
+        isCaptureActive = false
+        endSignInApproval(of: activeSessionID)
+        activeSessionID = nil
+        activeTransportKind = .localNetwork
+        activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
+        activePeerPublicKey = nil
+        activePeerName = nil
+        activeShortAuthenticationString = nil
+        notifyBadgeObserver()
+    }
+
+    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
+        onSharingBadgeChange = observer
+        observer?(isSharingBadgeVisible, isViewOnly)
+    }
+
+    func notifyBadgeObserver() {
+        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
+    }
+
+    func approveManualSAS(attemptID: UUID) {
+        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
+            return
+        }
+        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
+    }
+
+    func denyManualSAS(attemptID: UUID) {
+        guard manualSASWaiter?.attemptID == attemptID else {
+            return
+        }
+        resolvePendingManualSAS(false)
+    }
+
+    func revokePeer(_ peer: PairedPeer) async throws {
+        let publicKey: NoisePublicKey
+        do {
+            publicKey = try peer.noisePublicKey()
+        } catch {
+            throw NetworkAdapterError.noise(error)
+        }
+        if activePeerPublicKey == publicKey {
+            let revokedSessionID = activeSessionID
+            stopTunnelCongestionSampler()
+            clearActiveSessionState()
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
+        }
+        if let activeServer = server {
+            try await activeServer.revokePeer(publicKey: publicKey)
+        } else {
+            try await revokeMarkStore.saveMark(for: publicKey)
+            try await peerStore.revokePeer(publicKey: publicKey)
+            try await revokeMarkStore.clearMark(for: publicKey)
+        }
+        pairedPeers = await (try? peerStore.loadPeers()) ?? []
+    }
 }

@@ -11,6 +11,7 @@ actor GatedPeerStore: PeerStore {
     }
 
     private var peersByKeyHex: [String: PairedPeer] = [:]
+    private var saveWriteCountsByKeyHex: [String: Int] = [:]
     private var armedGate: GateOperation?
     private var hasEnteredGate = false
     private var gateEnteredWaiter: CheckedContinuation<Void, Never>?
@@ -63,14 +64,6 @@ actor GatedPeerStore: PeerStore {
         await withCheckedContinuation { gatedSaveEndWaiter = $0 }
     }
 
-    func hasNoRecord(of publicKey: NoisePublicKey, within limit: Duration) async -> Bool {
-        let deadline = ContinuousClock.now + limit
-        while peersByKeyHex[publicKey.hexString] != nil, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return peersByKeyHex[publicKey.hexString] == nil
-    }
-
     func releaseGate() {
         hasReleasedGate = true
         if let waiter = releaseWaiter {
@@ -85,9 +78,14 @@ actor GatedPeerStore: PeerStore {
         return snapshot
     }
 
+    func saveWriteCount(for publicKey: NoisePublicKey) -> Int {
+        saveWriteCountsByKeyHex[publicKey.hexString] ?? 0
+    }
+
     func savePeer(_ peer: PairedPeer) async throws(NetworkAdapterError) {
         let wasGated = await pauseIfArmed(.savePeer)
         peersByKeyHex[peer.publicKeyHex] = peer
+        saveWriteCountsByKeyHex[peer.publicKeyHex, default: 0] += 1
         if wasGated {
             hasEndedGatedSave = true
             gatedSaveEndWaiter?.resume()
