@@ -218,7 +218,7 @@ struct WorkspaceLobbyView: View {
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
             title: host.hostName,
             subtitle: address,
-            action: { Task { try? await store.connect(to: host) } },
+            action: { Task { await WorkspaceRootConnectAction.connect(to: host, in: store) } },
             trailing: {
                 HStack(spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {

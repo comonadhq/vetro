@@ -5,6 +5,7 @@ private let palette = KitPalette.standard
 
 struct MacsPageView: View {
     let store: WorkspaceStore
+    let onConnectHost: (PairedHostRecord) -> Void
     let onOpenPairing: () -> Void
     let onOpenGroupManager: () -> Void
     let onOpenConnectionCheck: (PairedHostRecord) -> Void
@@ -61,10 +62,26 @@ struct MacsPageView: View {
             MacDetailsSheetView(
                 store: store,
                 host: host,
-                onOpenConnectionCheck: { onOpenConnectionCheck(host) },
-                onOpenCloudflareAuth: onOpenCloudflareAuth,
-                onOpenUpgrade: onOpenUpgrade,
-                onOpenTailnetSignIn: onOpenTailnetSignIn
+                onConnect: {
+                    selectedHostForDetails = nil
+                    onConnectHost(host)
+                },
+                onOpenConnectionCheck: {
+                    selectedHostForDetails = nil
+                    onOpenConnectionCheck(host)
+                },
+                onOpenCloudflareAuth: { hostname in
+                    selectedHostForDetails = nil
+                    onOpenCloudflareAuth(hostname)
+                },
+                onOpenUpgrade: { reason in
+                    selectedHostForDetails = nil
+                    onOpenUpgrade(reason)
+                },
+                onOpenTailnetSignIn: { sheet in
+                    selectedHostForDetails = nil
+                    onOpenTailnetSignIn(sheet)
+                }
             )
         }
     }
@@ -80,7 +97,7 @@ struct MacsPageView: View {
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
             title: host.hostName,
             subtitle: address,
-            action: { Task { try? await store.connect(to: host) } },
+            action: { onConnectHost(host) },
             trailing: {
                 HStack(spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {

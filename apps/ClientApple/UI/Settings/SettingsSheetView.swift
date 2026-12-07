@@ -4,6 +4,7 @@ private let palette = KitPalette.standard
 
 struct SettingsSheetView: View {
     let store: WorkspaceStore
+    var onConnectHost: (PairedHostRecord) -> Void = { _ in }
     var onOpenPairing: () -> Void = {}
     var onOpenGroupManager: () -> Void = {}
     var onOpenConnectionCheck: (PairedHostRecord) -> Void = { _ in }
@@ -23,6 +24,7 @@ struct SettingsSheetView: View {
         initialQuery: String = "",
         initialDestination: SettingsDestination? = nil,
         aboutContent: AboutSettingsContent = .live(),
+        onConnectHost: @escaping (PairedHostRecord) -> Void = { _ in },
         onOpenPairing: @escaping () -> Void = {},
         onOpenGroupManager: @escaping () -> Void = {},
         onOpenConnectionCheck: @escaping (PairedHostRecord) -> Void = { _ in },
@@ -32,6 +34,7 @@ struct SettingsSheetView: View {
     ) {
         self.store = store
         self.aboutContent = aboutContent
+        self.onConnectHost = onConnectHost
         self.onOpenPairing = onOpenPairing
         self.onOpenGroupManager = onOpenGroupManager
         self.onOpenConnectionCheck = onOpenConnectionCheck
@@ -181,6 +184,7 @@ struct SettingsSheetView: View {
         case .macs:
             MacsPageView(
                 store: store,
+                onConnectHost: onConnectHost,
                 onOpenPairing: onOpenPairing,
                 onOpenGroupManager: onOpenGroupManager,
                 onOpenConnectionCheck: onOpenConnectionCheck,

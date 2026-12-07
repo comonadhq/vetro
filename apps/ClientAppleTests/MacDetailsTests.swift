@@ -137,4 +137,32 @@ struct MacDetailsTests {
         #expect(recoveryChunks[1].hosts == [book])
         #expect(recoveryChunks[1].reachCardHost == nil)
     }
+
+    @Test("Root connect action surfaces routeNeedsPersonal as an upgrade prompt")
+    func rootConnectActionSurfacesUpgradePromptForTierRestrictedHost() async throws {
+        let host = PairedHostRecord(
+            hostName: "Cloudflare Mac",
+            publicKeyHex: String(repeating: "c", count: 64),
+            endpoints: ["cf://mac.example.com"],
+            pairedAtUnixSeconds: 1_796_558_400,
+            lastConnectedAtUnixSeconds: nil
+        )
+        let backend = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: backend)
+        try await hostStore.saveHost(host)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: backend),
+            groupStore: DeviceGroupStore(backend: backend),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged),
+            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            enableBonjour: false,
+            networkPathMonitor: nil
+        )
+        await store.loadPairedHosts()
+
+        await WorkspaceRootConnectAction.connect(to: host, in: store)
+
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
+    }
 }

@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 struct MacDetailsSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    var onConnect: (() -> Void)?
     var onOpenConnectionCheck: () -> Void = {}
     var onOpenCloudflareAuth: (String) -> Void = { _ in }
     var onOpenUpgrade: (UpgradePromptReason) -> Void = { _ in }
@@ -18,6 +19,7 @@ struct MacDetailsSheetView: View {
     init(
         store: WorkspaceStore,
         host: PairedHostRecord,
+        onConnect: (() -> Void)? = nil,
         onOpenConnectionCheck: @escaping () -> Void = {},
         onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
         onOpenUpgrade: @escaping (UpgradePromptReason) -> Void = { _ in },
@@ -25,6 +27,7 @@ struct MacDetailsSheetView: View {
     ) {
         self.store = store
         self.host = host
+        self.onConnect = onConnect
         self.onOpenConnectionCheck = onOpenConnectionCheck
         self.onOpenCloudflareAuth = onOpenCloudflareAuth
         self.onOpenUpgrade = onOpenUpgrade
@@ -184,9 +187,11 @@ struct MacDetailsSheetView: View {
     private func actionsSection(host: PairedHostRecord) -> some View {
         KitCard {
             KitActionRow(title: "Connect") {
-                Task {
-                    try? await store.connect(to: host)
-                    dismiss()
+                dismiss()
+                if let onConnect {
+                    onConnect()
+                } else {
+                    Task { try? await store.connect(to: host) }
                 }
             }
             KitActionRow(title: "Connection Check") {
