@@ -27,7 +27,7 @@ BulkMaxFrames == 2
 FileTotalChunks == 2
 CreditWindow == 1
 MaxWrites == 3
-MaxCommits == 2
+DestSlots == 1..2
 
 ServiceLane(idx) ==
     IF idx = 0 THEN "audio"
@@ -58,8 +58,9 @@ VARIABLES
     stagedChunks,
     digestValid,
     stagingPresent,
-    committedCount,
+    destOccupied,
     committedInvalidDigest,
+    overwroteExisting,
     audioRequested,
     clientActivity,
     foregroundLeaseAlive,
@@ -87,8 +88,9 @@ vars == <<
     stagedChunks,
     digestValid,
     stagingPresent,
-    committedCount,
+    destOccupied,
     committedInvalidDigest,
+    overwroteExisting,
     audioRequested,
     clientActivity,
     foregroundLeaseAlive,
@@ -118,8 +120,9 @@ TypeOK ==
     /\ stagedChunks \in 0..FileTotalChunks
     /\ digestValid \in BOOLEAN
     /\ stagingPresent \in BOOLEAN
-    /\ committedCount \in 0..MaxCommits
+    /\ destOccupied \subseteq DestSlots
     /\ committedInvalidDigest \in BOOLEAN
+    /\ overwroteExisting \in BOOLEAN
     /\ audioRequested \in BOOLEAN
     /\ clientActivity \in ClientActivities
     /\ foregroundLeaseAlive \in BOOLEAN
@@ -147,8 +150,9 @@ Init ==
     /\ stagedChunks = 0
     /\ digestValid = TRUE
     /\ stagingPresent = FALSE
-    /\ committedCount = 0
+    /\ destOccupied \in {{}, {1}}
     /\ committedInvalidDigest = FALSE
+    /\ overwroteExisting = FALSE
     /\ audioRequested = FALSE
     /\ clientActivity = "foreground"
     /\ foregroundLeaseAlive = FALSE
@@ -194,8 +198,8 @@ ConnectSession(s) ==
     /\ mediaWriter' = "idle"
     /\ UNCHANGED <<
         viewOnly, videoSlot, videoLatch, serviceCursor, mediaNonce, mediaWrites,
-        controlPending, digestValid, committedCount,
-        committedInvalidDigest, audioRequested, clientActivity
+        controlPending, digestValid, destOccupied,
+        committedInvalidDigest, overwroteExisting, audioRequested, clientActivity
         >>
 
 DisconnectSession ==
@@ -217,8 +221,8 @@ DisconnectSession ==
     /\ mediaWriter' = "idle"
     /\ UNCHANGED <<
         viewOnly, videoSlot, videoLatch, serviceCursor, mediaNonce, mediaWrites,
-        controlPending, digestValid, committedCount,
-        committedInvalidDigest, audioRequested, clientActivity
+        controlPending, digestValid, destOccupied,
+        committedInvalidDigest, overwroteExisting, audioRequested, clientActivity
         >>
 
 ToggleViewOnly ==
@@ -237,7 +241,7 @@ ToggleViewOnly ==
     /\ UNCHANGED <<
         activeSession, videoSlot, videoLatch, audioQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending, digestValid,
-        committedCount, committedInvalidDigest,
+        destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -251,7 +255,7 @@ EnqueueVideoKeyframe ==
         activeSession, viewOnly, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -271,7 +275,7 @@ EnqueueVideoDelta ==
         activeSession, viewOnly, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -284,7 +288,7 @@ EnqueueAudio ==
         activeSession, viewOnly, videoSlot, videoLatch, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -297,7 +301,7 @@ FlushAudio ==
         activeSession, viewOnly, videoSlot, videoLatch, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -305,7 +309,7 @@ StartFileOffer ==
     /\ activeSession # 0
     /\ ~viewOnly
     /\ filePhase = "idle"
-    /\ committedCount < MaxCommits
+    /\ destOccupied # DestSlots
     /\ prevVideoSlot' = videoSlot
     /\ lastLaneAction' = "other"
     /\ \E valid \in BOOLEAN :
@@ -320,7 +324,7 @@ StartFileOffer ==
     /\ UNCHANGED <<
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
-        committedCount, committedInvalidDigest,
+        destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -340,7 +344,7 @@ EnqueueBulkChunk ==
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, stagedChunks, digestValid,
-        stagingPresent, committedCount, committedInvalidDigest,
+        stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -376,7 +380,7 @@ WriteOneMediaFrame ==
     /\ UNCHANGED <<
         activeSession, viewOnly, mediaWriter, controlPending,
         filePhase, fileOwnerSession, sentChunks, digestValid, stagingPresent,
-        committedCount, committedInvalidDigest,
+        destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -387,18 +391,20 @@ CompleteAndCommitFile ==
     /\ fileOwnerSession = activeSession
     /\ stagedChunks = FileTotalChunks
     /\ Len(bulkQueue) = 0
-    /\ committedCount < MaxCommits
+    /\ destOccupied # DestSlots
     /\ prevVideoSlot' = videoSlot
     /\ lastLaneAction' = "other"
     /\ LET didCommit == digestValid
+           targetSlot == IF 1 \notin destOccupied THEN 1 ELSE CHOOSE s \in DestSlots : s \notin destOccupied
        IN /\ filePhase' = "idle"
           /\ fileOwnerSession' = 0
           /\ creditLimit' = 0
           /\ sentChunks' = 0
           /\ stagedChunks' = 0
           /\ stagingPresent' = FALSE
-          /\ committedCount' = IF didCommit THEN committedCount + 1 ELSE committedCount
+          /\ destOccupied' = IF didCommit THEN destOccupied \cup {targetSlot} ELSE destOccupied
           /\ committedInvalidDigest' = (committedInvalidDigest \/ (didCommit /\ ~digestValid))
+          /\ overwroteExisting' = (overwroteExisting \/ (didCommit /\ targetSlot \in destOccupied))
     /\ UNCHANGED <<
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending, digestValid,
@@ -419,7 +425,7 @@ CancelOrTimeoutFile ==
     /\ UNCHANGED <<
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
-        digestValid, committedCount, committedInvalidDigest,
+        digestValid, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -437,7 +443,7 @@ SetAudioRequested(req) ==
         activeSession, viewOnly, videoSlot, videoLatch, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         clientActivity, foregroundLeaseAlive
         >>
 
@@ -457,7 +463,7 @@ ChangeClientActivity(act) ==
         activeSession, viewOnly, videoSlot, videoLatch, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested
         >>
 
@@ -473,7 +479,7 @@ ExpireForegroundLease ==
         activeSession, viewOnly, videoSlot, videoLatch, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity
         >>
 
@@ -486,7 +492,7 @@ RaiseControlFrame ==
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -499,7 +505,7 @@ DeliverControlFrame ==
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, mediaWriter,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -514,7 +520,7 @@ StallBulkWriter ==
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -527,7 +533,7 @@ ClearBulkWriterStall ==
         activeSession, viewOnly, videoSlot, videoLatch, audioQueue, bulkQueue, serviceCursor,
         mediaNonce, mediaWrites, controlPending,
         filePhase, fileOwnerSession, creditLimit, sentChunks, stagedChunks,
-        digestValid, stagingPresent, committedCount, committedInvalidDigest,
+        digestValid, stagingPresent, destOccupied, committedInvalidDigest, overwroteExisting,
         audioRequested, clientActivity, foregroundLeaseAlive, hostAudioActive, clientAudioPlaying
         >>
 
@@ -579,7 +585,8 @@ NoForbiddenWrite ==
     /\ (filePhase = "receiving") => (fileOwnerSession = activeSession /\ ~viewOnly)
 
 VerifiedExclusiveCommit ==
-    ~committedInvalidDigest
+    /\ ~committedInvalidDigest
+    /\ ~overwroteExisting
 
 AudioSilentWhenBlocked ==
     (~audioRequested \/ clientActivity # "foreground" \/ ~foregroundLeaseAlive \/ activeSession = 0) =>

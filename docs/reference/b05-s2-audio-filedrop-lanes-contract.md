@@ -61,6 +61,18 @@ These tests also guard the criteria, with no marker:
 
 ## Formal model
 
-- `formal/MediaLaneSafety.tla` and `formal/MediaLaneSafety.cfg` model weighted lanes, single-point encryption nonces, file drop credit, Session ownership, and foreground audio.
-- Nine safety invariants and `ControlAvailableDuringBulkStall` pass TLC with one worker across 195,328 distinct states.
-- The negative control removes `sentChunks < creditLimit` from `EnqueueBulkChunk` and fails TLC with `Invariant CreditBound is violated`.
+- `formal/MediaLaneSafety.tla` and `formal/MediaLaneSafety.cfg` model weighted lanes, single-point encryption nonces, media writer bulk stalls, destination slot occupancy, Session ownership, and foreground audio.
+- Eight domain safety invariants, `TypeOK`, and `ControlAvailableDuringBulkStall` pass TLC with one worker across 271,064 distinct states.
+- Each of the nine planned negative controls fails TLC on its target invariant or temporal property:
+
+| Invariant or property | Injected defect | Observed TLC failure |
+|---|---|---|
+| `MediaNonceMatchesWrites` | Advance `mediaNonce` inside `FlushAudio` without a write | `Invariant MediaNonceMatchesWrites is violated.` |
+| `IndependentQueueBounds` | Allow `EnqueueAudio` to exceed `AudioMaxPackets` | `Invariant IndependentQueueBounds is violated.` |
+| `KeyframeNotEvictedByOtherLanes` | Clear `videoSlot` inside `EnqueueAudio` | `Invariant KeyframeNotEvictedByOtherLanes is violated.` |
+| `BulkPrefixDelivery` | Append `FileTotalChunks` instead of `sentChunks + 1` in `EnqueueBulkChunk` | `Invariant BulkPrefixDelivery is violated.` |
+| `CreditBound` | Remove `sentChunks < creditLimit` from `EnqueueBulkChunk` | `Invariant CreditBound is violated.` |
+| `NoForbiddenWrite` | Remove `~viewOnly` from `StartFileOffer` | `Invariant NoForbiddenWrite is violated.` |
+| `VerifiedExclusiveCommit` | Commit in `CompleteAndCommitFile` when `digestValid` is false, or write `targetSlot = 1` when slot 1 is occupied | `Invariant VerifiedExclusiveCommit is violated.` |
+| `AudioSilentWhenBlocked` | Keep `hostAudioActive` unchanged in `ExpireForegroundLease` | `Invariant AudioSilentWhenBlocked is violated.` |
+| `ControlAvailableDuringBulkStall` | Guard `DeliverControlFrame` on `mediaWriter = "idle"` | `Error: Temporal properties were violated.` |

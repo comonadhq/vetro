@@ -264,6 +264,10 @@
       "obligation": "PROD-FILE-1"
     },
     {
+      "path": "apps/HostMacTests/HostProductivityHardeningTests.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
       "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
       "obligation": "PROD-AUDIO-1"
     },
@@ -467,7 +471,7 @@
     "config": "formal/MediaLaneSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), AudioMaxPackets=2, BulkMaxFrames=2, FileTotalChunks=2, CreditWindow=1, MaxWrites=3, MaxCommits=2"
+      "Two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), mediaWriter in {idle, bulkStalled}, DestSlots=1..2 (initial empty or slot 1 occupied), AudioMaxPackets=2, BulkMaxFrames=2, FileTotalChunks=2, CreditWindow=1, MaxWrites=3"
     ],
     "fairness": [
       "WF_vars(DeliverControlFrame)"
@@ -499,7 +503,7 @@
     }
   },
   "limits": [
-    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, verified commit, foreground audio gating, and control liveness during bulk stalls across 195,328 distinct states.",
+    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, digest-verified exclusive commit over occupied destinations, foreground audio gating, and control liveness while bulk stalls persist across 271,064 distinct states; all nine negative controls are verified and recorded in docs/reference/b05-s2-audio-filedrop-lanes-contract.md.",
     "Opus codec fidelity, ScreenCaptureKit capture, AVAudioEngine playback, POSIX filesystem staging, and QUIC/Dual-WSS loopback integration are covered by Swift Testing and Xcode test suites plus 25,000-iteration VetroFuzz runs.",
     "On-device dictation, clipboard sync, and the per-app Mac shortcut bar remain scoped to B05/S3."
   ]
