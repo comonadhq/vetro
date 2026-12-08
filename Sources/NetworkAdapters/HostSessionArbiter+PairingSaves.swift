@@ -11,7 +11,7 @@ extension HostSessionArbiter {
             }
             try await revokePeerWithDurableMark(
                 publicKey: publicKey,
-                reason: "peer revoked",
+                reason: .peerRevoked,
                 persistMarkFirst: false
             )
         }
@@ -53,7 +53,7 @@ extension HostSessionArbiter {
 
     func revokePeerWithDurableMark(
         publicKey: NoisePublicKey,
-        reason: String,
+        reason: RevokeSessionReason,
         persistMarkFirst: Bool = true
     ) async throws(NetworkAdapterError) {
         activePeerRevokeCalls[publicKey, default: 0] += 1
@@ -186,8 +186,8 @@ extension HostSessionArbiter {
         decrementActiveRevocation(for: publicKey)
     }
 
-    private func disconnectActiveSession(for publicKey: NoisePublicKey, reason: String) async {
-        guard let active = activeConnection, active.peerPublicKey == publicKey else {
+    func disconnectSession(sessionID: UUID, reason: RevokeSessionReason) async {
+        guard let active = activeConnection, active.id == sessionID else {
             return
         }
         if let payload = try? ControlMessage.revokeSession(reason: reason).encode(),
@@ -200,5 +200,12 @@ extension HostSessionArbiter {
         stopControlWriter(for: active.id, cause: .connectionClosed)
         await active.mediaSender?.closeMedia()
         await active.channel.closeGracefully()
+    }
+
+    private func disconnectActiveSession(for publicKey: NoisePublicKey, reason: RevokeSessionReason) async {
+        guard let active = activeConnection, active.peerPublicKey == publicKey else {
+            return
+        }
+        await disconnectSession(sessionID: active.id, reason: reason)
     }
 }

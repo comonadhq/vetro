@@ -428,9 +428,13 @@ public actor HostSessionArbiter {
 
     public func revokePeer(
         publicKey: NoisePublicKey,
-        reason: String = "peer revoked"
+        reason: RevokeSessionReason = .peerRevoked
     ) async throws(NetworkAdapterError) {
         try await revokePeerWithDurableMark(publicKey: publicKey, reason: reason)
+    }
+
+    public func endActiveSession(sessionID: UUID, reason: RevokeSessionReason) async {
+        await disconnectSession(sessionID: sessionID, reason: reason)
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {

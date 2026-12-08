@@ -208,7 +208,7 @@ public actor HostQuicServer {
 
     public func revokePeer(
         publicKey: NoisePublicKey,
-        reason: String = "peer revoked"
+        reason: RevokeSessionReason = .peerRevoked
     ) async throws(NetworkAdapterError) {
         try await arbiter.revokePeer(publicKey: publicKey, reason: reason)
     }

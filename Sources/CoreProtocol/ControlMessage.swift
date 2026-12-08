@@ -17,12 +17,11 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 8
+    public static let currentProtocolVersion: UInt16 = 9
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
     public static let maxClipboardBytes = 32 * 1024
-    public static let maxReasonBytes = 256
     public static let maxSignInURLBytes = 2048
 
     case hello(protocolVersion: UInt16, deviceName: String, supportsHEVC: Bool)
@@ -34,7 +33,7 @@ public enum ControlMessage: Equatable, Sendable {
     case ping(timestampMs: UInt64)
     case pong(timestampMs: UInt64)
     case clipboardFromHost(generation: UInt64, revision: UInt64, text: String)
-    case revokeSession(reason: String)
+    case revokeSession(reason: RevokeSessionReason)
     case configureVirtualDisplay(requestID: UUID, request: VirtualDisplayRequest?)
     case displaysUpdated([DisplayDescriptor])
     case listWindows(requestID: UUID)
@@ -50,6 +49,11 @@ public enum ControlMessage: Equatable, Sendable {
     case clipboardPush(requestID: UUID, text: String)
     case clipboardPushResult(requestID: UUID, ClipboardPushResult)
     case frontmostApp(FrontmostAppBundleID?)
+    case lockMac(requestID: UUID)
+    case sleepMac(requestID: UUID)
+    case powerActionResult(PowerActionResult)
+    case setResourceWatch(enabled: Bool)
+    case resourceSnapshot(HostResourceSnapshot)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -77,6 +81,11 @@ public enum ControlMessage: Equatable, Sendable {
         case clipboardPush = 23
         case clipboardPushResult = 24
         case frontmostApp = 25
+        case lockMac = 28
+        case sleepMac = 29
+        case powerActionResult = 30
+        case setResourceWatch = 31
+        case resourceSnapshot = 32
     }
 
     public func encode() throws(ProtocolError) -> Data {

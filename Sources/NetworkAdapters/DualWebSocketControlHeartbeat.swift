@@ -98,7 +98,8 @@ public struct ControlHeartbeat: Sendable {
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             return .none
         }
     }

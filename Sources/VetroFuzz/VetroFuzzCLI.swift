@@ -99,6 +99,7 @@ struct VetroFuzzCLI {
         var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
         var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
         var productivityRNG = SplitMix64(seed: config.seed ^ MediaProductivityFuzz.streamSalt)
+        var powerResourcesRNG = SplitMix64(seed: config.seed ^ PowerResourcesFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
@@ -106,10 +107,12 @@ struct VetroFuzzCLI {
         let pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         let signInFuzz = try SignInRequestFuzz()
         let productivityFuzz = try MediaProductivityFuzz()
+        let powerResourcesFuzz = try PowerResourcesFuzz()
         var acceptedDecodings = 0
         var seededPairingDecodes = 0
         var seededSignInDecodes = 0
         var seededProductivityDecodes = 0
+        var seededPowerResourcesDecodes = 0
         var approvalURLPasses = 0
 
         for iteration in 0 ..< config.iterations {
@@ -125,6 +128,8 @@ struct VetroFuzzCLI {
             approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
             productivityFuzz.roundTripGenerated(rng: &productivityRNG)
             seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
+            powerResourcesFuzz.roundTripGenerated(rng: &powerResourcesRNG)
+            seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
         }
 
         print(
@@ -132,6 +137,7 @@ struct VetroFuzzCLI {
                 + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0), "
                 + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
                 + "seededProductivityDecodes=\(seededProductivityDecodes), "
+                + "seededPowerResourcesDecodes=\(seededPowerResourcesDecodes), "
                 + "approvalURLPasses=\(approvalURLPasses)"
         )
     }

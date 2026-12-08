@@ -60,11 +60,11 @@ struct SessionStateMachineTests {
 
         let revokeFrame = try WireFrame(
             channel: .control,
-            payload: ControlMessage.revokeSession(reason: "owner disconnected").encode()
+            payload: ControlMessage.revokeSession(reason: .peerRevoked).encode()
         )
         let action = try machine.handleIncomingFrame(revokeFrame)
-        #expect(action == .terminate(reason: "owner disconnected"))
-        #expect(machine.phase == .closed(reason: "owner disconnected"))
+        #expect(action == .terminate(reason: .peerRevoked))
+        #expect(machine.phase == .closed(reason: RevokeSessionReason.peerRevoked.label))
 
         let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 1).encode())
         #expect(throws: ProtocolError.invalidState(expected: "active", actual: "closed")) {
@@ -74,7 +74,7 @@ struct SessionStateMachineTests {
 
     @Test(
         "Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]",
-        arguments: [UInt16(1), 2, 3, 4, 5, 6, 7, 99]
+        arguments: [UInt16(1), 2, 3, 4, 5, 6, 7, 8, 99]
     )
     func unsupportedProtocolVersionRejected(version: UInt16) throws {
         var hostMachine = SessionStateMachine(role: .host)
@@ -136,7 +136,7 @@ struct SessionStateMachineTests {
         )
         _ = try hostMachine.handleIncomingFrame(validHello)
         #expect(hostMachine.isNegotiated == true)
-        #expect(try hostMachine.handleIncomingFrame(preHelloSwitch) != .terminate(reason: ""))
+        #expect(try hostMachine.handleIncomingFrame(preHelloSwitch) != .terminate(reason: .peerRevoked))
 
         var clientMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
         try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: true)

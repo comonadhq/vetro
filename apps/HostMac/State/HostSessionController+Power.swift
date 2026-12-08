@@ -1,4 +1,6 @@
+import CoreProtocol
 import Foundation
+import NetworkAdapters
 
 struct HostPowerState {
     let services: HostPowerServices
@@ -41,4 +43,42 @@ extension HostSessionController {
         sessionHold.releaseAllSessions()
         power.activeHoldSessionID = nil
     }
+
+    func handlePowerAndResourceControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch message {
+        case let .lockMac(requestID):
+            await handleLockMac(requestID: requestID, sessionID: sessionID, on: host)
+            return true
+        case let .sleepMac(requestID):
+            await handleSleepMac(requestID: requestID, sessionID: sessionID, on: host)
+            return true
+        case let .setResourceWatch(enabled):
+            await handleSetResourceWatch(enabled: enabled, sessionID: sessionID, on: host)
+            return true
+        default:
+            return false
+        }
+    }
+
+    func handleLockMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        await sendControl(
+            .powerActionResult(PowerActionResult(requestID: requestID, action: .lock, status: .refusedNotReady)),
+            sessionID: sessionID,
+            on: host
+        )
+    }
+
+    func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        await sendControl(
+            .powerActionResult(PowerActionResult(requestID: requestID, action: .sleep, status: .refusedNotReady)),
+            sessionID: sessionID,
+            on: host
+        )
+    }
+
+    func handleSetResourceWatch(enabled _: Bool, sessionID _: UUID, on _: HostSessionArbiter) async {}
 }

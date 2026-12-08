@@ -53,7 +53,7 @@ extension WorkspaceStore {
             handleIncomingAudioPacket(packet)
         case let .terminate(reason):
             cancelFailover()
-            await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
+            await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
         case .acceptInput, .acceptMedia:
             break
         }
@@ -95,7 +95,8 @@ extension WorkspaceStore {
             handleIncomingFrontmostApp(bundleID)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             break
         }
     }

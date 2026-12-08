@@ -9,7 +9,7 @@ extension ClientRouteDialer {
 
     private enum SingleCandidateOutcome: Sendable {
         case connected(EstablishedFailoverSession)
-        case revoked(String)
+        case revoked(RevokeSessionReason)
         case hostWideRejected(NetworkAdapterError)
         case incompatibleProtocolVersion(UInt16)
         case cancelled
@@ -18,7 +18,7 @@ extension ClientRouteDialer {
 
     private enum WelcomeExchangeOutcome: Sendable {
         case welcome(FailoverWelcomePayload, framesBeforeWelcome: [WireFrame])
-        case revoked(String)
+        case revoked(RevokeSessionReason)
         case incompatibleProtocolVersion(UInt16)
         case failed(String)
     }
@@ -286,7 +286,8 @@ extension ClientRouteDialer {
                  .configureVirtualDisplay, .displaysUpdated, .listWindows,
                  .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
                  .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-                 .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+                 .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+                 .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
                 break
             }
         }

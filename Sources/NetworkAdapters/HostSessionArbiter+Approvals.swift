@@ -113,7 +113,7 @@ extension HostSessionArbiter {
         return transport
     }
 
-    func closeInvalidatedPendingHandshake(_ pending: InvalidatedPendingHandshake, reason: String) async {
+    func closeInvalidatedPendingHandshake(_ pending: InvalidatedPendingHandshake, reason: RevokeSessionReason) async {
         if var controlTransport = pending.postReadyTransport {
             await sendEncryptedRevocationAndClose(
                 reason: reason,
@@ -126,7 +126,7 @@ extension HostSessionArbiter {
     }
 
     func sendEncryptedRevocationAndClose(
-        reason: String,
+        reason: RevokeSessionReason,
         transport: inout TransportSession,
         on channel: any HostSessionWireChannel
     ) async {

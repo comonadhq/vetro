@@ -232,6 +232,9 @@ extension HostSessionController {
         if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
             return
         }
+        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+            return
+        }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
@@ -252,7 +255,8 @@ extension HostSessionController {
         case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardFromHost,
              .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer,
-             .clipboardPushResult, .frontmostApp:
+             .clipboardPushResult, .frontmostApp, .lockMac, .sleepMac, .powerActionResult,
+             .setResourceWatch, .resourceSnapshot:
             break
         }
     }

@@ -239,7 +239,7 @@ struct QuicTransportTests {
             preSharedKey: ticket.preSharedKey
         )
 
-        try await server.revokePeer(publicKey: clientKey.publicKey, reason: "owner revoked device")
+        try await server.revokePeer(publicKey: clientKey.publicKey, reason: .peerRevoked)
         #expect(await server.activePeerPublicKey == nil)
         #expect(try await peerStore.loadPeers().isEmpty)
 
@@ -247,7 +247,7 @@ struct QuicTransportTests {
         do {
             let frame = try await client.receiveFrame()
             if frame.channel == .control,
-               try ControlMessage.decode(frame.payload) == .revokeSession(reason: "owner revoked device") {
+               try ControlMessage.decode(frame.payload) == .revokeSession(reason: .peerRevoked) {
                 sawRevokeOrClose = true
             }
         } catch {

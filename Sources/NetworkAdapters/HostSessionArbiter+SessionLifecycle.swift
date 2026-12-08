@@ -217,7 +217,7 @@ extension HostSessionArbiter {
             } else if mediaReadySent, error == .unauthorizedPeer,
                       var controlTransport = takePostReadyTransport(for: request.attemptID) {
                 await sendEncryptedRevocationAndClose(
-                    reason: "peer revoked",
+                    reason: .peerRevoked,
                     transport: &controlTransport,
                     on: request.channel
                 )

@@ -179,7 +179,7 @@ struct AuthenticatedRejectionTests {
         let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
         await server.setMediaReadySendHook {
-            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked during media ack")
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: .peerRevoked)
         }
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
@@ -204,7 +204,7 @@ struct AuthenticatedRejectionTests {
             try? await client.sendFrame(hello)
             let frame = try await client.receiveFrame()
             let message = try ControlMessage.decode(frame.payload)
-            #expect(message == .revokeSession(reason: "revoked during media ack"))
+            #expect(message == .revokeSession(reason: .peerRevoked))
         } catch let error as NetworkAdapterError {
             #expect(error == .unauthorizedPeer)
             #expect(OrderedRouteProbe.defaultHostWideTerminal(error))
@@ -222,7 +222,7 @@ struct AuthenticatedRejectionTests {
         let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))
         await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
-            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before failed ack")
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: .peerRevoked)
             throw .connectionClosed
         }
         let port = try await server.listen(port: 0)
@@ -264,7 +264,7 @@ struct AuthenticatedRejectionTests {
         let hookState = HookState()
         await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
             await hookState.markEntered()
-            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before ack timeout")
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: .peerRevoked)
             try? await Task.sleep(for: .seconds(3))
         }
         let port = try await server.listen(port: 0)
