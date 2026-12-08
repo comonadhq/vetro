@@ -1,0 +1,123 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Testing
+@testable import VetroHost
+
+@Suite("Host Care Audit Log Tests")
+struct HostAuditLogTests {
+    @Test(
+        "Audit log records metadata as JSON Lines with zero file bytes [control:host-audit-log]"
+    )
+    func auditLogRecordsMetadataWithoutFileBytes() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let secretBytesMarker = "SECRET-FILE-PAYLOAD-DO-NOT-LOG-998877"
+        let sampleFile = tempRoot.appendingPathComponent("sample.cache")
+        try Data(secretBytesMarker.utf8).write(to: sampleFile)
+
+        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: NoisePrivateKey().publicKey)
+        let fixedDate = Date(timeIntervalSince1970: 1_796_700_000)
+        let log = HostAuditLog(
+            directoryURL: tempRoot.appendingPathComponent("audit", isDirectory: true),
+            maxFileBytes: 1_048_576,
+            now: { fixedDate }
+        )
+
+        let sessionID = UUID()
+        let requestID = UUID()
+        let previewID = UUID()
+        let recorded = log.record(CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: fingerprint,
+            sessionID: sessionID,
+            requestID: requestID,
+            previewID: previewID,
+            action: .cleanupConfirm,
+            paths: [sampleFile.path],
+            denials: [CareAuditDenial(path: "~/Library/Caches/com.apple.Safari", reason: "apple_owned_path")],
+            result: .partial,
+            removedCount: 1,
+            freedBytes: UInt64(secretBytesMarker.utf8.count)
+        ))
+        #expect(recorded)
+
+        let rawActive = try String(contentsOf: log.activeFileURL, encoding: .utf8)
+        #expect(!rawActive.contains(secretBytesMarker))
+        let entries = log.readEntries()
+        #expect(entries.count == 1)
+        let entry = try #require(entries.first)
+        #expect(entry.deviceName == "Alex iPhone")
+        #expect(entry.peerKeyFingerprint == fingerprint)
+        #expect(entry.sessionID == sessionID.uuidString)
+        #expect(entry.requestID == requestID.uuidString)
+        #expect(entry.previewID == previewID.uuidString)
+        #expect(entry.action == "cleanup_confirm")
+        #expect(entry.paths == [sampleFile.path])
+        #expect(entry.denials == [CareAuditDenial(
+            path: "~/Library/Caches/com.apple.Safari",
+            reason: "apple_owned_path"
+        )])
+        #expect(entry.result == "partial")
+        #expect(entry.removedCount == 1)
+        #expect(entry.freedBytes == UInt64(secretBytesMarker.utf8.count))
+        #expect(entry.timestamp.hasPrefix("2026-"))
+    }
+
+    @Test("Audit log rotates at its byte cap and keeps at most one archive file")
+    func auditLogRotatesAtCapWithSingleArchive() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: NoisePrivateKey().publicKey)
+        let log = HostAuditLog(
+            directoryURL: auditDir,
+            maxFileBytes: 512,
+            now: { Date(timeIntervalSince1970: 1_796_700_000) }
+        )
+
+        for idx in 0 ..< 6 {
+            let ok = log.record(CareAuditAttempt(
+                deviceName: "Alex iPhone",
+                peerKeyFingerprint: fingerprint,
+                sessionID: UUID(),
+                requestID: UUID(),
+                previewID: nil,
+                action: .uninstallConfirm,
+                paths: ["/Applications/Example\(idx).app"],
+                denials: [CareAuditDenial(path: "/Applications/Example\(idx).app", reason: "running_app")],
+                result: .refusedRunningApp
+            ))
+            #expect(ok)
+        }
+
+        let directoryItems = try FileManager.default.contentsOfDirectory(atPath: auditDir.path).sorted()
+        #expect(directoryItems == [HostAuditLog.rotatedFileName, HostAuditLog.activeFileName])
+        let activeBytes = try Data(contentsOf: log.activeFileURL)
+        let rotatedBytes = try Data(contentsOf: log.rotatedFileURL)
+        #expect(activeBytes.count <= 512)
+        #expect(rotatedBytes.count <= 512)
+        #expect(String(bytes: activeBytes, encoding: .utf8) != nil)
+        #expect(String(bytes: rotatedBytes, encoding: .utf8) != nil)
+        #expect(HostAuditLog.defaultMaxFileBytes == 1_048_576)
+    }
+
+    @Test("Default Application Support path resolves under the provided home directory")
+    func defaultDirectoryUsesProvidedHomeDirectory() {
+        let fakeHome = URL(fileURLWithPath: "/tmp/vetro-fake-home", isDirectory: true)
+        let dir = HostAuditLog.defaultApplicationSupportDirectory(
+            bundleIdentifier: "uk.co.comonad.vetro.host",
+            homeDirectoryURL: fakeHome
+        )
+        #expect(dir.path == "/tmp/vetro-fake-home/Library/Application Support/uk.co.comonad.vetro.host/care-audit")
+    }
+
+    private func makeTempDir() throws -> URL {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-audit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        return tempRoot
+    }
+}
