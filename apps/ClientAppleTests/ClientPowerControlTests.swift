@@ -150,6 +150,28 @@ struct ClientPowerControlTests {
         refusedStore.cancelFailover()
     }
 
+    @Test("Concurrent path loss during sleep teardown starts 0 automatic redials")
+    func concurrentPathLossDuringSleepTeardownStartsZeroRedials() async throws {
+        let probeCount = Mutex(0)
+        let (store, _) = try await connectFailoverProbeStore {
+            probeCount.withLock { $0 += 1 }
+        }
+        let token = store.activeSessionToken
+        _ = try #require(await store.requestSleepMac())
+
+        let dropTask = Task { @MainActor in
+            await store.tearDownDroppedSession(reason: "drop", token: token, allowAutoFailover: true)
+        }
+        await Task.yield()
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        await dropTask.value
+
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(probeCount.withLock { $0 } == 0)
+        #expect(store.failoverStatus == .idle)
+        #expect(store.connectionState == .disconnected)
+    }
+
     private func connectFailoverProbeStore(
         onProbe: @escaping @Sendable () -> Void
     ) async throws -> (WorkspaceStore, GatedOrderTransport) {

@@ -211,7 +211,6 @@ extension WorkspaceStore {
         let existing = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
-        await stopClientProductivityForSessionEnd()
         resetDisplayFocusStateForSessionEnd(
             preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
         )
@@ -225,6 +224,7 @@ extension WorkspaceStore {
         lastErrorMessage = reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken
+        await stopClientProductivityForSessionEnd()
         await existing?.close()
         let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
