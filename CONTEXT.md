@@ -77,3 +77,8 @@ _Avoid_: Folder, workspace list
 The compile-time or StoreKit 2 policy deciding whether subscription checks run or stay unlocked for self-built binaries.
 _Avoid_: License key, DRM, paywall flag
 _Code_: `EntitlementMode`
+
+**Session Hold**:
+The Host power assertions that keep the Mac and its display awake while one authenticated Session is active, and release on every Session end path.
+_Avoid_: Global wake lock, sleep timer toggle
+_Code_: `HostSessionHold`

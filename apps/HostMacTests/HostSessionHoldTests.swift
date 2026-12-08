@@ -11,7 +11,7 @@ import Testing
 @Suite("Host Session Keep-Awake Hold Tests")
 @MainActor
 struct HostSessionHoldTests {
-    @Test("Active Session holds system and display assertions across view-only and same-key preemption")
+    @Test("Active Session holds system and display across view-only [control:host-session-hold-lifecycle]")
     func sessionHoldPersistsInViewOnlyAndPreemptsOldSession() async throws {
         let port = RecordingPowerAssertionPort()
         let controller = try makeController(assertionPort: port, accessibilityTrusted: true)

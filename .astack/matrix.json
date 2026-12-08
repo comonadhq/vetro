@@ -24,7 +24,8 @@
     "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
-    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md"
+    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
+    "docs/reference/b14-s1-power-resources-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -125,7 +126,13 @@
     "apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift",
     "apps/HostMacTests/HostGestureShortcutTests.swift",
     "apps/ClientAppleTests/TouchGestureGuideTests.swift",
-    "apps/ClientAppleTests/KeyboardToolbarTests.swift"
+    "apps/ClientAppleTests/KeyboardToolbarTests.swift",
+    "Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift",
+    "apps/HostMacTests/HostSessionHoldTests.swift",
+    "apps/HostMacTests/HostPowerControlTests.swift",
+    "apps/HostMacTests/HostResourceSnapshotTests.swift",
+    "apps/ClientAppleTests/ClientPowerControlTests.swift",
+    "apps/ClientAppleTests/ClientResourceViewTests.swift"
   ],
   "links": [
     {
@@ -873,6 +880,41 @@
         "host-shortcut-warning-check",
         "host-shortcut-warning-alerts",
         "host-shortcut-warning-reopen"
+      ]
+    },
+    {
+      "criterion": "HOLD-1",
+      "controls": [
+        "host-session-hold-lifecycle"
+      ]
+    },
+    {
+      "criterion": "WIRE-POWER-1",
+      "controls": [
+        "wire-b14-s1-v9",
+        "vd-proto-version"
+      ]
+    },
+    {
+      "criterion": "REVOKE-CODE-1",
+      "controls": [
+        "revoke-reason-codes",
+        "client-revoke-reason-copy"
+      ]
+    },
+    {
+      "criterion": "POWER-1",
+      "controls": [
+        "host-lock-and-sleep",
+        "power-view-only-refused",
+        "client-power-menu-and-sleep-no-redial"
+      ]
+    },
+    {
+      "criterion": "RES-1",
+      "controls": [
+        "host-resource-sampler-watch",
+        "client-resource-sheet-watch"
       ]
     }
   ],

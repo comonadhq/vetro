@@ -11,7 +11,7 @@ import Testing
 @Suite("Host Lock and Sleep Power Control Tests")
 @MainActor
 struct HostPowerControlTests {
-    @Test("Allowed Session locks Mac, releases display hold only, and returns done after screen reads locked")
+    @Test("Allowed Session locks Mac and releases display hold only [control:host-lock-and-sleep]")
     func allowedSessionLocksAndReleasesDisplayHoldOnly() async throws {
         let assertionPort = RecordingPowerAssertionPort()
         let powerPort = StubHostPowerControlPort(lockSucceeds: true, lockReadsTrueAfterCalls: 1)

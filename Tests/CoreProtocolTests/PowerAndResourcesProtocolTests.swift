@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Protocol v9 Power, Resources, and Typed Revoke Codec Tests")
 struct PowerAndResourcesProtocolTests {
-    @Test("Protocol v9 tags 28 to 32 round-trip and reject truncation, trailing bytes, and out-of-range payloads")
+    @Test("Protocol v9 tags 28-32 round-trip and reject invalid bytes [control:wire-b14-s1-v9]")
     func powerAndResourceMessagesRoundTripAndRejectMalformedBytes() throws {
         #expect(ControlMessage.currentProtocolVersion == 9)
 
@@ -16,7 +16,7 @@ struct PowerAndResourcesProtocolTests {
             memoryTotalBytes: 32_000_000_000,
             diskAvailableBytes: 250_000_000_000,
             diskTotalBytes: 1_000_000_000_000,
-            uptimeSeconds: 72_000,
+            uptimeSeconds: 72000,
             battery: HostBatteryState(percent: 91, isCharging: true)
         )
         let desktopSnapshot = try HostResourceSnapshot(
@@ -26,7 +26,7 @@ struct PowerAndResourcesProtocolTests {
             memoryTotalBytes: 32_000_000_000,
             diskAvailableBytes: 600_000_000_000,
             diskTotalBytes: 1_000_000_000_000,
-            uptimeSeconds: 9_000,
+            uptimeSeconds: 9000,
             battery: nil
         )
         let cases: [(UInt8, ControlMessage)] = [
@@ -72,7 +72,7 @@ struct PowerAndResourcesProtocolTests {
         }
     }
 
-    @Test("Typed revokeSession reason codes round-trip with 0 free text and reject unknown codes")
+    @Test("Typed revokeSession codes round-trip with 0 free text [control:revoke-reason-codes]")
     func revokeSessionReasonCodesRoundTripAndRejectUnknownValues() throws {
         for reason in RevokeSessionReason.allCases {
             let encoded = try ControlMessage.revokeSession(reason: reason).encode()
@@ -92,7 +92,7 @@ struct PowerAndResourcesProtocolTests {
     }
 
     @Test("HostResourceSnapshot rejects out-of-range CPU, memory, disk, and battery fields")
-    func resourceSnapshotValidationRejectsOutOfRangeValues() throws {
+    func resourceSnapshotValidationRejectsOutOfRangeValues() {
         #expect(throws: ProtocolError.self) {
             _ = try HostBatteryState(percent: 101, isCharging: false)
         }
@@ -236,11 +236,11 @@ struct PowerAndResourcesProtocolTests {
     private static func sampleSnapshot() throws -> HostResourceSnapshot {
         try HostResourceSnapshot(
             cpuUsagePermille: 100,
-            memoryUsedBytes: 1_000,
-            memoryAvailableBytes: 1_000,
-            memoryTotalBytes: 2_000,
-            diskAvailableBytes: 1_000,
-            diskTotalBytes: 2_000,
+            memoryUsedBytes: 1000,
+            memoryAvailableBytes: 1000,
+            memoryTotalBytes: 2000,
+            diskAvailableBytes: 1000,
+            diskTotalBytes: 2000,
             uptimeSeconds: 60,
             battery: nil
         )

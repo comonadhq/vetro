@@ -34,7 +34,7 @@ struct HostResourceSnapshotTests {
         #expect(HostResourceCalculator.cpuUsagePermille(previous: first, current: second) == 500)
     }
 
-    @Test("View-only watch sends desktop snapshots every 2 s on test clock, and unwatch and Session end send 0 later")
+    @Test("View-only watch sends desktop snapshots every 2 s [control:host-resource-sampler-watch]")
     func viewOnlyWatchTestClockUnwatchAndSessionEnd() async throws {
         let desktopFirst = try HostResourceSnapshot(
             cpuUsagePermille: 220,

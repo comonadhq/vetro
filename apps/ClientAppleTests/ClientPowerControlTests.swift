@@ -67,7 +67,7 @@ struct ClientPowerControlTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Done sleep stops automatic failover with 0 redials on both hostSleeping revoke and transport drop")
+    @Test("Done sleep stops automatic failover with 0 redials [control:client-power-menu-and-sleep-no-redial]")
     func doneSleepPreventsAutomaticRedial() async throws {
         let probeCount = Mutex(0)
         let keychain = InMemoryClientKeychainBackend()
@@ -113,7 +113,7 @@ struct ClientPowerControlTests {
         #expect(store.failoverStatus == .idle)
     }
 
-    @Test("Every RevokeSessionReason maps to non-empty user copy and hostSleeping shows sleep text")
+    @Test("Every RevokeSessionReason maps to Client copy [control:client-revoke-reason-copy]")
     func revokeReasonCodesMapToExpectedClientCopy() async throws {
         for reason in RevokeSessionReason.allCases {
             #expect(!reason.clientMessage.isEmpty)
