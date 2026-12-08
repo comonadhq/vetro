@@ -376,11 +376,14 @@ extension HostProductivityHardeningTests {
         let grant = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
         let releaseLink = DispatchSemaphore(value: 0)
         let linkDone = DispatchSemaphore(value: 0)
+        let linkWaitTimedOut = Mutex(false)
         await withCheckedContinuation { (entered: CheckedContinuation<Void, Never>) in
             DispatchQueue.global().async {
                 _ = grant.commitIfAuthorized(attemptToken: UUID()) {
                     entered.resume()
-                    releaseLink.wait()
+                    if releaseLink.wait(timeout: .now() + .seconds(2)) == .timedOut {
+                        linkWaitTimedOut.withLock { $0 = true }
+                    }
                     return .storageFailed
                 }
                 linkDone.signal()
@@ -398,6 +401,7 @@ extension HostProductivityHardeningTests {
                 done.resume()
             }
         }
+        #expect(!linkWaitTimedOut.withLock { $0 })
         let nextOutcome = grant.commitIfAuthorized(attemptToken: UUID()) {
             .committed(savedName: "sneaked.bin")
         }
