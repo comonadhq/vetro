@@ -7,26 +7,26 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 ## Protocol v8 and pure policies
 
 - `ControlMessage.currentProtocolVersion` increases from 7 to 8 (`Sources/CoreProtocol/ControlMessage.swift`).
-- Tag 9 changes from `clipboardText` to `clipboardFromHost(revision:text:)`, with zero second clipboard path (`Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift`).
-- Tags 22 to 25 add `setClipboardSync`, `clipboardPush`, `clipboardPushResult`, and `frontmostApp` with sender-role checks (`Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift`, `Sources/CoreProtocol/SessionStateMachine.swift`).
+- Tag 9 changes from `clipboardText` to `clipboardFromHost(generation:revision:text:)`, with zero second clipboard path (`Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift`).
+- Tags 22 to 25 add `setClipboardSync(enabled:generation:)`, `clipboardPush`, `clipboardPushResult`, and `frontmostApp` with sender-role checks (`Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift`, `Sources/CoreProtocol/SessionStateMachine.swift`).
 - `HostClipboardEchoGuard`, `ClipboardPushGate`, `ClientClipboardPolicy`, and `DictationChunker` keep clipboard and dictation rules pure (`Sources/CoreProtocol/ClipboardPolicy.swift`).
 - `ShortcutPreset` maps `FrontmostAppBundleID` values to Terminal, Xcode, Browser, Finder, Editor, and universal Mac bindings (`Sources/CoreProtocol/ShortcutPresets.swift`).
-- `HeldInputTracker` strips line breaks from `dictatedText` on the Host so dictation never injects Return (`Sources/InputEngine/HeldInputTracker.swift`).
+- `HeldInputTracker` strips line breaks from `dictatedText`, and `CGEventInjector.utf16EventChunks` splits Core Graphics events on Unicode scalar boundaries (`Sources/InputEngine/HeldInputTracker.swift`, `Sources/InputEngine/EventInjector.swift`).
 
 ## Host clipboard sync and frontmost application observer
 
 - `HostPasteboard` reads and writes `NSPasteboard.general` with `changeCount` tracking (`apps/HostMac/Productivity/HostPasteboard.swift`).
-- `HostSessionController+Clipboard` polls `NSPasteboard` only when clipboard sync is on and `clientActivity` is foreground (`apps/HostMac/State/HostSessionController+Clipboard.swift`).
-- `HostClipboardEchoGuard` skips Host-written `changeCount` values and baselines across Privacy Lock and background transitions (`apps/HostMac/State/HostSessionController+Clipboard.swift`).
+- `HostSessionController+Clipboard` polls `NSPasteboard` only when clipboard sync is on, a sync generation is active, and `clientActivity` is foreground (`apps/HostMac/State/HostSessionController+Clipboard.swift`).
+- `HostClipboardEchoGuard` skips Host-written `changeCount` values and resets its baseline before serving a fresh post-unlock generation (`apps/HostMac/State/HostSessionController+Clipboard.swift`).
 - `ClipboardPushGate` blocks Client pushes in View-Only mode and returns `.duplicate` on retried `requestID` values (`apps/HostMac/State/HostSessionController+Clipboard.swift`).
 - `HostFrontmostAppObserver` observes `NSWorkspace.didActivateApplicationNotification` and reports only `bundleIdentifier`, never window titles (`apps/HostMac/Productivity/HostFrontmostAppObserver.swift`, `apps/HostMac/State/HostSessionController+FrontmostApp.swift`).
 
 ## Client on-device dictation, clipboard sync, and shortcut bar
 
 - `ClientDictationPolicy` permits dictation only while connected, interactive, active, unlocked, and focused (`apps/ClientApple/Dictation/ClientDictationPolicy.swift`).
-- `SpeechAnalyzerDictationBackend` uses `DictationTranscriber`, `SpeechAnalyzer`, and `AssetInventory` with zero cloud fallback (`apps/ClientApple/Dictation/OnDeviceDictationEngine.swift`).
-- `WorkspaceStore+Dictation` sends UTF-8-safe 4096-byte `dictatedText` chunks without Return and cancels on View-Only, background, Privacy Lock, or permission loss (`apps/ClientApple/State/WorkspaceStore+Dictation.swift`).
-- `WorkspaceStore+Clipboard` applies Host clipboard updates only when active, unlocked, and enabled, drops locked items with zero queue, and pushes only on tap (`apps/ClientApple/State/WorkspaceStore+Clipboard.swift`, `apps/ClientApple/Clipboard/ClientPasteboard.swift`).
+- `SpeechAnalyzerDictationBackend` uses `DictationTranscriber`, `SpeechAnalyzer`, and `AssetInventory` with zero cloud fallback and shares `ClientAudioSessionCoordinator` with Mac Audio playback (`apps/ClientApple/Dictation/OnDeviceDictationEngine.swift`, `apps/ClientApple/Audio/ClientAudioSessionCoordinator.swift`).
+- `WorkspaceStore+Dictation` sends UTF-8-safe 4096-byte `dictatedText` chunks without Return, cancels in-flight startup before opening the microphone, and checks generation in the send queue (`apps/ClientApple/State/WorkspaceStore+Dictation.swift`, `apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
+- `WorkspaceStore+Clipboard` applies Host clipboard items only for the active generation and pushes only on tap. It drops locked and stale items with zero queue (`apps/ClientApple/State/WorkspaceStore+Clipboard.swift`, `apps/ClientApple/Clipboard/ClientPasteboard.swift`).
 - `ShortcutBarView` switches per-app bindings from `.frontmostApp` and sends key combos through `PhysicalKeyboardForwarder` and the `SurfaceToken` gate (`apps/ClientApple/UI/Deck/ShortcutBarView.swift`, `apps/ClientApple/State/WorkspaceStore+Shortcuts.swift`).
 - `project.yml` and `apps/ClientApple/Info.plist` declare `NSMicrophoneUsageDescription` with zero `UIBackgroundModes: audio` entries.
 
@@ -55,14 +55,18 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 | PROD-SHORTCUT-1 | `host-frontmost-app-bundle-id-only` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` | "Host sends only frontmost bundle ID and gates shortcut keys" |
 | PROD-SHORTCUT-1 | `client-shortcut-presets-and-surface-gate` | `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift` | "Shortcut presets switch and gate keys" |
 
-This test also guards `PROD-CLIP-1` and `PROD-SHORTCUT-1`, with no marker:
+These tests also guard the criteria, with no marker:
 
+- `PROD-DICT-1`: "View-Only cancellation during asset preparation never opens microphone", "Queued dictation chunk does not send after View-Only cancellation ends", and "Audio session coordinator keeps playback and recording coordinated" in `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift`.
+- `PROD-DICT-1`: "CGEvent unicode chunking never splits UTF-16 surrogate pairs at the 20-unit limit" in `Tests/InputEngineTests/InputEngineTests.swift`.
+- `PROD-CLIP-1`: "Delayed pre-lock Host clipboard frame delivered after unlock is dropped" in `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift`.
 - `PROD-CLIP-1` and `PROD-SHORTCUT-1`: "Foreground lease renewal keeps unpolled clipboard changes and Privacy Lock stops app observer" in `apps/HostMacTests/HostClipboardAndShortcutTests.swift`.
 
 ## Formal model
 
-- `formal/ProductivitySessionSafety.tla` and `formal/ProductivitySessionSafety.cfg` model dictation limits, echo guards, and Privacy Lock drops. They also model View-Only push checks, bundle-ID updates, and `SurfaceToken` gates.
-- Six domain safety invariants and `TypeOK` pass TLC with one worker across 75,504 distinct states.
+- `formal/ProductivitySessionSafety.tla` and `formal/ProductivitySessionSafety.cfg` model dictation authorization, echo guards, and Privacy Lock generation drops. They also model View-Only push checks, bundle-ID updates, and `SurfaceToken` gates.
+- Swift unit and integration controls test UTF-8 4096-byte chunking, surrogate-pair boundaries, and no-Return stripping outside the model.
+- Six domain safety invariants and `TypeOK` pass TLC with one worker across 218,844 distinct states.
 - Each negative control fails TLC on its target invariant:
 
 | Invariant | Injected defect | Observed TLC failure |
@@ -70,6 +74,7 @@ This test also guards `PROD-CLIP-1` and `PROD-SHORTCUT-1`, with no marker:
 | `NoDictationWhenBlocked` | Leave `dictationState` unchanged in `ToggleViewOnly` | `Error: Invariant NoDictationWhenBlocked is violated.` |
 | `NoClipboardEchoLoop` | Remove `hostChangeCount # hostLastWrittenCount` in `HostPollClipboard` | `Error: Invariant NoClipboardEchoLoop is violated.` |
 | `NoViewOnlyOrDuplicateClipboardPush` | Replace `IF viewOnly` with `IF FALSE` in `ClientPushClipboard` | `Error: Invariant NoViewOnlyOrDuplicateClipboardPush is violated.` |
-| `NoClipboardLeakUnderPrivacyLock` | Leave `hostBaselineCount` unchanged on unlock in `ChangeClientActivity` | `Error: Invariant NoClipboardLeakUnderPrivacyLock is violated.` |
+| `NoClipboardLeakUnderPrivacyLock` | Leave `hostBaselineCount` unchanged in `HostAckClipboardGeneration` | `Error: Invariant NoClipboardLeakUnderPrivacyLock is violated.` |
+| `NoClipboardLeakUnderPrivacyLock` | Remove `inFlightClipGen = clientActiveClipGen` in `DeliverClipboardToClient` | `Error: Invariant NoClipboardLeakUnderPrivacyLock is violated.` |
 | `NoWindowTitleInFrontmostApp` | Set `sentWindowTitle' = TRUE` in `FrontmostAppChanged` | `Error: Invariant NoWindowTitleInFrontmostApp is violated.` |
 | `NoForbiddenShortcutInjection` | Remove `rev = hostSurfaceRev` from `TriggerShortcut` | `Error: Invariant NoForbiddenShortcutInjection is violated.` |
