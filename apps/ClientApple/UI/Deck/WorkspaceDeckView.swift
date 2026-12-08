@@ -6,6 +6,7 @@ struct WorkspaceDeckView: View {
     let onOpenInputCheck: () -> Void
     let onOpenConnectionCheck: (() -> Void)?
     let onHideDeck: () -> Void
+    var onOpenFileImporter: (() -> Void)?
 
     var body: some View {
         GeometryReader { proxy in
@@ -45,7 +46,8 @@ struct WorkspaceDeckView: View {
                     onOpenInputCheck: onOpenInputCheck,
                     onOpenConnectionCheck: onOpenConnectionCheck,
                     onHideDeck: onHideDeck,
-                    performTailnetAction: perform
+                    performTailnetAction: perform,
+                    onOpenFileImporter: onOpenFileImporter
                 )
             }
         )

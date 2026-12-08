@@ -452,6 +452,7 @@ extension WorkspaceStore {
             )
         }
         restoreVirtualDisplayAfterFailoverIfNeeded(inputEnabled: session.welcome.inputEnabled)
+        Task { @MainActor [weak self] in await self?.sendInitialProductivityStateOnWelcome() }
     }
 
     private func exhaustFailover(

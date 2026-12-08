@@ -1,0 +1,88 @@
+import Foundation
+import SwiftUI
+import UIKit
+
+extension WorkspaceStore {
+    @discardableResult
+    func applyScenePhaseChangeSynchronously(
+        _ phase: ScenePhase,
+        targetWindows: [UIWindow]? = nil
+    ) -> Task<Void, Never>? {
+        switch phase {
+        case .active:
+            enqueueTailnetPolicy(presence: .foreground)
+            isSceneActive = true
+            faceIDLockController.handleSceneDidBecomeActive()
+            let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
+            if !faceIDLockController.shouldBlockVideoFrames {
+                privacyCoverCoordinator.removeCovers()
+                let audioTask = syncAudioLifecycleSynchronously()
+                let focusTask: Task<Void, Never>?
+                if connectionState.isConnected {
+                    videoRenderer.handleSceneDidBecomeActive()
+                    focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+                } else {
+                    focusTask = nil
+                }
+                return Task { @MainActor [weak self] in
+                    await focusTask?.value
+                    await audioTask?.value
+                    if requiresSubscriptionCheck {
+                        await self?.refreshEntitlement()
+                    }
+                }
+            }
+            let audioTask = syncAudioLifecycleSynchronously()
+            return Task { @MainActor [weak self] in
+                await audioTask?.value
+                await Task.yield()
+                guard let self else {
+                    return
+                }
+                if self.isSceneActive {
+                    self.privacyCoverCoordinator.removeCovers()
+                }
+                if requiresSubscriptionCheck {
+                    await self.refreshEntitlement()
+                }
+            }
+        case .inactive:
+            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
+        case .background:
+            enqueueTailnetPolicy(presence: .background)
+            return applyDeactivationPrivacy(didEnterBackground: true, targetWindows: targetWindows)
+        @unknown default:
+            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
+        }
+    }
+
+    private func applyDeactivationPrivacy(
+        didEnterBackground: Bool,
+        targetWindows: [UIWindow]?
+    ) -> Task<Void, Never>? {
+        faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
+        if faceIDLockController.shouldBlockVideoFrames {
+            invalidateFailoverForLock()
+            videoRenderer.blankForPrivacy()
+            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
+        }
+        isSceneActive = false
+        let audioTask = syncAudioLifecycleSynchronously()
+        if didEnterBackground, connectionState.isConnected {
+            videoRenderer.handleSceneDidEnterBackground()
+        }
+        let focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
+        guard focusTask != nil || audioTask != nil else {
+            return nil
+        }
+        return Task { @MainActor in
+            await focusTask?.value
+            await audioTask?.value
+        }
+    }
+
+    func handleScenePhaseChange(_ phase: ScenePhase) async {
+        await applyScenePhaseChangeSynchronously(phase)?.value
+        await tailnetPolicyTail?.value
+    }
+}

@@ -49,6 +49,8 @@ extension WorkspaceStore {
             await applyIncomingControl(message, fallbackHostName: fallbackHostName, token: token)
         case let .acceptMedia(.acceptVideo(packet)):
             renderVideoPacket(packet)
+        case let .acceptMedia(.acceptAudio(packet)):
+            handleIncomingAudioPacket(packet)
         case let .terminate(reason):
             cancelFailover()
             await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
@@ -64,33 +66,15 @@ extension WorkspaceStore {
     ) async {
         switch message {
         case let .welcome(_, hostName, displays, inputEnabled):
-            try? sessionStateMachine.setInputEnabled(inputEnabled)
-            activeDisplayID = displays.first?.id
-            if activeConnectToken == token {
-                activeConnectToken = nil
-                if operationState == .connecting {
-                    operationState = .idle
-                }
-            }
-            connectionState = .connected(
-                hostName: hostName.isEmpty ? fallbackHostName : hostName,
+            await applyWelcomeControl(
+                hostName: hostName,
+                fallbackHostName: fallbackHostName,
                 displays: displays,
-                hostInputEnabled: inputEnabled
+                inputEnabled: inputEnabled,
+                token: token
             )
-            if !inputEnabled {
-                await releaseHeldInputsForHostViewOnly()
-            }
         case let .setInputEnabled(enabled):
-            if case let .connected(hostName, displays, _) = connectionState {
-                connectionState = .connected(
-                    hostName: hostName,
-                    displays: displays,
-                    hostInputEnabled: enabled
-                )
-            }
-            if !enabled {
-                await releaseHeldInputsForHostViewOnly()
-            }
+            await applySetInputEnabledControl(enabled)
         case let .displaysUpdated(displays):
             applyDisplaysUpdated(displays)
         case let .windowList(requestID, catalogRevision, windows):
@@ -99,10 +83,53 @@ extension WorkspaceStore {
             applySurfaceChanged(outcome)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
+        case let .audioState(state):
+            handleIncomingAudioState(state)
+        case let .fileTransfer(status):
+            await handleIncomingFileTransferStatus(status)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .clientActivity, .setAudioEnabled:
             break
+        }
+    }
+
+    private func applyWelcomeControl(
+        hostName: String,
+        fallbackHostName: String,
+        displays: [DisplayDescriptor],
+        inputEnabled: Bool,
+        token: UUID
+    ) async {
+        try? sessionStateMachine.setInputEnabled(inputEnabled)
+        activeDisplayID = displays.first?.id
+        if activeConnectToken == token {
+            activeConnectToken = nil
+            if operationState == .connecting {
+                operationState = .idle
+            }
+        }
+        connectionState = .connected(
+            hostName: hostName.isEmpty ? fallbackHostName : hostName,
+            displays: displays,
+            hostInputEnabled: inputEnabled
+        )
+        if !inputEnabled {
+            await releaseHeldInputsForHostViewOnly()
+        }
+        await sendInitialProductivityStateOnWelcome()
+    }
+
+    private func applySetInputEnabledControl(_ enabled: Bool) async {
+        if case let .connected(hostName, displays, _) = connectionState {
+            connectionState = .connected(
+                hostName: hostName,
+                displays: displays,
+                hostInputEnabled: enabled
+            )
+        }
+        if !enabled {
+            await releaseHeldInputsForHostViewOnly()
         }
     }
 }

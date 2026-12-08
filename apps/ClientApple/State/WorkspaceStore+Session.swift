@@ -165,6 +165,7 @@ extension WorkspaceStore {
         let transportToClose = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
+        await stopClientProductivityForSessionEnd()
         resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
         videoRenderer.resetForNewSession()
         cursorState.resetCueAndDrag()
@@ -208,6 +209,7 @@ extension WorkspaceStore {
         let existing = activeTransport
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
+        await stopClientProductivityForSessionEnd()
         resetDisplayFocusStateForSessionEnd(
             preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? allowAutoFailover
         )

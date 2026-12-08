@@ -10,6 +10,7 @@ struct DeckBarView: View {
     let onOpenConnectionCheck: (() -> Void)?
     let onHideDeck: () -> Void
     let performTailnetAction: (TailnetJoinAction) -> Void
+    var onOpenFileImporter: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -98,7 +99,8 @@ struct DeckBarView: View {
             onOpenInputCheck: onOpenInputCheck,
             onOpenConnectionCheck: onOpenConnectionCheck,
             onHideDeck: onHideDeck,
-            performTailnetAction: performTailnetAction
+            performTailnetAction: performTailnetAction,
+            onOpenFileImporter: onOpenFileImporter
         )
     }
 
@@ -141,12 +143,37 @@ struct DeckMoreMenuButton: View {
     let onOpenConnectionCheck: (() -> Void)?
     let onHideDeck: () -> Void
     let performTailnetAction: (TailnetJoinAction) -> Void
+    var onOpenFileImporter: (() -> Void)?
 
     var body: some View {
         Menu {
             Section {
                 ForEach(actions.filter { $0 != .disconnect }, id: \.self) { action in
                     menuButton(action)
+                }
+            }
+            Section {
+                Button {
+                    Task { await store.setAudioEnabled(!store.isAudioEnabled) }
+                } label: {
+                    Label(
+                        store.isAudioEnabled ? "Mute Mac Audio" : "Play Mac Audio",
+                        systemImage: store.isAudioEnabled ? "speaker.slash" : "speaker.wave.2"
+                    )
+                }
+                if store.fileTransferProgress.isActive {
+                    Button(role: .destructive) {
+                        Task { await store.cancelActiveFileTransfer() }
+                    } label: {
+                        Label("Cancel File Transfer", systemImage: "xmark.circle")
+                    }
+                } else if let onOpenFileImporter {
+                    Button {
+                        onOpenFileImporter()
+                    } label: {
+                        Label("Send File to Mac…", systemImage: "arrow.up.doc")
+                    }
+                    .disabled(!store.isEffectiveInputEnabled)
                 }
             }
             if actions.contains(.disconnect) {
