@@ -7,7 +7,9 @@ final class TrackpadDotFieldRenderer {
     private static let dotSpriteSize: CGFloat = 8
     private static let dotTexture: CGImage? = makeDotTexture()
 
-    private var field = TrackpadDotField(isReducedMotion: UIAccessibility.isReduceMotionEnabled)
+    private(set) var field: TrackpadDotField
+    private let isReduceMotionEnabled: @MainActor () -> Bool
+    private var reduceMotionProxy: ReduceMotionProxy?
     private let containerLayer: CALayer = {
         let layer = CALayer()
         layer.allowsGroupOpacity = false
@@ -20,6 +22,24 @@ final class TrackpadDotFieldRenderer {
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var isAttachedToWindow = false
+
+    init(
+        isReduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled },
+        notificationCenter: NotificationCenter = .default
+    ) {
+        self.isReduceMotionEnabled = isReduceMotionEnabled
+        field = TrackpadDotField(isReducedMotion: isReduceMotionEnabled())
+        let proxy = ReduceMotionProxy(notificationCenter: notificationCenter) { [weak self] in
+            self?.refreshReducedMotion()
+        }
+        reduceMotionProxy = proxy
+        notificationCenter.addObserver(
+            proxy,
+            selector: #selector(ReduceMotionProxy.handleNotification),
+            name: UIAccessibility.reduceMotionStatusDidChangeNotification,
+            object: nil
+        )
+    }
 
     var isAnimationRunning: Bool {
         displayLink != nil
@@ -42,7 +62,7 @@ final class TrackpadDotFieldRenderer {
     }
 
     func updateLayout(bounds: CGRect, previewPoint: CGPoint?) {
-        field.isReducedMotion = UIAccessibility.isReduceMotionEnabled
+        field.isReducedMotion = isReduceMotionEnabled()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         containerLayer.frame = bounds
@@ -57,7 +77,7 @@ final class TrackpadDotFieldRenderer {
         guard !samples.isEmpty else {
             return
         }
-        field.isReducedMotion = UIAccessibility.isReduceMotionEnabled
+        field.isReducedMotion = isReduceMotionEnabled()
         for (id, point) in samples {
             field.touchBegan(id: id, at: point)
         }
@@ -126,6 +146,14 @@ final class TrackpadDotFieldRenderer {
         touchesEnded(ids)
     }
 
+    func stepFrame(dt: Double) {
+        field.step(dt: dt)
+        renderCurrentDots()
+        if !field.isAnimating {
+            stopDisplayLink()
+        }
+    }
+
     func stopDisplayLink() {
         displayLink?.invalidate()
         displayLink = nil
@@ -160,15 +188,17 @@ private extension TrackpadDotFieldRenderer {
         lastTimestamp = nil
     }
 
+    func refreshReducedMotion() {
+        field.isReducedMotion = isReduceMotionEnabled()
+        renderCurrentDots()
+        syncDisplayLink()
+    }
+
     func handleDisplayLinkTick(_ link: CADisplayLink) {
         let now = link.timestamp
         let dt = lastTimestamp.map { now - $0 } ?? (1.0 / 60.0)
         lastTimestamp = now
-        field.step(dt: dt)
-        renderCurrentDots()
-        if !field.isAnimating {
-            stopDisplayLink()
-        }
+        stepFrame(dt: dt)
     }
 
     func renderCurrentDots() {
@@ -264,5 +294,24 @@ private final class DisplayLinkProxy: NSObject {
 
     @objc func tick(_ link: CADisplayLink) {
         onTick(link)
+    }
+}
+
+private final class ReduceMotionProxy: NSObject {
+    private let notificationCenter: NotificationCenter
+    private let onChange: @MainActor () -> Void
+
+    init(notificationCenter: NotificationCenter, onChange: @escaping @MainActor () -> Void) {
+        self.notificationCenter = notificationCenter
+        self.onChange = onChange
+    }
+
+    deinit {
+        notificationCenter.removeObserver(self)
+    }
+
+    @MainActor
+    @objc func handleNotification() {
+        onChange()
     }
 }

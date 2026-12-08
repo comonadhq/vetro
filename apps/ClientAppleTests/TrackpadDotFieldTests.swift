@@ -215,4 +215,32 @@ struct TrackpadDotFieldTests {
         displacedOnlyField.isReducedMotion = true
         #expect(displacedOnlyField.isAnimating == false)
     }
+
+    @Test("Renderer clears live displacement immediately on Reduce Motion notification")
+    func rendererClearsDisplacementOnReduceMotionNotification() {
+        @MainActor
+        final class ReduceMotionFlag {
+            var isEnabled = false
+        }
+
+        let center = NotificationCenter()
+        let flag = ReduceMotionFlag()
+        let renderer = TrackpadDotFieldRenderer(
+            isReduceMotionEnabled: { flag.isEnabled },
+            notificationCenter: center
+        )
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
+        renderer.attach(to: host)
+        renderer.updateLayout(bounds: host.bounds, previewPoint: nil)
+        renderer.touchesBegan([(.finger(1), CGPoint(x: 100, y: 100))])
+        renderer.touchesMoved([(.finger(1), CGPoint(x: 148, y: 100))])
+        renderer.stepFrame(dt: 1.0 / 60.0)
+        #expect(renderer.field.visibleDots().contains { $0.position != $0.restPosition })
+
+        flag.isEnabled = true
+        center.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+        let settledDots = renderer.field.visibleDots()
+        #expect(!settledDots.isEmpty)
+        #expect(settledDots.allSatisfy { $0.position == $0.restPosition })
+    }
 }
