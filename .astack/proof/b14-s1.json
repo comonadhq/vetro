@@ -200,6 +200,10 @@
       "obligation": "HOLD-1"
     },
     {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+      "obligation": "POWER-1"
+    },
+    {
       "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
       "obligation": "POWER-1"
     },

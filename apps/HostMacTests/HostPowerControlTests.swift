@@ -320,6 +320,36 @@ struct HostPowerControlTests {
     }
 }
 
+extension HostPowerControlTests {
+    @Test("Enabling view-only disarms sleep gate before view-only state change is observed")
+    func viewOnlyDisarmsSleepGateBeforeStateChangeNotification() async throws {
+        let controller = try makeController(
+            assertionPort: RecordingPowerAssertionPort(),
+            powerPort: StubHostPowerControlPort(canSleep: true, sleepSucceeds: true),
+            accessibilityTrusted: true
+        )
+        let client = try await startPairedSession(on: controller)
+        let sessionID = try #require(controller.activeSessionID)
+        controller.power.sleepGate.arm(sessionID: sessionID)
+
+        var observedViewOnly = false
+        var gateArmedWhileViewOnly = false
+        controller.setSharingBadgeObserver { _, isViewOnly in
+            guard isViewOnly else { return }
+            observedViewOnly = true
+            if controller.power.sleepGate.isArmed(for: sessionID) {
+                gateArmedWhileViewOnly = true
+            }
+        }
+
+        await controller.setViewOnly(true)
+        #expect(observedViewOnly)
+        #expect(gateArmedWhileViewOnly == false)
+        await controller.stopHosting()
+        await client.close()
+    }
+}
+
 private extension HostPowerControlTests {
     func makeController(
         assertionPort: RecordingPowerAssertionPort,

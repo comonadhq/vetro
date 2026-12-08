@@ -94,6 +94,7 @@ extension HostSessionController {
         case let .connected(session):
             await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
+            power.sleepGate.disarm(ifMatching: sessionID)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -116,17 +117,7 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: session.sessionID)
             return
         }
-        let previousSessionID = activeSessionID
-        recheckGestureShortcuts()
-        stopTunnelCongestionSampler()
-        let previousGrant = detachAndBeginRevokingFileWriteGrant()
-        activeSessionID = session.sessionID
-        activeTransportKind = session.transportKind
-        activeSessionWelcomeSent = false
-        surfaceState.resetForNewSession()
-        activePeerPublicKey = session.peerPublicKey
-        activeShortAuthenticationString = session.shortAuthenticationString
-        activePairingOffer = nil
+        let (previousSessionID, previousGrant) = activateIncomingSessionState(session)
         if let previousSessionID, previousSessionID != session.sessionID {
             releaseSessionHold(for: previousSessionID)
             endSignInApproval(of: previousSessionID)
@@ -351,14 +342,34 @@ extension HostSessionController {
         }
     }
 
+    private func activateIncomingSessionState(
+        _ session: AuthenticatedPeerSession
+    ) -> (previousSessionID: UUID?, previousGrant: DetachedFileWriteGrant) {
+        let previousSessionID = activeSessionID
+        if let previousSessionID, previousSessionID != session.sessionID {
+            power.sleepGate.disarm(ifMatching: previousSessionID)
+        }
+        recheckGestureShortcuts()
+        stopTunnelCongestionSampler()
+        let previousGrant = detachAndBeginRevokingFileWriteGrant()
+        activeSessionID = session.sessionID
+        activeTransportKind = session.transportKind
+        activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
+        activePeerPublicKey = session.peerPublicKey
+        activeShortAuthenticationString = session.shortAuthenticationString
+        activePairingOffer = nil
+        return (previousSessionID, previousGrant)
+    }
+
     private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }
+        releaseSessionHold(for: sessionID)
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
-        releaseSessionHold(for: sessionID)
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.activeSessionID == sessionID else {
                 return
@@ -431,6 +442,7 @@ extension HostSessionController {
             throw NetworkAdapterError.noise(error)
         }
         if activePeerPublicKey == publicKey {
+            power.sleepGate.disarm()
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()

@@ -30,16 +30,19 @@ extension HostSessionController {
 
     func setViewOnly(_ enabled: Bool) async {
         if !enabled, isForcedViewOnly {
+            power.sleepGate.disarm()
             isViewOnly = true
             notifyBadgeObserver()
             return
+        }
+        if enabled {
+            power.sleepGate.disarm()
         }
         isViewOnly = enabled
         notifyBadgeObserver()
         let viewOnlySessionID = activeSessionID
         let revokedGrant: DetachedFileWriteGrant?
         if enabled {
-            power.sleepGate.disarm()
             revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: viewOnlySessionID)
         } else {
             revokedGrant = nil
@@ -186,9 +189,9 @@ extension HostSessionController {
             }
             await sendInputPolicyNotification(notification)
         } else {
+            power.sleepGate.disarm()
             isForcedViewOnly = true
             isViewOnly = true
-            power.sleepGate.disarm()
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
             let forcedSessionID = activeSessionID
