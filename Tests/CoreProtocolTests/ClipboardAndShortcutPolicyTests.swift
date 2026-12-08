@@ -12,22 +12,23 @@ struct ClipboardAndShortcutPolicyTests {
         #expect(ControlMessage.currentProtocolVersion == 8)
 
         let xcodeBundle = try FrontmostAppBundleID("com.apple.dt.Xcode")
-        let messages: [ControlMessage] = [
-            .clipboardFromHost(generation: 1, revision: 1, text: "hello from mac"),
-            .clipboardFromHost(generation: 2, revision: 42, text: ""),
-            .setClipboardSync(enabled: true, generation: 1),
-            .setClipboardSync(enabled: false, generation: 2),
-            .clipboardPush(requestID: Self.fixedRequestID, text: "push from iphone"),
-            .clipboardPushResult(requestID: Self.fixedRequestID, .applied),
-            .clipboardPushResult(requestID: Self.fixedRequestID, .viewOnly),
-            .clipboardPushResult(requestID: Self.fixedRequestID, .duplicate),
-            .frontmostApp(xcodeBundle),
-            .frontmostApp(nil)
+        let messages: [(tag: UInt8, message: ControlMessage)] = [
+            (9, .clipboardFromHost(generation: 1, revision: 1, text: "hello from mac")),
+            (9, .clipboardFromHost(generation: 2, revision: 42, text: "")),
+            (22, .setClipboardSync(enabled: true, generation: 1)),
+            (22, .setClipboardSync(enabled: false, generation: 2)),
+            (23, .clipboardPush(requestID: Self.fixedRequestID, text: "push from iphone")),
+            (24, .clipboardPushResult(requestID: Self.fixedRequestID, .applied)),
+            (24, .clipboardPushResult(requestID: Self.fixedRequestID, .viewOnly)),
+            (24, .clipboardPushResult(requestID: Self.fixedRequestID, .duplicate)),
+            (25, .frontmostApp(xcodeBundle)),
+            (25, .frontmostApp(nil))
         ]
 
-        for message in messages {
-            let encoded = try message.encode()
-            #expect(try ControlMessage.decode(encoded) == message)
+        for entry in messages {
+            let encoded = try entry.message.encode()
+            #expect(encoded.first == entry.tag)
+            #expect(try ControlMessage.decode(encoded) == entry.message)
         }
 
         let helloV7 = try ControlMessage.hello(protocolVersion: 7, deviceName: "iPhone", supportsHEVC: true).encode()
