@@ -62,6 +62,10 @@ struct ClientProductivityState {
     var activeDictationSession: (any DictationTranscribingSession)?
     var dictationStartTask: Task<Void, Never>?
     var dictationTask: Task<Void, Never>?
+    var isSleepConfirmationPresented = false
+    var pendingPowerActionRequestID: UUID?
+    var lastPowerActionNotice: String?
+    var suppressAutoFailoverForSleepToken: UUID?
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {
         var state = Self()
@@ -241,6 +245,9 @@ extension WorkspaceStore {
         productivity.clipboardPushStatus = .idle
         productivity.frontmostAppBundleID = nil
         productivity.activeShortcutPreset = .universal
+        productivity.isSleepConfirmationPresented = false
+        productivity.pendingPowerActionRequestID = nil
+        productivity.suppressAutoFailoverForSleepToken = nil
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)

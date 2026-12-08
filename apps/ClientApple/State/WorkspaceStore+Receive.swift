@@ -64,6 +64,9 @@ extension WorkspaceStore {
         fallbackHostName: String,
         token: UUID
     ) async {
+        if await applyProductivityControl(message, token: token) {
+            return
+        }
         switch message {
         case let .welcome(_, hostName, displays, inputEnabled):
             await applyWelcomeControl(
@@ -83,21 +86,37 @@ extension WorkspaceStore {
             applySurfaceChanged(outcome)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
-        case let .audioState(state):
-            handleIncomingAudioState(state)
-        case let .fileTransfer(status):
-            await handleIncomingFileTransferStatus(status)
-        case let .clipboardFromHost(generation, revision, text):
-            handleIncomingClipboardFromHost(generation: generation, revision: revision, text: text)
-        case let .clipboardPushResult(requestID, result):
-            handleIncomingClipboardPushResult(requestID: requestID, result: result)
-        case let .frontmostApp(bundleID):
-            handleIncomingFrontmostApp(bundleID)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             break
+        }
+    }
+
+    private func applyProductivityControl(_ message: ControlMessage, token: UUID) async -> Bool {
+        switch message {
+        case let .audioState(state):
+            handleIncomingAudioState(state)
+            return true
+        case let .fileTransfer(status):
+            await handleIncomingFileTransferStatus(status)
+            return true
+        case let .clipboardFromHost(generation, revision, text):
+            handleIncomingClipboardFromHost(generation: generation, revision: revision, text: text)
+            return true
+        case let .clipboardPushResult(requestID, result):
+            handleIncomingClipboardPushResult(requestID: requestID, result: result)
+            return true
+        case let .frontmostApp(bundleID):
+            handleIncomingFrontmostApp(bundleID)
+            return true
+        case let .powerActionResult(result):
+            handleIncomingPowerActionResult(result, token: token)
+            return true
+        default:
+            return false
         }
     }
 

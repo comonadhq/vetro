@@ -187,6 +187,8 @@ extension WorkspaceStore {
             return
         }
         let wasConnected = connectionState.isConnected
+        let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
+        let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
@@ -211,7 +213,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         await stopClientProductivityForSessionEnd()
         resetDisplayFocusStateForSessionEnd(
-            preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? allowAutoFailover
+            preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
         )
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
@@ -226,7 +228,7 @@ extension WorkspaceStore {
         await existing?.close()
         let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
-           allowAutoFailover, wasConnected, let droppedHostRecord {
+           effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {
             beginAutomaticFailover(for: droppedHostRecord, reason: reason)
         }
     }
