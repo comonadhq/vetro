@@ -218,6 +218,25 @@ struct DeckMoreMenuButton: View {
                     .disabled(!store.isEffectiveInputEnabled)
                 }
             }
+            Section("Mac") {
+                Button {
+                    Task { await store.openResourceSheet() }
+                } label: {
+                    Label("Mac Resources", systemImage: "gauge.with.dots.needle.33percent")
+                }
+                if store.canControlHostPower {
+                    Button {
+                        Task { await store.requestLockMac() }
+                    } label: {
+                        Label("Lock Mac", systemImage: "lock")
+                    }
+                    Button(role: .destructive) {
+                        store.presentSleepConfirmation()
+                    } label: {
+                        Label("Sleep Mac…", systemImage: "moon.zzz")
+                    }
+                }
+            }
             if actions.contains(.disconnect) {
                 Section {
                     menuButton(.disconnect)

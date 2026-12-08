@@ -158,7 +158,7 @@ struct ClientFailoverEdgeRegressionTests {
             lastConnectedAtUnixSeconds: nil
         )
         let dialed = Mutex<[String]>([])
-        let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
+        let revokePayload = try ControlMessage.revokeSession(reason: .peerRevoked).encode()
         let revokeFrame = try WireFrame(channel: .control, payload: revokePayload)
         let dialer = ClientRouteDialer(
             clientDeviceName: "iPhone",
@@ -197,7 +197,7 @@ struct ClientFailoverEdgeRegressionTests {
             Issue.record("Expected .revoked outcome, got \(outcome)")
             return
         }
-        #expect(reason == "owner revoked")
+        #expect(reason == .peerRevoked)
         #expect(dialed.withLock { $0 } == ["cf-named"])
     }
 

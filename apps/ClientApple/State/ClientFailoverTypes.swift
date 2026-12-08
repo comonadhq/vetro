@@ -112,12 +112,29 @@ struct EstablishedFailoverSession: Sendable {
     let framesBeforeWelcome: [WireFrame]
 }
 
+extension RevokeSessionReason {
+    var clientMessage: String {
+        switch self {
+        case .peerRevoked:
+            "This Mac revoked access for this device. Pair again to reconnect."
+        case .hostSleeping:
+            "This Mac went to sleep."
+        case .hostStopped:
+            "This Mac stopped hosting."
+        case .sessionPreempted:
+            "Another Session replaced this connection."
+        case .policyDenied:
+            "Access was denied by this Mac's policy."
+        }
+    }
+}
+
 enum FailoverCycleOutcome: Sendable {
     case connected(EstablishedFailoverSession)
     case noEligibleRoutes(routeDenial: RouteDenial?)
     case hostWideRejected(NetworkAdapterError)
     case incompatibleProtocolVersion(UInt16)
-    case revoked(String)
+    case revoked(RevokeSessionReason)
     case cancelled
     case failed(String?, routeDenial: RouteDenial?)
 }

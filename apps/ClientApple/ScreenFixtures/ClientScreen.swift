@@ -17,6 +17,7 @@
         case gestureGuide = "gesture-guide"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
+        case macResources = "mac-resources"
         case deviceGroups = "device-groups"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -78,6 +79,7 @@
             case .gestureGuide: SheetFixture.gestureGuide
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
+            case .macResources: ResourcesFixture.macResources
             case .deviceGroups: SheetFixture.deviceGroups
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

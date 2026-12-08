@@ -229,6 +229,7 @@ public actor HostSessionArbiter {
     var listenerEpochs: [UUID: UInt64] = [:]
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
+    var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var liveSessionIDs: Set<UUID> = []
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
@@ -236,7 +237,7 @@ public actor HostSessionArbiter {
     var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
     var quicBulkSpaceWaiters: [UUID: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
-    var controlWriterTasks: [UUID: Task<Void, Never>] = [:]
+    var controlWriterTasks: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
     static let defaultMaxPendingFrameActions = 256
 
     var maxPendingFrameActions = defaultMaxPendingFrameActions
@@ -415,22 +416,36 @@ public actor HostSessionArbiter {
     }
 
     public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
-        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
-            throw .connectionClosed
+        if var active = activeConnection, sessionID == nil || active.id == sessionID {
+            do {
+                try active.stateMachine.setInputEnabled(enabled)
+            } catch {
+                throw .protocolViolation(error)
+            }
+            activeConnection = active
+            return
         }
-        do {
-            try active.stateMachine.setInputEnabled(enabled)
-        } catch {
-            throw .protocolViolation(error)
+        if let sessionID, var displaced = displacedConnections[sessionID] {
+            do {
+                try displaced.stateMachine.setInputEnabled(enabled)
+            } catch {
+                throw .protocolViolation(error)
+            }
+            displacedConnections[sessionID] = displaced
+            return
         }
-        activeConnection = active
+        throw .connectionClosed
     }
 
     public func revokePeer(
         publicKey: NoisePublicKey,
-        reason: String = "peer revoked"
+        reason: RevokeSessionReason = .peerRevoked
     ) async throws(NetworkAdapterError) {
         try await revokePeerWithDurableMark(publicKey: publicKey, reason: reason)
+    }
+
+    public func endActiveSession(sessionID: UUID, reason: RevokeSessionReason) async {
+        await disconnectSession(sessionID: sessionID, reason: reason)
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {

@@ -203,8 +203,10 @@ struct MessageCodecLawTests {
         )
         #expect(try AudioFramePacket.decode(audio.encode()) == audio)
     }
+}
 
-    private static var sampleControlMessages: [ControlMessage] {
+private extension MessageCodecLawTests {
+    static var sampleControlMessages: [ControlMessage] {
         let requestID = UUID(uuidString: "00000000-0000-4000-8000-000000000042") ?? UUID()
         guard let identity = try? WindowIdentity(windowID: 99, ownerPID: 512, catalogRevision: 4),
               let viewport = try? ViewportPixels(width: 2360, height: 1640),
@@ -246,6 +248,16 @@ struct MessageCodecLawTests {
                   surfaceRevision: 0,
                   surface: .unavailable(.noDisplays),
                   rejection: .virtualDisplayUnavailable
+              ),
+              let resourceSnapshot = try? HostResourceSnapshot(
+                  cpuUsagePermille: 350,
+                  memoryUsedBytes: 8_000_000_000,
+                  memoryAvailableBytes: 8_000_000_000,
+                  memoryTotalBytes: 16_000_000_000,
+                  diskAvailableBytes: 120_000_000_000,
+                  diskTotalBytes: 512_000_000_000,
+                  uptimeSeconds: 12345,
+                  battery: HostBatteryState(percent: 78, isCharging: false)
               )
         else {
             return []
@@ -275,7 +287,13 @@ struct MessageCodecLawTests {
             .clipboardPushResult(requestID: requestID, .applied),
             .frontmostApp(try? FrontmostAppBundleID("com.apple.Terminal")),
             .frontmostApp(nil),
-            .revokeSession(reason: "owner revoked device"),
+            .revokeSession(reason: .peerRevoked),
+            .revokeSession(reason: .hostSleeping),
+            .lockMac(requestID: requestID),
+            .sleepMac(requestID: requestID),
+            .powerActionResult(PowerActionResult(requestID: requestID, action: .lock, status: .done)),
+            .setResourceWatch(enabled: true),
+            .resourceSnapshot(resourceSnapshot),
             .configureVirtualDisplay(
                 requestID: requestID,
                 request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)

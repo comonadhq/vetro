@@ -1,6 +1,14 @@
 import CoreProtocol
 import Foundation
 
+public enum ActiveSessionSleepOutcome: Equatable, Sendable {
+    case sessionUnavailable
+    case inputDisabled
+    case hostDisarmed
+    case sleepRejected
+    case sleepAccepted
+}
+
 extension HostSessionArbiter {
     func invalidateListener(_ listenerID: UUID) async {
         listenerEpochs.removeValue(forKey: listenerID)
@@ -26,6 +34,7 @@ extension HostSessionArbiter {
         for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
             displacedToClose.append(displaced)
             displacedConnections.removeValue(forKey: id)
+            resumeDisplacementWaiters(for: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
@@ -62,6 +71,7 @@ extension HostSessionArbiter {
         }
         for (id, displaced) in displacedConnections where displaced.transportKind == kind {
             displacedConnections.removeValue(forKey: id)
+            resumeDisplacementWaiters(for: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
@@ -85,6 +95,62 @@ extension HostSessionArbiter {
         liveSessionIDs.remove(sessionID)
         await active.mediaSender?.closeMedia()
         await active.channel.close()
+    }
+
+    public func resolvedSessionPhase(for sessionID: UUID) async -> SessionPhase? {
+        await awaitDisplacementResolution(for: sessionID)
+        return sessionPhase(for: sessionID)
+    }
+
+    public func sendFrameAfterPendingReconnect(
+        _ frame: WireFrame,
+        forSession sessionID: UUID
+    ) async throws(NetworkAdapterError) {
+        await awaitDisplacementResolution(for: sessionID)
+        try await sendFrame(frame, forSession: sessionID)
+    }
+
+    public func tryPerformSleepForActiveSession(
+        sessionID: UUID,
+        performIfAuthorized: @Sendable () -> Bool?
+    ) async -> ActiveSessionSleepOutcome {
+        await awaitDisplacementResolution(for: sessionID)
+        guard let active = activeConnection,
+              active.id == sessionID,
+              active.stateMachine.hasExchangedHello
+        else {
+            return .sessionUnavailable
+        }
+        guard case .active(_, inputEnabled: true, _) = active.stateMachine.phase else {
+            return .inputDisabled
+        }
+        guard let accepted = performIfAuthorized() else {
+            return .hostDisarmed
+        }
+        return accepted ? .sleepAccepted : .sleepRejected
+    }
+
+    func displacementWaiterCount(for sessionID: UUID) -> Int {
+        displacementWaiters[sessionID]?.count ?? 0
+    }
+
+    func awaitDisplacementResolution(for sessionID: UUID) async {
+        while displacedConnections[sessionID] != nil {
+            await withCheckedContinuation { continuation in
+                if displacedConnections[sessionID] == nil {
+                    continuation.resume()
+                } else {
+                    displacementWaiters[sessionID, default: []].append(continuation)
+                }
+            }
+        }
+    }
+
+    func resumeDisplacementWaiters(for sessionID: UUID) {
+        let waiters = displacementWaiters.removeValue(forKey: sessionID) ?? []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     public func tunnelCongestion(forSession sessionID: UUID) async -> TunnelCongestionSample? {
@@ -214,7 +280,8 @@ extension HostSessionArbiter {
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             false
         }
     }
@@ -301,7 +368,7 @@ extension HostSessionArbiter {
     }
 
     func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
-        controlWriterTasks.removeValue(forKey: sessionID)?.cancel()
+        controlWriterTasks.removeValue(forKey: sessionID)?.task.cancel()
         resumeControlSendWaiter(for: sessionID)
         clearQuicMediaState(for: sessionID, cause: cause)
         let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
@@ -314,12 +381,19 @@ extension HostSessionArbiter {
         guard controlWriterTasks[sessionID] == nil else {
             return
         }
-        controlWriterTasks[sessionID] = Task { [weak self] in
-            await self?.runHostControlWriter(for: sessionID)
+        let writerID = UUID()
+        let task = Task<Void, Never> { [weak self] in
+            await self?.runHostControlWriter(for: sessionID, writerID: writerID)
         }
+        controlWriterTasks[sessionID] = (id: writerID, task: task)
     }
 
-    private func runHostControlWriter(for sessionID: UUID) async {
+    private func runHostControlWriter(for sessionID: UUID, writerID: UUID) async {
+        defer {
+            if controlWriterTasks[sessionID]?.id == writerID {
+                controlWriterTasks.removeValue(forKey: sessionID)
+            }
+        }
         while !Task.isCancelled {
             guard let item = await nextQueuedHostControlSend(for: sessionID) else {
                 return
@@ -380,6 +454,10 @@ extension HostSessionArbiter {
 
     private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
         while !Task.isCancelled {
+            if displacedConnections[sessionID] != nil {
+                await awaitDisplacementResolution(for: sessionID)
+                continue
+            }
             if var queue = controlSendQueues[sessionID], !queue.isEmpty {
                 let first = queue.removeFirst()
                 controlSendQueues[sessionID] = queue
@@ -394,7 +472,8 @@ extension HostSessionArbiter {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let hasPendingControl = !(controlSendQueues[sessionID]?.isEmpty ?? true)
                 let hasPendingMedia = hasPendingQuicMedia(for: sessionID)
-                if Task.isCancelled || activeConnection?.id != sessionID || hasPendingControl || hasPendingMedia {
+                let sessionLost = activeConnection?.id != sessionID && displacedConnections[sessionID] == nil
+                if Task.isCancelled || sessionLost || hasPendingControl || hasPendingMedia {
                     continuation.resume()
                 } else {
                     controlSendWaiters[sessionID] = continuation

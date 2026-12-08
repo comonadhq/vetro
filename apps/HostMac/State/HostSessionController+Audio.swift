@@ -3,6 +3,28 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+struct HostProductivityServices {
+    let pasteboard: (any HostPasteboardAccessing)?
+    let clipboardPollInterval: Duration
+    let clipboardClock: any Clock<Duration>
+    let frontmostAppObserver: (any FrontmostApplicationObserving)?
+    let gestureShortcutReader: (any SymbolicHotKeyReading)?
+
+    init(
+        pasteboard: (any HostPasteboardAccessing)? = nil,
+        clipboardPollInterval: Duration = .milliseconds(350),
+        clipboardClock: any Clock<Duration> = ContinuousClock(),
+        frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
+        gestureShortcutReader: (any SymbolicHotKeyReading)? = nil
+    ) {
+        self.pasteboard = pasteboard
+        self.clipboardPollInterval = clipboardPollInterval
+        self.clipboardClock = clipboardClock
+        self.frontmostAppObserver = frontmostAppObserver
+        self.gestureShortcutReader = gestureShortcutReader
+    }
+}
+
 struct PendingBulkDispatch {
     let frame: BulkFrame
     let sessionID: UUID

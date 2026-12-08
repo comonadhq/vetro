@@ -9,7 +9,7 @@ struct ClipboardAndShortcutPolicyTests {
 
     @Test("Protocol v8 rejects v7 and round-trips tag 9 and tags 22 to 25 [control:wire-b05-s3-v8]")
     func protocolV8ControlsRoundTripAndRejectV7() throws {
-        #expect(ControlMessage.currentProtocolVersion == 8)
+        #expect(ControlMessage.currentProtocolVersion >= 8)
 
         let xcodeBundle = try FrontmostAppBundleID("com.apple.dt.Xcode")
         let messages: [(tag: UInt8, message: ControlMessage)] = [

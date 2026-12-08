@@ -106,28 +106,6 @@ struct ActivePairingOffer: Equatable, Sendable {
     }
 }
 
-struct HostProductivityServices {
-    let pasteboard: (any HostPasteboardAccessing)?
-    let clipboardPollInterval: Duration
-    let clipboardClock: any Clock<Duration>
-    let frontmostAppObserver: (any FrontmostApplicationObserving)?
-    let gestureShortcutReader: (any SymbolicHotKeyReading)?
-
-    init(
-        pasteboard: (any HostPasteboardAccessing)? = nil,
-        clipboardPollInterval: Duration = .milliseconds(350),
-        clipboardClock: any Clock<Duration> = ContinuousClock(),
-        frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
-        gestureShortcutReader: (any SymbolicHotKeyReading)? = nil
-    ) {
-        self.pasteboard = pasteboard
-        self.clipboardPollInterval = clipboardPollInterval
-        self.clipboardClock = clipboardClock
-        self.frontmostAppObserver = frontmostAppObserver
-        self.gestureShortcutReader = gestureShortcutReader
-    }
-}
-
 struct PendingManualSASWaiter {
     let ticketID: Data
     let attemptID: UUID
@@ -181,6 +159,7 @@ final class HostSessionController {
     let pairingRegistry = PairingRegistry()
 
     var productivity = HostProductivityState()
+    var power: HostPowerState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -271,6 +250,7 @@ final class HostSessionController {
         tunnelCongestionSampleInterval: Duration = .milliseconds(250),
         remoteSetupClock: any Clock<Duration> = ContinuousClock(),
         productivityServices: HostProductivityServices = HostProductivityServices(),
+        powerServices: HostPowerServices = HostPowerServices(),
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -308,6 +288,7 @@ final class HostSessionController {
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         gestureShortcutReader = productivityServices.gestureShortcutReader
             ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
+        power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
@@ -394,7 +375,9 @@ final class HostSessionController {
         hostingStopTask = stopTask
         await awaitPriorHostingStop(stopTask, deadline: isBounded ? deadline : nil)
     }
+}
 
+extension HostSessionController {
     @discardableResult
     func beginPairing(
         mode: PairingChannelMode,
@@ -445,9 +428,7 @@ final class HostSessionController {
         activePairingOffer = offer
         return offer
     }
-}
 
-extension HostSessionController {
     private func installServer(with staticKey: NoisePrivateKey) {
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??

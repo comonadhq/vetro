@@ -279,7 +279,7 @@ private extension ClientFailoverInvalidationTests {
         await store.loadPairedHosts()
         try await store.connect(to: record, preferredRoute: .localNetwork(host: "192.168.1.30", port: 54321))
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
-        let revokePayload = try ControlMessage.revokeSession(reason: "Peer revoked").encode()
+        let revokePayload = try ControlMessage.revokeSession(reason: .peerRevoked).encode()
         try await activeTransport.enqueueInbound(WireFrame(channel: .control, payload: revokePayload))
         try await waitUntilFailoverCondition { store.connectionState == .disconnected }
         try await Task.sleep(for: .milliseconds(50))
@@ -405,7 +405,7 @@ extension ClientFailoverInvalidationTests {
         let hookFlag = HookFlag()
         await server.setMediaReadySendHook { () async throws(NetworkAdapterError) in
             await hookFlag.mark()
-            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: "revoked before ack timeout")
+            try? await arbiter.revokePeer(publicKey: clientKey.publicKey, reason: .peerRevoked)
             try? await Task.sleep(for: .seconds(3))
         }
         let port = try await server.listen(port: 0)

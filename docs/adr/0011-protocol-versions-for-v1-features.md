@@ -47,6 +47,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-08: B05/S3 raises `ControlMessage.currentProtocolVersion` from 7 to 8. `ControlMessage` replaces tag 9 (`clipboardText`) with `clipboardFromHost(generation, revision, text)` with no second clipboard path and allocates reserved tags 22 to 25 (`setClipboardSync(enabled, generation)`, `clipboardPush`, `clipboardPushResult`, `frontmostApp`). `frontmostApp` carries only `FrontmostAppBundleID?` up to 256 UTF-8 bytes and no window title. Version 7 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(7)`.
 
+> Amended 2026-12-08: B14/S1 raises `ControlMessage.currentProtocolVersion` from 8 to 9. `ControlMessage` replaces free-text `revokeSession(reason:)` at tag 10 with typed `RevokeSessionReason` (`1...5`: `peerRevoked`, `hostSleeping`, `hostStopped`, `sessionPreempted`, `policyDenied`) carrying zero free text, and allocates reserved tags 28 to 32 (`lockMac`, `sleepMac`, `powerActionResult`, `setResourceWatch`, `resourceSnapshot`). `SessionStateMachine` enforces Client-to-Host vs Host-to-Client direction and post-negotiation (`hasExchangedHello`) gating on tags 28 to 32. Version 8 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(8)`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

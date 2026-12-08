@@ -90,7 +90,7 @@ struct DualWebSocketReliabilityTests {
         defer { Task { await client.close() } }
         let sessionID = try #require(await arbiter.waitForActiveSessionID())
 
-        let revokePayload = try ControlMessage.revokeSession(reason: "owner revoked").encode()
+        let revokePayload = try ControlMessage.revokeSession(reason: .peerRevoked).encode()
         try await arbiter.sendFrame(WireFrame(channel: .control, payload: revokePayload), forSession: sessionID)
         let revokeQueued = await waitForCondition(timeout: .seconds(2)) {
             await client.queuedControlFrameCount == 1
@@ -105,7 +105,7 @@ struct DualWebSocketReliabilityTests {
 
         let received = try await client.receiveFrame()
         #expect(received.channel == .control)
-        #expect(try ControlMessage.decode(received.payload) == .revokeSession(reason: "owner revoked"))
+        #expect(try ControlMessage.decode(received.payload) == .revokeSession(reason: .peerRevoked))
     }
 
     @Test("Dual-WSS probe enforces one overall deadline across multi-phase handshake steps")

@@ -11,6 +11,9 @@ extension ControlMessage {
         if try encodeClipboardAndShortcutMessage(&writer) {
             return
         }
+        if try encodePowerAndResourcesMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -36,14 +39,15 @@ extension ControlMessage {
             writer.writeUInt64(timestampMs)
         case let .revokeSession(reason):
             writer.writeUInt8(Tag.revokeSession.rawValue)
-            try writer.writeString(reason, maxBytes: Self.maxReasonBytes)
+            writer.writeUInt8(reason.rawValue)
         case let .clientSignInRequest(url):
             writer.writeUInt8(Tag.clientSignInRequest.rawValue)
             try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             return false
         }
         return true
@@ -88,7 +92,8 @@ extension ControlMessage {
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             break
         }
     }
@@ -103,32 +108,40 @@ extension ControlMessage {
         if let clipboardOrShortcut = try decodeClipboardAndShortcutBody(tag: tag, reader: &reader) {
             return clipboardOrShortcut
         }
+        if let powerOrResource = try decodePowerAndResourcesBody(tag: tag, reader: &reader) {
+            return powerOrResource
+        }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
 
     private static func decodeCoreBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
         switch tag {
         case .hello:
-            try decodeHello(&reader)
+            return try decodeHello(&reader)
         case .welcome:
-            try decodeWelcome(&reader)
+            return try decodeWelcome(&reader)
         case .setInputEnabled:
-            try .setInputEnabled(reader.readBool())
+            return try .setInputEnabled(reader.readBool())
         case .requestKeyframe:
-            .requestKeyframe
+            return .requestKeyframe
         case .ping:
-            try .ping(timestampMs: reader.readUInt64())
+            return try .ping(timestampMs: reader.readUInt64())
         case .pong:
-            try .pong(timestampMs: reader.readUInt64())
+            return try .pong(timestampMs: reader.readUInt64())
         case .revokeSession:
-            try .revokeSession(reason: reader.readString(maxBytes: maxReasonBytes))
+            let raw = try reader.readUInt8()
+            guard let reason = RevokeSessionReason(rawValue: raw) else {
+                throw .valueOutOfRange("unknown revoke session reason \(raw)")
+            }
+            return .revokeSession(reason: reason)
         case .clientSignInRequest:
-            try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
+            return try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
-            nil
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+            return nil
         }
     }
 
@@ -155,7 +168,8 @@ extension ControlMessage {
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

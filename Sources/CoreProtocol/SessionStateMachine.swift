@@ -26,7 +26,7 @@ public enum SessionAction: Equatable, Sendable {
     case acceptControl(ControlMessage)
     case acceptInput(SurfaceInput)
     case acceptMedia(SessionMediaAction)
-    case terminate(reason: String)
+    case terminate(reason: RevokeSessionReason)
 }
 
 public struct SessionStateMachine: Equatable, Sendable {
@@ -121,14 +121,15 @@ public struct SessionStateMachine: Equatable, Sendable {
             phase = .active(peerID: peerID, inputEnabled: nextEnabled, activeDisplayID: displayID)
             return .acceptControl(message)
         case let .revokeSession(reason):
-            phase = .closed(reason: reason)
+            phase = .closed(reason: reason.label)
             return .terminate(reason: reason)
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardFromHost, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientSignInRequest, .clientActivity, .setAudioEnabled,
              .audioState, .fileTransfer, .setClipboardSync, .clipboardPush,
-             .clipboardPushResult, .frontmostApp:
+             .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             return .acceptControl(message)
         }
     }
@@ -151,10 +152,12 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .lockMac, .sleepMac, .setResourceWatch:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
-             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp:
+             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
+             .powerActionResult, .resourceSnapshot:
             false
         }
     }
@@ -163,11 +166,13 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch message {
         case .welcome, .setInputEnabled, .displaysUpdated, .windowList,
              .surfaceChanged, .ping, .pong, .revokeSession,
-             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp:
+             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
+             .powerActionResult, .resourceSnapshot:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .lockMac, .sleepMac, .setResourceWatch:
             false
         }
     }
@@ -177,7 +182,8 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .welcome, .ping, .pong, .revokeSession:
             true
         case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,

@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "change": "b14-s1-host-power-resources",
+  "base": "5b9cf429e2e4145eef605a9d39893514f5db625b",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+Codec.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+PowerResourcesCodec.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ProductivityCodec.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/PowerAndResourcesTypes.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+PairingSaves.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/PowerResourcesFuzz.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/AuthenticatedRejectionTests.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketReliabilityTests.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/HostArbiterSleepGuardTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Resources.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientFailoverTypes.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Failover.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Power.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Resources.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/ResourceSheetView.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientFailoverEdgeRegressionTests.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientFailoverInvalidationTests.swift",
+      "obligation": "REVOKE-CODE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPowerControlTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientResourceViewTests.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/HostMac/Power/HostResourceSampler.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/HostMac/Power/HostSessionHold.swift",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Audio.swift",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Power.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Resources.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPowerControlTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostResourceSnapshotTests.swift",
+      "obligation": "RES-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSessionHoldTests.swift",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "WIRE-POWER-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "docs/reference/b14-s1-power-resources-contract.md",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "formal/HostSession.cfg",
+      "obligation": "HOLD-1"
+    },
+    {
+      "path": "formal/HostSession.tla",
+      "obligation": "HOLD-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Power/HostSessionHold.swift",
+      "symbol": "HostSessionHold"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Session Hold"
+    ],
+    "invariants": [
+      {
+        "name": "A power hold exists only while its Session is active, and each end path releases it",
+        "modelRef": "NoHoldWithoutActiveSession"
+      },
+      {
+        "name": "An active peer is always an authorized paired peer",
+        "modelRef": "ActivePeerIsAuthorized"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HOLD-1",
+        "WIRE-POWER-1",
+        "REVOKE-CODE-1",
+        "POWER-1",
+        "RES-1",
+        "SITE-OFFER-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostResourceSnapshot",
+        "link": {
+          "path": "Sources/CoreProtocol/PowerAndResourcesTypes.swift",
+          "symbol": "HostResourceSnapshot"
+        }
+      },
+      {
+        "name": "ResourceDisplayMetric",
+        "link": {
+          "path": "apps/ClientApple/UI/ResourceSheetView.swift",
+          "symbol": "ResourceDisplayMetric"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "metrics",
+        "from": "HostResourceSnapshot",
+        "to": "ResourceDisplayMetric",
+        "link": {
+          "path": "apps/ClientApple/UI/ResourceSheetView.swift",
+          "symbol": "metrics"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on RevokeSessionReason, PowerActionResult, HostBatteryState, HostResourceSnapshot, HostCPUTickSample, HostMemoryPageSample, and ResourceDisplayMetric",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/UI/ResourceSheetView.swift"
+  },
+  "abstraction": {
+    "hides": "IOKit power assertions, runtime dlopen/dlsym lock screen invocation, IOPMSleepSystem calls, Mach host_processor_info and host_statistics64 calls, and IOPS battery queries behind Sendable port protocols and pure calculator/wire types",
+    "callersKnow": [
+      "HostSessionHold acquires system and display idle-sleep assertions keyed by sessionID, releases only display on lock, and releases every hold on disconnect, revoke, preemption, sleep, Stop Hosting, or deinit",
+      "ControlMessage v9 encodes tags 28 to 32 and 2-byte typed revokeSession codes with zero free text, enforced by SessionStateMachine direction and negotiation checks",
+      "HostSessionController+Power refuses lock and sleep in view-only, forced view-only, and pre-handshake states with zero power port calls",
+      "HostResourceCalculator computes available memory from free, inactive, speculative, and purgeable pages, and HostSessionController+Resources streams only while watch is enabled"
+    ],
+    "deletionTest": "Removing HostSessionHold lets the Mac sleep mid-Session or leak IOKit assertions across same-key preemption. Removing HostPowerControlPort couples HostSessionController directly to live macOS sleep and lock APIs. Removing typed RevokeSessionReason lets free-text revoke strings break Client sleep no-redial detection.",
+    "alternatives": [
+      {
+        "name": "Track a single boolean keep-awake flag on HostSessionController",
+        "rejectedBecause": "B14 D6 requires sessionID-keyed holds because same-key reconnect preempts the older Session and must drop the older hold without leaking"
+      },
+      {
+        "name": "Keep free English text in revokeSession tag 10 and parse substrings on the Client",
+        "rejectedBecause": "B14 D17 replaces tag 10 with typed 1-byte RevokeSessionReason codes so sleep detection and Client copy never depend on English string matching"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Power.swift",
+          "symbol": "acquireSessionHold"
+        },
+        "modelAction": "PairClient"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Power.swift",
+          "symbol": "releaseSessionHold"
+        },
+        "modelAction": "DisconnectActive"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Power.swift",
+          "symbol": "handleSleepMac"
+        },
+        "modelAction": "SleepActive"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Power.swift",
+          "symbol": "releaseAllSessionHolds"
+        },
+        "modelAction": "StopHosting"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits IOKit assertion handle integers, dlopen lock verification polling, Mach CPU and VM page math, and binary wire encoding; HostSessionHoldTests, HostPowerControlTests, HostResourceSnapshotTests, PowerAndResourcesProtocolTests, and VetroFuzz verify those concrete details",
+      "The TLA+ model omits SwiftUI sheet rendering and confirmation dialogs; ClientPowerControlTests, ClientResourceViewTests, and gallery PNG exports verify the Client UI"
+    ]
+  },
+  "model": {
+    "module": "formal/HostSession.tla",
+    "config": "formal/HostSession.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two clients (c1, c2), two pairing ticket IDs (1, 2), single activePeer and sessionHold slots, boolean inputEnabled, and seven lastError values"
+    ],
+    "fairness": [
+      "WF_vars(ExpireTicket)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "ActivePeerIsAuthorized",
+      "NoHoldWithoutActiveSession",
+      "SingleUsePairingTicket"
+    ],
+    "properties": [
+      "TicketEventuallyEnds"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostSession.tla",
+    "action": "DisconnectActive",
+    "original": "DisconnectActive ==\n    /\\ activePeer # \"none\"\n    /\\ activePeer' = \"none\"\n    /\\ sessionHold' = \"none\"\n",
+    "replacement": "DisconnectActive ==\n    /\\ activePeer # \"none\"\n    /\\ activePeer' = \"none\"\n    /\\ sessionHold' = sessionHold\n",
+    "defect": "Leaving sessionHold unchanged on DisconnectActive leaves a Host power assertion held with no active Session",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoHoldWithoutActiveSession"
+    }
+  },
+  "limits": [
+    "The finite model checks Session Hold ownership across pairing, reconnect preemption, view-only toggling, revocation, disconnect, sleep, and Stop Hosting across 236 distinct states; the negative control verifies NoHoldWithoutActiveSession catches leaked holds on disconnect.",
+    "Protocol v9 wire encoding, VetroFuzz mutation testing (25,000 iterations), view-only refusal with zero power port calls, deterministic 2-second resource streaming, Client sleep no-redial, and Mac Resources UI layout are verified by unit, integration, and gallery tests.",
+    "Two-device physical hardware walk of keep-awake past idle timers, live Lock Screen, live Mac sleep, and live CPU updates runs in owner walk C after B14/S2 merges."
+  ]
+}

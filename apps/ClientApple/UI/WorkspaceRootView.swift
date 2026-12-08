@@ -83,6 +83,8 @@ struct WorkspaceRootView: View {
                 || store.displayFocusState.isDisplayFocusSheetPresented
                 || store.activeGestureSheet != nil
                 || store.isToolbarEditorPresented
+                || store.isResourceSheetPresented
+                || store.isSleepConfirmationPresented
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
                 || store.upgradePromptReason != nil)
@@ -125,45 +127,7 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
-                VStack {
-                    FailoverStatusBannerView(store: store)
-                    Spacer()
-                }
-                .zIndex(5)
-            } else if let notice = store.displayFocusState.surfaceNoticeBanner,
-                      store.connectionState.isConnected,
-                      !store.faceIDLockController.shouldBlockVideoFrames {
-                VStack {
-                    surfaceNoticeBanner(notice)
-                    Spacer()
-                }
-                .zIndex(5)
-            } else if let transferText = store.fileTransferProgress.summaryText,
-                      store.connectionState.isConnected,
-                      !store.faceIDLockController.shouldBlockVideoFrames {
-                VStack {
-                    fileTransferBanner(transferText)
-                    Spacer()
-                }
-                .zIndex(5)
-            } else if let dictationText = store.dictationState.bannerText,
-                      store.connectionState.isConnected,
-                      !store.faceIDLockController.shouldBlockVideoFrames {
-                VStack {
-                    dictationBanner(dictationText)
-                    Spacer()
-                }
-                .zIndex(5)
-            } else if let clipText = store.clipboardPushStatus.noticeText,
-                      store.connectionState.isConnected,
-                      !store.faceIDLockController.shouldBlockVideoFrames {
-                VStack {
-                    clipboardStatusBanner(clipText)
-                    Spacer()
-                }
-                .zIndex(5)
-            }
+            statusBannersOverlay
 
             if store.faceIDLockController.shouldBlockVideoFrames {
                 PrivacyLockOverlayView(store: store)
@@ -231,6 +195,20 @@ struct WorkspaceRootView: View {
         }
         .sheet(
             isPresented: Binding(
+                get: { !isPrivacyLocked && store.isResourceSheetPresented },
+                set: { presented in
+                    if !presented {
+                        Task { await store.closeResourceSheet() }
+                    }
+                }
+            )
+        ) {
+            ResourceSheetView(store: store, hostName: connectedHostDisplayName) {
+                Task { await store.closeResourceSheet() }
+            }
+        }
+        .sheet(
+            isPresented: Binding(
                 get: { !isPrivacyLocked && store.displayFocusState.isDisplayFocusSheetPresented },
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
             )
@@ -293,6 +271,27 @@ struct WorkspaceRootView: View {
                 Task { await store.sendFile(at: url) }
             }
         }
+        .confirmationDialog(
+            "Put Mac to Sleep?",
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.isSleepConfirmationPresented },
+                set: { presented in
+                    if !presented {
+                        store.dismissSleepConfirmation()
+                    }
+                }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Sleep Mac", role: .destructive) {
+                Task { await store.requestSleepMac() }
+            }
+            Button("Cancel", role: .cancel) {
+                store.dismissSleepConfirmation()
+            }
+        } message: {
+            Text("Putting this Mac to sleep ends the active Session.")
+        }
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
             if isBlocked {
                 dismissAllSheetsForLock()
@@ -324,9 +323,71 @@ struct WorkspaceRootView: View {
         }
         return store.pairedHosts.first { $0.publicKeyHex == activeKey }
     }
+
+    var connectedHostDisplayName: String {
+        if case let .connected(hostName, _, _) = store.connectionState {
+            return hostName
+        }
+        return activeHost?.hostName ?? "Mac"
+    }
 }
 
 private extension WorkspaceRootView {
+    @ViewBuilder
+    var statusBannersOverlay: some View {
+        if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                FailoverStatusBannerView(store: store)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let notice = store.displayFocusState.surfaceNoticeBanner,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                surfaceNoticeBanner(notice)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let transferText = store.fileTransferProgress.summaryText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                fileTransferBanner(transferText)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let dictationText = store.dictationState.bannerText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dictationBanner(dictationText)
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let clipText = store.clipboardPushStatus.noticeText,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
+                    store.dismissClipboardPushStatus()
+                }
+                Spacer()
+            }
+            .zIndex(5)
+        } else if let powerText = store.lastPowerActionNotice,
+                  store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            VStack {
+                dismissibleStatusBanner(powerText, systemImage: "power") {
+                    store.clearPowerActionNotice()
+                }
+                Spacer()
+            }
+            .zIndex(5)
+        }
+    }
+
     func unlockedSheetBinding(_ flag: Binding<Bool>) -> Binding<Bool> {
         Binding(
             get: { !isPrivacyLocked && flag.wrappedValue },
@@ -373,6 +434,8 @@ private extension WorkspaceRootView {
         store.displayFocusState.isDisplayFocusSheetPresented = false
         store.dismissGestureSheet(markFirstRunDismissed: false)
         store.dismissToolbarEditor()
+        Task { await store.closeResourceSheet() }
+        store.dismissSleepConfirmation()
         store.upgradePromptReason = nil
     }
 

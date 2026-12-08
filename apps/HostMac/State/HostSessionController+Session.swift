@@ -94,6 +94,7 @@ extension HostSessionController {
         case let .connected(session):
             await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
+            power.sleepGate.disarm(ifMatching: sessionID)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -116,18 +117,9 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: session.sessionID)
             return
         }
-        let previousSessionID = activeSessionID
-        recheckGestureShortcuts()
-        stopTunnelCongestionSampler()
-        let previousGrant = detachAndBeginRevokingFileWriteGrant()
-        activeSessionID = session.sessionID
-        activeTransportKind = session.transportKind
-        activeSessionWelcomeSent = false
-        surfaceState.resetForNewSession()
-        activePeerPublicKey = session.peerPublicKey
-        activeShortAuthenticationString = session.shortAuthenticationString
-        activePairingOffer = nil
+        let (previousSessionID, previousGrant) = activateIncomingSessionState(session)
         if let previousSessionID, previousSessionID != session.sessionID {
+            releaseSessionHold(for: previousSessionID)
             endSignInApproval(of: previousSessionID)
             await retireSessionSurface(previousSessionID, releaseInputReason: nil, revokedGrant: previousGrant)
         }
@@ -231,6 +223,9 @@ extension HostSessionController {
         if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
             return
         }
+        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+            return
+        }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
@@ -251,7 +246,8 @@ extension HostSessionController {
         case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardFromHost,
              .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer,
-             .clipboardPushResult, .frontmostApp:
+             .clipboardPushResult, .frontmostApp, .lockMac, .sleepMac, .powerActionResult,
+             .setResourceWatch, .resourceSnapshot:
             break
         }
     }
@@ -334,6 +330,7 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
+        acquireSessionHold(for: sessionID)
         refreshFileWriteAuthorityGate()
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
@@ -345,10 +342,31 @@ extension HostSessionController {
         }
     }
 
+    private func activateIncomingSessionState(
+        _ session: AuthenticatedPeerSession
+    ) -> (previousSessionID: UUID?, previousGrant: DetachedFileWriteGrant) {
+        let previousSessionID = activeSessionID
+        if let previousSessionID, previousSessionID != session.sessionID {
+            power.sleepGate.disarm(ifMatching: previousSessionID)
+        }
+        recheckGestureShortcuts()
+        stopTunnelCongestionSampler()
+        let previousGrant = detachAndBeginRevokingFileWriteGrant()
+        activeSessionID = session.sessionID
+        activeTransportKind = session.transportKind
+        activeSessionWelcomeSent = false
+        surfaceState.resetForNewSession()
+        activePeerPublicKey = session.peerPublicKey
+        activeShortAuthenticationString = session.shortAuthenticationString
+        activePairingOffer = nil
+        return (previousSessionID, previousGrant)
+    }
+
     private func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return
         }
+        releaseSessionHold(for: sessionID)
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
@@ -377,6 +395,7 @@ extension HostSessionController {
 
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
+        releaseAllSessionHolds()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
@@ -423,6 +442,7 @@ extension HostSessionController {
             throw NetworkAdapterError.noise(error)
         }
         if activePeerPublicKey == publicKey {
+            power.sleepGate.disarm()
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()

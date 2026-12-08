@@ -107,6 +107,7 @@ extension HostSessionController {
     }
 
     func markHostingStopped() -> StoppedHostingSnapshot {
+        power.sleepGate.disarm()
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         let retiringSessionID = activeSessionID
