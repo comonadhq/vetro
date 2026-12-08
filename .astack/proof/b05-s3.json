@@ -180,6 +180,10 @@
       "obligation": "PROD-DICT-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientProductivityConcurrencyTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
       "path": "apps/ClientAppleTests/ClientProductivityTestDoubles.swift",
       "obligation": "PROD-DICT-1"
     },

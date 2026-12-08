@@ -60,6 +60,7 @@ These tests also guard the criteria, with no marker:
 - `PROD-DICT-1`: "View-Only cancellation during asset preparation never opens microphone", "Queued dictation chunk does not send after View-Only cancellation ends", and "Audio session coordinator keeps playback and recording coordinated" in `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift`.
 - `PROD-DICT-1`: "CGEvent unicode chunking never splits UTF-16 surrogate pairs at the 20-unit limit" in `Tests/InputEngineTests/InputEngineTests.swift`.
 - `PROD-CLIP-1`: "Delayed pre-lock Host clipboard frame delivered after unlock is dropped" in `apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift`.
+- `PROD-CLIP-1` and `PROD-DICT-1`: "Suspended welcome never activates a clipboard generation after Privacy Lock starts", "Audio flush never reorders a background control after a later foreground resume", and "Delayed release of a cancelled dictation lease keeps the replacement microphone active" in `apps/ClientAppleTests/ClientProductivityConcurrencyTests.swift`.
 - `PROD-CLIP-1` and `PROD-SHORTCUT-1`: "Foreground lease renewal keeps unpolled clipboard changes and Privacy Lock stops app observer" in `apps/HostMacTests/HostClipboardAndShortcutTests.swift`.
 
 ## Formal model
