@@ -160,6 +160,10 @@
       "obligation": "RES-1"
     },
     {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "POWER-1"
+    },
+    {
       "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
       "obligation": "POWER-1"
     },

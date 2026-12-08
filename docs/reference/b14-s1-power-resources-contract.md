@@ -27,16 +27,16 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 - `SystemHostPowerControlPort` calls `SACLockScreenImmediate` through a runtime `dlopen` and `dlsym` shim with `Control-Command-Q` fallback. It reads `CGSSessionScreenIsLocked` and sleeps with `IOPMSleepSystem` (`apps/HostMac/Power/HostPowerControl.swift`).
 - `HostSessionController+Power` refuses lock and sleep in view-only, in forced view-only, and before negotiation with 0 power port calls (`apps/HostMac/State/HostSessionController+Power.swift`).
 - An allowed lock calls the port 1 time, waits until the screen reads locked, releases only the display hold, and sends `.done`.
-- An allowed sleep releases all holds, sends `.done`, ends the Session with `.hostSleeping`, clears Session state, and calls `sleepSystem`.
+- An allowed sleep rechecks Session ownership and permissions, releases all holds, and calls `sleepSystem`. When macOS accepts sleep, the Host sends `.done` and ends the Session with `.hostSleeping`. When macOS rejects sleep, the Host restores the Session Hold and returns `.failed`.
 - `HostResourceCalculator` computes `availableBytes` from free, inactive, speculative, and purgeable pages and clamps CPU permille to `0...1000` (`apps/HostMac/Power/HostResourceSampler.swift`).
-- `SystemHostResourceSampler` reads Mach CPU and VM counters, free space on the root volume, uptime, and optional internal battery charge (`apps/HostMac/Power/HostResourceSampler.swift`).
+- `SystemHostResourceSampler` subtracts `speculative_count` from Mach `free_count` to avoid counting speculative pages twice, and reads root volume free space, uptime, and optional internal battery charge (`apps/HostMac/Power/HostResourceSampler.swift`).
 - `HostSessionController+Resources` sends one snapshot on watch start and every 2 seconds while active, also in view-only. It sends 0 snapshots after unwatch or Session end (`apps/HostMac/State/HostSessionController+Resources.swift`).
 
 ## Client power actions, sleep no-redial, and Mac Resources sheet
 
-- `DeckMoreMacAction` shows `Mac Resources` in every connected Session and shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
-- `WorkspaceRootView` shows a confirmation dialog before it sends `sleepMac` (`apps/ClientApple/UI/WorkspaceRootView.swift`).
-- `WorkspaceStore+Power` and `WorkspaceStore+Session` stop automatic failover with 0 redials after a `.sleep` `.done` result or `.hostSleeping` revoke (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
+- `DeckBarView` shows `Mac Resources` in every connected Session and shows `Lock Mac` and `Sleep Mac` only when `canControlHostPower` is true (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
+- `WorkspaceRootView` shows a confirmation dialog before it sends `sleepMac`, and clears power notices on Dismiss or Session end (`apps/ClientApple/UI/WorkspaceRootView.swift`, `apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`).
+- `WorkspaceStore+Power`, `WorkspaceStore+Failover`, and `WorkspaceStore+Session` stop automatic failover with 0 redials from sleep confirmation until a matching failure or refusal (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/State/WorkspaceStore+Failover.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
 - `RevokeSessionReason.clientMessage` maps every typed revoke code to Client copy (`apps/ClientApple/State/ClientFailoverTypes.swift`).
 - `ResourceSheetView` and `WorkspaceStore+Resources` send `setResourceWatch(enabled: true)` on open, display 5 desktop counters or 6 laptop counters with battery, and send `setResourceWatch(enabled: false)` on close (`apps/ClientApple/UI/ResourceSheetView.swift`, `apps/ClientApple/State/WorkspaceStore+Resources.swift`).
 
