@@ -128,6 +128,10 @@
       "obligation": "GUIDE-1"
     },
     {
+      "path": "apps/ClientAppleTests/KeyboardToolbarTests+PhysicalDrop.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
       "path": "apps/ClientAppleTests/KeyboardToolbarTests.swift",
       "obligation": "TOOLBAR-1"
     },
