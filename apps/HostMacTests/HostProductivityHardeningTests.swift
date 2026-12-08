@@ -78,17 +78,20 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
     private let commitGate: StagingPauseGate?
     private let postCommitGate: StagingPauseGate?
     private let discardGate: StagingPauseGate?
+    private let revokeBeforeCommit: Bool
 
     init(
         downloadsDirectory: URL,
         gate: StagingPauseGate? = nil,
         postCommitGate: StagingPauseGate? = nil,
-        discardGate: StagingPauseGate? = nil
+        discardGate: StagingPauseGate? = nil,
+        revokeBeforeCommit: Bool = false
     ) {
         inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
         commitGate = gate
         self.postCommitGate = postCommitGate
         self.discardGate = discardGate
+        self.revokeBeforeCommit = revokeBeforeCommit
     }
 
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
@@ -107,6 +110,9 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
     ) async -> DownloadsCommitResult {
         if let commitGate {
             await commitGate.enterAndWait()
+        }
+        if revokeBeforeCommit {
+            authorityGate.markRevokedSynchronously()
         }
         let result = await inner.commitExclusive(
             attemptToken: attemptToken,

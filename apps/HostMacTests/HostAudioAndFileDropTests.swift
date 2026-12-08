@@ -460,9 +460,8 @@ extension HostProductivityHardeningTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        let commitGate = StagingPauseGate()
         let statuses = Mutex<[FileTransferStatus]>([])
-        let staging = GatedCommitDownloadsStaging(downloadsDirectory: dir, gate: commitGate)
+        let staging = GatedCommitDownloadsStaging(downloadsDirectory: dir, revokeBeforeCommit: true)
         let receiver = HostFileReceiver(staging: staging) { status, _ in
             statuses.withLock { $0.append(status) }
         }
@@ -475,13 +474,8 @@ extension HostProductivityHardeningTests {
         await receiver.receive(.offer(offer), sessionID: sid, authority: auth, commitGate: gate)
         let chunk = try BulkFrame.chunk(FileChunk(transferID: id, offset: 0, bytes: body))
         await receiver.receive(chunk, sessionID: sid, authority: auth, commitGate: gate)
-        let completeTask = Task {
-            await receiver.receive(.complete(id), sessionID: sid, authority: auth, commitGate: gate)
-        }
-        await commitGate.waitUntilEntered()
-        gate.markRevokedSynchronously()
-        await commitGate.release()
-        await completeTask.value
+        await receiver.receive(.complete(id), sessionID: sid, authority: auth, commitGate: gate)
+        #expect(gate.isRevoked)
         await receiver.revoke(sessionID: sid, failure: .protocolViolation, notifyClient: true, expectedGate: gate)
         #expect(statuses.withLock { $0 }.contains(.failed(id, .protocolViolation)))
 
