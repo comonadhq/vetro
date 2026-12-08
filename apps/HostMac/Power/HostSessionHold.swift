@@ -57,9 +57,23 @@ final class NoOpPowerAssertionPort: PowerAssertionPort {
 
 struct HostPowerServices {
     let assertionPort: (any PowerAssertionPort)?
+    let powerControlPort: (any HostPowerControlPort)?
+    let lockPollInterval: Duration
+    let lockPollAttempts: Int
+    let powerClock: any Clock<Duration>
 
-    init(assertionPort: (any PowerAssertionPort)? = nil) {
+    init(
+        assertionPort: (any PowerAssertionPort)? = nil,
+        powerControlPort: (any HostPowerControlPort)? = nil,
+        lockPollInterval: Duration = .milliseconds(50),
+        lockPollAttempts: Int = 20,
+        powerClock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.assertionPort = assertionPort
+        self.powerControlPort = powerControlPort
+        self.lockPollInterval = lockPollInterval
+        self.lockPollAttempts = lockPollAttempts
+        self.powerClock = powerClock
     }
 }
 
