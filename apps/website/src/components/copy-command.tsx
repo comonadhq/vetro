@@ -25,7 +25,7 @@ export function CopyCommand({ command }: { readonly command: string }) {
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <code className="flex min-h-11 flex-1 items-center overflow-x-auto border border-border bg-muted px-3 font-mono text-[13px] leading-5 text-foreground">
+      <code className="flex min-h-11 flex-1 items-center overflow-x-auto rounded-lg border border-border bg-muted px-3 font-mono text-[13px] leading-5 text-foreground">
         {command}
       </code>
       <Button className="shrink-0" onClick={onCopy} type="button" variant="outline">

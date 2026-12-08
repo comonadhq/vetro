@@ -1,27 +1,93 @@
+import { ChevronRight, Globe, Laptop, QrCode } from "lucide-react";
+import Link from "next/link";
+
 import { RichParagraphs } from "@/components/rich-text";
-import { steps, stepsHeading, stepsIntro } from "@/lib/page-copy";
+import { steps, stepsAccentHeading, stepsHeading, stepsIntro, type Step } from "@/lib/page-copy";
+import { cn } from "@/lib/utils";
+
+const accentStyles = {
+  blue: {
+    icon: "text-blue-600 dark:text-blue-400",
+    emphasis: "text-blue-600 dark:text-blue-400",
+    link: "text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300",
+  },
+  amber: {
+    icon: "text-amber-600 dark:text-amber-400",
+    emphasis: "text-amber-600 dark:text-amber-400",
+    link: "text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300",
+  },
+  teal: {
+    icon: "text-teal-600 dark:text-teal-400",
+    emphasis: "text-teal-600 dark:text-teal-400",
+    link: "text-teal-600 hover:text-teal-700 dark:text-teal-400 dark:hover:text-teal-300",
+  },
+} as const satisfies Record<Step["accent"], { readonly icon: string; readonly emphasis: string; readonly link: string }>;
+
+function StepIcon({ accent }: { readonly accent: Step["accent"] }) {
+  const className = cn("size-9", accentStyles[accent].icon);
+  switch (accent) {
+    case "blue":
+      return <Laptop aria-hidden className={className} strokeWidth={1.6} />;
+    case "amber":
+      return <QrCode aria-hidden className={className} strokeWidth={1.6} />;
+    case "teal":
+      return <Globe aria-hidden className={className} strokeWidth={1.6} />;
+    default: {
+      const exhaustive: never = accent;
+      return exhaustive;
+    }
+  }
+}
 
 export function Steps() {
   return (
-    <section className="border-b border-border" id="how-it-works">
-      <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-20">
-        <h2 className="max-w-3xl text-3xl tracking-tight md:text-4xl">{stepsHeading}</h2>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">{stepsIntro}</p>
+    <section className="border-b border-border bg-surface py-20 md:py-28" id="how-it-works">
+      <div className="mx-auto max-w-6xl px-4 md:px-6">
+        <div className="max-w-3xl">
+          <h2 className="text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
+            {stepsHeading}
+            <span className="block font-medium text-muted-foreground">{stepsAccentHeading}</span>
+          </h2>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">{stepsIntro}</p>
+        </div>
+
+        <ol className="mt-12 grid gap-5 lg:grid-cols-3">
+          {steps.map((step, index) => {
+            const colors = accentStyles[step.accent];
+            return (
+              <li
+                className="flex flex-col justify-between rounded-3xl border border-border bg-surface-elevated p-7 sm:p-8"
+                key={step.emphasis}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <StepIcon accent={step.accent} />
+                    <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
+                  </div>
+                  <h3 className="mt-6 text-xl leading-snug font-semibold tracking-tight text-balance sm:text-2xl">
+                    <span className="sr-only">Step {index + 1}: </span>
+                    {step.title}
+                    <em className={cn("not-italic", colors.emphasis)}>{step.emphasis}</em>.
+                  </h3>
+                  <div className="mt-4">
+                    <RichParagraphs
+                      className="text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7"
+                      paragraphs={step.paragraphs}
+                    />
+                  </div>
+                </div>
+                <Link
+                  className={cn("mt-6 inline-flex items-center gap-1 text-sm font-medium hover:underline", colors.link)}
+                  href={step.guideHref}
+                >
+                  {step.guideLabel}
+                  <ChevronRight aria-hidden className="size-4" />
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
       </div>
-      <ol className="mx-auto grid max-w-6xl border-t border-border md:grid-cols-3">
-        {steps.map((step, index) => (
-          <li
-            className="border-b border-border px-4 py-10 last:border-b-0 md:border-r md:border-b-0 md:px-6 md:last:border-r-0"
-            key={step.title}
-          >
-            <p className="font-mono text-xs text-muted-foreground">{index + 1}</p>
-            <h3 className="mt-3 text-2xl tracking-tight">{step.title}</h3>
-            <div className="mt-4">
-              <RichParagraphs paragraphs={step.paragraphs} />
-            </div>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

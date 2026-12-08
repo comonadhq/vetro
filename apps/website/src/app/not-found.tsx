@@ -26,9 +26,7 @@ export default function NotFound() {
       <p className="font-mono text-xs text-muted-foreground">404</p>
       <h1 className="mt-3 text-4xl tracking-tight">This page is not on the site.</h1>
       <div className="mt-8">
-        <Button asChild>
-          <Link href="/">Back to Vetro</Link>
-        </Button>
+        <Button render={<Link href="/" />}>Back to Vetro</Button>
       </div>
     </main>
   );

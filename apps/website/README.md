@@ -1,6 +1,6 @@
 # Vetro website
 
-Public site for [Vetro](https://github.com/comonadhq/vetro). Next.js App Router, TypeScript, Tailwind CSS, and shadcn/ui. The canonical URL is [https://vetro.comonad.co.uk](https://vetro.comonad.co.uk).
+Public site for [Vetro](https://github.com/comonadhq/vetro). Next.js App Router, TypeScript, Tailwind CSS, and `@ui-sdk/react`. The canonical URL is [https://vetro.comonad.co.uk](https://vetro.comonad.co.uk).
 
 ## Run
 
