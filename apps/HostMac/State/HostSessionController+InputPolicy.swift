@@ -68,6 +68,7 @@ extension HostSessionController {
     }
 
     func recheckPermissions() async {
+        recheckGestureShortcuts()
         await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
     }
 

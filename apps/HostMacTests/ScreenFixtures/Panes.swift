@@ -1,4 +1,6 @@
+import CryptoNoise
 import Foundation
+import NetworkAdapters
 import SwiftUI
 import Testing
 @testable import VetroHost
@@ -7,6 +9,7 @@ enum PaneFixture: View {
     case general
     case devices
     case permissions
+    case permissionsShortcutWarning
 
     var body: some View {
         PaneScreen(fixture: self)
@@ -16,7 +19,7 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .permissions: .permissions
+        case .permissions, .permissionsShortcutWarning: .permissions
         }
     }
 
@@ -33,8 +36,35 @@ enum PaneFixture: View {
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.screenRecordingPermission = .allowed
             host.accessibilityPermission = .notAllowed
+            host.gestureShortcutCheckResult = .allMatching
+            return host
+        case .permissionsShortcutWarning:
+            let host = HostSessionController(
+                hostStaticKey: NoisePrivateKey(),
+                hostName: "Studio Mac",
+                enableBonjour: false,
+                peerStore: InMemoryPeerStore(),
+                accessibilityChecker: StubAccessibilityChecker(trusted: true),
+                screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+                tailnetSettings: .inMemory(),
+                productivityServices: HostProductivityServices(
+                    gestureShortcutReader: FixtureSymbolicHotKeyReader(
+                        entries: Self.sampleShortcutMismatchEntries
+                    )
+                )
+            )
+            host.screenRecordingPermission = .allowed
+            host.accessibilityPermission = .allowed
+            host.recheckGestureShortcuts()
             return host
         }
+    }
+
+    static var sampleShortcutMismatchEntries: [Int: RawSymbolicHotKeyEntry] {
+        var entries = HostGestureShortcutChecker.defaultMatchingEntries()
+        entries[32] = RawSymbolicHotKeyEntry(isEnabled: false, virtualKeyCode: nil, modifierMask: nil)
+        entries[33] = RawSymbolicHotKeyEntry(isEnabled: true, virtualKeyCode: 125, modifierMask: 0x100000)
+        return entries
     }
 
     @MainActor
@@ -50,6 +80,14 @@ enum PaneFixture: View {
             ),
             launchAtStartupManager: StubLaunchAtStartupManager(status: .enabled)
         )
+    }
+}
+
+private struct FixtureSymbolicHotKeyReader: SymbolicHotKeyReading {
+    let entries: [Int: RawSymbolicHotKeyEntry]
+
+    func readSymbolicHotKeys() -> Result<[Int: RawSymbolicHotKeyEntry], SymbolicHotKeyReadError> {
+        .success(entries)
     }
 }
 

@@ -51,7 +51,10 @@ enum HostAppBootstrap {
                 peerStore: InMemoryPeerStore(),
                 revokeMarkStore: InMemoryRevokeMarkStore(),
                 virtualDisplayManager: PhysicalDisplayOnly(),
-                tailnetSettings: .inMemory()
+                tailnetSettings: .inMemory(),
+                productivityServices: HostProductivityServices(
+                    gestureShortcutReader: MatchingSymbolicHotKeyReader()
+                )
             )
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
@@ -64,6 +67,9 @@ enum HostAppBootstrap {
             tailnetSettings: tailnetSettings,
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: HostCloudflareConfigStore(),
+            productivityServices: HostProductivityServices(
+                gestureShortcutReader: SystemSymbolicHotKeyReader()
+            ),
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
     }

@@ -76,6 +76,7 @@ struct PermissionsPane: View {
                 text: "Without Screen Recording, a Client sees no screen. "
                     + "Without Accessibility, each Session is View-Only."
             )
+            gestureShortcutsSection
             HStack {
                 Spacer()
                 Button("Recheck") {
@@ -87,6 +88,101 @@ struct PermissionsPane: View {
         .task {
             await controller.recheckPermissions()
         }
+    }
+
+    @ViewBuilder
+    private var gestureShortcutsSection: some View {
+        KitSectionHeader(title: "Mac Gesture Shortcuts")
+        KitCard {
+            switch controller.gestureShortcutCheckResult {
+            case .unchecked:
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "command.square", tint: .gray),
+                    title: "Gesture Shortcuts",
+                    subtitle: "Not checked yet."
+                ) {
+                    Text("Not Checked")
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+            case .allMatching:
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "checkmark.circle.fill", tint: .green),
+                    title: "Gesture Shortcuts",
+                    subtitle: "Mission Control, Spaces, App Exposé, and Show Desktop match what Vetro sends."
+                ) {
+                    Text("Matching")
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+            case let .warnings(warnings):
+                if controller.isGestureShortcutWarningDismissed {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        title: "Gesture Shortcut Warning Dismissed",
+                        subtitle: "\(warnings.count) shortcut\(warnings.count == 1 ? "" : "s") off or remapped."
+                    ) {
+                        Button("Show Warning") {
+                            controller.reopenGestureShortcutWarning()
+                        }
+                        .buttonStyle(.kit())
+                    }
+                } else {
+                    ForEach(warnings) { warning in
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                            title: warning.gestureName,
+                            subtitle: warning.detailMessage
+                        ) {
+                            Text(warning.expectedShortcut.displayDescription)
+                                .font(.subheadline.monospaced())
+                                .foregroundStyle(palette.textSecondary.color)
+                        }
+                    }
+                    shortcutWarningActionRow(showKeyboardSettings: true)
+                }
+            case let .failed(message):
+                if controller.isGestureShortcutWarningDismissed {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        title: "Shortcut Check Warning Dismissed",
+                        subtitle: "Vetro could not verify macOS gesture shortcuts."
+                    ) {
+                        Button("Show Warning") {
+                            controller.reopenGestureShortcutWarning()
+                        }
+                        .buttonStyle(.kit())
+                    }
+                } else {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        title: "Shortcut Check Failed",
+                        subtitle: message
+                    )
+                    shortcutWarningActionRow(showKeyboardSettings: false)
+                }
+            }
+        }
+        KitFooter(
+            text: "Three- and four-finger swipes post the default macOS shortcuts. "
+                + "Vetro never changes your macOS shortcut settings."
+        )
+    }
+
+    private func shortcutWarningActionRow(showKeyboardSettings: Bool) -> some View {
+        HStack(spacing: 8) {
+            if showKeyboardSettings, let url = HostSessionController.keyboardShortcutsSettingsURL {
+                Button("Open Keyboard Shortcuts") {
+                    NSWorkspace.shared.open(url)
+                }
+                .buttonStyle(.kit())
+            }
+            Spacer()
+            Button("Dismiss") {
+                controller.dismissGestureShortcutWarning()
+            }
+            .buttonStyle(.kit())
+        }
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 10)
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {

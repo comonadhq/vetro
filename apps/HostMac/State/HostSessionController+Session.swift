@@ -117,6 +117,7 @@ extension HostSessionController {
             return
         }
         let previousSessionID = activeSessionID
+        recheckGestureShortcuts()
         stopTunnelCongestionSampler()
         let previousGrant = detachAndBeginRevokingFileWriteGrant()
         activeSessionID = session.sessionID
