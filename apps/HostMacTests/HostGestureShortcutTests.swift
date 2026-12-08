@@ -106,14 +106,36 @@ struct HostGestureShortcutTests {
         } else {
             Issue.record("Expected failed result when only unrelated entries exist, got \(unrelatedResult)")
         }
+    }
 
+    @Test("Missing shortcut entries report unverified warnings alongside disabled shortcuts")
+    func missingShortcutEntriesReportUnverifiedAlongsideDisabledWarnings() {
         var partialEntries = Self.matchingEntries()
         partialEntries.removeValue(forKey: 36)
         let partialResult = HostGestureShortcutChecker.evaluate(.success(partialEntries))
-        if case let .failed(message) = partialResult {
-            #expect(message.contains("Show Desktop"))
+        if case let .warnings(warnings) = partialResult {
+            #expect(warnings.map(\.action) == [.showDesktop])
+            #expect(warnings.first?.kind == .unverified)
+            #expect(warnings.first?.detailMessage.contains("Show Desktop") == true)
+            #expect(warnings.first?.detailMessage.contains("F11") == true)
         } else {
-            Issue.record("Expected incomplete check failure when Show Desktop entry is missing, got \(partialResult)")
+            Issue.record("Expected unverified warning when Show Desktop entry is missing, got \(partialResult)")
+        }
+
+        var mixedEntries = Self.matchingEntries()
+        mixedEntries[32] = RawSymbolicHotKeyEntry(isEnabled: false, virtualKeyCode: nil, modifierMask: nil)
+        mixedEntries.removeValue(forKey: 36)
+        let mixedResult = HostGestureShortcutChecker.evaluate(.success(mixedEntries))
+        if case let .warnings(warnings) = mixedResult {
+            #expect(warnings.map(\.action) == [.missionControl, .showDesktop])
+            #expect(warnings[0].kind == .disabled)
+            #expect(warnings[0].detailMessage.contains("Mission Control"))
+            #expect(warnings[0].detailMessage.contains("Control-Up"))
+            #expect(warnings[1].kind == .unverified)
+            #expect(warnings[1].detailMessage.contains("Show Desktop"))
+            #expect(warnings[1].detailMessage.contains("F11"))
+        } else {
+            Issue.record("Expected both disabled and unverified warnings, got \(mixedResult)")
         }
     }
 

@@ -30,6 +30,7 @@ protocol SymbolicHotKeyReading: Sendable {
 enum HostGestureShortcutIssueKind: Equatable, Sendable {
     case disabled
     case remapped(actual: SystemShortcut)
+    case unverified
 }
 
 struct HostGestureShortcutWarning: Equatable, Identifiable, Sendable {
@@ -53,6 +54,9 @@ struct HostGestureShortcutWarning: Equatable, Identifiable, Sendable {
             "\(gestureName) is remapped to \(actual.displayDescription). "
                 + "Vetro still sends \(expectedShortcut.displayDescription) for \(swipeDescription.lowercased()), "
                 + "not the remapped shortcut."
+        case .unverified:
+            "\(gestureName) could not be verified because its macOS shortcut setting is missing. "
+                + "Vetro sends \(expectedShortcut.displayDescription) for \(swipeDescription.lowercased())."
         }
     }
 }
@@ -143,10 +147,16 @@ enum HostGestureShortcutChecker {
         }
 
         var warnings: [HostGestureShortcutWarning] = []
-        var missingGestureNames: [String] = []
         for spec in checkedSpecs {
             guard let entry = entries[spec.symbolicHotKeyID] else {
-                missingGestureNames.append(spec.gestureName)
+                warnings.append(HostGestureShortcutWarning(
+                    action: spec.action,
+                    symbolicHotKeyID: spec.symbolicHotKeyID,
+                    gestureName: spec.gestureName,
+                    swipeDescription: spec.swipeDescription,
+                    expectedShortcut: spec.expectedShortcut,
+                    kind: .unverified
+                ))
                 continue
             }
             guard entry.isEnabled, let keyCode = entry.virtualKeyCode, keyCode != unassignedKeyCode else {
@@ -172,10 +182,6 @@ enum HostGestureShortcutChecker {
                     kind: .remapped(actual: actual)
                 ))
             }
-        }
-        if !missingGestureNames.isEmpty {
-            let names = missingGestureNames.joined(separator: ", ")
-            return .failed("Could not verify macOS keyboard shortcut settings for \(names).")
         }
         return warnings.isEmpty ? .allMatching : .warnings(warnings)
     }

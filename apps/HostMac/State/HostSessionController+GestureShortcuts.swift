@@ -25,7 +25,7 @@ extension HostSessionController {
                 return first.detailMessage
             }
             let names = warnings.map(\.gestureName).joined(separator: ", ")
-            return "\(warnings.count) macOS gesture shortcuts are off or remapped (\(names)). "
+            return "\(warnings.count) macOS gesture shortcuts need attention (\(names)). "
                 + "Open Permissions in Settings for the combinations Vetro sends."
         case let .failed(message):
             return message
