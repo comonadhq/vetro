@@ -468,7 +468,7 @@ extension HostProductivityHardeningTests {
         })
     }
 
-    private func makeHardeningOffer(
+    func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,
         body: Data

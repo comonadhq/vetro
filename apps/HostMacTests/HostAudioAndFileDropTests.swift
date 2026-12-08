@@ -411,3 +411,62 @@ private extension FileTransferStatus {
         }
     }
 }
+
+extension HostProductivityHardeningTests {
+    @Test("S18: Bulk dispatch queue overflow aborts current transfer and preserves interactive writes")
+    func bulkQueueOverflowPreservesSessionGrantForLaterOffers() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        let arbiter = try #require(rig.controller.sessionArbiter)
+        let firstOffer = try makeHardeningOffer(name: "overflowed.bin", body: Data(repeating: 0x31, count: 4096))
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == firstOffer.transferID
+            } else {
+                false
+            }
+        })
+
+        let flood = BulkFrame.cancel(FileTransferID(UUID()), .cancelledByClient)
+        for _ in 0 ..< 17 {
+            await rig.controller.handleIncomingBulkFrame(flood, sessionID: sessionID, on: arbiter)
+        }
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.failed(id, .protocolViolation)) = $0 {
+                id == firstOffer.transferID
+            } else {
+                false
+            }
+        })
+
+        let secondBody = Data(repeating: 0x32, count: 4096)
+        let secondOffer = try makeHardeningOffer(name: "after-overflow.bin", body: secondBody)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == secondOffer.transferID
+            } else {
+                false
+            }
+        })
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.chunk(FileChunk(transferID: secondOffer.transferID, offset: 0, bytes: secondBody))
+                .encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.complete(secondOffer.transferID).encode()
+        ))
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.saved(id, "after-overflow.bin")) = $0 {
+                id == secondOffer.transferID
+            } else {
+                false
+            }
+        })
+    }
+}

@@ -21,7 +21,14 @@ extension HostSessionController {
             return
         }
         if productivity.bulkQueue.count >= Self.maxPendingBulkDispatchFrames {
-            await abortActiveFileTransfer(forSession: sessionID, failure: .protocolViolation, notifyClient: true)
+            let revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
+            refreshFileWriteAuthorityGate()
+            await finishRevokedFileTransfer(
+                forSession: sessionID,
+                failure: .protocolViolation,
+                notifyClient: true,
+                revokedGrant: revokedGrant
+            )
             return
         }
         productivity.bulkQueue.append(PendingBulkDispatch(frame: frame, sessionID: sessionID, host: host))
@@ -68,20 +75,6 @@ extension HostSessionController {
             }
         }
         return DetachedFileWriteGrant(gate: detachedGate, revokeTask: revokeTask)
-    }
-
-    func abortActiveFileTransfer(
-        forSession sessionID: UUID?,
-        failure: FileTransferFailure,
-        notifyClient: Bool
-    ) async {
-        let targetGrant = detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
-        await finishRevokedFileTransfer(
-            forSession: sessionID,
-            failure: failure,
-            notifyClient: notifyClient,
-            revokedGrant: targetGrant
-        )
     }
 
     func finishRevokedFileTransfer(
