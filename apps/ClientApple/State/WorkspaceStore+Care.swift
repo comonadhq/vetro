@@ -191,15 +191,19 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         let generation = productivity.careGeneration
+        let pending = PendingCareRequest.cleanupPreview(requestID: requestID)
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
-        productivity.care.pendingRequest = .cleanupPreview(requestID: requestID)
+        productivity.care.pendingRequest = pending
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
-        _ = await sendCareControlMessageChecked(
+        guard await sendCareControlMessageChecked(
             .requestCarePreview(requestID: requestID, target: .cleanup),
             generation: generation
-        )
+        ) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -210,13 +214,17 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         let generation = productivity.careGeneration
+        let pending = PendingCareRequest.listApps(requestID: requestID)
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
         productivity.care.uninstallPreview = nil
-        productivity.care.pendingRequest = .listApps(requestID: requestID)
+        productivity.care.pendingRequest = pending
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
-        _ = await sendCareControlMessageChecked(.listCareApps(requestID: requestID), generation: generation)
+        guard await sendCareControlMessageChecked(.listCareApps(requestID: requestID), generation: generation) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -227,18 +235,22 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         let generation = productivity.careGeneration
+        let pending = PendingCareRequest.uninstallPreview(requestID: requestID)
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
-        productivity.care.pendingRequest = .uninstallPreview(requestID: requestID)
+        productivity.care.pendingRequest = pending
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
-        _ = await sendCareControlMessageChecked(
+        guard await sendCareControlMessageChecked(
             .requestCarePreview(
                 requestID: requestID,
                 target: .uninstall(bundlePath: app.bundlePath)
             ),
             generation: generation
-        )
+        ) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -252,13 +264,17 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         let generation = productivity.careGeneration
+        let pending = PendingCareRequest.cleanupConfirm(requestID: requestID, previewID: previewID)
         productivity.care.isConfirming = true
-        productivity.care.pendingRequest = .cleanupConfirm(requestID: requestID, previewID: previewID)
+        productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
-        _ = await sendCareControlMessageChecked(
+        guard await sendCareControlMessageChecked(
             .confirmCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
-        )
+        ) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -272,13 +288,17 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         let generation = productivity.careGeneration
+        let pending = PendingCareRequest.uninstallConfirm(requestID: requestID, previewID: previewID)
         productivity.care.isConfirming = true
-        productivity.care.pendingRequest = .uninstallConfirm(requestID: requestID, previewID: previewID)
+        productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
-        _ = await sendCareControlMessageChecked(
+        guard await sendCareControlMessageChecked(
             .confirmCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
-        )
+        ) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -299,8 +319,12 @@ extension WorkspaceStore {
             return nil
         }
         let requestID = UUID()
-        productivity.care.pendingRequest = .cancel(requestID: requestID, previewID: previewID, sheet: sheet)
-        await sendControlMessage(.cancelCarePreview(requestID: requestID, previewID: previewID))
+        let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID, sheet: sheet)
+        productivity.care.pendingRequest = pending
+        guard await sendControlMessageChecked(.cancelCarePreview(requestID: requestID, previewID: previewID)) else {
+            resolveFailedCareSend(expectedPending: pending)
+            return nil
+        }
         return requestID
     }
 
@@ -310,7 +334,7 @@ extension WorkspaceStore {
         advanceCareGeneration()
         productivity.care = ClientCareState()
         if let pendingPreviewID, connectionState.isConnected {
-            await sendControlMessage(.cancelCarePreview(requestID: UUID(), previewID: pendingPreviewID))
+            _ = await sendControlMessageChecked(.cancelCarePreview(requestID: UUID(), previewID: pendingPreviewID))
         }
     }
 
@@ -321,6 +345,18 @@ extension WorkspaceStore {
 
     private func advanceCareGeneration() {
         productivity.careGeneration &+= 1
+    }
+
+    private func resolveFailedCareSend(expectedPending: PendingCareRequest) {
+        guard productivity.care.pendingRequest == expectedPending else {
+            return
+        }
+        productivity.care.pendingRequest = nil
+        productivity.care.isLoading = false
+        productivity.care.isConfirming = false
+        if productivity.care.activeSheet != nil {
+            productivity.care.statusMessage = "Could not send request to this Mac."
+        }
     }
 
     func handleIncomingCareAppList(_ list: CareAppList) {

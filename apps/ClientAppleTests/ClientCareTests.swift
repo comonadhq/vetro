@@ -238,6 +238,38 @@ struct ClientCareTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Failed care send clears pending state and surfaces error instead of hanging")
+    func failedCareSendClearsPendingStateAndShowsError() async throws {
+        let (store, transport) = try await makeConnectedCareStore()
+
+        await transport.failNextSend()
+        #expect(await store.openCleanupSheet() == nil)
+        #expect(store.careState.isLoading == false)
+        #expect(store.careState.isConfirming == false)
+        #expect(store.careState.pendingRequest == nil)
+        #expect(store.careState.statusMessage != nil)
+
+        let req = try #require(await store.requestCleanupPreview())
+        let previewID = UUID()
+        let preview = try makeCleanupPreview(
+            requestID: req,
+            previewID: previewID,
+            path: "~/Library/Caches/com.example/retry.bin",
+            sizeBytes: 2048
+        )
+        try await enqueueControl(.carePreview(.cleanup(preview)), on: transport)
+        try await waitUntilCareCondition { store.careState.cleanupPreview?.previewID == previewID }
+
+        await transport.failNextSend()
+        #expect(await store.confirmCleanupPreview(previewID: previewID) == nil)
+        #expect(store.careState.isConfirming == false)
+        #expect(store.careState.pendingRequest == nil)
+        #expect(store.careState.statusMessage != nil)
+        #expect(store.careState.cleanupPreview?.previewID == previewID)
+
+        await store.disconnect(reason: "test complete")
+    }
 }
 
 private extension ClientCareTests {

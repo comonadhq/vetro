@@ -168,10 +168,15 @@ actor RecordingCareControlTransport: ClientTransportSession {
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
     private var initialFramesQueued = false
     private var shouldHoldNextSend = false
+    private var shouldFailNextSend = false
     private var sendHoldContinuation: CheckedContinuation<Void, Never>?
 
     var isHoldingSend: Bool {
         sendHoldContinuation != nil
+    }
+
+    func failNextSend() {
+        shouldFailNextSend = true
     }
 
     func holdNextSend() {
@@ -204,6 +209,10 @@ actor RecordingCareControlTransport: ClientTransportSession {
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if shouldFailNextSend {
+            shouldFailNextSend = false
+            throw .connectionClosed
+        }
         if shouldHoldNextSend {
             shouldHoldNextSend = false
             await withCheckedContinuation { continuation in
