@@ -180,33 +180,69 @@ struct ClientCareTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Tier downgrade and Face ID lock clear care sheet and drop queued confirm")
+    func tierDowngradeAndFaceIDLockClearCareAndDropQueuedConfirm() async throws {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let lockController = FaceIDLockController(
+            authPort: CareAvailableBiometricPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedTwoHostCareStore(
+            billingClient: billingClient,
+            lockController: lockController
+        )
+
+        let first = try await ClientCareTestSupport.openCleanupAndQueueConfirm(
+            store: store,
+            transport: transport,
+            path: "~/Library/Caches/com.example/a.bin",
+            pingTimestamp: 1
+        )
+        billingClient.setVerifiedProductIDs([])
+        let downgradeTask = Task { await store.refreshEntitlement() }
+        try await waitUntilCareCondition {
+            store.activeHostAccessLevel == .readOnlyDueToTierLimit && store.activeCareSheet == nil
+        }
+        await transport.releaseHeldSend()
+        _ = await first.blocker.value
+        _ = await first.confirm.value
+        await downgradeTask.value
+
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        await store.refreshEntitlement()
+        let second = try await ClientCareTestSupport.openCleanupAndQueueConfirm(
+            store: store,
+            transport: transport,
+            path: "~/Library/Caches/com.example/b.bin",
+            pingTimestamp: 2
+        )
+        lockController.setLockEnabled(true)
+        let lockTask = Task { await store.handleScenePhaseChange(.inactive) }
+        try await waitUntilCareCondition {
+            lockController.shouldBlockVideoFrames && store.activeCareSheet == nil
+        }
+        await transport.releaseHeldSend()
+        _ = await second.blocker.value
+        _ = await second.confirm.value
+        await lockTask.value
+
+        let sent = await sentControlMessages(on: transport)
+        #expect(!sent.contains { msg in
+            if case .confirmCarePreview = msg {
+                return true
+            }
+            return false
+        })
+
+        await store.disconnect(reason: "test complete")
+    }
 }
 
 private extension ClientCareTests {
     func makeConnectedCareStore() async throws -> (WorkspaceStore, RecordingCareControlTransport) {
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let transport = RecordingCareControlTransport()
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            transportFactory: { _ in transport },
-            networkPathMonitor: nil
-        )
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["127.0.0.1:47810"],
-            pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        _ = try await hostStore.saveHost(host)
-        await store.loadPairedHosts()
-        try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 47810))
-        try await waitUntilCareCondition { store.connectionState.isConnected }
-        return (store, transport)
+        try await ClientCareTestSupport.makeConnectedCareStore()
     }
 
     func makeCleanupPreview(
@@ -215,119 +251,27 @@ private extension ClientCareTests {
         path: String,
         sizeBytes: UInt64
     ) throws -> CleanupPreviewPayload {
-        let entry = try CleanupPreviewEntry(path: path, sizeBytes: sizeBytes, category: .userCaches)
-        return try CleanupPreviewPayload(
+        try ClientCareTestSupport.makeCleanupPreview(
             requestID: requestID,
             previewID: previewID,
-            entries: [entry],
-            skippedEntries: [],
-            totalBytes: sizeBytes,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
+            path: path,
+            sizeBytes: sizeBytes
         )
     }
 
     func makeSketchUninstallPreview(requestID: UUID, previewID: UUID) throws -> UninstallPreviewPayload {
-        try UninstallPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            appName: "Sketch",
-            bundleID: "com.bohemiancoding.sketch3",
-            bundlePath: "/Applications/Sketch.app",
-            bundleSizeBytes: 120_000_000,
-            preservedData: [.documents, .containers, .caches]
-        )
+        try ClientCareTestSupport.makeSketchUninstallPreview(requestID: requestID, previewID: previewID)
     }
 
     func enqueueControl(_ message: ControlMessage, on transport: RecordingCareControlTransport) async throws {
-        try await transport.enqueueInbound(WireFrame(channel: .control, payload: message.encode()))
+        try await ClientCareTestSupport.enqueueControl(message, on: transport)
     }
 
     func sentControlMessages(on transport: RecordingCareControlTransport) async -> [ControlMessage] {
-        await transport.sentControlMessages
+        await ClientCareTestSupport.sentControlMessages(on: transport)
     }
 
-    func waitUntilCareCondition(_ predicate: @escaping @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !predicate(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(predicate())
-    }
-}
-
-private actor RecordingCareControlTransport: ClientTransportSession {
-    private(set) var sentControlMessages: [ControlMessage] = []
-    private var inboundQueue: [WireFrame] = []
-    private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
-    private var initialFramesQueued = false
-
-    func pair(
-        parameters _: TransportPairingParameters,
-        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(NetworkAdapterError) -> String {
-        "000-000"
-    }
-
-    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        "000-000"
-    }
-
-    func connect(
-        host _: String,
-        port _: UInt16,
-        hostPublicKey _: NoisePublicKey
-    ) async throws(NetworkAdapterError) -> String {
-        "000-000"
-    }
-
-    func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
-        if frame.channel == .control, let msg = try? ControlMessage.decode(frame.payload) {
-            sentControlMessages.append(msg)
-        }
-    }
-
-    func enqueueInbound(_ frame: WireFrame) {
-        if let continuation = receiveContinuation {
-            receiveContinuation = nil
-            continuation.resume(returning: frame)
-        } else {
-            inboundQueue.append(frame)
-        }
-    }
-
-    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        if !initialFramesQueued {
-            initialFramesQueued = true
-            let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
-            let payload = (try? ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Studio Mac",
-                displays: [display],
-                inputEnabled: true
-            ).encode()) ?? Data()
-            if let frame = try? WireFrame(channel: .control, payload: payload) {
-                inboundQueue.append(frame)
-            }
-            if let surfaceFrames = try? TestVideoEncoderHelper.makeInitialSurfaceFrames(display: display) {
-                inboundQueue.append(contentsOf: surfaceFrames)
-            }
-        }
-        if !inboundQueue.isEmpty {
-            return inboundQueue.removeFirst()
-        }
-        do {
-            return try await withCheckedThrowingContinuation { continuation in
-                receiveContinuation = continuation
-            }
-        } catch {
-            throw .connectionClosed
-        }
-    }
-
-    func close() async {
-        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
-        receiveContinuation = nil
+    func waitUntilCareCondition(_ predicate: @escaping @MainActor () async -> Bool) async throws {
+        try await ClientCareTestSupport.waitUntilCareCondition(predicate)
     }
 }

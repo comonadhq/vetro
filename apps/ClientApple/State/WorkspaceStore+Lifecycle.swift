@@ -63,6 +63,7 @@ extension WorkspaceStore {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if faceIDLockController.shouldBlockVideoFrames {
             invalidateFailoverForLock()
+            clearCareStateForLockOrPolicy()
             videoRenderer.blankForPrivacy()
             privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
         }

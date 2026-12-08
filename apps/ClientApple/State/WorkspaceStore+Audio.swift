@@ -70,6 +70,7 @@ struct ClientProductivityState {
     var isResourceSheetPresented = false
     var isResourceWatchActive = false
     var latestResourceSnapshot: HostResourceSnapshot?
+    var careGeneration: UInt64 = 0
     var care = ClientCareState()
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {
@@ -258,7 +259,7 @@ extension WorkspaceStore {
         productivity.isResourceSheetPresented = false
         productivity.isResourceWatchActive = false
         productivity.latestResourceSnapshot = nil
-        productivity.care = ClientCareState()
+        clearCareStateForLockOrPolicy()
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
