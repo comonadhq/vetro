@@ -13,10 +13,10 @@ struct ClipboardAndShortcutPolicyTests {
 
         let xcodeBundle = try FrontmostAppBundleID("com.apple.dt.Xcode")
         let messages: [ControlMessage] = [
-            .clipboardFromHost(revision: 1, text: "hello from mac"),
-            .clipboardFromHost(revision: 42, text: ""),
-            .setClipboardSync(true),
-            .setClipboardSync(false),
+            .clipboardFromHost(generation: 1, revision: 1, text: "hello from mac"),
+            .clipboardFromHost(generation: 2, revision: 42, text: ""),
+            .setClipboardSync(enabled: true, generation: 1),
+            .setClipboardSync(enabled: false, generation: 2),
             .clipboardPush(requestID: Self.fixedRequestID, text: "push from iphone"),
             .clipboardPushResult(requestID: Self.fixedRequestID, .applied),
             .clipboardPushResult(requestID: Self.fixedRequestID, .viewOnly),
@@ -44,7 +44,13 @@ struct ClipboardAndShortcutPolicyTests {
             _ = try ControlMessage.decode(welcomeV7)
         }
         #expect(throws: ProtocolError.self) {
-            _ = try ControlMessage.clipboardFromHost(revision: 0, text: "bad").encode()
+            _ = try ControlMessage.clipboardFromHost(generation: 0, revision: 1, text: "bad").encode()
+        }
+        #expect(throws: ProtocolError.self) {
+            _ = try ControlMessage.clipboardFromHost(generation: 1, revision: 0, text: "bad").encode()
+        }
+        #expect(throws: ProtocolError.self) {
+            _ = try ControlMessage.setClipboardSync(enabled: true, generation: 0).encode()
         }
         #expect(throws: ProtocolError.self) {
             _ = try FrontmostAppBundleID("")
@@ -60,11 +66,11 @@ struct ClipboardAndShortcutPolicyTests {
     @Test("Protocol v8 clipboard and frontmostApp controls enforce direction and negotiation")
     func protocolV8ControlsEnforceDirectionAndNegotiation() throws {
         let clientOnly: [ControlMessage] = [
-            .setClipboardSync(true),
+            .setClipboardSync(enabled: true, generation: 1),
             .clipboardPush(requestID: Self.fixedRequestID, text: "clip")
         ]
         let hostOnly: [ControlMessage] = try [
-            .clipboardFromHost(revision: 1, text: "mac"),
+            .clipboardFromHost(generation: 1, revision: 1, text: "mac"),
             .clipboardPushResult(requestID: Self.fixedRequestID, .applied),
             .frontmostApp(FrontmostAppBundleID("com.apple.Terminal"))
         ]
@@ -181,7 +187,29 @@ struct ClipboardAndShortcutPolicyTests {
             isPrivacyLocked: true
         )
         #expect(
-            lockedPolicy.receiveHostClipboard(revision: 5, text: "secret", lastAppliedRevision: 0) == .dropPrivacyLocked
+            lockedPolicy.receiveHostClipboard(
+                generation: 1,
+                revision: 5,
+                text: "secret",
+                expectedGeneration: 1,
+                lastAppliedRevision: 0
+            ) == .dropPrivacyLocked
+        )
+        let activePolicy = ClientClipboardPolicy(
+            isClipboardSyncEnabled: true,
+            isConnected: true,
+            isEffectiveInputEnabled: true,
+            isSceneActive: true,
+            isPrivacyLocked: false
+        )
+        #expect(
+            activePolicy.receiveHostClipboard(
+                generation: 1,
+                revision: 5,
+                text: "delayed",
+                expectedGeneration: 2,
+                lastAppliedRevision: 0
+            ) == .dropStaleGeneration
         )
         #expect(!lockedPolicy.canReceiveHostClipboard)
         #expect(!lockedPolicy.canPushClientClipboard)

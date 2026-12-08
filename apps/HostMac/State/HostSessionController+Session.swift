@@ -243,8 +243,8 @@ extension HostSessionController {
             await handleClientActivity(activity, sessionID: sessionID, on: host)
         case let .setAudioEnabled(enabled):
             await handleSetAudioEnabled(enabled, sessionID: sessionID, on: host)
-        case let .setClipboardSync(enabled):
-            handleSetClipboardSync(enabled, sessionID: sessionID, on: host)
+        case let .setClipboardSync(enabled, generation):
+            handleSetClipboardSync(enabled, generation: generation, sessionID: sessionID, on: host)
         case let .clipboardPush(requestID, text):
             await handleClipboardPush(requestID: requestID, text: text, sessionID: sessionID, on: host)
         case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardFromHost,

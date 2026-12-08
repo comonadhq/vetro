@@ -80,18 +80,23 @@ struct ClientDictationClipboardShortcutTests {
         defer { Task { await store.disconnect(reason: "test done") } }
         #expect(pasteboard.readCount == 0)
 
-        try await deliverControl(.clipboardFromHost(revision: 1, text: "ignored while off"), on: transport)
+        try await deliverControl(
+            .clipboardFromHost(generation: 1, revision: 1, text: "ignored while off"),
+            on: transport
+        )
         #expect(await waitUntilCondition { store.droppedHostClipboardCount == 1 })
         #expect(pasteboard.writeCount == 0 && pasteboard.readCount == 0)
 
         await store.setClipboardSyncEnabled(true)
-        #expect(await waitUntilCondition { await transport.sentControls.contains(.setClipboardSync(true)) })
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 1))
+        })
 
-        try await deliverControl(.clipboardFromHost(revision: 2, text: "synced from mac"), on: transport)
+        try await deliverControl(.clipboardFromHost(generation: 1, revision: 2, text: "synced from mac"), on: transport)
         #expect(await waitUntilCondition { pasteboard.writtenValues == ["synced from mac"] })
         #expect(pasteboard.readCount == 0)
 
-        try await deliverControl(.clipboardFromHost(revision: 2, text: "duplicate rev"), on: transport)
+        try await deliverControl(.clipboardFromHost(generation: 1, revision: 2, text: "duplicate rev"), on: transport)
         #expect(await waitUntilCondition { store.droppedHostClipboardCount == 2 })
         #expect(pasteboard.writeCount == 1)
 
@@ -135,11 +140,11 @@ struct ClientDictationClipboardShortcutTests {
 
         let lockedClip1 = try WireFrame(
             channel: .control,
-            payload: ControlMessage.clipboardFromHost(revision: 1, text: "secret 1").encode()
+            payload: ControlMessage.clipboardFromHost(generation: 1, revision: 1, text: "secret 1").encode()
         )
         let lockedClip2 = try WireFrame(
             channel: .control,
-            payload: ControlMessage.clipboardFromHost(revision: 2, text: "secret 2").encode()
+            payload: ControlMessage.clipboardFromHost(generation: 1, revision: 2, text: "secret 2").encode()
         )
         await transport.deliverInbound(lockedClip1)
         await transport.deliverInbound(lockedClip2)
@@ -149,11 +154,14 @@ struct ClientDictationClipboardShortcutTests {
         await store.handleScenePhaseChange(.active)
         let unlocked = await store.unlockWithFaceID()
         #expect(unlocked)
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 2))
+        })
         #expect(pasteboard.writeCount == 0)
 
         let postUnlockClip = try WireFrame(
             channel: .control,
-            payload: ControlMessage.clipboardFromHost(revision: 3, text: "post unlock").encode()
+            payload: ControlMessage.clipboardFromHost(generation: 2, revision: 1, text: "post unlock").encode()
         )
         await transport.deliverInbound(postUnlockClip)
         #expect(await waitUntilCondition { pasteboard.writtenValues == ["post unlock"] })
@@ -240,6 +248,49 @@ struct ClientDictationClipboardShortcutTests {
 
         #expect(backend.openedMicrophoneCount == 0)
         #expect(!store.dictationState.isActive)
+    }
+
+    @Test("Delayed pre-lock Host clipboard frame delivered after unlock is dropped")
+    func delayedPreLockClipboardFrameDeliveredAfterUnlockIsDropped() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let pasteboard = FakeClientPasteboard()
+        let lockController = FaceIDLockController(
+            authPort: StubDictationBiometricPort(succeeds: true),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        lockController.setLockEnabled(true)
+        let store = try await makeConnectedStore(
+            transport: transport,
+            pasteboard: pasteboard,
+            faceIDLockController: lockController
+        )
+        defer { Task { await store.disconnect(reason: "test done") } }
+
+        await store.setClipboardSyncEnabled(true)
+        try await deliverControl(.clipboardFromHost(generation: 1, revision: 1, text: "before lock"), on: transport)
+        #expect(await waitUntilCondition { pasteboard.writtenValues == ["before lock"] })
+
+        await store.handleScenePhaseChange(.background)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
+
+        await store.handleScenePhaseChange(.active)
+        #expect(await store.unlockWithFaceID())
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 2))
+        })
+
+        try await deliverControl(
+            .clipboardFromHost(generation: 1, revision: 2, text: "delayed secret from pre-lock"),
+            on: transport
+        )
+        #expect(await waitUntilCondition { store.droppedHostClipboardCount == 1 })
+        #expect(pasteboard.writtenValues == ["before lock"])
+
+        try await deliverControl(
+            .clipboardFromHost(generation: 2, revision: 1, text: "fresh after unlock"),
+            on: transport
+        )
+        #expect(await waitUntilCondition { pasteboard.writtenValues == ["before lock", "fresh after unlock"] })
     }
 }
 

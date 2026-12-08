@@ -24,17 +24,34 @@ extension WorkspaceStore {
         )
     }
 
+    func nextClipboardSyncGeneration(activate: Bool) -> UInt64 {
+        productivity.clipboardSyncGeneration = productivity.clipboardSyncGeneration == UInt64.max
+            ? 1
+            : productivity.clipboardSyncGeneration + 1
+        let generation = productivity.clipboardSyncGeneration
+        productivity.activeClipboardSyncGeneration = activate ? generation : 0
+        productivity.lastAppliedHostClipboardRevision = 0
+        return generation
+    }
+
     func setClipboardSyncEnabled(_ enabled: Bool) async {
-        productivity.clipboardToggleEpoch &+= 1
-        let toggleEpoch = productivity.clipboardToggleEpoch
-        let sessionToken = activeSessionToken
         productivity.isClipboardSyncEnabled = enabled
         productivityConfig.clipboardDefaults?.set(enabled, forKey: ClientClipboardPreference.storageKey)
-        guard connectionState.isConnected, productivity.clipboardToggleEpoch == toggleEpoch,
-              activeSessionToken == sessionToken else {
+        guard connectionState.isConnected else {
+            productivity.activeClipboardSyncGeneration = 0
             return
         }
-        await sendControlMessage(.setClipboardSync(enabled))
+        if enabled {
+            guard currentClipboardPolicy.effectiveActivity == .foreground else {
+                productivity.activeClipboardSyncGeneration = 0
+                return
+            }
+            let generation = nextClipboardSyncGeneration(activate: true)
+            await sendControlMessage(.setClipboardSync(enabled: true, generation: generation))
+        } else {
+            let generation = nextClipboardSyncGeneration(activate: false)
+            await sendControlMessage(.setClipboardSync(enabled: false, generation: generation))
+        }
     }
 
     func pushClipboardToHost() async {
@@ -61,17 +78,19 @@ extension WorkspaceStore {
         await sendControlMessage(.clipboardPush(requestID: requestID, text: text))
     }
 
-    func handleIncomingClipboardFromHost(revision: UInt64, text: String) {
+    func handleIncomingClipboardFromHost(generation: UInt64, revision: UInt64, text: String) {
         let decision = currentClipboardPolicy.receiveHostClipboard(
+            generation: generation,
             revision: revision,
             text: text,
+            expectedGeneration: productivity.activeClipboardSyncGeneration,
             lastAppliedRevision: productivity.lastAppliedHostClipboardRevision
         )
         switch decision {
         case let .apply(acceptedRevision, acceptedText):
             productivity.lastAppliedHostClipboardRevision = acceptedRevision
             clientPasteboard.writeString(acceptedText)
-        case .dropPrivacyLocked, .dropInactive, .dropSyncDisabled, .dropStaleRevision:
+        case .dropPrivacyLocked, .dropInactive, .dropSyncDisabled, .dropStaleGeneration, .dropStaleRevision:
             productivity.droppedHostClipboardCount += 1
         }
     }

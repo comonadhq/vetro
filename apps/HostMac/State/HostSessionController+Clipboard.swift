@@ -18,12 +18,37 @@ extension HostSessionController {
         productivity.clipboardPollTask != nil
     }
 
-    func handleSetClipboardSync(_ enabled: Bool, sessionID: UUID, on host: HostSessionArbiter) {
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+    func handleSetClipboardSync(
+        _ enabled: Bool,
+        generation: UInt64,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent,
+              generation >= productivity.clipboardSyncGeneration else {
             return
         }
         productivity.clipboardSessionID = sessionID
-        productivity.clipboardSyncEnabled = enabled
+        if enabled {
+            if generation == productivity.clipboardSyncGeneration,
+               productivity.clipboardSyncEnabled,
+               productivity.clipboardGenerationReady {
+                reconcileHostClipboardSync(sessionID: sessionID, on: host)
+                return
+            }
+            stopClipboardPolling()
+            productivity.clipboardSyncGeneration = generation
+            productivity.clipboardNextRevision = 1
+            productivity.clipboardSyncEnabled = true
+            productivity.clipboardGenerationReady = true
+            productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
+        } else {
+            stopClipboardPolling()
+            productivity.clipboardSyncGeneration = generation
+            productivity.clipboardSyncEnabled = false
+            productivity.clipboardGenerationReady = false
+            productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
+        }
         reconcileHostClipboardSync(sessionID: sessionID, on: host)
     }
 
@@ -52,7 +77,13 @@ extension HostSessionController {
             stopClipboardPolling()
             return
         }
-        guard productivity.clipboardSyncEnabled, productivity.clientActivity == .foreground else {
+        if productivity.clientActivity != .foreground {
+            stopClipboardPolling()
+            productivity.clipboardGenerationReady = false
+            productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
+            return
+        }
+        guard productivity.clipboardSyncEnabled, productivity.clipboardGenerationReady else {
             stopClipboardPolling()
             productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
             return
@@ -63,6 +94,7 @@ extension HostSessionController {
         stopClipboardPolling()
         productivity.clipboardSessionID = sessionID
         productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
+        let generation = productivity.clipboardSyncGeneration
         productivity.clipboardPollEpoch &+= 1
         let expectedEpoch = productivity.clipboardPollEpoch
         let pollClock = clipboardClock
@@ -83,7 +115,12 @@ extension HostSessionController {
                 else {
                     return
                 }
-                await self.pollHostClipboardOnce(sessionID: sessionID, expectedEpoch: expectedEpoch, on: host)
+                await self.pollHostClipboardOnce(
+                    sessionID: sessionID,
+                    generation: generation,
+                    expectedEpoch: expectedEpoch,
+                    on: host
+                )
             }
         }
     }
@@ -95,12 +132,19 @@ extension HostSessionController {
         stopClipboardPolling()
         productivity.clipboardSessionID = nil
         productivity.clipboardSyncEnabled = false
+        productivity.clipboardSyncGeneration = 0
+        productivity.clipboardGenerationReady = false
         productivity.clipboardNextRevision = 1
         productivity.clipboardEchoGuard = HostClipboardEchoGuard()
         productivity.clipboardPushGate.reset()
     }
 
-    private func pollHostClipboardOnce(sessionID: UUID, expectedEpoch: UInt64, on host: HostSessionArbiter) async {
+    private func pollHostClipboardOnce(
+        sessionID: UUID,
+        generation: UInt64,
+        expectedEpoch: UInt64,
+        on host: HostSessionArbiter
+    ) async {
         let changeCount = hostPasteboard.changeCount
         guard productivity.clipboardEchoGuard.shouldSend(
                   changeCount: changeCount,
@@ -115,13 +159,19 @@ extension HostSessionController {
               activeSessionWelcomeSent,
               productivity.clipboardPollEpoch == expectedEpoch,
               productivity.clipboardSyncEnabled,
+              productivity.clipboardGenerationReady,
+              productivity.clipboardSyncGeneration == generation,
               productivity.clientActivity == .foreground
         else {
             return
         }
         let revision = productivity.clipboardNextRevision
         productivity.clipboardNextRevision = revision == UInt64.max ? 1 : revision + 1
-        await sendControl(.clipboardFromHost(revision: revision, text: text), sessionID: sessionID, on: host)
+        await sendControl(
+            .clipboardFromHost(generation: generation, revision: revision, text: text),
+            sessionID: sessionID,
+            on: host
+        )
     }
 
     private func stopClipboardPolling() {

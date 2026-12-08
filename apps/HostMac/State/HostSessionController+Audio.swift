@@ -24,6 +24,8 @@ struct HostProductivityState {
     var bulkQueue: [PendingBulkDispatch] = []
     var bulkDispatchTask: Task<Void, Never>?
     var clipboardSyncEnabled = false
+    var clipboardSyncGeneration: UInt64 = 0
+    var clipboardGenerationReady = false
     var clipboardSessionID: UUID?
     var clipboardNextRevision: UInt64 = 1
     var clipboardEchoGuard = HostClipboardEchoGuard()

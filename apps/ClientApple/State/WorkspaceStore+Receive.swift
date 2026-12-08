@@ -87,8 +87,8 @@ extension WorkspaceStore {
             handleIncomingAudioState(state)
         case let .fileTransfer(status):
             await handleIncomingFileTransferStatus(status)
-        case let .clipboardFromHost(revision, text):
-            handleIncomingClipboardFromHost(revision: revision, text: text)
+        case let .clipboardFromHost(generation, revision, text):
+            handleIncomingClipboardFromHost(generation: generation, revision: revision, text: text)
         case let .clipboardPushResult(requestID, result):
             handleIncomingClipboardPushResult(requestID: requestID, result: result)
         case let .frontmostApp(bundleID):

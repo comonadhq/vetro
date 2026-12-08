@@ -43,7 +43,8 @@ struct ClientProductivityState {
     var audioLeaseTask: Task<Void, Never>?
     var fileTransferProgress: ClientFileTransferProgress = .idle
     var isClipboardSyncEnabled = false
-    var clipboardToggleEpoch: UInt64 = 0
+    var clipboardSyncGeneration: UInt64 = 0
+    var activeClipboardSyncGeneration: UInt64 = 0
     var lastAppliedHostClipboardRevision: UInt64 = 0
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
@@ -147,14 +148,23 @@ extension WorkspaceStore {
         if faceIDLockController.shouldBlockVideoFrames {
             cancelDictationSynchronously(reason: .privacyLocked)
             productivity.clipboardPushStatus = .idle
+            productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
             cancelDictationSynchronously(reason: .backgrounded)
+            productivity.activeClipboardSyncGeneration = 0
         }
         guard connectionState.isConnected else {
             return nil
         }
         let activity = policy.effectiveActivity
         let shouldRenew = policy.shouldPlayAudio
+        let clipboardResumeGeneration: UInt64? = if activity == .foreground,
+                                                    productivity.isClipboardSyncEnabled,
+                                                    productivity.activeClipboardSyncGeneration == 0 {
+            nextClipboardSyncGeneration(activate: true)
+        } else {
+            nil
+        }
         let token = activeSessionToken
         let transport = activeTransport
         return Task { @MainActor [weak self] in
@@ -165,6 +175,12 @@ extension WorkspaceStore {
                 return
             }
             await self.sendControlMessage(.clientActivity(activity))
+            if let clipboardResumeGeneration,
+               self.activeSessionToken == token,
+               self.connectionState.isConnected,
+               self.productivity.activeClipboardSyncGeneration == clipboardResumeGeneration {
+                await self.sendControlMessage(.setClipboardSync(enabled: true, generation: clipboardResumeGeneration))
+            }
             if shouldRenew {
                 self.startAudioLeaseRenewalIfNeeded()
             }
@@ -178,8 +194,9 @@ extension WorkspaceStore {
         if productivity.isAudioEnabled {
             await sendControlMessage(.setAudioEnabled(true))
         }
-        if productivity.isClipboardSyncEnabled {
-            await sendControlMessage(.setClipboardSync(true))
+        if productivity.isClipboardSyncEnabled, policy.effectiveActivity == .foreground {
+            let generation = nextClipboardSyncGeneration(activate: true)
+            await sendControlMessage(.setClipboardSync(enabled: true, generation: generation))
         }
         if policy.shouldPlayAudio {
             startAudioLeaseRenewalIfNeeded()
@@ -191,6 +208,8 @@ extension WorkspaceStore {
         audioController.resetForSessionEnd()
         cancelDictationSynchronously(reason: .disconnected)
         productivity.hostAudioState = .silent(.notRequested)
+        productivity.clipboardSyncGeneration = 0
+        productivity.activeClipboardSyncGeneration = 0
         productivity.lastAppliedHostClipboardRevision = 0
         productivity.clipboardPushStatus = .idle
         productivity.frontmostAppBundleID = nil

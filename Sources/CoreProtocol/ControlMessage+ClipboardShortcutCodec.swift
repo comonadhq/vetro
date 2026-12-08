@@ -3,16 +3,21 @@ import Foundation
 extension ControlMessage {
     func encodeClipboardAndShortcutMessage(_ writer: inout BinaryWriter) throws(ProtocolError) -> Bool {
         switch self {
-        case let .clipboardFromHost(revision, text):
-            guard revision > 0 else {
-                throw .valueOutOfRange("clipboard revision must be positive")
+        case let .clipboardFromHost(generation, revision, text):
+            guard generation > 0, revision > 0 else {
+                throw .valueOutOfRange("clipboard generation and revision must be positive")
             }
             writer.writeUInt8(Tag.clipboardFromHost.rawValue)
+            writer.writeUInt64(generation)
             writer.writeUInt64(revision)
             try writer.writeString(text, maxBytes: Self.maxClipboardBytes)
-        case let .setClipboardSync(enabled):
+        case let .setClipboardSync(enabled, generation):
+            guard generation > 0 else {
+                throw .valueOutOfRange("clipboard sync generation must be positive")
+            }
             writer.writeUInt8(Tag.setClipboardSync.rawValue)
             writer.writeBool(enabled)
+            writer.writeUInt64(generation)
         case let .clipboardPush(requestID, text):
             writer.writeUInt8(Tag.clipboardPush.rawValue)
             writer.writeUUID(requestID)
@@ -42,14 +47,20 @@ extension ControlMessage {
     ) throws(ProtocolError) -> Self? {
         switch tag {
         case .clipboardFromHost:
+            let generation = try reader.readUInt64()
             let revision = try reader.readUInt64()
-            guard revision > 0 else {
-                throw .valueOutOfRange("clipboard revision must be positive")
+            guard generation > 0, revision > 0 else {
+                throw .valueOutOfRange("clipboard generation and revision must be positive")
             }
             let text = try reader.readString(maxBytes: maxClipboardBytes)
-            return .clipboardFromHost(revision: revision, text: text)
+            return .clipboardFromHost(generation: generation, revision: revision, text: text)
         case .setClipboardSync:
-            return try .setClipboardSync(reader.readBool())
+            let enabled = try reader.readBool()
+            let generation = try reader.readUInt64()
+            guard generation > 0 else {
+                throw .valueOutOfRange("clipboard sync generation must be positive")
+            }
+            return .setClipboardSync(enabled: enabled, generation: generation)
         case .clipboardPush:
             let requestID = try reader.readUUID()
             let text = try reader.readString(maxBytes: maxClipboardBytes)

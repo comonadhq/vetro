@@ -75,6 +75,7 @@ public enum ClientClipboardReceiveDecision: Equatable, Sendable {
     case dropPrivacyLocked
     case dropInactive
     case dropSyncDisabled
+    case dropStaleGeneration
     case dropStaleRevision
 }
 
@@ -115,8 +116,10 @@ public struct ClientClipboardPolicy: Equatable, Sendable {
     }
 
     public func receiveHostClipboard(
+        generation: UInt64,
         revision: UInt64,
         text: String,
+        expectedGeneration: UInt64,
         lastAppliedRevision: UInt64
     ) -> ClientClipboardReceiveDecision {
         if isPrivacyLocked {
@@ -127,6 +130,9 @@ public struct ClientClipboardPolicy: Equatable, Sendable {
         }
         if !isClipboardSyncEnabled {
             return .dropSyncDisabled
+        }
+        if expectedGeneration == 0 || generation != expectedGeneration {
+            return .dropStaleGeneration
         }
         if revision == 0 || revision <= lastAppliedRevision {
             return .dropStaleRevision

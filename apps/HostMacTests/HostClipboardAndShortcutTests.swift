@@ -61,6 +61,12 @@ private final class FakeFrontmostAppObserver: FrontmostApplicationObserving {
     }
 }
 
+private struct ReceivedHostClipboard: Equatable, Sendable {
+    let generation: UInt64
+    let revision: UInt64
+    let text: String
+}
+
 private struct HostB05S3Fixture {
     let pasteboard: FakeHostPasteboard
     let clipboardClock: HostManualClock
@@ -86,20 +92,19 @@ struct HostClipboardAndShortcutTests {
         defer { Task { await fixture.tearDown() } }
 
         try await sendControl(.clientActivity(.foreground), on: fixture.client)
-        try await sendControl(.setClipboardSync(true), on: fixture.client)
+        try await sendControl(.setClipboardSync(enabled: true, generation: 1), on: fixture.client)
         await fixture.clipboardClock.waitForSleeps(1)
 
         fixture.pasteboard.simulateLocalCopy("copied on mac")
         fixture.clipboardClock.advance(by: .milliseconds(400))
 
-        let hostClip = try await receiveControlMatching(on: fixture.client) { message -> (UInt64, String)? in
-            if case let .clipboardFromHost(revision, text) = message {
-                return (revision, text)
+        let hostClip = try await receiveControlMatching(on: fixture.client) { message -> ReceivedHostClipboard? in
+            if case let .clipboardFromHost(generation, revision, text) = message {
+                return ReceivedHostClipboard(generation: generation, revision: revision, text: text)
             }
             return nil
         }
-        #expect(hostClip.0 == 1)
-        #expect(hostClip.1 == "copied on mac")
+        #expect(hostClip == ReceivedHostClipboard(generation: 1, revision: 1, text: "copied on mac"))
 
         let pushID = UUID()
         try await sendControl(.clipboardPush(requestID: pushID, text: "pushed from iphone"), on: fixture.client)
@@ -124,14 +129,13 @@ struct HostClipboardAndShortcutTests {
         await fixture.clipboardClock.waitForSleeps(3)
         fixture.clipboardClock.advance(by: .milliseconds(400))
 
-        let nextClip = try await receiveControlMatching(on: fixture.client) { message -> (UInt64, String)? in
-            if case let .clipboardFromHost(revision, text) = message {
-                return (revision, text)
+        let nextClip = try await receiveControlMatching(on: fixture.client) { message -> ReceivedHostClipboard? in
+            if case let .clipboardFromHost(generation, revision, text) = message {
+                return ReceivedHostClipboard(generation: generation, revision: revision, text: text)
             }
             return nil
         }
-        #expect(nextClip.0 == 2)
-        #expect(nextClip.1 == "copied on mac again")
+        #expect(nextClip == ReceivedHostClipboard(generation: 1, revision: 2, text: "copied on mac again"))
     }
 
     @Test("Host blocks Client clipboard push in View-Only mode [control:host-clipboard-viewonly-blocked]")
@@ -160,7 +164,7 @@ struct HostClipboardAndShortcutTests {
         defer { Task { await fixture.tearDown() } }
 
         try await sendControl(.clientActivity(.foreground), on: fixture.client)
-        try await sendControl(.setClipboardSync(true), on: fixture.client)
+        try await sendControl(.setClipboardSync(enabled: true, generation: 1), on: fixture.client)
         await fixture.clipboardClock.waitForSleeps(1)
 
         try await sendControl(.clientActivity(.privacyLocked), on: fixture.client)
@@ -170,6 +174,7 @@ struct HostClipboardAndShortcutTests {
         fixture.pasteboard.simulateLocalCopy("secret copied while locked")
 
         try await sendControl(.clientActivity(.foreground), on: fixture.client)
+        try await sendControl(.setClipboardSync(enabled: true, generation: 2), on: fixture.client)
         await fixture.clipboardClock.waitForSleeps(2)
         fixture.clipboardClock.advance(by: .milliseconds(400))
 
@@ -177,13 +182,14 @@ struct HostClipboardAndShortcutTests {
         await fixture.clipboardClock.waitForSleeps(3)
         fixture.clipboardClock.advance(by: .milliseconds(400))
 
-        let received = try await receiveControlMatching(on: fixture.client) { message -> String? in
-            if case let .clipboardFromHost(_, text) = message {
-                return text
+        let received = try await receiveControlMatching(on: fixture.client) { message -> (UInt64, String)? in
+            if case let .clipboardFromHost(generation, _, text) = message {
+                return (generation, text)
             }
             return nil
         }
-        #expect(received == "safe copy after unlock")
+        #expect(received.0 == 2)
+        #expect(received.1 == "safe copy after unlock")
     }
 
     @Test("Host sends only frontmost bundle ID and gates shortcut keys [control:host-frontmost-app-bundle-id-only]")
@@ -234,7 +240,7 @@ struct HostClipboardAndShortcutTests {
         defer { Task { await fixture.tearDown() } }
 
         try await sendControl(.clientActivity(.foreground), on: fixture.client)
-        try await sendControl(.setClipboardSync(true), on: fixture.client)
+        try await sendControl(.setClipboardSync(enabled: true, generation: 1), on: fixture.client)
         await fixture.clipboardClock.waitForSleeps(1)
 
         fixture.pasteboard.simulateLocalCopy("copied before heartbeat")
@@ -243,7 +249,7 @@ struct HostClipboardAndShortcutTests {
         fixture.clipboardClock.advance(by: .milliseconds(400))
 
         let synced = try await receiveControlMatching(on: fixture.client, timeout: .seconds(1)) { message -> String? in
-            if case let .clipboardFromHost(_, text) = message {
+            if case let .clipboardFromHost(_, _, text) = message {
                 return text
             }
             return nil

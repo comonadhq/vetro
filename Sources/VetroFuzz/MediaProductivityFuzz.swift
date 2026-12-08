@@ -38,8 +38,8 @@ struct MediaProductivityFuzz {
             ControlMessage.fileTransfer(.credit(id, creditLimit: 128 * 1024)).encode(),
             ControlMessage.fileTransfer(.saved(id, savedName: "deck-export (1).pdf")).encode(),
             ControlMessage.fileTransfer(.failed(id, .viewOnly)).encode(),
-            ControlMessage.clipboardFromHost(revision: 1, text: "host clipboard").encode(),
-            ControlMessage.setClipboardSync(true).encode(),
+            ControlMessage.clipboardFromHost(generation: 1, revision: 1, text: "host clipboard").encode(),
+            ControlMessage.setClipboardSync(enabled: true, generation: 1).encode(),
             ControlMessage.clipboardPush(requestID: requestID, text: "client clipboard").encode(),
             ControlMessage.clipboardPushResult(requestID: requestID, .applied).encode(),
             ControlMessage.clipboardPushResult(requestID: requestID, .viewOnly).encode(),
@@ -85,7 +85,11 @@ struct MediaProductivityFuzz {
         precondition(chunks.joined() == DictationChunker.stripLineBreaks(rawText), "DictationChunker lost text.")
 
         let revision = 1 + (rng.next() % 1000)
-        let clipMsg = ControlMessage.clipboardFromHost(revision: revision, text: rawText)
+        let clipMsg = ControlMessage.clipboardFromHost(
+            generation: max(1, revision % 16),
+            revision: revision,
+            text: rawText
+        )
         if let encoded = try? clipMsg.encode(), let decoded = try? ControlMessage.decode(encoded) {
             precondition(decoded == clipMsg, "clipboardFromHost round-trip law failed.")
         }

@@ -33,7 +33,7 @@ public enum ControlMessage: Equatable, Sendable {
     case requestKeyframe
     case ping(timestampMs: UInt64)
     case pong(timestampMs: UInt64)
-    case clipboardFromHost(revision: UInt64, text: String)
+    case clipboardFromHost(generation: UInt64, revision: UInt64, text: String)
     case revokeSession(reason: String)
     case configureVirtualDisplay(requestID: UUID, request: VirtualDisplayRequest?)
     case displaysUpdated([DisplayDescriptor])
@@ -46,7 +46,7 @@ public enum ControlMessage: Equatable, Sendable {
     case setAudioEnabled(Bool)
     case audioState(AudioStreamState)
     case fileTransfer(FileTransferStatus)
-    case setClipboardSync(Bool)
+    case setClipboardSync(enabled: Bool, generation: UInt64)
     case clipboardPush(requestID: UUID, text: String)
     case clipboardPushResult(requestID: UUID, ClipboardPushResult)
     case frontmostApp(FrontmostAppBundleID?)
