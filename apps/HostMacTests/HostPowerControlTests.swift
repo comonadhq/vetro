@@ -242,7 +242,7 @@ struct HostPowerControlTests {
         await preHelloController.stopHosting()
     }
 
-    @Test("Stop Hosting during sleep check prevents calling macOS sleep")
+    @Test("Stop Hosting after sleep enters check prevents calling macOS sleep")
     func stopHostingDuringSleepPreventsMacOSSleep() async throws {
         let assertionPort = RecordingPowerAssertionPort()
         let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: true)
@@ -258,6 +258,7 @@ struct HostPowerControlTests {
         let sleepTask = Task { @MainActor in
             await controller.handleSleepMac(requestID: UUID(), sessionID: sessionID, on: arbiter)
         }
+        await Task.yield()
         await controller.stopHosting()
         await sleepTask.value
         #expect(controller.isHosting == false)

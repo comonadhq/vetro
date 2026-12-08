@@ -3,6 +3,28 @@ import Darwin
 import Foundation
 import IOKit
 import IOKit.pwr_mgt
+import Synchronization
+
+final class HostSleepGate: Sendable {
+    private let armedSessionID = Mutex<UUID?>(nil)
+
+    func arm(sessionID: UUID) {
+        armedSessionID.withLock { $0 = sessionID }
+    }
+
+    func disarm(ifMatching sessionID: UUID? = nil) {
+        armedSessionID.withLock { current in
+            if let sessionID, current != sessionID {
+                return
+            }
+            current = nil
+        }
+    }
+
+    func isArmed(for sessionID: UUID) -> Bool {
+        armedSessionID.withLock { $0 == sessionID }
+    }
+}
 
 protocol HostPowerControlPort: Sendable {
     func lockScreen() -> Bool

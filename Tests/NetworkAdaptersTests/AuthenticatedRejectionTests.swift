@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -337,5 +338,58 @@ private extension AuthenticatedRejectionTests {
         }
         let port = try await startListenerAndAwaitPort(listener, queue: queue)
         return SpoofedListener(port: port, listener: listener)
+    }
+
+    @Test("Arbiter sleep guard rejects pre-hello, disarmed, and preempted Sessions atomically")
+    func arbiterSleepGuardRejectsPreHelloDisarmedAndPreemptedSessions() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore, defaultInputEnabled: true)
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let first = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await first.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        defer { Task { await first.close() } }
+        let firstID = try #require(await arbiter.activeSessionID)
+        let calls = Mutex(0)
+        let runSleep: @Sendable () -> Bool = { calls.withLock { $0 += 1 }
+            return true
+        }
+
+        #expect(await arbiter.tryPerformSleepForActiveSession(
+            sessionID: firstID, isHostAuthorized: { true }, performSleep: runSleep
+        ) == .sessionUnavailable)
+
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await first.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(await arbiter.tryPerformSleepForActiveSession(
+            sessionID: firstID, isHostAuthorized: { false }, performSleep: runSleep
+        ) == .sessionUnavailable)
+
+        let second = ClientQuicTransport(clientStaticKey: clientKey)
+        _ = try await second.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        defer { Task { await second.close() } }
+        try await second.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await Task.sleep(for: .milliseconds(30))
+        let secondID = try #require(await arbiter.activeSessionID)
+        #expect(secondID != firstID)
+
+        #expect(await arbiter.tryPerformSleepForActiveSession(
+            sessionID: firstID, isHostAuthorized: { true }, performSleep: runSleep
+        ) == .sessionUnavailable)
+        #expect(calls.withLock { $0 } == 0)
+        #expect(await arbiter.tryPerformSleepForActiveSession(
+            sessionID: secondID, isHostAuthorized: { true }, performSleep: runSleep
+        ) == .sleepAccepted)
+        #expect(calls.withLock { $0 } == 1)
     }
 }

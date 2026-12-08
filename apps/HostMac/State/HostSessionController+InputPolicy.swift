@@ -39,6 +39,7 @@ extension HostSessionController {
         let viewOnlySessionID = activeSessionID
         let revokedGrant: DetachedFileWriteGrant?
         if enabled {
+            power.sleepGate.disarm()
             revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: viewOnlySessionID)
         } else {
             revokedGrant = nil
@@ -121,6 +122,7 @@ extension HostSessionController {
         if enabled {
             await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
         } else {
+            power.sleepGate.disarm()
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {

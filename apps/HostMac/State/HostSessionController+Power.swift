@@ -7,6 +7,7 @@ struct HostPowerState {
     let sessionHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
+    let sleepGate = HostSleepGate()
     var sleepInFlightSessionID: UUID?
     var resourceWatchSessionID: UUID?
     var resourceWatchEpoch: UInt64 = 0
@@ -45,11 +46,13 @@ extension HostSessionController {
     }
 
     func releaseSessionHold(for sessionID: UUID) {
+        power.sleepGate.disarm(ifMatching: sessionID)
         stopResourceWatch(for: sessionID)
         sessionHold.releaseAll(for: sessionID)
     }
 
     func releaseAllSessionHolds() {
+        power.sleepGate.disarm()
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.sleepInFlightSessionID = nil
@@ -101,13 +104,16 @@ extension HostSessionController {
     }
 
     func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard power.sleepInFlightSessionID != sessionID, let allowed = await verifyPowerActionAllowed(
+        guard power.sleepInFlightSessionID != sessionID,
+              let allowed = await verifyPowerActionAllowed(
                   action: .sleep,
                   requestID: requestID,
                   sessionID: sessionID,
                   on: host
-              ), allowed, power.sleepInFlightSessionID != sessionID, isHosting, activeSessionID == sessionID,
-              activeSessionWelcomeSent, !isViewOnly, !isForcedViewOnly else {
+              ),
+              allowed,
+              canExecuteSleepSynchronously(for: sessionID)
+        else {
             return
         }
         guard power.powerControlPort.canSleepSystem() else {
@@ -115,19 +121,32 @@ extension HostSessionController {
             return
         }
         power.sleepInFlightSessionID = sessionID
+        power.sleepGate.arm(sessionID: sessionID)
         defer {
+            power.sleepGate.disarm(ifMatching: sessionID)
             if power.sleepInFlightSessionID == sessionID {
                 power.sleepInFlightSessionID = nil
             }
         }
-        let hadSystemHold = sessionHold.hasSystemHold(for: sessionID)
-        let hadDisplayHold = sessionHold.hasDisplayHold(for: sessionID)
+        let priorHolds = (
+            system: sessionHold.hasSystemHold(for: sessionID),
+            display: sessionHold.hasDisplayHold(for: sessionID)
+        )
         sessionHold.releaseAll(for: sessionID)
-        guard power.powerControlPort.sleepSystem() else {
-            if hadSystemHold || hadDisplayHold {
-                acquireSessionHold(for: sessionID, includeSystem: hadSystemHold, includeDisplay: hadDisplayHold)
-            }
-            await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
+        let gate = power.sleepGate
+        let port = power.powerControlPort
+        let outcome = await host.tryPerformSleepForActiveSession(
+            sessionID: sessionID,
+            isHostAuthorized: { gate.isArmed(for: sessionID) },
+            performSleep: { port.sleepSystem() }
+        )
+        guard await finalizeSleepOutcome(
+            outcome,
+            requestID: requestID,
+            sessionID: sessionID,
+            priorHolds: priorHolds,
+            on: host
+        ) else {
             return
         }
         stopResourceWatch(for: sessionID)
@@ -137,6 +156,53 @@ extension HostSessionController {
         if activeSessionID == sessionID {
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        }
+    }
+
+    private func canExecuteSleepSynchronously(for sessionID: UUID) -> Bool {
+        power.sleepInFlightSessionID != sessionID
+            && isHosting
+            && activeSessionID == sessionID
+            && activeSessionWelcomeSent
+            && !isViewOnly
+            && !isForcedViewOnly
+    }
+
+    private func finalizeSleepOutcome(
+        _ outcome: ActiveSessionSleepOutcome,
+        requestID: UUID,
+        sessionID: UUID,
+        priorHolds: (system: Bool, display: Bool),
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch outcome {
+        case .sleepAccepted:
+            return true
+        case .sleepRejected:
+            if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent,
+               priorHolds.system || priorHolds.display {
+                acquireSessionHold(for: sessionID, includeSystem: priorHolds.system, includeDisplay: priorHolds.display)
+            }
+            await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
+            return false
+        case .sessionUnavailable:
+            if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent, isViewOnly || isForcedViewOnly {
+                if priorHolds.system || priorHolds.display {
+                    acquireSessionHold(
+                        for: sessionID,
+                        includeSystem: priorHolds.system,
+                        includeDisplay: priorHolds.display
+                    )
+                }
+                await sendPowerResult(
+                    requestID: requestID,
+                    action: .sleep,
+                    status: .refusedViewOnly,
+                    sessionID: sessionID,
+                    on: host
+                )
+            }
+            return false
         }
     }
 
@@ -159,8 +225,11 @@ extension HostSessionController {
             )
             return false
         }
-        let phase = await host.sessionPhase(for: sessionID)
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+        guard let phase = await host.sessionPhase(for: sessionID),
+              isHosting,
+              activeSessionID == sessionID,
+              activeSessionWelcomeSent
+        else {
             return nil
         }
         guard !isViewOnly, !isForcedViewOnly, case .active(_, inputEnabled: true, _) = phase else {

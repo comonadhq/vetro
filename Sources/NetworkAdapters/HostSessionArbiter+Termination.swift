@@ -1,6 +1,12 @@
 import CoreProtocol
 import Foundation
 
+public enum ActiveSessionSleepOutcome: Equatable, Sendable {
+    case sessionUnavailable
+    case sleepRejected
+    case sleepAccepted
+}
+
 extension HostSessionArbiter {
     func invalidateListener(_ listenerID: UUID) async {
         listenerEpochs.removeValue(forKey: listenerID)
@@ -85,6 +91,22 @@ extension HostSessionArbiter {
         liveSessionIDs.remove(sessionID)
         await active.mediaSender?.closeMedia()
         await active.channel.close()
+    }
+
+    public func tryPerformSleepForActiveSession(
+        sessionID: UUID,
+        isHostAuthorized: @Sendable () -> Bool,
+        performSleep: @Sendable () -> Bool
+    ) -> ActiveSessionSleepOutcome {
+        guard let active = activeConnection,
+              active.id == sessionID,
+              active.stateMachine.hasExchangedHello,
+              case .active(_, inputEnabled: true, _) = active.stateMachine.phase,
+              isHostAuthorized()
+        else {
+            return .sessionUnavailable
+        }
+        return performSleep() ? .sleepAccepted : .sleepRejected
     }
 
     public func tunnelCongestion(forSession sessionID: UUID) async -> TunnelCongestionSample? {
