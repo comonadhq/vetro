@@ -1,6 +1,24 @@
 import CoreProtocol
 import Darwin
 import Foundation
+import Synchronization
+
+final class CommitAuthorityGate: Sendable {
+    private let revoked = Mutex(false)
+
+    func revoke() {
+        revoked.withLock { $0 = true }
+    }
+
+    func runIfAuthorized<T>(_ body: () -> T) -> T? {
+        revoked.withLock { isRevoked in
+            guard !isRevoked else {
+                return nil
+            }
+            return body()
+        }
+    }
+}
 
 enum DownloadsStagingError: Error, Equatable, Sendable {
     case stagingDirectoryUnavailable
@@ -10,6 +28,7 @@ enum DownloadsStagingError: Error, Equatable, Sendable {
 
 enum DownloadsCommitResult: Equatable, Sendable {
     case committed(savedName: String)
+    case revoked
     case nameSpaceExhausted
     case storageFailed
 }
@@ -17,7 +36,11 @@ enum DownloadsCommitResult: Equatable, Sendable {
 protocol DownloadsStaging: Sendable {
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL
     func append(_ bytes: Data, to staging: URL) async throws(DownloadsStagingError)
-    func commitExclusive(staging: URL, name: TransferBasename) async -> DownloadsCommitResult
+    func commitExclusive(
+        staging: URL,
+        name: TransferBasename,
+        authorityGate: CommitAuthorityGate
+    ) async -> DownloadsCommitResult
     func discard(staging: URL) async
 }
 
@@ -86,7 +109,11 @@ actor LocalDownloadsStaging: DownloadsStaging {
         }
     }
 
-    func commitExclusive(staging: URL, name: TransferBasename) async -> DownloadsCommitResult {
+    func commitExclusive(
+        staging: URL,
+        name: TransferBasename,
+        authorityGate: CommitAuthorityGate
+    ) async -> DownloadsCommitResult {
         if let fd = openDescriptors.removeValue(forKey: staging) {
             let syncStatus = Darwin.fsync(fd)
             let closeStatus = Darwin.close(fd)
@@ -101,6 +128,14 @@ actor LocalDownloadsStaging: DownloadsStaging {
             _ = staging.path.withCString { Darwin.unlink($0) }
             return .storageFailed
         }
+        let outcome = authorityGate.runIfAuthorized {
+            linkExclusiveLocked(staging: staging, name: name)
+        }
+        _ = staging.path.withCString { Darwin.unlink($0) }
+        return outcome ?? .revoked
+    }
+
+    private func linkExclusiveLocked(staging: URL, name: TransferBasename) -> DownloadsCommitResult {
         for attempt in UInt16(0) ... Self.maxNameAttempts {
             let candidateName = name.candidate(attempt: attempt)
             let candidateURL = downloadsDirectory.appendingPathComponent(candidateName, isDirectory: false)
@@ -110,16 +145,13 @@ actor LocalDownloadsStaging: DownloadsStaging {
                 }
             }
             if linkStatus == 0 {
-                _ = staging.path.withCString { Darwin.unlink($0) }
                 return .committed(savedName: candidateName)
             }
             if errno == EEXIST {
                 continue
             }
-            _ = staging.path.withCString { Darwin.unlink($0) }
             return .storageFailed
         }
-        _ = staging.path.withCString { Darwin.unlink($0) }
         return .nameSpaceExhausted
     }
 

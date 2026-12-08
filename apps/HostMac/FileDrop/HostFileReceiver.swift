@@ -1,12 +1,14 @@
 import CoreProtocol
 import CryptoKit
 import Foundation
+import Synchronization
 
 actor HostFileReceiver {
     typealias StatusSink = @Sendable (FileTransferStatus, UUID) async -> Void
 
     private let staging: any DownloadsStaging
     private let sendStatus: StatusSink
+    private let commitGateSlot = Mutex<CommitAuthorityGate?>(nil)
 
     private var ledger = FileReceiveLedger()
     private var hasher = SHA256()
@@ -40,10 +42,18 @@ actor HostFileReceiver {
         }
     }
 
+    nonisolated func revokeActiveCommitSynchronously() {
+        commitGateSlot.withLock { gate in
+            gate?.revoke()
+            gate = nil
+        }
+    }
+
     func revoke(sessionID: UUID?, failure: FileTransferFailure, notifyClient: Bool) async {
         if let sessionID, let activeSession = activeSessionID, activeSession != sessionID {
             return
         }
+        revokeActiveCommitSynchronously()
         let targetSession = activeSessionID ?? sessionID
         let step = ledger.revoke(failure)
         await discardStagingAndReset()
@@ -121,8 +131,15 @@ actor HostFileReceiver {
             return
         }
         let epoch = transferEpoch
+        let gate = CommitAuthorityGate()
+        commitGateSlot.withLock { $0 = gate }
         stagingURL = nil
-        let result = await staging.commitExclusive(staging: url, name: offer.name)
+        let result = await staging.commitExclusive(staging: url, name: offer.name, authorityGate: gate)
+        commitGateSlot.withLock { current in
+            if current === gate {
+                current = nil
+            }
+        }
         guard transferEpoch == epoch else {
             return
         }
@@ -133,12 +150,15 @@ actor HostFileReceiver {
         switch result {
         case let .committed(savedName):
             await sendStatus(.saved(offer.transferID, savedName: savedName), sessionID)
+        case .revoked:
+            break
         case .nameSpaceExhausted, .storageFailed:
             await sendStatus(.failed(offer.transferID, .storage), sessionID)
         }
     }
 
     private func discardStagingAndReset() async {
+        revokeActiveCommitSynchronously()
         transferEpoch &+= 1
         let url = stagingURL
         stagingURL = nil
