@@ -24,9 +24,6 @@ extension HostSessionController {
         }
         productivity.clipboardSessionID = sessionID
         productivity.clipboardSyncEnabled = enabled
-        if enabled {
-            productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
-        }
         reconcileHostClipboardSync(sessionID: sessionID, on: host)
     }
 
@@ -51,14 +48,20 @@ extension HostSessionController {
     }
 
     func reconcileHostClipboardSync(sessionID: UUID, on host: HostSessionArbiter) {
-        stopClipboardPolling()
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+            stopClipboardPolling()
             return
         }
         guard productivity.clipboardSyncEnabled, productivity.clientActivity == .foreground else {
+            stopClipboardPolling()
             productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
             return
         }
+        if productivity.clipboardPollTask != nil, productivity.clipboardSessionID == sessionID {
+            return
+        }
+        stopClipboardPolling()
+        productivity.clipboardSessionID = sessionID
         productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
         productivity.clipboardPollEpoch &+= 1
         let expectedEpoch = productivity.clipboardPollEpoch

@@ -227,6 +227,33 @@ struct HostClipboardAndShortcutTests {
             .key(scancode: 0x0B, isDown: false, modifiers: [])
         ])
     }
+
+    @Test("Foreground lease renewal keeps unpolled clipboard changes and Privacy Lock stops app observer")
+    func foregroundHeartbeatKeepsPendingClipboardAndPrivacyLockStopsObserver() async throws {
+        let fixture = try await makeConnectedFixture(initialBundleID: "com.apple.Terminal")
+        defer { Task { await fixture.tearDown() } }
+
+        try await sendControl(.clientActivity(.foreground), on: fixture.client)
+        try await sendControl(.setClipboardSync(true), on: fixture.client)
+        await fixture.clipboardClock.waitForSleeps(1)
+
+        fixture.pasteboard.simulateLocalCopy("copied before heartbeat")
+        try await sendControl(.clientActivity(.foreground), on: fixture.client)
+        try await Task.sleep(for: .milliseconds(30))
+        fixture.clipboardClock.advance(by: .milliseconds(400))
+
+        let synced = try await receiveControlMatching(on: fixture.client, timeout: .seconds(1)) { message -> String? in
+            if case let .clipboardFromHost(_, text) = message {
+                return text
+            }
+            return nil
+        }
+        #expect(synced == "copied before heartbeat")
+
+        try await sendControl(.clientActivity(.privacyLocked), on: fixture.client)
+        let stoppedObserver = await waitUntilCondition { !fixture.frontmostObserver.isObserving }
+        #expect(stoppedObserver)
+    }
 }
 
 private extension HostClipboardAndShortcutTests {
