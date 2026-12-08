@@ -480,7 +480,9 @@ extension HostProductivityHardeningTests {
         #expect(statuses.withLock { $0 }.contains(.failed(id, .protocolViolation)))
 
         let nextOffer = try makeHardeningOffer(name: "next-after-revoke.bin", body: body)
-        await receiver.receive(.offer(nextOffer), sessionID: sid, authority: auth, commitGate: CommitAuthorityGate())
+        let nextGate = CommitAuthorityGate()
+        await receiver.receive(.offer(nextOffer), sessionID: sid, authority: auth, commitGate: nextGate)
         #expect(statuses.withLock { $0 }.contains(.credit(nextOffer.transferID, creditLimit: 2048)))
+        await receiver.revoke(sessionID: sid, failure: .cancelledByClient, notifyClient: false, expectedGate: nextGate)
     }
 }
