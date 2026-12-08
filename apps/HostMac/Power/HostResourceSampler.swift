@@ -183,15 +183,26 @@ final class SystemHostResourceSampler: HostResourceSampling {
             return nil
         }
         let totalBytes = max(1, ProcessInfo.processInfo.physicalMemory)
+        return Self.makeMemorySample(pageSize: UInt64(pageSize), totalBytes: totalBytes, vmStats: vmStats)
+    }
+
+    static func makeMemorySample(
+        pageSize: UInt64,
+        totalBytes: UInt64,
+        vmStats: vm_statistics64
+    ) -> HostMemoryPageSample {
+        let rawFree = UInt64(vmStats.free_count)
+        let rawSpeculative = UInt64(vmStats.speculative_count)
+        let pureFreePages = rawFree > rawSpeculative ? rawFree - rawSpeculative : 0
         return HostMemoryPageSample(
-            pageSize: UInt64(pageSize),
+            pageSize: pageSize,
             totalBytes: totalBytes,
             activePages: UInt64(vmStats.active_count),
             wiredPages: UInt64(vmStats.wire_count),
             compressedPages: UInt64(vmStats.compressor_page_count),
-            freePages: UInt64(vmStats.free_count),
+            freePages: pureFreePages,
             inactivePages: UInt64(vmStats.inactive_count),
-            speculativePages: UInt64(vmStats.speculative_count),
+            speculativePages: rawSpeculative,
             purgeablePages: UInt64(vmStats.purgeable_count)
         )
     }

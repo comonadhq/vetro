@@ -1,6 +1,7 @@
 import CapturePipeline
 import CoreProtocol
 import CryptoNoise
+import Darwin
 import Foundation
 import InputEngine
 import NetworkAdapters
@@ -32,6 +33,38 @@ struct HostResourceSnapshotTests {
         let second = HostCPUTickSample(user: 160, system: 90, idle: 450, nice: 0)
         #expect(HostResourceCalculator.cpuUsagePermille(previous: nil, current: first) == 300)
         #expect(HostResourceCalculator.cpuUsagePermille(previous: first, current: second) == 500)
+    }
+
+    @Test("Mach vm_statistics64 does not double-count speculative pages already included in free_count")
+    func machVMStatisticsSubtractsSpeculativeFromFreeCount() {
+        var vmStats = vm_statistics64()
+        vmStats.active_count = 200_000
+        vmStats.wire_count = 100_000
+        vmStats.compressor_page_count = 50000
+        vmStats.free_count = 60000
+        vmStats.inactive_count = 30000
+        vmStats.speculative_count = 20000
+        vmStats.purgeable_count = 10000
+
+        let sample = SystemHostResourceSampler.makeMemorySample(
+            pageSize: 16384,
+            totalBytes: 32 * 1_073_741_824,
+            vmStats: vmStats
+        )
+        #expect(sample.freePages == 40000)
+        #expect(sample.speculativePages == 20000)
+        let bytes = HostResourceCalculator.memoryBytes(from: sample)
+        #expect(bytes.availableBytes == 100_000 * 16384)
+
+        var clampedStats = vm_statistics64()
+        clampedStats.free_count = 500
+        clampedStats.speculative_count = 900
+        let clamped = SystemHostResourceSampler.makeMemorySample(
+            pageSize: 16384,
+            totalBytes: 1_073_741_824,
+            vmStats: clampedStats
+        )
+        #expect(clamped.freePages == 0)
     }
 
     @Test("View-only watch sends desktop snapshots every 2 s [control:host-resource-sampler-watch]")
