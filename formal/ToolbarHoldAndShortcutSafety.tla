@@ -6,7 +6,8 @@ EXTENDS Integers, FiniteSets
  * 1) Toolbar hold-key lifecycle (ToolbarKeyHoldEngine + PhysicalKeyboardForwarder +
  *    WorkspaceStore+Toolbar):
  *    - Blocked sessions (disconnected, View-Only, unfocused, Privacy Locked, or
- *      not ready SurfaceToken) emit zero hold events and leave zero stuck modifiers.
+ *      not ready SurfaceToken) emit zero hold events (neither held modifiers nor
+ *      single-fire actions/shortcuts) and leave zero stuck modifiers.
  *    - Held modifiers emit real key-down on threshold and release on last key lift,
  *      blur, View-Only, Privacy Lock, disconnect, surface reset, or config change.
  *    - Held system actions and shortcuts fire at most once per hold.
@@ -50,7 +51,6 @@ VARIABLES
     touchPhase,
     actionFireCount,
     hostHeldCmd,
-    emittedWhileBlocked,
     guideDismissed,
     guideSheet,
     macShortcutState,
@@ -68,7 +68,6 @@ vars == <<
     touchPhase,
     actionFireCount,
     hostHeldCmd,
-    emittedWhileBlocked,
     guideDismissed,
     guideSheet,
     macShortcutState,
@@ -111,7 +110,6 @@ TypeOK ==
     /\ touchPhase \in [Keys -> TouchPhases]
     /\ actionFireCount \in [Keys -> 0..2]
     /\ hostHeldCmd \in BOOLEAN
-    /\ emittedWhileBlocked \in BOOLEAN
     /\ guideDismissed \in BOOLEAN
     /\ guideSheet \in GuideSheets
     /\ macShortcutState \in MacShortcutStates
@@ -133,7 +131,6 @@ Init ==
     /\ touchPhase = [k \in Keys |-> "idle"]
     /\ actionFireCount = [k \in Keys |-> 0]
     /\ hostHeldCmd = FALSE
-    /\ emittedWhileBlocked = FALSE
     /\ guideDismissed = FALSE
     /\ guideSheet = "closed"
     /\ macShortcutState \in MacShortcutStates
@@ -152,7 +149,7 @@ ConnectSession ==
     /\ PerformHostShortcutCheck
     /\ UNCHANGED <<
          keyConfig, viewOnly, focused, privacyLocked,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, macShortcutState
        >>
 
@@ -163,7 +160,7 @@ DisconnectSession ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, viewOnly, focused, privacyLocked,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -175,7 +172,7 @@ SetViewOnly(flag) ==
        ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, focused, privacyLocked, surfaceReady,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -187,7 +184,7 @@ SetFocused(flag) ==
        ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, privacyLocked, surfaceReady,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -198,7 +195,7 @@ EnterPrivacyLock ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, surfaceReady,
-         emittedWhileBlocked, guideDismissed,
+         guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -207,7 +204,7 @@ ExitPrivacyLock ==
     /\ privacyLocked' = FALSE
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
@@ -218,7 +215,7 @@ DropSurfaceReady ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -228,7 +225,7 @@ RestoreSurfaceReady ==
     /\ surfaceReady' = TRUE
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
@@ -239,7 +236,7 @@ TouchDown(k) ==
     /\ actionFireCount' = [actionFireCount EXCEPT ![k] = 0]
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         hostHeldCmd, emittedWhileBlocked, guideDismissed, guideSheet,
+         hostHeldCmd, guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -253,8 +250,7 @@ EvaluateHold(k) ==
                     /\ actionFireCount' = actionFireCount
                ELSE /\ hostHeldCmd' = hostHeldCmd
                     /\ actionFireCount' = [actionFireCount EXCEPT ![k] = @ + 1]
-            /\ emittedWhileBlocked' = emittedWhileBlocked
-       ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked>>
+       ELSE UNCHANGED <<touchPhase, actionFireCount, hostHeldCmd>>
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
          guideDismissed, guideSheet,
@@ -271,7 +267,7 @@ TouchUp(k) ==
              ELSE UNCHANGED hostHeldCmd
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -286,7 +282,7 @@ EditToolbarConfig ==
     /\ ClearAllHolds
     /\ UNCHANGED <<
          sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         emittedWhileBlocked, guideDismissed, guideSheet,
+         guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -296,7 +292,7 @@ DismissFirstRunGuide ==
     /\ guideDismissed' = TRUE
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
 
@@ -306,7 +302,7 @@ OpenManualGestureList ==
     /\ guideSheet' = "manualList"
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
@@ -316,7 +312,7 @@ CloseManualGestureList ==
     /\ guideSheet' = "closed"
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed,
          macShortcutState, lastCheckedMacState, hostCheckResult, warningDismissed
        >>
@@ -326,7 +322,7 @@ ChangeMacShortcutState(nextState) ==
     /\ macShortcutState' = nextState
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet,
          lastCheckedMacState, hostCheckResult, warningDismissed
        >>
@@ -335,7 +331,7 @@ HostRecheckShortcuts ==
     /\ PerformHostShortcutCheck
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet, macShortcutState
        >>
 
@@ -345,7 +341,7 @@ HostDismissShortcutWarning ==
     /\ warningDismissed' = TRUE
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult
        >>
@@ -356,7 +352,7 @@ HostReopenShortcutWarning ==
     /\ warningDismissed' = FALSE
     /\ UNCHANGED <<
          keyConfig, sessionConnected, viewOnly, focused, privacyLocked, surfaceReady,
-         touchPhase, actionFireCount, hostHeldCmd, emittedWhileBlocked,
+         touchPhase, actionFireCount, hostHeldCmd,
          guideDismissed, guideSheet,
          macShortcutState, lastCheckedMacState, hostCheckResult
        >>
@@ -385,8 +381,9 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 NoHoldEventWhenBlocked ==
-    /\ ~emittedWhileBlocked
-    /\ (~InputAllowed => ~hostHeldCmd)
+    ~InputAllowed =>
+        /\ ~hostHeldCmd
+        /\ \A k \in Keys : actionFireCount[k] = 0
 
 NoStuckHeldModifier ==
     hostHeldCmd <=> AnyKeyHoldingCmd(touchPhase, keyConfig)

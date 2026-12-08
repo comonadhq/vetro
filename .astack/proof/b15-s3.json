@@ -408,17 +408,17 @@
   },
   "negative": {
     "file": "formal/ToolbarHoldAndShortcutSafety.tla",
-    "action": "TouchUp",
-    "original": "             THEN hostHeldCmd' = AnyKeyHoldingCmd(nextPhases, keyConfig)\n",
-    "replacement": "             THEN hostHeldCmd' = FALSE\n",
-    "defect": "Releasing a modifier key without checking whether another key still holds the same modifier drops hostHeldCmd prematurely",
+    "action": "EvaluateHold",
+    "original": "    /\\ IF InputAllowed\n",
+    "replacement": "    /\\ IF InputAllowed \\/ keyConfig[k] = \"action\"\n",
+    "defect": "Allowing a held shortcut or system action to fire when InputAllowed is false emits an action in a blocked session",
     "expect": {
       "kind": "invariant",
-      "name": "NoStuckHeldModifier"
+      "name": "NoHoldEventWhenBlocked"
     }
   },
   "limits": [
-    "The finite model proves blocked-session hold rejection, single and dual-key modifier down/up release safety, single-fire held action semantics, first-run guide dismissal persistence, Privacy Lock non-dismissal, and Host shortcut warning state matching across 32,208 distinct states; all five negative controls are verified in docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md.",
+    "The finite model proves blocked-session hold rejection for both modifiers and single-fire actions, single and dual-key modifier down/up release safety, single-fire held action semantics, first-run guide dismissal persistence, Privacy Lock non-dismissal, and Host shortcut warning state matching across 32,208 distinct states; all six negative controls are verified in docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md.",
     "Idempotent toolbar normalization, UserDefaults persistence, real InputEvent.key emission, CGEvent modifier flags and flagsChanged events, com.apple.symbolichotkeys plist parsing, and VoiceOver labels are covered by InputEngineTests, VetroHostTests, VetroClientTests, and gallery PNG exports.",
     "Physical multi-finger hardware walkthrough of B15/S1 and B15/S2 gestures remains scoped to owner session B15/S4."
   ]

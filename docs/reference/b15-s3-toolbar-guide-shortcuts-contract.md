@@ -68,6 +68,7 @@ These tests also guard the criteria, with no marker:
 | Invariant | Injected defect | Observed TLC failure |
 |---|---|---|
 | `NoHoldEventWhenBlocked` | Replace `IF InputAllowed` with `IF TRUE` in `EvaluateHold` | `Error: Invariant NoHoldEventWhenBlocked is violated.` |
+| `NoHoldEventWhenBlocked` | Replace `IF InputAllowed` with `IF InputAllowed \/ keyConfig[k] = "action"` in `EvaluateHold` | `Error: Invariant NoHoldEventWhenBlocked is violated.` |
 | `NoStuckHeldModifier` | Set `hostHeldCmd' = FALSE` without checking other held keys in `TouchUp` | `Error: Invariant NoStuckHeldModifier is violated.` |
 | `HeldActionFiresAtMostOnce` | Allow `touchPhase[k] \in {"down", "triggered"}` in `EvaluateHold` | `Error: Invariant HeldActionFiresAtMostOnce is violated.` |
 | `DismissedGuideStaysHidden` | Remove `~guideDismissed` from `ConnectSession` | `Error: Invariant DismissedGuideStaysHidden is violated.` |
