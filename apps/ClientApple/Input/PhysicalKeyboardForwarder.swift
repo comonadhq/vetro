@@ -18,6 +18,11 @@ struct InputCheckCounters: Equatable, Sendable {
     var lastEventSummary = "None"
 }
 
+enum OutboundPhysicalKeyDown: Equatable, Sendable {
+    case initial(token: UInt64)
+    case repeatPress(token: UInt64)
+}
+
 struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var physicalHeldScancodes: Set<UInt16> = []
     private(set) var physicalModifiers: KeyModifiers = []
@@ -26,9 +31,18 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
-    private(set) var lastPhysicalKeyDownToken: UInt64?
+    private(set) var lastPhysicalKeyDown: OutboundPhysicalKeyDown?
     private var nextPhysicalKeyDownToken: UInt64 = 0
     private var physicalKeyDownTokens: [UInt16: UInt64] = [:]
+
+    var lastPhysicalKeyDownToken: UInt64? {
+        switch lastPhysicalKeyDown {
+        case let .initial(token), let .repeatPress(token):
+            token
+        case nil:
+            nil
+        }
+    }
 
     var heldScancodes: Set<UInt16> {
         physicalHeldScancodes.union(heldOnScreenModifiers.keys)
@@ -50,18 +64,23 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         guard !isForwardingPaused,
               let scancode = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsageCode)
         else {
-            lastPhysicalKeyDownToken = nil
+            lastPhysicalKeyDown = nil
             return []
         }
         let alreadyHeldPhysically = physicalHeldScancodes.contains(scancode)
         let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
-        if !alreadyHeldPhysically, !alreadyHeldOnScreen {
-            nextPhysicalKeyDownToken &+= 1
-            let token = nextPhysicalKeyDownToken
-            lastPhysicalKeyDownToken = token
-            physicalKeyDownTokens[scancode] = token
+        let token: UInt64
+        if alreadyHeldPhysically, let existingToken = physicalKeyDownTokens[scancode] {
+            token = existingToken
         } else {
-            lastPhysicalKeyDownToken = nil
+            nextPhysicalKeyDownToken &+= 1
+            token = nextPhysicalKeyDownToken
+            physicalKeyDownTokens[scancode] = token
+        }
+        if alreadyHeldOnScreen {
+            lastPhysicalKeyDown = nil
+        } else {
+            lastPhysicalKeyDown = alreadyHeldPhysically ? .repeatPress(token: token) : .initial(token: token)
         }
         physicalHeldScancodes.insert(scancode)
         physicalModifiers = modifiers
@@ -107,7 +126,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
         physicalHeldScancodes.removeAll()
         physicalKeyDownTokens.removeAll()
-        lastPhysicalKeyDownToken = nil
+        lastPhysicalKeyDown = nil
         physicalModifiers = []
         onScreenModifiers = []
         heldOnScreenModifiers.removeAll()
@@ -116,6 +135,10 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
         }
         return releasedEvents
+    }
+
+    func hasActivePhysicalKeyDown(_ scancode: UInt16, token: UInt64) -> Bool {
+        physicalKeyDownTokens[scancode] == token
     }
 
     mutating func clearUnsentPhysicalKeyDown(_ scancode: UInt16, token: UInt64) {

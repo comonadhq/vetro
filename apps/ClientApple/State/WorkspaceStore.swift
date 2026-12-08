@@ -412,7 +412,7 @@ extension WorkspaceStore {
             return nil
         }
         let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        return enqueueInputEvents(events, physicalKeyDownToken: keyboardForwarder.lastPhysicalKeyDownToken)
+        return enqueueInputEvents(events, physicalKeyDown: keyboardForwarder.lastPhysicalKeyDown)
     }
 
     func handlePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) async {

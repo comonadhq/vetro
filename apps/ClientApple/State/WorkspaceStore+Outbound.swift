@@ -7,7 +7,7 @@ struct OutboundOrdinaryInput {
     let frame: WireFrame
     let surfaceRevision: UInt64
     let scrollTag: ScrollDispatchTag
-    let physicalKeyDownToken: UInt64?
+    let physicalKeyDown: OutboundPhysicalKeyDown?
 }
 
 enum OutboundFrameEntry {
@@ -98,7 +98,7 @@ extension WorkspaceStore {
         allowKeyUpCleanup: Bool = false,
         scrollTag: ScrollDispatchTag = .none,
         preferredSurfaceRevision: UInt64? = nil,
-        physicalKeyDownToken: UInt64? = nil
+        physicalKeyDown: OutboundPhysicalKeyDown? = nil
     ) -> Task<Void, Never>? {
         guard let transport = activeTransport,
               connectionState.isConnected,
@@ -136,7 +136,7 @@ extension WorkspaceStore {
                 frame: frame,
                 surfaceRevision: surfaceRevision,
                 scrollTag: scrollTag,
-                physicalKeyDownToken: physicalKeyDownToken
+                physicalKeyDown: physicalKeyDown
             ))
         }
         return enqueueOrderedFrames(entries, transport: transport, token: activeSessionToken)
@@ -193,21 +193,7 @@ extension WorkspaceStore {
             }
             try? await transport.sendFrame(frame)
         case let .ordinaryInput(ordinary):
-            guard shouldSendOrdinaryInput(
-                ordinary.event,
-                revision: ordinary.surfaceRevision,
-                scrollTag: ordinary.scrollTag
-            ) else {
-                if let token = ordinary.physicalKeyDownToken,
-                   case let .key(scancode, isDown: true, _) = ordinary.event,
-                   !dispatchedHeldScancodes.contains(scancode) {
-                    keyboardForwarder.clearUnsentPhysicalKeyDown(scancode, token: token)
-                }
-                return
-            }
-            recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
-            lastDispatchedSurfaceRevision = ordinary.surfaceRevision
-            try? await transport.sendFrame(ordinary.frame)
+            await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
             guard productivity.dictationEpoch == dictationEpoch,
                   shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
@@ -226,5 +212,34 @@ extension WorkspaceStore {
             videoRenderer.walkTrace.recordInputSent()
             try? await transport.sendFrame(frame)
         }
+    }
+
+    private func sendOrdinaryInput(
+        _ ordinary: OutboundOrdinaryInput,
+        over transport: any ClientTransportSession
+    ) async {
+        if case let .repeatPress(token) = ordinary.physicalKeyDown,
+           case let .key(scancode, isDown: true, _) = ordinary.event {
+            guard dispatchedHeldScancodes.contains(scancode),
+                  keyboardForwarder.hasActivePhysicalKeyDown(scancode, token: token)
+            else {
+                return
+            }
+        }
+        guard shouldSendOrdinaryInput(
+            ordinary.event,
+            revision: ordinary.surfaceRevision,
+            scrollTag: ordinary.scrollTag
+        ) else {
+            if case let .initial(token) = ordinary.physicalKeyDown,
+               case let .key(scancode, isDown: true, _) = ordinary.event,
+               !dispatchedHeldScancodes.contains(scancode) {
+                keyboardForwarder.clearUnsentPhysicalKeyDown(scancode, token: token)
+            }
+            return
+        }
+        recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
+        lastDispatchedSurfaceRevision = ordinary.surfaceRevision
+        try? await transport.sendFrame(ordinary.frame)
     }
 }
