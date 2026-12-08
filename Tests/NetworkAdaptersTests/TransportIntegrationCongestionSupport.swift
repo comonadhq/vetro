@@ -70,9 +70,12 @@ final class CongestionRecordingInjector: HIDEventInjector, @unchecked Sendable {
     }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        guard case let .mouseButton(button: .left, isDown: isDown, x: x, y: y) = action else {
+        guard case let .mouseButton(click) = action, click.button == .left else {
             return
         }
+        let isDown = click.isDown
+        let x = click.x
+        let y = click.y
         let shouldReject = state.withLock { current -> Bool in
             if isDown {
                 current.seenMouseDowns += 1

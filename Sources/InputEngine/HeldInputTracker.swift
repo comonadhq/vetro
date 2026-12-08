@@ -61,9 +61,9 @@ public struct HeldInputTracker: Equatable, Sendable {
         lastPointerX = x
         lastPointerY = y
         if let dragButton = primaryHeldMouseButton {
-            return [.mouseDragged(button: dragButton, x: x, y: y)]
+            return [.mouseDragged(button: dragButton, x: x, y: y, modifiers: activeModifiers)]
         }
-        return [.mouseMove(x: x, y: y)]
+        return [.mouseMove(x: x, y: y, modifiers: activeModifiers)]
     }
 
     private mutating func translatePointerButton(
@@ -79,7 +79,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         } else {
             heldMouseButtons.remove(button)
         }
-        return [.mouseButton(button: button, isDown: isDown, x: x, y: y)]
+        return [.mouseButton(button: button, isDown: isDown, x: x, y: y, modifiers: activeModifiers)]
     }
 
     private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
