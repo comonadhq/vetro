@@ -60,7 +60,7 @@ enum ResourceSheetFormatter {
                 id: "battery",
                 title: "Battery",
                 value: "\(battery.percent)%",
-                subtitle: battery.isCharging ? "Charging" : "On battery",
+                subtitle: battery.isCharging ? "Charging" : nil,
                 systemImage: battery.isCharging ? "battery.100percent.bolt" : "battery.75percent",
                 tint: battery.percent <= 20 ? .red : .green
             ))

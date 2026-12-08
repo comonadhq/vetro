@@ -43,6 +43,22 @@ struct ClientResourceViewTests {
         let batteryRow = try #require(laptopRows.first { $0.id == "battery" })
         #expect(batteryRow.value == "76%")
         #expect(batteryRow.subtitle == "Charging")
+
+        let notChargingSnapshot = try HostResourceSnapshot(
+            cpuUsagePermille: 120,
+            memoryUsedBytes: 6_442_450_944,
+            memoryAvailableBytes: 10_737_418_240,
+            memoryTotalBytes: 17_179_869_184,
+            diskAvailableBytes: 107_374_182_400,
+            diskTotalBytes: 536_870_912_000,
+            uptimeSeconds: 3900,
+            battery: HostBatteryState(percent: 100, isCharging: false)
+        )
+        let fullBatteryRow = try #require(
+            ResourceSheetFormatter.metrics(for: notChargingSnapshot).first { $0.id == "battery" }
+        )
+        #expect(fullBatteryRow.value == "100%")
+        #expect(fullBatteryRow.subtitle == nil)
     }
 
     @Test("Resource sheet toggles watch in view-only and updates [control:client-resource-sheet-watch]")
