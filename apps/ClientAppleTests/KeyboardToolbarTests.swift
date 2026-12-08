@@ -144,8 +144,8 @@ struct KeyboardToolbarTests {
         await store.beginHeldOnScreenModifier(.command)
         await store.tapOnScreenKey(scancode: MacKeycodeMap.keyC)
         await store.endHeldOnScreenModifier(.command)
-        await store.triggerToolbarHoldAction(.systemAction(.appExpose))
-        await store.triggerToolbarHoldAction(.shortcut(.paste))
+        await store.triggerSystemAction(.appExpose)
+        await store.triggerToolbarShortcut(.paste)
 
         let sentInteractive = await transport.sentInputEvents
         #expect(sentInteractive == [
@@ -169,8 +169,8 @@ struct KeyboardToolbarTests {
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
         await store.beginHeldOnScreenModifier(.shift)
-        await store.triggerToolbarHoldAction(.systemAction(.missionControl))
-        await store.triggerToolbarHoldAction(.shortcut(.copy))
+        await store.triggerSystemAction(.missionControl)
+        await store.triggerToolbarShortcut(.copy)
         #expect(await transport.sentInputEvents == afterRelease)
 
         store.setToolbarHoldAction(.systemAction(.volumeUp), forKeyID: "esc")

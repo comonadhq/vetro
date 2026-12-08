@@ -191,9 +191,9 @@ struct MacKeyboardView: View {
         case let .endHeldModifier(modifier):
             await store.endHeldOnScreenModifier(modifier)
         case let .triggerSystemAction(action):
-            await store.triggerToolbarHoldAction(.systemAction(action))
+            await store.triggerSystemAction(action)
         case let .triggerShortcut(preset):
-            await store.triggerToolbarHoldAction(.shortcut(preset))
+            await store.triggerToolbarShortcut(preset)
         }
     }
 
@@ -203,8 +203,10 @@ struct MacKeyboardView: View {
             break
         case let .modifier(modifier):
             store.toggleOnScreenModifier(modifier.keyModifier)
-        case .systemAction, .shortcut:
-            Task { await store.triggerToolbarHoldAction(holdAction) }
+        case let .systemAction(action):
+            Task { await store.triggerSystemAction(action) }
+        case let .shortcut(preset):
+            Task { await store.triggerToolbarShortcut(preset) }
         }
     }
 

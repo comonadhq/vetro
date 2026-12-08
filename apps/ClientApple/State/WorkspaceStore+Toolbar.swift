@@ -63,7 +63,7 @@ extension WorkspaceStore {
         await dispatchInputEvents(events, allowWhileViewOnly: true, allowWhileUnfocused: true)
     }
 
-    func triggerToolbarHoldAction(_ action: ToolbarHoldAction) async {
+    func triggerToolbarShortcut(_ preset: ToolbarShortcutPreset) async {
         guard connectionState.isConnected,
               activeTransport != nil,
               isWorkspaceFocused,
@@ -72,19 +72,10 @@ extension WorkspaceStore {
         else {
             return
         }
-        switch action {
-        case .none:
-            break
-        case let .modifier(modifier):
-            await beginHeldOnScreenModifier(modifier)
-        case let .systemAction(systemAction):
-            await triggerSystemAction(systemAction)
-        case let .shortcut(preset):
-            let events = keyboardForwarder.triggerShortcut(
-                scancode: preset.scancode,
-                modifiers: preset.modifiers
-            )
-            await dispatchInputEvents(events, allowKeyUpCleanup: true)
-        }
+        let events = keyboardForwarder.triggerShortcut(
+            scancode: preset.scancode,
+            modifiers: preset.modifiers
+        )
+        await dispatchInputEvents(events, allowKeyUpCleanup: true)
     }
 }
