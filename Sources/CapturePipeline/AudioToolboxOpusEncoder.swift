@@ -4,16 +4,19 @@
     import Foundation
     import Synchronization
 
-    private final class OneShotAudioSupply: Sendable {
-        private let supplied = Mutex(false)
+    private final class OneShotAudioSupply: @unchecked Sendable {
+        private let lock = Mutex(())
+        private var buffer: AVAudioBuffer?
 
-        func take() -> Bool {
-            supplied.withLock { alreadySupplied in
-                if alreadySupplied {
-                    return false
-                }
-                alreadySupplied = true
-                return true
+        init(_ buffer: AVAudioBuffer) {
+            self.buffer = buffer
+        }
+
+        func take() -> AVAudioBuffer? {
+            lock.withLock { _ in
+                let value = buffer
+                buffer = nil
+                return value
             }
         }
     }
@@ -135,12 +138,15 @@
                 packetCapacity: 1,
                 maximumPacketSize: maxPacketSize
             )
-            let supply = OneShotAudioSupply()
+            let supply = OneShotAudioSupply(inputBuffer)
             var convertError: NSError?
             let status = converter.convert(to: outputBuffer, error: &convertError) { _, outStatus in
-                let shouldSupply = supply.take()
-                outStatus.pointee = shouldSupply ? .haveData : .noDataNow
-                return shouldSupply ? inputBuffer : nil
+                guard let next = supply.take() else {
+                    outStatus.pointee = .noDataNow
+                    return nil
+                }
+                outStatus.pointee = .haveData
+                return next
             }
             if let convertError {
                 throw .encodingFailed(Int32(convertError.code))

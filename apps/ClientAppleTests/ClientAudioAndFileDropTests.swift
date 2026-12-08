@@ -101,12 +101,15 @@ struct ClientAudioAndFileDropTests {
         let input = try #require(AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: 960))
         input.frameLength = 960
         let compressed = AVAudioCompressedBuffer(format: opusFormat, packetCapacity: 1, maximumPacketSize: 1276)
-        let supply = TestOneShotFlag()
+        let supply = TestOneShotAudioBuffer(input)
         var encodeError: NSError?
         _ = encoder.convert(to: compressed, error: &encodeError) { _, outStatus in
-            let first = supply.take()
-            outStatus.pointee = first ? .haveData : .noDataNow
-            return first ? input : nil
+            guard let next = supply.take() else {
+                outStatus.pointee = .noDataNow
+                return nil
+            }
+            outStatus.pointee = .haveData
+            return next
         }
         #expect(encodeError == nil)
         let payload = Data(bytes: compressed.data, count: Int(compressed.byteLength))

@@ -6,16 +6,19 @@
     import Synchronization
     import Testing
 
-    private final class OneShotFlag: Sendable {
-        private let done = Mutex(false)
+    private final class OneShotAudioBuffer: @unchecked Sendable {
+        private let lock = Mutex(())
+        private var buffer: AVAudioBuffer?
 
-        func take() -> Bool {
-            done.withLock { flag in
-                if flag {
-                    return false
-                }
-                flag = true
-                return true
+        init(_ buffer: AVAudioBuffer) {
+            self.buffer = buffer
+        }
+
+        func take() -> AVAudioBuffer? {
+            lock.withLock { _ in
+                let value = buffer
+                buffer = nil
+                return value
             }
         }
     }
@@ -214,12 +217,15 @@
                 mDataByteSize: UInt32(payload.count)
             )
             let pcmOut = try #require(AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: 960))
-            let supply = OneShotFlag()
+            let supply = OneShotAudioBuffer(compressed)
             var decodeError: NSError?
             _ = converter.convert(to: pcmOut, error: &decodeError) { _, status in
-                let first = supply.take()
-                status.pointee = first ? .haveData : .noDataNow
-                return first ? compressed : nil
+                guard let next = supply.take() else {
+                    status.pointee = .noDataNow
+                    return nil
+                }
+                status.pointee = .haveData
+                return next
             }
             #expect(decodeError == nil)
             return Int(pcmOut.frameLength)

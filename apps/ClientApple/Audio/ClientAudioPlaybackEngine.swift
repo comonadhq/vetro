@@ -20,16 +20,19 @@ protocol AudioOutputSink: AnyObject {
     func stopAndDiscard()
 }
 
-private final class OneShotPacketSupply: Sendable {
-    private let supplied = Mutex(false)
+private final class OneShotPacketSupply: @unchecked Sendable {
+    private let lock = Mutex(())
+    private var buffer: AVAudioBuffer?
 
-    func take() -> Bool {
-        supplied.withLock { done in
-            if done {
-                return false
-            }
-            done = true
-            return true
+    init(_ buffer: AVAudioBuffer) {
+        self.buffer = buffer
+    }
+
+    func take() -> AVAudioBuffer? {
+        lock.withLock { _ in
+            let value = buffer
+            buffer = nil
+            return value
         }
     }
 }
@@ -83,12 +86,15 @@ final class AudioToolboxOpusDecoder: AudioPacketDecoding, @unchecked Sendable {
             guard let output = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: Self.framesPerPacket) else {
                 throw ClientAudioDecodeError.formatUnavailable
             }
-            let supply = OneShotPacketSupply()
+            let supply = OneShotPacketSupply(compressed)
             var decodeError: NSError?
             let status = converter.convert(to: output, error: &decodeError) { _, outStatus in
-                let shouldSupply = supply.take()
-                outStatus.pointee = shouldSupply ? .haveData : .noDataNow
-                return shouldSupply ? compressed : nil
+                guard let next = supply.take() else {
+                    outStatus.pointee = .noDataNow
+                    return nil
+                }
+                outStatus.pointee = .haveData
+                return next
             }
             if let decodeError {
                 throw ClientAudioDecodeError.decodeFailed(Int32(decodeError.code))

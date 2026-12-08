@@ -9,16 +9,19 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
-final class TestOneShotFlag: Sendable {
-    private let done = Mutex(false)
+final class TestOneShotAudioBuffer: @unchecked Sendable {
+    private let lock = Mutex(())
+    private var buffer: AVAudioBuffer?
 
-    func take() -> Bool {
-        done.withLock { flag in
-            if flag {
-                return false
-            }
-            flag = true
-            return true
+    init(_ buffer: AVAudioBuffer) {
+        self.buffer = buffer
+    }
+
+    func take() -> AVAudioBuffer? {
+        lock.withLock { _ in
+            let value = buffer
+            buffer = nil
+            return value
         }
     }
 }
