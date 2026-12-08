@@ -69,6 +69,8 @@ struct HostCleanupTests {
         #expect(confirmResult.status == .done)
         #expect(confirmResult.removedCount == 3)
         #expect(confirmResult.freedBytes == 2048 + 1024 + 512)
+
+        try await assertStaleCancelRefused(previewID: preview2.previewID, on: client)
         #expect(!FileManager.default.fileExists(atPath: fixture.cacheFile.path))
         #expect(!FileManager.default.fileExists(atPath: fixture.logFile.path))
         #expect(!FileManager.default.fileExists(atPath: extraCache.path))
@@ -78,7 +80,7 @@ struct HostCleanupTests {
 
         let auditRaw = try String(contentsOf: auditLog.activeFileURL, encoding: .utf8)
         #expect(!auditRaw.contains("DO-NOT-LOG-SECRET-CACHE-BYTES"))
-        #expect(auditLog.readEntries().count == 4)
+        #expect(auditLog.readEntries().count == 5)
 
         await client.close()
         await controller.stopHosting()
@@ -398,6 +400,14 @@ private extension HostCleanupTests {
         try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
         try await waitUntilMain { controller.activeSessionWelcomeSent }
         return client
+    }
+
+    func assertStaleCancelRefused(previewID: UUID, on client: ClientQuicTransport) async throws {
+        let req = UUID()
+        try await sendControl(.cancelCarePreview(requestID: req, previewID: previewID), on: client)
+        let result = try await receiveCareActionResult(on: client)
+        #expect(result.requestID == req)
+        #expect(result.status == .refusedStalePreview)
     }
 
     func sendControl(_ message: ControlMessage, on client: ClientQuicTransport) async throws {

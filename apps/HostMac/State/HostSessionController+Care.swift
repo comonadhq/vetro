@@ -331,12 +331,23 @@ extension HostSessionController {
         ) else {
             return
         }
-        let cancelled = care.previewLedger.cancelIfNewest(previewID: previewID, sessionID: peer.sessionID)
-        let action = cancelled?.actionForCancel ?? pendingAction
-        let cancelledPaths: [String] = switch cancelled?.kind {
+        guard let cancelled = care.previewLedger.cancelIfNewest(
+            previewID: previewID,
+            sessionID: peer.sessionID
+        ) else {
+            await refuseAndAuditCareAction(
+                action: pendingAction,
+                status: .refusedStalePreview,
+                requestID: requestID,
+                previewID: previewID,
+                peer: peer
+            )
+            return
+        }
+        let action = cancelled.actionForCancel
+        let cancelledPaths: [String] = switch cancelled.kind {
         case let .cleanup(targets): targets.map(\.displayPath)
         case let .uninstall(target): [target.bundlePath]
-        case nil: []
         }
         recordCareAudit(
             CareAuditSummary(

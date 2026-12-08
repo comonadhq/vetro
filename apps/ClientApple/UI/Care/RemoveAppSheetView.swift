@@ -11,7 +11,7 @@ struct RemoveAppSheetView: View {
         KitSheet(
             title: preview == nil ? "Remove App" : "Confirm App Removal",
             subtitle: hostName,
-            onBack: preview == nil ? nil : {
+            onBack: (preview == nil || store.careState.isConfirming) ? nil : {
                 Task { await store.cancelActiveCarePreview() }
             },
             onClose: onDismiss
