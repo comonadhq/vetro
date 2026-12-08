@@ -7,19 +7,31 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let fileDropCreditTimeout: Duration
     let fileDropClock: any Clock<Duration>
     let audioDefaults: UserDefaults?
+    let clipboardDefaults: UserDefaults?
+    let dictationBackend: (any OnDeviceDictationBackend)?
+    let dictationLocale: Locale
+    let pasteboard: (any ClientPasteboardAccessing)?
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
         audioClock: any Clock<Duration> = ContinuousClock(),
         fileDropCreditTimeout: Duration = .seconds(15),
         fileDropClock: any Clock<Duration> = ContinuousClock(),
-        audioDefaults: UserDefaults? = nil
+        audioDefaults: UserDefaults? = nil,
+        clipboardDefaults: UserDefaults? = nil,
+        dictationBackend: (any OnDeviceDictationBackend)? = nil,
+        dictationLocale: Locale = .current,
+        pasteboard: (any ClientPasteboardAccessing)? = nil
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
         self.fileDropCreditTimeout = fileDropCreditTimeout
         self.fileDropClock = fileDropClock
         self.audioDefaults = audioDefaults
+        self.clipboardDefaults = clipboardDefaults ?? audioDefaults
+        self.dictationBackend = dictationBackend
+        self.dictationLocale = dictationLocale
+        self.pasteboard = pasteboard
     }
 }
 
@@ -30,6 +42,18 @@ struct ClientProductivityState {
     var audioLeaseEpoch: UInt64 = 0
     var audioLeaseTask: Task<Void, Never>?
     var fileTransferProgress: ClientFileTransferProgress = .idle
+    var isClipboardSyncEnabled = false
+    var clipboardToggleEpoch: UInt64 = 0
+    var lastAppliedHostClipboardRevision: UInt64 = 0
+    var droppedHostClipboardCount = 0
+    var clipboardPushStatus: ClientClipboardPushStatus = .idle
+    var frontmostAppBundleID: FrontmostAppBundleID?
+    var activeShortcutPreset: ShortcutPreset = .universal
+    var isShortcutBarVisible = false
+    var dictationState: ClientDictationState = .idle
+    var dictationEpoch: UInt64 = 0
+    var activeDictationSession: (any DictationTranscribingSession)?
+    var dictationTask: Task<Void, Never>?
 }
 
 private func sleepClientAudioLease<C: Clock>(on clock: C, duration: Duration) async throws
@@ -119,6 +143,12 @@ extension WorkspaceStore {
         if !policy.shouldPlayAudio {
             stopAudioLeaseRenewal()
         }
+        if faceIDLockController.shouldBlockVideoFrames {
+            cancelDictationSynchronously(reason: .privacyLocked)
+            productivity.clipboardPushStatus = .idle
+        } else if !isSceneActive {
+            cancelDictationSynchronously(reason: .backgrounded)
+        }
         guard connectionState.isConnected else {
             return nil
         }
@@ -147,6 +177,9 @@ extension WorkspaceStore {
         if productivity.isAudioEnabled {
             await sendControlMessage(.setAudioEnabled(true))
         }
+        if productivity.isClipboardSyncEnabled {
+            await sendControlMessage(.setClipboardSync(true))
+        }
         if policy.shouldPlayAudio {
             startAudioLeaseRenewalIfNeeded()
         }
@@ -155,7 +188,12 @@ extension WorkspaceStore {
     func stopClientProductivityForSessionEnd() async {
         stopAudioLeaseRenewal()
         audioController.resetForSessionEnd()
+        cancelDictationSynchronously(reason: .disconnected)
         productivity.hostAudioState = .silent(.notRequested)
+        productivity.lastAppliedHostClipboardRevision = 0
+        productivity.clipboardPushStatus = .idle
+        productivity.frontmostAppBundleID = nil
+        productivity.activeShortcutPreset = .universal
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)

@@ -193,6 +193,7 @@ actor ProductivityTransportDouble: ClientTransportSession {
     private var inboundQueue: [WireFrame] = []
     private var receiveWaiter: CheckedContinuation<WireFrame, any Error>?
     private(set) var sentControls: [ControlMessage] = []
+    private(set) var sentInputs: [SurfaceInput] = []
     private(set) var sentBulkFrames: [BulkFrame] = []
     private(set) var flushInboundAudioCount = 0
     private let autoGrantCredit: Bool
@@ -233,6 +234,8 @@ actor ProductivityTransportDouble: ClientTransportSession {
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
         if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) {
             sentControls.append(message)
+        } else if frame.channel == .input, let input = try? SurfaceInput.decode(frame.payload) {
+            sentInputs.append(input)
         } else if frame.channel == .bulk, let bulk = try? BulkFrame.decode(frame.payload) {
             sentBulkFrames.append(bulk)
             handleAutoCreditIfEnabled(bulk)

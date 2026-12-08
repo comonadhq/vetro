@@ -87,10 +87,15 @@ extension WorkspaceStore {
             handleIncomingAudioState(state)
         case let .fileTransfer(status):
             await handleIncomingFileTransferStatus(status)
-        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardFromHost, .revokeSession,
+        case let .clipboardFromHost(revision, text):
+            handleIncomingClipboardFromHost(revision: revision, text: text)
+        case let .clipboardPushResult(requestID, result):
+            handleIncomingClipboardPushResult(requestID: requestID, result: result)
+        case let .frontmostApp(bundleID):
+            handleIncomingFrontmostApp(bundleID)
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
-             .clipboardPushResult, .frontmostApp:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
             break
         }
     }
@@ -116,6 +121,7 @@ extension WorkspaceStore {
             hostInputEnabled: inputEnabled
         )
         if !inputEnabled {
+            cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()
         }
         await sendInitialProductivityStateOnWelcome()
@@ -130,6 +136,7 @@ extension WorkspaceStore {
             )
         }
         if !enabled {
+            cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()
         }
     }

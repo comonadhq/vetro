@@ -107,6 +107,17 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         ]
     }
 
+    mutating func triggerShortcut(scancode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
+        onScreenModifiers = []
+        counters.keysPressedCount += 1
+        counters.keysReleasedCount += 1
+        counters.lastEventSummary = "Shortcut 0x\(String(scancode, radix: 16))"
+        return [
+            .key(scancode: scancode, isDown: true, modifiers: modifiers),
+            .key(scancode: scancode, isDown: false, modifiers: [])
+        ]
+    }
+
     mutating func recordEmittedEvents(_ events: [InputEvent]) {
         for event in events {
             switch event {

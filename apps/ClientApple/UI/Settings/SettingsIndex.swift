@@ -223,7 +223,10 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "gearshape.fill",
             tint: .gray,
-            keywords: ["Appearance", "Theme", "Light", "Dark", "System", "Audio", "Sound", "Mac Audio"]
+            keywords: [
+                "Appearance", "Theme", "Light", "Dark", "System",
+                "Audio", "Sound", "Mac Audio", "Clipboard", "Clipboard Sync"
+            ]
         ),
         SettingsRow(
             destination: .keyboardTrackpad,
@@ -232,7 +235,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "keyboard.fill",
             tint: .indigo,
-            keywords: ["Input Check", "Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad"]
+            keywords: ["Input Check", "Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad", "Dictation"]
         ),
         SettingsRow(
             destination: .security,

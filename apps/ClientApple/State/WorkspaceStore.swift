@@ -112,6 +112,8 @@ final class WorkspaceStore {
     let privacyCoverCoordinator = WindowPrivacyCoverCoordinator()
     let audioController: ClientAudioController
     let fileDropSender: ClientFileDropSender
+    let dictationBackend: any OnDeviceDictationBackend
+    let clientPasteboard: any ClientPasteboardAccessing
     let productivityConfig: ClientProductivityConfiguration
     var productivity = ClientProductivityState()
 
@@ -243,6 +245,8 @@ final class WorkspaceStore {
         let resolvedProductivity = productivityConfig
             ?? ClientProductivityConfiguration(audioDefaults: enableBonjour ? .standard : nil)
         self.audioController = audioController
+        dictationBackend = resolvedProductivity.dictationBackend ?? SpeechAnalyzerDictationBackend()
+        clientPasteboard = resolvedProductivity.pasteboard ?? SystemClientPasteboard()
         self.productivityConfig = resolvedProductivity
         fileDropSender = ClientFileDropSender(
             creditTimeout: resolvedProductivity.fileDropCreditTimeout,
@@ -250,6 +254,9 @@ final class WorkspaceStore {
         )
         productivity.isAudioEnabled = resolvedProductivity.audioDefaults?.bool(
             forKey: ClientAudioPreference.storageKey
+        ) ?? false
+        productivity.isClipboardSyncEnabled = resolvedProductivity.clipboardDefaults?.bool(
+            forKey: ClientClipboardPreference.storageKey
         ) ?? false
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 

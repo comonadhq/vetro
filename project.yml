@@ -362,6 +362,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
+        NSMicrophoneUsageDescription: "Vetro uses the microphone for on-device voice dictation to your Mac."
         NSFaceIDUsageDescription: "Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded."
         NSBonjourServices:
           - _vetro._udp

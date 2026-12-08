@@ -18,13 +18,20 @@ struct WorkspaceDeckView: View {
                 )
             )
             let barHeight = DeckMetrics.barHeight(forDeckHeight: proxy.size.height)
+            let shortcutHeight = min(36, barHeight)
             VStack(spacing: DeckMetrics.spacing) {
                 if bar.edge == .aboveInput {
                     barRow(bar, height: barHeight)
+                    if store.isShortcutBarVisible {
+                        ShortcutBarView(store: store, height: shortcutHeight)
+                    }
                 }
                 inputPanel
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if bar.edge == .belowInput {
+                    if store.isShortcutBarVisible {
+                        ShortcutBarView(store: store, height: shortcutHeight)
+                    }
                     barRow(bar, height: barHeight)
                 }
             }

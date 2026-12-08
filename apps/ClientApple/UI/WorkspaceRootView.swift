@@ -145,6 +145,22 @@ struct WorkspaceRootView: View {
                     Spacer()
                 }
                 .zIndex(5)
+            } else if let dictationText = store.dictationState.bannerText,
+                      store.connectionState.isConnected,
+                      !store.faceIDLockController.shouldBlockVideoFrames {
+                VStack {
+                    dictationBanner(dictationText)
+                    Spacer()
+                }
+                .zIndex(5)
+            } else if let clipText = store.clipboardPushStatus.noticeText,
+                      store.connectionState.isConnected,
+                      !store.faceIDLockController.shouldBlockVideoFrames {
+                VStack {
+                    clipboardStatusBanner(clipText)
+                    Spacer()
+                }
+                .zIndex(5)
             }
 
             if store.faceIDLockController.shouldBlockVideoFrames {
