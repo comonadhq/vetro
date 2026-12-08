@@ -146,6 +146,50 @@ struct HostUninstallTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Symlinked Applications folder is rejected and its destination cannot be previewed or trashed")
+    func symlinkedApplicationsRootIsRejected() throws {
+        let fm = FileManager.default
+        let rawHome = fm.temporaryDirectory.appendingPathComponent(
+            "vetro-symapp-\(UUID().uuidString)",
+            isDirectory: true
+        )
+        try fm.createDirectory(at: rawHome, withIntermediateDirectories: true)
+        let home = URL(fileURLWithPath: CareFiles.canonicalRealPath(rawHome.path), isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+
+        let docs = home.appendingPathComponent("Documents", isDirectory: true)
+        try fm.createDirectory(at: docs, withIntermediateDirectories: true)
+        let docApp = try createDummyApp(in: docs, name: "SecretApp", bundleID: "org.example.secret")
+        let symApps = home.appendingPathComponent("Applications")
+        try fm.createSymbolicLink(at: symApps, withDestinationURL: docs)
+
+        let uninstall = HostUninstall(
+            homeDirectoryPath: home.path,
+            allowedApplicationRoots: [symApps.path],
+            files: CareFiles(trashDirectoryOverride: home.appendingPathComponent(".Trash")),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let list = uninstall.listInstalledApps(requestID: UUID())
+        #expect(list.apps.isEmpty)
+
+        let previewViaLink = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: symApps.appendingPathComponent("SecretApp.app").path
+        )
+        let previewViaTarget = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: docApp.path
+        )
+        var linkRefused = false
+        if case .failure = previewViaLink { linkRefused = true }
+        var targetRefused = false
+        if case .failure = previewViaTarget { targetRefused = true }
+        #expect(linkRefused)
+        #expect(targetRefused)
+    }
 }
 
 private final class MutableRunningAppsPort: RunningApplicationsPort {

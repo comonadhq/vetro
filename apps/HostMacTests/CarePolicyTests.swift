@@ -57,6 +57,7 @@ struct CarePolicyTests {
             (makeCleanup("\(home)/Library/Logs/ExampleApp/run.log"), .allow(.removeCleanupFile(category: .userLogs))),
             (makeCleanup("\(home)/Library/Caches"), .deny(.outsideAllowlist)),
             (makeCleanup("\(home)/Library/Logs"), .deny(.outsideAllowlist)),
+            (makeCleanup("\(home)/Library/caches/com.example/a.bin"), .deny(.outsideAllowlist)),
             (makeCleanup("\(home)/Documents/report.pdf"), .deny(.outsideAllowlist)),
             (makeCleanup("\(home)/Desktop/notes.txt"), .deny(.outsideAllowlist)),
             (makeCleanup("\(home)/Pictures/photo.jpg"), .deny(.outsideAllowlist)),
@@ -122,6 +123,7 @@ struct CarePolicyTests {
             (makeUninstall("/Applications/Linked.app", isSymlink: true), .deny(.symlink)),
             (makeUninstall("/Applications/Outer.app/Contents/Helpers/Inner.app"), .deny(.outsideAllowlist)),
             (makeUninstall("\(home)/Documents/Fake.app"), .deny(.outsideAllowlist)),
+            (makeUninstall("/applications/Sketch.app"), .deny(.outsideAllowlist)),
             (makeUninstall("/Applications/NotAnApp", isAppBundle: false), .deny(.notAppBundle)),
             (makeUninstall("/Applications/RootOwned.app", isWritable: false), .deny(.permissionDenied))
         ]

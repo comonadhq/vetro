@@ -175,6 +175,13 @@ enum CarePathNormalizer {
         return parts
     }
 
+    static func normalizeAbsolutePath(_ path: String) -> String {
+        guard let parts = components(of: path) else {
+            return path
+        }
+        return "/" + parts.joined(separator: "/")
+    }
+
     static func isExactStrictDescendant(_ child: [String], of ancestor: [String]) -> Bool {
         child.count > ancestor.count && zip(ancestor, child).allSatisfy { $0 == $1 }
     }
@@ -311,11 +318,11 @@ enum CarePolicy {
 
     private static func cleanupCategory(for parts: [String], homeParts: [String]) -> CareCleanupCategory? {
         let cachesRoot = homeParts + ["Library", "Caches"]
-        if CarePathNormalizer.isStrictDescendant(parts, of: cachesRoot) {
+        if CarePathNormalizer.isExactStrictDescendant(parts, of: cachesRoot) {
             return .userCaches
         }
         let logsRoot = homeParts + ["Library", "Logs"]
-        if CarePathNormalizer.isStrictDescendant(parts, of: logsRoot) {
+        if CarePathNormalizer.isExactStrictDescendant(parts, of: logsRoot) {
             return .userLogs
         }
         return nil
@@ -360,7 +367,7 @@ enum CarePolicy {
             guard let rootParts = CarePathNormalizer.components(of: root) else {
                 return false
             }
-            return CarePathNormalizer.isStrictDescendant(parts, of: rootParts)
+            return CarePathNormalizer.isExactStrictDescendant(parts, of: rootParts)
         }
     }
 

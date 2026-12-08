@@ -19,12 +19,17 @@ struct HostUninstallConfirmOutcome: Equatable, Sendable {
     let denials: [CareAuditDenial]
 }
 
+struct ApprovedApplicationRoot: Equatable, Sendable {
+    let path: String
+    let identity: CareFileIdentity
+}
+
 struct HostUninstall: Sendable {
     static let defaultWalkTimeLimit: Duration = .seconds(5)
 
     let homeDirectoryPath: String
-    let allowedApplicationRoots: [String]
-    let rawToCanonicalRootMap: [(raw: String, canonical: String)]
+    let configuredApplicationRoots: [String]
+    let approvedRootsAtInit: [String: CareFileIdentity]
     let hostBundleID: String
     let hostBundlePath: String
     let files: any CareFilePort
@@ -42,15 +47,34 @@ struct HostUninstall: Sendable {
         walkTimeLimit: Duration = HostUninstall.defaultWalkTimeLimit,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
-        let normalizedHome = CareFiles.canonicalRealPath(homeDirectoryPath)
+        let rawHome = CarePathNormalizer.normalizeAbsolutePath(homeDirectoryPath)
+        let normalizedHome = CareFiles.canonicalRealPath(rawHome)
         self.homeDirectoryPath = normalizedHome
         let rawRoots = (allowedApplicationRoots ?? [
             "/Applications",
             CarePathNormalizer.join(normalizedHome, "Applications")
-        ]).map { URL(fileURLWithPath: $0).standardizedFileURL.path }
-        let canonicalRoots = rawRoots.map(CareFiles.canonicalRealPath)
-        self.allowedApplicationRoots = canonicalRoots
-        rawToCanonicalRootMap = Array(zip(rawRoots, canonicalRoots))
+        ]).map { root in
+            Self.rewriteHomePrefix(
+                CarePathNormalizer.normalizeAbsolutePath(root),
+                rawHome: rawHome,
+                canonicalHome: normalizedHome
+            )
+        }
+        var verifiedRoots: [String] = []
+        var rootIdentities: [String: CareFileIdentity] = [:]
+        for root in rawRoots {
+            if let identity = CareFiles.verifiedDirectoryIdentity(at: root) {
+                verifiedRoots.append(root)
+                rootIdentities[root] = identity
+            } else if !FileManager.default.fileExists(atPath: root) {
+                var statBuf = stat()
+                if lstat(root, &statBuf) != 0 {
+                    verifiedRoots.append(root)
+                }
+            }
+        }
+        configuredApplicationRoots = verifiedRoots
+        approvedRootsAtInit = rootIdentities
         self.hostBundleID = hostBundleID
         self.hostBundlePath = CareFiles.canonicalRealPath(hostBundlePath)
         self.files = files
@@ -64,12 +88,12 @@ struct HostUninstall: Sendable {
         var descriptors: [InstalledAppDescriptor] = []
         var didHitTimeLimit = false
 
-        for root in allowedApplicationRoots {
+        for root in activeVerifiedRoots() {
             if now() >= deadline {
                 didHitTimeLimit = true
                 break
             }
-            if scanApplicationsRoot(root, deadline: deadline, descriptors: &descriptors) {
+            if scanApplicationsRoot(root.path, deadline: deadline, descriptors: &descriptors) {
                 didHitTimeLimit = true
                 break
             }
@@ -193,205 +217,7 @@ struct HostUninstall: Sendable {
     }
 }
 
-private struct EvaluatedAppBundle {
-    let bundlePath: String
-    let metadata: CareAppBundleMetadata
-}
-
 private extension HostUninstall {
-    func scanApplicationsRoot(
-        _ rootPath: String,
-        deadline: ContinuousClock.Instant,
-        descriptors: inout [InstalledAppDescriptor]
-    ) -> Bool {
-        var didHitTimeLimit = false
-        let result = files.forEachDirectoryEntry(at: rootPath, deadline: deadline, now: now) { name in
-            if didHitTimeLimit || now() >= deadline {
-                didHitTimeLimit = true
-                return
-            }
-            let entryPath = CarePathNormalizer.join(rootPath, name)
-            if name.lowercased().hasSuffix(".app") {
-                if let inspected = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline) {
-                    descriptors.append(inspected.descriptor)
-                    if inspected.didHitTimeLimit {
-                        didHitTimeLimit = true
-                    }
-                }
-            } else if scanSubfolder(entryPath, rootPath: rootPath, deadline: deadline, descriptors: &descriptors) {
-                didHitTimeLimit = true
-            }
-        }
-        if case .success(true) = result {
-            return true
-        }
-        return didHitTimeLimit
-    }
-
-    func scanSubfolder(
-        _ folderPath: String,
-        rootPath: String,
-        deadline: ContinuousClock.Instant,
-        descriptors: inout [InstalledAppDescriptor]
-    ) -> Bool {
-        guard case let .success(attrs) = files.attributes(at: folderPath, withinRoot: rootPath),
-              attrs.isDirectory,
-              !attrs.isSymlink,
-              !attrs.hasSymlinkAncestor
-        else {
-            return false
-        }
-        var didHitTimeLimit = false
-        let result = files.forEachDirectoryEntry(at: folderPath, deadline: deadline, now: now) { name in
-            guard name.lowercased().hasSuffix(".app") else {
-                return
-            }
-            if didHitTimeLimit || now() >= deadline {
-                didHitTimeLimit = true
-                return
-            }
-            let bundlePath = CarePathNormalizer.join(folderPath, name)
-            if let inspected = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline) {
-                descriptors.append(inspected.descriptor)
-                if inspected.didHitTimeLimit {
-                    didHitTimeLimit = true
-                }
-            }
-        }
-        if case .success(true) = result {
-            return true
-        }
-        return didHitTimeLimit
-    }
-
-    func inspectAppDescriptor(
-        at bundlePath: String,
-        rootPath: String,
-        deadline: ContinuousClock.Instant
-    ) -> (descriptor: InstalledAppDescriptor, didHitTimeLimit: Bool)? {
-        let attrsResult = files.attributes(at: bundlePath, withinRoot: rootPath)
-        let metadata = files.readAppBundleMetadata(at: bundlePath)
-        let denialReason: CareDenialReason?
-        let sizeBytes: UInt64
-        var didHitTimeLimit = false
-        switch attrsResult {
-        case let .failure(reason):
-            denialReason = reason
-            sizeBytes = 0
-        case let .success(attrs):
-            let candidate = makeUninstallCandidate(from: attrs, metadata: metadata)
-            switch careVerdict(.uninstall(candidate)) {
-            case .allow(.trashAppBundle):
-                denialReason = nil
-            case let .deny(reason):
-                denialReason = reason
-            case .allow(.removeCleanupFile):
-                denialReason = .outsideAllowlist
-            }
-            let sizeResult = files.size(at: bundlePath, deadline: deadline, now: now)
-            sizeBytes = sizeResult.bytes
-            didHitTimeLimit = sizeResult.didHitTimeLimit
-        }
-        guard let descriptor = try? InstalledAppDescriptor(
-            name: metadata.name,
-            bundleID: metadata.bundleID,
-            bundlePath: bundlePath,
-            sizeBytes: sizeBytes,
-            denialReason: denialReason
-        ) else {
-            return nil
-        }
-        return (descriptor, didHitTimeLimit)
-    }
-
-    func evaluateBundle(at rawBundlePath: String) -> Result<EvaluatedAppBundle, HostUninstallRefusal> {
-        let bundlePath = canonicalizeRootPrefix(of: rawBundlePath)
-        if let parts = CarePathNormalizer.components(of: bundlePath),
-           parts.first?.lowercased() == "system" {
-            return .failure(HostUninstallRefusal(
-                status: .refusedProtected,
-                reason: .systemProtected,
-                path: bundlePath
-            ))
-        }
-        let matchedRoot = matchingRoot(for: bundlePath)
-        switch files.attributes(at: bundlePath, withinRoot: matchedRoot) {
-        case let .failure(reason):
-            return .failure(HostUninstallRefusal(status: Self.status(for: reason), reason: reason, path: bundlePath))
-        case let .success(attrs):
-            let metadata = files.readAppBundleMetadata(at: bundlePath)
-            let candidate = makeUninstallCandidate(from: attrs, metadata: metadata)
-            switch careVerdict(.uninstall(candidate)) {
-            case .allow(.trashAppBundle):
-                return .success(EvaluatedAppBundle(bundlePath: bundlePath, metadata: metadata))
-            case let .deny(reason):
-                return .failure(HostUninstallRefusal(
-                    status: Self.status(for: reason),
-                    reason: reason,
-                    path: bundlePath
-                ))
-            case .allow(.removeCleanupFile):
-                return .failure(HostUninstallRefusal(
-                    status: .refusedPolicy,
-                    reason: .outsideAllowlist,
-                    path: bundlePath
-                ))
-            }
-        }
-    }
-
-    func canonicalizeRootPrefix(of path: String) -> String {
-        guard let pathParts = CarePathNormalizer.components(of: path) else {
-            return path
-        }
-        for pair in rawToCanonicalRootMap where pair.raw != pair.canonical {
-            guard let rawParts = CarePathNormalizer.components(of: pair.raw),
-                  CarePathNormalizer.isStrictDescendant(pathParts, of: rawParts)
-            else {
-                continue
-            }
-            let suffix = pathParts.dropFirst(rawParts.count).joined(separator: "/")
-            return CarePathNormalizer.join(pair.canonical, suffix)
-        }
-        return path
-    }
-
-    func makeUninstallCandidate(
-        from attrs: CareFileAttributes,
-        metadata: CareAppBundleMetadata
-    ) -> UninstallCandidate {
-        let isRunning = runningApps.isBundleRunning(bundleID: metadata.bundleID, bundlePath: attrs.resolvedPath)
-            || runningApps.isBundleRunning(bundleID: metadata.bundleID, bundlePath: attrs.candidatePath)
-        return UninstallCandidate(
-            homeDirectoryPath: homeDirectoryPath,
-            allowedApplicationRoots: allowedApplicationRoots,
-            bundlePath: attrs.candidatePath,
-            resolvedPath: attrs.resolvedPath,
-            bundleID: metadata.bundleID,
-            hostBundleID: hostBundleID,
-            hostBundlePath: hostBundlePath,
-            isDirectory: attrs.isDirectory,
-            isAppBundle: attrs.candidatePath.lowercased().hasSuffix(".app"),
-            isSymlink: attrs.isSymlink,
-            hasSymlinkAncestor: attrs.hasSymlinkAncestor,
-            isRestricted: attrs.isRestricted,
-            isRunning: isRunning,
-            isWritable: attrs.isWritable
-        )
-    }
-
-    func matchingRoot(for bundlePath: String) -> String? {
-        guard let targetParts = CarePathNormalizer.components(of: bundlePath) else {
-            return nil
-        }
-        return allowedApplicationRoots.first { root in
-            guard let rootParts = CarePathNormalizer.components(of: root) else {
-                return false
-            }
-            return CarePathNormalizer.isStrictDescendant(targetParts, of: rootParts)
-        }
-    }
-
     func packAppList(
         requestID: UUID,
         descriptors: [InstalledAppDescriptor],
