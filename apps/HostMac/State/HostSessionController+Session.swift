@@ -128,6 +128,7 @@ extension HostSessionController {
         activeShortAuthenticationString = session.shortAuthenticationString
         activePairingOffer = nil
         if let previousSessionID, previousSessionID != session.sessionID {
+            releaseSessionHold(for: previousSessionID)
             endSignInApproval(of: previousSessionID)
             await retireSessionSurface(previousSessionID, releaseInputReason: nil, revokedGrant: previousGrant)
         }
@@ -334,6 +335,7 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
+        acquireSessionHold(for: sessionID)
         refreshFileWriteAuthorityGate()
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
@@ -352,6 +354,7 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
+        releaseSessionHold(for: sessionID)
         await serializeOnInputPolicyQueue { [weak self] in
             guard let self, self.activeSessionID == sessionID else {
                 return
@@ -377,6 +380,7 @@ extension HostSessionController {
 
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
+        releaseAllSessionHolds()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
