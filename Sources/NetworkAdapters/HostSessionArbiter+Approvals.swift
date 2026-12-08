@@ -262,6 +262,7 @@ extension HostSessionArbiter {
             sessionsToClose.append(active)
         }
         if let displaced = displacedConnections.removeValue(forKey: sessionID) {
+            resumeDisplacementWaiters(for: sessionID)
             sessionsToClose.append(displaced)
         }
         return sessionsToClose

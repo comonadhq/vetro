@@ -34,6 +34,7 @@ extension HostSessionArbiter {
         for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
             displacedToClose.append(displaced)
             displacedConnections.removeValue(forKey: id)
+            resumeDisplacementWaiters(for: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
@@ -70,6 +71,7 @@ extension HostSessionArbiter {
         }
         for (id, displaced) in displacedConnections where displaced.transportKind == kind {
             displacedConnections.removeValue(forKey: id)
+            resumeDisplacementWaiters(for: id)
             liveSessionIDs.remove(id)
             stopHeartbeatLoop(for: id)
             stopControlWriter(for: id, cause: .connectionClosed)
@@ -95,10 +97,24 @@ extension HostSessionArbiter {
         await active.channel.close()
     }
 
+    public func resolvedSessionPhase(for sessionID: UUID) async -> SessionPhase? {
+        await awaitDisplacementResolution(for: sessionID)
+        return sessionPhase(for: sessionID)
+    }
+
+    public func sendFrameAfterPendingReconnect(
+        _ frame: WireFrame,
+        forSession sessionID: UUID
+    ) async throws(NetworkAdapterError) {
+        await awaitDisplacementResolution(for: sessionID)
+        try await sendFrame(frame, forSession: sessionID)
+    }
+
     public func tryPerformSleepForActiveSession(
         sessionID: UUID,
         performIfAuthorized: @Sendable () -> Bool?
-    ) -> ActiveSessionSleepOutcome {
+    ) async -> ActiveSessionSleepOutcome {
+        await awaitDisplacementResolution(for: sessionID)
         guard let active = activeConnection,
               active.id == sessionID,
               active.stateMachine.hasExchangedHello
@@ -112,6 +128,29 @@ extension HostSessionArbiter {
             return .hostDisarmed
         }
         return accepted ? .sleepAccepted : .sleepRejected
+    }
+
+    func displacementWaiterCount(for sessionID: UUID) -> Int {
+        displacementWaiters[sessionID]?.count ?? 0
+    }
+
+    func awaitDisplacementResolution(for sessionID: UUID) async {
+        while displacedConnections[sessionID] != nil {
+            await withCheckedContinuation { continuation in
+                if displacedConnections[sessionID] == nil {
+                    continuation.resume()
+                } else {
+                    displacementWaiters[sessionID, default: []].append(continuation)
+                }
+            }
+        }
+    }
+
+    func resumeDisplacementWaiters(for sessionID: UUID) {
+        let waiters = displacementWaiters.removeValue(forKey: sessionID) ?? []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     public func tunnelCongestion(forSession sessionID: UUID) async -> TunnelCongestionSample? {

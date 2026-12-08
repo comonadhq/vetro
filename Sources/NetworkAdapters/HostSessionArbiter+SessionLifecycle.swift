@@ -391,6 +391,7 @@ extension HostSessionArbiter {
         defer {
             if let previous {
                 displacedConnections.removeValue(forKey: previous.id)
+                resumeDisplacementWaiters(for: previous.id)
             }
         }
         do throws(NetworkAdapterError) {
@@ -421,6 +422,7 @@ extension HostSessionArbiter {
         }
         if let previous {
             displacedConnections.removeValue(forKey: previous.id)
+            resumeDisplacementWaiters(for: previous.id)
             stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             await previous.mediaSender?.closeMedia()
@@ -439,6 +441,7 @@ extension HostSessionArbiter {
     ) async {
         guard activeConnection?.id == candidateSessionID else {
             if let previous, displacedConnections.removeValue(forKey: previous.id) != nil {
+                resumeDisplacementWaiters(for: previous.id)
                 stopFrameDispatchLoop(for: previous.id)
                 liveSessionIDs.remove(previous.id)
                 await previous.mediaSender?.closeMedia()
@@ -458,10 +461,12 @@ extension HostSessionArbiter {
            !isPeerRevoked(latestPrevious.peerPublicKey, since: latestPrevious.revocationGeneration),
            isTailscaleConnectionStillAuthorized(latestPrevious) {
             activeConnection = latestPrevious
+            resumeDisplacementWaiters(for: previous.id)
         } else {
             stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             activeConnection = nil
+            resumeDisplacementWaiters(for: previous.id)
             await previous.mediaSender?.closeMedia()
             await previous.channel.close()
         }

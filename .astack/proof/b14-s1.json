@@ -108,6 +108,10 @@
       "obligation": "REVOKE-CODE-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/HostArbiterSleepGuardTests.swift",
+      "obligation": "POWER-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/QuicTransportTests.swift",
       "obligation": "REVOKE-CODE-1"
     },

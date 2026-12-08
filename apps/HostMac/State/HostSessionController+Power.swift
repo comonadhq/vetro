@@ -232,7 +232,7 @@ extension HostSessionController {
             )
             return false
         }
-        guard let phase = await host.sessionPhase(for: sessionID),
+        guard let phase = await host.resolvedSessionPhase(for: sessionID),
               isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent
@@ -276,10 +276,13 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        await sendControl(
-            .powerActionResult(PowerActionResult(requestID: requestID, action: action, status: status)),
-            sessionID: sessionID,
-            on: host
-        )
+        guard let payload = try? ControlMessage.powerActionResult(
+                  PowerActionResult(requestID: requestID, action: action, status: status)
+              ).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return
+        }
+        try? await host.sendFrameAfterPendingReconnect(frame, forSession: sessionID)
     }
 }

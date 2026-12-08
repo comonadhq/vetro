@@ -229,6 +229,7 @@ public actor HostSessionArbiter {
     var listenerEpochs: [UUID: UInt64] = [:]
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
+    var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var liveSessionIDs: Set<UUID> = []
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
@@ -415,15 +416,25 @@ public actor HostSessionArbiter {
     }
 
     public func setInputEnabled(_ enabled: Bool, forSession sessionID: UUID? = nil) throws(NetworkAdapterError) {
-        guard var active = activeConnection, sessionID == nil || active.id == sessionID else {
-            throw .connectionClosed
+        if var active = activeConnection, sessionID == nil || active.id == sessionID {
+            do {
+                try active.stateMachine.setInputEnabled(enabled)
+            } catch {
+                throw .protocolViolation(error)
+            }
+            activeConnection = active
+            return
         }
-        do {
-            try active.stateMachine.setInputEnabled(enabled)
-        } catch {
-            throw .protocolViolation(error)
+        if let sessionID, var displaced = displacedConnections[sessionID] {
+            do {
+                try displaced.stateMachine.setInputEnabled(enabled)
+            } catch {
+                throw .protocolViolation(error)
+            }
+            displacedConnections[sessionID] = displaced
+            return
         }
-        activeConnection = active
+        throw .connectionClosed
     }
 
     public func revokePeer(
