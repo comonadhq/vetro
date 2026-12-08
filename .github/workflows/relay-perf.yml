@@ -9,19 +9,50 @@ on:
       - "Packages/VetroTailnet/go/go.mod"
       - "Packages/VetroTailnet/go/go.sum"
       - "Packages/VetroTailnet/go/build-tags"
-      - ".github/workflows/relay-perf.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect app changes
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test the path filter
+        run: .github/workflows/app-path-filter.test.sh
+
+      - name: Classify the diff
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: .github/workflows/app-path-filter.sh from-event
+
   relay-perf:
     name: VetroTailnet Relay p50 and Loss Budget (Xcode 27.2)
+    needs: changes
+    if: ${{ always() && !cancelled() && (github.event_name == 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Fail if change detection failed
+        if: ${{ github.event_name == 'push' && needs.changes.result != 'success' }}
+        run: |
+          echo "change detection result is ${{ needs.changes.result }}" >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
