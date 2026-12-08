@@ -124,7 +124,8 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
         physicalKeyDownTokens.removeValue(forKey: scancode)
         physicalHeldScancodes.remove(scancode)
-        if let modifier = Self.modifierBit(for: scancode) {
+        if let modifier = Self.modifierBit(for: scancode),
+           !physicalHeldScancodes.contains(where: { Self.modifierBit(for: $0) == modifier }) {
             physicalModifiers.remove(modifier)
         }
         if physicalHeldScancodes.isEmpty {
