@@ -33,6 +33,17 @@ struct ToolbarEditorSheetView: View {
                     }
                 }
 
+                if selectedRow == .modifierRow {
+                    KitSection(
+                        header: String(localized: "Additional Modifier Hold Actions"),
+                        footer: String(localized: "Right Option and Right Command appear on wide keyboards.")
+                    ) {
+                        ForEach(KeyboardToolbarCatalog.extraModifierKeyIDs, id: \.self) { keyID in
+                            fixedHoldOnlyKeyRow(keyID: keyID)
+                        }
+                    }
+                }
+
                 KitSection {
                     KitActionRow(title: String(localized: "Reset Toolbar to Defaults"), role: .destructive) {
                         store.resetToolbarConfiguration()
@@ -81,6 +92,20 @@ struct ToolbarEditorSheetView: View {
                 .disabled(index + 1 >= totalCount)
                 .accessibilityLabel("Move \(tapTitle) later")
             }
+        }
+    }
+
+    private func fixedHoldOnlyKeyRow(keyID: String) -> some View {
+        let descriptor = KeyboardToolbarCatalog.descriptor(forKeyID: keyID)
+        let holdAction = store.toolbarConfiguration.holdAction(forKeyID: keyID)
+        let tapTitle = String(localized: descriptor.title)
+        let holdTitle = String(localized: holdAction.displayTitle)
+        return KitRow(
+            glyph: KitRowGlyph(systemImage: descriptor.systemImage, tint: descriptor.tint),
+            title: tapTitle,
+            subtitle: "Hold: \(holdTitle)"
+        ) {
+            holdActionMenu(keyID: keyID, tapTitle: tapTitle, current: holdAction)
         }
     }
 

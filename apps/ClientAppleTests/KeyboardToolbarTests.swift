@@ -267,4 +267,35 @@ struct KeyboardToolbarTests {
         #expect(engine.activeHeldModifiers.isEmpty)
         #expect(engine.cancel(keyID: "modifier-8-left") == .none)
     }
+
+    @Test("Wide keyboard honors saved Tab order and exposes right Option and Command hold settings")
+    func wideKeyboardHonorsTabOrderAndRightModifierHoldSettings() throws {
+        let reordered = KeyboardToolbarConfiguration.default
+            .movingKey(in: .modifierRow, from: 0, to: 3)
+            .settingHoldAction(.shortcut(.copy), forKeyID: "modifier-4-right")
+            .settingHoldAction(.systemAction(.spotlight), forKeyID: "modifier-8-right")
+
+        let wideRows = MacKeyboardView.layout(
+            page: .letters,
+            functionRow: .systemActions,
+            width: .wide,
+            toolbar: reordered
+        )
+        let topCharRow = wideRows[2]
+        #expect(!topCharRow.keys.contains { $0.id == "tab" })
+
+        let bottomRow = try #require(wideRows.last)
+        let leftClusterIDs = Array(bottomRow.keys.dropFirst().prefix(4).map(\.id))
+        #expect(leftClusterIDs == reordered.modifierRow)
+        #expect(leftClusterIDs.last == "tab")
+
+        #expect(KeyboardToolbarCatalog.extraModifierKeyIDs.contains("modifier-4-right"))
+        #expect(KeyboardToolbarCatalog.extraModifierKeyIDs.contains("modifier-8-right"))
+        let rightOptionTitle = String(localized: KeyboardToolbarCatalog.descriptor(forKeyID: "modifier-4-right").title)
+        let rightCommandTitle = String(localized: KeyboardToolbarCatalog.descriptor(forKeyID: "modifier-8-right").title)
+        #expect(rightOptionTitle == "Right Option")
+        #expect(rightCommandTitle == "Right Command")
+        #expect(reordered.holdAction(forKeyID: "modifier-4-right") == .shortcut(.copy))
+        #expect(reordered.holdAction(forKeyID: "modifier-8-right") == .systemAction(.spotlight))
+    }
 }

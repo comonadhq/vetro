@@ -111,19 +111,24 @@ enum KeyboardToolbarCatalog {
     }
 
     private static func modifierDescriptor(forKeyID keyID: String) -> ToolbarKeyDescriptor? {
-        if keyID == "modifier-\(KeyModifiers.control.rawValue)-left" {
-            return ToolbarKeyDescriptor(id: keyID, title: "Control", systemImage: "control", tint: .blue)
+        switch keyID {
+        case "modifier-\(KeyModifiers.control.rawValue)-left":
+            ToolbarKeyDescriptor(id: keyID, title: "Control", systemImage: "control", tint: .blue)
+        case "modifier-\(KeyModifiers.option.rawValue)-left":
+            ToolbarKeyDescriptor(id: keyID, title: "Option", systemImage: "option", tint: .blue)
+        case "modifier-\(KeyModifiers.option.rawValue)-right":
+            ToolbarKeyDescriptor(id: keyID, title: "Right Option", systemImage: "option", tint: .blue)
+        case "modifier-\(KeyModifiers.command.rawValue)-left":
+            ToolbarKeyDescriptor(id: keyID, title: "Command", systemImage: "command", tint: .blue)
+        case "modifier-\(KeyModifiers.command.rawValue)-right":
+            ToolbarKeyDescriptor(id: keyID, title: "Right Command", systemImage: "command", tint: .blue)
+        case "modifier-\(KeyModifiers.shift.rawValue)-left":
+            ToolbarKeyDescriptor(id: keyID, title: "Left Shift", systemImage: "shift", tint: .blue)
+        case "modifier-\(KeyModifiers.shift.rawValue)-right":
+            ToolbarKeyDescriptor(id: keyID, title: "Right Shift", systemImage: "shift", tint: .blue)
+        default:
+            nil
         }
-        if keyID.hasPrefix("modifier-\(KeyModifiers.option.rawValue)-") {
-            return ToolbarKeyDescriptor(id: keyID, title: "Option", systemImage: "option", tint: .blue)
-        }
-        if keyID.hasPrefix("modifier-\(KeyModifiers.command.rawValue)-") {
-            return ToolbarKeyDescriptor(id: keyID, title: "Command", systemImage: "command", tint: .blue)
-        }
-        if keyID.hasPrefix("modifier-\(KeyModifiers.shift.rawValue)-") {
-            return ToolbarKeyDescriptor(id: keyID, title: "Shift", systemImage: "shift", tint: .blue)
-        }
-        return nil
     }
 
     private static let systemActionTitles: [SystemAction: LocalizedStringResource] = [

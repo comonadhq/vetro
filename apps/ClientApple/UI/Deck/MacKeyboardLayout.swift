@@ -196,9 +196,8 @@ nonisolated extension MacKeyboardView {
     private static func characterRows(page: Page, width: WidthClass) -> [Row] {
         let block = characterBlock(for: page)
         let edgeSpan: CGFloat = width == .wide ? 2.25 : 1.5
-        let leadingTab = width == .wide ? [typing(tab, span: 1.5)] : []
         return [
-            Row(sizing: block.sizing, keys: leadingTab + block.top.map { typing($0) }),
+            Row(sizing: block.sizing, keys: block.top.map { typing($0) }),
             Row(sizing: block.sizing, keys: block.middle.map { typing($0) }),
             Row(
                 sizing: block.sizing,
@@ -228,13 +227,18 @@ nonisolated extension MacKeyboardView {
         switch width {
         case .wide:
             let wideLeftModifiers = reorder(
-                [modifier(.control, span: 1.3), modifier(.option, span: 1.3), modifier(.command, span: 1.3)],
+                [
+                    typing(tab, span: 1.3),
+                    modifier(.control, span: 1.3),
+                    modifier(.option, span: 1.3),
+                    modifier(.command, span: 1.3)
+                ],
                 by: toolbar.modifierRow
             )
             return [Row(sizing: .weights, keys: [
                 Key(role: .page(pageTarget), span: 1.8)
             ] + wideLeftModifiers + [
-                typing(space, span: 5),
+                typing(space, span: 4.2),
                 modifier(.command, .right, span: 1.3),
                 modifier(.option, .right, span: 1.3),
                 typing(returnKey, span: 1.9)
