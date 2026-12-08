@@ -41,7 +41,7 @@ extension HostSessionController {
                 paths: list.apps.map(\.bundlePath),
                 result: .done
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         await sendCareMessage(.careAppList(list), peer: peer)
     }
@@ -132,7 +132,7 @@ extension HostSessionController {
                 removedCount: outcome.result.removedCount,
                 freedBytes: outcome.result.freedBytes
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         let deliveredResult: CareActionResult = if auditOK {
             outcome.result
@@ -170,7 +170,7 @@ extension HostSessionController {
                     denials: [denial],
                     result: refusal.status
                 ),
-                sessionID: peer.sessionID
+                peer: peer
             )
             let skipped = (try? CareSkippedEntry(path: refusal.path, reason: refusal.reason)).map { [$0] } ?? []
             await sendCareResult(
@@ -193,7 +193,7 @@ extension HostSessionController {
                     paths: [previewOutcome.payload.bundlePath],
                     result: .done
                 ),
-                sessionID: peer.sessionID
+                peer: peer
             )
             await sendCareMessage(.carePreview(.uninstall(previewOutcome.payload)), peer: peer)
         }

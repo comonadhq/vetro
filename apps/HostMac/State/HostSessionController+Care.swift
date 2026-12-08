@@ -142,6 +142,8 @@ struct HostCareState {
 struct CareSessionPeer {
     let sessionID: UUID
     let host: HostSessionArbiter
+    let deviceName: String
+    let peerKeyFingerprint: String
 }
 
 struct CareAuditSummary {
@@ -200,7 +202,12 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
-        let peer = CareSessionPeer(sessionID: sessionID, host: host)
+        let peer = CareSessionPeer(
+            sessionID: sessionID,
+            host: host,
+            deviceName: activePeerName ?? "Paired Client",
+            peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
+        )
         switch message {
         case let .listCareApps(requestID):
             await handleListCareApps(requestID: requestID, peer: peer)
@@ -339,7 +346,7 @@ extension HostSessionController {
                 paths: cancelledPaths,
                 result: .cancelled
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         await sendCareResult(
             try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .cancelled),
@@ -348,13 +355,11 @@ extension HostSessionController {
     }
 
     @discardableResult
-    func recordCareAudit(_ summary: CareAuditSummary, sessionID: UUID) -> Bool {
-        let deviceName = activePeerName ?? "Paired Client"
-        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
+    func recordCareAudit(_ summary: CareAuditSummary, peer: CareSessionPeer) -> Bool {
         let ok = care.auditLog.record(CareAuditAttempt(
-            deviceName: deviceName,
-            peerKeyFingerprint: fingerprint,
-            sessionID: sessionID,
+            deviceName: peer.deviceName,
+            peerKeyFingerprint: peer.peerKeyFingerprint,
+            sessionID: peer.sessionID,
             requestID: summary.requestID,
             previewID: summary.previewID,
             action: summary.action,
@@ -423,7 +428,7 @@ extension HostSessionController {
                 denials: [CareAuditDenial(path: nil, reason: reason)],
                 result: status
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         await sendCareResult(
             try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: status),

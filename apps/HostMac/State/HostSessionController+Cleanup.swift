@@ -51,7 +51,7 @@ extension HostSessionController {
                 denials: denials,
                 result: .done
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
     }
@@ -104,7 +104,7 @@ extension HostSessionController {
                 removedCount: outcome.result.removedCount,
                 freedBytes: outcome.result.freedBytes
             ),
-            sessionID: peer.sessionID
+            peer: peer
         )
         let deliveredResult: CareActionResult = if auditOK {
             outcome.result
