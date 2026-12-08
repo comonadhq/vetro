@@ -90,6 +90,14 @@ extension HostSessionController {
         previewID: UUID,
         peer: CareSessionPeer
     ) async {
+        guard await verifyCareAuditWritable(
+            action: .uninstallConfirm,
+            requestID: requestID,
+            previewID: previewID,
+            peer: peer
+        ) else {
+            return
+        }
         guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
             await refuseAndAuditCareAction(
                 action: .uninstallConfirm,
@@ -113,7 +121,7 @@ extension HostSessionController {
             )
         }.value
 
-        recordCareAudit(
+        let auditOK = recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -126,7 +134,21 @@ extension HostSessionController {
             ),
             sessionID: peer.sessionID
         )
-        await sendCareResult(outcome.result, peer: peer)
+        let deliveredResult: CareActionResult = if auditOK {
+            outcome.result
+        } else {
+            (try? CareActionResult(
+                requestID: requestID,
+                previewID: previewID,
+                action: .uninstallConfirm,
+                status: .failed,
+                removedCount: outcome.result.removedCount,
+                freedBytes: outcome.result.freedBytes,
+                skippedEntries: outcome.result.skippedEntries,
+                omittedSkippedCount: outcome.result.omittedSkippedCount
+            )) ?? outcome.result
+        }
+        await sendCareResult(deliveredResult, peer: peer)
     }
 
     private func deliverUninstallPreviewOutcome(

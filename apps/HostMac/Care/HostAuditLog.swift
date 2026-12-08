@@ -136,6 +136,7 @@ enum CareAuditFormatter {
 
 protocol CareAuditLogging: Sendable {
     var protectedDirectoryPath: String { get }
+    func verifyWritable() -> Bool
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool
 }
@@ -151,6 +152,10 @@ final class InMemoryCareAuditLog: CareAuditLogging {
     ) {
         self.protectedDirectoryPath = protectedDirectoryPath
         self.now = now
+    }
+
+    func verifyWritable() -> Bool {
+        true
     }
 
     @discardableResult
@@ -203,6 +208,21 @@ final class HostAuditLog: CareAuditLogging {
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent(bundleIdentifier, isDirectory: true)
             .appendingPathComponent("care-audit", isDirectory: true)
+    }
+
+    func verifyWritable() -> Bool {
+        lock.withLock { _ in
+            guard ensureAuditDirectoryLocked() else {
+                return false
+            }
+            let fd = open(activeFileURL.path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, mode_t(0o600))
+            guard fd >= 0 else {
+                return false
+            }
+            defer { close(fd) }
+            var fileStat = stat()
+            return fstat(fd, &fileStat) == 0 && (fileStat.st_mode & S_IFMT) == S_IFREG
+        }
     }
 
     @discardableResult

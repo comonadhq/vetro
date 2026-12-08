@@ -250,6 +250,30 @@ struct HostCleanupTests {
         #expect(outcome.result.removedCount == 0)
         #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
     }
+
+    @Test("Unwritable audit directory blocks cleanup confirm before deleting any file")
+    func unwritableAuditLogBlocksCleanupConfirm() async throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+
+        let blockedAuditPath = fixture.homeDir.appendingPathComponent("blocked-audit-file")
+        try Data("not-a-directory".utf8).write(to: blockedAuditPath)
+        let auditLog = HostAuditLog(directoryURL: blockedAuditPath)
+        let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await startPairedCareSession(on: controller)
+
+        try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
+        let preview = try await receiveCleanupPreview(on: client)
+
+        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: preview.previewID), on: client)
+        let confirmResult = try await receiveCareActionResult(on: client)
+        #expect(confirmResult.status == .failed)
+        #expect(confirmResult.removedCount == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 private struct TempCleanupHomeFixture {

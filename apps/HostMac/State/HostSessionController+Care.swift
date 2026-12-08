@@ -347,10 +347,11 @@ extension HostSessionController {
         )
     }
 
-    func recordCareAudit(_ summary: CareAuditSummary, sessionID: UUID) {
+    @discardableResult
+    func recordCareAudit(_ summary: CareAuditSummary, sessionID: UUID) -> Bool {
         let deviceName = activePeerName ?? "Paired Client"
         let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
-        care.auditLog.record(CareAuditAttempt(
+        let ok = care.auditLog.record(CareAuditAttempt(
             deviceName: deviceName,
             peerKeyFingerprint: fingerprint,
             sessionID: sessionID,
@@ -363,6 +364,31 @@ extension HostSessionController {
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
         ))
+        if !ok {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        }
+        return ok
+    }
+
+    func verifyCareAuditWritable(
+        action: CareActionKind,
+        requestID: UUID,
+        previewID: UUID?,
+        peer: CareSessionPeer
+    ) async -> Bool {
+        let auditLog = care.auditLog
+        let writable = await Task.detached(priority: .userInitiated) {
+            auditLog.verifyWritable()
+        }.value
+        guard writable else {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+            await sendCareResult(
+                try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .failed),
+                peer: peer
+            )
+            return false
+        }
+        return true
     }
 
     func sendCareMessage(_ message: ControlMessage, peer: CareSessionPeer) async {
