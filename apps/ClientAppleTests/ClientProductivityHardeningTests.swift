@@ -38,6 +38,48 @@ struct ClientProductivityHardeningTests {
         #expect(store.connectionState.isConnected)
     }
 
+    @Test("S14: Cancelling during final sending progress update prevents complete frame from being sent")
+    func cancelDuringFinalProgressUpdateDoesNotSendComplete() async throws {
+        let temp = try makeUploadFile(name: "cancel-race.bin", byteCount: 16 * 1024)
+        defer { try? FileManager.default.removeItem(at: temp.directory) }
+
+        let sender = ClientFileDropSender()
+        let sentFrames = Mutex<[BulkFrame]>([])
+        let sendBulk: ClientFileDropSender.BulkSender = { frame in
+            sentFrames.withLock { $0.append(frame) }
+            if case let .offer(offer) = frame {
+                Task {
+                    await sender.receiveStatus(.credit(offer.transferID, creditLimit: offer.size.value))
+                }
+            }
+        }
+        let finalProgress = Mutex<ClientFileTransferProgress>(.idle)
+        await sender.sendFile(
+            at: temp.fileURL,
+            sendBulk: sendBulk,
+            onProgress: { progress in
+                finalProgress.withLock { $0 = progress }
+                if case let .sending(_, _, sent, total) = progress, sent == total {
+                    await sender.cancel(failure: .cancelledByClient, sendBulk: sendBulk)
+                }
+            }
+        )
+
+        let recordedFrames = sentFrames.withLock { $0 }
+        #expect(!recordedFrames.contains {
+            if case .complete = $0 {
+                true
+            } else {
+                false
+            }
+        })
+        #expect(finalProgress.withLock { $0 } == .failed(fileName: "cancel-race.bin", failure: .cancelledByClient))
+        let id = FileTransferID(UUID())
+        #expect(ClientFileTransferProgress.sending(transferID: id, fileName: "a", bytesSent: 1, totalBytes: 2)
+            .canCancel)
+        #expect(!ClientFileTransferProgress.verifying(transferID: id, fileName: "a").canCancel)
+    }
+
     private func makeFailoverStore(transports: [ProductivityTransportDouble]) async throws -> WorkspaceStore {
         let nextIndex = Mutex(0)
         let keychain = InMemoryClientKeychainBackend()

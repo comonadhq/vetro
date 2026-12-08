@@ -46,7 +46,7 @@ extension WorkspaceStore {
     }
 
     func cancelActiveFileTransfer() async {
-        guard productivity.fileTransferProgress.isActive else {
+        guard productivity.fileTransferProgress.canCancel else {
             return
         }
         let transport = activeTransport

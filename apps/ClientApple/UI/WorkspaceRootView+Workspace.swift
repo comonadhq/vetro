@@ -254,16 +254,21 @@ extension WorkspaceRootView {
                 .foregroundStyle(palette.textPrimary.color)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            Button(store.fileTransferProgress.isActive ? "Cancel" : "Dismiss") {
-                if store.fileTransferProgress.isActive {
+            if store.fileTransferProgress.canCancel {
+                Button("Cancel") {
                     Task { await store.cancelActiveFileTransfer() }
-                } else {
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            } else if !store.fileTransferProgress.isActive {
+                Button("Dismiss") {
                     store.dismissFileTransferProgress()
                 }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
             }
-            .buttonStyle(.plain)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(palette.textPrimary.color)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

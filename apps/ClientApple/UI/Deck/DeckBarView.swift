@@ -167,6 +167,7 @@ struct DeckMoreMenuButton: View {
                     } label: {
                         Label("Cancel File Transfer", systemImage: "xmark.circle")
                     }
+                    .disabled(!store.fileTransferProgress.canCancel)
                 } else if let onOpenFileImporter {
                     Button {
                         onOpenFileImporter()

@@ -21,6 +21,15 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
+    var canCancel: Bool {
+        switch self {
+        case .preparing, .sending:
+            true
+        case .idle, .verifying, .saved, .unconfirmed, .failed:
+            false
+        }
+    }
+
     var symbolName: String {
         switch self {
         case .idle, .preparing, .sending, .verifying:
@@ -83,6 +92,7 @@ actor ClientFileDropSender {
         var creditLimit: UInt64 = 0
         var hostTerminalStatus: FileTransferStatus?
         var localFailure: FileTransferFailure?
+        var hasCommittedComplete = false
         var statusWaiter: CheckedContinuation<Void, Never>?
         var waitGeneration: UInt64 = 0
         var timedOutGeneration: UInt64 = 0
@@ -161,13 +171,16 @@ actor ClientFileDropSender {
         guard var current = active else {
             return
         }
+        if current.hasCommittedComplete, failure == .cancelledByClient {
+            return
+        }
         let transferID = current.id
         current.localFailure = failure
         let waiter = current.statusWaiter
         current.statusWaiter = nil
         active = current
         waiter?.resume()
-        if let sendBulk {
+        if !current.hasCommittedComplete, let sendBulk {
             try? await sendBulk(.cancel(transferID, failure))
         }
     }
@@ -227,6 +240,25 @@ actor ClientFileDropSender {
                 )
             }
         }
+        return await commitAndAwaitFinalStatus(offer: offer, sendBulk: sendBulk, onProgress: onProgress)
+    }
+
+    private func commitAndAwaitFinalStatus(
+        offer: FileOffer,
+        sendBulk: @escaping BulkSender,
+        onProgress: @escaping ProgressSink
+    ) async -> ClientFileTransferProgress {
+        guard var current = active, current.id == offer.transferID else {
+            return .failed(fileName: offer.name.value, failure: .disconnected)
+        }
+        if let terminal = current.hostTerminalStatus {
+            return progressForTerminal(terminal, fileName: offer.name.value)
+        }
+        if let failure = current.localFailure {
+            return .failed(fileName: offer.name.value, failure: failure)
+        }
+        current.hasCommittedComplete = true
+        active = current
         await onProgress(.verifying(transferID: offer.transferID, fileName: offer.name.value))
         do {
             try await sendBulk(.complete(offer.transferID))
@@ -348,8 +380,10 @@ actor ClientFileDropSender {
             .failed(fileName: fileName, failure: .protocolViolation)
         }
     }
+}
 
-    private func prepareOffer(at url: URL, rawName: String) -> (offer: FileOffer, totalBytes: UInt64)? {
+private extension ClientFileDropSender {
+    func prepareOffer(at url: URL, rawName: String) -> (offer: FileOffer, totalBytes: UInt64)? {
         guard let basename = try? TransferBasename(rawName),
               let handle = try? FileHandle(forReadingFrom: url)
         else {
@@ -383,7 +417,7 @@ actor ClientFileDropSender {
         return (offer, totalBytes)
     }
 
-    private func failureForPreparationError(at url: URL, rawName: String) -> FileTransferFailure {
+    func failureForPreparationError(at url: URL, rawName: String) -> FileTransferFailure {
         if (try? TransferBasename(rawName)) == nil {
             return .protocolViolation
         }
