@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import TransportCore
 
 struct MediaProductivityFuzz {
     static let streamSalt: UInt64 = 0xB052_F022_15AA_0007
@@ -60,6 +61,58 @@ struct MediaProductivityFuzz {
             if let encoded = try? frame.encode(), let decoded = try? BulkFrame.decode(encoded) {
                 precondition(decoded == frame, "BulkFrame.chunk round-trip law failed.")
             }
+        }
+        fuzzMediaLaneQueues(rng: &rng)
+    }
+
+    private func fuzzMediaLaneQueues(rng: inout SplitMix64) {
+        let limits = MediaLaneLimits(audioPackets: 4, audioBytes: 128, bulkFrames: 4, bulkBytes: 128)
+        var queues = MediaLaneQueues(limits: limits)
+        var expectedBulk: [Data] = []
+        for _ in 0 ..< 16 {
+            let hadKeyframe = queues.pendingVideoIsKeyframe
+            let action = rng.nextIndex(below: 6)
+            switch action {
+            case 0:
+                if let frame = try? WireFrame(channel: .video, payload: Data([1])) {
+                    _ = queues.enqueue(frame, isKeyframe: rng.nextIndex(below: 2) == 0)
+                }
+            case 1:
+                let size = 1 + rng.nextIndex(below: 160)
+                if let frame = try? WireFrame(channel: .audio, payload: Data(repeating: 0x11, count: size)) {
+                    _ = queues.enqueue(frame, isKeyframe: false)
+                }
+                precondition(!hadKeyframe || queues.pendingVideoIsKeyframe, "Audio evicted pending video keyframe.")
+            case 2:
+                let size = 1 + rng.nextIndex(below: 160)
+                let payload = Data(repeating: UInt8(truncatingIfNeeded: rng.next()), count: size)
+                if let frame = try? WireFrame(channel: .bulk, payload: payload),
+                   queues.enqueue(frame, isKeyframe: false) == .queued {
+                    expectedBulk.append(payload)
+                }
+                precondition(!hadKeyframe || queues.pendingVideoIsKeyframe, "Bulk evicted pending video keyframe.")
+            case 3:
+                if let dequeued = queues.dequeue(), dequeued.channel == .bulk {
+                    precondition(
+                        !expectedBulk.isEmpty && expectedBulk.removeFirst() == dequeued.payload,
+                        "Bulk FIFO violated."
+                    )
+                }
+            case 4:
+                queues.flushAudio()
+                precondition(
+                    queues.snapshot.pendingAudioPackets == 0 && queues.snapshot.queuedAudioBytes == 0,
+                    "Audio flush failed."
+                )
+            default:
+                break
+            }
+            let snap = queues.snapshot
+            precondition(snap.pendingVideoFrames <= 1, "Video bound exceeded.")
+            precondition(snap.pendingAudioPackets <= limits.audioPackets, "Audio packet bound exceeded.")
+            precondition(snap.queuedAudioBytes <= limits.audioBytes, "Audio byte bound exceeded.")
+            precondition(snap.pendingBulkFrames <= limits.bulkFrames, "Bulk frame bound exceeded.")
+            precondition(snap.queuedBulkBytes <= limits.bulkBytes, "Bulk byte bound exceeded.")
         }
     }
 

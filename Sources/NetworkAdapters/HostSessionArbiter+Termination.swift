@@ -302,13 +302,14 @@ extension HostSessionArbiter {
     func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
         controlWriterTasks.removeValue(forKey: sessionID)?.cancel()
         resumeControlSendWaiter(for: sessionID)
+        clearQuicMediaState(for: sessionID, cause: cause)
         let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
         for item in pending {
             item.continuation?.resume(returning: .failure(cause))
         }
     }
 
-    private func ensureControlWriter(for sessionID: UUID) {
+    func ensureControlWriter(for sessionID: UUID) {
         guard controlWriterTasks[sessionID] == nil else {
             return
         }
@@ -370,12 +371,16 @@ extension HostSessionArbiter {
                 controlSendQueues[sessionID] = queue
                 return first
             }
+            if let mediaFrame = dequeueQuicMediaFrame(for: sessionID) {
+                return QueuedHostControlSend(frame: mediaFrame, continuation: nil)
+            }
             guard activeConnection?.id == sessionID else {
                 return nil
             }
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let hasPending = !(controlSendQueues[sessionID]?.isEmpty ?? true)
-                if Task.isCancelled || activeConnection?.id != sessionID || hasPending {
+                let hasPendingControl = !(controlSendQueues[sessionID]?.isEmpty ?? true)
+                let hasPendingMedia = hasPendingQuicMedia(for: sessionID)
+                if Task.isCancelled || activeConnection?.id != sessionID || hasPendingControl || hasPendingMedia {
                     continuation.resume()
                 } else {
                     controlSendWaiters[sessionID] = continuation
@@ -385,7 +390,7 @@ extension HostSessionArbiter {
         return nil
     }
 
-    private func resumeControlSendWaiter(for sessionID: UUID) {
+    func resumeControlSendWaiter(for sessionID: UUID) {
         controlSendWaiters.removeValue(forKey: sessionID)?.resume()
     }
 }

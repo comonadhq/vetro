@@ -22,16 +22,18 @@ extension ClientDualWebSocketTransport {
         mediaSendTransport = media.transport
         mediaReceiveTransport = media.transport
         controlQueue.removeAll()
-        mediaQueue.removeAll()
+        resetMediaLaneState()
         pendingRevocationFrame = nil
         controlSendQueue.removeAll()
-        droppedInboundMediaFrameCount = 0
         inboundTerminalError = nil
 
         let controlWS = control.task
         let mediaWS = media.task
         controlWriterTask = Task {
             await self.runControlWriter(generation: generation)
+        }
+        mediaWriterTask = Task {
+            await self.runMediaWriter(generation: generation)
         }
         controlReaderTask = Task {
             await self.runInboundReader(
@@ -64,18 +66,20 @@ extension ClientDualWebSocketTransport {
         controlReaderTask?.cancel()
         mediaReaderTask?.cancel()
         controlWriterTask?.cancel()
+        mediaWriterTask?.cancel()
         controlReaderTask = nil
         mediaReaderTask = nil
         controlWriterTask = nil
+        mediaWriterTask = nil
         let prefetch = activeControlPrefetch
         activeControlPrefetch = nil
         if let prefetch {
             Task { await prefetch.cancel() }
         }
         failPendingControlSends(with: cause)
+        stopMediaLaneState(cause: cause)
         preserveQueuedRevocationFrameIfPresent()
         controlQueue.removeAll()
-        mediaQueue.removeAll()
         if !inboundWaiters.isEmpty, let revocation = consumePendingRevocationFrame() {
             let entry = inboundWaiters.removeFirst()
             entry.continuation.resume(returning: .success(revocation))
@@ -97,14 +101,11 @@ extension ClientDualWebSocketTransport {
         if !controlQueue.isEmpty {
             return controlQueue.removeFirst()
         }
-        if !mediaQueue.isEmpty {
-            return mediaQueue.removeFirst()
-        }
-        return nil
+        return dequeueNextInboundMediaFrame()
     }
 
-    func enqueueInboundFrame(_ frame: WireFrame, isMedia: Bool) {
-        guard !isClosing, inboundTerminalError == nil else {
+    func enqueueInboundFrame(_ frame: WireFrame, isMedia: Bool, generation: UUID) async {
+        guard sessionGeneration == generation, !isClosing, inboundTerminalError == nil else {
             return
         }
         if !inboundWaiters.isEmpty {
@@ -113,11 +114,7 @@ extension ClientDualWebSocketTransport {
             return
         }
         if isMedia {
-            while mediaQueue.count >= maxPendingMediaFrames {
-                mediaQueue.removeFirst()
-                droppedInboundMediaFrameCount &+= 1
-            }
-            mediaQueue.append(frame)
+            await enqueueInboundMediaFrame(frame, generation: generation)
         } else {
             controlQueue.append(frame)
         }
@@ -182,7 +179,7 @@ extension ClientDualWebSocketTransport {
             if !isMedia, await handleInboundHeartbeatIfNeeded(frame, generation: generation) {
                 continue
             }
-            enqueueInboundFrame(frame, isMedia: isMedia)
+            await enqueueInboundFrame(frame, isMedia: isMedia, generation: generation)
         }
     }
 
@@ -343,36 +340,6 @@ extension ClientDualWebSocketTransport {
         resumeControlSendWaiter()
     }
 
-    func sendSerializedMediaFrame(
-        _ frame: WireFrame,
-        generation: UUID
-    ) async throws(NetworkAdapterError) {
-        await acquireMediaSendTurn()
-        defer { releaseMediaSendTurn() }
-        if let terminalError = inboundTerminalError {
-            throw terminalError
-        }
-        guard sessionGeneration == generation, !isClosing,
-              let mediaTask, var mediaSend = mediaSendTransport, let delegate
-        else {
-            throw .connectionClosed
-        }
-        let ciphertext: Data
-        do {
-            ciphertext = try mediaSend.encrypt(frame.encode())
-        } catch {
-            terminate(generation: generation, cause: .noise(error))
-            throw .noise(error)
-        }
-        mediaSendTransport = mediaSend
-        do throws(NetworkAdapterError) {
-            try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
-        } catch {
-            terminate(generation: generation, cause: error)
-            throw error
-        }
-    }
-
     private func runControlWriter(generation: UUID) async {
         while sessionGeneration == generation, !isClosing, !Task.isCancelled {
             guard let item = await nextQueuedControlSend(generation: generation) else {
@@ -477,24 +444,6 @@ extension ClientDualWebSocketTransport {
               controlQueue.isEmpty,
               ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(2))
-        }
-    }
-
-    private func acquireMediaSendTurn() async {
-        if !isSendingMedia {
-            isSendingMedia = true
-            return
-        }
-        await withCheckedContinuation { continuation in
-            mediaSendWaiters.append(continuation)
-        }
-    }
-
-    private func releaseMediaSendTurn() {
-        if !mediaSendWaiters.isEmpty {
-            mediaSendWaiters.removeFirst().resume()
-        } else {
-            isSendingMedia = false
         }
     }
 }

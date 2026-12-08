@@ -107,18 +107,21 @@ public actor ClientDualWebSocketTransport {
     var mediaSendTransport: TransportSession?
     var mediaReceiveTransport: TransportSession?
     var controlQueue: [WireFrame] = []
-    var mediaQueue: [WireFrame] = []
+    var inboundMediaQueues = MediaLaneQueues()
+    var outboundMediaQueues = MediaLaneQueues()
     var pendingRevocationFrame: WireFrame?
     var inboundWaiters: [InboundWaiter] = []
     var inboundTerminalError: NetworkAdapterError?
     var controlReaderTask: Task<Void, Never>?
     var mediaReaderTask: Task<Void, Never>?
     var controlWriterTask: Task<Void, Never>?
+    var mediaWriterTask: Task<Void, Never>?
     var activeControlPrefetch: FirstControlReadBox?
     var controlSendQueue: [QueuedControlSend] = []
     var controlSendWaiter: CheckedContinuation<Void, Never>?
-    var isSendingMedia = false
-    var mediaSendWaiters: [CheckedContinuation<Void, Never>] = []
+    var outboundMediaWaiter: CheckedContinuation<Void, Never>?
+    var outboundBulkWaiters: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>] = []
+    var inboundBulkWaiters: [CheckedContinuation<Bool, Never>] = []
     var heartbeatTask: Task<Void, Never>?
     var controlHeartbeat: ControlHeartbeat?
     var isClosing = false
@@ -129,14 +132,23 @@ public actor ClientDualWebSocketTransport {
             @escaping @Sendable () async throws(NetworkAdapterError) -> Void
         ) async throws(NetworkAdapterError) -> Void
     )?
-    public internal(set) var droppedInboundMediaFrameCount: UInt64 = 0
+    var mediaWriteInterceptor: (
+        @Sendable (
+            Data,
+            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+        ) async throws(NetworkAdapterError) -> Void
+    )?
+
+    public var droppedInboundMediaFrameCount: UInt64 {
+        inboundMediaQueues.snapshot.totalDroppedFrames
+    }
 
     var hasOpenLanes: Bool {
         controlTask != nil || mediaTask != nil || urlSession != nil
     }
 
     var queuedMediaFrameCount: Int {
-        mediaQueue.count
+        inboundMediaQueues.snapshot.totalPendingFrames
     }
 
     var queuedControlFrameCount: Int {
@@ -207,116 +219,13 @@ public actor ClientDualWebSocketTransport {
         )
     }
 
-    private struct ProbeExecutionContext {
-        let endpoint: DualWebSocketEndpoint
-        let hostPublicKey: NoisePublicKey
-        let session: URLSession
-        let delegate: DualWebSocketSessionDelegate
-        let startedAt: ContinuousClock.Instant
-        let deadline: ContinuousClock.Instant
-        let timeoutSeconds: TimeInterval
-        let lifetime: CompositeSocketLifetime
-    }
-
-    public func probe(
-        endpoint: DualWebSocketEndpoint,
-        hostPublicKey: NoisePublicKey,
-        timeoutSeconds: TimeInterval = 5.0
-    ) async throws(NetworkAdapterError) -> DualWebSocketProbeResult {
-        let clampedTimeout = max(0.05, timeoutSeconds)
-        let startedAt = ContinuousClock.now
-        let deadline = deadlineFromNow(seconds: clampedTimeout)
-        let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
-        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: clampedTimeout)
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { session.invalidateAndCancel() })
-        defer { session.invalidateAndCancel() }
-        let context = ProbeExecutionContext(
-            endpoint: endpoint,
-            hostPublicKey: hostPublicKey,
-            session: session,
-            delegate: sessionDelegate,
-            startedAt: startedAt,
-            deadline: deadline,
-            timeoutSeconds: clampedTimeout,
-            lifetime: lifetime
-        )
-
-        return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-            try await self.executeProbe(context)
-        }
-    }
-
-    private func executeProbe(
-        _ context: ProbeExecutionContext
-    ) async throws(NetworkAdapterError) -> DualWebSocketProbeResult {
-        let controlWS = try openWebSocketTask(
-            session: context.session,
-            endpoint: context.endpoint,
-            path: HostDualWebSocketServer.controlPath,
-            timeoutSeconds: context.timeoutSeconds
-        )
-        context.lifetime.register(abort: { controlWS.cancel(with: .normalClosure, reason: nil) })
-        defer { controlWS.cancel(with: .normalClosure, reason: nil) }
-
-        var handshake = try makeClientHandshakeState(
-            pattern: .ik,
-            hostPublicKey: context.hostPublicKey,
-            preSharedKey: nil
-        )
-        let message1: Data
-        do {
-            message1 = try handshake.writeMessage(payload: Data())
-        } catch {
-            throw .noise(error)
-        }
-        let clientWire = try HandshakeClientMessage.probe(noiseMessage1: message1).encode()
-        try await sendBinary(clientWire, on: controlWS, delegate: context.delegate, deadline: context.deadline)
-        let serverRespBytes = try await receiveBinary(
-            on: controlWS,
-            delegate: context.delegate,
-            deadline: context.deadline
-        )
-        let serverResponse = try HandshakeServerResponse.decode(serverRespBytes)
-        let message2 = try extractAcceptedMessage2(serverResponse)
-        var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
-        try await completeControlConfirmation(
-            on: controlWS,
-            transport: &finalized.controlSession,
-            delegate: context.delegate,
-            deadline: context.deadline
-        )
-
-        let mediaWS = try openWebSocketTask(
-            session: context.session,
-            endpoint: context.endpoint,
-            path: HostDualWebSocketServer.mediaPath,
-            timeoutSeconds: context.timeoutSeconds
-        )
-        context.lifetime.register(abort: { mediaWS.cancel(with: .normalClosure, reason: nil) })
-        defer { mediaWS.cancel(with: .normalClosure, reason: nil) }
-        _ = try await bindMediaLane(
-            subsession: finalized.mediaSubsession,
-            mode: .probe,
-            on: mediaWS,
-            delegate: context.delegate,
-            deadline: context.deadline
-        )
-        let elapsed = context.startedAt.duration(to: .now)
-        let ms = Int(elapsed.components.seconds * 1000) + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
-        return DualWebSocketProbeResult(
-            shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
-            latencyMs: max(1, ms)
-        )
-    }
-
     public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
         if let terminalError = inboundTerminalError {
             throw terminalError
         }
         let generation = sessionGeneration
         if frame.channel.webSocketLane == .media {
-            try await sendSerializedMediaFrame(frame, generation: generation)
+            try await enqueueOutboundMediaFrame(frame, generation: generation)
             return
         }
         try await enqueueSerializedControlFrame(frame, generation: generation)
@@ -365,13 +274,15 @@ public actor ClientDualWebSocketTransport {
         controlReaderTask?.cancel()
         mediaReaderTask?.cancel()
         controlWriterTask?.cancel()
+        mediaWriterTask?.cancel()
         controlReaderTask = nil
         mediaReaderTask = nil
         controlWriterTask = nil
+        mediaWriterTask = nil
         failPendingControlSends(with: .connectionClosed)
+        stopMediaLaneState(cause: .connectionClosed)
         pendingRevocationFrame = nil
         controlQueue.removeAll()
-        mediaQueue.removeAll()
         finishInboundQueue(with: .connectionClosed)
         controlTask?.cancel(with: .normalClosure, reason: nil)
         mediaTask?.cancel(with: .normalClosure, reason: nil)

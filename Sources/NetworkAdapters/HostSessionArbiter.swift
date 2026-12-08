@@ -66,11 +66,14 @@ public enum HostSessionEvent: Sendable {
 
 protocol HostSessionMediaSender: AnyObject, Sendable {
     func enqueueMediaFrame(_ frame: WireFrame) async
+    func flushAudio() async
     func closeMedia() async
     func congestionSample() async -> TunnelCongestionSample
 }
 
 extension HostSessionMediaSender {
+    func flushAudio() async {}
+
     func congestionSample() async -> TunnelCongestionSample {
         TunnelCongestionSample(
             controlRTT: nil,
@@ -229,6 +232,8 @@ public actor HostSessionArbiter {
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
+    var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
+    var quicBulkSpaceWaiters: [UUID: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]
     var controlSendWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var controlWriterTasks: [UUID: Task<Void, Never>] = [:]
     static let defaultMaxPendingFrameActions = 256
@@ -432,11 +437,26 @@ public actor HostSessionArbiter {
         else {
             throw .connectionClosed
         }
-        if frame.channel.webSocketLane == .media, let mediaSender = active.mediaSender {
-            await mediaSender.enqueueMediaFrame(frame)
+        if frame.channel.webSocketLane == .media {
+            if let mediaSender = active.mediaSender {
+                await mediaSender.enqueueMediaFrame(frame)
+            } else {
+                try await enqueueQuicMediaFrame(frame, forSession: active.id)
+            }
             return
         }
         try await enqueueHostControlFrame(frame, forSession: active.id)
+    }
+
+    public func flushAudio(forSession sessionID: UUID? = nil) async {
+        guard let active = activeConnection, sessionID == nil || active.id == sessionID else {
+            return
+        }
+        if let mediaSender = active.mediaSender {
+            await mediaSender.flushAudio()
+        } else {
+            flushQuicAudio(forSession: active.id)
+        }
     }
 
     public func stopAll() async {
