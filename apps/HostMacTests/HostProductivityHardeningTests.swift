@@ -53,11 +53,17 @@ private actor StagingPauseGate {
 
 private actor GatedCommitDownloadsStaging: DownloadsStaging {
     private let inner: LocalDownloadsStaging
-    private let gate: StagingPauseGate
+    private let commitGate: StagingPauseGate?
+    private let discardGate: StagingPauseGate?
 
-    init(downloadsDirectory: URL, gate: StagingPauseGate) {
+    init(
+        downloadsDirectory: URL,
+        gate: StagingPauseGate? = nil,
+        discardGate: StagingPauseGate? = nil
+    ) {
         inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
-        self.gate = gate
+        commitGate = gate
+        self.discardGate = discardGate
     }
 
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
@@ -73,11 +79,16 @@ private actor GatedCommitDownloadsStaging: DownloadsStaging {
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
     ) async -> DownloadsCommitResult {
-        await gate.enterAndWait()
+        if let commitGate {
+            await commitGate.enterAndWait()
+        }
         return await inner.commitExclusive(staging: staging, name: name, authorityGate: authorityGate)
     }
 
     func discard(staging: URL) async {
+        if let discardGate {
+            await discardGate.enterAndWait()
+        }
         await inner.discard(staging: staging)
     }
 }
@@ -231,6 +242,129 @@ struct HostProductivityHardeningTests {
         }
         #expect(pong)
         await gate.release()
+    }
+
+    @Test("S8: Enabling View-Only releases held keys before waiting on file commit cleanup")
+    func viewOnlyReleasesHeldKeysBeforeFileCleanup() async throws {
+        let downloadsDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-host-s8-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: downloadsDir) }
+
+        let discardGate = StagingPauseGate()
+        let staging = GatedCommitDownloadsStaging(downloadsDirectory: downloadsDir, discardGate: discardGate)
+        let injector = StubHIDInjector()
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let controller = try HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: peerStore,
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            downloadsStaging: staging,
+            inputInjector: injector,
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        defer {
+            Task {
+                await discardGate.release()
+                await client.close()
+                await controller.stopHosting()
+            }
+        }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        try await client.sendFrame(
+            WireFrame(
+                channel: .control,
+                payload: ControlMessage.hello(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                ).encode()
+            )
+        )
+        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case .welcome = $0 {
+                true
+            } else {
+                false
+            }
+        }
+
+        let sessionID = try #require(controller.activeSessionID)
+        try await controller.inputEngine.handleInput(
+            .key(scancode: 0, isDown: true, modifiers: []),
+            sessionID: sessionID,
+            sessionPhase: .active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+        )
+        #expect(injector.recordedActions().contains(.key(scancode: 0, isDown: true, modifiers: [])))
+
+        let body = Data(repeating: 0x22, count: 32768)
+        let digest = try FileSHA256Digest(Data(SHA256.hash(data: body)))
+        let transferID = FileTransferID(UUID())
+        let offer = try FileOffer(
+            transferID: transferID,
+            name: TransferBasename("held.bin"),
+            size: FileByteCount(UInt64(body.count)),
+            digest: digest
+        )
+        try await client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
+        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == transferID
+            } else {
+                false
+            }
+        }
+        try await client.sendFrame(
+            WireFrame(
+                channel: .bulk,
+                payload: BulkFrame.chunk(FileChunk(transferID: transferID, offset: 0, bytes: Data(body.prefix(16384))))
+                    .encode()
+            )
+        )
+        let staged = await waitUntilTrue(timeout: .seconds(2)) {
+            let dir = downloadsDir.appendingPathComponent(".vetro-staging", isDirectory: true)
+            return !((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).isEmpty
+        }
+        #expect(staged)
+
+        let viewOnlyTask = Task {
+            await controller.setViewOnly(true)
+        }
+        await discardGate.waitUntilEntered()
+        let releasedBeforeDiscardFinishes = injector.recordedActions()
+            .contains(.key(scancode: 0, isDown: false, modifiers: []))
+        #expect(releasedBeforeDiscardFinishes)
+
+        await discardGate.release()
+        await viewOnlyTask.value
+        #expect(!FileManager.default.fileExists(atPath: downloadsDir.appendingPathComponent("held.bin").path))
+    }
+
+    private func waitUntilTrue(
+        timeout: Duration,
+        condition: @escaping @MainActor () -> Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
     }
 
     private func awaitControlPongOrWelcome(

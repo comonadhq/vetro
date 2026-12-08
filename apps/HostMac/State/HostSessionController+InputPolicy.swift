@@ -37,7 +37,7 @@ extension HostSessionController {
         isViewOnly = enabled
         notifyBadgeObserver()
         if enabled {
-            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+            revokeActiveFileCommitAuthoritySynchronously()
         }
         var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
@@ -52,6 +52,9 @@ extension HostSessionController {
             )
         }
         await sendInputPolicyNotification(notification)
+        if enabled {
+            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+        }
     }
 
     func recheckPermissions() async {
@@ -173,7 +176,7 @@ extension HostSessionController {
             isViewOnly = true
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
-            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+            revokeActiveFileCommitAuthoritySynchronously()
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in
                 guard let self else {
@@ -187,6 +190,7 @@ extension HostSessionController {
                 )
             }
             await sendInputPolicyNotification(notification)
+            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
         }
     }
 
