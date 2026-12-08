@@ -62,7 +62,6 @@ extension HostSessionController {
     }
 
     private func clearPendingBulkQueue() {
-        productivity.bulkQueueEpoch &+= 1
         productivity.bulkQueue.removeAll()
     }
 
@@ -79,7 +78,6 @@ extension HostSessionController {
         defer { productivity.bulkDispatchTask = nil }
         while !Task.isCancelled, !productivity.bulkQueue.isEmpty {
             let item = productivity.bulkQueue.removeFirst()
-            let epoch = productivity.bulkQueueEpoch
             guard isHosting, activeSessionID == item.sessionID else {
                 continue
             }
@@ -96,9 +94,6 @@ extension HostSessionController {
             let authority: FileWriteAuthority = matchedGate != nil ? .interactive(sessionID: item.sessionID) : .blocked
             let receiver = ensureFileReceiver(on: item.host)
             await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
-            if productivity.bulkQueueEpoch != epoch {
-                continue
-            }
         }
     }
 
