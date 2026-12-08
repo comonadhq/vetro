@@ -5,11 +5,11 @@ on:
     branches: [main]
     paths:
       - "apps/website/**"
-      - ".github/workflows/website.yml"
+      - ".github/workflows/**"
   pull_request:
     paths:
       - "apps/website/**"
-      - ".github/workflows/website.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
