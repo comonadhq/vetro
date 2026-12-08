@@ -194,11 +194,18 @@ actor ProductivityTransportDouble: ClientTransportSession {
     private(set) var flushInboundAudioCount = 0
     private let autoGrantCredit: Bool
     private let stopCreditAfterInitial: Bool
+    private let suppressFinalConfirmation: Bool
 
-    init(hostInputEnabled: Bool = true, autoGrantCredit: Bool = true, stopCreditAfterInitial: Bool = false) {
+    init(
+        hostInputEnabled: Bool = true,
+        autoGrantCredit: Bool = true,
+        stopCreditAfterInitial: Bool = false,
+        suppressFinalConfirmation: Bool = false
+    ) {
         self.hostInputEnabled = hostInputEnabled
         self.autoGrantCredit = autoGrantCredit
         self.stopCreditAfterInitial = stopCreditAfterInitial
+        self.suppressFinalConfirmation = suppressFinalConfirmation
     }
 
     func pair(
@@ -294,7 +301,9 @@ actor ProductivityTransportDouble: ClientTransportSession {
                 ))
             }
         case let .complete(id):
-            enqueueStatus(.saved(id, savedName: "report.pdf"))
+            if !suppressFinalConfirmation {
+                enqueueStatus(.saved(id, savedName: "report.pdf"))
+            }
         case .cancel:
             break
         }

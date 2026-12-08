@@ -157,7 +157,9 @@ extension WorkspaceStore {
         audioController.resetForSessionEnd()
         productivity.hostAudioState = .silent(.notRequested)
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
-        if productivity.fileTransferProgress.isActive {
+        if case let .verifying(_, fileName) = productivity.fileTransferProgress {
+            productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
+        } else if productivity.fileTransferProgress.isActive {
             productivity.fileTransferProgress = .idle
         }
     }

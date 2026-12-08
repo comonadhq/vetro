@@ -246,7 +246,7 @@ extension WorkspaceRootView {
 
     func fileTransferBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: store.fileTransferProgress.isActive ? "arrow.up.doc" : "checkmark.circle")
+            Image(systemName: store.fileTransferProgress.symbolName)
                 .foregroundStyle(KitTint.blue.color)
                 .accessibilityHidden(true)
             Text(message)

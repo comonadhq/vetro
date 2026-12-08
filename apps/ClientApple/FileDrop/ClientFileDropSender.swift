@@ -9,14 +9,28 @@ enum ClientFileTransferProgress: Equatable, Sendable {
     case sending(transferID: FileTransferID, fileName: String, bytesSent: UInt64, totalBytes: UInt64)
     case verifying(transferID: FileTransferID, fileName: String)
     case saved(fileName: String)
+    case unconfirmed(fileName: String)
     case failed(fileName: String, failure: FileTransferFailure)
 
     var isActive: Bool {
         switch self {
         case .preparing, .sending, .verifying:
             true
-        case .idle, .saved, .failed:
+        case .idle, .saved, .unconfirmed, .failed:
             false
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .idle, .preparing, .sending, .verifying:
+            "arrow.up.doc"
+        case .saved:
+            "checkmark.circle"
+        case .unconfirmed:
+            "questionmark.circle"
+        case .failed:
+            "exclamationmark.triangle"
         }
     }
 
@@ -33,6 +47,8 @@ enum ClientFileTransferProgress: Equatable, Sendable {
             return "Verifying \(name)…"
         case let .saved(name):
             return "Saved \(name) to Downloads"
+        case let .unconfirmed(name):
+            return "\(name) sent. Check Mac Downloads"
         case let .failed(name, failure):
             return "\(name): \(Self.failureMessage(failure))"
         }
@@ -65,10 +81,15 @@ actor ClientFileDropSender {
         let id: FileTransferID
         let fileName: String
         var creditLimit: UInt64 = 0
-        var terminalStatus: FileTransferStatus?
+        var hostTerminalStatus: FileTransferStatus?
+        var localFailure: FileTransferFailure?
         var statusWaiter: CheckedContinuation<Void, Never>?
         var waitGeneration: UInt64 = 0
         var timedOutGeneration: UInt64 = 0
+
+        var hasTerminalState: Bool {
+            hostTerminalStatus != nil || localFailure != nil
+        }
     }
 
     private let creditTimeout: Duration
@@ -128,7 +149,7 @@ actor ClientFileDropSender {
         case let .credit(_, limit):
             current.creditLimit = max(current.creditLimit, limit)
         case .saved, .failed:
-            current.terminalStatus = status
+            current.hostTerminalStatus = status
         }
         let waiter = current.statusWaiter
         current.statusWaiter = nil
@@ -141,7 +162,7 @@ actor ClientFileDropSender {
             return
         }
         let transferID = current.id
-        current.terminalStatus = .failed(transferID, failure)
+        current.localFailure = failure
         let waiter = current.statusWaiter
         current.statusWaiter = nil
         active = current
@@ -210,7 +231,7 @@ actor ClientFileDropSender {
         do {
             try await sendBulk(.complete(offer.transferID))
         } catch {
-            return .failed(fileName: offer.name.value, failure: .disconnected)
+            return .unconfirmed(fileName: offer.name.value)
         }
         return await waitForFinalStatus(transferID: offer.transferID, fileName: offer.name.value)
     }
@@ -223,8 +244,11 @@ actor ClientFileDropSender {
 
     private func waitForCreditAbove(_ offset: UInt64, transferID: FileTransferID) async -> CreditWaitOutcome {
         while let current = active, current.id == transferID {
-            if let terminal = current.terminalStatus {
+            if let terminal = current.hostTerminalStatus {
                 return .terminal(terminal)
+            }
+            if let failure = current.localFailure {
+                return .terminal(.failed(transferID, failure))
             }
             if current.creditLimit > offset {
                 return .granted(current.creditLimit)
@@ -239,15 +263,18 @@ actor ClientFileDropSender {
 
     private func waitForFinalStatus(transferID: FileTransferID, fileName: String) async -> ClientFileTransferProgress {
         while let current = active, current.id == transferID {
-            if let terminal = current.terminalStatus {
+            if let terminal = current.hostTerminalStatus {
                 return progressForTerminal(terminal, fileName: fileName)
+            }
+            if current.localFailure != nil {
+                return .unconfirmed(fileName: fileName)
             }
             let didTimeout = await waitForStatusOrTimeout(transferID: transferID)
             if didTimeout {
-                return .failed(fileName: fileName, failure: .creditTimeout)
+                return .unconfirmed(fileName: fileName)
             }
         }
-        return .failed(fileName: fileName, failure: .disconnected)
+        return .unconfirmed(fileName: fileName)
     }
 
     private func waitForStatusOrTimeout(transferID: FileTransferID) async -> Bool {
@@ -274,7 +301,7 @@ actor ClientFileDropSender {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             guard var current = active,
                   current.id == transferID,
-                  current.terminalStatus == nil,
+                  !current.hasTerminalState,
                   current.creditLimit <= beforeCredit,
                   current.timedOutGeneration != generation
             else {
@@ -287,7 +314,7 @@ actor ClientFileDropSender {
         guard let latest = active, latest.id == transferID else {
             return false
         }
-        if latest.terminalStatus != nil || latest.creditLimit > beforeCredit {
+        if latest.hasTerminalState || latest.creditLimit > beforeCredit {
             return false
         }
         return latest.timedOutGeneration == generation

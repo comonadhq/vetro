@@ -282,6 +282,49 @@ struct ClientAudioAndFileDropTests {
         #expect(finalState.active == true)
         #expect(finalState.events == ["activate", "deactivate", "activate"])
     }
+
+    @Test("S7: Missing final confirmation after complete reports unconfirmed instead of failure")
+    func clientFileDropMissingFinalConfirmationIsUnconfirmedNotFailed() async throws {
+        let temp = try makeTempUploadFile(name: "report.pdf", byteCount: 64 * 1024)
+        defer { try? FileManager.default.removeItem(at: temp.directory) }
+
+        let finalClock = ClientManualClock()
+        let transport = ProductivityTransportDouble(
+            hostInputEnabled: true,
+            autoGrantCredit: true,
+            suppressFinalConfirmation: true
+        )
+        let store = try await makeConnectedStore(
+            transport: transport,
+            fileDropClock: finalClock,
+            fileDropCreditTimeout: .seconds(5)
+        )
+        defer { Task { await store.disconnect(reason: "done") } }
+
+        let sendTask = Task { await store.sendFile(at: temp.fileURL) }
+        #expect(await waitUntilClientCondition {
+            let isVerifying = if case .verifying = store.fileTransferProgress {
+                true
+            } else {
+                false
+            }
+            return isVerifying && finalClock.pendingSleeperCount == 1
+        })
+        finalClock.advance(by: .seconds(6))
+        await sendTask.value
+
+        #expect(store.fileTransferProgress == .unconfirmed(fileName: "report.pdf"))
+        #expect(store.fileTransferProgress.isActive == false)
+        #expect(store.fileTransferProgress.summaryText == "report.pdf sent. Check Mac Downloads")
+        let sentBulks = await transport.sentBulkFrames
+        #expect(!sentBulks.contains {
+            if case .cancel = $0 {
+                true
+            } else {
+                false
+            }
+        })
+    }
 }
 
 private struct TempUploadFile {
