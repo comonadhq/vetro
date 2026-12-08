@@ -64,8 +64,20 @@
       "obligation": "WIRE-CARE-1"
     },
     {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
       "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/PreNegotiationCareRejection.swift",
+      "obligation": "AUDIT-1"
     },
     {
       "path": "Sources/VetroFuzz/CareControlFuzz.swift",
@@ -112,6 +124,18 @@
       "obligation": "CLEAN-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Outbound.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
       "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
       "obligation": "CLEAN-1"
     },
@@ -132,7 +156,15 @@
       "obligation": "CLEAN-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientCareTestSupport.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
       "path": "apps/ClientAppleTests/ClientCareTests.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFilePorts.swift",
       "obligation": "CLEAN-1"
     },
     {
@@ -150,6 +182,10 @@
     {
       "path": "apps/HostMac/Care/HostCleanup.swift",
       "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostUninstall+Scanning.swift",
+      "obligation": "UNINSTALL-1"
     },
     {
       "path": "apps/HostMac/Care/HostUninstall.swift",
@@ -205,6 +241,10 @@
     },
     {
       "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTestSupport.swift",
       "obligation": "UNINSTALL-1"
     },
     {
@@ -354,7 +394,21 @@
           "path": "apps/HostMac/State/HostSessionController+Care.swift",
           "symbol": "handleConfirmCarePreview"
         },
-        "modelAction": "ConfirmNewestPreview"
+        "modelAction": "StartConfirmNewestPreview"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "symbol": "performAuthorizedMutation"
+        },
+        "modelAction": "CommitInFlightConfirm"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "symbol": "disarmAndClearCareState"
+        },
+        "modelAction": "ToggleViewOnly"
       },
       {
         "concrete": {
@@ -381,7 +435,7 @@
     "config": "formal/HostCareSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Two sessions (1, 2), two preview IDs (1, 2), two allowed entries (e1, e2), one protected entry (p1), boolean negotiated and inputEnabled flags, and MaxAudit bound 4"
+      "Two sessions (1, 2), two preview IDs (1, 2), two allowed entries (e1, e2), one protected entry (p1), boolean negotiated and inputEnabled flags, monotonic confirmGeneration bound 3, in-flight confirm state, and MaxAudit bound 4"
     ],
     "fairness": [],
     "invariants": [
@@ -394,16 +448,16 @@
   "negative": {
     "file": "formal/HostCareSafety.tla",
     "action": "ConfirmStalePreview",
-    "original": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ lastRemoved' = {}\n    /\\ lastConfirmAllowed' = latestPreviewEntries \\cap policyValid\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<activeSession, negotiated, inputEnabled, latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries, policyValid, removed>>\n",
-    "replacement": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ lastOp' = \"confirm_ok\"\n    /\\ lastRemoved' = olderPreviewEntries\n    /\\ lastConfirmAllowed' = latestPreviewEntries \\cap policyValid\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<activeSession, negotiated, inputEnabled, latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries, policyValid, removed>>\n",
-    "defect": "Confirming an older preview removes olderPreviewEntries that are not in the newest preview",
+    "original": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ prevRemoved' = removed\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<\n        activeSession, negotiated, inputEnabled, confirmGeneration,\n        latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,\n        inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,\n        policyValid, removed, authorizedRemoved\n       >>\n",
+    "replacement": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ removed' = removed \\cup olderPreviewEntries\n    /\\ prevRemoved' = removed\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<\n        activeSession, negotiated, inputEnabled, confirmGeneration,\n        latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,\n        inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,\n        policyValid, authorizedRemoved\n       >>\n",
+    "defect": "Confirming an older preview adds olderPreviewEntries directly to the removed set without newest-preview authorization",
     "expect": {
       "kind": "invariant",
       "name": "ConfirmRemovesOnlyNewestPreview"
     }
   },
   "limits": [
-    "The finite model checks Session negotiation, view-only toggling, policy changes between preview and confirm, newest preview confirmation, stale confirmation, cancellation, and refusals across 7,330 distinct states; the negative control verifies ConfirmRemovesOnlyNewestPreview catches stale preview confirmation.",
+    "The finite model checks Session negotiation, view-only preview clearing, revocable generation gating between confirm start and file mutation, policy changes between preview and confirm, stale confirmation, cancellation, and refusals across 61,824 distinct states and 415,161 generated states; the negative control mutates the actual removed set on stale confirmation and violates ConfirmRemovesOnlyNewestPreview.",
     "Protocol v10 wire encoding, 60 KiB cap enforcement, VetroFuzz mutation testing (25,000 iterations), pure CarePolicy allowlist verdicts, delete-time symlink and running-app re-checks, Trash-only app removal, rotating JSON Lines audit logging, and Client/Host UI are verified by unit, integration, and gallery tests inside isolated temporary home directories.",
     "Two-device physical hardware walk C covering B14/S1 and B14/S2 runs with the owner after merge."
   ]
