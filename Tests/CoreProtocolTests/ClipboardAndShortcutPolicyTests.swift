@@ -252,6 +252,7 @@ struct ClipboardAndShortcutPolicyTests {
             ShortcutPreset.xcode.keyStroke(for: .quickOpen)
                 == ShortcutKeyStroke(scancode: 0x1F, modifiers: [.command, .shift])
         )
+        #expect(ShortcutPreset.codeEditor.actions == [.commandPalette, .quickOpen, .find, .closeTab])
         #expect(
             ShortcutPreset.codeEditor.keyStroke(for: .quickOpen)
                 == ShortcutKeyStroke(scancode: 0x23, modifiers: [.command])

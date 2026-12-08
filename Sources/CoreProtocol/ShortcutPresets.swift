@@ -103,7 +103,7 @@ public enum ShortcutPreset: String, CaseIterable, Equatable, Hashable, Sendable 
         case .finder:
             [.goToFolder, .newFolder, .getInfo, .copy, .paste]
         case .codeEditor:
-            [.commandPalette, .quickOpen, .find, .newTab, .closeTab]
+            [.commandPalette, .quickOpen, .find, .closeTab]
         }
     }
 
