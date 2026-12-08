@@ -153,19 +153,17 @@ struct ClipboardAndShortcutPolicyTests {
     func clipboardPolicyWitnesses() {
         var guardState = HostClipboardEchoGuard()
         guardState.baseline(changeCount: 10)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 10, syncEnabled: true, activity: .foreground) == nil)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 11, syncEnabled: false, activity: .foreground) == nil)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 11, syncEnabled: true, activity: .foreground) == 1)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 11, syncEnabled: true, activity: .foreground) == nil)
+        #expect(guardState.shouldSend(changeCount: 10, syncEnabled: true, activity: .foreground) == false)
+        #expect(guardState.shouldSend(changeCount: 11, syncEnabled: false, activity: .foreground) == false)
+        #expect(guardState.shouldSend(changeCount: 11, syncEnabled: true, activity: .foreground) == true)
+        #expect(guardState.shouldSend(changeCount: 11, syncEnabled: true, activity: .foreground) == false)
 
         guardState.recordHostWrite(changeCount: 12)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 12, syncEnabled: true, activity: .foreground) == nil)
+        #expect(guardState.shouldSend(changeCount: 12, syncEnabled: true, activity: .foreground) == false)
 
-        #expect(
-            guardState.nextRevisionIfShouldSend(changeCount: 13, syncEnabled: true, activity: .privacyLocked) == nil
-        )
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 13, syncEnabled: true, activity: .foreground) == nil)
-        #expect(guardState.nextRevisionIfShouldSend(changeCount: 14, syncEnabled: true, activity: .foreground) == 2)
+        #expect(guardState.shouldSend(changeCount: 13, syncEnabled: true, activity: .privacyLocked) == false)
+        #expect(guardState.shouldSend(changeCount: 13, syncEnabled: true, activity: .foreground) == false)
+        #expect(guardState.shouldSend(changeCount: 14, syncEnabled: true, activity: .foreground) == true)
 
         var pushGate = ClipboardPushGate()
         let sessionID = UUID()

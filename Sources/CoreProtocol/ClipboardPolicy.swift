@@ -3,7 +3,6 @@ import Foundation
 public struct HostClipboardEchoGuard: Equatable, Sendable {
     private var lastWrittenChangeCount: Int?
     private var lastSentChangeCount: Int?
-    private var nextRevision: UInt64 = 1
 
     public init() {}
 
@@ -28,19 +27,6 @@ public struct HostClipboardEchoGuard: Equatable, Sendable {
         }
         lastSentChangeCount = changeCount
         return true
-    }
-
-    public mutating func nextRevisionIfShouldSend(
-        changeCount: Int,
-        syncEnabled: Bool,
-        activity: ClientActivity
-    ) -> UInt64? {
-        guard shouldSend(changeCount: changeCount, syncEnabled: syncEnabled, activity: activity) else {
-            return nil
-        }
-        let revision = nextRevision
-        nextRevision = nextRevision == UInt64.max ? 1 : nextRevision + 1
-        return revision
     }
 }
 
