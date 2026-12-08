@@ -168,6 +168,7 @@ struct HostArbiterSleepGuardTests {
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
 
         let gate = WriteGate()
+        defer { Task { await gate.release() } }
         await h.arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
             await gate.waitUntilReleasedIfFirst()
             try await proceed()
@@ -201,9 +202,9 @@ struct HostArbiterSleepGuardTests {
         )
         #expect(sentBeforeTimeout)
         if sentBeforeTimeout {
-            let receivedFirst = try await first.receiveFrame()
+            let receivedFirst = try await runWithTimeout(seconds: 2) { try await first.receiveFrame() }
             #expect(try ControlMessage.decode(receivedFirst.payload) == .ping(timestampMs: 42))
-            let receivedSecond = try await first.receiveFrame()
+            let receivedSecond = try await runWithTimeout(seconds: 2) { try await first.receiveFrame() }
             #expect(try ControlMessage.decode(receivedSecond.payload) == .powerActionResult(
                 PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
             ))
@@ -214,16 +215,12 @@ struct HostArbiterSleepGuardTests {
         private var interceptedFirst = false
         private var entered = false
         private var released = false
-        private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
         private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
 
         func waitUntilReleasedIfFirst() async {
             guard !interceptedFirst else { return }
             interceptedFirst = true
             entered = true
-            let waiters = enteredWaiters
-            enteredWaiters.removeAll()
-            waiters.forEach { $0.resume() }
             if !released {
                 await withCheckedContinuation { releaseWaiters.append($0) }
             }
