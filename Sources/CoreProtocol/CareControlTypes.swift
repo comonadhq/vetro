@@ -144,6 +144,7 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
     public let bundleID: String?
     public let bundlePath: String
     public let bundleSizeBytes: UInt64
+    public let isSizeEstimatePartial: Bool
     public let preservedData: [CarePreservedDataKind]
 
     public init(
@@ -153,6 +154,7 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
         bundleID: String?,
         bundlePath: String,
         bundleSizeBytes: UInt64,
+        isSizeEstimatePartial: Bool = false,
         preservedData: [CarePreservedDataKind] = CarePreservedDataKind.allCases
     ) throws(ProtocolError) {
         try CareWireLimits.validateNonEmptyString(appName, maxBytes: CareWireLimits.maxAppNameBytes, label: "app name")
@@ -173,6 +175,7 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
         self.bundleID = bundleID
         self.bundlePath = bundlePath
         self.bundleSizeBytes = bundleSizeBytes
+        self.isSizeEstimatePartial = isSizeEstimatePartial
         self.preservedData = preservedData
     }
 }

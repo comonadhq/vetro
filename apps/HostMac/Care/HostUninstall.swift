@@ -135,6 +135,7 @@ struct HostUninstall: Sendable {
                 bundleID: info.metadata.bundleID,
                 bundlePath: info.bundlePath,
                 bundleSizeBytes: sizeResult.bytes,
+                isSizeEstimatePartial: sizeResult.didHitTimeLimit,
                 preservedData: [.documents, .containers, .caches]
             ) else {
                 return .failure(HostUninstallRefusal(
@@ -203,7 +204,7 @@ struct HostUninstall: Sendable {
                 let result = makeSuccessResult(
                     requestID: requestID,
                     previewID: previewID,
-                    freedBytes: target.bundleSizeBytes
+                    freedBytes: 0
                 )
                 return HostUninstallConfirmOutcome(
                     result: result,

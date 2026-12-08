@@ -134,6 +134,7 @@ struct CareControlFuzz {
             bundleID: bundleID,
             bundlePath: path,
             bundleSizeBytes: rng.next() % 1_000_000_000,
+            isSizeEstimatePartial: rng.next() & 1 == 0,
             preservedData: CarePreservedDataKind.allCases
         ) {
             verifyRoundTrip(.carePreview(.uninstall(payload)), label: "uninstallPreview")

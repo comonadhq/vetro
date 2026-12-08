@@ -46,16 +46,20 @@ struct RemoveAppSheetView: View {
     }
 
     private func uninstallPreviewSection(_ preview: UninstallPreviewPayload) -> some View {
-        KitSection(
-            header: "App Preview",
-            footer: ClientCareCopy.preservedDataNotice(for: preview.preservedData)
-        ) {
+        let sizeText = preview.isSizeEstimatePartial
+            ? "At least \(ClientCareCopy.formatBytes(preview.bundleSizeBytes))"
+            : ClientCareCopy.formatBytes(preview.bundleSizeBytes)
+        let notice = ClientCareCopy.preservedDataNotice(for: preview.preservedData)
+        let footer = preview.isSizeEstimatePartial
+            ? "\(notice) Size scan stopped at the 5-second limit."
+            : notice
+        return KitSection(header: "App Preview", footer: footer) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
                 title: preview.appName,
                 subtitle: preview.bundlePath
             ) {
-                Text(ClientCareCopy.formatBytes(preview.bundleSizeBytes))
+                Text(sizeText)
                     .font(.body.weight(.semibold).monospacedDigit())
                     .foregroundStyle(KitPalette.standard.textPrimary.color)
             }

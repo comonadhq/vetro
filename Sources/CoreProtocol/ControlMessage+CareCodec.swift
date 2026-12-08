@@ -266,6 +266,7 @@ extension ControlMessage {
         }
         try writer.writeString(payload.bundlePath, maxBytes: CareWireLimits.maxPathBytes)
         writer.writeUInt64(payload.bundleSizeBytes)
+        writer.writeBool(payload.isSizeEstimatePartial)
         writer.writeUInt8(UInt8(payload.preservedData.count))
         for kind in payload.preservedData {
             writer.writeUInt8(kind.rawValue)
@@ -283,6 +284,7 @@ extension ControlMessage {
             : nil
         let bundlePath = try reader.readString(maxBytes: CareWireLimits.maxPathBytes)
         let bundleSizeBytes = try reader.readUInt64()
+        let isSizeEstimatePartial = try reader.readBool()
         let preservedCount = try Int(reader.readUInt8())
         guard preservedCount > 0, preservedCount <= CarePreservedDataKind.allCases.count else {
             throw .valueOutOfRange("preserved data count out of range \(preservedCount)")
@@ -303,6 +305,7 @@ extension ControlMessage {
             bundleID: bundleID,
             bundlePath: bundlePath,
             bundleSizeBytes: bundleSizeBytes,
+            isSizeEstimatePartial: isSizeEstimatePartial,
             preservedData: preserved
         )
     }

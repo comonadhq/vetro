@@ -151,7 +151,7 @@ struct ClientCareTests {
             action: .uninstallConfirm,
             status: .done,
             removedCount: 1,
-            freedBytes: 120_000_000
+            freedBytes: 0
         )
         try await enqueueControl(.careActionResult(doneResult), on: transport)
         try await waitUntilCareCondition { store.careState.installedApps?.apps.isEmpty == true }
