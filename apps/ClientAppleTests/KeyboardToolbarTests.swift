@@ -189,14 +189,14 @@ struct KeyboardToolbarTests {
         await store.disconnect(reason: "test complete")
     }
 
-    private struct ConnectedToolbarFixture {
+    struct ConnectedToolbarFixture {
         let store: WorkspaceStore
         let transport: GatedOrderTransport
         let hostStore: PairedHostStore
     }
 
     @MainActor
-    private func makeConnectedToolbarStore(
+    func makeConnectedToolbarStore(
         defaults: UserDefaults,
         pauseFirstInput: Bool = false
     ) async throws -> ConnectedToolbarFixture {

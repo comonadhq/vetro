@@ -199,7 +199,8 @@ extension WorkspaceStore {
                 scrollTag: ordinary.scrollTag
             ) else {
                 if let token = ordinary.physicalKeyDownToken,
-                   case let .key(scancode, isDown: true, _) = ordinary.event {
+                   case let .key(scancode, isDown: true, _) = ordinary.event,
+                   !dispatchedHeldScancodes.contains(scancode) {
                     keyboardForwarder.clearUnsentPhysicalKeyDown(scancode, token: token)
                 }
                 return

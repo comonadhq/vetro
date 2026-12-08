@@ -53,11 +53,16 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             lastPhysicalKeyDownToken = nil
             return []
         }
+        let alreadyHeldPhysically = physicalHeldScancodes.contains(scancode)
         let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
-        nextPhysicalKeyDownToken &+= 1
-        let token = nextPhysicalKeyDownToken
-        lastPhysicalKeyDownToken = token
-        physicalKeyDownTokens[scancode] = token
+        if !alreadyHeldPhysically, !alreadyHeldOnScreen {
+            nextPhysicalKeyDownToken &+= 1
+            let token = nextPhysicalKeyDownToken
+            lastPhysicalKeyDownToken = token
+            physicalKeyDownTokens[scancode] = token
+        } else {
+            lastPhysicalKeyDownToken = nil
+        }
         physicalHeldScancodes.insert(scancode)
         physicalModifiers = modifiers
         guard !alreadyHeldOnScreen else {
