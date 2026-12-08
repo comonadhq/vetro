@@ -31,12 +31,18 @@ extension WorkspaceStore {
         productivity.activeShortcutPreset = ShortcutPreset.forFrontmostApp(bundleID)
     }
 
-    func triggerShortcut(_ action: ShortcutAction) async {
+    func triggerShortcut(_ binding: ShortcutBinding) async {
         guard isWorkspaceFocused, isEffectiveInputEnabled, readyInputSurfaceRevision != nil else {
             return
         }
-        let stroke = productivity.activeShortcutPreset.keyStroke(for: action)
-        let events = keyboardForwarder.triggerShortcut(scancode: stroke.scancode, modifiers: stroke.modifiers)
+        let events = keyboardForwarder.triggerShortcut(
+            scancode: binding.keyStroke.scancode,
+            modifiers: binding.keyStroke.modifiers
+        )
         await dispatchInputEvents(events, allowKeyUpCleanup: true)
+    }
+
+    func triggerShortcut(_ action: ShortcutAction) async {
+        await triggerShortcut(productivity.activeShortcutPreset.binding(for: action))
     }
 }

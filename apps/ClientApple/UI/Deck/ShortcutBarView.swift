@@ -35,7 +35,7 @@ struct ShortcutBarView: View {
 
     private func shortcutButton(_ binding: ShortcutBinding) -> some View {
         Button {
-            Task { await store.triggerShortcut(binding.action) }
+            Task { await store.triggerShortcut(binding) }
         } label: {
             HStack(spacing: 5) {
                 Text(binding.title)
