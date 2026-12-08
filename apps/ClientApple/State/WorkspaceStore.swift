@@ -373,7 +373,12 @@ extension WorkspaceStore {
     }
 
     func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard connectionState.isConnected,
+              activeTransport != nil,
+              isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              readyInputSurfaceRevision != nil
+        else {
             return
         }
         let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
@@ -400,7 +405,10 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              activeTransport == nil || readyInputSurfaceRevision != nil
+        else {
             return nil
         }
         let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)

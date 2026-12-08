@@ -120,6 +120,7 @@ extension WorkspaceStore {
             displays: displays,
             hostInputEnabled: inputEnabled
         )
+        _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !inputEnabled {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()

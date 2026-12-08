@@ -378,4 +378,35 @@ extension KeyboardToolbarTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Physical Command press while surface is pending does not suppress later toolbar Command hold")
+    func pendingSurfacePhysicalCommandDoesNotSuppressToolbarHold() async throws {
+        let suiteName = "vetro.test.toolbar.pending-phys.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let fixture = try await makeConnectedToolbarStore(defaults: defaults)
+        let store = fixture.store
+        let transport = fixture.transport
+
+        store.displayFocusState.pendingRequestID = UUID()
+        #expect(store.readyInputSurfaceRevision == nil)
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        #expect(store.keyboardForwarder.heldScancodes.isEmpty)
+        #expect(await transport.sentInputEvents.isEmpty)
+
+        store.displayFocusState.pendingRequestID = nil
+        #expect(store.readyInputSurfaceRevision != nil)
+
+        await store.beginHeldOnScreenModifier(.command)
+        await store.endHeldOnScreenModifier(.command)
+
+        #expect(await transport.sentInputEvents == [
+            .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
+            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
+        ])
+
+        await store.disconnect(reason: "test complete")
+    }
 }
