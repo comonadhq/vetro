@@ -129,10 +129,12 @@ extension HostSessionController {
         stopTunnelCongestionSampler()
         await sendPowerResult(requestID: requestID, action: .sleep, status: .done, sessionID: sessionID, on: host)
         await host.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        if activeSessionID == sessionID {
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
-        } else if activeSessionID != nil {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent, !isViewOnly, !isForcedViewOnly else {
+            return
+        }
+        let revokedGrant = clearActiveSessionState()
+        await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        guard isHosting, activeSessionID == nil, !isViewOnly, !isForcedViewOnly else {
             return
         }
         _ = power.powerControlPort.sleepSystem()
