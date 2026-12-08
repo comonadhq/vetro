@@ -153,7 +153,9 @@ extension HostSessionController {
             return
         }
         stopResourceWatch(for: sessionID)
-        stopTunnelCongestionSampler()
+        if activeSessionID == sessionID {
+            stopTunnelCongestionSampler()
+        }
         await sendPowerResult(requestID: requestID, action: .sleep, status: .done, sessionID: sessionID, on: host)
         await host.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
         if activeSessionID == sessionID {
