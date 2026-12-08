@@ -369,7 +369,9 @@ private extension WorkspaceRootView {
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
             VStack {
-                clipboardStatusBanner(clipText)
+                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
+                    store.dismissClipboardPushStatus()
+                }
                 Spacer()
             }
             .zIndex(5)
@@ -377,7 +379,9 @@ private extension WorkspaceRootView {
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
             VStack {
-                clipboardStatusBanner(powerText)
+                dismissibleStatusBanner(powerText, systemImage: "power") {
+                    store.clearPowerActionNotice()
+                }
                 Spacer()
             }
             .zIndex(5)

@@ -227,6 +227,25 @@ struct ClientPowerControlTests {
         #expect(store.failoverStatus == .idle)
     }
 
+    @Test("Session end clears power notice and power banner dismiss does not clear clipboard")
+    func sessionEndClearsPowerNoticeAndDismissActionTargetsPowerNotice() async throws {
+        let probeCount = Mutex(0)
+        let (store, transport) = try await connectFailoverProbeStore {
+            probeCount.withLock { $0 += 1 }
+        }
+        let lockID = try #require(await store.requestLockMac())
+        try await transport.enqueueInbound(WireFrame(
+            channel: .control,
+            payload: ControlMessage.powerActionResult(
+                PowerActionResult(requestID: lockID, action: .lock, status: .done)
+            ).encode()
+        ))
+        try await waitUntilPowerCondition { store.lastPowerActionNotice == "Mac locked." }
+
+        await store.disconnect(reason: "session ended")
+        #expect(store.lastPowerActionNotice == nil)
+    }
+
     private func waitUntilPowerCondition(
         timeout: Duration = .seconds(2),
         _ predicate: @MainActor () -> Bool

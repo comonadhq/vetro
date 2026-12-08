@@ -252,6 +252,7 @@ extension WorkspaceStore {
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil
         productivity.pendingSleepRequestID = nil
+        productivity.lastPowerActionNotice = nil
         productivity.suppressAutoFailoverForSleepToken = nil
         productivity.isResourceSheetPresented = false
         productivity.isResourceWatchActive = false
