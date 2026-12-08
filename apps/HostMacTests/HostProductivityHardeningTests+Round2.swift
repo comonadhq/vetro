@@ -318,6 +318,52 @@ extension HostProductivityHardeningTests {
         #expect(rig.controller.productivity.fileWriteAuthorityGate?.gate === newerGate)
     }
 
+    @Test("S8: Held inputs release on disconnect even while commit holds the grant mutex")
+    func disconnectReleasesHeldInputsWhileCommitHoldsGrantMutex() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            rig.controller.productivity.fileWriteAuthorityGate != nil
+        })
+        let grant = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
+        try await rig.controller.inputEngine.handleInput(
+            .key(scancode: 0, isDown: true, modifiers: []),
+            sessionID: sessionID,
+            sessionPhase: .active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+        )
+        #expect(rig.injector.recordedActions().contains(.key(scancode: 0, isDown: true, modifiers: [])))
+
+        let releaseMutex = DispatchSemaphore(value: 0)
+        let mutexReleased = Mutex(false)
+        await withCheckedContinuation { (entered: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async {
+                _ = grant.commitIfAuthorized(attemptToken: UUID()) {
+                    entered.resume()
+                    releaseMutex.wait()
+                    mutexReleased.withLock { $0 = true }
+                    return .storageFailed
+                }
+            }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(2)) {
+            releaseMutex.signal()
+        }
+        defer { releaseMutex.signal() }
+
+        let retireTask = Task { @MainActor in
+            await rig.controller.retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+        }
+        let releasedWhileMutexHeld = await waitUntilTrue(timeout: .seconds(1)) {
+            !mutexReleased.withLock { $0 }
+                && rig.injector.recordedActions().contains(.key(scancode: 0, isDown: false, modifiers: []))
+        }
+        #expect(releasedWhileMutexHeld)
+        releaseMutex.signal()
+        await retireTask.value
+    }
+
     private func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,

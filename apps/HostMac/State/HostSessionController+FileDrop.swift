@@ -2,6 +2,11 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+struct DetachedFileWriteGrant {
+    let gate: CommitAuthorityGate?
+    let revokeTask: Task<Void, Never>?
+}
+
 extension HostSessionController {
     private static let maxPendingBulkDispatchFrames = 16
 
@@ -10,7 +15,6 @@ extension HostSessionController {
             return
         }
         if productivity.bulkQueue.count >= Self.maxPendingBulkDispatchFrames {
-            clearPendingBulkQueue()
             await abortActiveFileTransfer(forSession: sessionID, failure: .protocolViolation, notifyClient: true)
             return
         }
@@ -25,19 +29,19 @@ extension HostSessionController {
               !isViewOnly,
               !isForcedViewOnly
         else {
-            revokeActiveFileCommitAuthoritySynchronously()
+            _ = detachAndBeginRevokingFileWriteGrant()
             return
         }
         if let existing = productivity.fileWriteAuthorityGate, existing.sessionID == sessionID,
            !existing.gate.isRevoked {
             return
         }
-        productivity.fileWriteAuthorityGate?.gate.revoke()
+        _ = detachAndBeginRevokingFileWriteGrant()
         productivity.fileWriteAuthorityGate = (sessionID, CommitAuthorityGate())
     }
 
     @discardableResult
-    func revokeActiveFileCommitAuthoritySynchronously(forSession sessionID: UUID? = nil) -> CommitAuthorityGate? {
+    func detachAndBeginRevokingFileWriteGrant(forSession sessionID: UUID? = nil) -> DetachedFileWriteGrant {
         let detachedGate: CommitAuthorityGate?
         if let current = productivity.fileWriteAuthorityGate,
            sessionID == nil || current.sessionID == sessionID {
@@ -46,14 +50,21 @@ extension HostSessionController {
         } else {
             detachedGate = nil
         }
-        detachedGate?.revoke()
         clearPendingBulkQueue(forSession: sessionID)
-        if let detachedGate {
-            productivity.fileReceiver?.revokeActiveCommitSynchronously(matching: detachedGate)
-        } else if sessionID == nil {
-            productivity.fileReceiver?.revokeActiveCommitSynchronously()
+        let receiver = productivity.fileReceiver
+        let revokeTask: Task<Void, Never>? = if detachedGate != nil || sessionID == nil {
+            Task.detached(priority: .userInitiated) {
+                detachedGate?.revoke()
+                if let detachedGate {
+                    receiver?.revokeActiveCommitSynchronously(matching: detachedGate)
+                } else if sessionID == nil {
+                    receiver?.revokeActiveCommitSynchronously()
+                }
+            }
+        } else {
+            nil
         }
-        return detachedGate
+        return DetachedFileWriteGrant(gate: detachedGate, revokeTask: revokeTask)
     }
 
     func abortActiveFileTransfer(
@@ -61,12 +72,12 @@ extension HostSessionController {
         failure: FileTransferFailure,
         notifyClient: Bool
     ) async {
-        let targetGate = revokeActiveFileCommitAuthoritySynchronously(forSession: sessionID)
+        let targetGrant = detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
         await finishRevokedFileTransfer(
             forSession: sessionID,
             failure: failure,
             notifyClient: notifyClient,
-            revokedGate: targetGate
+            revokedGrant: targetGrant
         )
     }
 
@@ -74,8 +85,9 @@ extension HostSessionController {
         forSession sessionID: UUID?,
         failure: FileTransferFailure,
         notifyClient: Bool,
-        revokedGate: CommitAuthorityGate?
+        revokedGrant: DetachedFileWriteGrant?
     ) async {
+        await revokedGrant?.revokeTask?.value
         guard let receiver = productivity.fileReceiver else {
             return
         }
@@ -83,18 +95,19 @@ extension HostSessionController {
             sessionID: sessionID,
             failure: failure,
             notifyClient: notifyClient,
-            expectedGate: revokedGate
+            expectedGate: revokedGrant?.gate
         )
     }
 
-    func stopProductivity(forSession sessionID: UUID?, revokedGate: CommitAuthorityGate? = nil) async {
-        let targetGate = revokedGate ?? revokeActiveFileCommitAuthoritySynchronously(forSession: sessionID)
+    func stopProductivity(forSession sessionID: UUID?, revokedGrant: DetachedFileWriteGrant? = nil) async {
+        let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
+        await targetGrant.revokeTask?.value
         await stopHostAudio(forSession: sessionID)
         await finishRevokedFileTransfer(
             forSession: sessionID,
             failure: .disconnected,
             notifyClient: false,
-            revokedGate: targetGate
+            revokedGrant: targetGrant
         )
     }
 

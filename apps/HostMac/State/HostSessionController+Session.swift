@@ -96,14 +96,14 @@ extension HostSessionController {
         case let .disconnected(sessionID, _, _):
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
-            let revokedGate: CommitAuthorityGate?
+            let revokedGrant: DetachedFileWriteGrant?
             if wasActive {
                 stopTunnelCongestionSampler()
-                revokedGate = clearActiveSessionState()
+                revokedGrant = clearActiveSessionState()
             } else {
-                revokedGate = nil
+                revokedGrant = nil
             }
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGate: revokedGate)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
@@ -118,7 +118,7 @@ extension HostSessionController {
         }
         let previousSessionID = activeSessionID
         stopTunnelCongestionSampler()
-        revokeActiveFileCommitAuthoritySynchronously()
+        _ = detachAndBeginRevokingFileWriteGrant()
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
@@ -370,8 +370,8 @@ extension HostSessionController {
     }
 
     @discardableResult
-    func clearActiveSessionState() -> CommitAuthorityGate? {
-        let revokedGate = revokeActiveFileCommitAuthoritySynchronously()
+    func clearActiveSessionState() -> DetachedFileWriteGrant {
+        let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
         endSignInApproval(of: activeSessionID)
@@ -383,7 +383,7 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
-        return revokedGate
+        return revokedGrant
     }
 
     func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
@@ -419,8 +419,8 @@ extension HostSessionController {
         if activePeerPublicKey == publicKey {
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
-            let revokedGate = clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGate: revokedGate)
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGrant: revokedGrant)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)

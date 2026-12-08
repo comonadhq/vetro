@@ -142,12 +142,12 @@ extension HostSessionController {
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
-        let revokedGate = revokeActiveFileCommitAuthoritySynchronously()
+        let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         let endSessionTask = Task { @MainActor [weak self] in
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }
         _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
-        await stopProductivity(forSession: nil, revokedGate: revokedGate)
+        await stopProductivity(forSession: nil, revokedGrant: revokedGrant)
         if let retiringSessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
@@ -178,17 +178,17 @@ extension HostSessionController {
     func retireSessionSurface(
         _ sessionID: UUID?,
         releaseInputReason: InputReleaseReason?,
-        revokedGate: CommitAuthorityGate? = nil
+        revokedGrant: DetachedFileWriteGrant? = nil
     ) async {
         let deadline = ContinuousClock.now + .milliseconds(750)
-        let targetGate = revokedGate ?? revokeActiveFileCommitAuthoritySynchronously(forSession: sessionID)
+        let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
         if let releaseInputReason {
             let inputTask = Task { @MainActor [weak self] in
                 await self?.endSessionSerialized(sessionID, reason: releaseInputReason)
             }
             _ = await TeardownDeadline.wait(for: inputTask, until: subDeadline(within: deadline))
         }
-        await stopProductivity(forSession: sessionID, revokedGate: targetGate)
+        await stopProductivity(forSession: sessionID, revokedGrant: targetGrant)
         if let sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(sessionID)
