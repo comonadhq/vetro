@@ -193,11 +193,21 @@ actor ProductivityTransportDouble: ClientTransportSession {
     private var inboundQueue: [WireFrame] = []
     private var receiveWaiter: CheckedContinuation<WireFrame, any Error>?
     private(set) var sentControls: [ControlMessage] = []
+    private(set) var sentInputs: [SurfaceInput] = []
     private(set) var sentBulkFrames: [BulkFrame] = []
     private(set) var flushInboundAudioCount = 0
     private let autoGrantCredit: Bool
     private let stopCreditAfterInitial: Bool
     private let suppressFinalConfirmation: Bool
+    private var shouldPauseNextInputSend = false
+    private var pausedInputGate: CheckedContinuation<Void, Never>?
+    private var pausedInputEntered: CheckedContinuation<Void, Never>?
+    private var shouldPauseNextClientActivitySend = false
+    private var pausedClientActivityGate: CheckedContinuation<Void, Never>?
+    private var pausedClientActivityEntered: CheckedContinuation<Void, Never>?
+    private var shouldPauseNextAudioFlush = false
+    private var pausedAudioFlushGate: CheckedContinuation<Void, Never>?
+    private var pausedAudioFlushEntered: CheckedContinuation<Void, Never>?
 
     init(
         hostInputEnabled: Bool = true,
@@ -230,9 +240,89 @@ actor ProductivityTransportDouble: ClientTransportSession {
         "123-456"
     }
 
+    func pauseNextInputSend() {
+        shouldPauseNextInputSend = true
+    }
+
+    func waitUntilInputSendPaused() async {
+        if pausedInputGate != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pausedInputEntered = continuation
+        }
+    }
+
+    func resumePausedInputSend() {
+        let gate = pausedInputGate
+        pausedInputGate = nil
+        gate?.resume()
+    }
+
+    func pauseNextClientActivitySend() {
+        shouldPauseNextClientActivitySend = true
+    }
+
+    func waitUntilClientActivitySendPaused() async {
+        if pausedClientActivityGate != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pausedClientActivityEntered = continuation
+        }
+    }
+
+    func resumePausedClientActivitySend() {
+        let gate = pausedClientActivityGate
+        pausedClientActivityGate = nil
+        gate?.resume()
+    }
+
+    func pauseNextAudioFlush() {
+        shouldPauseNextAudioFlush = true
+    }
+
+    func waitUntilAudioFlushPaused() async {
+        if pausedAudioFlushGate != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pausedAudioFlushEntered = continuation
+        }
+    }
+
+    func resumePausedAudioFlush() {
+        let gate = pausedAudioFlushGate
+        pausedAudioFlushGate = nil
+        gate?.resume()
+    }
+
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if frame.channel == .input, shouldPauseNextInputSend {
+            shouldPauseNextInputSend = false
+            await withCheckedContinuation { continuation in
+                pausedInputGate = continuation
+                let waiter = pausedInputEntered
+                pausedInputEntered = nil
+                waiter?.resume()
+            }
+        }
+        if frame.channel == .control,
+           shouldPauseNextClientActivitySend,
+           let message = try? ControlMessage.decode(frame.payload),
+           case .clientActivity = message {
+            shouldPauseNextClientActivitySend = false
+            await withCheckedContinuation { continuation in
+                pausedClientActivityGate = continuation
+                let waiter = pausedClientActivityEntered
+                pausedClientActivityEntered = nil
+                waiter?.resume()
+            }
+        }
         if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) {
             sentControls.append(message)
+        } else if frame.channel == .input, let input = try? SurfaceInput.decode(frame.payload) {
+            sentInputs.append(input)
         } else if frame.channel == .bulk, let bulk = try? BulkFrame.decode(frame.payload) {
             sentBulkFrames.append(bulk)
             handleAutoCreditIfEnabled(bulk)
@@ -240,6 +330,15 @@ actor ProductivityTransportDouble: ClientTransportSession {
     }
 
     func flushInboundAudio() async {
+        if shouldPauseNextAudioFlush {
+            shouldPauseNextAudioFlush = false
+            await withCheckedContinuation { continuation in
+                pausedAudioFlushGate = continuation
+                let waiter = pausedAudioFlushEntered
+                pausedAudioFlushEntered = nil
+                waiter?.resume()
+            }
+        }
         flushInboundAudioCount += 1
     }
 

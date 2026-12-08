@@ -210,10 +210,11 @@ extension HostSessionArbiter {
         case let .ping(timestampMs), let .pong(timestampMs):
             ControlHeartbeat.isHeartbeatTag(timestampMs)
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
-             .setInputEnabled, .clipboardText, .revokeSession,
+             .setInputEnabled, .clipboardFromHost, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             false
         }
     }

@@ -17,7 +17,7 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 7
+    public static let currentProtocolVersion: UInt16 = 8
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
@@ -33,7 +33,7 @@ public enum ControlMessage: Equatable, Sendable {
     case requestKeyframe
     case ping(timestampMs: UInt64)
     case pong(timestampMs: UInt64)
-    case clipboardText(String)
+    case clipboardFromHost(generation: UInt64, revision: UInt64, text: String)
     case revokeSession(reason: String)
     case configureVirtualDisplay(requestID: UUID, request: VirtualDisplayRequest?)
     case displaysUpdated([DisplayDescriptor])
@@ -46,6 +46,10 @@ public enum ControlMessage: Equatable, Sendable {
     case setAudioEnabled(Bool)
     case audioState(AudioStreamState)
     case fileTransfer(FileTransferStatus)
+    case setClipboardSync(enabled: Bool, generation: UInt64)
+    case clipboardPush(requestID: UUID, text: String)
+    case clipboardPushResult(requestID: UUID, ClipboardPushResult)
+    case frontmostApp(FrontmostAppBundleID?)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -56,7 +60,7 @@ public enum ControlMessage: Equatable, Sendable {
         case requestKeyframe = 6
         case ping = 7
         case pong = 8
-        case clipboardText = 9
+        case clipboardFromHost = 9
         case revokeSession = 10
         case configureVirtualDisplay = 11
         case displaysUpdated = 12
@@ -69,6 +73,10 @@ public enum ControlMessage: Equatable, Sendable {
         case setAudioEnabled = 19
         case audioState = 20
         case fileTransfer = 21
+        case setClipboardSync = 22
+        case clipboardPush = 23
+        case clipboardPushResult = 24
+        case frontmostApp = 25
     }
 
     public func encode() throws(ProtocolError) -> Data {

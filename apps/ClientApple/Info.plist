@@ -34,6 +34,8 @@
 	<string>Vetro uses Face ID to lock remote Mac sessions and hide desktop previews when backgrounded.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Vetro discovers and connects to paired Macs on your local network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Vetro uses the microphone for on-device voice dictation to your Mac.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

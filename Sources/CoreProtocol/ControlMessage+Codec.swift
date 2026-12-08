@@ -8,6 +8,9 @@ extension ControlMessage {
         if try encodeProductivityMessage(&writer) {
             return
         }
+        if try encodeClipboardAndShortcutMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -31,9 +34,6 @@ extension ControlMessage {
         case let .pong(timestampMs):
             writer.writeUInt8(Tag.pong.rawValue)
             writer.writeUInt64(timestampMs)
-        case let .clipboardText(text):
-            writer.writeUInt8(Tag.clipboardText.rawValue)
-            try writer.writeString(text, maxBytes: Self.maxClipboardBytes)
         case let .revokeSession(reason):
             writer.writeUInt8(Tag.revokeSession.rawValue)
             try writer.writeString(reason, maxBytes: Self.maxReasonBytes)
@@ -42,7 +42,8 @@ extension ControlMessage {
             try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             return false
         }
         return true
@@ -85,8 +86,9 @@ extension ControlMessage {
             writer.writeUInt8(Tag.requestSurfaceSync.rawValue)
             writer.writeUUID(requestID)
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .ping, .pong, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             break
         }
     }
@@ -97,6 +99,9 @@ extension ControlMessage {
         }
         if let productivity = try decodeProductivityBody(tag: tag, reader: &reader) {
             return productivity
+        }
+        if let clipboardOrShortcut = try decodeClipboardAndShortcutBody(tag: tag, reader: &reader) {
+            return clipboardOrShortcut
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -115,15 +120,14 @@ extension ControlMessage {
             try .ping(timestampMs: reader.readUInt64())
         case .pong:
             try .pong(timestampMs: reader.readUInt64())
-        case .clipboardText:
-            try .clipboardText(reader.readString(maxBytes: maxClipboardBytes))
         case .revokeSession:
             try .revokeSession(reason: reader.readString(maxBytes: maxReasonBytes))
         case .clientSignInRequest:
             try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             nil
         }
     }
@@ -149,8 +153,9 @@ extension ControlMessage {
         case .requestSurfaceSync:
             return try .requestSurfaceSync(requestID: reader.readUUID())
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .ping, .pong, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

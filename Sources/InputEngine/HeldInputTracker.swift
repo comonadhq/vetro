@@ -199,10 +199,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     }
 
     public static func stripLineBreaks(_ text: String) -> String {
-        let filtered = text.unicodeScalars.filter { scalar in
-            scalar != "\r" && scalar != "\n"
-        }
-        return String(String.UnicodeScalarView(filtered))
+        DictationChunker.stripLineBreaks(text)
     }
 
     private var primaryHeldMouseButton: MouseButton? {

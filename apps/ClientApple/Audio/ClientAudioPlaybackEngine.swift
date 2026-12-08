@@ -151,14 +151,18 @@ protocol AudioSessionControlling: Sendable {
 }
 
 struct SystemAudioSessionController: AudioSessionControlling {
+    private let coordinator: ClientAudioSessionCoordinator
+
+    init(coordinator: ClientAudioSessionCoordinator = .shared) {
+        self.coordinator = coordinator
+    }
+
     func activate() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        try session.setActive(true)
+        try coordinator.activatePlayback()
     }
 
     func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        coordinator.deactivatePlayback()
     }
 }
 

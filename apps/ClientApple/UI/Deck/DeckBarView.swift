@@ -154,6 +154,37 @@ struct DeckMoreMenuButton: View {
             }
             Section {
                 Button {
+                    store.toggleShortcutBar()
+                } label: {
+                    Label(
+                        store.isShortcutBarVisible ? "Hide Shortcut Bar" : "Show Shortcut Bar",
+                        systemImage: "command.square"
+                    )
+                }
+                Button {
+                    Task { await store.toggleDictation() }
+                } label: {
+                    Label(
+                        store.dictationState.isActive ? "Stop Dictation" : "Start Dictation",
+                        systemImage: store.dictationState.isActive ? "mic.slash" : "mic"
+                    )
+                }
+                .disabled(!store.isEffectiveInputEnabled && !store.dictationState.isActive)
+                Button {
+                    Task { await store.pushClipboardToHost() }
+                } label: {
+                    Label("Send Clipboard to Mac", systemImage: "doc.on.clipboard")
+                }
+                .disabled(!store.isEffectiveInputEnabled)
+                Button {
+                    Task { await store.setClipboardSyncEnabled(!store.isClipboardSyncEnabled) }
+                } label: {
+                    Label(
+                        store.isClipboardSyncEnabled ? "Disable Clipboard Sync" : "Enable Clipboard Sync",
+                        systemImage: store.isClipboardSyncEnabled ? "clipboard.fill" : "clipboard"
+                    )
+                }
+                Button {
                     Task { await store.setAudioEnabled(!store.isAudioEnabled) }
                 } label: {
                     Label(

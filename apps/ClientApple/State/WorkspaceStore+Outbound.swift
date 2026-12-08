@@ -4,7 +4,9 @@ import NetworkAdapters
 
 enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
+    case clipboardEnableControl(WireFrame, generation: UInt64)
     case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, scrollTag: ScrollDispatchTag = .none)
+    case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
@@ -26,6 +28,44 @@ extension WorkspaceStore {
         }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
         return didSend
+    }
+
+    func makeClipboardEnableEntry(generation: UInt64) -> OutboundFrameEntry? {
+        guard let payload = try? ControlMessage.setClipboardSync(enabled: true, generation: generation).encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return nil
+        }
+        return .clipboardEnableControl(frame, generation: generation)
+    }
+
+    func sendClipboardEnableControl(generation: UInt64) async {
+        guard let transport = activeTransport,
+              let entry = makeClipboardEnableEntry(generation: generation)
+        else {
+            return
+        }
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
+    }
+
+    func dispatchDictatedInput(_ event: InputEvent, dictationEpoch: UInt64) async {
+        guard let transport = activeTransport,
+              connectionState.isConnected,
+              isEffectiveInputEnabled,
+              isWorkspaceFocused,
+              let surfaceRevision = readyInputSurfaceRevision,
+              let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
+              let frame = try? WireFrame(channel: .input, payload: payload)
+        else {
+            return
+        }
+        let entry = OutboundFrameEntry.dictatedInput(
+            event,
+            frame,
+            surfaceRevision: surfaceRevision,
+            dictationEpoch: dictationEpoch
+        )
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
     }
 
     func dispatchInputEvents(
@@ -130,11 +170,27 @@ extension WorkspaceStore {
             } catch {
                 onResult?(false)
             }
+        case let .clipboardEnableControl(frame, generation):
+            guard currentClipboardPolicy.canReceiveHostClipboard,
+                  productivity.activeClipboardSyncGeneration == generation
+            else {
+                return
+            }
+            try? await transport.sendFrame(frame)
         case let .ordinaryInput(event, frame, surfaceRevision, scrollTag):
             guard shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: scrollTag) else {
                 return
             }
             recordDispatchedInput(event, scrollSource: scrollTag.activeSource)
+            lastDispatchedSurfaceRevision = surfaceRevision
+            try? await transport.sendFrame(frame)
+        case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
+            guard productivity.dictationEpoch == dictationEpoch,
+                  shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
+            else {
+                return
+            }
+            recordDispatchedInput(event, scrollSource: nil)
             lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, surfaceRevision):

@@ -14,7 +14,7 @@ struct ProductivityProtocolTests {
 
     @Test("Protocol v7 rejects v6 and round-trips tags 18 to 21 [control:wire-b05-s2-v7]")
     func protocolV7ControlsRoundTripAndRejectV6() throws {
-        #expect(ControlMessage.currentProtocolVersion == 7)
+        #expect(ControlMessage.currentProtocolVersion >= 7)
 
         let messages: [ControlMessage] = [
             .clientActivity(.foreground),
@@ -73,7 +73,11 @@ struct ProductivityProtocolTests {
         }
         let hello = try WireFrame(
             channel: .control,
-            payload: ControlMessage.hello(protocolVersion: 7, deviceName: "iPhone", supportsHEVC: true).encode()
+            payload: ControlMessage.hello(
+                protocolVersion: ControlMessage.currentProtocolVersion,
+                deviceName: "iPhone",
+                supportsHEVC: true
+            ).encode()
         )
         _ = try host.handleIncomingFrame(hello)
         for msg in clientOnly {
@@ -92,7 +96,7 @@ struct ProductivityProtocolTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: 7,
+                protocolVersion: ControlMessage.currentProtocolVersion,
                 hostName: "Mac",
                 displays: [],
                 inputEnabled: true

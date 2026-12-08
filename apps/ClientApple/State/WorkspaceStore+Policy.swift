@@ -269,6 +269,7 @@ extension WorkspaceStore {
         let nextLevel = accessLevel(for: host)
         activeHostAccessLevel = nextLevel
         if nextLevel == .readOnlyDueToTierLimit {
+            cancelDictationSynchronously(reason: .viewOnly)
             await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         } else if isWorkspaceFocused, connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
@@ -282,6 +283,7 @@ extension WorkspaceStore {
     @discardableResult
     func enqueueReconcileWorkspaceFocus(pauseReason: KeyboardPauseReason) -> Task<Void, Never>? {
         if !isWorkspaceFocused {
+            cancelDictationForFocusLoss(pauseReason)
             return enqueueReleaseHeldInputsAndDrag(reason: pauseReason)
         }
         if connectionState.isConnected {

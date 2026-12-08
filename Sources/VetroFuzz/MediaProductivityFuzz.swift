@@ -6,7 +6,7 @@ struct MediaProductivityFuzz {
     static let streamSalt: UInt64 = 0xB052_F022_15AA_0007
 
     private static let nameAlphabet: [Character] = Array("abcdefghijklmnopqrstuvwxyz0123456789-_.")
-    private static let mutationAlphabet: [UInt8] = [0, 1, 2, 3, 4, 18, 19, 20, 21, 0x2F, 0x3A, 0xFF]
+    private static let mutationAlphabet: [UInt8] = [0, 1, 2, 3, 4, 9, 18, 19, 20, 21, 22, 23, 24, 25, 0x2F, 0x3A, 0xFF]
 
     private let bulkSeeds: [[UInt8]]
     private let controlSeeds: [[UInt8]]
@@ -27,6 +27,8 @@ struct MediaProductivityFuzz {
             BulkFrame.cancel(id, .creditTimeout).encode()
         ].map { Array($0) }
 
+        let requestID = UUID(uuidString: "00000000-0000-4000-8000-000000000503") ?? UUID()
+        let terminalBundle = try FrontmostAppBundleID("com.apple.Terminal")
         controlSeeds = try [
             ControlMessage.clientActivity(.foreground).encode(),
             ControlMessage.clientActivity(.privacyLocked).encode(),
@@ -35,7 +37,14 @@ struct MediaProductivityFuzz {
             ControlMessage.audioState(.silent(.clientInactive)).encode(),
             ControlMessage.fileTransfer(.credit(id, creditLimit: 128 * 1024)).encode(),
             ControlMessage.fileTransfer(.saved(id, savedName: "deck-export (1).pdf")).encode(),
-            ControlMessage.fileTransfer(.failed(id, .viewOnly)).encode()
+            ControlMessage.fileTransfer(.failed(id, .viewOnly)).encode(),
+            ControlMessage.clipboardFromHost(generation: 1, revision: 1, text: "host clipboard").encode(),
+            ControlMessage.setClipboardSync(enabled: true, generation: 1).encode(),
+            ControlMessage.clipboardPush(requestID: requestID, text: "client clipboard").encode(),
+            ControlMessage.clipboardPushResult(requestID: requestID, .applied).encode(),
+            ControlMessage.clipboardPushResult(requestID: requestID, .viewOnly).encode(),
+            ControlMessage.frontmostApp(terminalBundle).encode(),
+            ControlMessage.frontmostApp(nil).encode()
         ].map { Array($0) }
     }
 
@@ -63,6 +72,35 @@ struct MediaProductivityFuzz {
             }
         }
         fuzzMediaLaneQueues(rng: &rng)
+        fuzzClipboardAndDictation(rng: &rng)
+    }
+
+    private func fuzzClipboardAndDictation(rng: inout SplitMix64) {
+        let rawText = rng.nextString(from: Self.nameAlphabet + ["\r", "\n", " "], maxLength: 96)
+        let chunks = DictationChunker.chunks(rawText, maxBytes: 17)
+        for chunk in chunks {
+            precondition(!chunk.isEmpty && chunk.utf8.count <= 17, "DictationChunker violated byte bound.")
+            precondition(!chunk.unicodeScalars.contains("\r") && !chunk.unicodeScalars.contains("\n"))
+        }
+        precondition(chunks.joined() == DictationChunker.stripLineBreaks(rawText), "DictationChunker lost text.")
+
+        let revision = 1 + (rng.next() % 1000)
+        let clipMsg = ControlMessage.clipboardFromHost(
+            generation: max(1, revision % 16),
+            revision: revision,
+            text: rawText
+        )
+        if let encoded = try? clipMsg.encode(), let decoded = try? ControlMessage.decode(encoded) {
+            precondition(decoded == clipMsg, "clipboardFromHost round-trip law failed.")
+        }
+        let bundleText = "com." + rng.nextString(from: Self.nameAlphabet, maxLength: 32)
+        if let bundle = try? FrontmostAppBundleID(bundleText) {
+            let appMsg = ControlMessage.frontmostApp(bundle)
+            if let encoded = try? appMsg.encode(), let decoded = try? ControlMessage.decode(encoded) {
+                precondition(decoded == appMsg, "frontmostApp round-trip law failed.")
+            }
+            _ = ShortcutPreset.forFrontmostApp(bundle)
+        }
     }
 
     private func fuzzMediaLaneQueues(rng: inout SplitMix64) {

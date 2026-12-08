@@ -284,10 +284,11 @@ extension ClientDualWebSocketTransport {
             }
             return true
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
-             .setInputEnabled, .ping, .pong, .clipboardText, .revokeSession,
+             .setInputEnabled, .ping, .pong, .clipboardFromHost, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             return false
         }
     }

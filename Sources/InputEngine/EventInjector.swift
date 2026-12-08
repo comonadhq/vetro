@@ -274,13 +274,31 @@ public protocol HIDEventInjector: Sendable {
             event.post(tap: .cghidEventTap)
         }
 
+        public static func utf16EventChunks(for text: String, maxUnits: Int = 20) -> [[UniChar]] {
+            guard maxUnits > 0 else {
+                return []
+            }
+            var chunks: [[UniChar]] = []
+            var current: [UniChar] = []
+            for scalar in text.unicodeScalars {
+                let units = Array(scalar.utf16)
+                guard units.count <= maxUnits else {
+                    continue
+                }
+                if !current.isEmpty, current.count + units.count > maxUnits {
+                    chunks.append(current)
+                    current = []
+                }
+                current.append(contentsOf: units)
+            }
+            if !current.isEmpty {
+                chunks.append(current)
+            }
+            return chunks
+        }
+
         private func postUnicodeText(source: CGEventSource, text: String) throws(InputEngineError) {
-            let utf16Units = Array(text.utf16)
-            let chunkSize = 20
-            var index = 0
-            while index < utf16Units.count {
-                let end = min(index + chunkSize, utf16Units.count)
-                var slice = Array(utf16Units[index ..< end])
+            for var slice in Self.utf16EventChunks(for: text) {
                 guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
                       let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
                 else {
@@ -290,7 +308,6 @@ public protocol HIDEventInjector: Sendable {
                 keyUp.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
                 keyDown.post(tap: .cghidEventTap)
                 keyUp.post(tap: .cghidEventTap)
-                index = end
             }
         }
 

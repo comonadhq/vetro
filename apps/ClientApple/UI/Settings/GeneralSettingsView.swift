@@ -7,6 +7,7 @@ struct GeneralSettingsView: View {
     @AppStorage(ClientAppearancePreference.storageKey) private var appearanceRawValue = ClientAppearancePreference
         .system.rawValue
     @AppStorage(ClientAudioPreference.storageKey) private var storedAudioEnabled = false
+    @AppStorage(ClientClipboardPreference.storageKey) private var storedClipboardSyncEnabled = false
 
     private var selection: ClientAppearancePreference {
         ClientAppearancePreference(rawValue: appearanceRawValue) ?? .system
@@ -19,6 +20,18 @@ struct GeneralSettingsView: View {
                 storedAudioEnabled = next
                 if let store {
                     Task { await store.setAudioEnabled(next) }
+                }
+            }
+        )
+    }
+
+    private var clipboardSyncBinding: Binding<Bool> {
+        Binding(
+            get: { store?.isClipboardSyncEnabled ?? storedClipboardSyncEnabled },
+            set: { next in
+                storedClipboardSyncEnabled = next
+                if let store {
+                    Task { await store.setClipboardSyncEnabled(next) }
                 }
             }
         )
@@ -57,6 +70,21 @@ struct GeneralSettingsView: View {
                         Toggle("Mac Audio", isOn: audioEnabledBinding)
                             .labelsHidden()
                             .accessibilityIdentifier("settings.macAudioToggle")
+                    }
+                )
+            }
+            KitSection(
+                header: "Clipboard",
+                footer: "Receive Mac clipboard copies while active and unlocked. "
+                    + "Send from this device only when tapped."
+            ) {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "doc.on.clipboard.fill", tint: .teal),
+                    title: "Clipboard Sync",
+                    trailing: {
+                        Toggle("Clipboard Sync", isOn: clipboardSyncBinding)
+                            .labelsHidden()
+                            .accessibilityIdentifier("settings.clipboardSyncToggle")
                     }
                 )
             }

@@ -105,6 +105,8 @@ extension HostSessionController {
         until deadline: ContinuousClock.Instant? = nil
     ) async {
         let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
+        stopHostClipboardSync(forSession: sessionID)
+        stopFrontmostAppObservation(forSession: sessionID)
         let cleanupTask = Task { @MainActor [weak self] in
             guard let self else {
                 return

@@ -7,19 +7,31 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let fileDropCreditTimeout: Duration
     let fileDropClock: any Clock<Duration>
     let audioDefaults: UserDefaults?
+    let clipboardDefaults: UserDefaults?
+    let dictationBackend: (any OnDeviceDictationBackend)?
+    let dictationLocale: Locale
+    let pasteboard: (any ClientPasteboardAccessing)?
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
         audioClock: any Clock<Duration> = ContinuousClock(),
         fileDropCreditTimeout: Duration = .seconds(15),
         fileDropClock: any Clock<Duration> = ContinuousClock(),
-        audioDefaults: UserDefaults? = nil
+        audioDefaults: UserDefaults? = nil,
+        clipboardDefaults: UserDefaults? = nil,
+        dictationBackend: (any OnDeviceDictationBackend)? = nil,
+        dictationLocale: Locale = .current,
+        pasteboard: (any ClientPasteboardAccessing)? = nil
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
         self.fileDropCreditTimeout = fileDropCreditTimeout
         self.fileDropClock = fileDropClock
         self.audioDefaults = audioDefaults
+        self.clipboardDefaults = clipboardDefaults ?? audioDefaults
+        self.dictationBackend = dictationBackend
+        self.dictationLocale = dictationLocale
+        self.pasteboard = pasteboard
     }
 }
 
@@ -30,6 +42,20 @@ struct ClientProductivityState {
     var audioLeaseEpoch: UInt64 = 0
     var audioLeaseTask: Task<Void, Never>?
     var fileTransferProgress: ClientFileTransferProgress = .idle
+    var isClipboardSyncEnabled = false
+    var clipboardSyncGeneration: UInt64 = 0
+    var activeClipboardSyncGeneration: UInt64 = 0
+    var lastAppliedHostClipboardRevision: UInt64 = 0
+    var droppedHostClipboardCount = 0
+    var clipboardPushStatus: ClientClipboardPushStatus = .idle
+    var frontmostAppBundleID: FrontmostAppBundleID?
+    var activeShortcutPreset: ShortcutPreset = .universal
+    var isShortcutBarVisible = false
+    var dictationState: ClientDictationState = .idle
+    var dictationEpoch: UInt64 = 0
+    var activeDictationSession: (any DictationTranscribingSession)?
+    var dictationStartTask: Task<Void, Never>?
+    var dictationTask: Task<Void, Never>?
 }
 
 private func sleepClientAudioLease<C: Clock>(on clock: C, duration: Duration) async throws
@@ -119,35 +145,72 @@ extension WorkspaceStore {
         if !policy.shouldPlayAudio {
             stopAudioLeaseRenewal()
         }
-        guard connectionState.isConnected else {
+        if faceIDLockController.shouldBlockVideoFrames {
+            cancelDictationSynchronously(reason: .privacyLocked)
+            productivity.clipboardPushStatus = .idle
+            productivity.activeClipboardSyncGeneration = 0
+        } else if !isSceneActive {
+            cancelDictationSynchronously(reason: .backgrounded)
+            productivity.activeClipboardSyncGeneration = 0
+        }
+        guard connectionState.isConnected, let transport = activeTransport else {
             return nil
         }
         let activity = policy.effectiveActivity
         let shouldRenew = policy.shouldPlayAudio
+        var entries: [OutboundFrameEntry] = []
+        if let payload = try? ControlMessage.clientActivity(activity).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            entries.append(.control(frame, onResult: nil))
+        }
+        if activity == .foreground,
+           productivity.isClipboardSyncEnabled,
+           productivity.activeClipboardSyncGeneration == 0 {
+            let generation = nextClipboardSyncGeneration(activate: true)
+            if let entry = makeClipboardEnableEntry(generation: generation) {
+                entries.append(entry)
+            }
+        }
         let token = activeSessionToken
-        let transport = activeTransport
+        let sendTask = enqueueOrderedFrames(entries, transport: transport, token: token)
         return Task { @MainActor [weak self] in
             if !shouldRenew {
-                await transport?.flushInboundAudio()
+                await transport.flushInboundAudio()
             }
+            await sendTask?.value
             guard let self, self.activeSessionToken == token, self.connectionState.isConnected else {
                 return
             }
-            await self.sendControlMessage(.clientActivity(activity))
-            if shouldRenew {
+            if shouldRenew, self.currentAudioPolicy.shouldPlayAudio {
                 self.startAudioLeaseRenewalIfNeeded()
             }
         }
     }
 
     func sendInitialProductivityStateOnWelcome() async {
+        let sessionToken = activeSessionToken
         let policy = currentAudioPolicy
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)
         await sendControlMessage(.clientActivity(policy.effectiveActivity))
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
         if productivity.isAudioEnabled {
             await sendControlMessage(.setAudioEnabled(true))
         }
-        if policy.shouldPlayAudio {
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
+        if productivity.isClipboardSyncEnabled,
+           currentClipboardPolicy.effectiveActivity == .foreground,
+           productivity.activeClipboardSyncGeneration == 0 {
+            let generation = nextClipboardSyncGeneration(activate: true)
+            await sendClipboardEnableControl(generation: generation)
+        }
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
+        if currentAudioPolicy.shouldPlayAudio {
             startAudioLeaseRenewalIfNeeded()
         }
     }
@@ -155,7 +218,14 @@ extension WorkspaceStore {
     func stopClientProductivityForSessionEnd() async {
         stopAudioLeaseRenewal()
         audioController.resetForSessionEnd()
+        cancelDictationSynchronously(reason: .disconnected)
         productivity.hostAudioState = .silent(.notRequested)
+        productivity.clipboardSyncGeneration = 0
+        productivity.activeClipboardSyncGeneration = 0
+        productivity.lastAppliedHostClipboardRevision = 0
+        productivity.clipboardPushStatus = .idle
+        productivity.frontmostAppBundleID = nil
+        productivity.activeShortcutPreset = .universal
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)

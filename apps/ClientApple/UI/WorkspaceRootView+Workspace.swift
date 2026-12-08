@@ -301,6 +301,63 @@ extension WorkspaceRootView {
         .padding(.top, 6)
     }
 
+    func dictationBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: store.dictationState.isActive ? "mic.fill" : "mic.slash")
+                .foregroundStyle(store.dictationState.isActive ? KitTint.blue.color : KitTint.orange.color)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            if store.dictationState.isActive {
+                Button("Stop") {
+                    Task { await store.stopDictation() }
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            } else {
+                Button("Dismiss") {
+                    store.dismissDictationBanner()
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+
+    func clipboardStatusBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "doc.on.clipboard")
+                .foregroundStyle(KitTint.blue.color)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button("Dismiss") {
+                store.dismissClipboardPushStatus()
+            }
+            .buttonStyle(.plain)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.textPrimary.color)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+
     func measureRegionFrame(
         _ build: @escaping (CGRect) -> WorkspaceMeasuredFrames
     ) -> some View {

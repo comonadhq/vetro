@@ -11,7 +11,7 @@ struct PendingBulkDispatch {
 
 struct HostProductivityState {
     var audioRequested = false
-    var audioClientActivity: ClientActivity = .background
+    var clientActivity: ClientActivity = .background
     var audioForegroundLeaseActive = false
     var audioStreamState: AudioStreamState = .silent(.notRequested)
     var audioSessionID: UUID?
@@ -23,6 +23,18 @@ struct HostProductivityState {
     var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []
     var bulkDispatchTask: Task<Void, Never>?
+    var clipboardSyncEnabled = false
+    var clipboardSyncGeneration: UInt64 = 0
+    var clipboardGenerationReady = false
+    var clipboardSessionID: UUID?
+    var clipboardNextRevision: UInt64 = 1
+    var clipboardEchoGuard = HostClipboardEchoGuard()
+    var clipboardPushGate = ClipboardPushGate()
+    var clipboardPollEpoch: UInt64 = 0
+    var clipboardPollTask: Task<Void, Never>?
+    var frontmostAppSessionID: UUID?
+    var lastSentFrontmostBundleID: FrontmostAppBundleID?
+    var hasSentFrontmostApp = false
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
@@ -57,7 +69,12 @@ extension HostSessionController {
         }
         productivity.audioPolicyEpoch &+= 1
         let expectedEpoch = productivity.audioPolicyEpoch
-        productivity.audioClientActivity = activity
+        productivity.clientActivity = activity
+        reconcileHostClipboardSync(sessionID: sessionID, on: host)
+        await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
+        guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
+            return
+        }
         if activity == .foreground {
             renewAudioForegroundLease(for: sessionID, on: host)
         } else {
@@ -77,7 +94,7 @@ extension HostSessionController {
         productivity.audioPolicyEpoch &+= 1
         cancelAudioForegroundLease()
         productivity.audioRequested = false
-        productivity.audioClientActivity = .background
+        productivity.clientActivity = .background
         productivity.audioSessionID = nil
         productivity.audioStreamState = .silent(.notRequested)
         let pipeline = productivity.audioPipeline
@@ -91,7 +108,7 @@ extension HostSessionController {
     }
 
     private func reconcileHostAudio(expectedEpoch: UInt64, sessionID: UUID, on host: HostSessionArbiter) async {
-        let effectiveActivity: ClientActivity = if productivity.audioClientActivity == .foreground,
+        let effectiveActivity: ClientActivity = if productivity.clientActivity == .foreground,
                                                    productivity.audioForegroundLeaseActive {
             .foreground
         } else {
@@ -182,7 +199,6 @@ extension HostSessionController {
                 return
             }
             self.productivity.audioForegroundLeaseActive = false
-            self.productivity.audioClientActivity = .background
             self.productivity.audioPolicyEpoch &+= 1
             let expectedEpoch = self.productivity.audioPolicyEpoch
             await host.flushAudio(forSession: sessionID)
