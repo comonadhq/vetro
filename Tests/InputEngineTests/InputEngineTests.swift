@@ -253,6 +253,22 @@ struct InputEngineTests {
             )
         }
     }
+
+    #if os(macOS)
+        @Test("CGEvent unicode chunking never splits UTF-16 surrogate pairs at the 20-unit limit")
+        func cgEventUnicodeChunkingPreservesSurrogatePairs() {
+            let text = String(repeating: "a", count: 19) + "🚀" + String(repeating: "b", count: 19) + "🎉"
+            let chunks = CGEventInjector.utf16EventChunks(for: text, maxUnits: 20)
+            #expect(chunks.count == 3)
+            for chunk in chunks {
+                #expect(chunk.count <= 20)
+                let decoded = String(decoding: chunk, as: UTF16.self)
+                #expect(!decoded.contains("\u{FFFD}"))
+            }
+            let reconstructed = chunks.map { String(decoding: $0, as: UTF16.self) }.joined()
+            #expect(reconstructed == text)
+        }
+    #endif
 }
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {
