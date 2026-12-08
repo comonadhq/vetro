@@ -176,17 +176,16 @@ struct MacKeyboardView: View {
 
     private func handleHoldTouchDown(keyID: String, holdAction: ToolbarHoldAction) {
         holdTasks[keyID]?.cancel()
-        let start = Date.timeIntervalSinceReferenceDate
+        let clock = ContinuousClock()
+        let start = clock.now
+        let deadline = start.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
         _ = holdEngine.touchDown(keyID: keyID, holdAction: holdAction, at: start)
         holdTasks[keyID] = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(ToolbarKeyHoldEngine.holdThresholdSeconds))
+            try? await clock.sleep(until: deadline)
             guard !Task.isCancelled else {
                 return
             }
-            let effect = holdEngine.evaluateHold(
-                for: keyID,
-                at: start + ToolbarKeyHoldEngine.holdThresholdSeconds
-            )
+            let effect = holdEngine.evaluateHold(for: keyID, at: clock.now)
             await applyHoldEffect(effect)
         }
     }

@@ -79,29 +79,50 @@ struct KeyboardToolbarTests {
     @Test("Hold engine emits modifier down/up, runs held action once, and short tap runs tap action")
     func holdEngineTransitionsCoverModifierActionAndShortTap() {
         var engine = ToolbarKeyHoldEngine()
+        let base = ContinuousClock.now
 
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: 1.0) == .none)
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: 1.1) == .none)
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: 1.3) == .beginHeldModifier(.command))
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: 1.8) == .none)
+        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: base) == .none)
+        #expect(engine.evaluateHold(for: "modifier-8-left", at: base.advanced(by: .milliseconds(279))) == .none)
+        #expect(
+            engine.evaluateHold(
+                for: "modifier-8-left",
+                at: base.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
+            ) == .beginHeldModifier(.command)
+        )
+        #expect(engine.evaluateHold(for: "modifier-8-left", at: base.advanced(by: .milliseconds(600))) == .none)
         #expect(engine.touchUp(keyID: "modifier-8-left", insideBounds: false) == .endHeldModifier(.command))
 
-        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: 2.0) == .none)
-        #expect(engine.evaluateHold(for: "esc", at: 2.3) == .triggerSystemAction(.missionControl))
-        #expect(engine.evaluateHold(for: "esc", at: 2.9) == .none)
+        let t2 = base.advanced(by: .seconds(2))
+        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: t2) == .none)
+        #expect(
+            engine.evaluateHold(
+                for: "esc",
+                at: t2.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
+            ) == .triggerSystemAction(.missionControl)
+        )
+        #expect(engine.evaluateHold(for: "esc", at: t2.advanced(by: .milliseconds(900))) == .none)
         #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .none)
 
-        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: 3.0) == .none)
+        let t3 = base.advanced(by: .seconds(3))
+        #expect(engine.touchDown(keyID: "esc", holdAction: .systemAction(.missionControl), at: t3) == .none)
         #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .performTap)
 
-        #expect(engine.touchDown(keyID: "tab", holdAction: .shortcut(.copy), at: 4.0) == .none)
-        #expect(engine.evaluateHold(for: "tab", at: 4.35) == .triggerShortcut(.copy))
+        let t4 = base.advanced(by: .seconds(4))
+        #expect(engine.touchDown(keyID: "tab", holdAction: .shortcut(.copy), at: t4) == .none)
+        #expect(engine.evaluateHold(for: "tab", at: t4.advanced(by: .milliseconds(350))) == .triggerShortcut(.copy))
         #expect(engine.touchUp(keyID: "tab", insideBounds: true) == .none)
 
-        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: 5.0) == .none)
-        #expect(engine.touchDown(keyID: "esc", holdAction: .modifier(.command), at: 5.05) == .none)
-        #expect(engine.evaluateHold(for: "modifier-8-left", at: 5.3) == .beginHeldModifier(.command))
-        #expect(engine.evaluateHold(for: "esc", at: 5.35) == .none)
+        let t5 = base.advanced(by: .seconds(5))
+        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: t5) == .none)
+        #expect(
+            engine.touchDown(keyID: "esc", holdAction: .modifier(.command), at: t5.advanced(by: .milliseconds(50)))
+                == .none
+        )
+        #expect(
+            engine.evaluateHold(for: "modifier-8-left", at: t5.advanced(by: .milliseconds(280)))
+                == .beginHeldModifier(.command)
+        )
+        #expect(engine.evaluateHold(for: "esc", at: t5.advanced(by: .milliseconds(330))) == .none)
         #expect(engine.touchUp(keyID: "modifier-8-left", insideBounds: true) == .none)
         #expect(engine.touchUp(keyID: "esc", insideBounds: true) == .endHeldModifier(.command))
     }

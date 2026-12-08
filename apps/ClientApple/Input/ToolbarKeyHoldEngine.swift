@@ -11,12 +11,12 @@ enum ToolbarKeyHoldEffect: Equatable, Sendable {
 }
 
 struct ToolbarKeyHoldEngine: Equatable, Sendable {
-    static let holdThresholdSeconds: TimeInterval = 0.28
+    static let holdThreshold: Duration = .milliseconds(280)
 
     struct ActiveTouch: Equatable, Sendable {
         let keyID: String
         let holdAction: ToolbarHoldAction
-        let startTime: TimeInterval
+        let deadline: ContinuousClock.Instant
         var hasTriggeredHold: Bool
     }
 
@@ -35,22 +35,22 @@ struct ToolbarKeyHoldEngine: Equatable, Sendable {
     mutating func touchDown(
         keyID: String,
         holdAction: ToolbarHoldAction,
-        at timestamp: TimeInterval
+        at timestamp: ContinuousClock.Instant
     ) -> ToolbarKeyHoldEffect {
         activeTouches[keyID] = ActiveTouch(
             keyID: keyID,
             holdAction: holdAction,
-            startTime: timestamp,
+            deadline: timestamp.advanced(by: Self.holdThreshold),
             hasTriggeredHold: false
         )
         return .none
     }
 
-    mutating func evaluateHold(for keyID: String, at timestamp: TimeInterval) -> ToolbarKeyHoldEffect {
+    mutating func evaluateHold(for keyID: String, at timestamp: ContinuousClock.Instant) -> ToolbarKeyHoldEffect {
         guard var touch = activeTouches[keyID],
               !touch.hasTriggeredHold,
               touch.holdAction != .none,
-              timestamp - touch.startTime >= Self.holdThresholdSeconds
+              timestamp >= touch.deadline
         else {
             return .none
         }
