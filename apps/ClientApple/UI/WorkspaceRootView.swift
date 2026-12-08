@@ -82,6 +82,7 @@ struct WorkspaceRootView: View {
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
                 || store.activeGestureSheet != nil
+                || store.isToolbarEditorPresented
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
                 || store.upgradePromptReason != nil)
@@ -212,6 +213,20 @@ struct WorkspaceRootView: View {
         ) { mode in
             GestureGuideSheetView(mode: mode) {
                 store.dismissGestureSheet(markFirstRunDismissed: true)
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.isToolbarEditorPresented },
+                set: { presented in
+                    if !presented {
+                        store.dismissToolbarEditor()
+                    }
+                }
+            )
+        ) {
+            ToolbarEditorSheetView(store: store) {
+                store.dismissToolbarEditor()
             }
         }
         .sheet(
@@ -357,6 +372,7 @@ private extension WorkspaceRootView {
         store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
         store.dismissGestureSheet(markFirstRunDismissed: false)
+        store.dismissToolbarEditor()
         store.upgradePromptReason = nil
     }
 

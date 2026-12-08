@@ -22,9 +22,18 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var heldScancodes: Set<UInt16> = []
     private(set) var activeModifiers: KeyModifiers = []
     private(set) var onScreenModifiers: KeyModifiers = []
+    private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
+
+    var activeHeldOnScreenModifiers: KeyModifiers {
+        heldOnScreenModifiers.values.reduce(into: []) { $0.formUnion($1) }
+    }
+
+    var effectiveOnScreenModifiers: KeyModifiers {
+        onScreenModifiers.union(activeHeldOnScreenModifiers)
+    }
 
     mutating func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
         guard !isForwardingPaused,
@@ -71,6 +80,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         heldScancodes.removeAll()
         activeModifiers = []
         onScreenModifiers = []
+        heldOnScreenModifiers.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
             counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
@@ -95,26 +105,53 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         onScreenModifiers.formIntersection(shown)
     }
 
+    mutating func beginHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
+        guard !isForwardingPaused, heldOnScreenModifiers[modifier.scancode] == nil else {
+            return []
+        }
+        heldScancodes.insert(modifier.scancode)
+        heldOnScreenModifiers[modifier.scancode] = modifier.keyModifier
+        onScreenModifiers.remove(modifier.keyModifier)
+        activeModifiers = activeModifiers.union(activeHeldOnScreenModifiers)
+        counters.keysPressedCount += 1
+        counters.lastEventSummary = "Hold modifier 0x\(String(modifier.scancode, radix: 16))"
+        return [.key(scancode: modifier.scancode, isDown: true, modifiers: activeModifiers)]
+    }
+
+    mutating func endHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
+        guard heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil else {
+            return []
+        }
+        heldScancodes.remove(modifier.scancode)
+        activeModifiers.remove(modifier.keyModifier)
+        activeModifiers.formUnion(activeHeldOnScreenModifiers)
+        counters.keysReleasedCount += 1
+        counters.lastEventSummary = "Release modifier 0x\(String(modifier.scancode, radix: 16))"
+        return [.key(scancode: modifier.scancode, isDown: false, modifiers: activeModifiers)]
+    }
+
     mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {
-        let modifiers = onScreenModifiers.union(extraModifiers)
+        let heldMods = activeHeldOnScreenModifiers
+        let modifiers = heldMods.union(onScreenModifiers).union(extraModifiers)
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Mac key 0x\(String(scancode, radix: 16))"
         return [
             .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: [])
+            .key(scancode: scancode, isDown: false, modifiers: heldMods)
         ]
     }
 
     mutating func triggerShortcut(scancode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
+        let heldMods = activeHeldOnScreenModifiers
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Shortcut 0x\(String(scancode, radix: 16))"
         return [
             .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: [])
+            .key(scancode: scancode, isDown: false, modifiers: heldMods)
         ]
     }
 

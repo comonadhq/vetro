@@ -159,6 +159,11 @@ struct DeckMoreMenuButton: View {
                     Label("Touch Gestures", systemImage: "hand.draw")
                 }
                 Button {
+                    store.openToolbarEditor()
+                } label: {
+                    Label("Customize Toolbar", systemImage: "slider.horizontal.3")
+                }
+                Button {
                     store.toggleShortcutBar()
                 } label: {
                     Label(

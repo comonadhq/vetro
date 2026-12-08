@@ -11,6 +11,7 @@
         case inputCheck
         case gestureGuide
         case gestureList
+        case toolbarEditor
         case deviceGroups
         case cloudflareAccess
         case privacyLock
@@ -54,6 +55,8 @@
                 GestureGuideSheetView(mode: .firstRunGuide) {}
             case .gestureList:
                 GestureGuideSheetView(mode: .gestureList) {}
+            case .toolbarEditor:
+                ToolbarEditorSheetView(store: store) {}
             case .deviceGroups:
                 DeviceGroupManagerSheetView(store: store)
                     .task {
@@ -134,6 +137,9 @@
                     cycle: 2,
                     maxCycles: 5
                 )
+            case .toolbarEditor:
+                store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
+                store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
             case .pairMac, .pairMacManual, .inputCheck, .gestureGuide, .gestureList, .cloudflareAccess, .privacyLock:
                 break
             }

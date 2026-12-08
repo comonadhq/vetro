@@ -16,6 +16,7 @@
         case inputCheck = "input-check"
         case gestureGuide = "gesture-guide"
         case gestureList = "gesture-list"
+        case toolbarEditor = "toolbar-editor"
         case deviceGroups = "device-groups"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -76,6 +77,7 @@
             case .inputCheck: SheetFixture.inputCheck
             case .gestureGuide: SheetFixture.gestureGuide
             case .gestureList: SheetFixture.gestureList
+            case .toolbarEditor: SheetFixture.toolbarEditor
             case .deviceGroups: SheetFixture.deviceGroups
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

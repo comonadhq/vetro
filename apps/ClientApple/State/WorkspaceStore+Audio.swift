@@ -9,6 +9,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let audioDefaults: UserDefaults?
     let clipboardDefaults: UserDefaults?
     let gestureGuideDefaults: UserDefaults?
+    let toolbarDefaults: UserDefaults?
     let dictationBackend: (any OnDeviceDictationBackend)?
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
@@ -21,6 +22,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         audioDefaults: UserDefaults? = nil,
         clipboardDefaults: UserDefaults? = nil,
         gestureGuideDefaults: UserDefaults? = nil,
+        toolbarDefaults: UserDefaults? = nil,
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil
@@ -32,6 +34,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.audioDefaults = audioDefaults
         self.clipboardDefaults = clipboardDefaults ?? audioDefaults
         self.gestureGuideDefaults = gestureGuideDefaults ?? audioDefaults
+        self.toolbarDefaults = toolbarDefaults ?? audioDefaults
         self.dictationBackend = dictationBackend
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard

@@ -3,13 +3,17 @@ import Foundation
 struct ClientTouchAndToolbarState {
     var activeGestureSheet: TouchGestureSheetMode?
     var hasDismissedGestureGuide = false
+    var toolbarConfiguration: KeyboardToolbarConfiguration = .default
+    var isToolbarEditorPresented = false
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {
         Self(
             activeGestureSheet: nil,
             hasDismissedGestureGuide: config.gestureGuideDefaults?.bool(
                 forKey: TouchGestureGuidePreference.dismissedStorageKey
-            ) ?? false
+            ) ?? false,
+            toolbarConfiguration: KeyboardToolbarPreference.load(from: config.toolbarDefaults),
+            isToolbarEditorPresented: false
         )
     }
 }

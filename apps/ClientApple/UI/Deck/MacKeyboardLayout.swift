@@ -137,14 +137,25 @@ nonisolated extension MacKeyboardView {
         }
     }
 
-    static func layout(page: Page, functionRow: FunctionRow, width: WidthClass) -> [Row] {
-        [functionKeyRow(functionRow), numberRow(page)]
+    static func layout(
+        page: Page,
+        functionRow: FunctionRow,
+        width: WidthClass,
+        toolbar: KeyboardToolbarConfiguration = .default
+    ) -> [Row] {
+        let normalizedToolbar = toolbar.normalized()
+        return [functionKeyRow(functionRow, toolbar: normalizedToolbar), numberRow(page)]
             + characterRows(page: page, width: width)
-            + bottomRows(page: page, width: width)
+            + bottomRows(page: page, width: width, toolbar: normalizedToolbar)
     }
 
-    static func shownModifiers(page: Page, functionRow: FunctionRow, width: WidthClass) -> KeyModifiers {
-        layout(page: page, functionRow: functionRow, width: width)
+    static func shownModifiers(
+        page: Page,
+        functionRow: FunctionRow,
+        width: WidthClass,
+        toolbar: KeyboardToolbarConfiguration = .default
+    ) -> KeyModifiers {
+        layout(page: page, functionRow: functionRow, width: width, toolbar: toolbar)
             .flatMap(\.keys)
             .compactMap(\.modifierKey)
             .reduce(into: []) { $0.insert($1.modifier) }
@@ -164,8 +175,8 @@ nonisolated extension MacKeyboardView {
         Key(role: .modifier(ModifierKey(modifier: modifier, side: side)), span: span)
     }
 
-    private static func functionKeyRow(_ functionRow: FunctionRow) -> Row {
-        let keys: [Key] = switch functionRow {
+    private static func functionKeyRow(_ functionRow: FunctionRow, toolbar: KeyboardToolbarConfiguration) -> Row {
+        let canonicalKeys: [Key] = switch functionRow {
         case .systemActions:
             [typing(escape)] + functionRowSystemActions.map { Key(role: .system($0), span: 1) }
         case .mediaControls:
@@ -173,7 +184,8 @@ nonisolated extension MacKeyboardView {
         case .functionKeys:
             ([escape] + functionKeys).map { typing($0) }
         }
-        return Row(sizing: .weights, keys: [Key(role: .functionRowToggle, span: 1)] + keys)
+        let orderedKeys = reorder(canonicalKeys, by: toolbar.keyIDs(for: functionRow))
+        return Row(sizing: .weights, keys: [Key(role: .functionRowToggle, span: 1)] + orderedKeys)
     }
 
     private static func numberRow(_ page: Page) -> Row {
@@ -206,16 +218,22 @@ nonisolated extension MacKeyboardView {
         }
     }
 
-    private static func bottomRows(page: Page, width: WidthClass) -> [Row] {
+    private static func bottomRows(
+        page: Page,
+        width: WidthClass,
+        toolbar: KeyboardToolbarConfiguration
+    ) -> [Row] {
         let pageTarget: Page = page == .letters ? .symbols : .letters
         let arrows = arrowKeys.map { typing($0, span: width == .narrow ? 1 : 1.35) }
         switch width {
         case .wide:
+            let wideLeftModifiers = reorder(
+                [modifier(.control, span: 1.3), modifier(.option, span: 1.3), modifier(.command, span: 1.3)],
+                by: toolbar.modifierRow
+            )
             return [Row(sizing: .weights, keys: [
-                Key(role: .page(pageTarget), span: 1.8),
-                modifier(.control, span: 1.3),
-                modifier(.option, span: 1.3),
-                modifier(.command, span: 1.3),
+                Key(role: .page(pageTarget), span: 1.8)
+            ] + wideLeftModifiers + [
                 typing(space, span: 5),
                 modifier(.command, .right, span: 1.3),
                 modifier(.option, .right, span: 1.3),
@@ -223,7 +241,7 @@ nonisolated extension MacKeyboardView {
             ] + arrows)]
         case .compact:
             return [
-                Row(sizing: .weights, keys: modifierStrip),
+                Row(sizing: .weights, keys: reorder(modifierStrip, by: toolbar.modifierRow)),
                 Row(sizing: .weights, keys: [
                     Key(role: .page(pageTarget), span: 1.8),
                     typing(space, span: 3.4),
@@ -232,7 +250,7 @@ nonisolated extension MacKeyboardView {
             ]
         case .narrow:
             return [
-                Row(sizing: .weights, keys: modifierStrip),
+                Row(sizing: .weights, keys: reorder(modifierStrip, by: toolbar.modifierRow)),
                 Row(sizing: .weights, keys: [
                     Key(role: .page(pageTarget), span: 1),
                     typing(space, span: 1.6),
@@ -241,6 +259,22 @@ nonisolated extension MacKeyboardView {
                 Row(sizing: .weights, keys: arrows)
             ]
         }
+    }
+
+    private static func reorder(_ keys: [Key], by preferredIDs: [String]) -> [Key] {
+        let byID = Dictionary(uniqueKeysWithValues: keys.map { ($0.id, $0) })
+        var seen: Set<String> = []
+        var result: [Key] = []
+        result.reserveCapacity(keys.count)
+        for id in preferredIDs where seen.insert(id).inserted {
+            if let key = byID[id] {
+                result.append(key)
+            }
+        }
+        for key in keys where seen.insert(key.id).inserted {
+            result.append(key)
+        }
+        return result
     }
 
     private static var modifierStrip: [Key] {
