@@ -235,7 +235,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "keyboard.fill",
             tint: .indigo,
-            keywords: ["Input Check", "Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad", "Dictation"]
+            keywords: ["Input Check", "Pointer", "Scroll", "Shortcuts", "Gestures", "Trackpad"]
         ),
         SettingsRow(
             destination: .security,
