@@ -18,26 +18,26 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `HostAuditLog` appends one JSON Lines entry for each care attempt in Application Support (`apps/HostMac/Care/HostAuditLog.swift`).
 - Each entry records timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords.
-- When the active log reaches 1 MB, `HostAuditLog` rotates it to `care-audit.jsonl.1` and opens a fresh file.
+- When the active log reaches 1 MB, `HostAuditLog` rotates it atomically to `care-audit.1.jsonl` and opens a fresh file. It refuses mutations when the audit log is not writable.
 
 ## Pure care policy and preview ledger
 
 - `CarePolicy.careVerdict` and top-level `careVerdict` evaluate each cleanup or uninstall candidate as a pure function with zero I/O (`apps/HostMac/Care/CarePolicy.swift`).
 - Cleanup allows only regular files under `~/Library/Caches` and `~/Library/Logs`.
 - Cleanup denies Documents, Desktop, Pictures, Movies, iCloud Drive, app containers, `com.apple` paths, the audit log directory, and symbolic links or symlink ancestors.
-- Uninstall allows only closed third-party `.app` bundles under `/Applications` or `~/Applications`.
-- Uninstall denies `/System`, restricted bundles, Vetro Host, open apps, non-bundles, symlinks, and unwritable bundles.
+- Uninstall allows only closed third-party `.app` bundles with a valid `Info.plist` under verified `/Applications` or `~/Applications` roots.
+- Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro Host, open apps, non-bundles, symlinks, and unwritable bundles.
 - `CarePreviewLedger` stores only the newest `CarePreview` for the active Session and rejects stale or cross-Session preview IDs.
 
 ## Host cleanup and uninstall execution
 
-- `CareFiles` inspects attributes with `lstat` and resolves canonical paths with `realpath`. It removes files with `openat(O_NOFOLLOW)` and `unlinkat`, and trashes bundles (`apps/HostMac/Care/CareFiles.swift`).
-- `HostCleanup` scans under a 5-second wall-clock cap and a 60 KiB wire cap, and removes 0 files during preview (`apps/HostMac/Care/HostCleanup.swift`, `apps/HostMac/State/HostSessionController+Cleanup.swift`).
-- On confirm, `HostCleanup` re-checks policy, removes only listed entries of the newest preview, and reports skipped paths.
-- `HostUninstall` lists installed apps under the 5-second and 60 KiB caps and previews one bundle with kept-data labels (`apps/HostMac/Care/HostUninstall.swift`, `apps/HostMac/State/HostSessionController+Uninstall.swift`).
-- On confirm, `HostUninstall` re-checks open-app state and policy, and moves only that bundle to the Trash.
-- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states with 0 file changes (`apps/HostMac/State/HostSessionController+Care.swift`).
-- It clears pending previews on Session end or view-only switch, and writes 1 audit log entry for each attempt.
+- `CareFiles` opens every path component with `O_NOFOLLOW`, verifies filesystem identities, unlinks relative to the parent descriptor, and trashes verified bundles (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
+- `HostCleanup` streams entries under a 5-second wall-clock cap and a 60 KiB wire cap, and removes 0 files during preview (`apps/HostMac/Care/HostCleanup.swift`, `apps/HostMac/State/HostSessionController+Cleanup.swift`).
+- On confirm, `HostCleanup` re-checks policy and file identity under the revocable confirm gate, removes only listed entries of the newest preview, and reports skipped paths.
+- `HostUninstall` lists installed apps under one 5-second and 60 KiB cap and previews one bundle with kept-data labels and partial-size state (`apps/HostMac/Care/HostUninstall.swift`, `apps/HostMac/Care/HostUninstall+Scanning.swift`, `apps/HostMac/State/HostSessionController+Uninstall.swift`).
+- On confirm, `HostUninstall` re-checks open-app state, bundle identity, and policy, moves only that bundle to the Trash, and records 0 freed bytes.
+- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
+- It clears pending previews and bumps the confirm generation on Session end or view-only switch, and writes 1 audit log entry for each attempt.
 
 ## Client care sheets and Host App Management row
 
@@ -70,7 +70,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 ## Formal model
 
-- `formal/HostCareSafety.tla` and `formal/HostCareSafety.cfg` model Session negotiation, view-only switches, policy changes, previews, confirms, cancels, and refusals.
-- TLC passes `TypeOK`, `ConfirmRemovesOnlyNewestPreview`, and `RefusalRemovesNothing` with 1 worker across 7,330 distinct states and 45,393 generated states.
-- The negative control mutates `ConfirmStalePreview` in `formal/HostCareSafety.tla` to apply `olderPreviewEntries`, and TLC fails on `Error: Invariant ConfirmRemovesOnlyNewestPreview is violated.`
-- A second negative check mutates `RefuseViewOnlyCare` in a scratch copy to remove one entry, and TLC fails on `Error: Invariant RefusalRemovesNothing is violated.`
+- `formal/HostCareSafety.tla` and `formal/HostCareSafety.cfg` model Session negotiation, view-only preview clearing, revocable confirm generations, policy changes, previews, confirms, cancels, and refusals.
+- TLC passes `TypeOK`, `ConfirmRemovesOnlyNewestPreview`, and `RefusalRemovesNothing` with 1 worker across 61,824 distinct states and 415,161 generated states.
+- The negative control mutates `ConfirmStalePreview` in `formal/HostCareSafety.tla` to add `olderPreviewEntries` to `removed`, and TLC fails on `Error: Invariant ConfirmRemovesOnlyNewestPreview is violated.`
+- Additional scratch checks mutate `RefuseViewOnlyCare`, revoked confirm commits, and view-only preview retention, and TLC catches each violation.
