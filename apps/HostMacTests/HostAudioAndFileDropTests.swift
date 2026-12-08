@@ -423,11 +423,7 @@ extension HostProductivityHardeningTests {
         let firstOffer = try makeHardeningOffer(name: "overflowed.bin", body: Data(repeating: 0x31, count: 4096))
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == firstOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(firstOffer.transferID, creditLimit: 4096))
         })
 
         let flood = BulkFrame.cancel(FileTransferID(UUID()), .cancelledByClient)
@@ -435,22 +431,14 @@ extension HostProductivityHardeningTests {
             await rig.controller.handleIncomingBulkFrame(flood, sessionID: sessionID, on: arbiter)
         }
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.failed(id, .protocolViolation)) = $0 {
-                id == firstOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.failed(firstOffer.transferID, .protocolViolation))
         })
 
         let secondBody = Data(repeating: 0x32, count: 4096)
         let secondOffer = try makeHardeningOffer(name: "after-overflow.bin", body: secondBody)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == secondOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(secondOffer.transferID, creditLimit: 4096))
         })
         try await rig.client.sendFrame(WireFrame(
             channel: .bulk,
@@ -462,11 +450,43 @@ extension HostProductivityHardeningTests {
             payload: BulkFrame.complete(secondOffer.transferID).encode()
         ))
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.saved(id, "after-overflow.bin")) = $0 {
-                id == secondOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.saved(secondOffer.transferID, savedName: "after-overflow.bin"))
         })
+    }
+
+    @Test("S18: Revoked commit keeps attempt until revoke reports failure and clears ledger")
+    func revokedCommitKeepsAttemptUntilRevokeReportsFailure() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("vetro-s18-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let commitGate = StagingPauseGate()
+        let statuses = Mutex<[FileTransferStatus]>([])
+        let staging = GatedCommitDownloadsStaging(downloadsDirectory: dir, gate: commitGate)
+        let receiver = HostFileReceiver(staging: staging) { status, _ in
+            statuses.withLock { $0.append(status) }
+        }
+        let sid = UUID()
+        let auth: FileWriteAuthority = .interactive(sessionID: sid)
+        let gate = CommitAuthorityGate()
+        let body = Data(repeating: 0x39, count: 2048)
+        let offer = try makeHardeningOffer(name: "revoked-commit.bin", body: body)
+        let id = offer.transferID
+        await receiver.receive(.offer(offer), sessionID: sid, authority: auth, commitGate: gate)
+        let chunk = try BulkFrame.chunk(FileChunk(transferID: id, offset: 0, bytes: body))
+        await receiver.receive(chunk, sessionID: sid, authority: auth, commitGate: gate)
+        let completeTask = Task {
+            await receiver.receive(.complete(id), sessionID: sid, authority: auth, commitGate: gate)
+        }
+        await commitGate.waitUntilEntered()
+        gate.markRevokedSynchronously()
+        await commitGate.release()
+        await completeTask.value
+        await receiver.revoke(sessionID: sid, failure: .protocolViolation, notifyClient: true, expectedGate: gate)
+        #expect(statuses.withLock { $0 }.contains(.failed(id, .protocolViolation)))
+
+        let nextOffer = try makeHardeningOffer(name: "next-after-revoke.bin", body: body)
+        await receiver.receive(.offer(nextOffer), sessionID: sid, authority: auth, commitGate: CommitAuthorityGate())
+        #expect(statuses.withLock { $0 }.contains(.credit(nextOffer.transferID, creditLimit: 2048)))
     }
 }

@@ -196,6 +196,15 @@ actor HostFileReceiver {
             gate.clearCommittedResult(for: attemptToken)
             return
         }
+        let finalStatus: FileTransferStatus
+        switch result {
+        case .revoked:
+            return
+        case let .committed(savedName):
+            finalStatus = .saved(offer.transferID, savedName: savedName)
+        case .nameSpaceExhausted, .storageFailed:
+            finalStatus = .failed(offer.transferID, .storage)
+        }
         gate.clearCommittedResult(for: attemptToken)
         ledger.finishCommit(offer.transferID)
         hasher = SHA256()
@@ -203,14 +212,7 @@ actor HostFileReceiver {
         activeSessionID = nil
         activeCommitGate = nil
         activeAttemptToken = nil
-        switch result {
-        case let .committed(savedName):
-            await sendStatus(.saved(offer.transferID, savedName: savedName), sessionID)
-        case .revoked:
-            break
-        case .nameSpaceExhausted, .storageFailed:
-            await sendStatus(.failed(offer.transferID, .storage), sessionID)
-        }
+        await sendStatus(finalStatus, sessionID)
     }
 
     private func discardStagingAndReset() async {
