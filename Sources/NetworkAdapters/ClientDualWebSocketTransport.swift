@@ -132,12 +132,6 @@ public actor ClientDualWebSocketTransport {
             @escaping @Sendable () async throws(NetworkAdapterError) -> Void
         ) async throws(NetworkAdapterError) -> Void
     )?
-    var mediaWriteInterceptor: (
-        @Sendable (
-            Data,
-            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
-        ) async throws(NetworkAdapterError) -> Void
-    )?
 
     public var droppedInboundMediaFrameCount: UInt64 {
         inboundMediaQueues.snapshot.totalDroppedFrames

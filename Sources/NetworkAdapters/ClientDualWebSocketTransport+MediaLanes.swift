@@ -19,17 +19,6 @@ extension ClientDualWebSocketTransport {
         inboundMediaQueues.flushAudio()
     }
 
-    func setMediaWriteInterceptorForTesting(
-        _ interceptor: (
-            @Sendable (
-                Data,
-                @escaping @Sendable () async throws(NetworkAdapterError) -> Void
-            ) async throws(NetworkAdapterError) -> Void
-        )?
-    ) {
-        mediaWriteInterceptor = interceptor
-    }
-
     public func probe(
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
@@ -267,13 +256,7 @@ extension ClientDualWebSocketTransport {
         }
         mediaSendTransport = mediaSend
         do throws(NetworkAdapterError) {
-            if let interceptor = mediaWriteInterceptor {
-                try await interceptor(ciphertext) { [self] () async throws(NetworkAdapterError) in
-                    try await self.sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
-                }
-            } else {
-                try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
-            }
+            try await sendBinary(ciphertext, on: mediaTask, delegate: delegate, timeoutSeconds: 15.0)
             return .success(())
         } catch {
             return .failure(error)
