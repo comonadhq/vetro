@@ -152,13 +152,16 @@ struct CareControlFuzz {
     private func decodeMutated(from pool: [[UInt8]], rng: inout SplitMix64, label: String) -> Int {
         let seed = pool[rng.nextIndex(below: pool.count)]
         let mutated = Data(rng.mutate(seed, alphabet: Self.mutationAlphabet))
-        guard let decoded = try? ControlMessage.decode(mutated),
-              let reencoded = try? decoded.encode(),
-              let redecoded = try? ControlMessage.decode(reencoded)
-        else {
+        guard let decoded = try? ControlMessage.decode(mutated) else {
             return 0
         }
-        precondition(redecoded == decoded, "\(label) mutated ControlMessage round-trip failed.")
+        do {
+            let reencoded = try decoded.encode()
+            let redecoded = try ControlMessage.decode(reencoded)
+            precondition(redecoded == decoded, "\(label) mutated ControlMessage round-trip failed.")
+        } catch {
+            preconditionFailure("\(label) decoded ControlMessage failed re-encode/re-decode: \(error)")
+        }
         return 1
     }
 
