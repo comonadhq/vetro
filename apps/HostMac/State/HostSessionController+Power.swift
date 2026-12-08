@@ -7,7 +7,6 @@ struct HostPowerState {
     let sessionHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
-    var activeHoldSessionID: UUID?
     var sleepInFlightSessionID: UUID?
     var resourceWatchSessionID: UUID?
     var resourceWatchEpoch: UInt64 = 0
@@ -39,7 +38,6 @@ extension HostSessionController {
             return
         }
         sessionHold.acquire(for: sessionID)
-        power.activeHoldSessionID = sessionID
     }
 
     func releaseSessionDisplayHold(for sessionID: UUID) {
@@ -49,15 +47,11 @@ extension HostSessionController {
     func releaseSessionHold(for sessionID: UUID) {
         stopResourceWatch(for: sessionID)
         sessionHold.releaseAll(for: sessionID)
-        if power.activeHoldSessionID == sessionID {
-            power.activeHoldSessionID = nil
-        }
     }
 
     func releaseAllSessionHolds() {
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
-        power.activeHoldSessionID = nil
         power.sleepInFlightSessionID = nil
     }
 
