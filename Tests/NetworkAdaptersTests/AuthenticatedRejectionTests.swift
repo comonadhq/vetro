@@ -362,7 +362,7 @@ private extension AuthenticatedRejectionTests {
         }
 
         #expect(await arbiter.tryPerformSleepForActiveSession(
-            sessionID: firstID, isHostAuthorized: { true }, performSleep: runSleep
+            sessionID: firstID, performIfAuthorized: { runSleep() }
         ) == .sessionUnavailable)
 
         let hello = try ControlMessage.hello(
@@ -372,8 +372,8 @@ private extension AuthenticatedRejectionTests {
         try await Task.sleep(for: .milliseconds(30))
 
         #expect(await arbiter.tryPerformSleepForActiveSession(
-            sessionID: firstID, isHostAuthorized: { false }, performSleep: runSleep
-        ) == .sessionUnavailable)
+            sessionID: firstID, performIfAuthorized: { nil }
+        ) == .hostDisarmed)
 
         let second = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await second.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
@@ -384,11 +384,11 @@ private extension AuthenticatedRejectionTests {
         #expect(secondID != firstID)
 
         #expect(await arbiter.tryPerformSleepForActiveSession(
-            sessionID: firstID, isHostAuthorized: { true }, performSleep: runSleep
+            sessionID: firstID, performIfAuthorized: { runSleep() }
         ) == .sessionUnavailable)
         #expect(calls.withLock { $0 } == 0)
         #expect(await arbiter.tryPerformSleepForActiveSession(
-            sessionID: secondID, isHostAuthorized: { true }, performSleep: runSleep
+            sessionID: secondID, performIfAuthorized: { runSleep() }
         ) == .sleepAccepted)
         #expect(calls.withLock { $0 } == 1)
     }

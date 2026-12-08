@@ -158,9 +158,14 @@ final class RecordingPowerAssertionPort: PowerAssertionPort {
         var active: [UInt32: HostPowerAssertionKind] = [:]
         var createdKinds: [HostPowerAssertionKind] = []
         var releasedIDs: [UInt32] = []
+        var onRelease: (@Sendable () -> Void)?
     }
 
     private let state = Mutex<State>(State())
+
+    func setOnRelease(_ callback: (@Sendable () -> Void)?) {
+        state.withLock { $0.onRelease = callback }
+    }
 
     func createAssertion(kind: HostPowerAssertionKind, name _: String) -> UInt32? {
         state.withLock { current in
@@ -173,10 +178,12 @@ final class RecordingPowerAssertionPort: PowerAssertionPort {
     }
 
     func releaseAssertion(id: UInt32) {
-        state.withLock { current in
+        let callback = state.withLock { current -> (@Sendable () -> Void)? in
             current.active.removeValue(forKey: id)
             current.releasedIDs.append(id)
+            return current.onRelease
         }
+        callback?()
     }
 
     func activeAssertions() -> [UInt32: HostPowerAssertionKind] {

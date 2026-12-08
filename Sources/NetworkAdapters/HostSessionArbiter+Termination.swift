@@ -3,6 +3,8 @@ import Foundation
 
 public enum ActiveSessionSleepOutcome: Equatable, Sendable {
     case sessionUnavailable
+    case inputDisabled
+    case hostDisarmed
     case sleepRejected
     case sleepAccepted
 }
@@ -95,18 +97,21 @@ extension HostSessionArbiter {
 
     public func tryPerformSleepForActiveSession(
         sessionID: UUID,
-        isHostAuthorized: @Sendable () -> Bool,
-        performSleep: @Sendable () -> Bool
+        performIfAuthorized: @Sendable () -> Bool?
     ) -> ActiveSessionSleepOutcome {
         guard let active = activeConnection,
               active.id == sessionID,
-              active.stateMachine.hasExchangedHello,
-              case .active(_, inputEnabled: true, _) = active.stateMachine.phase,
-              isHostAuthorized()
+              active.stateMachine.hasExchangedHello
         else {
             return .sessionUnavailable
         }
-        return performSleep() ? .sleepAccepted : .sleepRejected
+        guard case .active(_, inputEnabled: true, _) = active.stateMachine.phase else {
+            return .inputDisabled
+        }
+        guard let accepted = performIfAuthorized() else {
+            return .hostDisarmed
+        }
+        return accepted ? .sleepAccepted : .sleepRejected
     }
 
     public func tunnelCongestion(forSession sessionID: UUID) async -> TunnelCongestionSample? {

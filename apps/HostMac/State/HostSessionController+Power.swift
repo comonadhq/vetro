@@ -137,8 +137,11 @@ extension HostSessionController {
         let port = power.powerControlPort
         let outcome = await host.tryPerformSleepForActiveSession(
             sessionID: sessionID,
-            isHostAuthorized: { gate.isArmed(for: sessionID) },
-            performSleep: { port.sleepSystem() }
+            performIfAuthorized: {
+                gate.runIfArmed(for: sessionID) {
+                    port.sleepSystem()
+                }
+            }
         )
         guard await finalizeSleepOutcome(
             outcome,
@@ -186,6 +189,8 @@ extension HostSessionController {
             await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
             return false
         case .sessionUnavailable:
+            return false
+        case .inputDisabled, .hostDisarmed:
             if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent, isViewOnly || isForcedViewOnly {
                 if priorHolds.system || priorHolds.display {
                     acquireSessionHold(

@@ -24,6 +24,15 @@ final class HostSleepGate: Sendable {
     func isArmed(for sessionID: UUID) -> Bool {
         armedSessionID.withLock { $0 == sessionID }
     }
+
+    func runIfArmed(for sessionID: UUID, perform: () -> Bool) -> Bool? {
+        armedSessionID.withLock { current in
+            guard current == sessionID else {
+                return nil
+            }
+            return perform()
+        }
+    }
 }
 
 protocol HostPowerControlPort: Sendable {

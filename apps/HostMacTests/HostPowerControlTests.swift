@@ -242,7 +242,7 @@ struct HostPowerControlTests {
         await preHelloController.stopHosting()
     }
 
-    @Test("Stop Hosting after sleep enters check prevents calling macOS sleep")
+    @Test("Stop Hosting after sleep gate arms prevents calling macOS sleep")
     func stopHostingDuringSleepPreventsMacOSSleep() async throws {
         let assertionPort = RecordingPowerAssertionPort()
         let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: true)
@@ -254,19 +254,37 @@ struct HostPowerControlTests {
         let client = try await startPairedSession(on: controller)
         let sessionID = try #require(controller.activeSessionID)
         let arbiter = try #require(controller.sessionArbiter)
-
-        let sleepTask = Task { @MainActor in
-            await controller.handleSleepMac(requestID: UUID(), sessionID: sessionID, on: arbiter)
+        let triggered = Mutex(false)
+        let sawArmedGate = Mutex(false)
+        assertionPort.setOnRelease {
+            let shouldTrigger = triggered.withLock { already in
+                if already {
+                    return false
+                }
+                already = true
+                return true
+            }
+            guard shouldTrigger else {
+                return
+            }
+            MainActor.assumeIsolated {
+                sawArmedGate.withLock { $0 = controller.power.sleepGate.isArmed(for: sessionID) }
+                _ = controller.markHostingStopped()
+            }
         }
-        await Task.yield()
-        await controller.stopHosting()
-        await sleepTask.value
+
+        await controller.handleSleepMac(requestID: UUID(), sessionID: sessionID, on: arbiter)
+        assertionPort.setOnRelease(nil)
+        #expect(sawArmedGate.withLock { $0 } == true)
         #expect(controller.isHosting == false)
         #expect(powerPort.sleepCallCount() == 0)
+        await controller.stopHosting()
         await client.close()
     }
+}
 
-    private func makeController(
+private extension HostPowerControlTests {
+    func makeController(
         assertionPort: RecordingPowerAssertionPort,
         powerPort: StubHostPowerControlPort,
         accessibilityTrusted: Bool
@@ -292,7 +310,7 @@ struct HostPowerControlTests {
         )
     }
 
-    private func startPairedSession(on controller: HostSessionController) async throws -> ClientQuicTransport {
+    func startPairedSession(on controller: HostSessionController) async throws -> ClientQuicTransport {
         try await controller.startHosting(port: 0)
         let listeningPort = try #require(controller.listeningPort)
         let hostPublicKey = try #require(controller.hostPublicKey)
@@ -310,7 +328,7 @@ struct HostPowerControlTests {
         return client
     }
 
-    private func receivePowerActionResult(on client: ClientQuicTransport) async throws -> PowerActionResult {
+    func receivePowerActionResult(on client: ClientQuicTransport) async throws -> PowerActionResult {
         for _ in 0 ..< 8 {
             let frame = try await client.receiveFrame()
             guard frame.channel == .control,

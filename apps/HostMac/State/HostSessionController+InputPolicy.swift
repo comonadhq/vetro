@@ -188,6 +188,7 @@ extension HostSessionController {
         } else {
             isForcedViewOnly = true
             isViewOnly = true
+            power.sleepGate.disarm()
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
             let forcedSessionID = activeSessionID
