@@ -61,7 +61,9 @@ struct TouchGestureGuideTests {
     }
 
     @MainActor
-    @Test("First Session shows the guide, dismissal persists across Sessions, and deck opens the list")
+    @Test(
+        "First Session shows guide, persists dismissal, and deck opens list [control:gesture-guide-first-run-lifecycle]"
+    )
     func firstSessionShowsGuideThenStaysDismissedAndListReopens() async throws {
         let suiteName = "vetro.test.gesture-guide.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

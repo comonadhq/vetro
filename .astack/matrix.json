@@ -863,13 +863,16 @@
     {
       "criterion": "GUIDE-1",
       "controls": [
-        "gesture-catalog-matches-engine"
+        "gesture-catalog-matches-engine",
+        "gesture-guide-first-run-lifecycle"
       ]
     },
     {
       "criterion": "SHORTCUT-WARN-1",
       "controls": [
-        "host-shortcut-warning-check"
+        "host-shortcut-warning-check",
+        "host-shortcut-warning-alerts",
+        "host-shortcut-warning-reopen"
       ]
     }
   ],

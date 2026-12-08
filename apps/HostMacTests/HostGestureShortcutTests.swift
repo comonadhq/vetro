@@ -19,7 +19,9 @@ struct HostGestureShortcutTests {
         #expect(result == .allMatching)
     }
 
-    @Test("Off and remapped shortcuts warn and name the gesture and SystemShortcutTable combination")
+    @Test(
+        "Off and remapped shortcuts warn and name the gesture and combination [control:host-shortcut-warning-alerts]"
+    )
     func disabledAndRemappedShortcutsReportExpectedWarnings() throws {
         var entries = Self.matchingEntries()
         entries[32] = RawSymbolicHotKeyEntry(isEnabled: false, virtualKeyCode: nil, modifierMask: nil)
@@ -115,7 +117,9 @@ struct HostGestureShortcutTests {
         }
     }
 
-    @Test("Opening Settings checks shortcuts, and a dismissed warning reopens from the Host UI")
+    @Test(
+        "Opening Settings checks shortcuts and dismissed warnings reopen [control:host-shortcut-warning-reopen]"
+    )
     func settingsOpenChecksShortcutsAndDismissedWarningReopens() async throws {
         var entries = Self.matchingEntries()
         entries[32] = RawSymbolicHotKeyEntry(isEnabled: false, virtualKeyCode: nil, modifierMask: nil)
