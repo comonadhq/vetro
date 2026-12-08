@@ -106,6 +106,25 @@ struct ActivePairingOffer: Equatable, Sendable {
     }
 }
 
+struct HostProductivityServices {
+    let pasteboard: (any HostPasteboardAccessing)?
+    let clipboardPollInterval: Duration
+    let clipboardClock: any Clock<Duration>
+    let frontmostAppObserver: (any FrontmostApplicationObserving)?
+
+    init(
+        pasteboard: (any HostPasteboardAccessing)? = nil,
+        clipboardPollInterval: Duration = .milliseconds(350),
+        clipboardClock: any Clock<Duration> = ContinuousClock(),
+        frontmostAppObserver: (any FrontmostApplicationObserving)? = nil
+    ) {
+        self.pasteboard = pasteboard
+        self.clipboardPollInterval = clipboardPollInterval
+        self.clipboardClock = clipboardClock
+        self.frontmostAppObserver = frontmostAppObserver
+    }
+}
+
 struct PendingManualSASWaiter {
     let ticketID: Data
     let attemptID: UUID
@@ -150,6 +169,10 @@ final class HostSessionController {
     let audioForegroundLeaseDuration: Duration
     let audioLeaseClock: any Clock<Duration>
     let downloadsStaging: any DownloadsStaging
+    let hostPasteboard: any HostPasteboardAccessing
+    let clipboardPollInterval: Duration
+    let clipboardClock: any Clock<Duration>
+    let frontmostAppObserver: any FrontmostApplicationObserving
     let identityStore: HostIdentityStore?
     let pairingRegistry = PairingRegistry()
 
@@ -241,6 +264,7 @@ final class HostSessionController {
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
         tunnelCongestionSampleInterval: Duration = .milliseconds(250),
         remoteSetupClock: any Clock<Duration> = ContinuousClock(),
+        productivityServices: HostProductivityServices = HostProductivityServices(),
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -272,6 +296,10 @@ final class HostSessionController {
         self.audioForegroundLeaseDuration = audioForegroundLeaseDuration
         self.audioLeaseClock = audioLeaseClock
         self.downloadsStaging = downloadsStaging ?? LocalDownloadsStaging()
+        hostPasteboard = productivityServices.pasteboard ?? SystemHostPasteboard()
+        clipboardPollInterval = productivityServices.clipboardPollInterval
+        clipboardClock = productivityServices.clipboardClock
+        frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
