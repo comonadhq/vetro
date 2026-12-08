@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import InputEngine
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -70,5 +71,59 @@ extension HostProductivityHardeningTests {
         await audioStopGate.release()
         try await revokeTask.value
         #expect(!FileManager.default.fileExists(atPath: destURL.path))
+    }
+
+    @Test("S7: View-Only after link() saves the file reports saved instead of failure")
+    func viewOnlyAfterLinkSavesFileReportsSavedNotFailure() async throws {
+        let downloadsDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-host-s7-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: downloadsDir) }
+
+        let postCommitGate = StagingPauseGate()
+        let staging = GatedCommitDownloadsStaging(downloadsDirectory: downloadsDir, postCommitGate: postCommitGate)
+        let statuses = Mutex<[FileTransferStatus]>([])
+        let receiver = HostFileReceiver(staging: staging) { status, _ in
+            statuses.withLock { $0.append(status) }
+        }
+        let sessionID = UUID()
+        let body = Data(repeating: 0x77, count: 4096)
+        let digest = try FileSHA256Digest(Data(SHA256.hash(data: body)))
+        let offer = try FileOffer(
+            transferID: FileTransferID(UUID()),
+            name: TransferBasename("already-linked.txt"),
+            size: FileByteCount(UInt64(body.count)),
+            digest: digest
+        )
+
+        await receiver.receive(.offer(offer), sessionID: sessionID, authority: .interactive(sessionID: sessionID))
+        try await receiver.receive(
+            .chunk(FileChunk(transferID: offer.transferID, offset: 0, bytes: body)),
+            sessionID: sessionID,
+            authority: .interactive(sessionID: sessionID)
+        )
+        let completeTask = Task {
+            await receiver.receive(
+                .complete(offer.transferID),
+                sessionID: sessionID,
+                authority: .interactive(sessionID: sessionID)
+            )
+        }
+        await postCommitGate.waitUntilEntered()
+        await receiver.revoke(sessionID: sessionID, failure: .viewOnly, notifyClient: true)
+        await postCommitGate.release()
+        await completeTask.value
+
+        let destURL = downloadsDir.appendingPathComponent("already-linked.txt")
+        #expect(FileManager.default.fileExists(atPath: destURL.path))
+        let recorded = statuses.withLock { $0 }
+        #expect(recorded.contains(.saved(offer.transferID, savedName: "already-linked.txt")))
+        #expect(!recorded.contains {
+            if case .failed = $0 {
+                true
+            } else {
+                false
+            }
+        })
     }
 }

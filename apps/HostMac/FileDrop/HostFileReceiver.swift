@@ -64,14 +64,19 @@ actor HostFileReceiver {
         if let sessionID, let activeSession = activeSessionID, activeSession != sessionID {
             return
         }
+        let activeTransferID = ledger.activeTransferID
+        let activeGate = activeCommitGate
         revokeActiveCommitSynchronously()
         let targetSession = activeSessionID ?? sessionID
+        let committedName = activeTransferID.flatMap { activeGate?.committedSavedName(for: $0) }
         let step = ledger.revoke(failure)
         await discardStagingAndReset()
-        if notifyClient,
-           case let .abort(transferID, reason) = step,
-           let targetSession {
-            await sendStatus(.failed(transferID, reason), targetSession)
+        if notifyClient, let targetSession {
+            if let activeTransferID, let committedName {
+                await sendStatus(.saved(activeTransferID, savedName: committedName), targetSession)
+            } else if case let .abort(transferID, reason) = step {
+                await sendStatus(.failed(transferID, reason), targetSession)
+            }
         }
     }
 
@@ -162,7 +167,12 @@ actor HostFileReceiver {
         }
         let epoch = transferEpoch
         stagingURL = nil
-        let result = await staging.commitExclusive(staging: url, name: offer.name, authorityGate: gate)
+        let result = await staging.commitExclusive(
+            transferID: offer.transferID,
+            staging: url,
+            name: offer.name,
+            authorityGate: gate
+        )
         commitGateSlot.withLock { current in
             if current === gate {
                 current = nil

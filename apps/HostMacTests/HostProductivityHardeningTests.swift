@@ -76,15 +76,18 @@ actor StagingPauseGate {
 actor GatedCommitDownloadsStaging: DownloadsStaging {
     private let inner: LocalDownloadsStaging
     private let commitGate: StagingPauseGate?
+    private let postCommitGate: StagingPauseGate?
     private let discardGate: StagingPauseGate?
 
     init(
         downloadsDirectory: URL,
         gate: StagingPauseGate? = nil,
+        postCommitGate: StagingPauseGate? = nil,
         discardGate: StagingPauseGate? = nil
     ) {
         inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
         commitGate = gate
+        self.postCommitGate = postCommitGate
         self.discardGate = discardGate
     }
 
@@ -97,6 +100,7 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
     }
 
     func commitExclusive(
+        transferID: FileTransferID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -104,7 +108,16 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
         if let commitGate {
             await commitGate.enterAndWait()
         }
-        return await inner.commitExclusive(staging: staging, name: name, authorityGate: authorityGate)
+        let result = await inner.commitExclusive(
+            transferID: transferID,
+            staging: staging,
+            name: name,
+            authorityGate: authorityGate
+        )
+        if let postCommitGate {
+            await postCommitGate.enterAndWait()
+        }
+        return result
     }
 
     func discard(staging: URL) async {

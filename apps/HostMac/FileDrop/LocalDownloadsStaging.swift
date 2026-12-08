@@ -4,22 +4,41 @@ import Foundation
 import Synchronization
 
 final class CommitAuthorityGate: Sendable {
-    private let revoked = Mutex(false)
+    private struct State {
+        var isRevoked = false
+        var committedNames: [FileTransferID: String] = [:]
+    }
+
+    private let state = Mutex(State())
 
     var isRevoked: Bool {
-        revoked.withLock { $0 }
+        state.withLock { $0.isRevoked }
     }
 
     func revoke() {
-        revoked.withLock { $0 = true }
+        state.withLock { $0.isRevoked = true }
     }
 
-    func runIfAuthorized<T>(_ body: () -> T) -> T? {
-        revoked.withLock { isRevoked in
-            guard !isRevoked else {
-                return nil
+    func committedSavedName(for transferID: FileTransferID) -> String? {
+        state.withLock { $0.committedNames[transferID] }
+    }
+
+    func commitIfAuthorized(
+        transferID: FileTransferID,
+        _ body: () -> DownloadsCommitResult
+    ) -> DownloadsCommitResult {
+        state.withLock { current in
+            if let existing = current.committedNames[transferID] {
+                return .committed(savedName: existing)
             }
-            return body()
+            guard !current.isRevoked else {
+                return .revoked
+            }
+            let result = body()
+            if case let .committed(savedName) = result {
+                current.committedNames[transferID] = savedName
+            }
+            return result
         }
     }
 }
@@ -41,6 +60,7 @@ protocol DownloadsStaging: Sendable {
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL
     func append(_ bytes: Data, to staging: URL) async throws(DownloadsStagingError)
     func commitExclusive(
+        transferID: FileTransferID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -114,6 +134,7 @@ actor LocalDownloadsStaging: DownloadsStaging {
     }
 
     func commitExclusive(
+        transferID: FileTransferID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -132,11 +153,11 @@ actor LocalDownloadsStaging: DownloadsStaging {
             _ = staging.path.withCString { Darwin.unlink($0) }
             return .storageFailed
         }
-        let outcome = authorityGate.runIfAuthorized {
+        let outcome = authorityGate.commitIfAuthorized(transferID: transferID) {
             linkExclusiveLocked(staging: staging, name: name)
         }
         _ = staging.path.withCString { Darwin.unlink($0) }
-        return outcome ?? .revoked
+        return outcome
     }
 
     private func linkExclusiveLocked(staging: URL, name: TransferBasename) -> DownloadsCommitResult {
