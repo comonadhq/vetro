@@ -342,20 +342,20 @@ struct ClientDictationClipboardShortcutTests {
         let playbackSession = SystemAudioSessionController(coordinator: coordinator)
 
         try playbackSession.activate()
-        try coordinator.activateRecording()
-        coordinator.deactivateRecording()
+        let firstLease = try coordinator.acquireRecordingLease()
+        coordinator.releaseRecordingLease(firstLease)
         #expect(coordinator.currentMode == .playback)
         #expect(applier.appliedModes == [.playback, .playAndRecord, .playback])
 
         playbackSession.deactivate()
         #expect(coordinator.currentMode == .inactive)
 
-        try coordinator.activateRecording()
+        let secondLease = try coordinator.acquireRecordingLease()
         try playbackSession.activate()
         #expect(coordinator.currentMode == .playAndRecord)
         playbackSession.deactivate()
         #expect(coordinator.currentMode == .playAndRecord)
-        coordinator.deactivateRecording()
+        coordinator.releaseRecordingLease(secondLease)
         #expect(coordinator.currentMode == .inactive)
         #expect(applier.appliedModes == [.playback, .playAndRecord, .playback, .inactive, .playAndRecord, .inactive])
     }

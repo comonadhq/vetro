@@ -92,6 +92,24 @@ struct ClientProductivityConcurrencyTests {
             .setClipboardSync(enabled: true, generation: 2)
         ])
     }
+
+    @Test("Delayed release of a cancelled dictation lease keeps the replacement microphone active")
+    func cancelledDictationReleaseDoesNotDisableReplacementRecording() throws {
+        let applier = RecordingAudioSessionModeApplier()
+        let coordinator = ClientAudioSessionCoordinator(applier: applier)
+
+        let cancelledLease = try coordinator.acquireRecordingLease()
+        let replacementLease = try coordinator.acquireRecordingLease()
+        coordinator.releaseRecordingLease(cancelledLease)
+        coordinator.releaseRecordingLease(cancelledLease)
+
+        #expect(coordinator.currentMode == .playAndRecord)
+        #expect(applier.appliedModes == [.playAndRecord])
+
+        coordinator.releaseRecordingLease(replacementLease)
+        #expect(coordinator.currentMode == .inactive)
+        #expect(applier.appliedModes == [.playAndRecord, .inactive])
+    }
 }
 
 private extension ClientProductivityConcurrencyTests {

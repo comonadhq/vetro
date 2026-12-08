@@ -139,7 +139,7 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
     private let lock = Mutex(())
     private var engine: AVAudioEngine?
     private var hasTap = false
-    private var ownsRecordingSession = false
+    private var recordingLeaseID: UUID?
 
     init(coordinator: ClientAudioSessionCoordinator = .shared) {
         self.coordinator = coordinator
@@ -149,12 +149,13 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
         targetFormat: AVAudioFormat,
         inputContinuation: AsyncStream<AnalyzerInput>.Continuation
     ) throws(DictationBackendError) {
+        let leaseID: UUID
         do {
-            try coordinator.activateRecording()
+            leaseID = try coordinator.acquireRecordingLease()
         } catch {
             throw .audioEngineFailed(error.localizedDescription)
         }
-        lock.withLock { _ in ownsRecordingSession = true }
+        lock.withLock { _ in recordingLeaseID = leaseID }
 
         let newEngine = AVAudioEngine()
         let inputNode = newEngine.inputNode
@@ -185,31 +186,31 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
     }
 
     func stop() {
-        let result: (engine: AVAudioEngine?, shouldReleaseSession: Bool) = lock.withLock { _ in
+        let result: (engine: AVAudioEngine?, leaseID: UUID?) = lock.withLock { _ in
             let current = engine
             if hasTap {
                 current?.inputNode.removeTap(onBus: 0)
                 hasTap = false
             }
             engine = nil
-            let release = ownsRecordingSession
-            ownsRecordingSession = false
-            return (current, release)
+            let currentLease = recordingLeaseID
+            recordingLeaseID = nil
+            return (current, currentLease)
         }
         result.engine?.stop()
-        if result.shouldReleaseSession {
-            coordinator.deactivateRecording()
+        if let leaseID = result.leaseID {
+            coordinator.releaseRecordingLease(leaseID)
         }
     }
 
     private func releaseRecordingSession() {
-        let shouldRelease = lock.withLock { _ -> Bool in
-            let current = ownsRecordingSession
-            ownsRecordingSession = false
+        let currentLease = lock.withLock { _ -> UUID? in
+            let current = recordingLeaseID
+            recordingLeaseID = nil
             return current
         }
-        if shouldRelease {
-            coordinator.deactivateRecording()
+        if let currentLease {
+            coordinator.releaseRecordingLease(currentLease)
         }
     }
 }

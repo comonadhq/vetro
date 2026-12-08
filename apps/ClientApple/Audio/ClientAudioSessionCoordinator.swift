@@ -35,11 +35,11 @@ struct SystemClientAudioSessionModeApplier: ClientAudioSessionModeApplying {
 final class ClientAudioSessionCoordinator: Sendable {
     private struct State {
         var playbackActive = false
-        var recordingActive = false
+        var activeRecordingLeases: Set<UUID> = []
         var appliedMode: ClientAudioSessionMode = .inactive
 
         var desiredMode: ClientAudioSessionMode {
-            if recordingActive {
+            if !activeRecordingLeases.isEmpty {
                 return .playAndRecord
             }
             return playbackActive ? .playback : .inactive
@@ -105,37 +105,36 @@ final class ClientAudioSessionCoordinator: Sendable {
         }
     }
 
-    func activateRecording() throws {
+    func acquireRecordingLease() throws -> UUID {
         try queue.sync {
-            let plan = state.withLock { current -> ActivationPlan in
-                let wasActive = current.recordingActive
-                current.recordingActive = true
-                return ActivationPlan(
-                    wasActive: wasActive,
-                    currentMode: current.appliedMode,
-                    nextMode: current.desiredMode
-                )
+            let leaseID = UUID()
+            let transition = state.withLock { current -> (ClientAudioSessionMode, ClientAudioSessionMode) in
+                current.activeRecordingLeases.insert(leaseID)
+                return (current.appliedMode, current.desiredMode)
             }
-            guard plan.currentMode != plan.nextMode else {
-                return
+            guard transition.0 != transition.1 else {
+                return leaseID
             }
             do {
-                try applier.apply(plan.nextMode)
-                state.withLock { $0.appliedMode = plan.nextMode }
+                try applier.apply(transition.1)
+                state.withLock { $0.appliedMode = transition.1 }
+                return leaseID
             } catch {
-                state.withLock { $0.recordingActive = plan.wasActive }
+                state.withLock { _ = $0.activeRecordingLeases.remove(leaseID) }
                 throw error
             }
         }
     }
 
-    func deactivateRecording() {
+    func releaseRecordingLease(_ leaseID: UUID) {
         queue.sync {
-            let transition = state.withLock { current -> (ClientAudioSessionMode, ClientAudioSessionMode) in
-                current.recordingActive = false
+            let transition = state.withLock { current -> (ClientAudioSessionMode, ClientAudioSessionMode)? in
+                guard current.activeRecordingLeases.remove(leaseID) != nil else {
+                    return nil
+                }
                 return (current.appliedMode, current.desiredMode)
             }
-            guard transition.0 != transition.1 else {
+            guard let transition, transition.0 != transition.1 else {
                 return
             }
             if (try? applier.apply(transition.1)) != nil {
