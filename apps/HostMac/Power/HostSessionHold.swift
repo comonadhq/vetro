@@ -109,7 +109,7 @@ final class HostSessionHold: Sendable {
         releaseAllSessions()
     }
 
-    func acquire(for sessionID: UUID) {
+    func acquire(for sessionID: UUID, includeSystem: Bool = true, includeDisplay: Bool = true) {
         let staleIDsToRelease = holds.withLock { state -> [UInt32] in
             var released: [UInt32] = []
             for (existingSessionID, handles) in state where existingSessionID != sessionID {
@@ -130,7 +130,10 @@ final class HostSessionHold: Sendable {
 
         let missingKinds = holds.withLock { state -> (needSystem: Bool, needDisplay: Bool) in
             let current = state[sessionID] ?? SessionAssertionHandles()
-            return (current.systemAssertionID == nil, current.displayAssertionID == nil)
+            return (
+                includeSystem && current.systemAssertionID == nil,
+                includeDisplay && current.displayAssertionID == nil
+            )
         }
 
         let createdSystemID = missingKinds.needSystem

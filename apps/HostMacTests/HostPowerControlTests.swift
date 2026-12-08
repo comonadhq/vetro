@@ -121,6 +121,52 @@ struct HostPowerControlTests {
         await controller.stopHosting()
     }
 
+    @Test("Rejected sleep after Lock Mac restores only the system hold")
+    func rejectedSleepAfterLockRestoresOnlySystemHold() async throws {
+        let assertionPort = RecordingPowerAssertionPort()
+        let powerPort = StubHostPowerControlPort(
+            lockSucceeds: true,
+            lockReadsTrueAfterCalls: 1,
+            canSleep: true,
+            sleepSucceeds: false
+        )
+        let controller = try makeController(
+            assertionPort: assertionPort,
+            powerPort: powerPort,
+            accessibilityTrusted: true
+        )
+        let client = try await startPairedSession(on: controller)
+        let sessionID = try #require(controller.activeSessionID)
+
+        let lockID = UUID()
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.lockMac(requestID: lockID).encode()
+        ))
+        #expect(
+            try await receivePowerActionResult(on: client)
+                == PowerActionResult(requestID: lockID, action: .lock, status: .done)
+        )
+        #expect(assertionPort.activeKinds() == [.systemIdleSleep])
+
+        let sleepID = UUID()
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.sleepMac(requestID: sleepID).encode()
+        ))
+        #expect(
+            try await receivePowerActionResult(on: client)
+                == PowerActionResult(requestID: sleepID, action: .sleep, status: .failed)
+        )
+        #expect(controller.activeSessionID == sessionID)
+        #expect(assertionPort.activeKinds() == [.systemIdleSleep])
+        #expect(controller.sessionHold.hasSystemHold(for: sessionID))
+        #expect(controller.sessionHold.hasDisplayHold(for: sessionID) == false)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     @Test("View-only and forced view-only refuse lock and sleep [control:power-view-only-refused]")
     func viewOnlyAndForcedViewOnlyRefusePowerActionsWithZeroPortCalls() async throws {
         let assertionPort = RecordingPowerAssertionPort()

@@ -33,11 +33,11 @@ extension HostSessionController {
         power.sessionHold
     }
 
-    func acquireSessionHold(for sessionID: UUID) {
+    func acquireSessionHold(for sessionID: UUID, includeSystem: Bool = true, includeDisplay: Bool = true) {
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
-        sessionHold.acquire(for: sessionID)
+        sessionHold.acquire(for: sessionID, includeSystem: includeSystem, includeDisplay: includeDisplay)
     }
 
     func releaseSessionDisplayHold(for sessionID: UUID) {
@@ -120,9 +120,13 @@ extension HostSessionController {
                 power.sleepInFlightSessionID = nil
             }
         }
+        let hadSystemHold = sessionHold.hasSystemHold(for: sessionID)
+        let hadDisplayHold = sessionHold.hasDisplayHold(for: sessionID)
         sessionHold.releaseAll(for: sessionID)
         guard power.powerControlPort.sleepSystem() else {
-            acquireSessionHold(for: sessionID)
+            if hadSystemHold || hadDisplayHold {
+                acquireSessionHold(for: sessionID, includeSystem: hadSystemHold, includeDisplay: hadDisplayHold)
+            }
             await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
             return
         }
