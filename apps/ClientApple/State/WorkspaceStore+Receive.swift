@@ -120,6 +120,15 @@ extension WorkspaceStore {
         case let .resourceSnapshot(snapshot):
             handleIncomingResourceSnapshot(snapshot)
             return true
+        case let .careAppList(appList):
+            handleIncomingCareAppList(appList)
+            return true
+        case let .carePreview(preview):
+            handleIncomingCarePreview(preview)
+            return true
+        case let .careActionResult(result):
+            handleIncomingCareActionResult(result)
+            return true
         default:
             return false
         }
@@ -164,6 +173,7 @@ extension WorkspaceStore {
         }
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
+            clearCareStateForLockOrPolicy()
             await releaseHeldInputsForHostViewOnly()
         }
     }

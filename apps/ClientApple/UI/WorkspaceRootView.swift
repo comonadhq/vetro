@@ -85,6 +85,7 @@ struct WorkspaceRootView: View {
                 || store.isToolbarEditorPresented
                 || store.isResourceSheetPresented
                 || store.isSleepConfirmationPresented
+                || store.activeCareSheet != nil
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
                 || store.upgradePromptReason != nil)
@@ -207,6 +208,9 @@ struct WorkspaceRootView: View {
                 Task { await store.closeResourceSheet() }
             }
         }
+        .sheet(item: careSheetBinding) { sheet in
+            careSheetView(for: sheet)
+        }
         .sheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.displayFocusState.isDisplayFocusSheetPresented },
@@ -316,7 +320,9 @@ struct WorkspaceRootView: View {
             await store.startDiscoveryAndLoad()
         }
     }
+}
 
+extension WorkspaceRootView {
     var activeHost: PairedHostRecord? {
         guard let activeKey = store.activeConnectedHostPublicKeyHex else {
             return nil
@@ -333,6 +339,31 @@ struct WorkspaceRootView: View {
 }
 
 private extension WorkspaceRootView {
+    var careSheetBinding: Binding<ClientCareSheet?> {
+        Binding(
+            get: { isPrivacyLocked ? nil : store.activeCareSheet },
+            set: { next in
+                if next == nil, !isPrivacyLocked {
+                    Task { await store.closeCareSheet() }
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    func careSheetView(for sheet: ClientCareSheet) -> some View {
+        switch sheet {
+        case .cleanup:
+            CleanupSheetView(store: store, hostName: connectedHostDisplayName) {
+                Task { await store.closeCareSheet() }
+            }
+        case .removeApp:
+            RemoveAppSheetView(store: store, hostName: connectedHostDisplayName) {
+                Task { await store.closeCareSheet() }
+            }
+        }
+    }
+
     @ViewBuilder
     var statusBannersOverlay: some View {
         if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
@@ -435,6 +466,7 @@ private extension WorkspaceRootView {
         store.dismissGestureSheet(markFirstRunDismissed: false)
         store.dismissToolbarEditor()
         Task { await store.closeResourceSheet() }
+        Task { await store.closeCareSheet() }
         store.dismissSleepConfirmation()
         store.upgradePromptReason = nil
     }
