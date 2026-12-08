@@ -7,6 +7,18 @@ import Testing
 
 @Suite("Host Arbiter Sleep Guard Tests")
 struct HostArbiterSleepGuardTests {
+    private final class LockedBox<Value: Sendable>: Sendable {
+        private let storage: Mutex<Value>
+
+        init(_ initialValue: Value) {
+            storage = Mutex(initialValue)
+        }
+
+        func withLock<Result: Sendable>(_ body: (inout Value) -> Result) -> Result {
+            storage.withLock { value in body(&value) }
+        }
+    }
+
     private final class Harness: Sendable {
         let hostKey: NoisePrivateKey
         let clientKey: NoisePrivateKey
@@ -38,7 +50,7 @@ struct HostArbiterSleepGuardTests {
         _ = try await first.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
         defer { Task { await first.close() } }
         let firstID = try #require(await h.arbiter.activeSessionID)
-        let calls = Mutex(0)
+        let calls = LockedBox(0)
         let runSleep: @Sendable () -> Bool = { calls.withLock { $0 += 1 }
             return true
         }
@@ -94,8 +106,8 @@ struct HostArbiterSleepGuardTests {
                 PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
             ).encode()
         )
-        let rollbackSleepTask = Mutex<Task<ActiveSessionSleepOutcome, Never>?>(nil)
-        let rollbackSendTask = Mutex<Task<Void, Error>?>(nil)
+        let rollbackSleepTask = LockedBox<Task<ActiveSessionSleepOutcome, Never>?>(nil)
+        let rollbackSendTask = LockedBox<Task<Void, Error>?>(nil)
         await h.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
             let sleepTask = Task {
                 await h.arbiter.tryPerformSleepForActiveSession(sessionID: firstID, performIfAuthorized: { nil })
@@ -119,7 +131,7 @@ struct HostArbiterSleepGuardTests {
         let sendTask = try #require(rollbackSendTask.withLock { $0 })
         #expect(await sleepTask.value == .hostDisarmed)
         try await sendTask.value
-        let received = try await first.receiveFrame()
+        let received = try await runWithTimeout(seconds: 2) { try await first.receiveFrame() }
         #expect(try ControlMessage.decode(received.payload) == .powerActionResult(
             PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
         ))
@@ -130,8 +142,8 @@ struct HostArbiterSleepGuardTests {
         harness h: Harness,
         firstID: UUID
     ) async throws {
-        let sleepCalls = Mutex(0)
-        let commitSleepTask = Mutex<Task<ActiveSessionSleepOutcome, Never>?>(nil)
+        let sleepCalls = LockedBox(0)
+        let commitSleepTask = LockedBox<Task<ActiveSessionSleepOutcome, Never>?>(nil)
         await h.arbiter.setReadyDeliverySender { channel, readyBytes throws(NetworkAdapterError) in
             let task = Task {
                 await h.arbiter.tryPerformSleepForActiveSession(
@@ -249,7 +261,7 @@ struct HostArbiterSleepGuardTests {
         on arbiter: HostSessionArbiter,
         timeout: Duration
     ) async -> Bool {
-        let completed = Mutex(false)
+        let completed = LockedBox(false)
         let sendTask = Task {
             if await (try? arbiter.sendFrameAfterPendingReconnect(frame, forSession: sessionID)) != nil {
                 completed.withLock { $0 = true }
