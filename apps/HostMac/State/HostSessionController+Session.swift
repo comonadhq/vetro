@@ -243,9 +243,10 @@ extension HostSessionController {
             await handleClientActivity(activity, sessionID: sessionID, on: host)
         case let .setAudioEnabled(enabled):
             await handleSetAudioEnabled(enabled, sessionID: sessionID, on: host)
-        case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardText,
+        case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardFromHost,
              .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
-             .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer:
+             .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer,
+             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             break
         }
     }

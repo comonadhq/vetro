@@ -45,6 +45,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-08: B05/S2 raises `ControlMessage.currentProtocolVersion` from 6 to 7. `ControlMessage` adds tags 18 to 21 (`clientActivity`, `setAudioEnabled`, `audioState`, `fileTransfer`). `ChannelKind.bulk` carries Client-to-Host `BulkFrame` messages (`offer`, `chunk`, `complete`, `cancel`), and `SessionAction.acceptMedia` replaces `acceptMediaFrame` through `MediaFrameDecoder`. Tags 22 to 27 stay reserved for B05/S3. Version 6 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(6)`.
 
+> Amended 2026-12-08: B05/S3 raises `ControlMessage.currentProtocolVersion` from 7 to 8. `ControlMessage` replaces tag 9 (`clipboardText`) with `clipboardFromHost(revision, text)` with no second clipboard path and allocates reserved tags 22 to 25 (`setClipboardSync`, `clipboardPush`, `clipboardPushResult`, `frontmostApp`). `frontmostApp` carries only `FrontmostAppBundleID?` up to 256 UTF-8 bytes and no window title. Version 7 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(7)`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

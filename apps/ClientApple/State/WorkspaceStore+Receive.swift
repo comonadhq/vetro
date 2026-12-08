@@ -87,9 +87,10 @@ extension WorkspaceStore {
             handleIncomingAudioState(state)
         case let .fileTransfer(status):
             await handleIncomingFileTransferStatus(status)
-        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardFromHost, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clipboardPushResult, .frontmostApp:
             break
         }
     }

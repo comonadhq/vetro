@@ -16,8 +16,9 @@ extension ControlMessage {
             writer.writeUInt8(Tag.fileTransfer.rawValue)
             try Self.encodeFileTransferStatus(status, into: &writer)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
-             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
+             .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             return false
         }
         return true
@@ -38,8 +39,9 @@ extension ControlMessage {
         case .fileTransfer:
             return try .fileTransfer(decodeFileTransferStatus(&reader))
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
-             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
+             .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             return nil
         }
     }

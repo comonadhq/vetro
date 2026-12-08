@@ -124,10 +124,11 @@ public struct SessionStateMachine: Equatable, Sendable {
             phase = .closed(reason: reason)
             return .terminate(reason: reason)
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
-             .clipboardText, .configureVirtualDisplay, .displaysUpdated,
+             .clipboardFromHost, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientSignInRequest, .clientActivity, .setAudioEnabled,
-             .audioState, .fileTransfer:
+             .audioState, .fileTransfer, .setClipboardSync, .clipboardPush,
+             .clipboardPushResult, .frontmostApp:
             return .acceptControl(message)
         }
     }
@@ -149,11 +150,11 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch message {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled:
+             .ping, .pong, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
-             .audioState, .fileTransfer:
+             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp:
             false
         }
     }
@@ -161,12 +162,12 @@ public struct SessionStateMachine: Equatable, Sendable {
     private func isAllowedOnClient(_ message: ControlMessage) -> Bool {
         switch message {
         case .welcome, .setInputEnabled, .displaysUpdated, .windowList,
-             .surfaceChanged, .ping, .pong, .clipboardText, .revokeSession,
-             .audioState, .fileTransfer:
+             .surfaceChanged, .ping, .pong, .revokeSession,
+             .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled:
+             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush:
             false
         }
     }
@@ -175,10 +176,11 @@ public struct SessionStateMachine: Equatable, Sendable {
         let isAllowedNow = switch message {
         case .hello, .welcome, .ping, .pong, .revokeSession:
             true
-        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
-             .clipboardText, .configureVirtualDisplay, .displaysUpdated,
+             .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
             isNegotiated
         }

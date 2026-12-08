@@ -269,7 +269,12 @@ struct MessageCodecLawTests {
             .requestKeyframe,
             .ping(timestampMs: 1_700_000_000_000),
             .pong(timestampMs: 1_700_000_000_012),
-            .clipboardText("copied text"),
+            .clipboardFromHost(revision: 1, text: "copied text"),
+            .setClipboardSync(true),
+            .clipboardPush(requestID: requestID, text: "pushed text"),
+            .clipboardPushResult(requestID: requestID, .applied),
+            .frontmostApp(try? FrontmostAppBundleID("com.apple.Terminal")),
+            .frontmostApp(nil),
             .revokeSession(reason: "owner revoked device"),
             .configureVirtualDisplay(
                 requestID: requestID,

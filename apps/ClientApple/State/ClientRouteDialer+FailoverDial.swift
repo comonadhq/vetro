@@ -282,10 +282,11 @@ extension ClientRouteDialer {
                    let pongFrame = try? WireFrame(channel: .control, payload: pongBytes) {
                     try? await transport.sendFrame(pongFrame)
                 }
-            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText,
+            case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardFromHost,
                  .configureVirtualDisplay, .displaysUpdated, .listWindows,
                  .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
-                 .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+                 .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+                 .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp:
                 break
             }
         }
