@@ -7,9 +7,9 @@ It maps the criteria of that change to automated controls.
 
 - `site.version` holds the version of the Mac build that the site offers (`apps/website/src/lib/site.ts`).
 - The release URL, the DMG URL and the update feed URL come from one releases URL. The release URL and the DMG URL also take that version.
-- The site offers `1.0.0-beta.1`. Tag `v1.0.0-beta.1` has protocol version 6. Later sessions raised the in-tree iPhone app to protocol version 9 without a new Mac build, so the site still offers that tag.
+- The site offers `1.0.0-beta.1`. Tag `v1.0.0-beta.1` has protocol version 6. Later sessions raised the in-tree iPhone app to protocol version 10 without a new Mac build, so the site still offers that tag.
 - The Homebrew cask and the update feed give `1.0.0-beta.1` as well.
-- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the tag of `site.version` with git. It requires that tag to be protocol 6 and the current source to be protocol 9 [criterion:SITE-OFFER-1].
+- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the tag of `site.version` with git. It requires that tag to be protocol 6 and the current source to be protocol 10 [criterion:SITE-OFFER-1].
 - The website job fetches the full history, so the tags are there.
 
 ## Feature labels

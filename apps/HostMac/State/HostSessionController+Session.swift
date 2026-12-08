@@ -220,10 +220,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
-        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
-            return
-        }
-        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+        if await handleDelegatedControlMessage(message, sessionID: sessionID, on: host) {
             return
         }
         switch message {
@@ -247,9 +244,25 @@ extension HostSessionController {
              .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer,
              .clipboardPushResult, .frontmostApp, .lockMac, .sleepMac, .powerActionResult,
-             .setResourceWatch, .resourceSnapshot:
+             .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             break
         }
+    }
+
+    private func handleDelegatedControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        return await handleCareControlMessage(message, sessionID: sessionID, on: host)
     }
 
     private func handleSurfaceControlMessage(

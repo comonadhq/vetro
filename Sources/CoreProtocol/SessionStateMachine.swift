@@ -129,7 +129,9 @@ public struct SessionStateMachine: Equatable, Sendable {
              .clientSignInRequest, .clientActivity, .setAudioEnabled,
              .audioState, .fileTransfer, .setClipboardSync, .clipboardPush,
              .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return .acceptControl(message)
         }
     }
@@ -153,11 +155,13 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listWindows, .requestSurfaceSync, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
-             .lockMac, .sleepMac, .setResourceWatch:
+             .lockMac, .sleepMac, .setResourceWatch,
+             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
-             .powerActionResult, .resourceSnapshot:
+             .powerActionResult, .resourceSnapshot,
+             .careAppList, .carePreview, .careActionResult:
             false
         }
     }
@@ -167,12 +171,14 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .welcome, .setInputEnabled, .displaysUpdated, .windowList,
              .surfaceChanged, .ping, .pong, .revokeSession,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
-             .powerActionResult, .resourceSnapshot:
+             .powerActionResult, .resourceSnapshot,
+             .careAppList, .carePreview, .careActionResult:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
-             .lockMac, .sleepMac, .setResourceWatch:
+             .lockMac, .sleepMac, .setResourceWatch,
+             .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview:
             false
         }
     }
@@ -183,7 +189,9 @@ public struct SessionStateMachine: Equatable, Sendable {
             true
         case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,

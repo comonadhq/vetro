@@ -14,6 +14,9 @@ extension ControlMessage {
         if try encodePowerAndResourcesMessage(&writer) {
             return
         }
+        if try encodeCareMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -47,7 +50,9 @@ extension ControlMessage {
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return false
         }
         return true
@@ -93,7 +98,9 @@ extension ControlMessage {
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             break
         }
     }
@@ -110,6 +117,9 @@ extension ControlMessage {
         }
         if let powerOrResource = try decodePowerAndResourcesBody(tag: tag, reader: &reader) {
             return powerOrResource
+        }
+        if let care = try decodeCareBody(tag: tag, reader: &reader) {
+            return care
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -140,7 +150,9 @@ extension ControlMessage {
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return nil
         }
     }
@@ -169,7 +181,9 @@ extension ControlMessage {
              .ping, .pong, .revokeSession, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

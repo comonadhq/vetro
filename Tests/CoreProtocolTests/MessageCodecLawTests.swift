@@ -258,6 +258,40 @@ private extension MessageCodecLawTests {
                   diskTotalBytes: 512_000_000_000,
                   uptimeSeconds: 12345,
                   battery: HostBatteryState(percent: 78, isCharging: false)
+              ),
+              let careAppList = try? CareAppList(
+                  requestID: requestID,
+                  apps: [InstalledAppDescriptor(
+                      name: "Sketch",
+                      bundleID: "com.bohemiancoding.sketch3",
+                      bundlePath: "/Applications/Sketch.app",
+                      sizeBytes: 120_000_000,
+                      denialReason: nil
+                  )],
+                  omittedAppCount: 0,
+                  didHitTimeLimit: false
+              ),
+              let cleanupPreview = try? CleanupPreviewPayload(
+                  requestID: requestID,
+                  previewID: requestID,
+                  entries: [CleanupPreviewEntry(
+                      path: "~/Library/Caches/com.example/a.bin",
+                      sizeBytes: 4096,
+                      category: .userCaches
+                  )],
+                  skippedEntries: [],
+                  totalBytes: 4096,
+                  omittedEntryCount: 0,
+                  omittedSkippedCount: 0,
+                  didHitTimeLimit: false
+              ),
+              let careResult = try? CareActionResult(
+                  requestID: requestID,
+                  previewID: requestID,
+                  action: .cleanupConfirm,
+                  status: .done,
+                  removedCount: 1,
+                  freedBytes: 4096
               )
         else {
             return []
@@ -294,6 +328,13 @@ private extension MessageCodecLawTests {
             .powerActionResult(PowerActionResult(requestID: requestID, action: .lock, status: .done)),
             .setResourceWatch(enabled: true),
             .resourceSnapshot(resourceSnapshot),
+            .listCareApps(requestID: requestID),
+            .careAppList(careAppList),
+            .requestCarePreview(requestID: requestID, target: .cleanup),
+            .carePreview(.cleanup(cleanupPreview)),
+            .confirmCarePreview(requestID: requestID, previewID: requestID),
+            .cancelCarePreview(requestID: requestID, previewID: requestID),
+            .careActionResult(careResult),
             .configureVirtualDisplay(
                 requestID: requestID,
                 request: VirtualDisplayRequest(viewport: viewport, aspect: .retina16by10)

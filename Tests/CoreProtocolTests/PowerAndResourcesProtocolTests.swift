@@ -6,7 +6,7 @@ import Testing
 struct PowerAndResourcesProtocolTests {
     @Test("Protocol v9 tags 28-32 round-trip and reject invalid bytes [control:wire-b14-s1-v9]")
     func powerAndResourceMessagesRoundTripAndRejectMalformedBytes() throws {
-        #expect(ControlMessage.currentProtocolVersion == 9)
+        #expect(ControlMessage.currentProtocolVersion >= 9)
 
         let requestID = UUID()
         let laptopSnapshot = try HostResourceSnapshot(
