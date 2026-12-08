@@ -109,7 +109,8 @@
     "apps/ClientAppleTests/WalkTraceTests.swift",
     "apps/HostMacTests/HostDefaultsCleanupTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
-    "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift"
+    "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift",
+    "apps/ClientAppleTests/TrackpadDotFieldTests.swift"
   ],
   "links": [
     {
@@ -774,6 +775,12 @@
       "criterion": "FAILOVER-MODEL-1",
       "controls": [
         "free-route-access"
+      ]
+    },
+    {
+      "criterion": "TRACKPAD-DOTS-1",
+      "controls": [
+        "trackpad-dot-matrix"
       ]
     }
   ],

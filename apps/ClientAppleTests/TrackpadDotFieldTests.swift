@@ -1,0 +1,191 @@
+import CoreGraphics
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("Trackpad Dot Field Interaction", .serialized, .timeLimit(.minutes(1)))
+struct TrackpadDotFieldTests {
+    @Test("Idle field renders zero dots and touch illuminates a smooth radial gradient [control:trackpad-dot-matrix]")
+    func idleAndRadialSpotlightGradient() throws {
+        var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        #expect(field.isAnimating == false)
+        #expect(field.visibleDots().isEmpty)
+
+        let touchPoint = CGPoint(x: 160, y: 100)
+        field.touchBegan(id: .finger(1), at: touchPoint)
+        #expect(field.isAnimating)
+        for _ in 0 ..< 8 {
+            field.step(dt: 1.0 / 60.0)
+        }
+
+        let dots = field.visibleDots()
+        #expect(dots.count > 20)
+
+        let nearDot = try #require(
+            dots.min { distance($0.restPosition, touchPoint) < distance($1.restPosition, touchPoint) }
+        )
+        let midDot = try #require(
+            dots.first {
+                let d = distance($0.restPosition, touchPoint)
+                return d >= 34 && d <= 48
+            }
+        )
+        #expect(nearDot.opacity > midDot.opacity)
+        #expect(nearDot.scale > midDot.scale)
+        #expect(dots.allSatisfy { distance($0.restPosition, touchPoint) <= field.configuration.influenceRadius + 1 })
+    }
+
+    @Test("Dragging pulls dots along motion, leaves a fading trail, and springs back to idle on lift")
+    func dragPullTrailAndElasticReboundToIdle() throws {
+        var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        let start = CGPoint(x: 96, y: 100)
+        field.touchBegan(id: .finger(1), at: start)
+        field.step(dt: 1.0 / 60.0)
+
+        for stepIndex in 1 ... 6 {
+            let x = start.x + CGFloat(stepIndex) * 14
+            field.touchMoved(id: .finger(1), to: CGPoint(x: x, y: 100))
+            field.step(dt: 1.0 / 60.0)
+        }
+
+        let draggedDots = field.visibleDots()
+        let endPoint = CGPoint(x: 180, y: 100)
+        let pulledDot = try #require(
+            draggedDots.min { distance($0.restPosition, endPoint) < distance($1.restPosition, endPoint) }
+        )
+        let pullOffsetX = pulledDot.position.x - pulledDot.restPosition.x
+        #expect(pullOffsetX > 0.8)
+
+        let maxAllowedOffset = field.configuration.spacing * 0.5
+        #expect(draggedDots.allSatisfy { distance($0.position, $0.restPosition) < maxAllowedOffset })
+
+        let trailDot = draggedDots.first { distance($0.restPosition, start) <= 12 }
+        #expect(trailDot != nil)
+
+        field.touchEnded(id: .finger(1))
+        for _ in 0 ..< 12 {
+            field.step(dt: 1.0 / 60.0)
+        }
+        let reboundingDot = try #require(
+            field.visibleDots().first { $0.restPosition == pulledDot.restPosition }
+        )
+        #expect(abs(reboundingDot.position.x - reboundingDot.restPosition.x) < abs(pullOffsetX))
+
+        for _ in 0 ..< 90 {
+            field.step(dt: 1.0 / 60.0)
+        }
+        #expect(field.isAnimating == false)
+        #expect(field.visibleDots().isEmpty)
+    }
+
+    @Test("Two-finger scroll illuminates and pulls dots beneath both fingers")
+    func twoFingerScrollIlluminatesAndPullsBothClusters() throws {
+        var field = TrackpadDotField(bounds: CGSize(width: 360, height: 220))
+        let leftStart = CGPoint(x: 110, y: 130)
+        let rightStart = CGPoint(x: 250, y: 130)
+
+        field.touchBegan(id: .finger(1), at: leftStart)
+        field.touchBegan(id: .finger(2), at: rightStart)
+        field.step(dt: 1.0 / 60.0)
+
+        for stepIndex in 1 ... 4 {
+            let offset = CGFloat(stepIndex) * 10
+            field.touchMoved(id: .finger(1), to: CGPoint(x: leftStart.x, y: leftStart.y - offset))
+            field.touchMoved(id: .finger(2), to: CGPoint(x: rightStart.x, y: rightStart.y - offset))
+            field.step(dt: 1.0 / 60.0)
+        }
+
+        let dots = field.visibleDots()
+        let leftEnd = CGPoint(x: 110, y: 90)
+        let rightEnd = CGPoint(x: 250, y: 90)
+        let leftDot = try #require(dots.min { distance($0.restPosition, leftEnd) < distance($1.restPosition, leftEnd) })
+        let rightDot = try #require(
+            dots.min { distance($0.restPosition, rightEnd) < distance($1.restPosition, rightEnd) }
+        )
+
+        #expect(distance(leftDot.restPosition, leftEnd) <= field.configuration.spacing)
+        #expect(distance(rightDot.restPosition, rightEnd) <= field.configuration.spacing)
+        #expect(leftDot.position.y < leftDot.restPosition.y)
+        #expect(rightDot.position.y < rightDot.restPosition.y)
+    }
+
+    @Test("Tap blooms before fading, pulse expands outward, reduced motion stops pull, and preview is static")
+    func tapBloomPulseReducedMotionAndStaticPreview() {
+        var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        let center = CGPoint(x: 160, y: 100)
+
+        field.touchBegan(id: .finger(1), at: center)
+        field.touchEnded(id: .finger(1))
+        field.step(dt: 1.0 / 60.0)
+        #expect(!field.visibleDots().isEmpty)
+        #expect(field.isAnimating)
+
+        for _ in 0 ..< 90 {
+            field.step(dt: 1.0 / 60.0)
+        }
+        #expect(field.visibleDots().isEmpty)
+
+        field.triggerPulse(at: center)
+        for _ in 0 ..< 10 {
+            field.step(dt: 1.0 / 60.0)
+        }
+        let pulseDots = field.visibleDots()
+        #expect(pulseDots.contains { distance($0.restPosition, center) >= 56 })
+
+        var reducedField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        reducedField.touchBegan(id: .finger(1), at: CGPoint(x: 100, y: 100))
+        reducedField.touchMoved(id: .finger(1), to: CGPoint(x: 160, y: 100))
+        reducedField.step(dt: 1.0 / 60.0)
+        reducedField.isReducedMotion = true
+        let reducedDots = reducedField.visibleDots()
+        #expect(!reducedDots.isEmpty)
+        #expect(reducedDots.allSatisfy { $0.position == $0.restPosition })
+
+        var previewField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        previewField.setPreviewTouch(center)
+        #expect(previewField.isAnimating == false)
+        #expect(previewField.visibleDots().count > 20)
+        previewField.setPreviewTouch(nil)
+        #expect(previewField.visibleDots().isEmpty)
+    }
+
+    @Test("TrackpadControlUIView renders dot matrix for preview touch and stops display link when detached")
+    func trackpadViewRendersPreviewAndDetachesCleanly() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            enableBonjour: false
+        )
+        let view = TrackpadControlUIView(store: store)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 200)
+        view.layoutIfNeeded()
+        #expect(view.dotRenderer.visibleDotLayerCount == 0)
+
+        view.previewTouch = UnitPoint(x: 0.5, y: 0.5)
+        view.layoutIfNeeded()
+        #expect(view.dotRenderer.visibleDotLayerCount > 20)
+        #expect(view.dotRenderer.isAnimationRunning == false)
+
+        view.previewTouch = nil
+        view.layoutIfNeeded()
+        #expect(view.dotRenderer.visibleDotLayerCount == 0)
+
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 200)) { window in
+            window.addSubview(view)
+            view.layoutIfNeeded()
+            view.dotRenderer.touchesBegan([(.finger(1), CGPoint(x: 160, y: 100))])
+            #expect(view.dotRenderer.visibleDotLayerCount > 20)
+            #expect(view.dotRenderer.isAnimationRunning)
+
+            view.removeFromSuperview()
+            #expect(view.dotRenderer.isAnimationRunning == false)
+        }
+    }
+
+    private func distance(_ lhs: CGPoint, _ rhs: CGPoint) -> CGFloat {
+        hypot(lhs.x - rhs.x, lhs.y - rhs.y)
+    }
+}
