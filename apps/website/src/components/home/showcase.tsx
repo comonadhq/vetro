@@ -15,7 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { PhoneFrame, ThemeScreen } from "@/components/theme-screen";
-import { showcaseHeading, showcaseSlides, showcaseSubheading } from "@/lib/page-copy";
+import { showcaseHeading, showcaseSlides, showcaseSubheading, workspaceScreenNote } from "@/lib/page-copy";
 
 export function Showcase() {
   const [carousel] = useState(createCarouselController);
@@ -97,6 +97,7 @@ export function Showcase() {
             />
           ))}
         </CarouselIndicatorGroup>
+        <p className="mt-4 px-4 text-center text-xs text-muted-foreground">{workspaceScreenNote}</p>
       </Carousel>
     </section>
   );

@@ -176,6 +176,8 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
   },
 ];
 
+export const workspaceScreenNote = "Illustrative Mac screen composited into iPhone and iPad app captures.";
+
 export const ipadHeading = "Your Mac, on iPad.";
 
 export const ipadSubheading =

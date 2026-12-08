@@ -1,5 +1,5 @@
 import { IpadFrame, ThemeScreen } from "@/components/theme-screen";
-import { ipadHeading, ipadSubheading } from "@/lib/page-copy";
+import { ipadHeading, ipadSubheading, workspaceScreenNote } from "@/lib/page-copy";
 
 export function IpadSpotlight() {
   return (
@@ -23,6 +23,7 @@ export function IpadSpotlight() {
               width={1280}
             />
           </IpadFrame>
+          <p className="mt-4 text-center text-xs text-muted-foreground">{workspaceScreenNote}</p>
         </div>
       </div>
     </section>

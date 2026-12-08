@@ -5,7 +5,7 @@ import { HomebrewDetails } from "@/components/homebrew-details";
 import { RichText } from "@/components/rich-text";
 import { MacWindowFrame, PhoneFrame, ThemeScreen } from "@/components/theme-screen";
 import { Button } from "@/components/ui/button";
-import { heroBeta, heroEyebrow, heroFinePrint, heroLead, heroProofPoints } from "@/lib/page-copy";
+import { heroBeta, heroEyebrow, heroFinePrint, heroLead, heroProofPoints, workspaceScreenNote } from "@/lib/page-copy";
 import { site } from "@/lib/site";
 
 export function Hero() {
@@ -78,6 +78,7 @@ export function Hero() {
               </PhoneFrame>
             </div>
           </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground">{workspaceScreenNote}</p>
         </div>
 
         <ul className="mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-3 border-t border-border pt-7 sm:grid-cols-2 lg:grid-cols-4">
