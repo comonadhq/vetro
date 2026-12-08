@@ -1,0 +1,103 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Testing
+@testable import VetroClient
+
+@Suite("Client B05/S3 Concurrency Hardening", .serialized)
+@MainActor
+struct ClientProductivityConcurrencyTests {
+    @Test("Suspended welcome never activates a clipboard generation after Privacy Lock starts")
+    func suspendedWelcomeNeverActivatesClipboardGenerationWhileLocked() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let pasteboard = FakeClientPasteboard()
+        let lockController = FaceIDLockController(
+            authPort: StubDictationBiometricPort(succeeds: true),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        lockController.setLockEnabled(true)
+
+        let (store, record) = try await makePreparedStore(
+            transport: transport,
+            pasteboard: pasteboard,
+            faceIDLockController: lockController,
+            initialClipboardSyncEnabled: true
+        )
+        defer { Task { await store.disconnect(reason: "test done") } }
+
+        await transport.pauseNextClientActivitySend()
+        try await store.connect(to: record)
+        await transport.waitUntilClientActivitySendPaused()
+
+        let lockTask = store.applyScenePhaseChangeSynchronously(.background)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
+
+        await transport.resumePausedClientActivitySend()
+        await lockTask?.value
+        try await Task.sleep(for: .milliseconds(30))
+
+        let sentWhileLocked = await transport.sentControls.filter {
+            if case .setClipboardSync(enabled: true, generation: _) = $0 {
+                return true
+            }
+            return false
+        }
+        #expect(sentWhileLocked.isEmpty)
+        #expect(store.productivity.activeClipboardSyncGeneration == 0)
+
+        await store.handleScenePhaseChange(.active)
+        #expect(await store.unlockWithFaceID())
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 1))
+        })
+    }
+}
+
+private extension ClientProductivityConcurrencyTests {
+    func makePreparedStore(
+        transport: ProductivityTransportDouble,
+        pasteboard: FakeClientPasteboard,
+        faceIDLockController: FaceIDLockController = FaceIDLockController(),
+        initialClipboardSyncEnabled: Bool = false
+    ) async throws -> (WorkspaceStore, PairedHostRecord) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostKey = NoisePrivateKey()
+        let hostStore = PairedHostStore(backend: keychain)
+        let record = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:7443"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(record)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
+            faceIDLockController: faceIDLockController,
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            audioController: ClientAudioController(decoder: StubAudioDecoder(), sink: RecordingAudioSink()),
+            productivityConfig: ClientProductivityConfiguration(pasteboard: pasteboard)
+        )
+        store.productivity.isClipboardSyncEnabled = initialClipboardSyncEnabled
+        await store.loadPairedHosts()
+        return (store, record)
+    }
+
+    func waitUntilCondition(
+        timeout: Duration = .seconds(3),
+        condition: @escaping @MainActor () async -> Bool
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return await condition()
+    }
+}

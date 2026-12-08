@@ -188,17 +188,29 @@ extension WorkspaceStore {
     }
 
     func sendInitialProductivityStateOnWelcome() async {
+        let sessionToken = activeSessionToken
         let policy = currentAudioPolicy
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)
         await sendControlMessage(.clientActivity(policy.effectiveActivity))
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
         if productivity.isAudioEnabled {
             await sendControlMessage(.setAudioEnabled(true))
         }
-        if productivity.isClipboardSyncEnabled, policy.effectiveActivity == .foreground {
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
+        if productivity.isClipboardSyncEnabled,
+           currentClipboardPolicy.effectiveActivity == .foreground,
+           productivity.activeClipboardSyncGeneration == 0 {
             let generation = nextClipboardSyncGeneration(activate: true)
             await sendControlMessage(.setClipboardSync(enabled: true, generation: generation))
         }
-        if policy.shouldPlayAudio {
+        guard activeSessionToken == sessionToken, connectionState.isConnected else {
+            return
+        }
+        if currentAudioPolicy.shouldPlayAudio {
             startAudioLeaseRenewalIfNeeded()
         }
     }
