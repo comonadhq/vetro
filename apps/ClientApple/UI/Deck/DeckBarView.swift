@@ -218,8 +218,13 @@ struct DeckMoreMenuButton: View {
                     .disabled(!store.isEffectiveInputEnabled)
                 }
             }
-            if store.canControlHostPower {
-                Section("Mac Power") {
+            Section("Mac") {
+                Button {
+                    Task { await store.openResourceSheet() }
+                } label: {
+                    Label("Mac Resources", systemImage: "gauge.with.dots.needle.33percent")
+                }
+                if store.canControlHostPower {
                     Button {
                         Task { await store.requestLockMac() }
                     } label: {

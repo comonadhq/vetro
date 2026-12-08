@@ -115,6 +115,9 @@ extension WorkspaceStore {
         case let .powerActionResult(result):
             handleIncomingPowerActionResult(result, token: token)
             return true
+        case let .resourceSnapshot(snapshot):
+            handleIncomingResourceSnapshot(snapshot)
+            return true
         default:
             return false
         }

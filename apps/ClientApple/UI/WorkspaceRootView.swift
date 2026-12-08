@@ -83,6 +83,7 @@ struct WorkspaceRootView: View {
                 || store.displayFocusState.isDisplayFocusSheetPresented
                 || store.activeGestureSheet != nil
                 || store.isToolbarEditorPresented
+                || store.isResourceSheetPresented
                 || store.isSleepConfirmationPresented
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
@@ -190,6 +191,20 @@ struct WorkspaceRootView: View {
         ) {
             ToolbarEditorSheetView(store: store) {
                 store.dismissToolbarEditor()
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { !isPrivacyLocked && store.isResourceSheetPresented },
+                set: { presented in
+                    if !presented {
+                        Task { await store.closeResourceSheet() }
+                    }
+                }
+            )
+        ) {
+            ResourceSheetView(store: store, hostName: connectedHostDisplayName) {
+                Task { await store.closeResourceSheet() }
             }
         }
         .sheet(
@@ -308,6 +323,13 @@ struct WorkspaceRootView: View {
         }
         return store.pairedHosts.first { $0.publicKeyHex == activeKey }
     }
+
+    var connectedHostDisplayName: String {
+        if case let .connected(hostName, _, _) = store.connectionState {
+            return hostName
+        }
+        return activeHost?.hostName ?? "Mac"
+    }
 }
 
 private extension WorkspaceRootView {
@@ -408,6 +430,7 @@ private extension WorkspaceRootView {
         store.displayFocusState.isDisplayFocusSheetPresented = false
         store.dismissGestureSheet(markFirstRunDismissed: false)
         store.dismissToolbarEditor()
+        Task { await store.closeResourceSheet() }
         store.dismissSleepConfirmation()
         store.upgradePromptReason = nil
     }

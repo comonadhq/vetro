@@ -1,0 +1,38 @@
+import CoreProtocol
+import Foundation
+
+extension WorkspaceStore {
+    var isResourceSheetPresented: Bool {
+        productivity.isResourceSheetPresented
+    }
+
+    var latestResourceSnapshot: HostResourceSnapshot? {
+        productivity.latestResourceSnapshot
+    }
+
+    func openResourceSheet() async {
+        guard connectionState.isConnected else {
+            return
+        }
+        productivity.isResourceSheetPresented = true
+        if !productivity.isResourceWatchActive {
+            productivity.isResourceWatchActive = true
+            await sendControlMessage(.setResourceWatch(enabled: true))
+        }
+    }
+
+    func closeResourceSheet() async {
+        productivity.isResourceSheetPresented = false
+        guard productivity.isResourceWatchActive else {
+            return
+        }
+        productivity.isResourceWatchActive = false
+        if connectionState.isConnected {
+            await sendControlMessage(.setResourceWatch(enabled: false))
+        }
+    }
+
+    func handleIncomingResourceSnapshot(_ snapshot: HostResourceSnapshot) {
+        productivity.latestResourceSnapshot = snapshot
+    }
+}

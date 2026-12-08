@@ -66,6 +66,9 @@ struct ClientProductivityState {
     var pendingPowerActionRequestID: UUID?
     var lastPowerActionNotice: String?
     var suppressAutoFailoverForSleepToken: UUID?
+    var isResourceSheetPresented = false
+    var isResourceWatchActive = false
+    var latestResourceSnapshot: HostResourceSnapshot?
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {
         var state = Self()
@@ -248,6 +251,9 @@ extension WorkspaceStore {
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil
         productivity.suppressAutoFailoverForSleepToken = nil
+        productivity.isResourceSheetPresented = false
+        productivity.isResourceWatchActive = false
+        productivity.latestResourceSnapshot = nil
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
