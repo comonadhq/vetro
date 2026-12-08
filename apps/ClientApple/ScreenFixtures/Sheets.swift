@@ -9,6 +9,8 @@
         case tailnetSignIn
         case displayFocus
         case inputCheck
+        case gestureGuide
+        case gestureList
         case deviceGroups
         case cloudflareAccess
         case privacyLock
@@ -48,6 +50,10 @@
                 DisplayFocusSheetView(store: store, displays: Self.displays)
             case .inputCheck:
                 InputCheckSheetView(store: store)
+            case .gestureGuide:
+                GestureGuideSheetView(mode: .firstRunGuide) {}
+            case .gestureList:
+                GestureGuideSheetView(mode: .gestureList) {}
             case .deviceGroups:
                 DeviceGroupManagerSheetView(store: store)
                     .task {
@@ -128,7 +134,7 @@
                     cycle: 2,
                     maxCycles: 5
                 )
-            case .pairMac, .pairMacManual, .inputCheck, .cloudflareAccess, .privacyLock:
+            case .pairMac, .pairMacManual, .inputCheck, .gestureGuide, .gestureList, .cloudflareAccess, .privacyLock:
                 break
             }
             return store

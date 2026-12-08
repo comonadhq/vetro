@@ -14,6 +14,8 @@
         case tailnetSignIn = "tailnet-sign-in"
         case displayFocus = "display-focus"
         case inputCheck = "input-check"
+        case gestureGuide = "gesture-guide"
+        case gestureList = "gesture-list"
         case deviceGroups = "device-groups"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -72,6 +74,8 @@
             case .tailnetSignIn: SheetFixture.tailnetSignIn
             case .displayFocus: SheetFixture.displayFocus
             case .inputCheck: SheetFixture.inputCheck
+            case .gestureGuide: SheetFixture.gestureGuide
+            case .gestureList: SheetFixture.gestureList
             case .deviceGroups: SheetFixture.deviceGroups
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

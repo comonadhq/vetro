@@ -69,6 +69,7 @@ final class WorkspaceStore {
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
+    var touchAndToolbar = ClientTouchAndToolbarState()
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
     var isSceneActive = true
     private(set) var isModalPresented = false
@@ -252,12 +253,8 @@ final class WorkspaceStore {
             creditTimeout: resolvedProductivity.fileDropCreditTimeout,
             clock: resolvedProductivity.fileDropClock
         )
-        productivity.isAudioEnabled = resolvedProductivity.audioDefaults?.bool(
-            forKey: ClientAudioPreference.storageKey
-        ) ?? false
-        productivity.isClipboardSyncEnabled = resolvedProductivity.clipboardDefaults?.bool(
-            forKey: ClientClipboardPreference.storageKey
-        ) ?? false
+        productivity = ClientProductivityState.initial(from: resolvedProductivity)
+        touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in

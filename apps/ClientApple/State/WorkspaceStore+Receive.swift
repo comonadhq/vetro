@@ -124,6 +124,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             await releaseHeldInputsForHostViewOnly()
         }
+        presentGestureGuideIfNeededForConnectedSession()
         await sendInitialProductivityStateOnWelcome()
     }
 

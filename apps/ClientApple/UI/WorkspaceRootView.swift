@@ -81,6 +81,7 @@ struct WorkspaceRootView: View {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
+                || store.activeGestureSheet != nil
                 || connectionCheckHost != nil
                 || cloudflareAuthHostname != nil
                 || store.upgradePromptReason != nil)
@@ -198,6 +199,20 @@ struct WorkspaceRootView: View {
         }
         .sheet(isPresented: unlockedSheetBinding($showingGroupManager)) {
             DeviceGroupManagerSheetView(store: store)
+        }
+        .sheet(
+            item: Binding(
+                get: { isPrivacyLocked ? nil : store.activeGestureSheet },
+                set: { next in
+                    if next == nil, !isPrivacyLocked {
+                        store.dismissGestureSheet(markFirstRunDismissed: true)
+                    }
+                }
+            )
+        ) { mode in
+            GestureGuideSheetView(mode: mode) {
+                store.dismissGestureSheet(markFirstRunDismissed: true)
+            }
         }
         .sheet(
             isPresented: Binding(
@@ -341,6 +356,7 @@ private extension WorkspaceRootView {
         cloudflareAuthHostname = nil
         store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
+        store.dismissGestureSheet(markFirstRunDismissed: false)
         store.upgradePromptReason = nil
     }
 

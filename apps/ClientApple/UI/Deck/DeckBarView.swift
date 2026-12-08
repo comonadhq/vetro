@@ -154,6 +154,11 @@ struct DeckMoreMenuButton: View {
             }
             Section {
                 Button {
+                    store.openGestureList()
+                } label: {
+                    Label("Touch Gestures", systemImage: "hand.draw")
+                }
+                Button {
                     store.toggleShortcutBar()
                 } label: {
                     Label(

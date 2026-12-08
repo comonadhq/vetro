@@ -459,20 +459,17 @@ extension TrackpadGestureEngine {
     static func detectSwipe(fingers: SwipeFingers, from start: CGPoint, to end: CGPoint) -> SwipeOutcome {
         let dx = end.x - start.x
         let dy = end.y - start.y
-        switch fingers {
-        case .three:
-            if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
-                return .action(dx < 0 ? .spaceRight : .spaceLeft)
-            }
-            if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
-                return .action(dy < 0 ? .missionControl : .appExpose)
-            }
-            return .none
-        case .four:
-            if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
-                return .action(dy < 0 ? .showApps : .showDesktop)
-            }
+        let direction: SwipeDirection
+        if abs(dx) >= abs(dy), abs(dx) >= swipeThresholdPoints {
+            direction = dx < 0 ? .left : .right
+        } else if abs(dy) > abs(dx), abs(dy) >= swipeThresholdPoints {
+            direction = dy < 0 ? .up : .down
+        } else {
             return .none
         }
+        guard let action = TouchGestureCatalog.swipeAction(for: fingers, direction: direction) else {
+            return .none
+        }
+        return .action(action)
     }
 }
