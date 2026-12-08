@@ -191,3 +191,70 @@ struct MacKeyboardKeyCapButtonStyle: ButtonStyle {
         return isSpecial != isPressed ? DeckPalette.specialKey.color : DeckPalette.key.color
     }
 }
+
+struct HoldableKeyboardKeyView<Overlay: View>: View {
+    let face: MacKeyboardKeyFace
+    let width: CGFloat
+    let height: CGFloat
+    let isActive: Bool
+    let spokenLabel: String
+    let accessibilityValue: String
+    let holdActionTitle: String
+    let frameReporter: Overlay
+    let onTouchDown: () -> Void
+    let onTouchUp: (Bool) -> Void
+    let onCancel: () -> Void
+    let onAccessibleTap: () -> Void
+    let onAccessibleHold: () -> Void
+
+    @GestureState private var isGestureActive = false
+    @State private var didCompleteGesture = false
+
+    var body: some View {
+        MacKeyboardKeyCapLabel(face: face, width: width, height: height)
+            .foregroundStyle(isActive ? Color.white : palette.textPrimary.color)
+            .background(
+                MacKeyboardKeyCapButtonStyle.fill(
+                    isSpecial: face.isSpecial,
+                    isActive: isActive,
+                    isPressed: isGestureActive
+                ),
+                in: .rect(cornerRadius: 7, style: .continuous)
+            )
+            .shadow(color: DeckPalette.keyShadow.color, radius: 0, x: 0, y: 1)
+            .background(frameReporter)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isGestureActive) { _, state, _ in
+                        state = true
+                    }
+                    .onEnded { value in
+                        didCompleteGesture = true
+                        let hitBounds = CGRect(origin: .zero, size: CGSize(width: width, height: height))
+                            .insetBy(dx: -12, dy: -12)
+                        onTouchUp(hitBounds.contains(value.location))
+                    }
+            )
+            .onChange(of: isGestureActive) { _, active in
+                if active {
+                    didCompleteGesture = false
+                    onTouchDown()
+                } else if !didCompleteGesture {
+                    onCancel()
+                }
+            }
+            .onDisappear {
+                onCancel()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+            .accessibilityLabel(spokenLabel)
+            .accessibilityValue(accessibilityValue)
+            .accessibilityAction {
+                onAccessibleTap()
+            }
+            .accessibilityAction(named: Text(holdActionTitle)) {
+                onAccessibleHold()
+            }
+    }
+}

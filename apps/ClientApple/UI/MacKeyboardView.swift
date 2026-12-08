@@ -20,7 +20,6 @@ struct MacKeyboardView: View {
     @AppStorage(MacKeyboardView.functionRowStorageKey) private var functionRow: FunctionRow = .systemActions
     @State private var holdEngine = ToolbarKeyHoldEngine()
     @State private var holdTasks: [String: Task<Void, Never>] = [:]
-    @State private var pressedHoldKeyIDs: Set<String> = []
 
     nonisolated static func accessibilityLabel(tapName: String, holdAction: ToolbarHoldAction) -> String {
         guard let holdPhrase = holdAction.spokenHoldPhrase else {
@@ -114,48 +113,28 @@ struct MacKeyboardView: View {
             .accessibilityValue(accessibilityValue(for: key.role))
             .accessibilityAddTraits(active ? .isSelected : [])
         } else {
-            let isPressed = pressedHoldKeyIDs.contains(key.id)
-            MacKeyboardKeyCapLabel(face: face, width: width, height: height)
-                .foregroundStyle(active ? Color.white : palette.textPrimary.color)
-                .background(
-                    MacKeyboardKeyCapButtonStyle.fill(
-                        isSpecial: face.isSpecial,
-                        isActive: active,
-                        isPressed: isPressed
-                    ),
-                    in: .rect(cornerRadius: 7, style: .continuous)
-                )
-                .shadow(color: DeckPalette.keyShadow.color, radius: 0, x: 0, y: 1)
-                .background(keyFrameReporter(for: face.frameName))
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in
-                            if pressedHoldKeyIDs.insert(key.id).inserted {
-                                handleHoldTouchDown(keyID: key.id, holdAction: holdAction)
-                            }
-                        }
-                        .onEnded { value in
-                            pressedHoldKeyIDs.remove(key.id)
-                            let hitBounds = CGRect(origin: .zero, size: CGSize(width: width, height: height))
-                                .insetBy(dx: -12, dy: -12)
-                            handleHoldTouchUp(
-                                keyID: key.id,
-                                role: key.role,
-                                widthClass: widthClass,
-                                insideBounds: hitBounds.contains(value.location)
-                            )
-                        }
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
-                .accessibilityLabel(spokenLabel)
-                .accessibilityValue(accessibilityValue(for: key.role))
-                .accessibilityAction {
-                    press(key.role, widthClass: widthClass)
-                }
-                .accessibilityAction(named: Text(holdAction.accessibilityActionTitle)) {
-                    performAccessibleHold(holdAction)
-                }
+            HoldableKeyboardKeyView(
+                face: face,
+                width: width,
+                height: height,
+                isActive: active,
+                spokenLabel: spokenLabel,
+                accessibilityValue: accessibilityValue(for: key.role),
+                holdActionTitle: holdAction.accessibilityActionTitle,
+                frameReporter: keyFrameReporter(for: face.frameName),
+                onTouchDown: { handleHoldTouchDown(keyID: key.id, holdAction: holdAction) },
+                onTouchUp: { insideBounds in
+                    handleHoldTouchUp(
+                        keyID: key.id,
+                        role: key.role,
+                        widthClass: widthClass,
+                        insideBounds: insideBounds
+                    )
+                },
+                onCancel: { handleHoldCancel(keyID: key.id) },
+                onAccessibleTap: { press(key.role, widthClass: widthClass) },
+                onAccessibleHold: { performAccessibleHold(holdAction) }
+            )
         }
     }
 
@@ -229,12 +208,23 @@ struct MacKeyboardView: View {
         }
     }
 
+    private func handleHoldCancel(keyID: String) {
+        holdTasks[keyID]?.cancel()
+        holdTasks.removeValue(forKey: keyID)
+        let effect = holdEngine.cancel(keyID: keyID)
+        guard effect != .none else {
+            return
+        }
+        Task { @MainActor in
+            await applyHoldEffect(effect)
+        }
+    }
+
     private func cancelAllActiveHolds() {
         for task in holdTasks.values {
             task.cancel()
         }
         holdTasks.removeAll()
-        pressedHoldKeyIDs.removeAll()
         let releasedModifiers = holdEngine.cancelAll()
         for modifier in releasedModifiers {
             Task { @MainActor in

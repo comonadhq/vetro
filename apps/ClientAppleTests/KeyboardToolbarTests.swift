@@ -246,4 +246,25 @@ struct KeyboardToolbarTests {
         let withoutHold = MacKeyboardView.accessibilityLabel(tapName: "Tab", holdAction: .none)
         #expect(withoutHold == "Tab")
     }
+
+    @Test("Cancelling an active key hold releases held modifier without firing a tap")
+    func cancelKeyReleasesHeldModifierWithoutTap() {
+        var engine = ToolbarKeyHoldEngine()
+        let start = ContinuousClock.now
+
+        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: start) == .none)
+        #expect(engine.cancel(keyID: "modifier-8-left") == .none)
+        #expect(engine.activeTouches.isEmpty)
+
+        #expect(engine.touchDown(keyID: "modifier-8-left", holdAction: .modifier(.command), at: start) == .none)
+        #expect(
+            engine.evaluateHold(
+                for: "modifier-8-left",
+                at: start.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
+            ) == .beginHeldModifier(.command)
+        )
+        #expect(engine.cancel(keyID: "modifier-8-left") == .endHeldModifier(.command))
+        #expect(engine.activeHeldModifiers.isEmpty)
+        #expect(engine.cancel(keyID: "modifier-8-left") == .none)
+    }
 }

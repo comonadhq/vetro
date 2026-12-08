@@ -86,6 +86,18 @@ struct ToolbarKeyHoldEngine: Equatable, Sendable {
         return insideBounds ? .performTap : .none
     }
 
+    mutating func cancel(keyID: String) -> ToolbarKeyHoldEffect {
+        guard let touch = activeTouches.removeValue(forKey: keyID) else {
+            return .none
+        }
+        if touch.hasTriggeredHold,
+           case let .modifier(modifier) = touch.holdAction,
+           !activeHeldModifiers.contains(modifier) {
+            return .endHeldModifier(modifier)
+        }
+        return .none
+    }
+
     mutating func cancelAll() -> [ToolbarModifierKey] {
         let released = activeHeldModifiers.sorted { $0.rawValue < $1.rawValue }
         activeTouches.removeAll()
