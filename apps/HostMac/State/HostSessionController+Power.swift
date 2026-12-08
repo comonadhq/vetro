@@ -191,7 +191,7 @@ extension HostSessionController {
         case .sessionUnavailable:
             return false
         case .inputDisabled, .hostDisarmed:
-            if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent, isViewOnly || isForcedViewOnly {
+            if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent {
                 if priorHolds.system || priorHolds.display {
                     acquireSessionHold(
                         for: sessionID,

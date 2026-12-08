@@ -281,6 +281,43 @@ struct HostPowerControlTests {
         await controller.stopHosting()
         await client.close()
     }
+
+    @Test("Disarmed sleep still restores prior holds and sends refusal even if view-only clears")
+    func disarmedSleepRestoresPriorHoldsAndSendsRefusalAfterViewOnlyClears() async throws {
+        let assertionPort = RecordingPowerAssertionPort()
+        let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: true)
+        let controller = try makeController(
+            assertionPort: assertionPort,
+            powerPort: powerPort,
+            accessibilityTrusted: true
+        )
+        let client = try await startPairedSession(on: controller)
+        let sessionID = try #require(controller.activeSessionID)
+        let arbiter = try #require(controller.sessionArbiter)
+        let triggered = Mutex(false)
+        assertionPort.setOnRelease {
+            let shouldTrigger = triggered.withLock { already in
+                if already { return false }
+                already = true
+                return true
+            }
+            guard shouldTrigger else { return }
+            MainActor.assumeIsolated {
+                controller.power.sleepGate.disarm()
+            }
+        }
+
+        let requestID = UUID()
+        await controller.handleSleepMac(requestID: requestID, sessionID: sessionID, on: arbiter)
+        assertionPort.setOnRelease(nil)
+
+        #expect(powerPort.sleepCallCount() == 0)
+        #expect(assertionPort.activeKinds() == [.systemIdleSleep, .displayIdleSleep])
+        let result = try await receivePowerActionResult(on: client)
+        #expect(result == PowerActionResult(requestID: requestID, action: .sleep, status: .refusedViewOnly))
+        await controller.stopHosting()
+        await client.close()
+    }
 }
 
 private extension HostPowerControlTests {
