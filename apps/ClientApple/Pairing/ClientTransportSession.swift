@@ -50,10 +50,12 @@ protocol ClientTransportSession: Sendable {
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError)
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame
+    func flushInboundAudio() async
     func close() async
 }
 
 extension ClientTransportSession {
+    func flushInboundAudio() async {}
     func pair(
         dualWSSEndpoint _: DualWebSocketEndpoint,
         hostPublicKey _: NoisePublicKey,
@@ -208,6 +210,10 @@ actor TailnetPathTransportSession: ClientTransportSession {
         try await base.receiveFrame()
     }
 
+    func flushInboundAudio() async {
+        await base.flushInboundAudio()
+    }
+
     func close() async {
         await base.close()
         await path.release()
@@ -356,6 +362,17 @@ actor LiveClientTransportSession: ClientTransportSession {
             try await wss.receiveFrame()
         case nil:
             throw .connectionClosed
+        }
+    }
+
+    func flushInboundAudio() async {
+        switch backend {
+        case let .quic(quic):
+            await quic.flushInboundAudio()
+        case let .dualWSS(wss):
+            await wss.flushInboundAudio()
+        case nil:
+            break
         }
     }
 

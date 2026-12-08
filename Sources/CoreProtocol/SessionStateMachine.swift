@@ -25,7 +25,7 @@ public enum SessionPhase: Equatable, Sendable {
 public enum SessionAction: Equatable, Sendable {
     case acceptControl(ControlMessage)
     case acceptInput(SurfaceInput)
-    case acceptMediaFrame(ChannelKind)
+    case acceptMedia(SessionMediaAction)
     case terminate(reason: String)
 }
 
@@ -96,7 +96,10 @@ public struct SessionStateMachine: Equatable, Sendable {
             let surfaceInput = try SurfaceInput.decode(frame.payload)
             return .acceptInput(surfaceInput)
         case .video, .audio, .bulk:
-            return .acceptMediaFrame(frame.channel)
+            if frame.channel == .bulk, !isNegotiated {
+                throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
+            }
+            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role))
         }
     }
 
@@ -123,7 +126,8 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardText, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest:
+             .clientSignInRequest, .clientActivity, .setAudioEnabled,
+             .audioState, .fileTransfer:
             return .acceptControl(message)
         }
     }
@@ -145,9 +149,11 @@ public struct SessionStateMachine: Equatable, Sendable {
         switch message {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled:
             true
-        case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled:
+        case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
+             .audioState, .fileTransfer:
             false
         }
     }
@@ -155,10 +161,12 @@ public struct SessionStateMachine: Equatable, Sendable {
     private func isAllowedOnClient(_ message: ControlMessage) -> Bool {
         switch message {
         case .welcome, .setInputEnabled, .displaysUpdated, .windowList,
-             .surfaceChanged, .ping, .pong, .clipboardText, .revokeSession:
+             .surfaceChanged, .ping, .pong, .clipboardText, .revokeSession,
+             .audioState, .fileTransfer:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
-             .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest:
+             .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled:
             false
         }
     }
@@ -167,7 +175,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         let isAllowedNow = switch message {
         case .hello, .welcome, .ping, .pong, .revokeSession:
             true
-        case .clientSignInRequest:
+        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .clipboardText, .configureVirtualDisplay, .displaysUpdated,

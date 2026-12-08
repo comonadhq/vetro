@@ -70,7 +70,7 @@ final class WorkspaceStore {
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
-    private(set) var isSceneActive = true
+    var isSceneActive = true
     private(set) var isModalPresented = false
     var isResponderFocused = true
     var lastErrorMessage: String?
@@ -110,6 +110,10 @@ final class WorkspaceStore {
     let videoRenderer: HardwareVideoRenderer
     let faceIDLockController: FaceIDLockController
     let privacyCoverCoordinator = WindowPrivacyCoverCoordinator()
+    let audioController: ClientAudioController
+    let fileDropSender: ClientFileDropSender
+    let productivityConfig: ClientProductivityConfiguration
+    var productivity = ClientProductivityState()
 
     var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
@@ -207,7 +211,9 @@ final class WorkspaceStore {
         tailnetSettings: ClientTailnetSettings = ClientTailnetSettings(),
         networkPathMonitor: (any NetworkPathMonitoring)? = SystemNetworkPathMonitor(),
         failoverConfig: FailoverConfiguration = .default,
-        surfaceRequestTimeout: Duration = .seconds(5)
+        surfaceRequestTimeout: Duration = .seconds(5),
+        audioController: ClientAudioController = ClientAudioController(),
+        productivityConfig: ClientProductivityConfiguration? = nil
     ) {
         self.hostStore = hostStore
         self.identityStore = identityStore
@@ -234,6 +240,17 @@ final class WorkspaceStore {
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
         self.surfaceRequestTimeout = surfaceRequestTimeout
+        let resolvedProductivity = productivityConfig
+            ?? ClientProductivityConfiguration(audioDefaults: enableBonjour ? .standard : nil)
+        self.audioController = audioController
+        self.productivityConfig = resolvedProductivity
+        fileDropSender = ClientFileDropSender(
+            creditTimeout: resolvedProductivity.fileDropCreditTimeout,
+            clock: resolvedProductivity.fileDropClock
+        )
+        productivity.isAudioEnabled = resolvedProductivity.audioDefaults?.bool(
+            forKey: ClientAudioPreference.storageKey
+        ) ?? false
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in
@@ -413,77 +430,5 @@ extension WorkspaceStore {
     func setModalPresented(_ presented: Bool) async {
         isModalPresented = presented
         await reconcileWorkspaceFocus(pauseReason: .modalPresented)
-    }
-
-    @discardableResult
-    func applyScenePhaseChangeSynchronously(
-        _ phase: ScenePhase,
-        targetWindows: [UIWindow]? = nil
-    ) -> Task<Void, Never>? {
-        switch phase {
-        case .active:
-            enqueueTailnetPolicy(presence: .foreground)
-            isSceneActive = true
-            faceIDLockController.handleSceneDidBecomeActive()
-            let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
-            if !faceIDLockController.shouldBlockVideoFrames {
-                privacyCoverCoordinator.removeCovers()
-                let focusTask: Task<Void, Never>?
-                if connectionState.isConnected {
-                    videoRenderer.handleSceneDidBecomeActive()
-                    focusTask = enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
-                } else {
-                    focusTask = nil
-                }
-                guard requiresSubscriptionCheck else {
-                    return focusTask
-                }
-                return Task { @MainActor [weak self] in
-                    await focusTask?.value
-                    await self?.refreshEntitlement()
-                }
-            }
-            return Task { @MainActor [weak self] in
-                await Task.yield()
-                guard let self else {
-                    return
-                }
-                if self.isSceneActive {
-                    self.privacyCoverCoordinator.removeCovers()
-                }
-                if requiresSubscriptionCheck {
-                    await self.refreshEntitlement()
-                }
-            }
-        case .inactive:
-            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
-        case .background:
-            enqueueTailnetPolicy(presence: .background)
-            return applyDeactivationPrivacy(didEnterBackground: true, targetWindows: targetWindows)
-        @unknown default:
-            return applyDeactivationPrivacy(didEnterBackground: false, targetWindows: targetWindows)
-        }
-    }
-
-    private func applyDeactivationPrivacy(
-        didEnterBackground: Bool,
-        targetWindows: [UIWindow]?
-    ) -> Task<Void, Never>? {
-        faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
-        if faceIDLockController.shouldBlockVideoFrames {
-            invalidateFailoverForLock()
-            videoRenderer.blankForPrivacy()
-            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
-        }
-        isSceneActive = false
-        if didEnterBackground, connectionState.isConnected {
-            videoRenderer.handleSceneDidEnterBackground()
-        }
-        return enqueueReconcileWorkspaceFocus(pauseReason: .sceneInactive)
-    }
-
-    func handleScenePhaseChange(_ phase: ScenePhase) async {
-        await applyScenePhaseChangeSynchronously(phase)?.value
-        await tailnetPolicyTail?.value
     }
 }

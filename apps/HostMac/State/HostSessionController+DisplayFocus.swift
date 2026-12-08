@@ -106,7 +106,7 @@ extension HostSessionController {
         await stopHosting(teardownDeadline: deadline)
     }
 
-    func markHostingStopped() -> (stopEpoch: UInt64, retiringSessionID: UUID?) {
+    func markHostingStopped() -> StoppedHostingSnapshot {
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         let retiringSessionID = activeSessionID
@@ -115,8 +115,8 @@ extension HostSessionController {
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
-        clearActiveSessionState()
-        return (hostingEpoch, retiringSessionID)
+        let grant = clearActiveSessionState()
+        return StoppedHostingSnapshot(epoch: hostingEpoch, sessionID: retiringSessionID, grant: grant)
     }
 
     func awaitPriorHostingStop(_ task: Task<Void, Never>?, deadline: ContinuousClock.Instant?) async {
@@ -128,33 +128,30 @@ extension HostSessionController {
         }
     }
 
-    func subDeadline(
-        within deadline: ContinuousClock.Instant,
-        cap: Duration = .milliseconds(150)
-    ) -> ContinuousClock.Instant {
-        let remaining = ContinuousClock.now.duration(to: deadline)
-        let budget = min(cap, remaining / 3)
+    func subDeadline(within deadline: ContinuousClock.Instant, cap: Duration = .milliseconds(150)) -> ContinuousClock
+        .Instant {
+        let budget = min(cap, ContinuousClock.now.duration(to: deadline) / 3)
         return ContinuousClock.now + max(.zero, budget)
     }
 
     func finishHostingStop(
-        stopEpoch: UInt64,
-        retiringSessionID: UUID?,
+        _ stopped: StoppedHostingSnapshot,
         deadline: ContinuousClock.Instant,
         boundFullShutdown: Bool
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
-        if let retiringSessionID {
+        let endSessionTask = Task { @MainActor [weak self] in
+            await self?.endSessionSerialized(nil, reason: .stopHosting)
+        }
+        _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
+        await stopProductivity(forSession: nil, revokedGrant: stopped.grant, until: subDeadline(within: deadline))
+        if let retiringSessionID = stopped.sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
             }
             _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
         }
-        let endSessionTask = Task { @MainActor [weak self] in
-            await self?.endSessionSerialized(nil, reason: .stopHosting)
-        }
-        _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
         let captureStopTask = Task { [captureCoordinator] in
             await captureCoordinator.stop()
         }
@@ -171,24 +168,30 @@ extension HostSessionController {
             await stopCloudflareTunnel()
             await server?.stop()
         }
-        if hostingEpoch == stopEpoch {
+        if hostingEpoch == stopped.epoch {
             clearActiveSessionState()
         }
     }
 
-    func retireSessionSurface(_ sessionID: UUID?, releaseInputReason: InputReleaseReason?) async {
+    func retireSessionSurface(
+        _ sessionID: UUID?,
+        releaseInputReason: InputReleaseReason?,
+        revokedGrant: DetachedFileWriteGrant? = nil
+    ) async {
         let deadline = ContinuousClock.now + .milliseconds(750)
-        if let sessionID {
-            let invalidateTask = Task { [virtualDisplayManager] in
-                await virtualDisplayManager.invalidateOwner(sessionID)
-            }
-            _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
-        }
+        let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
         if let releaseInputReason {
             let inputTask = Task { @MainActor [weak self] in
                 await self?.endSessionSerialized(sessionID, reason: releaseInputReason)
             }
             _ = await TeardownDeadline.wait(for: inputTask, until: subDeadline(within: deadline))
+        }
+        await stopProductivity(forSession: sessionID, revokedGrant: targetGrant, until: subDeadline(within: deadline))
+        if let sessionID {
+            let invalidateTask = Task { [virtualDisplayManager] in
+                await virtualDisplayManager.invalidateOwner(sessionID)
+            }
+            _ = await TeardownDeadline.wait(for: invalidateTask, until: subDeadline(within: deadline))
         }
         let captureStopTask = Task { [captureCoordinator] in
             await captureCoordinator.stop(ownerID: sessionID)

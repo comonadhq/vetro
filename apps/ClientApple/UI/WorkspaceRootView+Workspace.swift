@@ -135,7 +135,8 @@ extension WorkspaceRootView {
                     ),
                     onOpenInputCheck: { showingInputCheck = true },
                     onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                    onHideDeck: hideDeck
+                    onHideDeck: hideDeck,
+                    onOpenFileImporter: { showingFileImporter = true }
                 )
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(controlsFrame: $0) })
                 .frame(width: layout.controlsFrame.width, height: layout.controlsFrame.height)
@@ -181,7 +182,8 @@ extension WorkspaceRootView {
                         onOpenInputCheck: { showingInputCheck = true },
                         onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
                         onHideDeck: hideDeck,
-                        performTailnetAction: perform
+                        performTailnetAction: perform,
+                        onOpenFileImporter: { showingFileImporter = true }
                     )
                 }
             )
@@ -240,6 +242,39 @@ extension WorkspaceRootView {
         } else {
             nil
         }
+    }
+
+    func fileTransferBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: store.fileTransferProgress.symbolName)
+                .foregroundStyle(KitTint.blue.color)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if store.fileTransferProgress.canCancel {
+                Button("Cancel") {
+                    Task { await store.cancelActiveFileTransfer() }
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            } else if !store.fileTransferProgress.isActive {
+                Button("Dismiss") {
+                    store.dismissFileTransferProgress()
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
     }
 
     func surfaceNoticeBanner(_ message: String) -> some View {

@@ -5,6 +5,9 @@ extension ControlMessage {
         if try encodeCoreMessage(&writer) {
             return
         }
+        if try encodeProductivityMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -38,7 +41,8 @@ extension ControlMessage {
             writer.writeUInt8(Tag.clientSignInRequest.rawValue)
             try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
-             .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
+             .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             return false
         }
         return true
@@ -81,7 +85,8 @@ extension ControlMessage {
             writer.writeUInt8(Tag.requestSurfaceSync.rawValue)
             writer.writeUUID(requestID)
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             break
         }
     }
@@ -89,6 +94,9 @@ extension ControlMessage {
     static func decodeBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self {
         if let core = try decodeCoreBody(tag: tag, reader: &reader) {
             return core
+        }
+        if let productivity = try decodeProductivityBody(tag: tag, reader: &reader) {
+            return productivity
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -114,7 +122,8 @@ extension ControlMessage {
         case .clientSignInRequest:
             try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
-             .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
+             .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             nil
         }
     }
@@ -140,7 +149,8 @@ extension ControlMessage {
         case .requestSurfaceSync:
             return try .requestSurfaceSync(requestID: reader.readUUID())
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
-             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest:
+             .ping, .pong, .clipboardText, .revokeSession, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

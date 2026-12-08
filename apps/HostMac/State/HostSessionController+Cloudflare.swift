@@ -252,8 +252,8 @@ extension HostSessionController {
         if activeTransportKind.isCloudflareTunnel,
            let sessionID = activeSessionID {
             stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
             guard cloudflareEpoch == targetEpoch else {
                 return
             }
