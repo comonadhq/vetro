@@ -7,6 +7,11 @@ public enum VideoLatch: Equatable, Sendable {
     case needsKeyframe
 }
 
+public enum VideoQueuePolicy: Equatable, Sendable {
+    case singleSlotKeyframeLatch
+    case boundedFIFO(maxFrames: Int)
+}
+
 public enum MediaEnqueueOutcome: Equatable, Sendable {
     case queued
     case droppedVideoDelta
@@ -69,7 +74,8 @@ public struct MediaLaneQueues: Equatable, Sendable {
     private static let serviceOrder: [Lane] = [.audio, .video, .audio, .bulk]
 
     public let limits: MediaLaneLimits
-    private var video: PendingVideo?
+    public let videoPolicy: VideoQueuePolicy
+    private var video: [PendingVideo] = []
     private var audio: [WireFrame] = []
     private var audioBytes = 0
     private var bulk: [WireFrame] = []
@@ -80,22 +86,27 @@ public struct MediaLaneQueues: Equatable, Sendable {
     private var droppedAudio: UInt64 = 0
     public private(set) var latch: VideoLatch
 
-    public init(limits: MediaLaneLimits = .standard, initialLatch: VideoLatch = .streaming) {
+    public init(
+        limits: MediaLaneLimits = .standard,
+        initialLatch: VideoLatch = .streaming,
+        videoPolicy: VideoQueuePolicy = .singleSlotKeyframeLatch
+    ) {
         self.limits = limits
+        self.videoPolicy = videoPolicy
         latch = initialLatch
     }
 
     public var isEmpty: Bool {
-        video == nil && audio.isEmpty && bulk.isEmpty
+        video.isEmpty && audio.isEmpty && bulk.isEmpty
     }
 
     public var pendingVideoIsKeyframe: Bool {
-        video?.isKeyframe ?? false
+        video.contains { $0.isKeyframe }
     }
 
     public var snapshot: MediaLaneSnapshot {
         MediaLaneSnapshot(
-            pendingVideoFrames: video == nil ? 0 : 1,
+            pendingVideoFrames: video.count,
             pendingAudioPackets: audio.count,
             pendingBulkFrames: bulk.count,
             droppedVideoFrames: droppedVideo,
@@ -142,7 +153,7 @@ public struct MediaLaneQueues: Equatable, Sendable {
     }
 
     public mutating func removeAll() {
-        video = nil
+        video.removeAll()
         audio.removeAll()
         audioBytes = 0
         bulk.removeAll()
@@ -150,20 +161,29 @@ public struct MediaLaneQueues: Equatable, Sendable {
     }
 
     private mutating func enqueueVideo(_ frame: WireFrame, isKeyframe: Bool) -> MediaEnqueueOutcome {
+        switch videoPolicy {
+        case .singleSlotKeyframeLatch:
+            enqueueVideoSingleSlot(frame, isKeyframe: isKeyframe)
+        case let .boundedFIFO(maxFrames):
+            enqueueVideoBoundedFIFO(frame, isKeyframe: isKeyframe, maxFrames: maxFrames)
+        }
+    }
+
+    private mutating func enqueueVideoSingleSlot(_ frame: WireFrame, isKeyframe: Bool) -> MediaEnqueueOutcome {
         if isKeyframe {
-            if video != nil {
-                droppedVideo &+= 1
+            if !video.isEmpty {
+                droppedVideo &+= UInt64(video.count)
             }
-            video = PendingVideo(frame: frame, isKeyframe: true, gapEpoch: gapEpoch)
+            video = [PendingVideo(frame: frame, isKeyframe: true, gapEpoch: gapEpoch)]
             latch = .keyframeQueued
             return .queued
         }
-        switch (latch, video) {
+        switch (latch, video.first) {
         case (.streaming, nil):
-            video = PendingVideo(frame: frame, isKeyframe: false, gapEpoch: gapEpoch)
+            video = [PendingVideo(frame: frame, isKeyframe: false, gapEpoch: gapEpoch)]
             return .queued
         case (.streaming, .some):
-            video = nil
+            video.removeAll()
             droppedVideo &+= 2
             return markGap()
         case (.keyframeQueued, _):
@@ -173,6 +193,30 @@ public struct MediaLaneQueues: Equatable, Sendable {
             droppedVideo &+= 1
             return .droppedVideoDelta
         }
+    }
+
+    private mutating func enqueueVideoBoundedFIFO(
+        _ frame: WireFrame,
+        isKeyframe: Bool,
+        maxFrames: Int
+    ) -> MediaEnqueueOutcome {
+        let cap = max(1, maxFrames)
+        if video.count < cap {
+            video.append(PendingVideo(frame: frame, isKeyframe: isKeyframe, gapEpoch: gapEpoch))
+            return .queued
+        }
+        if isKeyframe {
+            video.removeFirst()
+            droppedVideo &+= 1
+            while let head = video.first, !head.isKeyframe {
+                video.removeFirst()
+                droppedVideo &+= 1
+            }
+            video.append(PendingVideo(frame: frame, isKeyframe: true, gapEpoch: gapEpoch))
+            return .queued
+        }
+        droppedVideo &+= 1
+        return .droppedVideoDelta
     }
 
     private mutating func markGap() -> MediaEnqueueOutcome {
@@ -212,11 +256,11 @@ public struct MediaLaneQueues: Equatable, Sendable {
     private mutating func take(_ lane: Lane) -> WireFrame? {
         switch lane {
         case .video:
-            guard let pending = video else {
+            guard !video.isEmpty else {
                 return nil
             }
-            video = nil
-            if pending.isKeyframe {
+            let pending = video.removeFirst()
+            if case .singleSlotKeyframeLatch = videoPolicy, pending.isKeyframe {
                 latch = pending.gapEpoch == gapEpoch ? .streaming : .needsKeyframe
             }
             return pending.frame

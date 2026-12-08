@@ -26,7 +26,7 @@ public actor ClientQuicTransport {
     var pendingConnection: NWConnection?
     var transport: TransportSession?
     var inboundControlQueue: [WireFrame] = []
-    var inboundMediaQueues = MediaLaneQueues()
+    var inboundMediaQueues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 8))
     var outboundControlQueue: [QueuedOutboundControl] = []
     var outboundMediaQueues = MediaLaneQueues()
     var inboundWaiters: [InboundWaiter] = []

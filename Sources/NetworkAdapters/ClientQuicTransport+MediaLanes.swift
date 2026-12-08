@@ -10,7 +10,7 @@ extension ClientQuicTransport {
         self.channel = channel
         self.transport = transport
         inboundControlQueue.removeAll()
-        inboundMediaQueues = MediaLaneQueues()
+        inboundMediaQueues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 8))
         outboundControlQueue.removeAll()
         outboundMediaQueues = MediaLaneQueues()
         inboundTerminalError = nil

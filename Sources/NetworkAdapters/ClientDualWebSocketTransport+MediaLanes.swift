@@ -123,7 +123,7 @@ extension ClientDualWebSocketTransport {
     }
 
     func resetMediaLaneState() {
-        inboundMediaQueues = MediaLaneQueues()
+        inboundMediaQueues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: maxPendingMediaFrames))
         outboundMediaQueues = MediaLaneQueues()
         resumeOutboundMediaWaiter()
         failOutboundBulkWaiters(with: .connectionClosed)

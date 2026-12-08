@@ -134,4 +134,36 @@ struct MediaLaneQueuesTests {
         #expect(queues.dequeue()?.channel == .bulk)
         #expect(queues.dequeue() == nil)
     }
+
+    @Test("Bounded FIFO video policy delivers back-to-back keyframe and delta without latching needsKeyframe")
+    func boundedFIFOVideoPolicyPreservesKeyframesAndRecoversWithoutPermanentLatch() throws {
+        var queues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 2))
+        let kf1 = try WireFrame(channel: .video, payload: Data([1]))
+        let delta2 = try WireFrame(channel: .video, payload: Data([2]))
+        let delta3 = try WireFrame(channel: .video, payload: Data([3]))
+        let delta4 = try WireFrame(channel: .video, payload: Data([4]))
+        let kf5 = try WireFrame(channel: .video, payload: Data([5]))
+        let kf6 = try WireFrame(channel: .video, payload: Data([6]))
+
+        #expect(queues.enqueue(kf1, isKeyframe: true) == .queued)
+        #expect(queues.enqueue(delta2, isKeyframe: false) == .queued)
+        #expect(queues.snapshot.pendingVideoFrames == 2)
+        #expect(queues.enqueue(delta3, isKeyframe: false) == .droppedVideoDelta)
+        #expect(queues.latch == .streaming)
+        #expect(queues.pendingVideoIsKeyframe == true)
+
+        #expect(queues.dequeue()?.payload == Data([1]))
+        #expect(queues.enqueue(delta4, isKeyframe: false) == .queued)
+        #expect(queues.dequeue()?.payload == Data([2]))
+        #expect(queues.dequeue()?.payload == Data([4]))
+
+        #expect(queues.enqueue(kf1, isKeyframe: true) == .queued)
+        #expect(queues.enqueue(delta2, isKeyframe: false) == .queued)
+        #expect(queues.enqueue(kf5, isKeyframe: true) == .queued)
+        #expect(queues.snapshot.pendingVideoFrames == 1)
+        #expect(queues.enqueue(kf6, isKeyframe: true) == .queued)
+        #expect(queues.dequeue()?.payload == Data([5]))
+        #expect(queues.dequeue()?.payload == Data([6]))
+        #expect(queues.isEmpty)
+    }
 }

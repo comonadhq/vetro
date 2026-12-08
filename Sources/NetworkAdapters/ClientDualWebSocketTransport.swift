@@ -162,6 +162,7 @@ public actor ClientDualWebSocketTransport {
     ) {
         self.clientStaticKey = clientStaticKey
         self.maxPendingMediaFrames = max(1, maxPendingMediaFrames)
+        inboundMediaQueues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: max(1, maxPendingMediaFrames)))
         self.heartbeatPolicy = heartbeatPolicy
     }
 

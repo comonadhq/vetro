@@ -18,7 +18,7 @@ extension HostSessionArbiter {
             try await enqueueQuicBulkFrame(frame, forSession: sessionID)
             return
         }
-        var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues()
+        var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 2))
         let isKeyframe = frame.channel == .video ? Self.isVideoKeyframe(frame) : false
         let outcome = queues.enqueue(frame, isKeyframe: isKeyframe)
         quicMediaQueues[sessionID] = queues
@@ -83,7 +83,7 @@ extension HostSessionArbiter {
             else {
                 throw .connectionClosed
             }
-            var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues()
+            var queues = quicMediaQueues[sessionID] ?? MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 2))
             let outcome = queues.enqueue(frame, isKeyframe: false)
             quicMediaQueues[sessionID] = queues
             switch outcome {
