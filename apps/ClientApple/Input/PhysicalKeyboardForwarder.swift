@@ -102,6 +102,13 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         return releasedEvents
     }
 
+    mutating func clearUnsentPhysicalKeyDown(_ scancode: UInt16) {
+        physicalHeldScancodes.remove(scancode)
+        if physicalHeldScancodes.isEmpty {
+            physicalModifiers = []
+        }
+    }
+
     mutating func resumeForwarding() {
         isForwardingPaused = false
         lastPauseReason = nil

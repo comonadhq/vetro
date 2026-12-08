@@ -179,6 +179,11 @@ extension WorkspaceStore {
             try? await transport.sendFrame(frame)
         case let .ordinaryInput(event, frame, surfaceRevision, scrollTag):
             guard shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: scrollTag) else {
+                if case let .key(scancode, isDown: true, _) = event,
+                   !dispatchedHeldScancodes.contains(scancode),
+                   readyInputSurfaceRevision == nil {
+                    keyboardForwarder.clearUnsentPhysicalKeyDown(scancode)
+                }
                 return
             }
             recordDispatchedInput(event, scrollSource: scrollTag.activeSource)

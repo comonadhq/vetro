@@ -72,8 +72,16 @@
       "obligation": "TOOLBAR-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+DisplayFocus.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
       "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
       "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Outbound.swift",
+      "obligation": "TOOLBAR-1"
     },
     {
       "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
