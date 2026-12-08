@@ -3,12 +3,17 @@ import Foundation
 
 extension TrackpadDotField {
     mutating func clearDisplacements() {
+        var anyEnergy = false
         for index in dots.indices {
             dots[index].offsetX = 0
             dots[index].offsetY = 0
             dots[index].velocityX = 0
             dots[index].velocityY = 0
+            if dots[index].energy > 0 {
+                anyEnergy = true
+            }
         }
+        hasResidualState = anyEnergy
     }
 
     mutating func rebuildLattice() {

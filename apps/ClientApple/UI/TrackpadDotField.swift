@@ -137,12 +137,14 @@ struct TrackpadDotField: Equatable, Sendable {
         }
         bounds = newBounds
         rebuildLattice()
-        if !activeTouches.isEmpty {
-            for touch in activeTouches.values {
-                seedInitialEnergy(at: touch.location)
-            }
-            hasResidualState = true
+        hasResidualState = false
+        guard !dots.isEmpty, !activeTouches.isEmpty else {
+            return
         }
+        for touch in activeTouches.values {
+            seedInitialEnergy(at: touch.location)
+        }
+        hasResidualState = dots.contains { $0.energy > 0 }
     }
 
     mutating func touchBegan(id: TrackpadDotTouchID, at location: CGPoint) {

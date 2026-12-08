@@ -188,4 +188,31 @@ struct TrackpadDotFieldTests {
     private func distance(_ lhs: CGPoint, _ rhs: CGPoint) -> CGFloat {
         hypot(lhs.x - rhs.x, lhs.y - rhs.y)
     }
+
+    @Test("Resizing an idle fading field or enabling Reduced Motion clears stale residual animation state")
+    func resizeAndReducedMotionClearStaleResidualState() {
+        var resizedField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        resizedField.setPreviewTouch(CGPoint(x: 160, y: 100))
+        resizedField.touchBegan(id: .finger(1), at: CGPoint(x: 160, y: 100))
+        resizedField.touchEnded(id: .finger(1))
+        #expect(resizedField.isAnimating)
+
+        resizedField.resize(to: CGSize(width: 360, height: 200))
+        #expect(resizedField.isAnimating == false)
+        #expect(!resizedField.visibleDots().isEmpty)
+
+        var displacedOnlyField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        displacedOnlyField.touchBegan(id: .finger(1), at: CGPoint(x: 100, y: 100))
+        displacedOnlyField.touchMoved(id: .finger(1), to: CGPoint(x: 100, y: 100))
+        displacedOnlyField.touchMoved(id: .finger(1), to: CGPoint(x: 118, y: 100))
+        displacedOnlyField.step(dt: 1.0 / 60.0)
+        displacedOnlyField.touchEnded(id: .finger(1))
+        for index in displacedOnlyField.dots.indices {
+            displacedOnlyField.dots[index].energy = 0
+        }
+        #expect(displacedOnlyField.isAnimating)
+
+        displacedOnlyField.isReducedMotion = true
+        #expect(displacedOnlyField.isAnimating == false)
+    }
 }
