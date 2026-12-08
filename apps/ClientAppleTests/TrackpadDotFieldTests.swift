@@ -243,4 +243,25 @@ struct TrackpadDotFieldTests {
         #expect(!settledDots.isEmpty)
         #expect(settledDots.allSatisfy { $0.position == $0.restPosition })
     }
+
+    @Test("Dropping one pinch contact does not inject a cross-pad drag pull on the surviving contact")
+    func pinchContactDropAvoidsCrossPadDragPull() throws {
+        let renderer = TrackpadDotFieldRenderer(isReduceMotionEnabled: { false })
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
+        renderer.attach(to: host)
+        renderer.updateLayout(bounds: host.bounds, previewPoint: nil)
+
+        let left = CGPoint(x: 80, y: 100)
+        let right = CGPoint(x: 240, y: 100)
+        renderer.syncPinchPoints([left, right], isBegan: true)
+        renderer.stepFrame(dt: 1.0 / 60.0)
+
+        renderer.syncPinchPoints([right], isBegan: false)
+        renderer.stepFrame(dt: 1.0 / 60.0)
+
+        let rightDot = try #require(
+            renderer.field.visibleDots().min { distance($0.restPosition, right) < distance($1.restPosition, right) }
+        )
+        #expect(abs(rightDot.position.x - rightDot.restPosition.x) < 1.5)
+    }
 }

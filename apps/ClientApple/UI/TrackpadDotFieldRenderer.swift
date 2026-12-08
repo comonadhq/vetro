@@ -119,22 +119,19 @@ final class TrackpadDotFieldRenderer {
         syncDisplayLink()
     }
 
-    func syncPinchTouches(from recognizer: UIPinchGestureRecognizer, in view: UIView, isActive: Bool) {
-        guard isActive, recognizer.state == .began || recognizer.state == .changed else {
+    func syncPinchPoints(_ points: [CGPoint], isBegan: Bool) {
+        guard !points.isEmpty else {
             endPinchTouches()
             return
         }
-        let count = recognizer.numberOfTouches
-        if count < activePinchTouchCount {
-            touchesEnded((count ..< activePinchTouchCount).map(TrackpadDotTouchID.pinch))
-        }
-        let points = (0 ..< count).map { (TrackpadDotTouchID.pinch($0), recognizer.location(ofTouch: $0, in: view)) }
-        if recognizer.state == .began || activePinchTouchCount == 0 {
-            touchesBegan(points)
+        let samples = points.enumerated().map { (TrackpadDotTouchID.pinch($0.offset), $0.element) }
+        if isBegan || points.count != activePinchTouchCount {
+            endPinchTouches()
+            touchesBegan(samples)
         } else {
-            touchesMoved(points)
+            touchesMoved(samples)
         }
-        activePinchTouchCount = count
+        activePinchTouchCount = points.count
     }
 
     func endPinchTouches() {

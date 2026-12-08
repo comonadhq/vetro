@@ -255,7 +255,12 @@ final class TrackpadControlUIView: UIView {
 
     @objc private func handleTrackpadPinch(_ recognizer: UIPinchGestureRecognizer) {
         handleContentPinch(state: recognizer.state, scale: recognizer.scale)
-        dotRenderer.syncPinchTouches(from: recognizer, in: self, isActive: contentPinchTracker.isActive)
+        let isActivePinch = contentPinchTracker.isActive
+            && (recognizer.state == .began || recognizer.state == .changed)
+        let points = isActivePinch
+            ? (0 ..< recognizer.numberOfTouches).map { recognizer.location(ofTouch: $0, in: self) }
+            : []
+        dotRenderer.syncPinchPoints(points, isBegan: recognizer.state == .began)
     }
 
     func handleContentPinch(state: UIGestureRecognizer.State, scale: CGFloat) {
