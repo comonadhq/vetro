@@ -348,6 +348,10 @@ private extension AuthenticatedRejectionTests {
             PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         ])
         let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore, defaultInputEnabled: true)
+        let negotiated = Mutex<Set<UUID>>([])
+        await arbiter.setFrameHandler { sessionID, action, _ in
+            if case .acceptControl(.hello) = action { negotiated.withLock { _ = $0.insert(sessionID) } }
+        }
         let server = HostQuicServer(arbiter: arbiter)
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
@@ -369,7 +373,7 @@ private extension AuthenticatedRejectionTests {
             protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
         ).encode()
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
-        try await Task.sleep(for: .milliseconds(30))
+        try await awaitNegotiatedSession(firstID, in: { negotiated.withLock { $0.contains(firstID) } })
 
         #expect(await arbiter.tryPerformSleepForActiveSession(
             sessionID: firstID, performIfAuthorized: { nil }
@@ -378,10 +382,10 @@ private extension AuthenticatedRejectionTests {
         let second = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await second.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
         defer { Task { await second.close() } }
-        try await second.sendFrame(WireFrame(channel: .control, payload: hello))
-        try await Task.sleep(for: .milliseconds(30))
         let secondID = try #require(await arbiter.activeSessionID)
         #expect(secondID != firstID)
+        try await second.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(secondID, in: { negotiated.withLock { $0.contains(secondID) } })
 
         #expect(await arbiter.tryPerformSleepForActiveSession(
             sessionID: firstID, performIfAuthorized: { runSleep() }
@@ -391,5 +395,13 @@ private extension AuthenticatedRejectionTests {
             sessionID: secondID, performIfAuthorized: { runSleep() }
         ) == .sleepAccepted)
         #expect(calls.withLock { $0 } == 1)
+    }
+
+    private func awaitNegotiatedSession(_: UUID, in check: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !check(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(check())
     }
 }
