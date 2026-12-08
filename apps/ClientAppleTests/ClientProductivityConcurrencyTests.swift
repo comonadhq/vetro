@@ -110,6 +110,48 @@ struct ClientProductivityConcurrencyTests {
         #expect(coordinator.currentMode == .inactive)
         #expect(applier.appliedModes == [.playAndRecord, .inactive])
     }
+
+    @Test("Privacy Lock during a stalled foreground send drops the queued clipboard enable")
+    func privacyLockDuringForegroundSendDropsQueuedClipboardEnable() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let pasteboard = FakeClientPasteboard()
+        let lockController = FaceIDLockController(
+            authPort: StubDictationBiometricPort(succeeds: true),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        lockController.setLockEnabled(true)
+
+        let (store, record) = try await makePreparedStore(
+            transport: transport,
+            pasteboard: pasteboard,
+            faceIDLockController: lockController,
+            initialClipboardSyncEnabled: true
+        )
+        defer { Task { await store.disconnect(reason: "test done") } }
+
+        try await store.connect(to: record)
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 1))
+        })
+
+        await store.handleScenePhaseChange(.background)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
+
+        await store.handleScenePhaseChange(.active)
+        await transport.pauseNextClientActivitySend()
+        let unlockTask = Task { await store.unlockWithFaceID() }
+        await transport.waitUntilClientActivitySendPaused()
+
+        let relockTask = store.applyScenePhaseChangeSynchronously(.background)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
+
+        await transport.resumePausedClientActivitySend()
+        _ = await unlockTask.value
+        await relockTask?.value
+
+        let sentGen2 = await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 2))
+        #expect(!sentGen2)
+    }
 }
 
 private extension ClientProductivityConcurrencyTests {

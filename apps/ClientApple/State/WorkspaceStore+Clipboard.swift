@@ -47,7 +47,7 @@ extension WorkspaceStore {
                 return
             }
             let generation = nextClipboardSyncGeneration(activate: true)
-            await sendControlMessage(.setClipboardSync(enabled: true, generation: generation))
+            await sendClipboardEnableControl(generation: generation)
         } else {
             let generation = nextClipboardSyncGeneration(activate: false)
             await sendControlMessage(.setClipboardSync(enabled: false, generation: generation))

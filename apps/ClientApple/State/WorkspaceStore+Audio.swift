@@ -158,20 +158,18 @@ extension WorkspaceStore {
         }
         let activity = policy.effectiveActivity
         let shouldRenew = policy.shouldPlayAudio
-        var messages: [ControlMessage] = [.clientActivity(activity)]
+        var entries: [OutboundFrameEntry] = []
+        if let payload = try? ControlMessage.clientActivity(activity).encode(),
+           let frame = try? WireFrame(channel: .control, payload: payload) {
+            entries.append(.control(frame, onResult: nil))
+        }
         if activity == .foreground,
            productivity.isClipboardSyncEnabled,
            productivity.activeClipboardSyncGeneration == 0 {
             let generation = nextClipboardSyncGeneration(activate: true)
-            messages.append(.setClipboardSync(enabled: true, generation: generation))
-        }
-        let entries: [OutboundFrameEntry] = messages.compactMap { message in
-            guard let payload = try? message.encode(),
-                  let frame = try? WireFrame(channel: .control, payload: payload)
-            else {
-                return nil
+            if let entry = makeClipboardEnableEntry(generation: generation) {
+                entries.append(entry)
             }
-            return .control(frame, onResult: nil)
         }
         let token = activeSessionToken
         let sendTask = enqueueOrderedFrames(entries, transport: transport, token: token)
@@ -207,7 +205,7 @@ extension WorkspaceStore {
            currentClipboardPolicy.effectiveActivity == .foreground,
            productivity.activeClipboardSyncGeneration == 0 {
             let generation = nextClipboardSyncGeneration(activate: true)
-            await sendControlMessage(.setClipboardSync(enabled: true, generation: generation))
+            await sendClipboardEnableControl(generation: generation)
         }
         guard activeSessionToken == sessionToken, connectionState.isConnected else {
             return
