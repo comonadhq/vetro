@@ -190,19 +190,14 @@ private func resolveDeadlineOutcome<Value: Sendable>(
     _ first: SocketDeadlineRaceResult<Value>?,
     didTimeOut: Bool
 ) -> Result<Value, NetworkAdapterError> {
+    if didTimeOut {
+        return .failure(.requestTimedOut)
+    }
     switch first {
     case let .completed(outcome):
-        if didTimeOut {
-            .failure(.requestTimedOut)
-        } else {
-            outcome
-        }
+        return outcome
     case .timedOut, nil:
-        if Task.isCancelled {
-            .failure(.connectionClosed)
-        } else {
-            .failure(.requestTimedOut)
-        }
+        return Task.isCancelled ? .failure(.connectionClosed) : .failure(.requestTimedOut)
     }
 }
 

@@ -1,3 +1,4 @@
+import Synchronization
 import Testing
 @testable import NetworkAdapters
 
@@ -30,6 +31,36 @@ struct SocketSendDeadlineTests {
         sender.cancel()
         await gate.open()
         await #expect(throws: NetworkAdapterError.connectionClosed) {
+            try await sender.value
+        }
+    }
+
+    @Test("S25: Timeout callback cancelling the caller still reports requestTimedOut when timer wins")
+    func timeoutCallbackCancellingCallerStillReportsRequestTimedOut() async {
+        let gate = SendGate()
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: {
+            Task {
+                try? await Task.sleep(for: .milliseconds(25))
+                await gate.open()
+            }
+        })
+        let taskHandle = Mutex<Task<Void, Error>?>(nil)
+        let sender = Task {
+            try await sendWithSocketDeadline(
+                deadlineFromNow(seconds: 0.03),
+                lifetime: lifetime,
+                onTimeout: {
+                    taskHandle.withLock { $0?.cancel() }
+                },
+                send: {
+                    await gate.holdUntilOpened()
+                    throw NetworkAdapterError.connectionClosed
+                }
+            )
+        }
+        taskHandle.withLock { $0 = sender }
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
             try await sender.value
         }
     }
