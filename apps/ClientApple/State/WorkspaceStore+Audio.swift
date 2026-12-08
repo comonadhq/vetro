@@ -153,35 +153,37 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .backgrounded)
             productivity.activeClipboardSyncGeneration = 0
         }
-        guard connectionState.isConnected else {
+        guard connectionState.isConnected, let transport = activeTransport else {
             return nil
         }
         let activity = policy.effectiveActivity
         let shouldRenew = policy.shouldPlayAudio
-        let clipboardResumeGeneration: UInt64? = if activity == .foreground,
-                                                    productivity.isClipboardSyncEnabled,
-                                                    productivity.activeClipboardSyncGeneration == 0 {
-            nextClipboardSyncGeneration(activate: true)
-        } else {
-            nil
+        var messages: [ControlMessage] = [.clientActivity(activity)]
+        if activity == .foreground,
+           productivity.isClipboardSyncEnabled,
+           productivity.activeClipboardSyncGeneration == 0 {
+            let generation = nextClipboardSyncGeneration(activate: true)
+            messages.append(.setClipboardSync(enabled: true, generation: generation))
+        }
+        let entries: [OutboundFrameEntry] = messages.compactMap { message in
+            guard let payload = try? message.encode(),
+                  let frame = try? WireFrame(channel: .control, payload: payload)
+            else {
+                return nil
+            }
+            return .control(frame, onResult: nil)
         }
         let token = activeSessionToken
-        let transport = activeTransport
+        let sendTask = enqueueOrderedFrames(entries, transport: transport, token: token)
         return Task { @MainActor [weak self] in
             if !shouldRenew {
-                await transport?.flushInboundAudio()
+                await transport.flushInboundAudio()
             }
+            await sendTask?.value
             guard let self, self.activeSessionToken == token, self.connectionState.isConnected else {
                 return
             }
-            await self.sendControlMessage(.clientActivity(activity))
-            if let clipboardResumeGeneration,
-               self.activeSessionToken == token,
-               self.connectionState.isConnected,
-               self.productivity.activeClipboardSyncGeneration == clipboardResumeGeneration {
-                await self.sendControlMessage(.setClipboardSync(enabled: true, generation: clipboardResumeGeneration))
-            }
-            if shouldRenew {
+            if shouldRenew, self.currentAudioPolicy.shouldPlayAudio {
                 self.startAudioLeaseRenewalIfNeeded()
             }
         }

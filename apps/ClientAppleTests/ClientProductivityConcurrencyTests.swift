@@ -52,6 +52,46 @@ struct ClientProductivityConcurrencyTests {
             await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 1))
         })
     }
+
+    @Test("Audio flush never reorders a background control after a later foreground resume")
+    func audioFlushNeverReordersBackgroundAfterForeground() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let pasteboard = FakeClientPasteboard()
+        let (store, record) = try await makePreparedStore(
+            transport: transport,
+            pasteboard: pasteboard,
+            initialClipboardSyncEnabled: true
+        )
+        store.productivity.isAudioEnabled = true
+        defer { Task { await store.disconnect(reason: "test done") } }
+
+        try await store.connect(to: record)
+        #expect(await waitUntilCondition {
+            await transport.sentControls.contains(.setClipboardSync(enabled: true, generation: 1))
+        })
+
+        await transport.pauseNextAudioFlush()
+        let backgroundTask = store.applyScenePhaseChangeSynchronously(.background)
+        await transport.waitUntilAudioFlushPaused()
+
+        await store.handleScenePhaseChange(.active)
+        await transport.resumePausedAudioFlush()
+        await backgroundTask?.value
+
+        let ordered = await transport.sentControls.filter {
+            switch $0 {
+            case .clientActivity, .setClipboardSync:
+                true
+            default:
+                false
+            }
+        }
+        #expect(Array(ordered.suffix(3)) == [
+            .clientActivity(.background),
+            .clientActivity(.foreground),
+            .setClipboardSync(enabled: true, generation: 2)
+        ])
+    }
 }
 
 private extension ClientProductivityConcurrencyTests {
