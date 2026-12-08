@@ -93,6 +93,26 @@ struct HostGestureShortcutTests {
         } else {
             Issue.record("Expected failed result on malformed plist entry, got \(malformedResult)")
         }
+
+        let unrelatedOnlyPlist: [String: Any] = [
+            "64": ["enabled": 1, "value": ["parameters": [32, 49, 0x100000], "type": "standard"]]
+        ]
+        let unrelatedResult = HostGestureShortcutChecker.evaluate(
+            HostGestureShortcutChecker.parseHotKeysDictionary(unrelatedOnlyPlist)
+        )
+        if case .failed = unrelatedResult {
+        } else {
+            Issue.record("Expected failed result when only unrelated entries exist, got \(unrelatedResult)")
+        }
+
+        var partialEntries = Self.matchingEntries()
+        partialEntries.removeValue(forKey: 36)
+        let partialResult = HostGestureShortcutChecker.evaluate(.success(partialEntries))
+        if case let .failed(message) = partialResult {
+            #expect(message.contains("Show Desktop"))
+        } else {
+            Issue.record("Expected incomplete check failure when Show Desktop entry is missing, got \(partialResult)")
+        }
     }
 
     @Test("Opening Settings checks shortcuts, and a dismissed warning reopens from the Host UI")

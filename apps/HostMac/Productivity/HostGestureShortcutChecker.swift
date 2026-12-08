@@ -143,8 +143,10 @@ enum HostGestureShortcutChecker {
         }
 
         var warnings: [HostGestureShortcutWarning] = []
+        var missingGestureNames: [String] = []
         for spec in checkedSpecs {
             guard let entry = entries[spec.symbolicHotKeyID] else {
+                missingGestureNames.append(spec.gestureName)
                 continue
             }
             guard entry.isEnabled, let keyCode = entry.virtualKeyCode, keyCode != unassignedKeyCode else {
@@ -171,6 +173,10 @@ enum HostGestureShortcutChecker {
                 ))
             }
         }
+        if !missingGestureNames.isEmpty {
+            let names = missingGestureNames.joined(separator: ", ")
+            return .failed("Could not verify macOS keyboard shortcut settings for \(names).")
+        }
         return warnings.isEmpty ? .allMatching : .warnings(warnings)
     }
 
@@ -191,9 +197,6 @@ enum HostGestureShortcutChecker {
             case let .failure(error):
                 return .failure(error)
             }
-        }
-        if parsed.isEmpty {
-            return .success(defaultMatchingEntries())
         }
         return .success(parsed)
     }
