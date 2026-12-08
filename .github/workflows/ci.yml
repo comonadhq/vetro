@@ -155,6 +155,7 @@ jobs:
       - name: Run VetroClient tests
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
           INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
           if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then
@@ -206,6 +207,7 @@ jobs:
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/storeKitSellsPersonalAtCurrentPrices()'
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
           INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
           if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then
