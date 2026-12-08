@@ -20,6 +20,7 @@ struct HostProductivityState {
     var audioLeaseTask: Task<Void, Never>?
     var audioPipeline: SystemAudioPipeline?
     var fileReceiver: HostFileReceiver?
+    var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []
     var bulkQueueEpoch: UInt64 = 0
     var bulkDispatchTask: Task<Void, Never>?

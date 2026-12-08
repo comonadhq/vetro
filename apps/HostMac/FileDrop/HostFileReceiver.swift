@@ -15,6 +15,7 @@ actor HostFileReceiver {
     private var stagedBytes: UInt64 = 0
     private var stagingURL: URL?
     private var activeSessionID: UUID?
+    private var activeCommitGate: CommitAuthorityGate?
     private var transferEpoch: UInt64 = 0
 
     init(staging: any DownloadsStaging, sendStatus: @escaping StatusSink) {
@@ -22,11 +23,21 @@ actor HostFileReceiver {
         self.sendStatus = sendStatus
     }
 
-    func receive(_ frame: BulkFrame, sessionID: UUID, authority: FileWriteAuthority) async {
-        let step = ledger.apply(frame, authority: authority)
+    func receive(
+        _ frame: BulkFrame,
+        sessionID: UUID,
+        authority: FileWriteAuthority,
+        commitGate: CommitAuthorityGate? = nil
+    ) async {
+        let effectiveAuthority: FileWriteAuthority = if let commitGate, commitGate.isRevoked {
+            .blocked
+        } else {
+            authority
+        }
+        let step = ledger.apply(frame, authority: effectiveAuthority)
         switch step {
         case let .openStaging(offer, grant):
-            await handleOpenStaging(offer: offer, grant: grant, sessionID: sessionID)
+            await handleOpenStaging(offer: offer, grant: grant, sessionID: sessionID, commitGate: commitGate)
         case let .append(chunk, grant):
             await handleAppend(chunk: chunk, grant: grant, sessionID: sessionID)
         case let .verifyAndCommit(offer):
@@ -64,15 +75,29 @@ actor HostFileReceiver {
         }
     }
 
-    private func handleOpenStaging(offer: FileOffer, grant: FileTransferStatus, sessionID: UUID) async {
+    private func handleOpenStaging(
+        offer: FileOffer,
+        grant: FileTransferStatus,
+        sessionID: UUID,
+        commitGate: CommitAuthorityGate?
+    ) async {
+        let gate = commitGate ?? CommitAuthorityGate()
+        guard !gate.isRevoked else {
+            _ = ledger.revoke(.viewOnly)
+            await discardStagingAndReset()
+            await sendStatus(.failed(offer.transferID, .viewOnly), sessionID)
+            return
+        }
         transferEpoch &+= 1
         let epoch = transferEpoch
         hasher = SHA256()
         stagedBytes = 0
         activeSessionID = sessionID
+        activeCommitGate = gate
+        commitGateSlot.withLock { $0 = gate }
         do {
             let url = try await staging.openStaging(for: offer, sessionID: sessionID)
-            guard transferEpoch == epoch, ledger.activeTransferID == offer.transferID else {
+            guard transferEpoch == epoch, ledger.activeTransferID == offer.transferID, !gate.isRevoked else {
                 await staging.discard(staging: url)
                 return
             }
@@ -130,9 +155,12 @@ actor HostFileReceiver {
             await sendStatus(.failed(offer.transferID, .integrity), sessionID)
             return
         }
+        guard let gate = activeCommitGate, !gate.isRevoked else {
+            stagingURL = nil
+            await staging.discard(staging: url)
+            return
+        }
         let epoch = transferEpoch
-        let gate = CommitAuthorityGate()
-        commitGateSlot.withLock { $0 = gate }
         stagingURL = nil
         let result = await staging.commitExclusive(staging: url, name: offer.name, authorityGate: gate)
         commitGateSlot.withLock { current in
@@ -147,6 +175,7 @@ actor HostFileReceiver {
         hasher = SHA256()
         stagedBytes = 0
         activeSessionID = nil
+        activeCommitGate = nil
         switch result {
         case let .committed(savedName):
             await sendStatus(.saved(offer.transferID, savedName: savedName), sessionID)
@@ -163,6 +192,7 @@ actor HostFileReceiver {
         let url = stagingURL
         stagingURL = nil
         activeSessionID = nil
+        activeCommitGate = nil
         stagedBytes = 0
         hasher = SHA256()
         if let url {

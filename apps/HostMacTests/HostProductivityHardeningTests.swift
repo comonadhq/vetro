@@ -9,8 +9,13 @@ import Synchronization
 import Testing
 @testable import VetroHost
 
-private actor HardeningStubAudioSource: SystemAudioSource {
+actor HardeningStubAudioSource: SystemAudioSource {
     private(set) var isRunning = false
+    private let stopGate: StagingPauseGate?
+
+    init(stopGate: StagingPauseGate? = nil) {
+        self.stopGate = stopGate
+    }
 
     func start(
         onPCM _: @escaping @Sendable (CapturedAudioPCM) -> Void
@@ -19,11 +24,14 @@ private actor HardeningStubAudioSource: SystemAudioSource {
     }
 
     func stop() async {
+        if let stopGate {
+            await stopGate.enterAndWait()
+        }
         isRunning = false
     }
 }
 
-private actor StagingPauseGate {
+actor StagingPauseGate {
     private var paused = false
     private var enteredWaiter: CheckedContinuation<Void, Never>?
     private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
@@ -65,7 +73,7 @@ private actor StagingPauseGate {
     }
 }
 
-private actor GatedCommitDownloadsStaging: DownloadsStaging {
+actor GatedCommitDownloadsStaging: DownloadsStaging {
     private let inner: LocalDownloadsStaging
     private let commitGate: StagingPauseGate?
     private let discardGate: StagingPauseGate?
@@ -108,7 +116,7 @@ private actor GatedCommitDownloadsStaging: DownloadsStaging {
 }
 
 @MainActor
-private struct HardeningSessionRig {
+struct HardeningSessionRig {
     let controller: HostSessionController
     let client: ClientQuicTransport
     let injector: StubHIDInjector
@@ -116,10 +124,12 @@ private struct HardeningSessionRig {
     let downloadsDir: URL
     let commitGate: StagingPauseGate?
     let discardGate: StagingPauseGate?
+    let audioStopGate: StagingPauseGate?
 
     func tearDown() async {
         await commitGate?.release()
         await discardGate?.release()
+        await audioStopGate?.release()
         await client.close()
         await controller.stopHosting()
         try? FileManager.default.removeItem(at: downloadsDir)
@@ -343,10 +353,11 @@ struct HostProductivityHardeningTests {
     }
 }
 
-private extension HostProductivityHardeningTests {
+extension HostProductivityHardeningTests {
     func makeHardeningRig(
         commitGate: StagingPauseGate? = nil,
         discardGate: StagingPauseGate? = nil,
+        audioStopGate: StagingPauseGate? = nil,
         negotiateHello: Bool
     ) async throws -> HardeningSessionRig {
         let downloadsDir = FileManager.default.temporaryDirectory
@@ -364,7 +375,7 @@ private extension HostProductivityHardeningTests {
         ])
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let injector = StubHIDInjector()
-        let audioSource = HardeningStubAudioSource()
+        let audioSource = HardeningStubAudioSource(stopGate: audioStopGate)
         let controller = try HostSessionController(
             hostStaticKey: hostKey,
             hostName: "Studio Mac",
@@ -394,7 +405,8 @@ private extension HostProductivityHardeningTests {
             audioSource: audioSource,
             downloadsDir: downloadsDir,
             commitGate: commitGate,
-            discardGate: discardGate
+            discardGate: discardGate,
+            audioStopGate: audioStopGate
         )
     }
 

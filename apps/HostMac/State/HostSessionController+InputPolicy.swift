@@ -38,6 +38,8 @@ extension HostSessionController {
         notifyBadgeObserver()
         if enabled {
             revokeActiveFileCommitAuthoritySynchronously()
+        } else {
+            refreshFileWriteAuthorityGate()
         }
         var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
@@ -152,6 +154,7 @@ extension HostSessionController {
         if accessibilityTrusted {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
+            refreshFileWriteAuthorityGate()
             accessibilityPermission = .allowed
             notifyBadgeObserver()
             var notification: PendingInputPolicyNotification?

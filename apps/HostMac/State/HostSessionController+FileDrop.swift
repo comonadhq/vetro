@@ -18,7 +18,27 @@ extension HostSessionController {
         ensureBulkDispatchLoopRunning()
     }
 
+    func refreshFileWriteAuthorityGate() {
+        guard isHosting,
+              let sessionID = activeSessionID,
+              activeSessionWelcomeSent,
+              !isViewOnly,
+              !isForcedViewOnly
+        else {
+            revokeActiveFileCommitAuthoritySynchronously()
+            return
+        }
+        if let existing = productivity.fileWriteAuthorityGate, existing.sessionID == sessionID,
+           !existing.gate.isRevoked {
+            return
+        }
+        productivity.fileWriteAuthorityGate?.gate.revoke()
+        productivity.fileWriteAuthorityGate = (sessionID, CommitAuthorityGate())
+    }
+
     func revokeActiveFileCommitAuthoritySynchronously() {
+        productivity.fileWriteAuthorityGate?.gate.revoke()
+        productivity.fileWriteAuthorityGate = nil
         clearPendingBulkQueue()
         productivity.fileReceiver?.revokeActiveCommitSynchronously()
     }
@@ -36,6 +56,7 @@ extension HostSessionController {
     }
 
     func stopProductivity(forSession sessionID: UUID?) async {
+        revokeActiveFileCommitAuthoritySynchronously()
         await stopHostAudio(forSession: sessionID)
         await abortActiveFileTransfer(forSession: sessionID, failure: .disconnected, notifyClient: false)
     }
@@ -62,13 +83,19 @@ extension HostSessionController {
             guard isHosting, activeSessionID == item.sessionID else {
                 continue
             }
-            let authority: FileWriteAuthority = if activeSessionWelcomeSent, !isViewOnly, !isForcedViewOnly {
-                .interactive(sessionID: item.sessionID)
+            let matchedGate: CommitAuthorityGate? = if activeSessionWelcomeSent,
+                                                       !isViewOnly,
+                                                       !isForcedViewOnly,
+                                                       let current = productivity.fileWriteAuthorityGate,
+                                                       current.sessionID == item.sessionID,
+                                                       !current.gate.isRevoked {
+                current.gate
             } else {
-                .blocked
+                nil
             }
+            let authority: FileWriteAuthority = matchedGate != nil ? .interactive(sessionID: item.sessionID) : .blocked
             let receiver = ensureFileReceiver(on: item.host)
-            await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority)
+            await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
             if productivity.bulkQueueEpoch != epoch {
                 continue
             }

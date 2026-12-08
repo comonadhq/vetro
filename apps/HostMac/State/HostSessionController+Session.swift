@@ -115,6 +115,7 @@ extension HostSessionController {
         }
         let previousSessionID = activeSessionID
         stopTunnelCongestionSampler()
+        revokeActiveFileCommitAuthoritySynchronously()
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
@@ -324,6 +325,7 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
+        refreshFileWriteAuthorityGate()
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         }
@@ -365,6 +367,7 @@ extension HostSessionController {
     }
 
     func clearActiveSessionState() {
+        revokeActiveFileCommitAuthoritySynchronously()
         isSharingBadgeVisible = false
         isCaptureActive = false
         endSignInApproval(of: activeSessionID)

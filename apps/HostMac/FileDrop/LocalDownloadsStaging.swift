@@ -6,6 +6,10 @@ import Synchronization
 final class CommitAuthorityGate: Sendable {
     private let revoked = Mutex(false)
 
+    var isRevoked: Bool {
+        revoked.withLock { $0 }
+    }
+
     func revoke() {
         revoked.withLock { $0 = true }
     }
