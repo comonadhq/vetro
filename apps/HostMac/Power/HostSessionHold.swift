@@ -61,19 +61,28 @@ struct HostPowerServices {
     let lockPollInterval: Duration
     let lockPollAttempts: Int
     let powerClock: any Clock<Duration>
+    let resourceSampler: (any HostResourceSampling)?
+    let resourceWatchInterval: Duration
+    let resourceClock: any Clock<Duration>
 
     init(
         assertionPort: (any PowerAssertionPort)? = nil,
         powerControlPort: (any HostPowerControlPort)? = nil,
         lockPollInterval: Duration = .milliseconds(50),
         lockPollAttempts: Int = 20,
-        powerClock: any Clock<Duration> = ContinuousClock()
+        powerClock: any Clock<Duration> = ContinuousClock(),
+        resourceSampler: (any HostResourceSampling)? = nil,
+        resourceWatchInterval: Duration = .seconds(2),
+        resourceClock: any Clock<Duration> = ContinuousClock()
     ) {
         self.assertionPort = assertionPort
         self.powerControlPort = powerControlPort
         self.lockPollInterval = lockPollInterval
         self.lockPollAttempts = lockPollAttempts
         self.powerClock = powerClock
+        self.resourceSampler = resourceSampler
+        self.resourceWatchInterval = resourceWatchInterval
+        self.resourceClock = resourceClock
     }
 }
 

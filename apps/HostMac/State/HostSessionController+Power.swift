@@ -6,8 +6,12 @@ struct HostPowerState {
     let services: HostPowerServices
     let sessionHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
+    let resourceSampler: any HostResourceSampling
     var activeHoldSessionID: UUID?
     var sleepInFlightSessionID: UUID?
+    var resourceWatchSessionID: UUID?
+    var resourceWatchEpoch: UInt64 = 0
+    var resourceWatchTask: Task<Void, Never>?
 
     init(services: HostPowerServices = HostPowerServices(), enableBonjour: Bool = false) {
         self.services = services
@@ -16,6 +20,8 @@ struct HostPowerState {
         sessionHold = HostSessionHold(port: assertionPort)
         powerControlPort = services.powerControlPort
             ?? (enableBonjour ? SystemHostPowerControlPort() : NoOpHostPowerControlPort())
+        resourceSampler = services.resourceSampler
+            ?? (enableBonjour ? SystemHostResourceSampler() : StaticHostResourceSampler(snapshot: nil))
     }
 }
 
@@ -41,6 +47,7 @@ extension HostSessionController {
     }
 
     func releaseSessionHold(for sessionID: UUID) {
+        stopResourceWatch(for: sessionID)
         sessionHold.releaseAll(for: sessionID)
         if power.activeHoldSessionID == sessionID {
             power.activeHoldSessionID = nil
@@ -48,6 +55,7 @@ extension HostSessionController {
     }
 
     func releaseAllSessionHolds() {
+        stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.activeHoldSessionID = nil
         power.sleepInFlightSessionID = nil
@@ -120,8 +128,6 @@ extension HostSessionController {
         await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         _ = power.powerControlPort.sleepSystem()
     }
-
-    func handleSetResourceWatch(enabled _: Bool, sessionID _: UUID, on _: HostSessionArbiter) async {}
 
     private func verifyPowerActionAllowed(
         action: PowerActionKind,
