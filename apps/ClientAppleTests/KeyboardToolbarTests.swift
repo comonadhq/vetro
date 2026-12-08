@@ -298,4 +298,25 @@ struct KeyboardToolbarTests {
         #expect(reordered.holdAction(forKeyID: "modifier-4-right") == .shortcut(.copy))
         #expect(reordered.holdAction(forKeyID: "modifier-8-right") == .systemAction(.spotlight))
     }
+
+    @Test("Hardware keystrokes preserve held toolbar modifiers and combine with physical modifiers")
+    func hardwareKeystrokesPreserveHeldToolbarModifiers() {
+        var forwarder = PhysicalKeyboardForwarder()
+        let cmdDown = forwarder.beginHeldOnScreenModifier(.command)
+        #expect(cmdDown == [.key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command])])
+
+        let keyDown = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [.shift])
+        #expect(keyDown == [.key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: [.shift, .command])])
+        #expect(forwarder.activeModifiers == [.shift, .command])
+
+        let keyUp = forwarder.handlePhysicalKeyUp(hidUsageCode: 0x04, modifiers: [])
+        #expect(keyUp == [.key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [.command])])
+        #expect(forwarder.activeModifiers == [.command])
+
+        let physicalShiftDown = forwarder.handlePhysicalKeyDown(hidUsageCode: 0x05, modifiers: [.shift])
+        #expect(physicalShiftDown == [.key(scancode: MacKeycodeMap.keyB, isDown: true, modifiers: [.shift, .command])])
+        let cmdUp = forwarder.endHeldOnScreenModifier(.command)
+        #expect(cmdUp == [.key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [.shift])])
+        #expect(forwarder.activeModifiers == [.shift])
+    }
 }
