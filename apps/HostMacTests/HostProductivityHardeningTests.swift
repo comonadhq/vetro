@@ -202,8 +202,8 @@ struct HostProductivityHardeningTests {
         #expect(leftover.isEmpty)
     }
 
-    @Test("S2: Stalled file commit fsync does not block control ping/pong on Host")
-    func stalledBulkCommitDoesNotBlockControlPing() async throws {
+    @Test("S2: Stalled file commit fsync does not block Host app control handler")
+    func stalledBulkCommitDoesNotBlockHostControlHandler() async throws {
         let gate = StagingPauseGate()
         let rig = try await makeHardeningRig(commitGate: gate, negotiateHello: true)
         defer { Task { await rig.tearDown() } }
@@ -236,16 +236,20 @@ struct HostProductivityHardeningTests {
 
         try await rig.client.sendFrame(WireFrame(
             channel: .control,
-            payload: ControlMessage.ping(timestampMs: 777).encode()
+            payload: ControlMessage.clientActivity(.foreground).encode()
         ))
-        let pong = try await awaitControl(on: rig.client, timeout: .seconds(1)) {
-            if case .pong(timestampMs: 777) = $0 {
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.setAudioEnabled(true).encode()
+        ))
+        let audioStateReply = try await awaitControl(on: rig.client, timeout: .seconds(1)) {
+            if case .audioState(.streaming) = $0 {
                 true
             } else {
                 false
             }
         }
-        #expect(pong)
+        #expect(audioStateReply)
         await gate.release()
     }
 
