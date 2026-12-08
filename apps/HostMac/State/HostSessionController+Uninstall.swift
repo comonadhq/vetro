@@ -90,15 +90,26 @@ extension HostSessionController {
         previewID: UUID,
         peer: CareSessionPeer
     ) async {
+        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
+            await refuseAndAuditCareAction(
+                action: .uninstallConfirm,
+                status: .refusedViewOnly,
+                requestID: requestID,
+                previewID: previewID,
+                peer: peer
+            )
+            return
+        }
         let uninstallWorker = care.uninstall
         let gate = care.authorityGate
-        let sessionID = peer.sessionID
         let outcome = await Task.detached(priority: .userInitiated) {
             uninstallWorker.confirm(
                 target: target,
                 requestID: requestID,
                 previewID: previewID,
-                isAuthorized: { gate.isAuthorized(for: sessionID) }
+                authorizeMutation: { mutation in
+                    gate.performAuthorizedMutation(grant, mutation)
+                }
             )
         }.value
 

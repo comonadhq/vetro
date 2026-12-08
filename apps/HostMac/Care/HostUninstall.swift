@@ -162,19 +162,10 @@ struct HostUninstall: Sendable {
         target: CareUninstallTargetItem,
         requestID: UUID,
         previewID: UUID,
-        isAuthorized: @Sendable () -> Bool = { true }
-    ) -> HostUninstallConfirmOutcome {
-        guard isAuthorized() else {
-            return makeRefusalConfirm(
-                requestID: requestID,
-                previewID: previewID,
-                refusal: HostUninstallRefusal(
-                    status: .refusedViewOnly,
-                    reason: .permissionDenied,
-                    path: target.bundlePath
-                )
-            )
+        authorizeMutation: @Sendable (() -> Result<URL, CareDenialReason>) -> Result<URL, CareDenialReason>? = {
+            $0()
         }
+    ) -> HostUninstallConfirmOutcome {
         switch evaluateBundle(at: target.bundlePath) {
         case let .failure(refusal):
             return makeRefusalConfirm(requestID: requestID, previewID: previewID, refusal: refusal)
@@ -194,12 +185,25 @@ struct HostUninstall: Sendable {
                     )
                 )
             }
-            switch files.trash(
-                at: target.bundlePath,
-                expectedIdentity: target.bundleIdentity,
-                withinRoot: target.rootPath,
-                expectedRootIdentity: target.rootIdentity
-            ) {
+            guard let trashResult = authorizeMutation({
+                files.trash(
+                    at: target.bundlePath,
+                    expectedIdentity: target.bundleIdentity,
+                    withinRoot: target.rootPath,
+                    expectedRootIdentity: target.rootIdentity
+                )
+            }) else {
+                return makeRefusalConfirm(
+                    requestID: requestID,
+                    previewID: previewID,
+                    refusal: HostUninstallRefusal(
+                        status: .refusedViewOnly,
+                        reason: .permissionDenied,
+                        path: target.bundlePath
+                    )
+                )
+            }
+            switch trashResult {
             case let .success(trashedURL):
                 let result = makeSuccessResult(
                     requestID: requestID,

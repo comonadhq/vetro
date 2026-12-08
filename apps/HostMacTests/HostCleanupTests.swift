@@ -214,6 +214,42 @@ struct HostCleanupTests {
         #expect(deniedAsSymlink)
         #expect(fm.fileExists(atPath: decoyFile.path))
     }
+
+    @Test("Restoring input after view-only cannot revive a previously authorized confirm")
+    func restoringInputCannotReviveRevokedConfirm() throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+
+        let sessionID = UUID()
+        let gate = HostCareAuthorityGate()
+        gate.arm(sessionID: sessionID)
+        let cleanup = HostCleanup(
+            homeDirectoryPath: fixture.homeDir.path,
+            auditLogDirectoryPath: fixture.auditDir.path,
+            files: CareFiles()
+        )
+        let preview = cleanup.buildPreview(requestID: UUID(), sessionID: sessionID)
+        guard case let .cleanup(targets) = preview.preview.kind else {
+            Issue.record("Expected cleanup targets")
+            return
+        }
+
+        let grant = try #require(gate.captureConfirmGrant(for: sessionID))
+        gate.disarm(ifMatching: sessionID)
+        gate.arm(sessionID: sessionID)
+
+        let outcome = cleanup.confirm(
+            targets: targets,
+            requestID: UUID(),
+            previewID: preview.payload.previewID,
+            authorizeMutation: { mutation in
+                gate.performAuthorizedMutation(grant, mutation)
+            }
+        )
+        #expect(outcome.result.status == .refusedViewOnly)
+        #expect(outcome.result.removedCount == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+    }
 }
 
 private struct TempCleanupHomeFixture {

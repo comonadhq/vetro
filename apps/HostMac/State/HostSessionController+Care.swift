@@ -37,24 +37,58 @@ struct HostCareServices: Sendable {
     }
 }
 
-final class HostCareAuthorityGate: Sendable {
-    private let authorizedSessionID = Mutex<UUID?>(nil)
+struct CareConfirmGrant: Equatable, Sendable {
+    let sessionID: UUID
+    let generation: UInt64
+}
 
-    func arm(sessionID: UUID) {
-        authorizedSessionID.withLock { $0 = sessionID }
+final class HostCareAuthorityGate: Sendable {
+    private struct State {
+        var authorizedSessionID: UUID?
+        var generation: UInt64 = 0
     }
 
-    func disarm(ifMatching sessionID: UUID? = nil) {
-        authorizedSessionID.withLock { current in
-            if let sessionID, current != sessionID {
-                return
+    private let state = Mutex<State>(State())
+
+    func arm(sessionID: UUID) {
+        state.withLock { current in
+            if current.authorizedSessionID != sessionID {
+                current.generation &+= 1
+                current.authorizedSessionID = sessionID
             }
-            current = nil
         }
     }
 
-    func isAuthorized(for sessionID: UUID) -> Bool {
-        authorizedSessionID.withLock { $0 == sessionID }
+    func disarm(ifMatching sessionID: UUID? = nil) {
+        state.withLock { current in
+            if let sessionID, current.authorizedSessionID != sessionID {
+                return
+            }
+            if current.authorizedSessionID != nil {
+                current.generation &+= 1
+                current.authorizedSessionID = nil
+            }
+        }
+    }
+
+    func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
+        state.withLock { current in
+            guard current.authorizedSessionID == sessionID else {
+                return nil
+            }
+            return CareConfirmGrant(sessionID: sessionID, generation: current.generation)
+        }
+    }
+
+    func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
+        state.withLock { current in
+            guard current.authorizedSessionID == grant.sessionID,
+                  current.generation == grant.generation
+            else {
+                return nil
+            }
+            return mutation()
+        }
     }
 }
 
