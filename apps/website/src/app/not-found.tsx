@@ -12,11 +12,13 @@ export const metadata: Metadata = {
     title: "Page not found | Vetro for Mac",
     description: "This page is not on the site.",
     siteName: site.productName,
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Page not found | Vetro for Mac" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Page not found | Vetro for Mac",
     description: "This page is not on the site.",
+    images: ["/twitter-image"],
   },
 };
 

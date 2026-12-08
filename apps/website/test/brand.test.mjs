@@ -53,7 +53,7 @@ test("the header, favicon, and share image use Panes", () => {
   const header = read(join(websiteRoot, "src/components/site-header.tsx"));
   const component = read(join(websiteRoot, "src/components/vetro-mark.tsx"));
   const icon = read(join(websiteRoot, "src/app/icon.svg"));
-  const openGraph = read(join(websiteRoot, "src/app/opengraph-image.tsx"));
+  const openGraph = read(join(websiteRoot, "src/lib/og-card.tsx"));
 
   assert.match(header, /VetroMark/);
   assert.match(header, />\s*Vetro\s*</);

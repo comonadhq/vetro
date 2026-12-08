@@ -112,7 +112,7 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 
 - Launch-week early-bird Lifetime price window and promo codes.
 - M4 multi-region VPS provider, idle relay slot timeout, App Intents and Control Center toggles.
-- B19 stub notes. B19/S1 renames apps (#81) before B16/S2 localization. B19/S2 adds Client 1.0 version, privacy manifest and notices (#82).
+- B19 stub notes. B19/S1 renames apps (#81) before B16/S2 localization. The iOS App Store name is Vetro: Mac Remote Control. The subtitle is Trackpad & keyboard, encrypted. Keywords: iphone,ipad,desktop,screen,sharing,mouse,secure,headless,mini,display,open,source,anywhere,wifi. The home-screen name stays Vetro. B19/S2 adds Client 1.0 version, privacy manifest and notices (#82).
 - B06 stub notes:
   - B06/S1 audits the final protocol and cites REVOKE-1, after each M3 wire session, B10/S3 and B13/S2 (B16 D12). Under question 3, it starts with hello/welcome features (draft).
   - B06/S2 merges 1 fix PR per critical or high finding. B06/S3 waits on B06/S2, B10/S4, B11/S2, B12/S4, B16/S2 and B19.

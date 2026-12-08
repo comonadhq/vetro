@@ -2,8 +2,8 @@
 EXTENDS Naturals
 
 Protocols == {2, 3}
-Features == {"tailscale", "sleep", "wake"}
-InVersion1 == {"tailscale", "sleep"}
+Features == {"tailscale", "sleep"}
+InVersion1 == Features
 Labels == {"none", "later"}
 Marks == {"Apple", "Tailscale"}
 

@@ -14,12 +14,13 @@ export function SiteFooter() {
             <VetroMark className="size-6" />
             Vetro
           </Link>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">{site.entityDefinition}</p>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Vetro is a{" "}
+            Vetro for Mac by{" "}
             <a className="underline underline-offset-4 hover:text-foreground" href={site.comonadUrl}>
-              Comonad
-            </a>{" "}
-            product. Open source under the MIT licence.
+              Comonad Limited
+            </a>
+            . Not related to other apps that use the name Vetro.
           </p>
           <p className="mt-4 text-xs text-muted-foreground">© 2026 Comonad Limited.</p>
         </div>

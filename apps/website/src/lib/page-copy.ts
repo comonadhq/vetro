@@ -5,12 +5,11 @@ export const heroEyebrow = "macOS 26 · iOS 26 · Open source (MIT)";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "A fast trackpad, Mac keyboard and screen for the Mac at your desk. Free on home Wi-Fi and built-in Tailscale, with no router ports, no Tailscale app and no Vetro account.",
+    "A trackpad, Mac keyboard and screen for the Mac at your desk. Free on home Wi-Fi and built-in Tailscale, with no router ports, no Tailscale app and no Vetro account.",
   ),
 ];
 
-export const heroBeta =
-  "Public beta: Vetro for Mac is ready today. The iPhone and iPad app isn't on the App Store yet, or you can build it from source.";
+export const heroBeta = `Public beta: Vetro for Mac is ready today. The iPhone and iPad app, ${site.appStoreName}, isn't on the App Store yet, or you can build it from source.`;
 
 export const heroFinePrint = `Free Mac app · v${site.version} · macOS 26 or later (Apple silicon & Intel)`;
 
@@ -58,8 +57,8 @@ export const problems: readonly ProblemCard[] = [
   },
   {
     id: "controls",
-    pain: "Controlling macOS from a phone feels laggy and cramped.",
-    solution: "Native speed with real Mac gestures and keys.",
+    pain: "Controlling macOS from a phone feels cramped.",
+    solution: "Real Mac gestures and keys.",
     icon: "hand",
     body: [
       text(
@@ -94,7 +93,7 @@ export type ShowcaseSlide = {
 
 export const showcaseHeading = "See Vetro up close.";
 
-export const showcaseSubheading = "Native iOS 26 screens built for speed and one-handed control.";
+export const showcaseSubheading = "Native iOS 26 screens for one-handed control.";
 
 export const showcaseSlides: readonly ShowcaseSlide[] = [
   {
@@ -297,8 +296,6 @@ export type SpecRow = {
   readonly availability?: Availability;
 };
 
-export const specsLater = "Wake a sleeping Mac on the same network from your iPhone or iPad.";
-
 export const specsHeading = "Version 1.0 specifications";
 
 export const specsRows: readonly SpecRow[] = [
@@ -335,16 +332,11 @@ export const specsRows: readonly SpecRow[] = [
   },
   {
     label: "Privacy & source",
-    value: "MIT open source. No Vetro account, no telemetry, Face ID app lock, instant revoke, and no Lock Screen or FileVault bypass.",
+    value: "MIT open source. No Vetro account, Face ID app lock, instant revoke, and no Lock Screen or FileVault bypass.",
   },
   {
     label: "Price",
     value: "Free for 1 Mac at home or over Tailscale. Vetro Personal is $15.99 a year or $39.99 once (USD). Vetro for Mac is free.",
-  },
-  {
-    label: "Planned later",
-    availability: "later",
-    value: specsLater,
   },
 ];
 
@@ -359,7 +351,8 @@ export const downloadBody = `Vetro for Mac ${site.version} (public beta) for mac
 
 export const guidesHeading = "Popular guides";
 
-export const guidesLead = "Short setup walkthroughs and technical explainers.";
+export const guidesLead =
+  "How to control your Mac from an iPhone or iPad with Vetro: install, pair, reach it away from home, headless Mac minis and encryption.";
 
 export const featuredGuideSlugs = [
   "install-vetro-on-mac",

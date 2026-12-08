@@ -1,28 +1,22 @@
 import type { MetadataRoute } from "next";
 
-import { guidePath, guides } from "@/lib/guides";
+import { guidePath, guideUpdated, guides } from "@/lib/guides";
 import { site } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date("2026-12-05");
+  const homeUpdated = new Date(site.homeUpdated);
   return [
     {
       url: site.url,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 1,
+      lastModified: homeUpdated,
     },
     {
       url: `${site.url}/guides`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
+      lastModified: homeUpdated,
     },
     ...guides.map((guide) => ({
       url: `${site.url}${guidePath(guide.slug)}`,
-      lastModified,
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
+      lastModified: new Date(guideUpdated(guide)),
     })),
   ];
 }
