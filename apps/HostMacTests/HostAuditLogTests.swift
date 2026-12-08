@@ -114,6 +114,55 @@ struct HostAuditLogTests {
         #expect(dir.path == "/tmp/vetro-fake-home/Library/Application Support/uk.co.comonad.vetro.host/care-audit")
     }
 
+    @Test("Audit log rejects oversized records and refuses appending past cap when rotation fails")
+    func auditLogRejectsOversizedRecordsAndFailedRotation() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        let log = HostAuditLog(
+            directoryURL: auditDir,
+            maxFileBytes: 512,
+            now: { Date(timeIntervalSince1970: 1_796_700_000) }
+        )
+
+        let hugePath = "/Applications/" + String(repeating: "a", count: 600) + ".app"
+        let oversizedRecorded = log.record(CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: nil,
+            action: .cleanupConfirm,
+            paths: [hugePath],
+            result: .done
+        ))
+        #expect(oversizedRecorded == false)
+        #expect(!FileManager.default.fileExists(atPath: log.activeFileURL.path))
+
+        let normalAttempt = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: nil,
+            action: .cleanupConfirm,
+            paths: ["~/Library/Caches/com.example/item.bin"],
+            result: .done
+        )
+        #expect(log.record(normalAttempt) == true)
+
+        try FileManager.default.createDirectory(at: log.rotatedFileURL, withIntermediateDirectories: true)
+        try Data("block-rename".utf8).write(to: log.rotatedFileURL.appendingPathComponent("blocker"))
+        let beforeSize = try Data(contentsOf: log.activeFileURL).count
+
+        let secondRecorded = log.record(normalAttempt)
+        let afterSize = try Data(contentsOf: log.activeFileURL).count
+        #expect(secondRecorded == false)
+        #expect(afterSize == beforeSize)
+        #expect(afterSize <= 512)
+    }
+
     private func makeTempDir() throws -> URL {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-audit-\(UUID().uuidString)", isDirectory: true)

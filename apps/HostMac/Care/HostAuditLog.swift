@@ -214,6 +214,9 @@ final class HostAuditLog: CareAuditLogging {
             return false
         }
         lineData.append(0x0A)
+        guard lineData.count <= maxFileBytes else {
+            return false
+        }
         return lock.withLock { _ in
             appendLocked(lineData)
         }
@@ -226,38 +229,59 @@ final class HostAuditLog: CareAuditLogging {
     }
 
     private func appendLocked(_ lineData: Data) -> Bool {
-        let fileManager = FileManager.default
-        do {
-            try fileManager.createDirectory(
-                at: directoryURL,
-                withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700]
-            )
-        } catch {
+        guard ensureAuditDirectoryLocked() else {
             return false
         }
         if shouldRotate(incomingByteCount: lineData.count) {
-            rotateLocked(fileManager: fileManager)
+            guard rotateLocked() else {
+                return false
+            }
         }
         return writeAppendNoFollow(lineData, to: activeFileURL)
     }
 
+    private func ensureAuditDirectoryLocked() -> Bool {
+        var dirStat = stat()
+        if lstat(directoryURL.path, &dirStat) == 0 {
+            return (dirStat.st_mode & S_IFMT) == S_IFDIR
+        }
+        do {
+            try FileManager.default.createDirectory(
+                at: directoryURL,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            guard lstat(directoryURL.path, &dirStat) == 0 else {
+                return false
+            }
+            return (dirStat.st_mode & S_IFMT) == S_IFDIR
+        } catch {
+            return false
+        }
+    }
+
     private func shouldRotate(incomingByteCount: Int) -> Bool {
         var fileStat = stat()
-        guard lstat(activeFileURL.path, &fileStat) == 0 else {
+        guard lstat(activeFileURL.path, &fileStat) == 0, (fileStat.st_mode & S_IFMT) == S_IFREG else {
             return false
         }
         let currentSize = Int(max(0, fileStat.st_size))
         return currentSize > 0 && (currentSize + incomingByteCount > maxFileBytes)
     }
 
-    private func rotateLocked(fileManager: FileManager) {
-        if fileManager.fileExists(atPath: rotatedFileURL.path) {
-            try? fileManager.removeItem(at: rotatedFileURL)
+    private func rotateLocked() -> Bool {
+        var activeStat = stat()
+        guard lstat(activeFileURL.path, &activeStat) == 0,
+              (activeStat.st_mode & S_IFMT) == S_IFREG
+        else {
+            return false
         }
-        if fileManager.fileExists(atPath: activeFileURL.path) {
-            try? fileManager.moveItem(at: activeFileURL, to: rotatedFileURL)
+        var rotatedStat = stat()
+        if lstat(rotatedFileURL.path, &rotatedStat) == 0,
+           (rotatedStat.st_mode & S_IFMT) == S_IFDIR {
+            return false
         }
+        return Darwin.rename(activeFileURL.path, rotatedFileURL.path) == 0
     }
 
     private func writeAppendNoFollow(_ data: Data, to url: URL) -> Bool {
@@ -267,6 +291,13 @@ final class HostAuditLog: CareAuditLogging {
             return false
         }
         defer { close(fd) }
+        var fileStat = stat()
+        guard fstat(fd, &fileStat) == 0,
+              (fileStat.st_mode & S_IFMT) == S_IFREG,
+              Int(max(0, fileStat.st_size)) + data.count <= maxFileBytes
+        else {
+            return false
+        }
         return data.withUnsafeBytes { rawBuffer in
             guard let baseAddress = rawBuffer.baseAddress else {
                 return true
