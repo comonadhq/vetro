@@ -59,7 +59,8 @@ struct ClientCareTests {
         try await enqueueControl(.carePreview(.cleanup(newPreview)), on: transport)
         try await waitUntilCareCondition { store.careState.cleanupPreview?.previewID == newPreviewID }
 
-        let confirmReq = try #require(await store.confirmActiveCleanupPreview())
+        #expect(await store.confirmCleanupPreview(previewID: oldPreviewID) == nil)
+        let confirmReq = try #require(await store.confirmCleanupPreview(previewID: newPreviewID))
         let sent = await sentControlMessages(on: transport)
         #expect(sent.contains(.confirmCarePreview(requestID: confirmReq, previewID: newPreviewID)))
         #expect(!sent.contains { msg in
@@ -106,15 +107,7 @@ struct ClientCareTests {
 
         let previewReq = try #require(await store.requestUninstallPreview(for: sketch))
         let previewID = UUID()
-        let preview = try UninstallPreviewPayload(
-            requestID: previewReq,
-            previewID: previewID,
-            appName: "Sketch",
-            bundleID: "com.bohemiancoding.sketch3",
-            bundlePath: "/Applications/Sketch.app",
-            bundleSizeBytes: 120_000_000,
-            preservedData: [.documents, .containers, .caches]
-        )
+        let preview = try makeSketchUninstallPreview(requestID: previewReq, previewID: previewID)
         try await enqueueControl(.carePreview(.uninstall(preview)), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
 
@@ -123,25 +116,19 @@ struct ClientCareTests {
         #expect(notice.contains("containers"))
         #expect(notice.contains("caches"))
 
-        let cancelReq = try #require(await store.cancelActiveCarePreview())
+        let cancelReq = try #require(await store.cancelCarePreview(previewID: previewID))
         let sentAfterCancel = await sentControlMessages(on: transport)
         #expect(sentAfterCancel.contains(.cancelCarePreview(requestID: cancelReq, previewID: previewID)))
         #expect(store.careState.uninstallPreview == nil)
 
         let previewReq2 = try #require(await store.requestUninstallPreview(for: sketch))
         let previewID2 = UUID()
-        let preview2 = try UninstallPreviewPayload(
-            requestID: previewReq2,
-            previewID: previewID2,
-            appName: "Sketch",
-            bundleID: "com.bohemiancoding.sketch3",
-            bundlePath: "/Applications/Sketch.app",
-            bundleSizeBytes: 120_000_000
-        )
+        let preview2 = try makeSketchUninstallPreview(requestID: previewReq2, previewID: previewID2)
         try await enqueueControl(.carePreview(.uninstall(preview2)), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID2 }
 
-        let confirmReq = try #require(await store.confirmActiveUninstallPreview())
+        #expect(await store.confirmUninstallPreview(previewID: previewID) == nil)
+        let confirmReq = try #require(await store.confirmUninstallPreview(previewID: previewID2))
         let sentAfterConfirm = await sentControlMessages(on: transport)
         #expect(sentAfterConfirm.contains(.confirmCarePreview(requestID: confirmReq, previewID: previewID2)))
 
@@ -203,6 +190,18 @@ private extension ClientCareTests {
             omittedEntryCount: 0,
             omittedSkippedCount: 0,
             didHitTimeLimit: false
+        )
+    }
+
+    func makeSketchUninstallPreview(requestID: UUID, previewID: UUID) throws -> UninstallPreviewPayload {
+        try UninstallPreviewPayload(
+            requestID: requestID,
+            previewID: previewID,
+            appName: "Sketch",
+            bundleID: "com.bohemiancoding.sketch3",
+            bundlePath: "/Applications/Sketch.app",
+            bundleSizeBytes: 120_000_000,
+            preservedData: [.documents, .containers, .caches]
         )
     }
 

@@ -112,10 +112,11 @@ struct CleanupSheetView: View {
         let confirmTitle = store.careState.isConfirming
             ? "Removing Listed Files…"
             : "Remove \(fileCount) File\(fileCount == 1 ? "" : "s") (\(sizeText))"
+        let tappedPreviewID = preview.previewID
         return KitSection {
             if !preview.entries.isEmpty {
                 KitActionRow(title: confirmTitle, role: .destructive) {
-                    Task { await store.confirmActiveCleanupPreview() }
+                    Task { await store.confirmCleanupPreview(previewID: tappedPreviewID) }
                 }
                 .disabled(store.careState.isConfirming)
                 .accessibilityIdentifier("care.cleanup.confirmButton")

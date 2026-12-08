@@ -12,7 +12,9 @@ struct RemoveAppSheetView: View {
             title: preview == nil ? "Remove App" : "Confirm App Removal",
             subtitle: hostName,
             onBack: (preview == nil || store.careState.isConfirming) ? nil : {
-                Task { await store.cancelActiveCarePreview() }
+                if let tappedPreviewID = preview?.previewID {
+                    Task { await store.cancelCarePreview(previewID: tappedPreviewID) }
+                }
             },
             onClose: onDismiss
         ) {
@@ -75,20 +77,21 @@ struct RemoveAppSheetView: View {
     }
 
     private func uninstallActionsSection(_ preview: UninstallPreviewPayload) -> some View {
-        KitSection {
+        let tappedPreviewID = preview.previewID
+        return KitSection {
             KitActionRow(
                 title: store.careState.isConfirming
                     ? "Moving to Trash…"
                     : "Move \(preview.appName) to Trash",
                 role: .destructive
             ) {
-                Task { await store.confirmActiveUninstallPreview() }
+                Task { await store.confirmUninstallPreview(previewID: tappedPreviewID) }
             }
             .disabled(store.careState.isConfirming)
             .accessibilityIdentifier("care.uninstall.confirmButton")
 
             KitActionRow(title: "Cancel") {
-                Task { await store.cancelActiveCarePreview() }
+                Task { await store.cancelCarePreview(previewID: tappedPreviewID) }
             }
             .disabled(store.careState.isConfirming)
             .accessibilityIdentifier("care.uninstall.cancelButton")

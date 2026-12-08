@@ -202,10 +202,10 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func confirmActiveCleanupPreview() async -> UUID? {
+    func confirmCleanupPreview(previewID: UUID) async -> UUID? {
         guard canControlHostCare,
               !productivity.care.isConfirming,
-              let previewID = productivity.care.cleanupPreview?.previewID
+              productivity.care.cleanupPreview?.previewID == previewID
         else {
             return nil
         }
@@ -218,10 +218,10 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func confirmActiveUninstallPreview() async -> UUID? {
+    func confirmUninstallPreview(previewID: UUID) async -> UUID? {
         guard canControlHostCare,
               !productivity.care.isConfirming,
-              let previewID = productivity.care.uninstallPreview?.previewID
+              productivity.care.uninstallPreview?.previewID == previewID
         else {
             return nil
         }
@@ -234,13 +234,16 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func cancelActiveCarePreview() async -> UUID? {
-        let previewID = productivity.care.cleanupPreview?.previewID ?? productivity.care.uninstallPreview?.previewID
+    func cancelCarePreview(previewID: UUID) async -> UUID? {
+        let activeID = productivity.care.cleanupPreview?.previewID ?? productivity.care.uninstallPreview?.previewID
+        guard activeID == previewID, !productivity.care.isConfirming else {
+            return nil
+        }
         productivity.care.cleanupPreview = nil
         productivity.care.uninstallPreview = nil
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
-        guard let previewID, connectionState.isConnected else {
+        guard connectionState.isConnected else {
             return nil
         }
         let requestID = UUID()
