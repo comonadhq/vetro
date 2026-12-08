@@ -126,4 +126,44 @@ extension HostProductivityHardeningTests {
             }
         })
     }
+
+    @Test("S8: Disconnect releases held keys before waiting on audio or file cleanup")
+    func disconnectReleasesHeldKeysBeforeAudioCleanup() async throws {
+        let audioStopGate = StagingPauseGate()
+        let rig = try await makeHardeningRig(audioStopGate: audioStopGate, negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.clientActivity(.foreground).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.setAudioEnabled(true).encode()
+        ))
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            if case .streaming = rig.controller.audioStreamState {
+                true
+            } else {
+                false
+            }
+        })
+
+        try await rig.controller.inputEngine.handleInput(
+            .key(scancode: 0, isDown: true, modifiers: []),
+            sessionID: sessionID,
+            sessionPhase: .active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+        )
+        #expect(rig.injector.recordedActions().contains(.key(scancode: 0, isDown: true, modifiers: [])))
+
+        let retireTask = Task {
+            await rig.controller.retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+        }
+        await audioStopGate.waitUntilEntered()
+        #expect(rig.injector.recordedActions().contains(.key(scancode: 0, isDown: false, modifiers: [])))
+
+        await audioStopGate.release()
+        await retireTask.value
+    }
 }
