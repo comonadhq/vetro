@@ -49,8 +49,12 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         else {
             return []
         }
+        let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
         physicalHeldScancodes.insert(scancode)
         physicalModifiers = modifiers
+        guard !alreadyHeldOnScreen else {
+            return []
+        }
         let combined = activeModifiers
         let event = InputEvent.key(scancode: scancode, isDown: true, modifiers: combined)
         counters.keysPressedCount += 1
@@ -64,7 +68,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         }
         let wasHeld = physicalHeldScancodes.remove(scancode) != nil
         physicalModifiers = modifiers
-        guard wasHeld else {
+        guard wasHeld, heldOnScreenModifiers[scancode] == nil else {
             return []
         }
         let combined = activeModifiers
@@ -119,15 +123,20 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         guard !isForwardingPaused, heldOnScreenModifiers[modifier.scancode] == nil else {
             return []
         }
+        let alreadyHeldPhysically = physicalHeldScancodes.contains(modifier.scancode)
         heldOnScreenModifiers[modifier.scancode] = modifier.keyModifier
         onScreenModifiers.remove(modifier.keyModifier)
+        guard !alreadyHeldPhysically else {
+            return []
+        }
         counters.keysPressedCount += 1
         counters.lastEventSummary = "Hold modifier 0x\(String(modifier.scancode, radix: 16))"
         return [.key(scancode: modifier.scancode, isDown: true, modifiers: activeModifiers)]
     }
 
     mutating func endHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
-        guard heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil else {
+        guard heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil,
+              !physicalHeldScancodes.contains(modifier.scancode) else {
             return []
         }
         counters.keysReleasedCount += 1

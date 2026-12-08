@@ -320,3 +320,41 @@ struct KeyboardToolbarTests {
         #expect(forwarder.activeModifiers == [.shift])
     }
 }
+
+@MainActor
+extension KeyboardToolbarTests {
+    @Test("Holding Left Command on hardware and toolbar releases cleanly when the final holder lifts")
+    func sharedHardwareAndToolbarCommandReleasesCleanlyOnFinalLift() async throws {
+        let suiteName = "vetro.test.toolbar.shared-cmd.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let fixture = try await makeConnectedToolbarStore(defaults: defaults)
+        let store = fixture.store
+        let transport = fixture.transport
+
+        await store.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        await store.beginHeldOnScreenModifier(.command)
+        await store.handlePhysicalKeyUp(hidUsageCode: 0xE3, modifiers: [])
+        await store.endHeldOnScreenModifier(.command)
+
+        let firstOrder = await transport.sentInputEvents
+        #expect(firstOrder == [
+            .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
+            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
+        ])
+
+        await store.beginHeldOnScreenModifier(.command)
+        await store.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        await store.endHeldOnScreenModifier(.command)
+        await store.handlePhysicalKeyUp(hidUsageCode: 0xE3, modifiers: [])
+
+        let secondOrder = await transport.sentInputEvents
+        #expect(secondOrder.suffix(2) == [
+            .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
+            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
+        ])
+
+        await store.disconnect(reason: "test complete")
+    }
+}
