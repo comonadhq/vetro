@@ -9,6 +9,20 @@ import Synchronization
 import Testing
 @testable import VetroHost
 
+private actor HardeningStubAudioSource: SystemAudioSource {
+    private(set) var isRunning = false
+
+    func start(
+        onPCM _: @escaping @Sendable (CapturedAudioPCM) -> Void
+    ) async throws(CaptureError) {
+        isRunning = true
+    }
+
+    func stop() async {
+        isRunning = false
+    }
+}
+
 private actor StagingPauseGate {
     private var paused = false
     private var enteredWaiter: CheckedContinuation<Void, Never>?
@@ -351,6 +365,98 @@ struct HostProductivityHardeningTests {
         await discardGate.release()
         await viewOnlyTask.value
         #expect(!FileManager.default.fileExists(atPath: downloadsDir.appendingPathComponent("held.bin").path))
+    }
+
+    @Test("S3: Delayed setAudioEnabled(true) after mute cannot start capture without a live foreground lease")
+    func muteThenEnableWithoutForegroundLeaseCannotStream() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let audioSource = HardeningStubAudioSource()
+        let controller = try HostSessionController(
+            hostStaticKey: hostKey,
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: peerStore,
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            audioSource: audioSource,
+            audioForegroundLeaseDuration: .seconds(4),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        try await controller.startHosting(port: 0)
+        let port = try #require(controller.listeningPort)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        defer {
+            Task {
+                await client.close()
+                await controller.stopHosting()
+            }
+        }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        try await client.sendFrame(
+            WireFrame(
+                channel: .control,
+                payload: ControlMessage.hello(
+                    protocolVersion: ControlMessage.currentProtocolVersion,
+                    deviceName: "iPhone",
+                    supportsHEVC: true
+                ).encode()
+            )
+        )
+        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case .welcome = $0 {
+                true
+            } else {
+                false
+            }
+        }
+
+        try await client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.clientActivity(.foreground).encode())
+        )
+        try await client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
+        )
+        let started = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case .audioState(.streaming) = $0 {
+                true
+            } else {
+                false
+            }
+        }
+        #expect(started)
+
+        try await client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(false).encode())
+        )
+        let muted = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case .audioState(.silent(.notRequested)) = $0 {
+                true
+            } else {
+                false
+            }
+        }
+        #expect(muted)
+
+        try await client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
+        )
+        let stayedSilent = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+            if case .audioState(.silent(.clientInactive)) = $0 {
+                true
+            } else {
+                false
+            }
+        }
+        #expect(stayedSilent)
+        #expect(await audioSource.isRunning == false)
     }
 
     private func waitUntilTrue(

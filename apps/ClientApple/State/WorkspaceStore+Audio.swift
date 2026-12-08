@@ -26,6 +26,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
 struct ClientProductivityState {
     var isAudioEnabled = false
     var hostAudioState: AudioStreamState = .silent(.notRequested)
+    var audioToggleEpoch: UInt64 = 0
     var audioLeaseEpoch: UInt64 = 0
     var audioLeaseTask: Task<Void, Never>?
     var fileTransferProgress: ClientFileTransferProgress = .idle
@@ -59,6 +60,9 @@ extension WorkspaceStore {
     }
 
     func setAudioEnabled(_ enabled: Bool) async {
+        productivity.audioToggleEpoch &+= 1
+        let toggleEpoch = productivity.audioToggleEpoch
+        let sessionToken = activeSessionToken
         productivity.isAudioEnabled = enabled
         productivityConfig.audioDefaults?.set(enabled, forKey: ClientAudioPreference.storageKey)
         let policy = currentAudioPolicy
@@ -67,13 +71,26 @@ extension WorkspaceStore {
             stopAudioLeaseRenewal()
             await activeTransport?.flushInboundAudio()
         }
-        guard connectionState.isConnected else {
+        guard productivity.audioToggleEpoch == toggleEpoch,
+              activeSessionToken == sessionToken,
+              connectionState.isConnected
+        else {
             return
         }
-        if policy.shouldPlayAudio {
+        let latestPolicy = currentAudioPolicy
+        if latestPolicy.shouldPlayAudio {
             await sendControlMessage(.clientActivity(.foreground))
+            guard productivity.audioToggleEpoch == toggleEpoch,
+                  activeSessionToken == sessionToken,
+                  connectionState.isConnected,
+                  currentAudioPolicy.shouldPlayAudio
+            else {
+                return
+            }
             await sendControlMessage(.setAudioEnabled(true))
-            startAudioLeaseRenewalIfNeeded()
+            if productivity.audioToggleEpoch == toggleEpoch, activeSessionToken == sessionToken {
+                startAudioLeaseRenewalIfNeeded()
+            }
         } else {
             await sendControlMessage(.setAudioEnabled(enabled))
         }
