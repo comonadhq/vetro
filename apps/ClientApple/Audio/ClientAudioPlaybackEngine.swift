@@ -138,11 +138,79 @@ final class AudioToolboxOpusDecoder: AudioPacketDecoding, @unchecked Sendable {
     }
 }
 
+protocol AudioSessionControlling: Sendable {
+    func activate() throws
+    func deactivate()
+}
+
+struct SystemAudioSessionController: AudioSessionControlling {
+    func activate() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try session.setActive(true)
+    }
+
+    func deactivate() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+final class AudioSessionLifecycle: Sendable {
+    private struct State {
+        var epoch: UInt64 = 0
+        var desiredActive = false
+    }
+
+    private let controller: any AudioSessionControlling
+    private let queue = DispatchQueue(label: "uk.co.comonad.vetro.client.audiosession")
+    private let state = Mutex(State())
+
+    init(controller: any AudioSessionControlling = SystemAudioSessionController()) {
+        self.controller = controller
+    }
+
+    func activate() throws {
+        state.withLock { current in
+            current.epoch &+= 1
+            current.desiredActive = true
+        }
+        try queue.sync {
+            try controller.activate()
+        }
+    }
+
+    func scheduleDeactivate() {
+        let expectedEpoch: UInt64 = state.withLock { current in
+            current.epoch &+= 1
+            current.desiredActive = false
+            return current.epoch
+        }
+        queue.async { [self] in
+            let shouldDeactivate = state.withLock { current in
+                current.epoch == expectedEpoch && !current.desiredActive
+            }
+            guard shouldDeactivate else {
+                return
+            }
+            controller.deactivate()
+        }
+    }
+
+    func drainForTesting() {
+        queue.sync {}
+    }
+}
+
 @MainActor
 final class AVAudioEngineOutputSink: AudioOutputSink {
+    private let sessionLifecycle: AudioSessionLifecycle
     private var engine: AVAudioEngine?
     private var playerNode: AVAudioPlayerNode?
     private var isStarted = false
+
+    init(sessionLifecycle: AudioSessionLifecycle = AudioSessionLifecycle()) {
+        self.sessionLifecycle = sessionLifecycle
+    }
 
     func play(_ buffer: AVAudioPCMBuffer) {
         guard ensureEngineStarted(matching: buffer.format), let playerNode else {
@@ -161,9 +229,7 @@ final class AVAudioEngineOutputSink: AudioOutputSink {
         let wasStarted = isStarted
         isStarted = false
         if wasStarted {
-            Task.detached(priority: .utility) {
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            }
+            sessionLifecycle.scheduleDeactivate()
         }
     }
 
@@ -172,9 +238,7 @@ final class AVAudioEngineOutputSink: AudioOutputSink {
             return true
         }
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try session.setActive(true)
+            try sessionLifecycle.activate()
             let activeEngine = engine ?? AVAudioEngine()
             let activeNode = playerNode ?? AVAudioPlayerNode()
             if engine == nil {

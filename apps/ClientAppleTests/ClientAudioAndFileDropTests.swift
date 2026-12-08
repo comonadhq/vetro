@@ -3,8 +3,55 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroClient
+
+private final class BlockingAudioSessionDouble: AudioSessionControlling, @unchecked Sendable {
+    private let state = Mutex<(active: Bool, events: [String])>((false, []))
+    private let deactivateEntered = DispatchSemaphore(value: 0)
+    private let allowDeactivateFinish = DispatchSemaphore(value: 0)
+    private let blockNextDeactivate = Mutex(false)
+
+    func pauseNextDeactivate() {
+        blockNextDeactivate.withLock { $0 = true }
+    }
+
+    func waitForDeactivateEntry() {
+        deactivateEntered.wait()
+    }
+
+    func releaseDeactivate() {
+        allowDeactivateFinish.signal()
+    }
+
+    func snapshot() -> (active: Bool, events: [String]) {
+        state.withLock { $0 }
+    }
+
+    func activate() throws {
+        state.withLock {
+            $0.active = true
+            $0.events.append("activate")
+        }
+    }
+
+    func deactivate() {
+        let shouldBlock = blockNextDeactivate.withLock { flag -> Bool in
+            let current = flag
+            flag = false
+            return current
+        }
+        if shouldBlock {
+            deactivateEntered.signal()
+            allowDeactivateFinish.wait()
+        }
+        state.withLock {
+            $0.active = false
+            $0.events.append("deactivate")
+        }
+    }
+}
 
 @Suite("Client Foreground-Only Audio & Credit-Gated File Drop", .serialized)
 @MainActor
@@ -210,6 +257,30 @@ struct ClientAudioAndFileDropTests {
         await store.sendFile(at: temp.fileURL)
         #expect(store.fileTransferProgress == .failed(fileName: "blocked.txt", failure: .viewOnly))
         #expect(await transport.sentBulkFrames.isEmpty)
+    }
+
+    @Test("S6: AudioSessionLifecycle orders activation and deactivation so stale stops never mute restarted playback")
+    func audioSessionLifecycleOrdersActivationAndDeactivation() throws {
+        let session = BlockingAudioSessionDouble()
+        let lifecycle = AudioSessionLifecycle(controller: session)
+
+        try lifecycle.activate()
+        session.pauseNextDeactivate()
+        lifecycle.scheduleDeactivate()
+        session.waitForDeactivateEntry()
+
+        let restartDone = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            try? lifecycle.activate()
+            restartDone.signal()
+        }
+        session.releaseDeactivate()
+        restartDone.wait()
+        lifecycle.drainForTesting()
+
+        let finalState = session.snapshot()
+        #expect(finalState.active == true)
+        #expect(finalState.events == ["activate", "deactivate", "activate"])
     }
 }
 
