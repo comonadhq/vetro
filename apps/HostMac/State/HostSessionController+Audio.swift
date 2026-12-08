@@ -3,6 +3,12 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+struct PendingBulkDispatch {
+    let frame: BulkFrame
+    let sessionID: UUID
+    let host: HostSessionArbiter
+}
+
 struct HostProductivityState {
     var audioRequested = false
     var audioClientActivity: ClientActivity = .background
@@ -13,6 +19,9 @@ struct HostProductivityState {
     var audioLeaseTask: Task<Void, Never>?
     var audioPipeline: SystemAudioPipeline?
     var fileReceiver: HostFileReceiver?
+    var bulkQueue: [PendingBulkDispatch] = []
+    var bulkQueueEpoch: UInt64 = 0
+    var bulkDispatchTask: Task<Void, Never>?
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
