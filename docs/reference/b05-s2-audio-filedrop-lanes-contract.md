@@ -61,9 +61,9 @@ These tests also guard the criteria, with no marker:
 
 ## Formal model
 
-- `formal/MediaLaneSafety.tla` and `formal/MediaLaneSafety.cfg` model weighted lanes, single-point encryption nonces, media writer bulk stalls, destination slot occupancy, Session ownership, and foreground audio.
-- Eight domain safety invariants, `TypeOK`, and `ControlAvailableDuringBulkStall` pass TLC with one worker across 271,064 distinct states.
-- Each of the nine planned negative controls fails TLC on its target invariant or temporal property:
+- `formal/MediaLaneSafety.tla` and `formal/MediaLaneSafety.cfg` model weighted lanes, single-point encryption nonces, Dual-WSS control separation, QUIC writer timeouts, destination slot occupancy, Session ownership, and foreground audio.
+- Eight domain safety invariants, `TypeOK`, `ControlAvailableDuringBulkStall`, and `QuicBulkStallTimesOut` pass TLC with one worker across 267,728 distinct states.
+- Each negative control fails TLC on its target invariant or temporal property:
 
 | Invariant or property | Injected defect | Observed TLC failure |
 |---|---|---|
@@ -75,4 +75,5 @@ These tests also guard the criteria, with no marker:
 | `NoForbiddenWrite` | Remove `~viewOnly` from `StartFileOffer` | `Invariant NoForbiddenWrite is violated.` |
 | `VerifiedExclusiveCommit` | Commit in `CompleteAndCommitFile` when `digestValid` is false, or write `targetSlot = 1` when slot 1 is occupied | `Invariant VerifiedExclusiveCommit is violated.` |
 | `AudioSilentWhenBlocked` | Keep `hostAudioActive` unchanged in `ExpireForegroundLease` | `Invariant AudioSilentWhenBlocked is violated.` |
-| `ControlAvailableDuringBulkStall` | Guard `DeliverControlFrame` on `mediaWriter = "idle"` | `Error: Temporal properties were violated.` |
+| `ControlAvailableDuringBulkStall` | Guard Dual-WSS `DeliverControlFrame` on `mediaWriter = "idle"` | `Error: Temporal properties were violated.` |
+| `QuicBulkStallTimesOut` | Remove `WF_vars(TimeoutStalledQuicWriter)` from `Spec` | `Error: Temporal properties were violated.` |

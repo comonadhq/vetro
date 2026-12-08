@@ -228,6 +228,10 @@
       "obligation": "PROD-AUDIO-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientProductivityHardeningTests.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
       "path": "apps/ClientAppleTests/ClientProductivityTestDoubles.swift",
       "obligation": "PROD-AUDIO-1"
     },
@@ -265,6 +269,10 @@
     },
     {
       "path": "apps/HostMacTests/HostProductivityHardeningTests.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostProductivityHardeningTests+Round2.swift",
       "obligation": "PROD-FILE-1"
     },
     {
@@ -471,10 +479,11 @@
     "config": "formal/MediaLaneSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), mediaWriter in {idle, bulkStalled}, DestSlots=1..2 (initial empty or slot 1 occupied), AudioMaxPackets=2, BulkMaxFrames=2, FileTotalChunks=2, CreditWindow=1, MaxWrites=3"
+      "Two transports (dualWSS, quic), two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), mediaWriter in {idle, bulkStalled}, DestSlots=1..2 with slot 1 initially occupied, AudioMaxPackets=2, BulkMaxFrames=2, FileTotalChunks=2, CreditWindow=1, MaxWrites=3"
     ],
     "fairness": [
-      "WF_vars(DeliverControlFrame)"
+      "WF_vars(DeliverControlFrame)",
+      "WF_vars(TimeoutStalledQuicWriter)"
     ],
     "invariants": [
       "TypeOK",
@@ -488,7 +497,8 @@
       "AudioSilentWhenBlocked"
     ],
     "properties": [
-      "ControlAvailableDuringBulkStall"
+      "ControlAvailableDuringBulkStall",
+      "QuicBulkStallTimesOut"
     ]
   },
   "negative": {
@@ -503,7 +513,7 @@
     }
   },
   "limits": [
-    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, digest-verified exclusive commit over occupied destinations, foreground audio gating, and control liveness while bulk stalls persist across 271,064 distinct states; all nine negative controls are verified and recorded in docs/reference/b05-s2-audio-filedrop-lanes-contract.md.",
+    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, digest-verified exclusive commit over occupied destinations, foreground audio gating, Dual-WSS control liveness during persistent bulk stalls, and QUIC stalled-writer timeout teardown across 267,728 distinct states; all negative controls are verified and recorded in docs/reference/b05-s2-audio-filedrop-lanes-contract.md.",
     "Opus codec fidelity, ScreenCaptureKit capture, AVAudioEngine playback, POSIX filesystem staging, and QUIC/Dual-WSS loopback integration are covered by Swift Testing and Xcode test suites plus 25,000-iteration VetroFuzz runs.",
     "On-device dictation, clipboard sync, and the per-app Mac shortcut bar remain scoped to B05/S3."
   ]
