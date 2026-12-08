@@ -107,6 +107,25 @@ private actor GatedCommitDownloadsStaging: DownloadsStaging {
     }
 }
 
+@MainActor
+private struct HardeningSessionRig {
+    let controller: HostSessionController
+    let client: ClientQuicTransport
+    let injector: StubHIDInjector
+    let audioSource: HardeningStubAudioSource
+    let downloadsDir: URL
+    let commitGate: StagingPauseGate?
+    let discardGate: StagingPauseGate?
+
+    func tearDown() async {
+        await commitGate?.release()
+        await discardGate?.release()
+        await client.close()
+        await controller.stopHosting()
+        try? FileManager.default.removeItem(at: downloadsDir)
+    }
+}
+
 @Suite("Host Productivity Hardening (Sol 6.2 S1/S2/S3/S5/S8)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct HostProductivityHardeningTests {
@@ -162,60 +181,9 @@ struct HostProductivityHardeningTests {
 
     @Test("S2: Stalled file commit fsync does not block control ping/pong on Host")
     func stalledBulkCommitDoesNotBlockControlPing() async throws {
-        let downloadsDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vetro-host-s2-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: downloadsDir) }
-
         let gate = StagingPauseGate()
-        let staging = GatedCommitDownloadsStaging(downloadsDirectory: downloadsDir, gate: gate)
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let controller = try HostSessionController(
-            hostStaticKey: hostKey,
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: peerStore,
-            captureSource: StubDisplayCaptureSource(displays: [display]),
-            downloadsStaging: staging,
-            inputInjector: StubHIDInjector(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
-            tailnetSettings: makeIsolatedHostTailnetSettings()
-        )
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
-        defer {
-            Task {
-                await gate.release()
-                await client.close()
-                await controller.stopHosting()
-            }
-        }
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        try await client.sendFrame(
-            WireFrame(
-                channel: .control,
-                payload: ControlMessage.hello(
-                    protocolVersion: ControlMessage.currentProtocolVersion,
-                    deviceName: "iPhone",
-                    supportsHEVC: true
-                ).encode()
-            )
-        )
-        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
-            if case .welcome = $0 {
-                true
-            } else {
-                false
-            }
-        }
+        let rig = try await makeHardeningRig(commitGate: gate, negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
 
         let body = Data(repeating: 0x44, count: 4096)
         let digest = try FileSHA256Digest(Data(SHA256.hash(data: body)))
@@ -226,28 +194,28 @@ struct HostProductivityHardeningTests {
             size: FileByteCount(UInt64(body.count)),
             digest: digest
         )
-        try await client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
-        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
             if case let .fileTransfer(.credit(id, _)) = $0 {
                 id == transferID
             } else {
                 false
             }
         }
-        try await client.sendFrame(
+        try await rig.client.sendFrame(
             WireFrame(
                 channel: .bulk,
                 payload: BulkFrame.chunk(FileChunk(transferID: transferID, offset: 0, bytes: body)).encode()
             )
         )
-        try await client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(transferID).encode()))
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(transferID).encode()))
         await gate.waitUntilEntered()
 
-        try await client.sendFrame(WireFrame(
+        try await rig.client.sendFrame(WireFrame(
             channel: .control,
             payload: ControlMessage.ping(timestampMs: 777).encode()
         ))
-        let pong = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(1)) {
+        let pong = try await awaitControl(on: rig.client, timeout: .seconds(1)) {
             if case .pong(timestampMs: 777) = $0 {
                 true
             } else {
@@ -260,69 +228,17 @@ struct HostProductivityHardeningTests {
 
     @Test("S8: Enabling View-Only releases held keys before waiting on file commit cleanup")
     func viewOnlyReleasesHeldKeysBeforeFileCleanup() async throws {
-        let downloadsDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vetro-host-s8-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: downloadsDir) }
-
         let discardGate = StagingPauseGate()
-        let staging = GatedCommitDownloadsStaging(downloadsDirectory: downloadsDir, discardGate: discardGate)
-        let injector = StubHIDInjector()
-        let hostKey = NoisePrivateKey()
-        let clientKey = NoisePrivateKey()
-        let peerStore = InMemoryPeerStore(initialPeers: [
-            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
-        ])
-        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
-        let controller = try HostSessionController(
-            hostStaticKey: hostKey,
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: peerStore,
-            captureSource: StubDisplayCaptureSource(displays: [display]),
-            downloadsStaging: staging,
-            inputInjector: injector,
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
-            tailnetSettings: makeIsolatedHostTailnetSettings()
-        )
-        try await controller.startHosting(port: 0)
-        let port = try #require(controller.listeningPort)
-        let client = ClientQuicTransport(clientStaticKey: clientKey)
-        defer {
-            Task {
-                await discardGate.release()
-                await client.close()
-                await controller.stopHosting()
-            }
-        }
-        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        try await client.sendFrame(
-            WireFrame(
-                channel: .control,
-                payload: ControlMessage.hello(
-                    protocolVersion: ControlMessage.currentProtocolVersion,
-                    deviceName: "iPhone",
-                    supportsHEVC: true
-                ).encode()
-            )
-        )
-        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
-            if case .welcome = $0 {
-                true
-            } else {
-                false
-            }
-        }
+        let rig = try await makeHardeningRig(discardGate: discardGate, negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
 
-        let sessionID = try #require(controller.activeSessionID)
-        try await controller.inputEngine.handleInput(
+        let sessionID = try #require(rig.controller.activeSessionID)
+        try await rig.controller.inputEngine.handleInput(
             .key(scancode: 0, isDown: true, modifiers: []),
             sessionID: sessionID,
             sessionPhase: .active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         )
-        #expect(injector.recordedActions().contains(.key(scancode: 0, isDown: true, modifiers: [])))
+        #expect(rig.injector.recordedActions().contains(.key(scancode: 0, isDown: true, modifiers: [])))
 
         let body = Data(repeating: 0x22, count: 32768)
         let digest = try FileSHA256Digest(Data(SHA256.hash(data: body)))
@@ -333,15 +249,15 @@ struct HostProductivityHardeningTests {
             size: FileByteCount(UInt64(body.count)),
             digest: digest
         )
-        try await client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
-        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
             if case let .fileTransfer(.credit(id, _)) = $0 {
                 id == transferID
             } else {
                 false
             }
         }
-        try await client.sendFrame(
+        try await rig.client.sendFrame(
             WireFrame(
                 channel: .bulk,
                 payload: BulkFrame.chunk(FileChunk(transferID: transferID, offset: 0, bytes: Data(body.prefix(16384))))
@@ -349,32 +265,105 @@ struct HostProductivityHardeningTests {
             )
         )
         let staged = await waitUntilTrue(timeout: .seconds(2)) {
-            let dir = downloadsDir.appendingPathComponent(".vetro-staging", isDirectory: true)
+            let dir = rig.downloadsDir.appendingPathComponent(".vetro-staging", isDirectory: true)
             return !((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).isEmpty
         }
         #expect(staged)
 
         let viewOnlyTask = Task {
-            await controller.setViewOnly(true)
+            await rig.controller.setViewOnly(true)
         }
         await discardGate.waitUntilEntered()
-        let releasedBeforeDiscardFinishes = injector.recordedActions()
+        let releasedBeforeDiscardFinishes = rig.injector.recordedActions()
             .contains(.key(scancode: 0, isDown: false, modifiers: []))
         #expect(releasedBeforeDiscardFinishes)
 
         await discardGate.release()
         await viewOnlyTask.value
-        #expect(!FileManager.default.fileExists(atPath: downloadsDir.appendingPathComponent("held.bin").path))
+        #expect(!FileManager.default.fileExists(atPath: rig.downloadsDir.appendingPathComponent("held.bin").path))
     }
 
     @Test("S3: Delayed setAudioEnabled(true) after mute cannot start capture without a live foreground lease")
     func muteThenEnableWithoutForegroundLeaseCannotStream() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.clientActivity(.foreground).encode())
+        )
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
+        )
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case .audioState(.streaming) = $0 {
+                true
+            } else {
+                false
+            }
+        })
+
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(false).encode())
+        )
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case .audioState(.silent(.notRequested)) = $0 {
+                true
+            } else {
+                false
+            }
+        })
+
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
+        )
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case .audioState(.silent(.clientInactive)) = $0 {
+                true
+            } else {
+                false
+            }
+        })
+        #expect(await rig.audioSource.isRunning == false)
+    }
+
+    @Test("S5: Host rejects pre-hello audio capture requests before v7 negotiation")
+    func preHelloAudioCannotStartCapture() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: false)
+        defer { Task { await rig.tearDown() } }
+
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.clientActivity(.foreground).encode())
+        )
+        try await rig.client.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
+        )
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await rig.audioSource.isRunning == false)
+        #expect(rig.controller.audioStreamState == .silent(.notRequested))
+    }
+}
+
+private extension HostProductivityHardeningTests {
+    func makeHardeningRig(
+        commitGate: StagingPauseGate? = nil,
+        discardGate: StagingPauseGate? = nil,
+        negotiateHello: Bool
+    ) async throws -> HardeningSessionRig {
+        let downloadsDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-host-hardening-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        let staging = GatedCommitDownloadsStaging(
+            downloadsDirectory: downloadsDir,
+            gate: commitGate,
+            discardGate: discardGate
+        )
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore(initialPeers: [
             PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         ])
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let injector = StubHIDInjector()
         let audioSource = HardeningStubAudioSource()
         let controller = try HostSessionController(
             hostStaticKey: hostKey,
@@ -384,7 +373,8 @@ struct HostProductivityHardeningTests {
             captureSource: StubDisplayCaptureSource(displays: [display]),
             audioSource: audioSource,
             audioForegroundLeaseDuration: .seconds(4),
-            inputInjector: StubHIDInjector(),
+            downloadsStaging: staging,
+            inputInjector: injector,
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
@@ -393,73 +383,38 @@ struct HostProductivityHardeningTests {
         try await controller.startHosting(port: 0)
         let port = try #require(controller.listeningPort)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
-        defer {
-            Task {
-                await client.close()
-                await controller.stopHosting()
-            }
-        }
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
-        try await client.sendFrame(
-            WireFrame(
-                channel: .control,
-                payload: ControlMessage.hello(
-                    protocolVersion: ControlMessage.currentProtocolVersion,
-                    deviceName: "iPhone",
-                    supportsHEVC: true
-                ).encode()
-            )
+        if negotiateHello {
+            try await negotiateV7Hello(on: client)
+        }
+        return HardeningSessionRig(
+            controller: controller,
+            client: client,
+            injector: injector,
+            audioSource: audioSource,
+            downloadsDir: downloadsDir,
+            commitGate: commitGate,
+            discardGate: discardGate
         )
-        _ = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
+    }
+
+    func negotiateV7Hello(on client: ClientQuicTransport) async throws {
+        let hello = ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            deviceName: "iPhone",
+            supportsHEVC: true
+        )
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello.encode()))
+        _ = try await awaitControl(on: client, timeout: .seconds(2)) {
             if case .welcome = $0 {
                 true
             } else {
                 false
             }
         }
-
-        try await client.sendFrame(
-            WireFrame(channel: .control, payload: ControlMessage.clientActivity(.foreground).encode())
-        )
-        try await client.sendFrame(
-            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
-        )
-        let started = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
-            if case .audioState(.streaming) = $0 {
-                true
-            } else {
-                false
-            }
-        }
-        #expect(started)
-
-        try await client.sendFrame(
-            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(false).encode())
-        )
-        let muted = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
-            if case .audioState(.silent(.notRequested)) = $0 {
-                true
-            } else {
-                false
-            }
-        }
-        #expect(muted)
-
-        try await client.sendFrame(
-            WireFrame(channel: .control, payload: ControlMessage.setAudioEnabled(true).encode())
-        )
-        let stayedSilent = try await awaitControlPongOrWelcome(on: client, timeout: .seconds(2)) {
-            if case .audioState(.silent(.clientInactive)) = $0 {
-                true
-            } else {
-                false
-            }
-        }
-        #expect(stayedSilent)
-        #expect(await audioSource.isRunning == false)
     }
 
-    private func waitUntilTrue(
+    func waitUntilTrue(
         timeout: Duration,
         condition: @escaping @MainActor () -> Bool
     ) async -> Bool {
@@ -473,7 +428,7 @@ struct HostProductivityHardeningTests {
         return condition()
     }
 
-    private func awaitControlPongOrWelcome(
+    func awaitControl(
         on client: ClientQuicTransport,
         timeout: Duration,
         predicate: @escaping @Sendable (ControlMessage) -> Bool

@@ -175,12 +175,11 @@ public struct SessionStateMachine: Equatable, Sendable {
         let isAllowedNow = switch message {
         case .hello, .welcome, .ping, .pong, .revokeSession:
             true
-        case .clientSignInRequest:
+        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .clipboardText, .configureVirtualDisplay, .displaysUpdated,
-             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
+             .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync:
             isNegotiated
         }
         guard isAllowedNow else {

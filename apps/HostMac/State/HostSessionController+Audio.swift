@@ -35,7 +35,7 @@ extension HostSessionController {
     }
 
     func handleSetAudioEnabled(_ enabled: Bool, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
         productivity.audioPolicyEpoch &+= 1
@@ -52,7 +52,7 @@ extension HostSessionController {
     }
 
     func handleClientActivity(_ activity: ClientActivity, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }
         productivity.audioPolicyEpoch &+= 1
