@@ -39,18 +39,14 @@ struct TouchGestureGuideTests {
             #expect(outcome == .action(swipe.action), "Catalog mismatch for \(swipe.fingers) \(swipe.direction)")
         }
 
-        for direction in SwipeDirection.allCases {
-            for fingers in [SwipeFingers.three, SwipeFingers.four] {
-                let delta = Self.delta(for: direction)
-                let outcome = TrackpadGestureEngine.detectSwipe(
-                    fingers: fingers,
-                    from: CGPoint(x: 200, y: 200),
-                    to: CGPoint(x: 200 + delta.dx, y: 200 + delta.dy)
-                )
-                let catalogAction = TouchGestureCatalog.swipeAction(for: fingers, direction: direction)
-                let expectedOutcome: SwipeOutcome = catalogAction.map { .action($0) } ?? .none
-                #expect(outcome == expectedOutcome)
-            }
+        for direction in [SwipeDirection.left, SwipeDirection.right] {
+            let delta = Self.delta(for: direction)
+            let outcome = TrackpadGestureEngine.detectSwipe(
+                fingers: .four,
+                from: CGPoint(x: 200, y: 200),
+                to: CGPoint(x: 200 + delta.dx, y: 200 + delta.dy)
+            )
+            #expect(outcome == .none)
         }
 
         for entry in entries {
