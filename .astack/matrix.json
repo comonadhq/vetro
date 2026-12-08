@@ -116,7 +116,8 @@
     "Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift",
     "Tests/CapturePipelineTests/SystemAudioPipelineTests.swift",
     "apps/HostMacTests/HostAudioAndFileDropTests.swift",
-    "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift"
+    "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift",
+    "apps/ClientAppleTests/TrackpadDotFieldTests.swift"
   ],
   "links": [
     {
@@ -807,6 +808,12 @@
       "controls": [
         "prod-bulk-weighted-lanes",
         "prod-dualwss-control-no-stall"
+      ]
+    },
+    {
+      "criterion": "TRACKPAD-DOTS-1",
+      "controls": [
+        "trackpad-dot-matrix"
       ]
     }
   ],
