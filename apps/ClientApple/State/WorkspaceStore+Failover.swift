@@ -150,14 +150,16 @@ extension WorkspaceStore {
             return
         }
         let token = activeSessionToken
+        let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let expectedGeneration = failoverGeneration
         await tearDownDroppedSession(
             reason: dropReason,
             token: token,
             allowAutoFailover: false,
-            preserveVirtualDisplayForFailover: true
+            preserveVirtualDisplayForFailover: !suppressAutoFailoverForSleep
         )
-        guard failoverGeneration == expectedGeneration,
+        guard !suppressAutoFailoverForSleep,
+              failoverGeneration == expectedGeneration,
               activeConnectToken == nil,
               !connectionState.isConnected
         else {

@@ -113,6 +113,80 @@ struct ClientPowerControlTests {
         #expect(store.failoverStatus == .idle)
     }
 
+    @Test("Sleep confirmation blocks drop and path-loss redials until matching failure")
+    func sleepConfirmationBlocksDropAndPathLossRedialsUntilFailure() async throws {
+        let probeCount = Mutex(0)
+        let incrementProbe: @Sendable () -> Void = { probeCount.withLock { $0 += 1 } }
+
+        let (earlyStore, earlyTransport) = try await connectFailoverProbeStore(onProbe: incrementProbe)
+        _ = try #require(await earlyStore.requestSleepMac())
+        await earlyTransport.simulateTransportDrop()
+        try await waitUntilPowerCondition { earlyStore.connectionState == .disconnected }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(probeCount.withLock { $0 } == 0)
+        #expect(earlyStore.failoverStatus == .idle)
+
+        let (pathLossStore, pathLossTransport) = try await connectFailoverProbeStore(onProbe: incrementProbe)
+        let sleepID = try #require(await pathLossStore.requestSleepMac())
+        try await pathLossTransport.enqueueInbound(WireFrame(
+            channel: .control,
+            payload: ControlMessage.powerActionResult(
+                PowerActionResult(requestID: sleepID, action: .sleep, status: .done)
+            ).encode()
+        ))
+        try await waitUntilPowerCondition { pathLossStore.lastPowerActionNotice == "Mac is going to sleep." }
+        await pathLossStore.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+        try await waitUntilPowerCondition { pathLossStore.connectionState == .disconnected }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(probeCount.withLock { $0 } == 0)
+        #expect(pathLossStore.failoverStatus == .idle)
+
+        let (refusedStore, refusedTransport) = try await connectFailoverProbeStore(onProbe: incrementProbe)
+        let refusedID = try #require(await refusedStore.requestSleepMac())
+        try await refusedTransport.enqueueInbound(WireFrame(
+            channel: .control,
+            payload: ControlMessage.powerActionResult(
+                PowerActionResult(requestID: refusedID, action: .sleep, status: .failed)
+            ).encode()
+        ))
+        try await waitUntilPowerCondition { refusedStore.lastPowerActionNotice == "Could not put this Mac to sleep." }
+        await refusedTransport.simulateTransportDrop()
+        try await waitUntilPowerCondition { probeCount.withLock { $0 } > 0 }
+        refusedStore.cancelFailover()
+    }
+
+    private func connectFailoverProbeStore(
+        onProbe: @escaping @Sendable () -> Void
+    ) async throws -> (WorkspaceStore, GatedOrderTransport) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["192.168.1.30:47800"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        _ = try await hostStore.saveHost(host)
+        let transport = GatedOrderTransport()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+                onProbe()
+                return 5
+            },
+            networkPathMonitor: nil
+        )
+        await store.loadPairedHosts()
+        try await store.connect(to: host, preferredRoute: .localNetwork(host: "192.168.1.30", port: 47800))
+        try await waitUntilPowerCondition { store.connectionState.isConnected }
+        return (store, transport)
+    }
+
     @Test("Every RevokeSessionReason maps to Client copy [control:client-revoke-reason-copy]")
     func revokeReasonCodesMapToExpectedClientCopy() async throws {
         for reason in RevokeSessionReason.allCases {

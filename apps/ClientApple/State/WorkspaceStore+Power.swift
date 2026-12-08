@@ -64,7 +64,10 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         productivity.pendingPowerActionRequestID = requestID
+        productivity.pendingSleepRequestID = requestID
+        productivity.suppressAutoFailoverForSleepToken = activeSessionToken
         productivity.lastPowerActionNotice = nil
+        cancelFailover()
         await sendControlMessage(.sleepMac(requestID: requestID))
         return requestID
     }
@@ -72,6 +75,12 @@ extension WorkspaceStore {
     func handleIncomingPowerActionResult(_ result: PowerActionResult, token: UUID) {
         if productivity.pendingPowerActionRequestID == result.requestID {
             productivity.pendingPowerActionRequestID = nil
+        }
+        if result.action == .sleep, productivity.pendingSleepRequestID == result.requestID {
+            productivity.pendingSleepRequestID = nil
+            if result.status != .done, productivity.suppressAutoFailoverForSleepToken == token {
+                productivity.suppressAutoFailoverForSleepToken = nil
+            }
         }
         switch (result.action, result.status) {
         case (.lock, .done):

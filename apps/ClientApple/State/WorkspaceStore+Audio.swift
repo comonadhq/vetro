@@ -64,6 +64,7 @@ struct ClientProductivityState {
     var dictationTask: Task<Void, Never>?
     var isSleepConfirmationPresented = false
     var pendingPowerActionRequestID: UUID?
+    var pendingSleepRequestID: UUID?
     var lastPowerActionNotice: String?
     var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
@@ -250,6 +251,7 @@ extension WorkspaceStore {
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil
+        productivity.pendingSleepRequestID = nil
         productivity.suppressAutoFailoverForSleepToken = nil
         productivity.isResourceSheetPresented = false
         productivity.isResourceWatchActive = false
