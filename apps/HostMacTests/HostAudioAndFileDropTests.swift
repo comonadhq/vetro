@@ -86,7 +86,6 @@ struct HostAudioAndFileDropTests {
         #expect(lockedSilent == .silent(.clientInactive))
         #expect(await fixture.audioSource.isRunning == false)
 
-        // Re-enable foreground, then simulate dropped stop frame: lease expires on clock advance.
         try await sendControl(.clientActivity(.foreground), on: fixture.client)
         let resumed = try await receiveControlMatching(on: fixture.client) { message in
             if case let .audioState(state) = message {
@@ -126,7 +125,6 @@ struct HostAudioAndFileDropTests {
         #expect(try Data(contentsOf: firstURL) == payload)
         #expect(stagingFiles(in: fixture.downloadsDir).isEmpty)
 
-        // Second drop with same basename commits exclusively as "report (1).pdf".
         let payload2 = Data(repeating: 0x5A, count: 4096)
         let savedSecond = try await uploadFile(
             name: "report.pdf",
@@ -139,7 +137,6 @@ struct HostAudioAndFileDropTests {
         #expect(try Data(contentsOf: fixture.downloadsDir.appendingPathComponent("report (1).pdf")) == payload2)
         #expect(stagingFiles(in: fixture.downloadsDir).isEmpty)
 
-        // Corrupt digest fails integrity and deletes staging partial.
         let badDigest = try FileSHA256Digest(Data(repeating: 0x00, count: 32))
         let badResult = try await uploadFile(
             name: "corrupt.bin",
@@ -184,7 +181,6 @@ struct HostAudioAndFileDropTests {
         #expect(stagingFiles(in: fixture.downloadsDir).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: fixture.downloadsDir.appendingPathComponent("draft.txt").path))
 
-        // Re-enable interactive mode, start second transfer, then disconnect mid-transfer.
         await fixture.controller.setViewOnly(false)
         let secondID = FileTransferID(UUID())
         let offer2 = try FileOffer(

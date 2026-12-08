@@ -1,0 +1,506 @@
+{
+  "version": 1,
+  "change": "b05-s2-audio-filedrop-weighted-lanes",
+  "base": "a4658bb27d20b18571f7bab08e36ade724624d00",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/CapturePipeline/AudioToolboxOpusEncoder.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CapturePipeline/ScreenCaptureKitAudioSource.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CapturePipeline/SystemAudioCapture.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/BinaryCodec.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/BulkFrame.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+Codec.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ProductivityCodec.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/FileReceiveLedger.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/MediaDispatch.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ProductivityControl.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+MediaLanes.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientQuicTransport+Handshake.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientQuicTransport+MediaLanes.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientQuicTransport.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketMediaChannel.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+MediaLanes.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/TransportCore/MediaLaneQueues.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/MediaProductivityFuzz.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/SystemAudioPipelineTests.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/ProductivityProtocolTests.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/QuicSecurityEdgeTests.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/MediaLaneQueuesTests.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "apps/ClientApple/Audio/**",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/FileDrop/**",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/ClientTransportSession.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Failover.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+FileDrop.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Outbound.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/GeneralSettingsView.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsIndex.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsSheetView.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientProductivityTestDoubles.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMac/FileDrop/**",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Audio.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+FileDrop.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostAudioAndFileDropTests.swift",
+      "obligation": "PROD-FILE-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "formal/MediaLaneSafety.cfg",
+      "obligation": "PROD-BULK-1"
+    },
+    {
+      "path": "formal/MediaLaneSafety.tla",
+      "obligation": "PROD-BULK-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/MediaLaneQueues.swift",
+      "symbol": "MediaLaneQueues"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Dual-WSS"
+    ],
+    "invariants": [
+      {
+        "name": "Single-point encryption after MediaLaneQueues dequeue advances ChaCha20-Poly1305 nonces strictly once per written frame across pre-encryption video and audio drops",
+        "modelRef": "MediaNonceMatchesWrites"
+      },
+      {
+        "name": "Audio and bulk lane bounds stay isolated and never evict a queued video keyframe",
+        "modelRef": "KeyframeNotEvictedByOtherLanes"
+      },
+      {
+        "name": "Client bulk chunks stay within Host creditLimit and deliver in strict contiguous prefix order",
+        "modelRef": "CreditBound"
+      },
+      {
+        "name": "Host stages and commits file drops only for the active interactive Session with a verified SHA-256 digest",
+        "modelRef": "NoForbiddenWrite"
+      },
+      {
+        "name": "Host and Client keep system audio silent whenever audio is off, Client leaves foreground, or the foreground lease expires",
+        "modelRef": "AudioSilentWhenBlocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PROD-AUDIO-1",
+        "PROD-FILE-1",
+        "PROD-BULK-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "MediaLaneQueues",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "MediaLaneQueues"
+        }
+      },
+      {
+        "name": "MediaEnqueueOutcome",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "MediaEnqueueOutcome"
+        }
+      },
+      {
+        "name": "MediaLaneSnapshot",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "MediaLaneSnapshot"
+        }
+      },
+      {
+        "name": "WireFrame",
+        "link": {
+          "path": "Sources/CoreProtocol/WireFrame.swift",
+          "symbol": "WireFrame"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "enqueue",
+        "from": "MediaLaneQueues",
+        "to": "MediaEnqueueOutcome",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "enqueue"
+        },
+        "effects": []
+      },
+      {
+        "name": "dequeue",
+        "from": "MediaLaneQueues",
+        "to": "WireFrame",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "dequeue"
+        },
+        "effects": []
+      },
+      {
+        "name": "flushAudio",
+        "from": "MediaLaneQueues",
+        "to": "MediaLaneQueues",
+        "link": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "flushAudio"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on MediaLaneQueues, MediaLaneSnapshot, BulkFrame, FileReceiveLedger, FileReceiveStep, and ClientAudioPolicy",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/MediaLaneQueues.swift"
+  },
+  "abstraction": {
+    "hides": "AudioToolbox Opus codec buffers, ScreenCaptureKit sample callbacks, AVAudioEngine playback nodes, POSIX O_CREAT|O_EXCL|O_NOFOLLOW staging and link() commits, and QUIC or Dual-WSS transport framing behind pure queue, ledger, and policy state machines",
+    "callersKnow": [
+      "MediaLaneQueues serves plaintext video, audio, and bulk frames in 1:2:1 order while callers encrypt each dequeued frame once immediately before transport writes",
+      "FileReceiveLedger enforces Session ownership, 128 KiB sliding credit windows, contiguous offsets, View-Only rejection, and single-transfer busy isolation",
+      "ClientAudioPolicy permits audio playback only while connected, enabled, foreground, and unlocked, and HostSessionController enforces a bounded foreground lease"
+    ],
+    "deletionTest": "Removing MediaLaneQueues lets audio or bulk floods evict recovery keyframes or desync Noise write nonces on pre-write drops. Removing FileReceiveLedger credit and Session checks lets View-Only or disconnected peers write unverified data to Downloads.",
+    "alternatives": [
+      {
+        "name": "Encrypt frames before queueing across video, audio, and bulk lanes",
+        "rejectedBecause": "Dropping an already-encrypted video or audio frame skips a ChaCha20-Poly1305 counter and breaks decryption of subsequent frames on the shared media cipher"
+      },
+      {
+        "name": "Use a single overwriting media slot for video, audio, and bulk frames",
+        "rejectedBecause": "Overwriting drops corrupt reliable bulk file transfers and lets bulk bursts evict recovery keyframes"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "dequeue"
+        },
+        "modelAction": "WriteOneMediaFrame"
+      },
+      {
+        "concrete": {
+          "path": "Sources/TransportCore/MediaLaneQueues.swift",
+          "symbol": "flushAudio"
+        },
+        "modelAction": "FlushAudio"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/FileReceiveLedger.swift",
+          "symbol": "apply"
+        },
+        "modelAction": "StartFileOffer"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Audio/ClientAudioPolicy.swift",
+          "symbol": "effectiveActivity"
+        },
+        "modelAction": "ChangeClientActivity"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits AudioToolbox Opus encoding/decoding and ScreenCaptureKit audio capture; SystemAudioPipelineTests and ClientAudioAndFileDropTests exercise real AVAudioConverter Opus round-trips on macOS and iOS",
+      "The TLA+ model omits POSIX directory modes, symlink O_NOFOLLOW checks, and SHA-256 hashing; HostAudioAndFileDropTests exercises real filesystem staging, exclusive link() conflict handling, and revocation cleanup"
+    ]
+  },
+  "model": {
+    "module": "formal/MediaLaneSafety.tla",
+    "config": "formal/MediaLaneSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), AudioMaxPackets=2, BulkMaxFrames=2, FileTotalChunks=2, CreditWindow=1, MaxWrites=3, MaxCommits=2"
+    ],
+    "fairness": [
+      "WF_vars(DeliverControlFrame)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "MediaNonceMatchesWrites",
+      "IndependentQueueBounds",
+      "KeyframeNotEvictedByOtherLanes",
+      "BulkPrefixDelivery",
+      "CreditBound",
+      "NoForbiddenWrite",
+      "VerifiedExclusiveCommit",
+      "AudioSilentWhenBlocked"
+    ],
+    "properties": [
+      "ControlAvailableDuringBulkStall"
+    ]
+  },
+  "negative": {
+    "file": "formal/MediaLaneSafety.tla",
+    "action": "EnqueueBulkChunk",
+    "original": "    /\\ sentChunks < creditLimit\n    /\\ sentChunks < FileTotalChunks\n",
+    "replacement": "    /\\ sentChunks < FileTotalChunks\n",
+    "defect": "Sending bulk chunks past Host creditLimit violates CreditBound",
+    "expect": {
+      "kind": "invariant",
+      "name": "CreditBound"
+    }
+  },
+  "limits": [
+    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, verified commit, foreground audio gating, and control liveness during bulk stalls across 195,328 distinct states.",
+    "Opus codec fidelity, ScreenCaptureKit capture, AVAudioEngine playback, POSIX filesystem staging, and QUIC/Dual-WSS loopback integration are covered by Swift Testing and Xcode test suites plus 25,000-iteration VetroFuzz runs.",
+    "On-device dictation, clipboard sync, and the per-app Mac shortcut bar remain scoped to B05/S3."
+  ]
+}

@@ -148,7 +148,6 @@
             #expect(stopped == .silent(.clientInactive))
             #expect(await source.stopCount == 1)
 
-            // Late callback from prior capture epoch must never emit packets.
             capturedCallback(pcm)
             try await Task.sleep(for: .milliseconds(30))
             #expect(received.withLock { $0.count == 1 })
