@@ -49,8 +49,11 @@ enum HostResourceCalculator {
         guard totalDelta > 0 else {
             return 0
         }
-        let scaled = min(1000, (activeDelta.multipliedReportingOverflow(by: 1000).partialValue) / totalDelta)
-        return UInt16(scaled)
+        let ratio = (Double(activeDelta) / Double(totalDelta)) * 1000.0
+        guard ratio.isFinite, ratio > 0 else {
+            return 0
+        }
+        return UInt16(min(1000, Int(ratio)))
     }
 
     static func memoryBytes(from sample: HostMemoryPageSample) -> (usedBytes: UInt64, availableBytes: UInt64) {

@@ -19,7 +19,7 @@ struct PowerResourcesFuzz {
             memoryTotalBytes: 32_000_000_000,
             diskAvailableBytes: 250_000_000_000,
             diskTotalBytes: 1_000_000_000_000,
-            uptimeSeconds: 86_400,
+            uptimeSeconds: 86400,
             battery: HostBatteryState(percent: 82, isCharging: true)
         )
         let desktopSnapshot = try HostResourceSnapshot(
@@ -29,7 +29,7 @@ struct PowerResourcesFuzz {
             memoryTotalBytes: 32_000_000_000,
             diskAvailableBytes: 500_000_000_000,
             diskTotalBytes: 1_000_000_000_000,
-            uptimeSeconds: 3_600,
+            uptimeSeconds: 3600,
             battery: nil
         )
         let encodedSeeds: [Data] = try [

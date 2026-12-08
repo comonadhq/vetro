@@ -120,12 +120,21 @@ extension HostSessionController {
             return
         }
         power.sleepInFlightSessionID = sessionID
+        defer {
+            if power.sleepInFlightSessionID == sessionID {
+                power.sleepInFlightSessionID = nil
+            }
+        }
         releaseSessionHold(for: sessionID)
         stopTunnelCongestionSampler()
         await sendPowerResult(requestID: requestID, action: .sleep, status: .done, sessionID: sessionID, on: host)
         await host.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        let revokedGrant = clearActiveSessionState()
-        await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        if activeSessionID == sessionID {
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        } else if activeSessionID != nil {
+            return
+        }
         _ = power.powerControlPort.sleepSystem()
     }
 
