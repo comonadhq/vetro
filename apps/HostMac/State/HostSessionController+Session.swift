@@ -180,8 +180,10 @@ extension HostSessionController {
             await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
-        case .acceptMedia:
-            break
+        case let .acceptMedia(mediaAction):
+            if case let .acceptBulk(bulkFrame) = mediaAction {
+                await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            }
         case .terminate:
             guard activeSessionID == sessionID else {
                 return
@@ -221,11 +223,38 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
+            return
+        }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
+        case .requestKeyframe:
+            await captureCoordinator.requestKeyframe(ownerID: sessionID)
+        case let .ping(timestampMs):
+            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
+        case let .clientSignInRequest(url):
+            receiveSignInRequest(url: url, sessionID: sessionID)
+        case let .clientActivity(activity):
+            await handleClientActivity(activity, sessionID: sessionID, on: host)
+        case let .setAudioEnabled(enabled):
+            await handleSetAudioEnabled(enabled, sessionID: sessionID, on: host)
+        case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardText,
+             .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
+             .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer:
+            break
+        }
+    }
+
+    private func handleSurfaceControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch message {
         case let .selectDisplay(requestID, displayID):
             await handleSelectDisplay(requestID: requestID, displayID: displayID, sessionID: sessionID, on: host)
+            return true
         case let .configureVirtualDisplay(requestID, request):
             await handleConfigureVirtualDisplay(
                 requestID: requestID,
@@ -233,22 +262,18 @@ extension HostSessionController {
                 sessionID: sessionID,
                 on: host
             )
+            return true
         case let .listWindows(requestID):
             await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
+            return true
         case let .focusWindow(requestID, identity):
             await handleFocusWindow(requestID: requestID, identity: identity, sessionID: sessionID, on: host)
+            return true
         case let .requestSurfaceSync(requestID):
             await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
-        case .requestKeyframe:
-            await captureCoordinator.requestKeyframe(ownerID: sessionID)
-        case let .ping(timestampMs):
-            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
-        case let .clientSignInRequest(url):
-            receiveSignInRequest(url: url, sessionID: sessionID)
-        case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
-             .displaysUpdated, .windowList, .surfaceChanged, .clientActivity,
-             .setAudioEnabled, .audioState, .fileTransfer:
-            break
+            return true
+        default:
+            return false
         }
     }
 

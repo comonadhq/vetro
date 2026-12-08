@@ -145,6 +145,7 @@ extension HostSessionController {
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
+        await stopProductivity(forSession: nil)
         if let retiringSessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
@@ -178,6 +179,7 @@ extension HostSessionController {
 
     func retireSessionSurface(_ sessionID: UUID?, releaseInputReason: InputReleaseReason?) async {
         let deadline = ContinuousClock.now + .milliseconds(750)
+        await stopProductivity(forSession: sessionID)
         if let sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(sessionID)

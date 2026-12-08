@@ -1,0 +1,170 @@
+import CapturePipeline
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+struct HostProductivityState {
+    var audioRequested = false
+    var audioClientActivity: ClientActivity = .background
+    var audioStreamState: AudioStreamState = .silent(.notRequested)
+    var audioSessionID: UUID?
+    var audioPolicyEpoch: UInt64 = 0
+    var audioLeaseEpoch: UInt64 = 0
+    var audioLeaseTask: Task<Void, Never>?
+    var audioPipeline: SystemAudioPipeline?
+    var fileReceiver: HostFileReceiver?
+}
+
+private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
+    try await clock.sleep(for: duration)
+}
+
+extension HostSessionController {
+    var audioStreamState: AudioStreamState {
+        productivity.audioStreamState
+    }
+
+    func handleSetAudioEnabled(_ enabled: Bool, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        productivity.audioRequested = enabled
+        if !enabled {
+            cancelAudioForegroundLease()
+            await host.flushAudio(forSession: sessionID)
+        }
+        await reconcileHostAudio(sessionID: sessionID, on: host)
+    }
+
+    func handleClientActivity(_ activity: ClientActivity, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        productivity.audioClientActivity = activity
+        if activity == .foreground {
+            renewAudioForegroundLease(for: sessionID, on: host)
+        } else {
+            cancelAudioForegroundLease()
+            await host.flushAudio(forSession: sessionID)
+        }
+        await reconcileHostAudio(sessionID: sessionID, on: host)
+    }
+
+    func stopHostAudio(forSession sessionID: UUID?) async {
+        if let sessionID, let owner = productivity.audioSessionID, owner != sessionID {
+            return
+        }
+        productivity.audioPolicyEpoch &+= 1
+        cancelAudioForegroundLease()
+        productivity.audioRequested = false
+        productivity.audioClientActivity = .background
+        productivity.audioSessionID = nil
+        productivity.audioStreamState = .silent(.notRequested)
+        let pipeline = productivity.audioPipeline
+        productivity.audioPipeline = nil
+        if let pipeline {
+            await pipeline.stop()
+        }
+        if let sessionID {
+            await sessionArbiter?.flushAudio(forSession: sessionID)
+        }
+    }
+
+    private func reconcileHostAudio(sessionID: UUID, on host: HostSessionArbiter) async {
+        productivity.audioPolicyEpoch &+= 1
+        let expectedEpoch = productivity.audioPolicyEpoch
+        let demand = AudioCaptureDemand(
+            requested: productivity.audioRequested,
+            clientActivity: productivity.audioClientActivity
+        )
+        let desired = demand.streamState
+
+        if case .streaming = desired {
+            let pipeline = ensureAudioPipeline(for: sessionID, on: host)
+            guard let pipeline else {
+                await emitAudioStateIfChanged(.silent(.captureUnavailable), sessionID: sessionID, on: host)
+                return
+            }
+            let applied = await pipeline.apply(demand)
+            guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
+                await pipeline.stop()
+                return
+            }
+            await emitAudioStateIfChanged(applied, sessionID: sessionID, on: host)
+            return
+        }
+
+        if let pipeline = productivity.audioPipeline {
+            _ = await pipeline.apply(demand)
+        }
+        await host.flushAudio(forSession: sessionID)
+        guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
+            return
+        }
+        await emitAudioStateIfChanged(desired, sessionID: sessionID, on: host)
+    }
+
+    private func emitAudioStateIfChanged(
+        _ next: AudioStreamState,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard productivity.audioStreamState != next else {
+            return
+        }
+        productivity.audioStreamState = next
+        await sendControl(.audioState(next), sessionID: sessionID, on: host)
+    }
+
+    private func ensureAudioPipeline(for sessionID: UUID, on host: HostSessionArbiter) -> SystemAudioPipeline? {
+        if let existing = productivity.audioPipeline, productivity.audioSessionID == sessionID {
+            return existing
+        }
+        guard let encoder = try? audioEncoderFactory() else {
+            return nil
+        }
+        let pipeline = SystemAudioPipeline(source: audioSource, encoder: encoder) { packet in
+            guard let payload = try? packet.encode(),
+                  let frame = try? WireFrame(channel: .audio, payload: payload)
+            else {
+                return
+            }
+            try? await host.sendFrame(frame, forSession: sessionID)
+        }
+        productivity.audioPipeline = pipeline
+        productivity.audioSessionID = sessionID
+        return pipeline
+    }
+
+    private func renewAudioForegroundLease(for sessionID: UUID, on host: HostSessionArbiter) {
+        cancelAudioForegroundLease()
+        productivity.audioLeaseEpoch &+= 1
+        let expectedLeaseEpoch = productivity.audioLeaseEpoch
+        let leaseClock = audioLeaseClock
+        let leaseDuration = audioForegroundLeaseDuration
+        productivity.audioLeaseTask = Task { @MainActor [weak self] in
+            do {
+                try await sleepAudioLease(on: leaseClock, duration: leaseDuration)
+            } catch {
+                return
+            }
+            guard let self,
+                  !Task.isCancelled,
+                  self.productivity.audioLeaseEpoch == expectedLeaseEpoch,
+                  self.isHosting,
+                  self.activeSessionID == sessionID
+            else {
+                return
+            }
+            self.productivity.audioClientActivity = .background
+            await host.flushAudio(forSession: sessionID)
+            await self.reconcileHostAudio(sessionID: sessionID, on: host)
+        }
+    }
+
+    private func cancelAudioForegroundLease() {
+        productivity.audioLeaseEpoch &+= 1
+        productivity.audioLeaseTask?.cancel()
+        productivity.audioLeaseTask = nil
+    }
+}

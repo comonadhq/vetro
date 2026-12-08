@@ -36,6 +36,9 @@ extension HostSessionController {
         }
         isViewOnly = enabled
         notifyBadgeObserver()
+        if enabled {
+            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+        }
         var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
             guard let self else {
@@ -170,6 +173,7 @@ extension HostSessionController {
             isViewOnly = true
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
+            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in
                 guard let self else {
