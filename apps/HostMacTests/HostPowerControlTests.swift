@@ -92,6 +92,35 @@ struct HostPowerControlTests {
         await controller.stopHosting()
     }
 
+    @Test("Rejected macOS sleep returns failed and keeps active Session and hold")
+    func rejectedMacOSSleepReturnsFailedAndKeepsSessionAndHoldActive() async throws {
+        let assertionPort = RecordingPowerAssertionPort()
+        let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: false)
+        let controller = try makeController(
+            assertionPort: assertionPort,
+            powerPort: powerPort,
+            accessibilityTrusted: true
+        )
+        let client = try await startPairedSession(on: controller)
+        let sessionID = try #require(controller.activeSessionID)
+        #expect(assertionPort.activeKinds() == [.systemIdleSleep, .displayIdleSleep])
+
+        let requestID = UUID()
+        try await client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.sleepMac(requestID: requestID).encode()
+        ))
+
+        let result = try await receivePowerActionResult(on: client)
+        #expect(result == PowerActionResult(requestID: requestID, action: .sleep, status: .failed))
+        #expect(powerPort.sleepCallCount() == 1)
+        #expect(controller.activeSessionID == sessionID)
+        #expect(assertionPort.activeKinds() == [.systemIdleSleep, .displayIdleSleep])
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     @Test("View-only and forced view-only refuse lock and sleep [control:power-view-only-refused]")
     func viewOnlyAndForcedViewOnlyRefusePowerActionsWithZeroPortCalls() async throws {
         let assertionPort = RecordingPowerAssertionPort()
@@ -167,7 +196,7 @@ struct HostPowerControlTests {
         await preHelloController.stopHosting()
     }
 
-    @Test("Stop Hosting during sleep teardown prevents calling macOS sleep")
+    @Test("Stop Hosting during sleep check prevents calling macOS sleep")
     func stopHostingDuringSleepPreventsMacOSSleep() async throws {
         let assertionPort = RecordingPowerAssertionPort()
         let powerPort = StubHostPowerControlPort(canSleep: true, sleepSucceeds: true)
@@ -179,13 +208,12 @@ struct HostPowerControlTests {
         let client = try await startPairedSession(on: controller)
         let sessionID = try #require(controller.activeSessionID)
         let arbiter = try #require(controller.sessionArbiter)
-        powerPort.setOnCanSleep {
-            Task { @MainActor in
-                await controller.stopHosting()
-            }
-        }
 
-        await controller.handleSleepMac(requestID: UUID(), sessionID: sessionID, on: arbiter)
+        let sleepTask = Task { @MainActor in
+            await controller.handleSleepMac(requestID: UUID(), sessionID: sessionID, on: arbiter)
+        }
+        await controller.stopHosting()
+        await sleepTask.value
         #expect(controller.isHosting == false)
         #expect(powerPort.sleepCallCount() == 0)
         await client.close()
@@ -261,7 +289,6 @@ final class StubHostPowerControlPort: HostPowerControlPort {
         let lockReadsTrueAfterCalls: Int
         let canSleep: Bool
         let sleepSucceeds: Bool
-        var onCanSleep: (@Sendable () -> Void)?
     }
 
     private let state: Mutex<State>
@@ -270,15 +297,13 @@ final class StubHostPowerControlPort: HostPowerControlPort {
         lockSucceeds: Bool = true,
         lockReadsTrueAfterCalls: Int = 1,
         canSleep: Bool = true,
-        sleepSucceeds: Bool = true,
-        onCanSleep: (@Sendable () -> Void)? = nil
+        sleepSucceeds: Bool = true
     ) {
         state = Mutex(State(
             lockSucceeds: lockSucceeds,
             lockReadsTrueAfterCalls: lockReadsTrueAfterCalls,
             canSleep: canSleep,
-            sleepSucceeds: sleepSucceeds,
-            onCanSleep: onCanSleep
+            sleepSucceeds: sleepSucceeds
         ))
     }
 
@@ -296,14 +321,8 @@ final class StubHostPowerControlPort: HostPowerControlPort {
         }
     }
 
-    func setOnCanSleep(_ callback: (@Sendable () -> Void)?) {
-        state.withLock { $0.onCanSleep = callback }
-    }
-
     func canSleepSystem() -> Bool {
-        let (canSleep, callback) = state.withLock { ($0.canSleep, $0.onCanSleep) }
-        callback?()
-        return canSleep
+        state.withLock(\.canSleep)
     }
 
     func sleepSystem() -> Bool {

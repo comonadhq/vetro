@@ -108,11 +108,12 @@ extension HostSessionController {
 
     func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
         guard power.sleepInFlightSessionID != sessionID, let allowed = await verifyPowerActionAllowed(
-            action: .sleep,
-            requestID: requestID,
-            sessionID: sessionID,
-            on: host
-        ), allowed, power.sleepInFlightSessionID != sessionID else {
+                  action: .sleep,
+                  requestID: requestID,
+                  sessionID: sessionID,
+                  on: host
+              ), allowed, power.sleepInFlightSessionID != sessionID, isHosting, activeSessionID == sessionID,
+              activeSessionWelcomeSent, !isViewOnly, !isForcedViewOnly else {
             return
         }
         guard power.powerControlPort.canSleepSystem() else {
@@ -125,19 +126,20 @@ extension HostSessionController {
                 power.sleepInFlightSessionID = nil
             }
         }
-        releaseSessionHold(for: sessionID)
+        sessionHold.releaseAll(for: sessionID)
+        guard power.powerControlPort.sleepSystem() else {
+            acquireSessionHold(for: sessionID)
+            await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
+            return
+        }
+        stopResourceWatch(for: sessionID)
         stopTunnelCongestionSampler()
         await sendPowerResult(requestID: requestID, action: .sleep, status: .done, sessionID: sessionID, on: host)
         await host.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent, !isViewOnly, !isForcedViewOnly else {
-            return
+        if activeSessionID == sessionID {
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
-        let revokedGrant = clearActiveSessionState()
-        await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
-        guard isHosting, activeSessionID == nil, !isViewOnly, !isForcedViewOnly else {
-            return
-        }
-        _ = power.powerControlPort.sleepSystem()
     }
 
     private func verifyPowerActionAllowed(
