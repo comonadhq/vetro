@@ -10,11 +10,41 @@ enum ClientCareSheet: Equatable, Identifiable, Sendable {
     }
 }
 
+enum PendingCareRequest: Equatable, Sendable {
+    case listApps(requestID: UUID)
+    case cleanupPreview(requestID: UUID)
+    case uninstallPreview(requestID: UUID)
+    case cleanupConfirm(requestID: UUID, previewID: UUID)
+    case uninstallConfirm(requestID: UUID, previewID: UUID)
+    case cancel(requestID: UUID, previewID: UUID, sheet: ClientCareSheet)
+
+    func matchesResult(_ result: CareActionResult, activeSheet: ClientCareSheet) -> Bool {
+        switch self {
+        case let .listApps(reqID):
+            activeSheet == .removeApp && result.requestID == reqID && result.action == .listApps
+        case let .cleanupPreview(reqID):
+            activeSheet == .cleanup && result.requestID == reqID && result.action == .cleanupPreview
+        case let .uninstallPreview(reqID):
+            activeSheet == .removeApp && result.requestID == reqID && result.action == .uninstallPreview
+        case let .cleanupConfirm(reqID, previewID):
+            activeSheet == .cleanup && result.requestID == reqID
+                && result.action == .cleanupConfirm && result.previewID == previewID
+        case let .uninstallConfirm(reqID, previewID):
+            activeSheet == .removeApp && result.requestID == reqID
+                && result.action == .uninstallConfirm && result.previewID == previewID
+        case let .cancel(reqID, previewID, expectedSheet):
+            activeSheet == expectedSheet && result.requestID == reqID
+                && (result.action == .cleanupCancel || result.action == .uninstallCancel)
+                && result.previewID == previewID
+        }
+    }
+}
+
 struct ClientCareState: Equatable, Sendable {
     var activeSheet: ClientCareSheet?
     var isLoading = false
     var isConfirming = false
-    var pendingRequestID: UUID?
+    var pendingRequest: PendingCareRequest?
     var cleanupPreview: CleanupPreviewPayload?
     var installedApps: CareAppList?
     var uninstallPreview: UninstallPreviewPayload?
@@ -160,7 +190,7 @@ extension WorkspaceStore {
         let requestID = UUID()
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .cleanupPreview(requestID: requestID)
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
         await sendControlMessage(.requestCarePreview(requestID: requestID, target: .cleanup))
@@ -176,7 +206,7 @@ extension WorkspaceStore {
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
         productivity.care.uninstallPreview = nil
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .listApps(requestID: requestID)
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
         await sendControlMessage(.listCareApps(requestID: requestID))
@@ -191,7 +221,7 @@ extension WorkspaceStore {
         let requestID = UUID()
         productivity.care.isLoading = true
         productivity.care.isConfirming = false
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .uninstallPreview(requestID: requestID)
         productivity.care.lastResult = nil
         productivity.care.statusMessage = nil
         await sendControlMessage(.requestCarePreview(
@@ -211,7 +241,7 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         productivity.care.isConfirming = true
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .cleanupConfirm(requestID: requestID, previewID: previewID)
         productivity.care.statusMessage = nil
         await sendControlMessage(.confirmCarePreview(requestID: requestID, previewID: previewID))
         return requestID
@@ -227,7 +257,7 @@ extension WorkspaceStore {
         }
         let requestID = UUID()
         productivity.care.isConfirming = true
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .uninstallConfirm(requestID: requestID, previewID: previewID)
         productivity.care.statusMessage = nil
         await sendControlMessage(.confirmCarePreview(requestID: requestID, previewID: previewID))
         return requestID
@@ -236,7 +266,10 @@ extension WorkspaceStore {
     @discardableResult
     func cancelCarePreview(previewID: UUID) async -> UUID? {
         let activeID = productivity.care.cleanupPreview?.previewID ?? productivity.care.uninstallPreview?.previewID
-        guard activeID == previewID, !productivity.care.isConfirming else {
+        guard activeID == previewID,
+              !productivity.care.isConfirming,
+              let sheet = productivity.care.activeSheet
+        else {
             return nil
         }
         productivity.care.cleanupPreview = nil
@@ -247,7 +280,7 @@ extension WorkspaceStore {
             return nil
         }
         let requestID = UUID()
-        productivity.care.pendingRequestID = requestID
+        productivity.care.pendingRequest = .cancel(requestID: requestID, previewID: previewID, sheet: sheet)
         await sendControlMessage(.cancelCarePreview(requestID: requestID, previewID: previewID))
         return requestID
     }
@@ -266,37 +299,59 @@ extension WorkspaceStore {
     }
 
     func handleIncomingCareAppList(_ list: CareAppList) {
-        if let pending = productivity.care.pendingRequestID, pending != list.requestID {
+        guard canControlHostCare,
+              productivity.care.activeSheet == .removeApp,
+              productivity.care.pendingRequest == .listApps(requestID: list.requestID)
+        else {
             return
         }
-        productivity.care.pendingRequestID = nil
+        productivity.care.pendingRequest = nil
         productivity.care.isLoading = false
         productivity.care.installedApps = list
     }
 
     func handleIncomingCarePreview(_ preview: CarePreviewPayload) {
-        if let pending = productivity.care.pendingRequestID, pending != preview.requestID {
+        guard canControlHostCare else {
             return
         }
-        productivity.care.pendingRequestID = nil
-        productivity.care.isLoading = false
-        productivity.care.isConfirming = false
-        productivity.care.lastResult = nil
-        productivity.care.statusMessage = nil
         switch preview {
         case let .cleanup(payload):
+            guard productivity.care.activeSheet == .cleanup,
+                  productivity.care.pendingRequest == .cleanupPreview(requestID: payload.requestID)
+            else {
+                return
+            }
+            productivity.care.pendingRequest = nil
+            productivity.care.isLoading = false
+            productivity.care.isConfirming = false
+            productivity.care.lastResult = nil
+            productivity.care.statusMessage = nil
             productivity.care.cleanupPreview = payload
             productivity.care.uninstallPreview = nil
         case let .uninstall(payload):
+            guard productivity.care.activeSheet == .removeApp,
+                  productivity.care.pendingRequest == .uninstallPreview(requestID: payload.requestID)
+            else {
+                return
+            }
+            productivity.care.pendingRequest = nil
+            productivity.care.isLoading = false
+            productivity.care.isConfirming = false
+            productivity.care.lastResult = nil
+            productivity.care.statusMessage = nil
             productivity.care.uninstallPreview = payload
             productivity.care.cleanupPreview = nil
         }
     }
 
     func handleIncomingCareActionResult(_ result: CareActionResult) {
-        if productivity.care.pendingRequestID == result.requestID {
-            productivity.care.pendingRequestID = nil
+        guard let activeSheet = productivity.care.activeSheet,
+              let pending = productivity.care.pendingRequest,
+              pending.matchesResult(result, activeSheet: activeSheet)
+        else {
+            return
         }
+        productivity.care.pendingRequest = nil
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
         productivity.care.lastResult = result
