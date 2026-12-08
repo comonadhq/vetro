@@ -33,12 +33,16 @@ private actor LaneWritePauseGate {
         let waiter = pausedWaiter
         pausedWaiter = nil
         waiter?.resume()
-        await withCheckedContinuation { continuation in
-            if paused {
-                releaseWaiters.append(continuation)
-            } else {
-                continuation.resume()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if paused, !Task.isCancelled {
+                    releaseWaiters.append(continuation)
+                } else {
+                    continuation.resume()
+                }
             }
+        } onCancel: {
+            Task { await self.release() }
         }
     }
 
@@ -188,6 +192,61 @@ struct MediaLaneIntegrationTests {
         #expect(await waitUntilMediaCondition { await harness.client.queuedInboundMediaCount == 3 })
         await harness.client.flushInboundAudio()
         #expect(await harness.client.queuedInboundMediaCount == 0)
+    }
+
+    @Test("S4: Stalled QUIC bulk write expires on writeTimeout and terminates session instead of blocking control")
+    func stalledQuicBulkWriteTimesOutAndFailsControlSend() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        let client = ClientQuicTransport(clientStaticKey: clientKey, writeTimeoutSeconds: 0.15)
+        let gate = LaneWritePauseGate()
+        defer {
+            Task {
+                await gate.release()
+                await client.close()
+                await server.stop()
+            }
+        }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        await client.setWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
+            await gate.pauseFirstWriteIfArmed()
+            try await proceed()
+        }
+
+        let chunk = try BulkFrame.chunk(
+            FileChunk(transferID: FileTransferID(UUID()), offset: 0, bytes: Data(repeating: 0x11, count: 1024))
+        )
+        try await client.sendFrame(WireFrame(channel: .bulk, payload: chunk.encode()))
+        #expect(await gate.waitUntilPaused())
+
+        let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 99).encode())
+        let controlError: NetworkAdapterError? = await withTaskGroup(of: NetworkAdapterError?.self) { group in
+            group.addTask {
+                do {
+                    try await client.sendFrame(ping)
+                    return nil
+                } catch let error as NetworkAdapterError {
+                    return error
+                } catch {
+                    return .connectionFailed("\(error)")
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: .milliseconds(700))
+                return .connectionFailed("control send stalled past QUIC write deadline")
+            }
+            let first = await group.next().flatMap(\.self)
+            group.cancelAll()
+            return first
+        }
+        #expect(controlError == .requestTimedOut)
+        await gate.release()
     }
 
     private func makeDualWSSPair() async throws -> DualWSSHarness {

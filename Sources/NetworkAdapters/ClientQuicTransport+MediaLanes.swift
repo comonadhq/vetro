@@ -196,8 +196,20 @@ extension ClientQuicTransport {
             return .failure(.noise(error))
         }
         transport = activeTransport
+        let interceptor = writeInterceptor
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { Task { await activeChannel.close() } })
+        let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         do throws(NetworkAdapterError) {
-            try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
+            try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
+                if let interceptor {
+                    try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                        try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
+                    }
+                } else {
+                    try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
+                }
+            }
             return .success(())
         } catch {
             return .failure(error)

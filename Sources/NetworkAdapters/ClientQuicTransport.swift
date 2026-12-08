@@ -18,6 +18,7 @@ public actor ClientQuicTransport {
     }
 
     public let clientStaticKey: NoisePrivateKey
+    let writeTimeoutSeconds: TimeInterval
 
     let queue: DispatchQueue
     var sessionID: UUID?
@@ -36,6 +37,12 @@ public actor ClientQuicTransport {
     var inboundBulkWaiters: [CheckedContinuation<Bool, Never>] = []
     var writerTask: Task<Void, Never>?
     var readerTask: Task<Void, Never>?
+    var writeInterceptor: (
+        @Sendable (
+            Data,
+            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+        ) async throws(NetworkAdapterError) -> Void
+    )?
 
     var isReceivingFrame: Bool {
         !inboundWaiters.isEmpty
@@ -49,9 +56,24 @@ public actor ClientQuicTransport {
         inboundMediaQueues.snapshot.totalPendingFrames
     }
 
-    public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
+    public init(
+        clientStaticKey: NoisePrivateKey = NoisePrivateKey(),
+        writeTimeoutSeconds: TimeInterval = 15.0
+    ) {
         self.clientStaticKey = clientStaticKey
+        self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
+    }
+
+    func setWriteInterceptorForTesting(
+        _ interceptor: (
+            @Sendable (
+                Data,
+                @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+            ) async throws(NetworkAdapterError) -> Void
+        )?
+    ) {
+        writeInterceptor = interceptor
     }
 
     public var shortAuthenticationString: String? {
