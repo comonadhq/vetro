@@ -26,6 +26,9 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
+    private(set) var lastPhysicalKeyDownToken: UInt64?
+    private var nextPhysicalKeyDownToken: UInt64 = 0
+    private var physicalKeyDownTokens: [UInt16: UInt64] = [:]
 
     var heldScancodes: Set<UInt16> {
         physicalHeldScancodes.union(heldOnScreenModifiers.keys)
@@ -47,9 +50,14 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         guard !isForwardingPaused,
               let scancode = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsageCode)
         else {
+            lastPhysicalKeyDownToken = nil
             return []
         }
         let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
+        nextPhysicalKeyDownToken &+= 1
+        let token = nextPhysicalKeyDownToken
+        lastPhysicalKeyDownToken = token
+        physicalKeyDownTokens[scancode] = token
         physicalHeldScancodes.insert(scancode)
         physicalModifiers = modifiers
         guard !alreadyHeldOnScreen else {
@@ -66,6 +74,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         guard let scancode = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsageCode) else {
             return []
         }
+        physicalKeyDownTokens.removeValue(forKey: scancode)
         let wasHeld = physicalHeldScancodes.remove(scancode) != nil
         physicalModifiers = modifiers
         guard wasHeld, heldOnScreenModifiers[scancode] == nil else {
@@ -92,6 +101,8 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             releasedEvents.append(.key(scancode: scancode, isDown: false, modifiers: []))
         }
         physicalHeldScancodes.removeAll()
+        physicalKeyDownTokens.removeAll()
+        lastPhysicalKeyDownToken = nil
         physicalModifiers = []
         onScreenModifiers = []
         heldOnScreenModifiers.removeAll()
@@ -102,10 +113,27 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         return releasedEvents
     }
 
-    mutating func clearUnsentPhysicalKeyDown(_ scancode: UInt16) {
+    mutating func clearUnsentPhysicalKeyDown(_ scancode: UInt16, token: UInt64) {
+        guard physicalKeyDownTokens[scancode] == token else {
+            return
+        }
+        physicalKeyDownTokens.removeValue(forKey: scancode)
         physicalHeldScancodes.remove(scancode)
+        if let modifier = Self.modifierBit(for: scancode) {
+            physicalModifiers.remove(modifier)
+        }
         if physicalHeldScancodes.isEmpty {
             physicalModifiers = []
+        }
+    }
+
+    private static func modifierBit(for scancode: UInt16) -> KeyModifiers? {
+        switch scancode {
+        case MacKeycodeMap.shift, 0x3C: .shift
+        case MacKeycodeMap.control, 0x3E: .control
+        case MacKeycodeMap.option, 0x3D: .option
+        case MacKeycodeMap.command, 0x36: .command
+        default: nil
         }
     }
 

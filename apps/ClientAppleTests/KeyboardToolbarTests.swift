@@ -422,19 +422,14 @@ extension KeyboardToolbarTests {
         let fixture = try await makeConnectedToolbarStore(defaults: defaults, pauseFirstInput: true)
         let store = fixture.store
         let transport = fixture.transport
-        #expect(store.readyInputSurfaceRevision == 1)
+        try #require(store.readyInputSurfaceRevision == 1)
 
-        let firstTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: [])
+        let firstTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: []))
         await transport.waitUntilFirstInputPaused()
-        let queuedCmdTask = store.enqueuePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        let queuedCmdTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command]))
 
         let info = try DisplaySurfaceInfo(
-            displayID: 2,
-            isVirtual: false,
-            aspect: nil,
-            width: 1920,
-            height: 1080,
-            scaleFactor: 2
+            displayID: 2, isVirtual: false, aspect: nil, width: 1920, height: 1080, scaleFactor: 2
         )
         try await transport.enqueueInbound(
             TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: info, surfaceRevision: 2)
@@ -443,33 +438,54 @@ extension KeyboardToolbarTests {
         while store.displayFocusState.activeOutcome?.surfaceRevision != 2, ContinuousClock.now < rev2Wait {
             try await Task.sleep(for: .milliseconds(10))
         }
-
         await transport.resumeFirstInput()
-        await firstTask?.value
-        await queuedCmdTask?.value
+        await firstTask.value
+        await queuedCmdTask.value
 
         let rev2Keyframe = try TestVideoEncoderHelper.makeVideoWireFrame(
-            surfaceRevision: 2,
-            sequence: 2,
-            isKeyframe: true
+            surfaceRevision: 2, sequence: 2, isKeyframe: true
         )
         await transport.enqueueInbound(rev2Keyframe)
         let rev2Deadline = ContinuousClock.now + .seconds(2)
         while store.readyInputSurfaceRevision != 2, ContinuousClock.now < rev2Deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
-
         await store.beginHeldOnScreenModifier(.command)
         await store.endHeldOnScreenModifier(.command)
-
-        let rev2Events = await transport.sentSurfaceInputs
-            .filter { $0.surfaceRevision == 2 }
-            .map(\.event)
+        let rev2Events = await transport.sentSurfaceInputs.filter { $0.surfaceRevision == 2 }.map(\.event)
         #expect(rev2Events == [
             .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
             .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
         ])
-
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Dropped rev 1 physical Command does not erase a newer rev 2 Command hold during transient loss")
+    func droppedRev1CommandDoesNotEraseNewerRev2CommandHold() throws {
+        var forwarder = PhysicalKeyboardForwarder()
+        _ = forwarder.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        let rev1Token = try #require(forwarder.lastPhysicalKeyDownToken)
+
+        _ = forwarder.releaseAllHeldKeysWithoutPausing()
+        _ = forwarder.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        let rev2Token = try #require(forwarder.lastPhysicalKeyDownToken)
+        #expect(rev1Token != rev2Token)
+
+        forwarder.clearUnsentPhysicalKeyDown(MacKeycodeMap.command, token: rev1Token)
+        #expect(forwarder.physicalHeldScancodes.contains(MacKeycodeMap.command))
+        #expect(forwarder.activeModifiers == [.command])
+
+        let rev2Release = forwarder.handlePhysicalKeyUp(hidUsageCode: 0xE3, modifiers: [])
+        #expect(rev2Release == [.key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])])
+
+        _ = forwarder.handlePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command])
+        let droppedToken = try #require(forwarder.lastPhysicalKeyDownToken)
+        forwarder.clearUnsentPhysicalKeyDown(MacKeycodeMap.command, token: droppedToken)
+        #expect(!forwarder.physicalHeldScancodes.contains(MacKeycodeMap.command))
+        #expect(forwarder.activeModifiers.isEmpty)
+        #expect(
+            forwarder.beginHeldOnScreenModifier(.command)
+                == [.key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command])]
+        )
     }
 }
