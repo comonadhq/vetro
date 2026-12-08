@@ -339,7 +339,7 @@ final class HostSessionController {
     func stopHosting(teardownDeadline: ContinuousClock.Instant? = nil) async {
         let isBounded = teardownDeadline != nil
         let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
-        let (stopEpoch, retiringSessionID) = markHostingStopped()
+        let stopped = markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask
         let stopTask = Task { @MainActor in
@@ -350,12 +350,7 @@ final class HostSessionController {
                 }
             }
             await awaitPriorHostingStop(previousStop, deadline: isBounded ? deadline : nil)
-            await finishHostingStop(
-                stopEpoch: stopEpoch,
-                retiringSessionID: retiringSessionID,
-                deadline: deadline,
-                boundFullShutdown: isBounded
-            )
+            await finishHostingStop(stopped, deadline: deadline, boundFullShutdown: isBounded)
             let tailnetStop = Task { @MainActor in await stopTailnetServing() }
             await awaitPriorHostingStop(tailnetStop, deadline: isBounded ? deadline : nil)
         }

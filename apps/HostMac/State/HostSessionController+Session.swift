@@ -118,7 +118,7 @@ extension HostSessionController {
         }
         let previousSessionID = activeSessionID
         stopTunnelCongestionSampler()
-        _ = detachAndBeginRevokingFileWriteGrant()
+        let previousGrant = detachAndBeginRevokingFileWriteGrant()
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
@@ -128,7 +128,7 @@ extension HostSessionController {
         activePairingOffer = nil
         if let previousSessionID, previousSessionID != session.sessionID {
             endSignInApproval(of: previousSessionID)
-            await retireSessionSurface(previousSessionID, releaseInputReason: nil)
+            await retireSessionSurface(previousSessionID, releaseInputReason: nil, revokedGrant: previousGrant)
         }
         guard isHosting, activeSessionID == session.sessionID else {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
@@ -193,8 +193,8 @@ extension HostSessionController {
                 return
             }
             stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
     }
 

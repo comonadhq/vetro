@@ -106,7 +106,7 @@ extension HostSessionController {
         await stopHosting(teardownDeadline: deadline)
     }
 
-    func markHostingStopped() -> (stopEpoch: UInt64, retiringSessionID: UUID?) {
+    func markHostingStopped() -> StoppedHostingSnapshot {
         hostingEpoch &+= 1
         inputPolicyEpoch &+= 1
         let retiringSessionID = activeSessionID
@@ -115,8 +115,8 @@ extension HostSessionController {
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
-        clearActiveSessionState()
-        return (hostingEpoch, retiringSessionID)
+        let grant = clearActiveSessionState()
+        return StoppedHostingSnapshot(epoch: hostingEpoch, sessionID: retiringSessionID, grant: grant)
     }
 
     func awaitPriorHostingStop(_ task: Task<Void, Never>?, deadline: ContinuousClock.Instant?) async {
@@ -135,20 +135,18 @@ extension HostSessionController {
     }
 
     func finishHostingStop(
-        stopEpoch: UInt64,
-        retiringSessionID: UUID?,
+        _ stopped: StoppedHostingSnapshot,
         deadline: ContinuousClock.Instant,
         boundFullShutdown: Bool
     ) async {
         stopTunnelCongestionSampler()
         stopDisplayReconfigurationObserver()
-        let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         let endSessionTask = Task { @MainActor [weak self] in
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }
         _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
-        await stopProductivity(forSession: nil, revokedGrant: revokedGrant)
-        if let retiringSessionID {
+        await stopProductivity(forSession: nil, revokedGrant: stopped.grant)
+        if let retiringSessionID = stopped.sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
             }
@@ -170,7 +168,7 @@ extension HostSessionController {
             await stopCloudflareTunnel()
             await server?.stop()
         }
-        if hostingEpoch == stopEpoch {
+        if hostingEpoch == stopped.epoch {
             clearActiveSessionState()
         }
     }

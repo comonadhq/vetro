@@ -7,6 +7,12 @@ struct DetachedFileWriteGrant {
     let revokeTask: Task<Void, Never>?
 }
 
+struct StoppedHostingSnapshot {
+    let epoch: UInt64
+    let sessionID: UUID?
+    let grant: DetachedFileWriteGrant
+}
+
 extension HostSessionController {
     private static let maxPendingBulkDispatchFrames = 16
 
@@ -36,7 +42,9 @@ extension HostSessionController {
            !existing.gate.isRevoked {
             return
         }
-        _ = detachAndBeginRevokingFileWriteGrant()
+        if productivity.fileWriteAuthorityGate != nil {
+            _ = detachAndBeginRevokingFileWriteGrant()
+        }
         productivity.fileWriteAuthorityGate = (sessionID, CommitAuthorityGate())
     }
 
@@ -53,17 +61,11 @@ extension HostSessionController {
         detachedGate?.markRevokedSynchronously()
         clearPendingBulkQueue(forSession: sessionID)
         let receiver = productivity.fileReceiver
-        let revokeTask: Task<Void, Never>? = if detachedGate != nil || sessionID == nil {
+        let revokeTask: Task<Void, Never>? = detachedGate.map { gate in
             Task.detached(priority: .userInitiated) {
-                detachedGate?.revoke()
-                if let detachedGate {
-                    receiver?.revokeActiveCommitSynchronously(matching: detachedGate)
-                } else if sessionID == nil {
-                    receiver?.revokeActiveCommitSynchronously()
-                }
+                gate.revoke()
+                receiver?.revokeActiveCommitSynchronously(matching: gate)
             }
-        } else {
-            nil
         }
         return DetachedFileWriteGrant(gate: detachedGate, revokeTask: revokeTask)
     }
@@ -88,6 +90,9 @@ extension HostSessionController {
         notifyClient: Bool,
         revokedGrant: DetachedFileWriteGrant?
     ) async {
+        guard let revokedGate = revokedGrant?.gate else {
+            return
+        }
         await revokedGrant?.revokeTask?.value
         guard let receiver = productivity.fileReceiver else {
             return
@@ -96,7 +101,7 @@ extension HostSessionController {
             sessionID: sessionID,
             failure: failure,
             notifyClient: notifyClient,
-            expectedGate: revokedGrant?.gate
+            expectedGate: revokedGate
         )
     }
 

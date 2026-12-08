@@ -405,6 +405,69 @@ extension HostProductivityHardeningTests {
         await detached.revokeTask?.value
     }
 
+    @Test("S20: Re-enabling writes without an old gate does not spawn an unscoped revoke")
+    func reEnablingWritesWithoutOldGateDoesNotSpawnUnscopedRevoke() async throws {
+        let audioStopGate = StagingPauseGate()
+        let rig = try await makeHardeningRig(audioStopGate: audioStopGate, negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.clientActivity(.foreground).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.setAudioEnabled(true).encode()
+        ))
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            if case .streaming = rig.controller.audioStreamState {
+                true
+            } else {
+                false
+            }
+        })
+
+        await rig.controller.setViewOnly(true)
+        #expect(rig.controller.productivity.fileWriteAuthorityGate == nil)
+        let emptyDetach = rig.controller.detachAndBeginRevokingFileWriteGrant()
+        #expect(emptyDetach.revokeTask == nil)
+
+        let cleanupTask = Task { await rig.controller.stopProductivity(forSession: sessionID) }
+        await audioStopGate.waitUntilEntered()
+        await rig.controller.setViewOnly(false)
+        let freshGate = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
+        let body = Data(repeating: 0x62, count: 4096)
+        let offer = try makeHardeningOffer(name: "after-reenable.bin", body: body)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == offer.transferID
+            } else {
+                false
+            }
+        })
+
+        await audioStopGate.release()
+        await cleanupTask.value
+        #expect(!freshGate.isRevoked)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.chunk(FileChunk(transferID: offer.transferID, offset: 0, bytes: body)).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.complete(offer.transferID).encode()
+        ))
+        #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.saved(id, "after-reenable.bin")) = $0 {
+                id == offer.transferID
+            } else {
+                false
+            }
+        })
+    }
+
     private func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,
