@@ -310,7 +310,7 @@
     "adrs": [
       {
         "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
-        "decision": "D1"
+        "decision": "D2"
       }
     ],
     "controls": {
