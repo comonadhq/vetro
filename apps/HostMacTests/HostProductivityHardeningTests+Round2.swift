@@ -224,6 +224,64 @@ extension HostProductivityHardeningTests {
         #expect(secondSaved)
     }
 
+    @Test("S19: Reusing a FileTransferID saves the new file instead of returning the previous commit result")
+    func reusedTransferIDSavesNewFileInsteadOfReturningPreviousCommit() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let reusedID = FileTransferID(UUID())
+        let firstBody = Data(repeating: 0x41, count: 4096)
+        let firstOffer = try makeHardeningOffer(id: reusedID, name: "reused.bin", body: firstBody)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == reusedID
+            } else {
+                false
+            }
+        }
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.chunk(FileChunk(transferID: reusedID, offset: 0, bytes: firstBody)).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(reusedID).encode()))
+        let firstSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.saved(id, "reused.bin")) = $0 {
+                id == reusedID
+            } else {
+                false
+            }
+        }
+        #expect(firstSaved)
+
+        let secondBody = Data(repeating: 0x42, count: 4096)
+        let secondOffer = try makeHardeningOffer(id: reusedID, name: "reused.bin", body: secondBody)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == reusedID
+            } else {
+                false
+            }
+        }
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.chunk(FileChunk(transferID: reusedID, offset: 0, bytes: secondBody)).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(reusedID).encode()))
+        let expectedSecondName = secondOffer.name.candidate(attempt: 1)
+        let secondSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.saved(id, name)) = $0 {
+                id == reusedID && name == expectedSecondName
+            } else {
+                false
+            }
+        }
+        #expect(secondSaved)
+        let secondURL = rig.downloadsDir.appendingPathComponent(expectedSecondName)
+        #expect(try Data(contentsOf: secondURL) == secondBody)
+    }
+
     private func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,

@@ -6,7 +6,7 @@ import Synchronization
 final class CommitAuthorityGate: Sendable {
     private struct State {
         var isRevoked = false
-        var committedNames: [FileTransferID: String] = [:]
+        var activeCommit: (token: UUID, savedName: String)?
     }
 
     private let state = Mutex(State())
@@ -19,24 +19,38 @@ final class CommitAuthorityGate: Sendable {
         state.withLock { $0.isRevoked = true }
     }
 
-    func committedSavedName(for transferID: FileTransferID) -> String? {
-        state.withLock { $0.committedNames[transferID] }
+    func takeCommittedSavedName(for attemptToken: UUID) -> String? {
+        state.withLock { current in
+            guard let active = current.activeCommit, active.token == attemptToken else {
+                return nil
+            }
+            current.activeCommit = nil
+            return active.savedName
+        }
+    }
+
+    func clearCommittedResult(for attemptToken: UUID) {
+        state.withLock { current in
+            if current.activeCommit?.token == attemptToken {
+                current.activeCommit = nil
+            }
+        }
     }
 
     func commitIfAuthorized(
-        transferID: FileTransferID,
+        attemptToken: UUID,
         _ body: () -> DownloadsCommitResult
     ) -> DownloadsCommitResult {
         state.withLock { current in
-            if let existing = current.committedNames[transferID] {
-                return .committed(savedName: existing)
+            if let existing = current.activeCommit, existing.token == attemptToken {
+                return .committed(savedName: existing.savedName)
             }
             guard !current.isRevoked else {
                 return .revoked
             }
             let result = body()
             if case let .committed(savedName) = result {
-                current.committedNames[transferID] = savedName
+                current.activeCommit = (attemptToken, savedName)
             }
             return result
         }
@@ -60,7 +74,7 @@ protocol DownloadsStaging: Sendable {
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL
     func append(_ bytes: Data, to staging: URL) async throws(DownloadsStagingError)
     func commitExclusive(
-        transferID: FileTransferID,
+        attemptToken: UUID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -134,7 +148,7 @@ actor LocalDownloadsStaging: DownloadsStaging {
     }
 
     func commitExclusive(
-        transferID: FileTransferID,
+        attemptToken: UUID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -153,7 +167,7 @@ actor LocalDownloadsStaging: DownloadsStaging {
             _ = staging.path.withCString { Darwin.unlink($0) }
             return .storageFailed
         }
-        let outcome = authorityGate.commitIfAuthorized(transferID: transferID) {
+        let outcome = authorityGate.commitIfAuthorized(attemptToken: attemptToken) {
             linkExclusiveLocked(staging: staging, name: name)
         }
         _ = staging.path.withCString { Darwin.unlink($0) }

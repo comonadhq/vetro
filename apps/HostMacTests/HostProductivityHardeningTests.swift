@@ -100,7 +100,7 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
     }
 
     func commitExclusive(
-        transferID: FileTransferID,
+        attemptToken: UUID,
         staging: URL,
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
@@ -109,7 +109,7 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
             await commitGate.enterAndWait()
         }
         let result = await inner.commitExclusive(
-            transferID: transferID,
+            attemptToken: attemptToken,
             staging: staging,
             name: name,
             authorityGate: authorityGate

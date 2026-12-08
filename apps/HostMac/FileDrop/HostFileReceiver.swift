@@ -16,6 +16,7 @@ actor HostFileReceiver {
     private var stagingURL: URL?
     private var activeSessionID: UUID?
     private var activeCommitGate: CommitAuthorityGate?
+    private var activeAttemptToken: UUID?
     private var transferEpoch: UInt64 = 0
 
     init(staging: any DownloadsStaging, sendStatus: @escaping StatusSink) {
@@ -66,9 +67,10 @@ actor HostFileReceiver {
         }
         let activeTransferID = ledger.activeTransferID
         let activeGate = activeCommitGate
+        let attemptToken = activeAttemptToken
         revokeActiveCommitSynchronously()
         let targetSession = activeSessionID ?? sessionID
-        let committedName = activeTransferID.flatMap { activeGate?.committedSavedName(for: $0) }
+        let committedName = attemptToken.flatMap { activeGate?.takeCommittedSavedName(for: $0) }
         let step = ledger.revoke(failure)
         await discardStagingAndReset()
         if notifyClient, let targetSession {
@@ -99,6 +101,7 @@ actor HostFileReceiver {
         stagedBytes = 0
         activeSessionID = sessionID
         activeCommitGate = gate
+        activeAttemptToken = UUID()
         commitGateSlot.withLock { $0 = gate }
         do {
             let url = try await staging.openStaging(for: offer, sessionID: sessionID)
@@ -160,7 +163,7 @@ actor HostFileReceiver {
             await sendStatus(.failed(offer.transferID, .integrity), sessionID)
             return
         }
-        guard let gate = activeCommitGate, !gate.isRevoked else {
+        guard let gate = activeCommitGate, let attemptToken = activeAttemptToken, !gate.isRevoked else {
             stagingURL = nil
             await staging.discard(staging: url)
             return
@@ -168,7 +171,7 @@ actor HostFileReceiver {
         let epoch = transferEpoch
         stagingURL = nil
         let result = await staging.commitExclusive(
-            transferID: offer.transferID,
+            attemptToken: attemptToken,
             staging: url,
             name: offer.name,
             authorityGate: gate
@@ -179,13 +182,16 @@ actor HostFileReceiver {
             }
         }
         guard transferEpoch == epoch else {
+            gate.clearCommittedResult(for: attemptToken)
             return
         }
+        gate.clearCommittedResult(for: attemptToken)
         ledger.finishCommit(offer.transferID)
         hasher = SHA256()
         stagedBytes = 0
         activeSessionID = nil
         activeCommitGate = nil
+        activeAttemptToken = nil
         switch result {
         case let .committed(savedName):
             await sendStatus(.saved(offer.transferID, savedName: savedName), sessionID)
@@ -203,6 +209,7 @@ actor HostFileReceiver {
         stagingURL = nil
         activeSessionID = nil
         activeCommitGate = nil
+        activeAttemptToken = nil
         stagedBytes = 0
         hasher = SHA256()
         if let url {
