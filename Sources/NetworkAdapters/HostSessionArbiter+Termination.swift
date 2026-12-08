@@ -325,7 +325,7 @@ extension HostSessionArbiter {
             }
             let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
             item.continuation?.resume(returning: result)
-            if case let .failure(error) = result, item.continuation == nil {
+            if case let .failure(error) = result {
                 await terminateSession(sessionID, cause: error)
                 return
             }
@@ -349,14 +349,20 @@ extension HostSessionArbiter {
             return .failure(.noise(error))
         }
         activeConnection = active
+        let channel = active.channel
+        let interceptor = controlWriteInterceptor
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { Task { await channel.close() } })
+        let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         do throws(NetworkAdapterError) {
-            if let interceptor = controlWriteInterceptor {
-                let channel = active.channel
-                try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+            try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
+                if let interceptor {
+                    try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                        try await channel.sendEncryptedFrame(ciphertext)
+                    }
+                } else {
                     try await channel.sendEncryptedFrame(ciphertext)
                 }
-            } else {
-                try await active.channel.sendEncryptedFrame(ciphertext)
             }
             return .success(())
         } catch {

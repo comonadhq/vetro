@@ -249,7 +249,65 @@ struct MediaLaneIntegrationTests {
         await gate.release()
     }
 
-    private func makeDualWSSPair() async throws -> DualWSSHarness {
+    @Test(
+        "S13: Stalled Host QUIC media write expires on writeTimeout and terminates session instead of blocking control"
+    )
+    func stalledHostQuicMediaWriteTimesOutAndFailsControlSend() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore(initialPeers: [
+            PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        ])
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore, writeTimeoutSeconds: 0.15)
+        let server = HostQuicServer(arbiter: arbiter)
+        let port = try await server.listen(port: 0)
+        let client = ClientQuicTransport(clientStaticKey: clientKey)
+        let gate = LaneWritePauseGate()
+        defer {
+            Task {
+                await gate.release()
+                await client.close()
+                await server.stop()
+            }
+        }
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
+        let sessionID = try #require(await arbiter.waitForActiveSessionID())
+        await arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
+            await gate.pauseFirstWriteIfArmed()
+            try await proceed()
+        }
+
+        try await arbiter.sendFrame(makeVideoFrame(sequence: 1, isKeyframe: true), forSession: sessionID)
+        #expect(await gate.waitUntilPaused())
+
+        let policyFrame = try WireFrame(channel: .control, payload: ControlMessage.setInputEnabled(false).encode())
+        let controlError: NetworkAdapterError? = await withTaskGroup(of: NetworkAdapterError?.self) { group in
+            group.addTask {
+                do {
+                    try await arbiter.sendFrame(policyFrame, forSession: sessionID)
+                    return nil
+                } catch let error as NetworkAdapterError {
+                    return error
+                } catch {
+                    return .connectionFailed("\(error)")
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: .milliseconds(700))
+                return .connectionFailed("Host control send stalled past QUIC write deadline")
+            }
+            let first = await group.next().flatMap(\.self)
+            group.cancelAll()
+            return first
+        }
+        #expect(controlError == .requestTimedOut)
+        #expect(await waitUntilMediaCondition(timeout: .seconds(1)) { await arbiter.activeSessionID == nil })
+        await gate.release()
+    }
+}
+
+private extension MediaLaneIntegrationTests {
+    func makeDualWSSPair() async throws -> DualWSSHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore(initialPeers: [

@@ -223,6 +223,7 @@ public actor HostSessionArbiter {
     var tailscalePolicyGeneration: UInt64 = 0
     let whoisTimeoutSeconds: TimeInterval
     let handshakeTimeoutSeconds: TimeInterval
+    let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
 
     var listenerEpochs: [UUID: UInt64] = [:]
@@ -287,6 +288,7 @@ public actor HostSessionArbiter {
         tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         whoisTimeoutSeconds: TimeInterval = 3.0,
         handshakeTimeoutSeconds: TimeInterval = 5.0,
+        writeTimeoutSeconds: TimeInterval = 15.0,
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default
     ) {
         self.hostStaticKey = hostStaticKey
@@ -301,6 +303,7 @@ public actor HostSessionArbiter {
         self.tailscalePeerPolicy = tailscalePeerPolicy
         self.whoisTimeoutSeconds = max(0.1, whoisTimeoutSeconds)
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
+        self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
     }
 
