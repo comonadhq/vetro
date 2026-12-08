@@ -144,6 +144,10 @@
       "obligation": "PROD-BULK-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/SocketSendDeadlineTests.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
       "path": "Tests/TransportCoreTests/MediaLaneQueuesTests.swift",
       "obligation": "PROD-BULK-1"
     },
@@ -246,6 +250,10 @@
     {
       "path": "apps/HostMac/State/HostSessionController+Audio.swift",
       "obligation": "PROD-AUDIO-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
+      "obligation": "PROD-FILE-1"
     },
     {
       "path": "apps/HostMac/State/HostSessionController+DisplayFocus.swift",
