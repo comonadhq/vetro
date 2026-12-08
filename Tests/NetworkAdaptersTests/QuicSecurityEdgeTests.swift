@@ -88,25 +88,15 @@ struct QuicSecurityEdgeTests {
             PairedPeer(id: "c1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         ])
         let server = HostQuicServer(hostStaticKey: hostKey, peerStore: peerStore)
-        let receivedCount = Mutex<Int>(0)
-        await server.setFrameHandler { sessionID, action, host in
-            if case .acceptMediaFrame(.video) = action {
-                receivedCount.withLock { $0 += 1 }
-                if let payload = try? ControlMessage.pong(timestampMs: 4096).encode(),
-                   let ack = try? WireFrame(channel: .control, payload: payload) {
-                    try? await host.sendFrame(ack, forSession: sessionID)
-                }
-            }
-        }
         let port = try await server.listen(port: 0)
         let client = ClientQuicTransport(clientStaticKey: clientKey)
         _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: hostKey.publicKey)
 
         let maxVideoPayload = Data(repeating: 0xAB, count: ChannelKind.video.maxPayloadBytes)
-        try await client.sendFrame(WireFrame(channel: .video, payload: maxVideoPayload))
-        let ackFrame = try await client.receiveFrame()
-        #expect(try ControlMessage.decode(ackFrame.payload) == .pong(timestampMs: 4096))
-        #expect(receivedCount.withLock { $0 } == 1)
+        try await server.sendFrame(WireFrame(channel: .video, payload: maxVideoPayload))
+        let received = try await client.receiveFrame()
+        #expect(received.channel == .video)
+        #expect(received.payload == maxVideoPayload)
 
         await client.close()
         await server.stop()

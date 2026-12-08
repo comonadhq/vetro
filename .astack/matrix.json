@@ -21,7 +21,8 @@
     "docs/reference/b15-s2-gestures-contract.md",
     "docs/reference/b12-s3-media-keys-contract.md",
     "docs/reference/b13-s2-edge-cases-contract.md",
-    "docs/reference/b13-s3-storekit-ios27-failover-contract.md"
+    "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
+    "docs/reference/b05-s2-audio-filedrop-lanes-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -109,7 +110,13 @@
     "apps/ClientAppleTests/WalkTraceTests.swift",
     "apps/HostMacTests/HostDefaultsCleanupTests.swift",
     "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
-    "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift"
+    "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift",
+    "Tests/CoreProtocolTests/ProductivityProtocolTests.swift",
+    "Tests/TransportCoreTests/MediaLaneQueuesTests.swift",
+    "Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift",
+    "Tests/CapturePipelineTests/SystemAudioPipelineTests.swift",
+    "apps/HostMacTests/HostAudioAndFileDropTests.swift",
+    "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift"
   ],
   "links": [
     {
@@ -774,6 +781,32 @@
       "criterion": "FAILOVER-MODEL-1",
       "controls": [
         "free-route-access"
+      ]
+    },
+    {
+      "criterion": "PROD-AUDIO-1",
+      "controls": [
+        "wire-b05-s2-v7",
+        "host-audio-foreground-lease",
+        "client-audio-foreground-only",
+        "client-no-background-audio-mode"
+      ]
+    },
+    {
+      "criterion": "PROD-FILE-1",
+      "controls": [
+        "wire-b05-s2-v7",
+        "host-file-drop-verified-commit",
+        "host-file-drop-revocation-cleanup",
+        "client-file-drop-credit-timeout",
+        "client-file-drop-viewonly-blocked"
+      ]
+    },
+    {
+      "criterion": "PROD-BULK-1",
+      "controls": [
+        "prod-bulk-weighted-lanes",
+        "prod-dualwss-control-no-stall"
       ]
     }
   ],

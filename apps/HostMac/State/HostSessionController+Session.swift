@@ -96,11 +96,14 @@ extension HostSessionController {
         case let .disconnected(sessionID, _, _):
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
+            let revokedGrant: DetachedFileWriteGrant?
             if wasActive {
                 stopTunnelCongestionSampler()
-                clearActiveSessionState()
+                revokedGrant = clearActiveSessionState()
+            } else {
+                revokedGrant = nil
             }
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
@@ -115,6 +118,7 @@ extension HostSessionController {
         }
         let previousSessionID = activeSessionID
         stopTunnelCongestionSampler()
+        let previousGrant = detachAndBeginRevokingFileWriteGrant()
         activeSessionID = session.sessionID
         activeTransportKind = session.transportKind
         activeSessionWelcomeSent = false
@@ -124,7 +128,7 @@ extension HostSessionController {
         activePairingOffer = nil
         if let previousSessionID, previousSessionID != session.sessionID {
             endSignInApproval(of: previousSessionID)
-            await retireSessionSurface(previousSessionID, releaseInputReason: nil)
+            await retireSessionSurface(previousSessionID, releaseInputReason: nil, revokedGrant: previousGrant)
         }
         guard isHosting, activeSessionID == session.sessionID else {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
@@ -180,15 +184,17 @@ extension HostSessionController {
             await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
-        case .acceptMediaFrame:
-            break
+        case let .acceptMedia(mediaAction):
+            if case let .acceptBulk(bulkFrame) = mediaAction {
+                await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            }
         case .terminate:
             guard activeSessionID == sessionID else {
                 return
             }
             stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
     }
 
@@ -221,11 +227,38 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
+            return
+        }
         switch message {
         case let .hello(_, deviceName, supportsHEVC):
             await handleHello(deviceName: deviceName, supportsHEVC: supportsHEVC, sessionID: sessionID, on: host)
+        case .requestKeyframe:
+            await captureCoordinator.requestKeyframe(ownerID: sessionID)
+        case let .ping(timestampMs):
+            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
+        case let .clientSignInRequest(url):
+            receiveSignInRequest(url: url, sessionID: sessionID)
+        case let .clientActivity(activity):
+            await handleClientActivity(activity, sessionID: sessionID, on: host)
+        case let .setAudioEnabled(enabled):
+            await handleSetAudioEnabled(enabled, sessionID: sessionID, on: host)
+        case .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .pong, .clipboardText,
+             .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
+             .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer:
+            break
+        }
+    }
+
+    private func handleSurfaceControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        switch message {
         case let .selectDisplay(requestID, displayID):
             await handleSelectDisplay(requestID: requestID, displayID: displayID, sessionID: sessionID, on: host)
+            return true
         case let .configureVirtualDisplay(requestID, request):
             await handleConfigureVirtualDisplay(
                 requestID: requestID,
@@ -233,21 +266,18 @@ extension HostSessionController {
                 sessionID: sessionID,
                 on: host
             )
+            return true
         case let .listWindows(requestID):
             await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
+            return true
         case let .focusWindow(requestID, identity):
             await handleFocusWindow(requestID: requestID, identity: identity, sessionID: sessionID, on: host)
+            return true
         case let .requestSurfaceSync(requestID):
             await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
-        case .requestKeyframe:
-            await captureCoordinator.requestKeyframe(ownerID: sessionID)
-        case let .ping(timestampMs):
-            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
-        case let .clientSignInRequest(url):
-            receiveSignInRequest(url: url, sessionID: sessionID)
-        case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
-             .displaysUpdated, .windowList, .surfaceChanged:
-            break
+            return true
+        default:
+            return false
         }
     }
 
@@ -298,6 +328,7 @@ extension HostSessionController {
         }
         surfaceState.lastAdvertisedInputEnabled = welcomeInputEnabled
         activeSessionWelcomeSent = true
+        refreshFileWriteAuthorityGate()
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         }
@@ -338,7 +369,9 @@ extension HostSessionController {
         }
     }
 
-    func clearActiveSessionState() {
+    @discardableResult
+    func clearActiveSessionState() -> DetachedFileWriteGrant {
+        let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
         endSignInApproval(of: activeSessionID)
@@ -350,6 +383,7 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+        return revokedGrant
     }
 
     func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
@@ -385,8 +419,8 @@ extension HostSessionController {
         if activePeerPublicKey == publicKey {
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGrant: revokedGrant)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)

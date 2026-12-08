@@ -284,7 +284,8 @@ extension ClientRouteDialer {
                 }
             case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardText,
                  .configureVirtualDisplay, .displaysUpdated, .listWindows,
-                 .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
+                 .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
+                 .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
                 break
             }
         }

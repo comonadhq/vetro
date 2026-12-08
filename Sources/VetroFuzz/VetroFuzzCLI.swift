@@ -98,15 +98,18 @@ struct VetroFuzzCLI {
         var rng = SplitMix64(seed: config.seed)
         var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
         var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
+        var productivityRNG = SplitMix64(seed: config.seed ^ MediaProductivityFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
         var session = try makeSession(hostStatic: hostStatic, psk: psk)
         let pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         let signInFuzz = try SignInRequestFuzz()
+        let productivityFuzz = try MediaProductivityFuzz()
         var acceptedDecodings = 0
         var seededPairingDecodes = 0
         var seededSignInDecodes = 0
+        var seededProductivityDecodes = 0
         var approvalURLPasses = 0
 
         for iteration in 0 ..< config.iterations {
@@ -120,12 +123,15 @@ struct VetroFuzzCLI {
             signInFuzz.roundTripGeneratedRequest(rng: &signInRNG)
             seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
             approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
+            productivityFuzz.roundTripGenerated(rng: &productivityRNG)
+            seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
         }
 
         print(
             "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
                 + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0), "
                 + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
+                + "seededProductivityDecodes=\(seededProductivityDecodes), "
                 + "approvalURLPasses=\(approvalURLPasses)"
         )
     }
@@ -160,7 +166,16 @@ struct VetroFuzzCLI {
             precondition(redecoded == video, "VideoFramePacket round-trip law failed.")
             validCount += 1
         }
-        if (try? AudioFramePacket.decode(data)) != nil {
+        if let audio = try? AudioFramePacket.decode(data),
+           let reencoded = try? audio.encode(),
+           let redecoded = try? AudioFramePacket.decode(reencoded) {
+            precondition(redecoded == audio, "AudioFramePacket round-trip law failed.")
+            validCount += 1
+        }
+        if let bulk = try? BulkFrame.decode(data),
+           let reencoded = try? bulk.encode(),
+           let redecoded = try? BulkFrame.decode(reencoded) {
+            precondition(redecoded == bulk, "BulkFrame round-trip law failed.")
             validCount += 1
         }
         if let text = String(bytes: data, encoding: .utf8) {

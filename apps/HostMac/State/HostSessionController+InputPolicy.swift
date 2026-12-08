@@ -36,6 +36,14 @@ extension HostSessionController {
         }
         isViewOnly = enabled
         notifyBadgeObserver()
+        let viewOnlySessionID = activeSessionID
+        let revokedGrant: DetachedFileWriteGrant?
+        if enabled {
+            revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: viewOnlySessionID)
+        } else {
+            revokedGrant = nil
+            refreshFileWriteAuthorityGate()
+        }
         var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
             guard let self else {
@@ -49,6 +57,14 @@ extension HostSessionController {
             )
         }
         await sendInputPolicyNotification(notification)
+        if enabled, let revokedGrant, revokedGrant.gate != nil {
+            await finishRevokedFileTransfer(
+                forSession: viewOnlySessionID,
+                failure: .viewOnly,
+                notifyClient: true,
+                revokedGrant: revokedGrant
+            )
+        }
     }
 
     func recheckPermissions() async {
@@ -146,6 +162,7 @@ extension HostSessionController {
         if accessibilityTrusted {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
+            refreshFileWriteAuthorityGate()
             accessibilityPermission = .allowed
             notifyBadgeObserver()
             var notification: PendingInputPolicyNotification?
@@ -170,6 +187,8 @@ extension HostSessionController {
             isViewOnly = true
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
+            let forcedSessionID = activeSessionID
+            let revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: forcedSessionID)
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in
                 guard let self else {
@@ -183,6 +202,14 @@ extension HostSessionController {
                 )
             }
             await sendInputPolicyNotification(notification)
+            if revokedGrant.gate != nil {
+                await finishRevokedFileTransfer(
+                    forSession: forcedSessionID,
+                    failure: .viewOnly,
+                    notifyClient: true,
+                    revokedGrant: revokedGrant
+                )
+            }
         }
     }
 

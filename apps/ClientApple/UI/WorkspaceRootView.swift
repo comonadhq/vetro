@@ -1,5 +1,6 @@
 import CoreProtocol
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let palette = KitPalette.standard
 
@@ -58,6 +59,7 @@ struct WorkspaceRootView: View {
     @State var showingPairingSheet = false
     @State var showingInputCheck = false
     @State var showingGroupManager = false
+    @State var showingFileImporter = false
     @State var connectionCheckHost: PairedHostRecord?
     @State var cloudflareAuthHostname: String?
     @State var observedHingePosture: DeviceHingePosture = .unavailable
@@ -76,6 +78,7 @@ struct WorkspaceRootView: View {
                 || showingPairingSheet
                 || showingInputCheck
                 || showingGroupManager
+                || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
                 || connectionCheckHost != nil
@@ -131,6 +134,14 @@ struct WorkspaceRootView: View {
                       !store.faceIDLockController.shouldBlockVideoFrames {
                 VStack {
                     surfaceNoticeBanner(notice)
+                    Spacer()
+                }
+                .zIndex(5)
+            } else if let transferText = store.fileTransferProgress.summaryText,
+                      store.connectionState.isConnected,
+                      !store.faceIDLockController.shouldBlockVideoFrames {
+                VStack {
+                    fileTransferBanner(transferText)
                     Spacer()
                 }
                 .zIndex(5)
@@ -227,6 +238,15 @@ struct WorkspaceRootView: View {
                 PersonalUpgradeSheetView(store: store, reason: reason)
             }
         }
+        .fileImporter(
+            isPresented: unlockedSheetBinding($showingFileImporter),
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: false
+        ) { result in
+            if case let .success(urls) = result, let url = urls.first {
+                Task { await store.sendFile(at: url) }
+            }
+        }
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
             if isBlocked {
                 dismissAllSheetsForLock()
@@ -300,6 +320,7 @@ private extension WorkspaceRootView {
         showingPairingSheet = false
         showingInputCheck = false
         showingGroupManager = false
+        showingFileImporter = false
         connectionCheckHost = nil
         cloudflareAuthHostname = nil
         store.tailnetSignInSheet = nil

@@ -212,7 +212,8 @@ extension HostSessionArbiter {
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
              .setInputEnabled, .clipboardText, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
-             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
+             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             false
         }
     }
@@ -301,13 +302,14 @@ extension HostSessionArbiter {
     func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
         controlWriterTasks.removeValue(forKey: sessionID)?.cancel()
         resumeControlSendWaiter(for: sessionID)
+        clearQuicMediaState(for: sessionID, cause: cause)
         let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
         for item in pending {
             item.continuation?.resume(returning: .failure(cause))
         }
     }
 
-    private func ensureControlWriter(for sessionID: UUID) {
+    func ensureControlWriter(for sessionID: UUID) {
         guard controlWriterTasks[sessionID] == nil else {
             return
         }
@@ -323,7 +325,7 @@ extension HostSessionArbiter {
             }
             let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
             item.continuation?.resume(returning: result)
-            if case let .failure(error) = result, item.continuation == nil {
+            if case let .failure(error) = result {
                 await terminateSession(sessionID, cause: error)
                 return
             }
@@ -347,15 +349,28 @@ extension HostSessionArbiter {
             return .failure(.noise(error))
         }
         activeConnection = active
+        let channel = active.channel
+        let interceptor = controlWriteInterceptor
+        let lifetime = CompositeSocketLifetime()
+        lifetime.register(abort: { Task { await channel.close() } })
+        let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         do throws(NetworkAdapterError) {
-            if let interceptor = controlWriteInterceptor {
-                let channel = active.channel
-                try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
-                    try await channel.sendEncryptedFrame(ciphertext)
+            try await sendWithSocketDeadline(
+                deadline,
+                lifetime: lifetime,
+                onTimeout: { [weak self] in
+                    await self?.terminateSession(sessionID, cause: .requestTimedOut)
+                },
+                send: {
+                    if let interceptor {
+                        try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                            try await channel.sendEncryptedFrame(ciphertext)
+                        }
+                    } else {
+                        try await channel.sendEncryptedFrame(ciphertext)
+                    }
                 }
-            } else {
-                try await active.channel.sendEncryptedFrame(ciphertext)
-            }
+            )
             return .success(())
         } catch {
             return .failure(error)
@@ -369,12 +384,16 @@ extension HostSessionArbiter {
                 controlSendQueues[sessionID] = queue
                 return first
             }
+            if let mediaFrame = dequeueQuicMediaFrame(for: sessionID) {
+                return QueuedHostControlSend(frame: mediaFrame, continuation: nil)
+            }
             guard activeConnection?.id == sessionID else {
                 return nil
             }
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let hasPending = !(controlSendQueues[sessionID]?.isEmpty ?? true)
-                if Task.isCancelled || activeConnection?.id != sessionID || hasPending {
+                let hasPendingControl = !(controlSendQueues[sessionID]?.isEmpty ?? true)
+                let hasPendingMedia = hasPendingQuicMedia(for: sessionID)
+                if Task.isCancelled || activeConnection?.id != sessionID || hasPendingControl || hasPendingMedia {
                     continuation.resume()
                 } else {
                     controlSendWaiters[sessionID] = continuation
@@ -384,7 +403,7 @@ extension HostSessionArbiter {
         return nil
     }
 
-    private func resumeControlSendWaiter(for sessionID: UUID) {
+    func resumeControlSendWaiter(for sessionID: UUID) {
         controlSendWaiters.removeValue(forKey: sessionID)?.resume()
     }
 }

@@ -99,9 +99,7 @@ extension ClientQuicTransport {
                 throw .connectionClosed
             }
             if request.keepSessionOpen {
-                sessionID = UUID()
-                channel = streamChannel
-                transport = session
+                installActiveSession(channel: streamChannel, transport: session)
             } else {
                 await streamChannel.close()
             }

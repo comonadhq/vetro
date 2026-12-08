@@ -3,23 +3,48 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "apps/website/**"
-      - ".github/workflows/website.yml"
   pull_request:
-    paths-ignore:
-      - "apps/website/**"
-      - ".github/workflows/website.yml"
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect app changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test the path filter
+        run: .github/workflows/app-path-filter.test.sh
+
+      - name: Classify the diff
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+          BEFORE_SHA: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: .github/workflows/app-path-filter.sh from-event
+
   mac-host-core:
     name: Core, VetroHost, DMG, and Lint (macOS 26)
+    needs: changes
+    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
+      - name: Fail if change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo "change detection result is ${{ needs.changes.result }}" >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -76,11 +101,19 @@ jobs:
 
   tailnet-go:
     name: VetroTailnet Go Relay and xcframework (Xcode 27.2)
+    needs: changes
+    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Fail if change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo "change detection result is ${{ needs.changes.result }}" >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -119,9 +152,17 @@ jobs:
 
   ios-client:
     name: VetroClient iOS Tests (macOS 26)
+    needs: changes
+    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: macos-26
     timeout-minutes: 35
     steps:
+      - name: Fail if change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo "change detection result is ${{ needs.changes.result }}" >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -155,6 +196,27 @@ jobs:
       - name: Run VetroClient tests
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          boot_err="$RUNNER_TEMP/sim-boot.err"
+          booted=0
+          attempt=1
+          while [ "$attempt" -le 12 ]; do
+            if xcrun simctl boot "$SIM_UDID" 2>"$boot_err"; then
+              booted=1
+              break
+            fi
+            if grep -q "current state: Booted" "$boot_err"; then
+              booted=1
+              break
+            fi
+            attempt=$((attempt + 1))
+            sleep 5
+          done
+          if [ "$booted" -ne 1 ]; then
+            echo "simulator $SIM_UDID did not boot before uninstall" >&2
+            cat "$boot_err" >&2
+            exit 1
+          fi
+          xcrun simctl bootstatus "$SIM_UDID" -b
           xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
           INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
           if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then
@@ -165,11 +227,19 @@ jobs:
 
   ios-client-latest:
     name: VetroClient iOS Tests (Xcode 27.2)
+    needs: changes
+    if: ${{ always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
     timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Fail if change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo "change detection result is ${{ needs.changes.result }}" >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -206,6 +276,27 @@ jobs:
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/storeKitSellsPersonalAtCurrentPrices()'
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          boot_err="$RUNNER_TEMP/sim-boot.err"
+          booted=0
+          attempt=1
+          while [ "$attempt" -le 12 ]; do
+            if xcrun simctl boot "$SIM_UDID" 2>"$boot_err"; then
+              booted=1
+              break
+            fi
+            if grep -q "current state: Booted" "$boot_err"; then
+              booted=1
+              break
+            fi
+            attempt=$((attempt + 1))
+            sleep 5
+          done
+          if [ "$booted" -ne 1 ]; then
+            echo "simulator $SIM_UDID did not boot before uninstall" >&2
+            cat "$boot_err" >&2
+            exit 1
+          fi
+          xcrun simctl bootstatus "$SIM_UDID" -b
           xcrun simctl uninstall "$SIM_UDID" uk.co.comonad.vetro.client
           INSTALLED_APPS=$(xcrun simctl listapps "$SIM_UDID")
           if grep -Fq '"uk.co.comonad.vetro.client"' <<<"$INSTALLED_APPS"; then

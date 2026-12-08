@@ -1,19 +1,13 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import TransportCore
 
 actor DualWebSocketMediaChannel: HostSessionMediaSender {
     typealias FrameWriteInterceptor = @Sendable (
         Data,
         LoopbackWebSocketStream
     ) async throws(NetworkAdapterError) -> Void
-
-    private struct QueuedMediaFrame {
-        let frame: WireFrame
-        let isKeyframe: Bool
-        let enqueuedAt: ContinuousClock.Instant
-        let gapEpoch: UInt64
-    }
 
     let sessionID: UUID
 
@@ -24,18 +18,22 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
 
     private weak var owningArbiter: HostSessionArbiter?
     private var attachedStream: LoopbackWebSocketStream?
-    private var pendingFrame: QueuedMediaFrame?
+    private var mediaQueues = MediaLaneQueues()
+    private var oldestVideoEnqueuedAt: ContinuousClock.Instant?
     private var waiter: CheckedContinuation<Void, Never>?
+    private var bulkSpaceWaiters: [CheckedContinuation<Bool, Never>] = []
     private var writerTask: Task<Void, Never>?
     private var readerTask: Task<Void, Never>?
     private var isClosed = false
-    private var gapEpoch: UInt64 = 0
-    private var recoveryState: TunnelVideoRecovery = .streaming
-    private(set) var droppedFrameCount: UInt64 = 0
     private(set) var sentFrameCount: UInt64 = 0
+    private var sentVideoFrameCount: UInt64 = 0
+
+    var droppedFrameCount: UInt64 {
+        mediaQueues.snapshot.droppedVideoFrames
+    }
 
     var pendingFrameIsKeyframeForTesting: Bool {
-        pendingFrame?.isKeyframe ?? false
+        mediaQueues.pendingVideoIsKeyframe
     }
 
     init(
@@ -57,82 +55,39 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         guard !isClosed else {
             return
         }
-        let isVideo = frame.channel == .video
-        let isKeyframe = isVideo ? Self.isVideoKeyframe(frame) : false
-        let now = ContinuousClock.now
-
-        if isVideo {
-            enqueueVideoFrame(frame, isKeyframe: isKeyframe, now: now)
-        } else {
-            if pendingFrame != nil {
-                droppedFrameCount &+= 1
+        if frame.channel == .bulk {
+            await enqueueBulkFrameWithBackpressure(frame)
+            return
+        }
+        let isKeyframe = frame.channel == .video ? Self.isVideoKeyframe(frame) : false
+        let outcome = mediaQueues.enqueue(frame, isKeyframe: isKeyframe)
+        if frame.channel == .video {
+            if outcome == .queued {
+                oldestVideoEnqueuedAt = ContinuousClock.now
+            } else if mediaQueues.snapshot.pendingVideoFrames == 0 {
+                oldestVideoEnqueuedAt = nil
             }
-            pendingFrame = QueuedMediaFrame(
-                frame: frame,
-                isKeyframe: false,
-                enqueuedAt: now,
-                gapEpoch: gapEpoch
-            )
+        }
+        if !mediaQueues.isEmpty {
             resumeWaiter()
         }
     }
 
-    private func enqueueVideoFrame(_ frame: WireFrame, isKeyframe: Bool, now: ContinuousClock.Instant) {
-        if isKeyframe {
-            if pendingFrame != nil {
-                droppedFrameCount &+= 1
-            }
-            pendingFrame = QueuedMediaFrame(
-                frame: frame,
-                isKeyframe: true,
-                enqueuedAt: now,
-                gapEpoch: gapEpoch
-            )
-            recoveryState = .keyframeOutstanding
-            resumeWaiter()
-            return
-        }
-
-        if let existing = pendingFrame {
-            gapEpoch &+= 1
-            if existing.isKeyframe {
-                droppedFrameCount &+= 1
-                recoveryState = .needsKeyframe
-                return
-            }
-            droppedFrameCount &+= 2
-            pendingFrame = nil
-            recoveryState = .needsKeyframe
-            return
-        }
-
-        if recoveryState != .streaming {
-            droppedFrameCount &+= 1
-            gapEpoch &+= 1
-            recoveryState = .needsKeyframe
-            return
-        }
-
-        pendingFrame = QueuedMediaFrame(
-            frame: frame,
-            isKeyframe: false,
-            enqueuedAt: now,
-            gapEpoch: gapEpoch
-        )
-        resumeWaiter()
+    func flushAudio() async {
+        mediaQueues.flushAudio()
     }
 
     func congestionSample() async -> TunnelCongestionSample {
         let now = ContinuousClock.now
-        let pendingCount = pendingFrame == nil ? 0 : 1
-        let age = pendingFrame.map { max(.zero, now - $0.enqueuedAt) }
+        let snapshot = mediaQueues.snapshot
+        let age = oldestVideoEnqueuedAt.map { max(.zero, now - $0) }
         return TunnelCongestionSample(
             controlRTT: nil,
-            pendingMediaFrames: pendingCount,
+            pendingMediaFrames: snapshot.pendingVideoFrames,
             oldestUnwrittenMediaAge: age,
-            droppedMediaFrames: droppedFrameCount,
-            sentMediaFrames: sentFrameCount,
-            videoRecovery: recoveryState
+            droppedMediaFrames: snapshot.droppedVideoFrames,
+            sentMediaFrames: sentVideoFrameCount,
+            videoRecovery: Self.tunnelVideoRecovery(for: snapshot.videoLatch)
         )
     }
 
@@ -163,8 +118,10 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
             return
         }
         isClosed = true
-        pendingFrame = nil
+        mediaQueues.removeAll()
+        oldestVideoEnqueuedAt = nil
         resumeWaiter()
+        resumeAllBulkSpaceWaiters(false)
         let writer = writerTask
         let reader = readerTask
         writerTask = nil
@@ -174,6 +131,23 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         let stream = attachedStream
         attachedStream = nil
         await stream?.close()
+    }
+
+    private func enqueueBulkFrameWithBackpressure(_ frame: WireFrame) async {
+        while !isClosed, !Task.isCancelled {
+            switch mediaQueues.enqueue(frame, isKeyframe: false) {
+            case .queued:
+                resumeWaiter()
+                return
+            case .bulkFull:
+                let canContinue = await waitForBulkSpace()
+                if !canContinue {
+                    return
+                }
+            case .frameTooLarge, .notMediaChannel, .droppedVideoDelta, .droppedOldestAudio:
+                return
+            }
+        }
     }
 
     private func handleFatalMediaError(_ cause: NetworkAdapterError) async {
@@ -189,12 +163,12 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
 
     private func runWriterLoop(on stream: LoopbackWebSocketStream) async {
         while !isClosed, !Task.isCancelled {
-            guard let item = await nextPendingFrame() else {
+            guard let frame = await nextPendingFrame() else {
                 break
             }
             let ciphertext: Data
             do {
-                ciphertext = try sendTransport.encrypt(item.frame.encode())
+                ciphertext = try sendTransport.encrypt(frame.encode())
             } catch {
                 await handleFatalMediaError(.noise(error))
                 return
@@ -213,8 +187,8 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
                     try await interceptor(ciphertext, stream)
                 }
                 sentFrameCount &+= 1
-                if item.isKeyframe, item.gapEpoch == gapEpoch {
-                    recoveryState = .streaming
+                if frame.channel == .video {
+                    sentVideoFrameCount &+= 1
                 }
             } catch {
                 await handleFatalMediaError(error)
@@ -257,14 +231,18 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         }
     }
 
-    private func nextPendingFrame() async -> QueuedMediaFrame? {
+    private func nextPendingFrame() async -> WireFrame? {
         while !isClosed, !Task.isCancelled {
-            if let item = pendingFrame {
-                pendingFrame = nil
-                return item
+            if let frame = mediaQueues.dequeue() {
+                if frame.channel == .video {
+                    oldestVideoEnqueuedAt = nil
+                } else if frame.channel == .bulk {
+                    resumeNextBulkSpaceWaiter()
+                }
+                return frame
             }
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                if isClosed || pendingFrame != nil {
+                if isClosed || !mediaQueues.isEmpty {
                     continuation.resume()
                 } else {
                     waiter = continuation
@@ -274,10 +252,45 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         return nil
     }
 
+    private func waitForBulkSpace() async -> Bool {
+        await withCheckedContinuation { continuation in
+            if isClosed || Task.isCancelled {
+                continuation.resume(returning: false)
+            } else {
+                bulkSpaceWaiters.append(continuation)
+            }
+        }
+    }
+
+    private func resumeNextBulkSpaceWaiter() {
+        if !bulkSpaceWaiters.isEmpty {
+            bulkSpaceWaiters.removeFirst().resume(returning: true)
+        }
+    }
+
+    private func resumeAllBulkSpaceWaiters(_ value: Bool) {
+        let waiters = bulkSpaceWaiters
+        bulkSpaceWaiters.removeAll()
+        for waiter in waiters {
+            waiter.resume(returning: value)
+        }
+    }
+
     private func resumeWaiter() {
         let pending = waiter
         waiter = nil
         pending?.resume()
+    }
+
+    private static func tunnelVideoRecovery(for latch: VideoLatch) -> TunnelVideoRecovery {
+        switch latch {
+        case .streaming:
+            .streaming
+        case .keyframeQueued:
+            .keyframeOutstanding
+        case .needsKeyframe:
+            .needsKeyframe
+        }
     }
 
     private static func isVideoKeyframe(_ frame: WireFrame) -> Bool {

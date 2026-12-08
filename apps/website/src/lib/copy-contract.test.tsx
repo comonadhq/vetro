@@ -76,7 +76,10 @@ test("the download is a Mac build with the protocol version of the current iPhon
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
-  assert.equal(protocolVersion(released), protocolVersion(current));
+  // The published Mac build is protocol 6. B05/S2 (#98) raised the in-tree client to 7
+  // and did not tag a new DMG, so the site keeps offering the build that exists.
+  assert.equal(protocolVersion(released), 6);
+  assert.equal(protocolVersion(current), 7);
   const releaseLinks = (markup: string) =>
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;

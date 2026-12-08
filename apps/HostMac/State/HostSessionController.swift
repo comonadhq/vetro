@@ -145,8 +145,15 @@ final class HostSessionController {
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
     let tunnelCongestionSampleInterval: Duration
     let remoteSetupClock: any Clock<Duration>
+    let audioSource: any SystemAudioSource
+    let audioEncoderFactory: @Sendable () throws(CaptureError) -> any OpusPacketEncoding
+    let audioForegroundLeaseDuration: Duration
+    let audioLeaseClock: any Clock<Duration>
+    let downloadsStaging: any DownloadsStaging
     let identityStore: HostIdentityStore?
     let pairingRegistry = PairingRegistry()
+
+    var productivity = HostProductivityState()
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -202,6 +209,13 @@ final class HostSessionController {
         peerStore: any PeerStore = KeychainPeerStore(),
         revokeMarkStore: (any RevokeMarkStore)? = nil,
         captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
+        audioSource: (any SystemAudioSource)? = nil,
+        audioEncoderFactory: @escaping @Sendable () throws(CaptureError) -> any OpusPacketEncoding = {
+            try AudioToolboxOpusEncoder()
+        },
+        audioForegroundLeaseDuration: Duration = .seconds(4),
+        audioLeaseClock: any Clock<Duration> = ContinuousClock(),
+        downloadsStaging: (any DownloadsStaging)? = nil,
         encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory = { config throws(CaptureError) in
             try VideoToolboxEncoder(configuration: config)
         },
@@ -253,6 +267,11 @@ final class HostSessionController {
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
         self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
         self.remoteSetupClock = remoteSetupClock
+        self.audioSource = audioSource ?? ScreenCaptureKitAudioSource()
+        self.audioEncoderFactory = audioEncoderFactory
+        self.audioForegroundLeaseDuration = audioForegroundLeaseDuration
+        self.audioLeaseClock = audioLeaseClock
+        self.downloadsStaging = downloadsStaging ?? LocalDownloadsStaging()
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
@@ -320,7 +339,7 @@ final class HostSessionController {
     func stopHosting(teardownDeadline: ContinuousClock.Instant? = nil) async {
         let isBounded = teardownDeadline != nil
         let deadline = teardownDeadline ?? (ContinuousClock.now + .milliseconds(750))
-        let (stopEpoch, retiringSessionID) = markHostingStopped()
+        let stopped = markHostingStopped()
         let stopToken = UUID()
         let previousStop = hostingStopTask
         let stopTask = Task { @MainActor in
@@ -331,12 +350,7 @@ final class HostSessionController {
                 }
             }
             await awaitPriorHostingStop(previousStop, deadline: isBounded ? deadline : nil)
-            await finishHostingStop(
-                stopEpoch: stopEpoch,
-                retiringSessionID: retiringSessionID,
-                deadline: deadline,
-                boundFullShutdown: isBounded
-            )
+            await finishHostingStop(stopped, deadline: deadline, boundFullShutdown: isBounded)
             let tailnetStop = Task { @MainActor in await stopTailnetServing() }
             await awaitPriorHostingStop(tailnetStop, deadline: isBounded ? deadline : nil)
         }
