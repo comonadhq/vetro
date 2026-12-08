@@ -60,6 +60,10 @@ extension HostSessionController {
 }
 
 struct PermissionsPane: View {
+    static let appManagementSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
+    )
+
     let controller: HostSessionController
 
     var body: some View {
@@ -71,10 +75,12 @@ struct PermissionsPane: View {
                         stateAccessory(for: permission)
                     }
                 }
+                appManagementRow
             }
             KitFooter(
                 text: "Without Screen Recording, a Client sees no screen. "
-                    + "Without Accessibility, each Session is View-Only."
+                    + "Without Accessibility, each Session is View-Only. "
+                    + "Without App Management, Remove App cannot move other app bundles to the Trash."
             )
             gestureShortcutsSection
             HStack {
@@ -183,6 +189,21 @@ struct PermissionsPane: View {
         }
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 10)
+    }
+
+    private var appManagementRow: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
+            title: "App Management",
+            subtitle: "Optional. Needed only to move an app bundle to the Trash remotely."
+        ) {
+            if let url = Self.appManagementSettingsURL {
+                Button("Open Privacy & Security") {
+                    NSWorkspace.shared.open(url)
+                }
+                .buttonStyle(.kit())
+            }
+        }
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {

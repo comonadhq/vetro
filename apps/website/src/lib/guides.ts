@@ -644,7 +644,7 @@ export const guides: readonly Guide[] = [
         kind: "prose",
         runs: [
           text(
-            "A badge shows on your Mac while someone's connected. You can disconnect any paired device from the Mac menu. Vetro asks for Screen Recording and Accessibility. It doesn't bypass the Lock Screen, Secure Input fields or FileVault. Missing Accessibility permission leaves Vetro view-only.",
+            "A badge shows on your Mac while someone's connected. You can disconnect any paired device from the Mac menu. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. It doesn't bypass the Lock Screen, Secure Input fields or FileVault. Missing Accessibility permission leaves Vetro view-only.",
           ),
         ],
       },

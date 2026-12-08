@@ -11,6 +11,7 @@ struct HostSettingsPaneTests {
             ("", HostSettingsSearchResult.panes([.remoteAccess, .devices, .general, .permissions])),
             ("updat", .panes([.general])),
             ("perm", .panes([.permissions])),
+            ("App Management", .panes([.permissions])),
             ("zzz", .noMatch("No Results for “zzz”"))
         ] as [(String, HostSettingsSearchResult)]
     )
