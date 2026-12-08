@@ -368,7 +368,7 @@ extension HostSessionArbiter {
     }
 
     func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
-        controlWriterTasks.removeValue(forKey: sessionID)?.cancel()
+        controlWriterTasks.removeValue(forKey: sessionID)?.task.cancel()
         resumeControlSendWaiter(for: sessionID)
         clearQuicMediaState(for: sessionID, cause: cause)
         let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
@@ -381,12 +381,19 @@ extension HostSessionArbiter {
         guard controlWriterTasks[sessionID] == nil else {
             return
         }
-        controlWriterTasks[sessionID] = Task { [weak self] in
-            await self?.runHostControlWriter(for: sessionID)
+        let writerID = UUID()
+        let task = Task<Void, Never> { [weak self] in
+            await self?.runHostControlWriter(for: sessionID, writerID: writerID)
         }
+        controlWriterTasks[sessionID] = (id: writerID, task: task)
     }
 
-    private func runHostControlWriter(for sessionID: UUID) async {
+    private func runHostControlWriter(for sessionID: UUID, writerID: UUID) async {
+        defer {
+            if controlWriterTasks[sessionID]?.id == writerID {
+                controlWriterTasks.removeValue(forKey: sessionID)
+            }
+        }
         while !Task.isCancelled {
             guard let item = await nextQueuedHostControlSend(for: sessionID) else {
                 return
@@ -447,6 +454,10 @@ extension HostSessionArbiter {
 
     private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
         while !Task.isCancelled {
+            if displacedConnections[sessionID] != nil {
+                await awaitDisplacementResolution(for: sessionID)
+                continue
+            }
             if var queue = controlSendQueues[sessionID], !queue.isEmpty {
                 let first = queue.removeFirst()
                 controlSendQueues[sessionID] = queue
@@ -461,7 +472,8 @@ extension HostSessionArbiter {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let hasPendingControl = !(controlSendQueues[sessionID]?.isEmpty ?? true)
                 let hasPendingMedia = hasPendingQuicMedia(for: sessionID)
-                if Task.isCancelled || activeConnection?.id != sessionID || hasPendingControl || hasPendingMedia {
+                let sessionLost = activeConnection?.id != sessionID && displacedConnections[sessionID] == nil
+                if Task.isCancelled || sessionLost || hasPendingControl || hasPendingMedia {
                     continuation.resume()
                 } else {
                     controlSendWaiters[sessionID] = continuation

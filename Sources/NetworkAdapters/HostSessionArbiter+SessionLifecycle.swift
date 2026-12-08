@@ -423,6 +423,7 @@ extension HostSessionArbiter {
         if let previous {
             displacedConnections.removeValue(forKey: previous.id)
             resumeDisplacementWaiters(for: previous.id)
+            stopControlWriter(for: previous.id, cause: .connectionClosed)
             stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             await previous.mediaSender?.closeMedia()
@@ -442,6 +443,7 @@ extension HostSessionArbiter {
         guard activeConnection?.id == candidateSessionID else {
             if let previous, displacedConnections.removeValue(forKey: previous.id) != nil {
                 resumeDisplacementWaiters(for: previous.id)
+                stopControlWriter(for: previous.id, cause: .connectionClosed)
                 stopFrameDispatchLoop(for: previous.id)
                 liveSessionIDs.remove(previous.id)
                 await previous.mediaSender?.closeMedia()
@@ -463,6 +465,7 @@ extension HostSessionArbiter {
             activeConnection = latestPrevious
             resumeDisplacementWaiters(for: previous.id)
         } else {
+            stopControlWriter(for: previous.id, cause: .connectionClosed)
             stopFrameDispatchLoop(for: previous.id)
             liveSessionIDs.remove(previous.id)
             activeConnection = nil

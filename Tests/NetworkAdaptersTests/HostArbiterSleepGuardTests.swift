@@ -157,6 +157,122 @@ struct HostArbiterSleepGuardTests {
         #expect(sleepCalls.withLock { $0 } == 0)
     }
 
+    @Test("Control writer survives draining during reconnect displacement and delivers sleep refusal after rollback")
+    func controlWriterSurvivesDrainingDuringDisplacementAndDeliversRefusalAfterRollback() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let first = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await first.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await first.close() } }
+        let firstID = try #require(await h.arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await first.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(firstID) } })
+
+        let gate = WriteGate()
+        await h.arbiter.setControlWriteInterceptorForTesting { _, proceed throws(NetworkAdapterError) in
+            await gate.waitUntilReleasedIfFirst()
+            try await proceed()
+        }
+        let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 42).encode())
+        let firstSendTask = Task { try await h.arbiter.sendFrame(pingFrame, forSession: firstID) }
+        #expect(await gate.waitUntilEntered(timeout: .seconds(2)))
+
+        await h.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
+            await gate.release()
+            try? await firstSendTask.value
+            await Task.yield()
+            throw .connectionClosed
+        }
+        let second = ClientQuicTransport(clientStaticKey: h.clientKey)
+        defer { Task { await second.close() } }
+        _ = try? await second.connect(
+            host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey, timeoutSeconds: 1.0
+        )
+        #expect(await h.arbiter.activeSessionID == firstID)
+
+        let refusalID = UUID()
+        let refusalFrame = try WireFrame(
+            channel: .control,
+            payload: ControlMessage.powerActionResult(
+                PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
+            ).encode()
+        )
+        let sentBeforeTimeout = await sendWithinTimeout(
+            frame: refusalFrame, sessionID: firstID, on: h.arbiter, timeout: .seconds(1)
+        )
+        #expect(sentBeforeTimeout)
+        if sentBeforeTimeout {
+            let receivedFirst = try await first.receiveFrame()
+            #expect(try ControlMessage.decode(receivedFirst.payload) == .ping(timestampMs: 42))
+            let receivedSecond = try await first.receiveFrame()
+            #expect(try ControlMessage.decode(receivedSecond.payload) == .powerActionResult(
+                PowerActionResult(requestID: refusalID, action: .sleep, status: .refusedViewOnly)
+            ))
+        }
+    }
+
+    private actor WriteGate {
+        private var interceptedFirst = false
+        private var entered = false
+        private var released = false
+        private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+        private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+        func waitUntilReleasedIfFirst() async {
+            guard !interceptedFirst else { return }
+            interceptedFirst = true
+            entered = true
+            let waiters = enteredWaiters
+            enteredWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+            if !released {
+                await withCheckedContinuation { releaseWaiters.append($0) }
+            }
+        }
+
+        func waitUntilEntered(timeout: Duration) async -> Bool {
+            if entered { return true }
+            let deadline = ContinuousClock.now + timeout
+            while !entered, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return entered
+        }
+
+        func release() {
+            released = true
+            let waiters = releaseWaiters
+            releaseWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+        }
+    }
+
+    private func sendWithinTimeout(
+        frame: WireFrame,
+        sessionID: UUID,
+        on arbiter: HostSessionArbiter,
+        timeout: Duration
+    ) async -> Bool {
+        let completed = Mutex(false)
+        let sendTask = Task {
+            if await (try? arbiter.sendFrameAfterPendingReconnect(frame, forSession: sessionID)) != nil {
+                completed.withLock { $0 = true }
+            }
+        }
+        let deadline = ContinuousClock.now + timeout
+        while !completed.withLock({ $0 }), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        if !completed.withLock({ $0 }) {
+            sendTask.cancel()
+            return false
+        }
+        return true
+    }
+
     private func makeHarness() async throws -> Harness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
