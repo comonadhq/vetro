@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "change": "b14-s2-host-care-cleanup-uninstall",
+  "base": "3b75cce6155771c55ca3cc7bb7181e2ec1f9c18c",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "SECURITY.md",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/CareControlTypes.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+CareCodec.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+Codec.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+PowerResourcesCodec.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ProductivityCodec.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/CareControlFuzz.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/CareControlCodecTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Care.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Care.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Care/CleanupSheetView.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Care/RemoveAppSheetView.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCareTests.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CarePolicy.swift",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostAuditLog.swift",
+      "obligation": "AUDIT-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostCleanup.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostUninstall.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Care.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cleanup.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Uninstall.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsPane.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PermissionsPane.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/CarePolicyTests.swift",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostAuditLogTests.swift",
+      "obligation": "AUDIT-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCleanupTests.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostPermissionsPaneTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "apps/website/src/lib/guides.ts",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "docs/reference/b14-s2-care-contract.md",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "docs/reference/website-mac-build-contract.md",
+      "obligation": "SITE-OFFER-1"
+    },
+    {
+      "path": "formal/HostCareSafety.cfg",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "formal/HostCareSafety.tla",
+      "obligation": "CARE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Care/CarePolicy.swift",
+      "symbol": "CarePreview"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Care Preview"
+    ],
+    "invariants": [
+      {
+        "name": "A confirm removes only items listed in the newest preview of the active Session that still pass policy",
+        "modelRef": "ConfirmRemovesOnlyNewestPreview"
+      },
+      {
+        "name": "A preview, stale confirm, cancel, view-only request, pre-handshake request, or protected target refusal removes nothing",
+        "modelRef": "RefusalRemovesNothing"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "WIRE-CARE-1",
+        "AUDIT-1",
+        "CARE-1",
+        "CLEAN-1",
+        "UNINSTALL-1",
+        "SITE-OFFER-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "CareCandidate",
+        "link": {
+          "path": "apps/HostMac/Care/CarePolicy.swift",
+          "symbol": "CareCandidate"
+        }
+      },
+      {
+        "name": "CareVerdict",
+        "link": {
+          "path": "apps/HostMac/Care/CarePolicy.swift",
+          "symbol": "CareVerdict"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "careVerdict",
+        "from": "CareCandidate",
+        "to": "CareVerdict",
+        "link": {
+          "path": "apps/HostMac/Care/CarePolicy.swift",
+          "symbol": "careVerdict"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on CareCandidate, CleanupCandidate, UninstallCandidate, CareVerdict, CarePreview, CarePreviewLedger, CleanupPreviewPayload, UninstallPreviewPayload, CareAppList, and CareActionResult",
+    "laws": [],
+    "typedWitness": "apps/HostMac/Care/CarePolicy.swift"
+  },
+  "abstraction": {
+    "hides": "POSIX lstat, realpath, openat(O_NOFOLLOW), unlinkat, FileManager trashItem, NSWorkspace runningApplications checks, and rotating JSON Lines file I/O behind CareFiles, CarePolicy.careVerdict, CarePreviewLedger, and HostAuditLog",
+    "callersKnow": [
+      "CarePolicy.careVerdict allows only regular files under ~/Library/Caches and ~/Library/Logs and non-running third-party app bundles under /Applications or ~/Applications",
+      "CarePreviewLedger retains only the newest CarePreview of the active Session and clears it on cancel, Session end, or view-only switch",
+      "HostCleanup and HostUninstall re-check policy and symlink/running state at confirm time and write one metadata-only JSON Lines entry to HostAuditLog for every attempt",
+      "ControlMessage v10 encodes tags 33 to 39 within a 60 KiB care payload cap enforced by SessionStateMachine and fuzzed by VetroFuzz"
+    ],
+    "deletionTest": "Removing CarePolicy.careVerdict lets cleanup or uninstall touch Documents, containers, symlinks, /System, running apps, or Vetro Host. Removing CarePreviewLedger lets stale or cross-Session confirm messages remove unreviewed paths. Removing HostAuditLog leaves destructive attempts unrecorded on the Mac.",
+    "alternatives": [
+      {
+        "name": "Allow client-supplied delete paths directly on confirm without a server-held preview",
+        "rejectedBecause": "B14 D10 requires two-phase preview then confirm keyed to the newest Host-held CarePreview so stale or forged paths can never be removed"
+      },
+      {
+        "name": "Delete app bundles permanently with unlink or removeItem and sweep ~/Library data",
+        "rejectedBecause": "B14 D16 restricts Remove App to moving only the .app bundle to Trash so user documents, containers, and caches remain recoverable"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Cleanup.swift",
+          "symbol": "handleRequestCleanupPreview"
+        },
+        "modelAction": "CreatePreview"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "symbol": "handleConfirmCarePreview"
+        },
+        "modelAction": "ConfirmNewestPreview"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "symbol": "handleCancelCarePreview"
+        },
+        "modelAction": "CancelPreview"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "symbol": "refuseAndAuditCareAction"
+        },
+        "modelAction": "RefuseViewOnlyCare"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits POSIX lstat, realpath, O_NOFOLLOW unlinkat, FileManager trashItem, JSON Lines log rotation at 1 MB, and 60 KiB wire codec limits; CarePolicyTests, HostAuditLogTests, HostCleanupTests, HostUninstallTests, CareControlCodecTests, and VetroFuzz verify those concrete details",
+      "The TLA+ model omits SwiftUI sheet rendering and Permissions pane UI; ClientCareTests, HostPermissionsPaneTests, HostSettingsPaneTests, and gallery PNG exports verify the UI"
+    ]
+  },
+  "model": {
+    "module": "formal/HostCareSafety.tla",
+    "config": "formal/HostCareSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two sessions (1, 2), two preview IDs (1, 2), two allowed entries (e1, e2), one protected entry (p1), boolean negotiated and inputEnabled flags, and MaxAudit bound 4"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ConfirmRemovesOnlyNewestPreview",
+      "RefusalRemovesNothing"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/HostCareSafety.tla",
+    "action": "ConfirmStalePreview",
+    "original": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ lastRemoved' = {}\n    /\\ lastConfirmAllowed' = latestPreviewEntries \\cap policyValid\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<activeSession, negotiated, inputEnabled, latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries, policyValid, removed>>\n",
+    "replacement": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ lastOp' = \"confirm_ok\"\n    /\\ lastRemoved' = olderPreviewEntries\n    /\\ lastConfirmAllowed' = latestPreviewEntries \\cap policyValid\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<activeSession, negotiated, inputEnabled, latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries, policyValid, removed>>\n",
+    "defect": "Confirming an older preview removes olderPreviewEntries that are not in the newest preview",
+    "expect": {
+      "kind": "invariant",
+      "name": "ConfirmRemovesOnlyNewestPreview"
+    }
+  },
+  "limits": [
+    "The finite model checks Session negotiation, view-only toggling, policy changes between preview and confirm, newest preview confirmation, stale confirmation, cancellation, and refusals across 7,330 distinct states; the negative control verifies ConfirmRemovesOnlyNewestPreview catches stale preview confirmation.",
+    "Protocol v10 wire encoding, 60 KiB cap enforcement, VetroFuzz mutation testing (25,000 iterations), pure CarePolicy allowlist verdicts, delete-time symlink and running-app re-checks, Trash-only app removal, rotating JSON Lines audit logging, and Client/Host UI are verified by unit, integration, and gallery tests inside isolated temporary home directories.",
+    "Two-device physical hardware walk C covering B14/S1 and B14/S2 runs with the owner after merge."
+  ]
+}

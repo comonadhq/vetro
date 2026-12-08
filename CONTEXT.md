@@ -82,3 +82,8 @@ _Code_: `EntitlementMode`
 The Host power assertions that keep the Mac and its display awake while one authenticated Session is active, and release on every Session end path.
 _Avoid_: Global wake lock, sleep timer toggle
 _Code_: `HostSessionHold`
+
+**Care Preview**:
+The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
+_Avoid_: Instant cleanup, silent uninstall, blind delete
+_Code_: `CarePreview`
