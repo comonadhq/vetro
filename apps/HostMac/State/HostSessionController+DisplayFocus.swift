@@ -145,7 +145,7 @@ extension HostSessionController {
             await self?.endSessionSerialized(nil, reason: .stopHosting)
         }
         _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
-        await stopProductivity(forSession: nil, revokedGrant: stopped.grant)
+        await stopProductivity(forSession: nil, revokedGrant: stopped.grant, until: subDeadline(within: deadline))
         if let retiringSessionID = stopped.sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
@@ -186,7 +186,7 @@ extension HostSessionController {
             }
             _ = await TeardownDeadline.wait(for: inputTask, until: subDeadline(within: deadline))
         }
-        await stopProductivity(forSession: sessionID, revokedGrant: targetGrant)
+        await stopProductivity(forSession: sessionID, revokedGrant: targetGrant, until: subDeadline(within: deadline))
         if let sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(sessionID)

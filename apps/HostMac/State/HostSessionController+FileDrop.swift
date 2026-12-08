@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import VirtualDisplayRuntime
 
 struct DetachedFileWriteGrant {
     let gate: CommitAuthorityGate?
@@ -98,16 +99,35 @@ extension HostSessionController {
         )
     }
 
-    func stopProductivity(forSession sessionID: UUID?, revokedGrant: DetachedFileWriteGrant? = nil) async {
+    func stopProductivity(
+        forSession sessionID: UUID?,
+        revokedGrant: DetachedFileWriteGrant? = nil,
+        until deadline: ContinuousClock.Instant? = nil
+    ) async {
         let targetGrant = revokedGrant ?? detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
-        await targetGrant.revokeTask?.value
-        await stopHostAudio(forSession: sessionID)
-        await finishRevokedFileTransfer(
-            forSession: sessionID,
-            failure: .disconnected,
-            notifyClient: false,
-            revokedGrant: targetGrant
-        )
+        let cleanupTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            let audioTask = Task { @MainActor in
+                await self.stopHostAudio(forSession: sessionID)
+            }
+            let fileTask = Task { @MainActor in
+                await self.finishRevokedFileTransfer(
+                    forSession: sessionID,
+                    failure: .disconnected,
+                    notifyClient: false,
+                    revokedGrant: targetGrant
+                )
+            }
+            await audioTask.value
+            await fileTask.value
+        }
+        if let deadline {
+            _ = await TeardownDeadline.wait(for: cleanupTask, until: deadline)
+        } else {
+            await cleanupTask.value
+        }
     }
 
     private func clearPendingBulkQueue(forSession sessionID: UUID? = nil) {

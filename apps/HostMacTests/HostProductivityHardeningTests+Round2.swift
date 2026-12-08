@@ -176,33 +176,21 @@ extension HostProductivityHardeningTests {
         let firstOffer = try makeHardeningOffer(name: "cancelled.bin", body: firstBody)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
         _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == firstOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(firstOffer.transferID, creditLimit: 4096))
         }
         try await rig.client.sendFrame(WireFrame(
             channel: .bulk,
             payload: BulkFrame.cancel(firstOffer.transferID, .cancelledByClient).encode()
         ))
         _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.failed(id, .cancelledByClient)) = $0 {
-                id == firstOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.failed(firstOffer.transferID, .cancelledByClient))
         }
 
         let secondBody = Data(repeating: 0x32, count: 4096)
         let secondOffer = try makeHardeningOffer(name: "second.bin", body: secondBody)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
         let secondCredit = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == secondOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(secondOffer.transferID, creditLimit: 4096))
         }
         #expect(secondCredit)
         try await rig.client.sendFrame(WireFrame(
@@ -215,11 +203,7 @@ extension HostProductivityHardeningTests {
             payload: BulkFrame.complete(secondOffer.transferID).encode()
         ))
         let secondSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.saved(id, "second.bin")) = $0 {
-                id == secondOffer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.saved(secondOffer.transferID, savedName: "second.bin"))
         }
         #expect(secondSaved)
     }
@@ -234,11 +218,7 @@ extension HostProductivityHardeningTests {
         let firstOffer = try makeHardeningOffer(id: reusedID, name: "reused.bin", body: firstBody)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
         _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == reusedID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(reusedID, creditLimit: 4096))
         }
         try await rig.client.sendFrame(WireFrame(
             channel: .bulk,
@@ -246,11 +226,7 @@ extension HostProductivityHardeningTests {
         ))
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(reusedID).encode()))
         let firstSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.saved(id, "reused.bin")) = $0 {
-                id == reusedID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.saved(reusedID, savedName: "reused.bin"))
         }
         #expect(firstSaved)
 
@@ -258,11 +234,7 @@ extension HostProductivityHardeningTests {
         let secondOffer = try makeHardeningOffer(id: reusedID, name: "reused.bin", body: secondBody)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
         _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == reusedID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(reusedID, creditLimit: 4096))
         }
         try await rig.client.sendFrame(WireFrame(
             channel: .bulk,
@@ -271,11 +243,7 @@ extension HostProductivityHardeningTests {
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.complete(reusedID).encode()))
         let expectedSecondName = secondOffer.name.candidate(attempt: 1)
         let secondSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.saved(id, name)) = $0 {
-                id == reusedID && name == expectedSecondName
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.saved(reusedID, savedName: expectedSecondName))
         }
         #expect(secondSaved)
         let secondURL = rig.downloadsDir.appendingPathComponent(expectedSecondName)
@@ -445,11 +413,7 @@ extension HostProductivityHardeningTests {
         let offer = try makeHardeningOffer(name: "after-reenable.bin", body: body)
         try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(offer).encode()))
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.credit(id, _)) = $0 {
-                id == offer.transferID
-            } else {
-                false
-            }
+            $0 == .fileTransfer(.credit(offer.transferID, creditLimit: 4096))
         })
 
         await audioStopGate.release()
@@ -464,12 +428,57 @@ extension HostProductivityHardeningTests {
             payload: BulkFrame.complete(offer.transferID).encode()
         ))
         #expect(try await awaitControl(on: rig.client, timeout: .seconds(2)) {
-            if case let .fileTransfer(.saved(id, "after-reenable.bin")) = $0 {
-                id == offer.transferID
+            $0 == .fileTransfer(.saved(offer.transferID, savedName: "after-reenable.bin"))
+        })
+    }
+
+    @Test("Stop hosting bounds stalled audio and link cleanup before stopping video and server")
+    func stopHostingBoundsStalledProductivityCleanupAndStopsVideoAndServer() async throws {
+        let audioStopGate = StagingPauseGate()
+        let rig = try await makeHardeningRig(audioStopGate: audioStopGate, negotiateHello: true)
+        let releaseLink = DispatchSemaphore(value: 0)
+        defer {
+            releaseLink.signal()
+            Task {
+                await audioStopGate.release()
+                await rig.tearDown()
+            }
+        }
+
+        let arbiter = try #require(rig.controller.sessionArbiter)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.clientActivity(.foreground).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.setAudioEnabled(true).encode()
+        ))
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            if case .streaming = rig.controller.audioStreamState {
+                true
             } else {
                 false
             }
         })
+        #expect(await rig.controller.captureCoordinator.isCapturing)
+
+        let grant = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
+        await withCheckedContinuation { (entered: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async {
+                _ = grant.commitIfAuthorized(attemptToken: UUID()) {
+                    entered.resume()
+                    _ = releaseLink.wait(timeout: .now() + .seconds(3))
+                    return .storageFailed
+                }
+            }
+        }
+
+        await rig.controller.stopHosting(teardownDeadline: ContinuousClock.now + .milliseconds(450))
+        #expect(await !rig.controller.captureCoordinator.isCapturing)
+        #expect(await arbiter.activeSessionID == nil)
+        releaseLink.signal()
+        await audioStopGate.release()
     }
 
     func makeHardeningOffer(
