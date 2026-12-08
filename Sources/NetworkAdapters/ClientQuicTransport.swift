@@ -2,11 +2,23 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
+import TransportCore
 
 public actor ClientQuicTransport {
     public typealias ProvisionalSASObserver = @Sendable (String) async -> Void
 
+    struct InboundWaiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Result<WireFrame, NetworkAdapterError>, Never>
+    }
+
+    struct QueuedOutboundControl {
+        let frame: WireFrame
+        let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>
+    }
+
     public let clientStaticKey: NoisePrivateKey
+    let writeTimeoutSeconds: TimeInterval
 
     let queue: DispatchQueue
     var sessionID: UUID?
@@ -14,22 +26,54 @@ public actor ClientQuicTransport {
     var handshakeChannel: QuicStreamChannel?
     var pendingConnection: NWConnection?
     var transport: TransportSession?
-    private var isReceiving = false
-    private var receiveWaiters: [CheckedContinuation<Void, Never>] = []
-    private var isSending = false
-    private var sendWaiters: [CheckedContinuation<Void, Never>] = []
+    var inboundControlQueue: [WireFrame] = []
+    var inboundMediaQueues = MediaLaneQueues(videoPolicy: .boundedFIFO(maxFrames: 8))
+    var outboundControlQueue: [QueuedOutboundControl] = []
+    var outboundMediaQueues = MediaLaneQueues()
+    var inboundWaiters: [InboundWaiter] = []
+    var inboundTerminalError: NetworkAdapterError?
+    var writerWaiter: CheckedContinuation<Void, Never>?
+    var outboundBulkWaiters: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>] = []
+    var inboundBulkWaiters: [CheckedContinuation<Bool, Never>] = []
+    var writerTask: Task<Void, Never>?
+    var readerTask: Task<Void, Never>?
+    var writeInterceptor: (
+        @Sendable (
+            Data,
+            @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+        ) async throws(NetworkAdapterError) -> Void
+    )?
 
     var isReceivingFrame: Bool {
-        isReceiving
+        !inboundWaiters.isEmpty
     }
 
     var queuedReceiveWaiterCount: Int {
-        receiveWaiters.count
+        max(0, inboundWaiters.count - 1)
     }
 
-    public init(clientStaticKey: NoisePrivateKey = NoisePrivateKey()) {
+    var queuedInboundMediaCount: Int {
+        inboundMediaQueues.snapshot.totalPendingFrames
+    }
+
+    public init(
+        clientStaticKey: NoisePrivateKey = NoisePrivateKey(),
+        writeTimeoutSeconds: TimeInterval = 15.0
+    ) {
         self.clientStaticKey = clientStaticKey
+        self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
+    }
+
+    func setWriteInterceptorForTesting(
+        _ interceptor: (
+            @Sendable (
+                Data,
+                @escaping @Sendable () async throws(NetworkAdapterError) -> Void
+            ) async throws(NetworkAdapterError) -> Void
+        )?
+    ) {
+        writeInterceptor = interceptor
     }
 
     public var shortAuthenticationString: String? {
@@ -118,54 +162,57 @@ public actor ClientQuicTransport {
     }
 
     public func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if let terminalError = inboundTerminalError {
+            throw terminalError
+        }
         guard let expectedSessionID = sessionID, channel != nil, transport != nil else {
             throw .connectionClosed
         }
-        await acquireSendTurn()
-        defer { releaseSendTurn() }
-        guard !Task.isCancelled,
-              sessionID == expectedSessionID,
-              let activeChannel = channel,
-              var activeTransport = transport
-        else {
-            throw .connectionClosed
+        if frame.channel.webSocketLane == .media {
+            try await enqueueOutboundMediaFrame(frame, sessionID: expectedSessionID)
+            return
         }
-        let ciphertext: Data
-        do {
-            ciphertext = try activeTransport.encrypt(frame.encode())
-        } catch {
-            throw .noise(error)
-        }
-        transport = activeTransport
-        try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
+        try await enqueueOutboundControlFrame(frame, sessionID: expectedSessionID)
     }
 
     public func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        guard let expectedSessionID = sessionID, let activeChannel = channel, transport != nil else {
+        if !inboundControlQueue.isEmpty {
+            return inboundControlQueue.removeFirst()
+        }
+        if let terminalError = inboundTerminalError {
+            throw terminalError
+        }
+        if let mediaFrame = dequeueInboundMediaFrame() {
+            return mediaFrame
+        }
+        guard !Task.isCancelled, sessionID != nil, channel != nil, transport != nil else {
             throw .connectionClosed
         }
-        await acquireReceiveTurn()
-        defer { releaseReceiveTurn() }
-        guard !Task.isCancelled, sessionID == expectedSessionID, transport != nil else {
-            throw .connectionClosed
+        let waiterID = UUID()
+        let result: Result<WireFrame, NetworkAdapterError> = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if !inboundControlQueue.isEmpty {
+                    continuation.resume(returning: .success(inboundControlQueue.removeFirst()))
+                } else if let terminalError = inboundTerminalError {
+                    continuation.resume(returning: .failure(terminalError))
+                } else if let mediaFrame = dequeueInboundMediaFrame() {
+                    continuation.resume(returning: .success(mediaFrame))
+                } else if Task.isCancelled || sessionID == nil || channel == nil {
+                    continuation.resume(returning: .failure(.connectionClosed))
+                } else {
+                    inboundWaiters.append(InboundWaiter(id: waiterID, continuation: continuation))
+                }
+            }
+        } onCancel: {
+            Task {
+                await self.cancelInboundWaiter(id: waiterID)
+            }
         }
-        let ciphertext = try await activeChannel.readLengthPrefixedCiphertext()
-        guard sessionID == expectedSessionID, var latestTransport = transport else {
-            throw .connectionClosed
-        }
-        let plaintext: Data
-        do {
-            plaintext = try latestTransport.decrypt(ciphertext)
-        } catch {
-            transport = latestTransport
-            throw .noise(error)
-        }
-        transport = latestTransport
-        do {
-            return try WireFrame.decode(plaintext)
-        } catch {
-            throw .protocolViolation(error)
-        }
+        return try result.get()
+    }
+
+    public func flushInboundAudio() {
+        inboundMediaQueues.flushAudio()
     }
 
     public func probe(
@@ -215,6 +262,7 @@ public actor ClientQuicTransport {
         let existingChannel = channel
         let pendingHandshakeChannel = handshakeChannel
         let preReadyConnection = pendingConnection
+        stopActiveSessionLoops(cause: .connectionClosed, clearControlQueue: true)
         sessionID = nil
         channel = nil
         handshakeChannel = nil
@@ -223,38 +271,6 @@ public actor ClientQuicTransport {
         preReadyConnection?.cancel()
         await existingChannel?.close()
         await pendingHandshakeChannel?.close()
-    }
-
-    private func acquireReceiveTurn() async {
-        if !isReceiving {
-            isReceiving = true
-            return
-        }
-        await withCheckedContinuation { receiveWaiters.append($0) }
-    }
-
-    private func releaseReceiveTurn() {
-        if !receiveWaiters.isEmpty {
-            receiveWaiters.removeFirst().resume()
-        } else {
-            isReceiving = false
-        }
-    }
-
-    private func acquireSendTurn() async {
-        if !isSending {
-            isSending = true
-            return
-        }
-        await withCheckedContinuation { sendWaiters.append($0) }
-    }
-
-    private func releaseSendTurn() {
-        if !sendWaiters.isEmpty {
-            sendWaiters.removeFirst().resume()
-        } else {
-            isSending = false
-        }
     }
 
     struct HandshakeRequest: Sendable {

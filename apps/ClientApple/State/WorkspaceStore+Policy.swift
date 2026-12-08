@@ -178,6 +178,7 @@ extension WorkspaceStore {
         if connectionState.isConnected, isSceneActive {
             videoRenderer.handleSceneDidBecomeActive()
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)
+            await syncAudioLifecycleSynchronously()?.value
         }
         return true
     }

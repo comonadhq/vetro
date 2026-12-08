@@ -1,0 +1,135 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+extension WorkspaceStore {
+    func runReceiveLoop(
+        transport: any ClientTransportSession,
+        token: UUID,
+        hostName: String,
+        framesBeforeWelcome: [WireFrame]
+    ) async {
+        for frame in framesBeforeWelcome {
+            guard !Task.isCancelled, activeSessionToken == token else {
+                return
+            }
+            await handleIncomingFrame(frame, fallbackHostName: hostName, token: token)
+        }
+        while !Task.isCancelled, activeSessionToken == token {
+            let frame: WireFrame
+            do {
+                frame = try await transport.receiveFrame()
+            } catch {
+                if activeSessionToken == token {
+                    await tearDownDroppedSession(reason: "\(error)", token: token, allowAutoFailover: true)
+                }
+                return
+            }
+            guard activeSessionToken == token else {
+                return
+            }
+            await handleIncomingFrame(frame, fallbackHostName: hostName, token: token)
+        }
+    }
+
+    private func handleIncomingFrame(
+        _ frame: WireFrame,
+        fallbackHostName: String,
+        token: UUID
+    ) async {
+        let action: SessionAction
+        do {
+            action = try sessionStateMachine.handleIncomingFrame(frame)
+        } catch {
+            await handleIncomingProtocolError(error, token: token)
+            return
+        }
+        switch action {
+        case let .acceptControl(message):
+            await applyIncomingControl(message, fallbackHostName: fallbackHostName, token: token)
+        case let .acceptMedia(.acceptVideo(packet)):
+            renderVideoPacket(packet)
+        case let .acceptMedia(.acceptAudio(packet)):
+            handleIncomingAudioPacket(packet)
+        case let .terminate(reason):
+            cancelFailover()
+            await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
+        case .acceptInput, .acceptMedia:
+            break
+        }
+    }
+
+    private func applyIncomingControl(
+        _ message: ControlMessage,
+        fallbackHostName: String,
+        token: UUID
+    ) async {
+        switch message {
+        case let .welcome(_, hostName, displays, inputEnabled):
+            await applyWelcomeControl(
+                hostName: hostName,
+                fallbackHostName: fallbackHostName,
+                displays: displays,
+                inputEnabled: inputEnabled,
+                token: token
+            )
+        case let .setInputEnabled(enabled):
+            await applySetInputEnabledControl(enabled)
+        case let .displaysUpdated(displays):
+            applyDisplaysUpdated(displays)
+        case let .windowList(requestID, catalogRevision, windows):
+            applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
+        case let .surfaceChanged(outcome):
+            applySurfaceChanged(outcome)
+        case let .ping(timestampMs):
+            await sendControlMessage(.pong(timestampMs: timestampMs))
+        case let .audioState(state):
+            handleIncomingAudioState(state)
+        case let .fileTransfer(status):
+            await handleIncomingFileTransferStatus(status)
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
+             .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled:
+            break
+        }
+    }
+
+    private func applyWelcomeControl(
+        hostName: String,
+        fallbackHostName: String,
+        displays: [DisplayDescriptor],
+        inputEnabled: Bool,
+        token: UUID
+    ) async {
+        try? sessionStateMachine.setInputEnabled(inputEnabled)
+        activeDisplayID = displays.first?.id
+        if activeConnectToken == token {
+            activeConnectToken = nil
+            if operationState == .connecting {
+                operationState = .idle
+            }
+        }
+        connectionState = .connected(
+            hostName: hostName.isEmpty ? fallbackHostName : hostName,
+            displays: displays,
+            hostInputEnabled: inputEnabled
+        )
+        if !inputEnabled {
+            await releaseHeldInputsForHostViewOnly()
+        }
+        await sendInitialProductivityStateOnWelcome()
+    }
+
+    private func applySetInputEnabledControl(_ enabled: Bool) async {
+        if case let .connected(hostName, displays, _) = connectionState {
+            connectionState = .connected(
+                hostName: hostName,
+                displays: displays,
+                hostInputEnabled: enabled
+            )
+        }
+        if !enabled {
+            await releaseHeldInputsForHostViewOnly()
+        }
+    }
+}

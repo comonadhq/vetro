@@ -42,7 +42,7 @@ struct MessageCodecLawTests {
         "All 16 SystemAction values round-trip at v6 and 0 or 17 fail [control:wire-media-system-actions-v6]"
     )
     func mediaSystemActionsWireBoundsAndRoundTrip() throws {
-        #expect(ControlMessage.currentProtocolVersion == 6)
+        #expect(ControlMessage.currentProtocolVersion >= 6)
         #expect(SystemAction.allCases.count == 16)
         #expect(SystemAction.brightnessDown.rawValue == 9)
         #expect(SystemAction.brightnessUp.rawValue == 10)

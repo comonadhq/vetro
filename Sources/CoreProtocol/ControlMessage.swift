@@ -17,7 +17,7 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 6
+    public static let currentProtocolVersion: UInt16 = 7
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
@@ -42,6 +42,10 @@ public enum ControlMessage: Equatable, Sendable {
     case surfaceChanged(SurfaceOutcome)
     case requestSurfaceSync(requestID: UUID)
     case clientSignInRequest(url: String)
+    case clientActivity(ClientActivity)
+    case setAudioEnabled(Bool)
+    case audioState(AudioStreamState)
+    case fileTransfer(FileTransferStatus)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -61,6 +65,10 @@ public enum ControlMessage: Equatable, Sendable {
         case surfaceChanged = 15
         case requestSurfaceSync = 16
         case clientSignInRequest = 17
+        case clientActivity = 18
+        case setAudioEnabled = 19
+        case audioState = 20
+        case fileTransfer = 21
     }
 
     public func encode() throws(ProtocolError) -> Data {

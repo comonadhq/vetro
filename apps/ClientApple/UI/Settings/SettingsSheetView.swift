@@ -195,7 +195,7 @@ struct SettingsSheetView: View {
         case .tailscale:
             TailnetPageView(store: store, onUpgrade: onOpenUpgrade)
         case .general:
-            GeneralSettingsView()
+            GeneralSettingsView(store: store)
         case .keyboardTrackpad:
             KeyboardTrackpadSettingsView(store: store)
         case .security:
