@@ -7,6 +7,46 @@ import Synchronization
 import Testing
 @testable import VetroClient
 
+@MainActor
+private final class RecordingPlayerNodeDouble: AudioPlayerNodeControlling {
+    private(set) var isPlaying = false
+    private(set) var pendingCompletions: [@Sendable () -> Void] = []
+    private(set) var peakPendingBuffers = 0
+    private(set) var stopAndResetCount = 0
+
+    func scheduleBuffer(_: AVAudioPCMBuffer, onComplete: @escaping @Sendable () -> Void) {
+        pendingCompletions.append(onComplete)
+        peakPendingBuffers = max(peakPendingBuffers, pendingCompletions.count)
+    }
+
+    func play() {
+        isPlaying = true
+    }
+
+    func stopAndReset() {
+        isPlaying = false
+        stopAndResetCount += 1
+        let flushed = pendingCompletions
+        pendingCompletions.removeAll()
+        for completion in flushed {
+            completion()
+        }
+    }
+
+    func finishOldestBuffer() {
+        guard !pendingCompletions.isEmpty else {
+            return
+        }
+        let completion = pendingCompletions.removeFirst()
+        completion()
+    }
+}
+
+private final class NoOpAudioSessionController: AudioSessionControlling, Sendable {
+    func activate() throws {}
+    func deactivate() {}
+}
+
 @Suite("Client Productivity Hardening", .serialized)
 @MainActor
 struct ClientProductivityHardeningTests {
@@ -78,6 +118,38 @@ struct ClientProductivityHardeningTests {
         #expect(ClientFileTransferProgress.sending(transferID: id, fileName: "a", bytesSent: 1, totalBytes: 2)
             .canCancel)
         #expect(!ClientFileTransferProgress.verifying(transferID: id, fileName: "a").canCancel)
+    }
+
+    @Test("S15: AVAudioEngineOutputSink caps pending playback buffers and discards stale bursts")
+    func audioOutputSinkCapsPendingBuffersAndDiscardsStaleBursts() throws {
+        let playerNode = RecordingPlayerNodeDouble()
+        let lifecycle = AudioSessionLifecycle(controller: NoOpAudioSessionController())
+        let sink = AVAudioEngineOutputSink(sessionLifecycle: lifecycle, playerNode: playerNode)
+        let format = try #require(
+            AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false)
+        )
+
+        for _ in 0 ..< AVAudioEngineOutputSink.defaultMaxPendingBuffers {
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))
+            buffer.frameLength = 960
+            sink.play(buffer)
+        }
+        playerNode.finishOldestBuffer()
+        let steadyBuffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))
+        steadyBuffer.frameLength = 960
+        sink.play(steadyBuffer)
+        #expect(playerNode.stopAndResetCount == 0)
+
+        for _ in 0 ..< 10 {
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 960))
+            buffer.frameLength = 960
+            sink.play(buffer)
+        }
+
+        #expect(playerNode.peakPendingBuffers <= AVAudioEngineOutputSink.defaultMaxPendingBuffers)
+        #expect(playerNode.pendingCompletions.count <= AVAudioEngineOutputSink.defaultMaxPendingBuffers)
+        #expect(playerNode.stopAndResetCount >= 1)
+        #expect(playerNode.isPlaying)
     }
 
     private func makeFailoverStore(transports: [ProductivityTransportDouble]) async throws -> WorkspaceStore {

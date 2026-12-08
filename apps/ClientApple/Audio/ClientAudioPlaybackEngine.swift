@@ -2,6 +2,7 @@ import AVFoundation
 import CoreProtocol
 import Foundation
 import Synchronization
+import TransportCore
 
 enum ClientAudioDecodeError: Error, Equatable, Sendable {
     case formatUnavailable
@@ -202,29 +203,111 @@ final class AudioSessionLifecycle: Sendable {
 }
 
 @MainActor
+protocol AudioPlayerNodeControlling: AnyObject {
+    var isPlaying: Bool { get }
+    func scheduleBuffer(_ buffer: AVAudioPCMBuffer, onComplete: @escaping @Sendable () -> Void)
+    func play()
+    func stopAndReset()
+}
+
+extension AVAudioPlayerNode: AudioPlayerNodeControlling {
+    func scheduleBuffer(_ buffer: AVAudioPCMBuffer, onComplete: @escaping @Sendable () -> Void) {
+        scheduleBuffer(buffer, completionCallbackType: .dataConsumed) { _ in
+            onComplete()
+        }
+    }
+
+    func stopAndReset() {
+        stop()
+        reset()
+    }
+}
+
+private final class PlaybackBufferBudget: Sendable {
+    private struct State {
+        var epoch: UInt64 = 0
+        var pending = 0
+    }
+
+    private let maxPending: Int
+    private let state = Mutex(State())
+
+    init(maxPending: Int) {
+        self.maxPending = max(1, maxPending)
+    }
+
+    func prepareSchedule() -> (needsFlush: Bool, epoch: UInt64) {
+        state.withLock { current in
+            if current.pending >= maxPending {
+                current.epoch &+= 1
+                current.pending = 1
+                return (true, current.epoch)
+            }
+            current.pending += 1
+            return (false, current.epoch)
+        }
+    }
+
+    func markCompleted(epoch: UInt64) {
+        state.withLock { current in
+            guard current.epoch == epoch, current.pending > 0 else {
+                return
+            }
+            current.pending -= 1
+        }
+    }
+
+    func reset() {
+        state.withLock { current in
+            current.epoch &+= 1
+            current.pending = 0
+        }
+    }
+}
+
+@MainActor
 final class AVAudioEngineOutputSink: AudioOutputSink {
+    static let defaultMaxPendingBuffers = MediaLaneLimits.standard.audioPackets
+
     private let sessionLifecycle: AudioSessionLifecycle
+    private let bufferBudget: PlaybackBufferBudget
+    private let injectedPlayerNode: (any AudioPlayerNodeControlling)?
     private var engine: AVAudioEngine?
-    private var playerNode: AVAudioPlayerNode?
+    private var playerNode: (any AudioPlayerNodeControlling)?
     private var isStarted = false
 
-    init(sessionLifecycle: AudioSessionLifecycle = AudioSessionLifecycle()) {
+    init(
+        sessionLifecycle: AudioSessionLifecycle = AudioSessionLifecycle(),
+        maxPendingBuffers: Int = AVAudioEngineOutputSink.defaultMaxPendingBuffers,
+        playerNode: (any AudioPlayerNodeControlling)? = nil
+    ) {
         self.sessionLifecycle = sessionLifecycle
+        bufferBudget = PlaybackBufferBudget(maxPending: maxPendingBuffers)
+        injectedPlayerNode = playerNode
+        self.playerNode = playerNode
     }
 
     func play(_ buffer: AVAudioPCMBuffer) {
         guard ensureEngineStarted(matching: buffer.format), let playerNode else {
             return
         }
-        playerNode.scheduleBuffer(buffer)
+        let budget = bufferBudget
+        let decision = budget.prepareSchedule()
+        if decision.needsFlush {
+            playerNode.stopAndReset()
+        }
+        let epoch = decision.epoch
+        playerNode.scheduleBuffer(buffer) {
+            budget.markCompleted(epoch: epoch)
+        }
         if !playerNode.isPlaying {
             playerNode.play()
         }
     }
 
     func stopAndDiscard() {
-        playerNode?.stop()
-        playerNode?.reset()
+        bufferBudget.reset()
+        playerNode?.stopAndReset()
         engine?.pause()
         let wasStarted = isStarted
         isStarted = false
@@ -234,13 +317,24 @@ final class AVAudioEngineOutputSink: AudioOutputSink {
     }
 
     private func ensureEngineStarted(matching format: AVAudioFormat) -> Bool {
+        if injectedPlayerNode != nil {
+            if !isStarted {
+                do {
+                    try sessionLifecycle.activate()
+                    isStarted = true
+                } catch {
+                    return false
+                }
+            }
+            return true
+        }
         if isStarted, let engine, engine.isRunning {
             return true
         }
         do {
             try sessionLifecycle.activate()
             let activeEngine = engine ?? AVAudioEngine()
-            let activeNode = playerNode ?? AVAudioPlayerNode()
+            let activeNode = (playerNode as? AVAudioPlayerNode) ?? AVAudioPlayerNode()
             if engine == nil {
                 activeEngine.attach(activeNode)
                 activeEngine.connect(activeNode, to: activeEngine.mainMixerNode, format: format)
