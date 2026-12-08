@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "change": "b15-s3-toolbar-guide-shortcuts",
+  "base": "c9149d5fb067b2fb5a39580748471659e6dcfae9",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "Sources/InputEngine/EventInjector.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "Sources/InputEngine/HeldInputTracker.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "Sources/InputEngine/SystemShortcutTable.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/InputEngineTests.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/SystemShortcutTests.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/TransportIntegrationCongestionSupport.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/KeyboardToolbarCatalog.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/PhysicalKeyboardForwarder.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/ToolbarKeyHoldEngine.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/TouchGestureCatalog.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Sheets.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Toolbar.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/MacKeyboardKeyFace.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/MacKeyboardLayout.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/GestureGuideSheetView.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/MacKeyboardView.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/ToolbarEditorSheetView.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/KeyboardToolbarTests.swift",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TouchGestureGuideTests.swift",
+      "obligation": "GUIDE-1"
+    },
+    {
+      "path": "apps/HostMac/Productivity/HostGestureShortcutChecker.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+GestureShortcuts.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostMenuBarView.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsPane.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/HostSettingsView.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PermissionsPane.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostGestureShortcutTests.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/HostScreen.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/MenuBar.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/Panes.swift",
+      "obligation": "SHORTCUT-WARN-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "formal/ToolbarHoldAndShortcutSafety.cfg",
+      "obligation": "TOOLBAR-1"
+    },
+    {
+      "path": "formal/ToolbarHoldAndShortcutSafety.tla",
+      "obligation": "TOOLBAR-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+      "symbol": "KeyboardToolbarConfiguration"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Blocked sessions emit zero hold events and leave zero stuck held modifiers",
+        "modelRef": "NoHoldEventWhenBlocked"
+      },
+      {
+        "name": "Held modifiers emit real key-down on threshold and release on last key lift, blur, View-Only, Privacy Lock, disconnect, surface reset, or toolbar edit",
+        "modelRef": "NoStuckHeldModifier"
+      },
+      {
+        "name": "Held system actions and shortcuts fire at most once per hold",
+        "modelRef": "HeldActionFiresAtMostOnce"
+      },
+      {
+        "name": "Dismissed first-run gesture guides stay hidden on later sessions while the manual gesture list remains accessible",
+        "modelRef": "DismissedGuideStaysHidden"
+      },
+      {
+        "name": "Off, remapped, or unreadable macOS gesture shortcuts never silently report matching, and dismissed warnings stay reopenable",
+        "modelRef": "ShortcutWarningMatchesState"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "TOOLBAR-1",
+        "GUIDE-1",
+        "SHORTCUT-WARN-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "KeyboardToolbarConfiguration",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "KeyboardToolbarConfiguration"
+        }
+      },
+      {
+        "name": "ToolbarEditableRow",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "ToolbarEditableRow"
+        }
+      },
+      {
+        "name": "ToolbarHoldAction",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "ToolbarHoldAction"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "normalized",
+        "from": "KeyboardToolbarConfiguration",
+        "to": "KeyboardToolbarConfiguration",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "normalized"
+        },
+        "effects": []
+      },
+      {
+        "name": "movingKey",
+        "from": "KeyboardToolbarConfiguration",
+        "to": "KeyboardToolbarConfiguration",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "movingKey"
+        },
+        "effects": []
+      },
+      {
+        "name": "settingHoldAction",
+        "from": "KeyboardToolbarConfiguration",
+        "to": "KeyboardToolbarConfiguration",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "settingHoldAction"
+        },
+        "effects": []
+      },
+      {
+        "name": "holdAction",
+        "from": "KeyboardToolbarConfiguration",
+        "to": "ToolbarHoldAction",
+        "link": {
+          "path": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift",
+          "symbol": "holdAction"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on KeyboardToolbarConfiguration, ToolbarKeyHoldEngine, ToolbarKeyHoldEffect, TouchGestureEntry, and HostGestureShortcutCheckResult",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/Input/KeyboardToolbarConfiguration.swift"
+  },
+  "abstraction": {
+    "hides": "UserDefaults JSON encoding, SwiftUI DragGesture hold timers, CFPreferences symbolichotkeys plist reading, and CGEvent modifier flag construction behind pure configuration, hold-engine, catalog, and shortcut-checker types",
+    "callersKnow": [
+      "KeyboardToolbarConfiguration.normalized() preserves every canonical function and modifier key with zero duplicates while keeping DeckBar fixed",
+      "ToolbarKeyHoldEngine emits modifier key-down on hold threshold, releases only when the last key holding that modifier lifts, fires actions once, and falls back to tap on short touches",
+      "TouchGestureCatalog is the single source of truth shared by TrackpadGestureEngine, the first-run guide, and the manual gesture list",
+      "HostGestureShortcutChecker compares com.apple.symbolichotkeys against InputEngine.SystemShortcutTable.gestureShortcutActions and reports off, remapped, or failed reads explicitly"
+    ],
+    "deletionTest": "Removing ToolbarKeyHoldEngine collapses held modifiers into latched toggles and breaks real key-down/key-up or multi-key release safety. Removing TouchGestureCatalog lets the gesture guide drift from TrackpadGestureEngine. Removing HostGestureShortcutChecker leaves disabled or remapped macOS Mission Control, Spaces, App Expose, and Show Desktop shortcuts silently failing.",
+    "alternatives": [
+      {
+        "name": "Allow the toolbar editor to reorder DeckBar alongside keyboard rows",
+        "rejectedBecause": "B15 D20 and B12 DK1/DK2 keep the 8-item DeckBar fixed so core workspace controls stay predictable"
+      },
+      {
+        "name": "Read private macOS shortcut settings on every swipe and dynamically remap Host injection",
+        "rejectedBecause": "B15 D18 posts default macOS shortcuts and warns when off or remapped rather than coupling every swipe to a private preferences domain"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/ToolbarKeyHoldEngine.swift",
+          "symbol": "evaluateHold"
+        },
+        "modelAction": "EvaluateHold"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/ToolbarKeyHoldEngine.swift",
+          "symbol": "touchUp"
+        },
+        "modelAction": "TouchUp"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
+          "symbol": "presentGestureGuideIfNeededForConnectedSession"
+        },
+        "modelAction": "ConnectSession"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gestures.swift",
+          "symbol": "dismissGestureSheet"
+        },
+        "modelAction": "DismissFirstRunGuide"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+GestureShortcuts.swift",
+          "symbol": "recheckGestureShortcuts"
+        },
+        "modelAction": "HostRecheckShortcuts"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits JSON Codable serialization, UserDefaults persistence, CFPreferences plist parsing, and CGEvent flag bit masks; KeyboardToolbarTests, TouchGestureGuideTests, HostGestureShortcutTests, and InputEngineTests verify those concrete details",
+      "The TLA+ model omits VoiceOver spoken label strings and SwiftUI layout rendering; KeyboardToolbarTests, TouchGestureGuideTests, and gallery PNG exports verify accessibility labels and visual layout"
+    ]
+  },
+  "model": {
+    "module": "formal/ToolbarHoldAndShortcutSafety.tla",
+    "config": "formal/ToolbarHoldAndShortcutSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two toolbar keys (k1, k2), three representative hold configurations, five session/authority booleans, actionFireCount in 0..2, three guide sheet states, and four macOS shortcut states"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoHoldEventWhenBlocked",
+      "NoStuckHeldModifier",
+      "HeldActionFiresAtMostOnce",
+      "DismissedGuideStaysHidden",
+      "ShortcutWarningMatchesState"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/ToolbarHoldAndShortcutSafety.tla",
+    "action": "TouchUp",
+    "original": "             THEN hostHeldCmd' = AnyKeyHoldingCmd(nextPhases, keyConfig)\n",
+    "replacement": "             THEN hostHeldCmd' = FALSE\n",
+    "defect": "Releasing a modifier key without checking whether another key still holds the same modifier drops hostHeldCmd prematurely",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoStuckHeldModifier"
+    }
+  },
+  "limits": [
+    "The finite model proves blocked-session hold rejection, single and dual-key modifier down/up release safety, single-fire held action semantics, first-run guide dismissal persistence, Privacy Lock non-dismissal, and Host shortcut warning state matching across 32,208 distinct states; all five negative controls are verified in docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md.",
+    "Idempotent toolbar normalization, UserDefaults persistence, real InputEvent.key emission, CGEvent modifier flags and flagsChanged events, com.apple.symbolichotkeys plist parsing, and VoiceOver labels are covered by InputEngineTests, VetroHostTests, VetroClientTests, and gallery PNG exports.",
+    "Physical multi-finger hardware walkthrough of B15/S1 and B15/S2 gestures remains scoped to owner session B15/S4."
+  ]
+}
