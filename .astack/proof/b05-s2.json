@@ -104,6 +104,10 @@
       "obligation": "PROD-BULK-1"
     },
     {
+      "path": "Sources/NetworkAdapters/SocketOperation.swift",
+      "obligation": "PROD-BULK-1"
+    },
+    {
       "path": "Sources/TransportCore/MediaLaneQueues.swift",
       "obligation": "PROD-BULK-1"
     },
@@ -494,7 +498,8 @@
       "CreditBound",
       "NoForbiddenWrite",
       "VerifiedExclusiveCommit",
-      "AudioSilentWhenBlocked"
+      "AudioSilentWhenBlocked",
+      "NoCrossSessionControlDelivery"
     ],
     "properties": [
       "ControlAvailableDuringBulkStall",
@@ -513,7 +518,7 @@
     }
   },
   "limits": [
-    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, digest-verified exclusive commit over occupied destinations, foreground audio gating, Dual-WSS control liveness during persistent bulk stalls, and QUIC stalled-writer timeout teardown across 267,728 distinct states; all negative controls are verified and recorded in docs/reference/b05-s2-audio-filedrop-lanes-contract.md.",
+    "The finite model proves nonce integrity, lane isolation, credit bounds, Session-bound file staging, digest-verified exclusive commit over occupied destinations, foreground audio gating, Session-bound control failure on timeout, Dual-WSS control liveness during persistent bulk stalls, and QUIC stalled-writer timeout teardown across 115,200 distinct states; all negative controls are verified and recorded in docs/reference/b05-s2-audio-filedrop-lanes-contract.md.",
     "Opus codec fidelity, ScreenCaptureKit capture, AVAudioEngine playback, POSIX filesystem staging, and QUIC/Dual-WSS loopback integration are covered by Swift Testing and Xcode test suites plus 25,000-iteration VetroFuzz runs.",
     "On-device dictation, clipboard sync, and the per-app Mac shortcut bar remain scoped to B05/S3."
   ]
