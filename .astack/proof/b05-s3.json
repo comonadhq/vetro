@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "change": "b05-s3-dictation-clipboard-shortcuts",
+  "base": "9b4b09f67727dca5175f0967d9f7051949ca86b8",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ClipboardShortcutCodec.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+Codec.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+ProductivityCodec.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ProductivityControl.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ShortcutPresets.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "Sources/InputEngine/HeldInputTracker.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/DualWebSocketControlHeartbeat.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/MediaProductivityFuzz.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/MessageCodecLawTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/ProductivityProtocolTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/Clipboard/**",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/Dictation/**",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/Info.plist",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/PhysicalKeyboardForwarder.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+FailoverDial.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Clipboard.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Dictation.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Shortcuts.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/DeckBarView.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/ShortcutBarView.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Deck/WorkspaceDeckView.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/GeneralSettingsView.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsIndex.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView+Workspace.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientProductivityTestDoubles.swift",
+      "obligation": "PROD-DICT-1"
+    },
+    {
+      "path": "apps/HostMac/Productivity/**",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Audio.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Clipboard.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+FileDrop.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+FrontmostApp.swift",
+      "obligation": "PROD-SHORTCUT-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Session.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostClipboardAndShortcutTests.swift",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "formal/ProductivitySessionSafety.cfg",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "formal/ProductivitySessionSafety.tla",
+      "obligation": "PROD-CLIP-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "PROD-DICT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+      "symbol": "HostClipboardEchoGuard"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session",
+      "Focus Window"
+    ],
+    "invariants": [
+      {
+        "name": "On-device dictation runs and emits UTF-8 no-Return chunks only when connected, interactive, foreground, unlocked, and permitted, with zero cloud fallback",
+        "modelRef": "NoDictationWhenBlocked"
+      },
+      {
+        "name": "Host NSPasteboard auto-sync tracks changeCount and never echoes Host writes triggered by Client clipboard pushes",
+        "modelRef": "NoClipboardEchoLoop"
+      },
+      {
+        "name": "Client pushes clipboard only on explicit tap, View-Only blocks Host pasteboard writes, and retried requestIDs never apply twice",
+        "modelRef": "NoViewOnlyOrDuplicateClipboardPush"
+      },
+      {
+        "name": "Privacy Lock stops Host clipboard sync without replaying locked copies after unlock and drops in-flight Client updates with zero queue",
+        "modelRef": "NoClipboardLeakUnderPrivacyLock"
+      },
+      {
+        "name": "Host frontmost-app notifications send only bundle IDs, never window titles, and map deterministically to Mac shortcut presets",
+        "modelRef": "NoWindowTitleInFrontmostApp"
+      },
+      {
+        "name": "Shortcut keystrokes inject only when interactive and matching the ready SurfaceToken revision",
+        "modelRef": "NoForbiddenShortcutInjection"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0007-virtual-display-and-media-channels.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PROD-DICT-1",
+        "PROD-CLIP-1",
+        "PROD-SHORTCUT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostClipboardEchoGuard",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "HostClipboardEchoGuard"
+        }
+      },
+      {
+        "name": "ClipboardPushGate",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "ClipboardPushGate"
+        }
+      },
+      {
+        "name": "ClientClipboardPolicy",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "ClientClipboardPolicy"
+        }
+      },
+      {
+        "name": "ClientClipboardReceiveDecision",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "ClientClipboardReceiveDecision"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "shouldSend",
+        "from": "HostClipboardEchoGuard",
+        "to": "HostClipboardEchoGuard",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "shouldSend"
+        },
+        "effects": []
+      },
+      {
+        "name": "decide",
+        "from": "ClipboardPushGate",
+        "to": "ClipboardPushGate",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "decide"
+        },
+        "effects": []
+      },
+      {
+        "name": "receiveHostClipboard",
+        "from": "ClientClipboardPolicy",
+        "to": "ClientClipboardReceiveDecision",
+        "link": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "receiveHostClipboard"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on HostClipboardEchoGuard, ClipboardPushGate, ClientClipboardPolicy, ClientClipboardReceiveDecision, ShortcutPreset, ShortcutBinding, ShortcutKeyStroke, and ClientDictationPolicy",
+    "laws": [],
+    "typedWitness": "Sources/CoreProtocol/ClipboardPolicy.swift"
+  },
+  "abstraction": {
+    "hides": "NSPasteboard polling, UIPasteboard writes, NSWorkspace application activation notifications, SpeechAnalyzer and DictationTranscriber audio buffers, and AVAudioEngine taps behind pure policy and preset types",
+    "callersKnow": [
+      "HostClipboardEchoGuard suppresses Host-originated pasteboard changeCounts and baselines across Privacy Lock and background transitions",
+      "ClipboardPushGate rejects Client pushes in View-Only mode and deduplicates retried requestIDs",
+      "ClientClipboardPolicy drops Host clipboard updates with zero queue under Privacy Lock, inactive scene, or sync-off state",
+      "DictationChunker strips line breaks and splits text into UTF-8-safe 4096-byte chunks, and ShortcutPreset maps bundle IDs to exact Mac keystrokes"
+    ],
+    "deletionTest": "Removing HostClipboardEchoGuard causes infinite clipboard ping-pong loops or replays Privacy-Locked Mac copies on unlock. Removing ClipboardPushGate lets View-Only peers overwrite the Mac pasteboard. Removing ClientDictationPolicy lets dictation keep streaming text after View-Only, background, or Privacy Lock.",
+    "alternatives": [
+      {
+        "name": "Keep tag 9 clipboardText alongside a second clipboard control tag",
+        "rejectedBecause": "A second clipboard path duplicates bounds checks and echo prevention and violates ADR 0011 and B05 D17"
+      },
+      {
+        "name": "Fall back to cloud speech recognition when on-device SpeechAnalyzer assets are unavailable",
+        "rejectedBecause": "B05 Scope and PROD-DICT-1 forbid cloud speech fallback so dictated content stays strictly on-device"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "shouldSend"
+        },
+        "modelAction": "HostPollClipboard"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "decide"
+        },
+        "modelAction": "ClientPushClipboard"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+          "symbol": "receiveHostClipboard"
+        },
+        "modelAction": "DeliverClipboardToClient"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ShortcutPresets.swift",
+          "symbol": "forFrontmostApp"
+        },
+        "modelAction": "FrontmostAppChanged"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Dictation/ClientDictationPolicy.swift",
+          "symbol": "canDictate"
+        },
+        "modelAction": "StartDictation"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits UTF-8 grapheme boundary splitting and AVAudioConverter PCM resampling; ClipboardAndShortcutPolicyTests and ClientDictationClipboardShortcutTests verify real multi-byte UTF-8 and emoji chunking without Return",
+      "The TLA+ model omits AppKit NSPasteboard, NSWorkspace, and SpeechAnalyzer hardware audio pipelines; HostClipboardAndShortcutTests and ClientDictationClipboardShortcutTests exercise real Host QUIC sessions and Client WorkspaceStore integration"
+    ]
+  },
+  "model": {
+    "module": "formal/ProductivitySessionSafety.tla",
+    "config": "formal/ProductivitySessionSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two Sessions (1, 2), three ClientActivities (foreground, background, privacyLocked), DictationStates (idle, listening), BundleIDs (none, terminal, xcode), PushIDs={1}, SurfaceRevs={1, 2}, MaxPasteboardChange=3"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoDictationWhenBlocked",
+      "NoClipboardEchoLoop",
+      "NoViewOnlyOrDuplicateClipboardPush",
+      "NoClipboardLeakUnderPrivacyLock",
+      "NoWindowTitleInFrontmostApp",
+      "NoForbiddenShortcutInjection"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/ProductivitySessionSafety.tla",
+    "action": "HostPollClipboard",
+    "original": "    /\\ hostChangeCount # hostBaselineCount\n    /\\ hostChangeCount # hostLastWrittenCount\n",
+    "replacement": "    /\\ hostChangeCount # hostBaselineCount\n",
+    "defect": "Polling Host pasteboard without skipping hostLastWrittenCount echoes Host writes back to Client",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoClipboardEchoLoop"
+    }
+  },
+  "limits": [
+    "The finite model proves blocked-dictation safety, Host clipboard echo suppression, View-Only and duplicate push rejection, Privacy Lock drop and unlock baselining, bundle-ID-only frontmost app updates, and SurfaceToken shortcut gating across 75,504 distinct states; all six negative controls are verified in docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md.",
+    "UTF-8 4096-byte chunking, protocol v8 binary codecs, Host QUIC clipboard and frontmost-app wiring, and Client dictation, clipboard, and shortcut-bar integration are covered by Swift Testing, Xcode Host and Client test suites, and 25,000-iteration VetroFuzz runs.",
+    "Physical headless Mac walkthrough of B05/S1 remains scoped to owner session B05/S4 (#14)."
+  ]
+}

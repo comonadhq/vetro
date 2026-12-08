@@ -22,7 +22,8 @@
     "docs/reference/b12-s3-media-keys-contract.md",
     "docs/reference/b13-s2-edge-cases-contract.md",
     "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
-    "docs/reference/b05-s2-audio-filedrop-lanes-contract.md"
+    "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
+    "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -117,7 +118,10 @@
     "Tests/CapturePipelineTests/SystemAudioPipelineTests.swift",
     "apps/HostMacTests/HostAudioAndFileDropTests.swift",
     "apps/ClientAppleTests/ClientAudioAndFileDropTests.swift",
-    "apps/ClientAppleTests/TrackpadDotFieldTests.swift"
+    "apps/ClientAppleTests/TrackpadDotFieldTests.swift",
+    "Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift",
+    "apps/HostMacTests/HostClipboardAndShortcutTests.swift",
+    "apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift"
   ],
   "links": [
     {
@@ -814,6 +818,35 @@
       "criterion": "TRACKPAD-DOTS-1",
       "controls": [
         "trackpad-dot-matrix"
+      ]
+    },
+    {
+      "criterion": "PROD-DICT-1",
+      "controls": [
+        "wire-b05-s3-v8",
+        "dictation-chunker-utf8-no-return",
+        "client-dictation-chunks-and-cancel"
+      ]
+    },
+    {
+      "criterion": "PROD-CLIP-1",
+      "controls": [
+        "wire-b05-s3-v8",
+        "clipboard-policy-echo-and-gate",
+        "host-clipboard-auto-sync-no-echo",
+        "host-clipboard-viewonly-blocked",
+        "host-clipboard-privacy-lock-stop",
+        "client-clipboard-explicit-push-and-viewonly",
+        "client-clipboard-privacy-lock-drops"
+      ]
+    },
+    {
+      "criterion": "PROD-SHORTCUT-1",
+      "controls": [
+        "wire-b05-s3-v8",
+        "shortcut-presets-bundle-mapping",
+        "host-frontmost-app-bundle-id-only",
+        "client-shortcut-presets-and-surface-gate"
       ]
     }
   ],
