@@ -36,7 +36,7 @@ public enum CareCleanupCategory: UInt8, CaseIterable, Equatable, Sendable {
     case userLogs = 2
 }
 
-public enum CareDenialReason: UInt8, CaseIterable, Equatable, Sendable {
+public enum CareDenialReason: UInt8, CaseIterable, Error, Equatable, Sendable {
     case outsideAllowlist = 1
     case appContainer = 2
     case appleOwnedPath = 3

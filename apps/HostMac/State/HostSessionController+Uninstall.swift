@@ -1,0 +1,168 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+extension HostSessionController {
+    func handleListCareApps(requestID: UUID, peer: CareSessionPeer) async {
+        guard await verifyCareActionAllowed(
+            action: .listApps,
+            requestID: requestID,
+            previewID: nil,
+            peer: peer
+        ) else {
+            return
+        }
+        let uninstallWorker = care.uninstall
+        let list = await Task.detached(priority: .userInitiated) {
+            uninstallWorker.listInstalledApps(requestID: requestID)
+        }.value
+
+        guard isHosting,
+              activeSessionID == peer.sessionID,
+              activeSessionWelcomeSent,
+              !isViewOnly,
+              !isForcedViewOnly
+        else {
+            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+            await refuseAndAuditCareAction(
+                action: .listApps,
+                status: status,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return
+        }
+
+        recordCareAudit(
+            CareAuditSummary(
+                requestID: requestID,
+                action: .listApps,
+                paths: list.apps.map(\.bundlePath),
+                result: .done
+            ),
+            sessionID: peer.sessionID
+        )
+        await sendCareMessage(.careAppList(list), peer: peer)
+    }
+
+    func handleRequestUninstallPreview(requestID: UUID, bundlePath: String, peer: CareSessionPeer) async {
+        guard await verifyCareActionAllowed(
+            action: .uninstallPreview,
+            requestID: requestID,
+            previewID: nil,
+            peer: peer
+        ) else {
+            return
+        }
+        care.previewEpoch &+= 1
+        let expectedEpoch = care.previewEpoch
+        let uninstallWorker = care.uninstall
+        let sessionID = peer.sessionID
+        let outcome = await Task.detached(priority: .userInitiated) {
+            uninstallWorker.buildPreview(requestID: requestID, sessionID: sessionID, bundlePath: bundlePath)
+        }.value
+
+        guard isHosting,
+              activeSessionID == peer.sessionID,
+              activeSessionWelcomeSent,
+              !isViewOnly,
+              !isForcedViewOnly,
+              care.previewEpoch == expectedEpoch
+        else {
+            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+            await refuseAndAuditCareAction(
+                action: .uninstallPreview,
+                status: status,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return
+        }
+
+        await deliverUninstallPreviewOutcome(outcome, requestID: requestID, peer: peer)
+    }
+
+    func executeConfirmedUninstall(
+        target: CareUninstallTargetItem,
+        requestID: UUID,
+        previewID: UUID,
+        peer: CareSessionPeer
+    ) async {
+        let uninstallWorker = care.uninstall
+        let gate = care.authorityGate
+        let sessionID = peer.sessionID
+        let outcome = await Task.detached(priority: .userInitiated) {
+            uninstallWorker.confirm(
+                target: target,
+                requestID: requestID,
+                previewID: previewID,
+                isAuthorized: { gate.isAuthorized(for: sessionID) }
+            )
+        }.value
+
+        recordCareAudit(
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: .uninstallConfirm,
+                paths: outcome.paths,
+                denials: outcome.denials,
+                result: outcome.result.status,
+                removedCount: outcome.result.removedCount,
+                freedBytes: outcome.result.freedBytes
+            ),
+            sessionID: peer.sessionID
+        )
+        await sendCareResult(outcome.result, peer: peer)
+    }
+
+    private func deliverUninstallPreviewOutcome(
+        _ outcome: Result<HostUninstallPreviewOutcome, HostUninstallRefusal>,
+        requestID: UUID,
+        peer: CareSessionPeer
+    ) async {
+        switch outcome {
+        case let .failure(refusal):
+            let denial = CareAuditDenial(
+                path: refusal.path,
+                reason: CareAuditFormatter.denialReasonLabel(refusal.reason)
+            )
+            recordCareAudit(
+                CareAuditSummary(
+                    requestID: requestID,
+                    action: .uninstallPreview,
+                    paths: [refusal.path],
+                    denials: [denial],
+                    result: refusal.status
+                ),
+                sessionID: peer.sessionID
+            )
+            let skipped = (try? CareSkippedEntry(path: refusal.path, reason: refusal.reason)).map { [$0] } ?? []
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: requestID,
+                    previewID: nil,
+                    action: .uninstallPreview,
+                    status: refusal.status,
+                    skippedEntries: skipped
+                ),
+                peer: peer
+            )
+        case let .success(previewOutcome):
+            care.previewLedger.record(previewOutcome.preview)
+            recordCareAudit(
+                CareAuditSummary(
+                    requestID: requestID,
+                    previewID: previewOutcome.payload.previewID,
+                    action: .uninstallPreview,
+                    paths: [previewOutcome.payload.bundlePath],
+                    result: .done
+                ),
+                sessionID: peer.sessionID
+            )
+            await sendCareMessage(.carePreview(.uninstall(previewOutcome.payload)), peer: peer)
+        }
+    }
+}

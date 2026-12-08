@@ -1,0 +1,351 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import VetroHost
+
+@Suite("Host Cleanup Preview, Confirm, Cancel, and View-Only Tests")
+@MainActor
+struct HostCleanupTests {
+    @Test(
+        "Cleanup preview removes 0 files and confirm removes newest preview [control:host-cleanup-lifecycle]"
+    )
+    func previewListsAllowlistOnlyAndConfirmRemovesNewestPreviewOnly() async throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir)
+        let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await startPairedCareSession(on: controller)
+
+        let preview1Req = UUID()
+        try await sendControl(.requestCarePreview(requestID: preview1Req, target: .cleanup), on: client)
+        let preview1 = try await receiveCleanupPreview(on: client)
+
+        #expect(preview1.requestID == preview1Req)
+        #expect(preview1.entries.map(\.path) == [
+            "~/Library/Caches/com.example.tool/big.cache",
+            "~/Library/Logs/ExampleApp/run.log"
+        ])
+        #expect(preview1.totalBytes == 2048 + 512)
+        #expect(preview1.skippedEntries.contains { $0.reason == .appleOwnedPath })
+        #expect(preview1.skippedEntries.contains { $0.reason == .symlink })
+        #expect(preview1.skippedEntries.contains { $0.reason == .permissionDenied })
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.logFile.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.documentFile.path))
+
+        let extraCache = fixture.cachesDir.appendingPathComponent("com.example.tool/second.cache")
+        try Data(repeating: 0x5A, count: 1024).write(to: extraCache)
+
+        let preview2Req = UUID()
+        try await sendControl(.requestCarePreview(requestID: preview2Req, target: .cleanup), on: client)
+        let preview2 = try await receiveCleanupPreview(on: client)
+        #expect(preview2.previewID != preview1.previewID)
+        #expect(preview2.entries.count == 3)
+
+        let staleConfirmReq = UUID()
+        try await sendControl(
+            .confirmCarePreview(requestID: staleConfirmReq, previewID: preview1.previewID),
+            on: client
+        )
+        let staleResult = try await receiveCareActionResult(on: client)
+        #expect(staleResult.requestID == staleConfirmReq)
+        #expect(staleResult.status == .refusedStalePreview)
+        #expect(staleResult.removedCount == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        let confirmReq = UUID()
+        try await sendControl(
+            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID),
+            on: client
+        )
+        let confirmResult = try await receiveCareActionResult(on: client)
+        #expect(confirmResult.requestID == confirmReq)
+        #expect(confirmResult.status == .done)
+        #expect(confirmResult.removedCount == 3)
+        #expect(confirmResult.freedBytes == 2048 + 1024 + 512)
+        #expect(!FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.logFile.path))
+        #expect(!FileManager.default.fileExists(atPath: extraCache.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.documentFile.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.appleCacheFile.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.containerCacheFile.path))
+
+        let auditRaw = try String(contentsOf: auditLog.activeFileURL, encoding: .utf8)
+        #expect(!auditRaw.contains("DO-NOT-LOG-SECRET-CACHE-BYTES"))
+        #expect(auditLog.readEntries().count == 4)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Cancel, view-only, forced view-only, and delete-time symlink swap remove 0 files and write audit entries")
+    func cancelViewOnlyForcedViewOnlyAndSymlinkSwapRemoveNothing() async throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir)
+        let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await startPairedCareSession(on: controller)
+
+        try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
+        let preview = try await receiveCleanupPreview(on: client)
+
+        let cancelReq = UUID()
+        try await sendControl(.cancelCarePreview(requestID: cancelReq, previewID: preview.previewID), on: client)
+        let cancelResult = try await receiveCareActionResult(on: client)
+        #expect(cancelResult.status == .cancelled)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
+        let swapPreview = try await receiveCleanupPreview(on: client)
+        try FileManager.default.removeItem(at: fixture.cacheFile)
+        try FileManager.default.createSymbolicLink(at: fixture.cacheFile, withDestinationURL: fixture.documentFile)
+
+        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: swapPreview.previewID), on: client)
+        let swapResult = try await receiveCareActionResult(on: client)
+        #expect(swapResult.status == .partial)
+        #expect(swapResult.removedCount == 1)
+        #expect(swapResult.skippedEntries.contains { $0.reason == .symlink })
+        #expect(FileManager.default.fileExists(atPath: fixture.documentFile.path))
+
+        await controller.setViewOnly(true)
+        let viewOnlyReq = UUID()
+        try await sendControl(.requestCarePreview(requestID: viewOnlyReq, target: .cleanup), on: client)
+        let viewOnlyResult = try await receiveCareActionResult(on: client)
+        #expect(viewOnlyResult.requestID == viewOnlyReq)
+        #expect(viewOnlyResult.status == .refusedViewOnly)
+
+        await client.close()
+        await controller.stopHosting()
+
+        let forcedAuditLog = InMemoryCareAuditLog()
+        let forcedController = try makeCareController(
+            homeDir: fixture.homeDir,
+            auditLog: forcedAuditLog,
+            accessibilityTrusted: false
+        )
+        let forcedClient = try await startPairedCareSession(on: forcedController)
+        try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: forcedClient)
+        let forcedResult = try await receiveCareActionResult(on: forcedClient)
+        #expect(forcedResult.status == .refusedViewOnly)
+        #expect(forcedAuditLog.snapshot().count == 1)
+
+        await forcedClient.close()
+        await forcedController.stopHosting()
+    }
+
+    @Test("Cleanup preview enforces 60 KiB wire cap and 5-second walk time limit")
+    func cleanupPreviewEnforcesWireCapAndWalkTimeLimit() throws {
+        let tempHome = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vetro-cap-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: tempHome, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempHome) }
+
+        let caches = tempHome.appendingPathComponent("Library/Caches/com.example.big", isDirectory: true)
+        try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        let longPrefix = String(repeating: "x", count: 160)
+        for idx in 0 ..< 420 {
+            let file = caches.appendingPathComponent("\(longPrefix)-\(idx).cache")
+            try Data(repeating: 0x01, count: 10 + idx).write(to: file)
+        }
+
+        let cappedCleanup = HostCleanup(
+            homeDirectoryPath: tempHome.path,
+            auditLogDirectoryPath: tempHome.appendingPathComponent("audit").path,
+            files: CareFiles()
+        )
+        let cappedOutcome = cappedCleanup.buildPreview(requestID: UUID(), sessionID: UUID())
+        let encoded = try ControlMessage.carePreview(.cleanup(cappedOutcome.payload)).encode()
+        #expect(encoded.count <= CareWireLimits.maxPayloadBytes)
+        #expect(cappedOutcome.payload.omittedEntryCount > 0)
+        #expect(cappedOutcome.payload.entries.first?.sizeBytes ?? 0 >= cappedOutcome.payload.entries.last?
+            .sizeBytes ?? 0)
+
+        let base = ContinuousClock.now
+        let tick = Mutex<Int>(0)
+        let timedCleanup = HostCleanup(
+            homeDirectoryPath: tempHome.path,
+            auditLogDirectoryPath: tempHome.appendingPathComponent("audit").path,
+            files: CareFiles(),
+            walkTimeLimit: .seconds(5),
+            now: {
+                let step = tick.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return step <= 2 ? base : base + .seconds(6)
+            }
+        )
+        let timedOutcome = timedCleanup.buildPreview(requestID: UUID(), sessionID: UUID())
+        #expect(timedOutcome.payload.didHitTimeLimit)
+    }
+}
+
+private struct TempCleanupHomeFixture {
+    let homeDir: URL
+    let cachesDir: URL
+    let logsDir: URL
+    let auditDir: URL
+    let cacheFile: URL
+    let logFile: URL
+    let documentFile: URL
+    let appleCacheFile: URL
+    let containerCacheFile: URL
+    let lockedDir: URL
+
+    func cleanup() {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: lockedDir.path)
+        try? FileManager.default.removeItem(at: homeDir)
+    }
+}
+
+private extension HostCleanupTests {
+    func makeTempHomeFixture() throws -> TempCleanupHomeFixture {
+        let fm = FileManager.default
+        let homeDir = fm.temporaryDirectory
+            .appendingPathComponent("vetro-clean-home-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let cachesDir = homeDir.appendingPathComponent("Library/Caches", isDirectory: true)
+        let logsDir = homeDir.appendingPathComponent("Library/Logs", isDirectory: true)
+        let auditDir = homeDir.appendingPathComponent(
+            "Library/Application Support/uk.co.comonad.vetro.host/care-audit",
+            isDirectory: true
+        )
+        let docsDir = homeDir.appendingPathComponent("Documents", isDirectory: true)
+        let appleDir = cachesDir.appendingPathComponent("com.apple.Safari", isDirectory: true)
+        let containerDir = homeDir.appendingPathComponent(
+            "Library/Containers/com.example/Data/Library/Caches",
+            isDirectory: true
+        )
+        let toolCacheDir = cachesDir.appendingPathComponent("com.example.tool", isDirectory: true)
+        let appLogDir = logsDir.appendingPathComponent("ExampleApp", isDirectory: true)
+        let lockedDir = cachesDir.appendingPathComponent("com.example.locked", isDirectory: true)
+
+        for dir in [cachesDir, logsDir, auditDir, docsDir, appleDir, containerDir, toolCacheDir, appLogDir, lockedDir] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        let cacheFile = toolCacheDir.appendingPathComponent("big.cache")
+        var secretPayload = Data("DO-NOT-LOG-SECRET-CACHE-BYTES".utf8)
+        secretPayload.append(Data(repeating: 0x2A, count: 2048 - secretPayload.count))
+        try secretPayload.write(to: cacheFile)
+
+        let logFile = appLogDir.appendingPathComponent("run.log")
+        try Data(repeating: 0x41, count: 512).write(to: logFile)
+
+        let documentFile = docsDir.appendingPathComponent("important.txt")
+        try Data("user document".utf8).write(to: documentFile)
+
+        let appleCacheFile = appleDir.appendingPathComponent("safari.db")
+        try Data("apple cache".utf8).write(to: appleCacheFile)
+
+        let containerCacheFile = containerDir.appendingPathComponent("container.cache")
+        try Data("container".utf8).write(to: containerCacheFile)
+
+        let symlinkInCaches = toolCacheDir.appendingPathComponent("escape.link")
+        try fm.createSymbolicLink(at: symlinkInCaches, withDestinationURL: documentFile)
+
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: lockedDir.path)
+
+        return TempCleanupHomeFixture(
+            homeDir: homeDir,
+            cachesDir: cachesDir,
+            logsDir: logsDir,
+            auditDir: auditDir,
+            cacheFile: cacheFile,
+            logFile: logFile,
+            documentFile: documentFile,
+            appleCacheFile: appleCacheFile,
+            containerCacheFile: containerCacheFile,
+            lockedDir: lockedDir
+        )
+    }
+
+    func makeCareController(
+        homeDir: URL,
+        auditLog: any CareAuditLogging,
+        accessibilityTrusted: Bool = true
+    ) throws -> HostSessionController {
+        let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
+        return try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(displays: [display]),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: accessibilityTrusted),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            careServices: HostCareServices(
+                homeDirectoryPath: homeDir.path,
+                allowedApplicationRoots: [homeDir.appendingPathComponent("Applications").path],
+                filePort: CareFiles(trashDirectoryOverride: homeDir.appendingPathComponent(".Trash")),
+                runningAppsPort: StubRunningApplicationsPort(),
+                auditLog: auditLog
+            )
+        )
+    }
+
+    func startPairedCareSession(on controller: HostSessionController) async throws -> ClientQuicTransport {
+        try await controller.startHosting(port: 0)
+        let listeningPort = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: listeningPort,
+            hostPublicKey: hostPublicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Alex iPhone"
+        )
+        try await sendHelloAndAwaitWelcome(on: client, deviceName: "Alex iPhone", supportsHEVC: true)
+        try await waitUntilMain { controller.activeSessionWelcomeSent }
+        return client
+    }
+
+    func sendControl(_ message: ControlMessage, on client: ClientQuicTransport) async throws {
+        try await client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
+    }
+
+    func receiveCleanupPreview(on client: ClientQuicTransport) async throws -> CleanupPreviewPayload {
+        for _ in 0 ..< 8 {
+            let frame = try await client.receiveFrame()
+            if frame.channel == .control,
+               case let .carePreview(.cleanup(payload)) = try? ControlMessage.decode(frame.payload) {
+                return payload
+            }
+        }
+        Issue.record("Timed out waiting for cleanup preview")
+        return try CleanupPreviewPayload(
+            requestID: UUID(),
+            previewID: UUID(),
+            entries: [],
+            skippedEntries: [],
+            totalBytes: 0,
+            omittedEntryCount: 0,
+            omittedSkippedCount: 0,
+            didHitTimeLimit: false
+        )
+    }
+
+    func receiveCareActionResult(on client: ClientQuicTransport) async throws -> CareActionResult {
+        for _ in 0 ..< 8 {
+            let frame = try await client.receiveFrame()
+            if frame.channel == .control,
+               case let .careActionResult(result) = try? ControlMessage.decode(frame.payload) {
+                return result
+            }
+        }
+        Issue.record("Timed out waiting for careActionResult")
+        return try CareActionResult(requestID: UUID(), previewID: nil, action: .cleanupConfirm, status: .failed)
+    }
+}

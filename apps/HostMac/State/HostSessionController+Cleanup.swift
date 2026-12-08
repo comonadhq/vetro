@@ -1,0 +1,92 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+
+extension HostSessionController {
+    func handleRequestCleanupPreview(requestID: UUID, peer: CareSessionPeer) async {
+        guard await verifyCareActionAllowed(
+            action: .cleanupPreview,
+            requestID: requestID,
+            previewID: nil,
+            peer: peer
+        ) else {
+            return
+        }
+        care.previewEpoch &+= 1
+        let expectedEpoch = care.previewEpoch
+        let cleanupWorker = care.cleanup
+        let sessionID = peer.sessionID
+        let outcome = await Task.detached(priority: .userInitiated) {
+            cleanupWorker.buildPreview(requestID: requestID, sessionID: sessionID)
+        }.value
+
+        guard isHosting,
+              activeSessionID == peer.sessionID,
+              activeSessionWelcomeSent,
+              !isViewOnly,
+              !isForcedViewOnly,
+              care.previewEpoch == expectedEpoch
+        else {
+            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+            await refuseAndAuditCareAction(
+                action: .cleanupPreview,
+                status: status,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return
+        }
+
+        care.previewLedger.record(outcome.preview)
+        let denials = outcome.payload.skippedEntries.map {
+            CareAuditDenial(path: $0.path, reason: CareAuditFormatter.denialReasonLabel($0.reason))
+        }
+        recordCareAudit(
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: outcome.payload.previewID,
+                action: .cleanupPreview,
+                paths: outcome.payload.entries.map(\.path),
+                denials: denials,
+                result: .done
+            ),
+            sessionID: peer.sessionID
+        )
+        await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
+    }
+
+    func executeConfirmedCleanup(
+        targets: [CareCleanupTargetItem],
+        requestID: UUID,
+        previewID: UUID,
+        peer: CareSessionPeer
+    ) async {
+        let cleanupWorker = care.cleanup
+        let gate = care.authorityGate
+        let sessionID = peer.sessionID
+        let outcome = await Task.detached(priority: .userInitiated) {
+            cleanupWorker.confirm(
+                targets: targets,
+                requestID: requestID,
+                previewID: previewID,
+                isAuthorized: { gate.isAuthorized(for: sessionID) }
+            )
+        }.value
+
+        recordCareAudit(
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: .cleanupConfirm,
+                paths: outcome.removedPaths,
+                denials: outcome.denials,
+                result: outcome.result.status,
+                removedCount: outcome.result.removedCount,
+                freedBytes: outcome.result.freedBytes
+            ),
+            sessionID: peer.sessionID
+        )
+        await sendCareResult(outcome.result, peer: peer)
+    }
+}

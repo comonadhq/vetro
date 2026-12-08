@@ -160,6 +160,7 @@ final class HostSessionController {
 
     var productivity = HostProductivityState()
     var power: HostPowerState
+    var care: HostCareState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -251,6 +252,7 @@ final class HostSessionController {
         remoteSetupClock: any Clock<Duration> = ContinuousClock(),
         productivityServices: HostProductivityServices = HostProductivityServices(),
         powerServices: HostPowerServices = HostPowerServices(),
+        careServices: HostCareServices = HostCareServices(),
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -289,6 +291,7 @@ final class HostSessionController {
         gestureShortcutReader = productivityServices.gestureShortcutReader
             ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
         power = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
+        care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
