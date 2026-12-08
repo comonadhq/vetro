@@ -8,6 +8,10 @@
       "obligation": "TRACKPAD-DOTS-1"
     },
     {
+      "path": ".astack/proof/b05-s2.json",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
       "path": ".astack/proof/website-landing-refresh.json",
       "obligation": "TRACKPAD-DOTS-1"
     },
