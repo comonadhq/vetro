@@ -190,6 +190,36 @@ struct HostUninstallTests {
         #expect(linkRefused)
         #expect(targetRefused)
     }
+
+    @Test("Plain folders ending in .app and Apple-owned apps outside /System are refused")
+    func plainDotAppFolderAndAppleOwnedAppAreRefused() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+
+        let plainFolder = fixture.appsDir.appendingPathComponent("JustAFolder.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: plainFolder, withIntermediateDirectories: true)
+        let appleApp = try createDummyApp(in: fixture.appsDir, name: "Pages", bundleID: "com.apple.iWork.Pages")
+
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let plainResult = uninstall.buildPreview(requestID: UUID(), sessionID: UUID(), bundlePath: plainFolder.path)
+        let appleResult = uninstall.buildPreview(requestID: UUID(), sessionID: UUID(), bundlePath: appleApp.path)
+
+        var plainDenied = false
+        if case let .failure(refusal) = plainResult, refusal.reason == .notAppBundle {
+            plainDenied = true
+        }
+        var appleDenied = false
+        if case let .failure(refusal) = appleResult, refusal.reason == .restrictedBundle {
+            appleDenied = true
+        }
+        #expect(plainDenied)
+        #expect(appleDenied)
+    }
 }
 
 private final class MutableRunningAppsPort: RunningApplicationsPort {
@@ -307,7 +337,12 @@ private extension HostUninstallTests {
         let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
         let macOS = contents.appendingPathComponent("MacOS", isDirectory: true)
         try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
-        let plist: [String: Any] = ["CFBundleDisplayName": name, "CFBundleIdentifier": bundleID]
+        let plist: [String: Any] = [
+            "CFBundleDisplayName": name,
+            "CFBundleIdentifier": bundleID,
+            "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "AppBinary"
+        ]
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
         try Data(repeating: 0xAB, count: 4096).write(to: macOS.appendingPathComponent("AppBinary"))

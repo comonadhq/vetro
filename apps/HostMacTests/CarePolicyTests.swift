@@ -112,6 +112,11 @@ struct CarePolicyTests {
             ),
             (makeUninstall("/Applications/Locked.app", isRestricted: true), .deny(.restrictedBundle)),
             (
+                makeUninstall("/Applications/Pages.app", bundleID: "com.apple.iWork.Pages"),
+                .deny(.restrictedBundle)
+            ),
+            (makeUninstall("/Applications/NoBundleID.app", bundleID: nil), .deny(.notAppBundle)),
+            (
                 makeUninstall("/Applications/VetroHost.app", bundleID: "uk.co.comonad.vetro.host"),
                 .deny(.vetroHostProtected)
             ),

@@ -291,11 +291,16 @@ enum CarePolicy {
         guard !candidate.isRestricted else {
             return .deny(.restrictedBundle)
         }
+        if let bundleID = candidate.bundleID, isAppleOwnedRelativeComponent(bundleID) {
+            return .deny(.restrictedBundle)
+        }
         if isVetroHost(candidate: candidate, candidateParts: candidateParts, resolvedParts: resolvedParts) {
             return .deny(.vetroHostProtected)
         }
         guard candidate.isDirectory,
               candidate.isAppBundle,
+              let bundleID = candidate.bundleID,
+              !bundleID.isEmpty,
               let lastName = resolvedParts.last,
               lastName.lowercased().hasSuffix(".app")
         else {

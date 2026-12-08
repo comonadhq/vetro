@@ -213,7 +213,7 @@ extension HostUninstall {
             hostBundleID: hostBundleID,
             hostBundlePath: hostBundlePath,
             isDirectory: attrs.isDirectory,
-            isAppBundle: attrs.candidatePath.lowercased().hasSuffix(".app"),
+            isAppBundle: attrs.candidatePath.lowercased().hasSuffix(".app") && metadata.isValidAppBundle,
             isSymlink: attrs.isSymlink,
             hasSymlinkAncestor: attrs.hasSymlinkAncestor,
             isRestricted: attrs.isRestricted,
