@@ -38,11 +38,28 @@ extension WorkspaceStore {
         let sessionToken = activeSessionToken
         productivity.dictationState = .preparing
 
+        let startTask = Task<Void, Never> { @MainActor [weak self] in
+            await self?.runDictationStart(expectedEpoch: expectedEpoch, sessionToken: sessionToken)
+        }
+        productivity.dictationStartTask = startTask
+        await startTask.value
+    }
+
+    private func isDictationStartAuthorized(expectedEpoch: UInt64, sessionToken: UUID) -> Bool {
+        !Task.isCancelled
+            && productivity.dictationEpoch == expectedEpoch
+            && activeSessionToken == sessionToken
+            && currentDictationPolicy.canDictate
+    }
+
+    private func runDictationStart(expectedEpoch: UInt64, sessionToken: UUID) async {
+        defer {
+            if productivity.dictationEpoch == expectedEpoch {
+                productivity.dictationStartTask = nil
+            }
+        }
         let permission = await dictationBackend.requestMicrophonePermission()
-        guard productivity.dictationEpoch == expectedEpoch,
-              activeSessionToken == sessionToken,
-              currentDictationPolicy.canDictate
-        else {
+        guard isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) else {
             if productivity.dictationEpoch == expectedEpoch {
                 productivity.dictationState = .idle
             }
@@ -55,7 +72,19 @@ extension WorkspaceStore {
 
         let session: any DictationTranscribingSession
         do {
-            session = try await dictationBackend.startSession(locale: productivityConfig.dictationLocale)
+            session = try await dictationBackend
+                .startSession(locale: productivityConfig.dictationLocale) { [weak self] in
+                    await MainActor.run {
+                        self?
+                            .isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) ??
+                            false
+                    }
+                }
+        } catch .cancelled {
+            if productivity.dictationEpoch == expectedEpoch {
+                productivity.dictationState = .idle
+            }
+            return
         } catch {
             if productivity.dictationEpoch == expectedEpoch {
                 productivity.dictationState = .failed(error.userMessage)
@@ -63,10 +92,7 @@ extension WorkspaceStore {
             return
         }
 
-        guard productivity.dictationEpoch == expectedEpoch,
-              activeSessionToken == sessionToken,
-              currentDictationPolicy.canDictate
-        else {
+        guard isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) else {
             await session.cancelImmediately()
             if productivity.dictationEpoch == expectedEpoch {
                 productivity.dictationState = .idle
@@ -104,6 +130,7 @@ extension WorkspaceStore {
     func cancelDictationSynchronously(reason: DictationCancellationReason) {
         let wasActive = productivity.dictationState.isActive
             || productivity.activeDictationSession != nil
+            || productivity.dictationStartTask != nil
             || productivity.dictationTask != nil
         guard wasActive else {
             if reason == .privacyLocked || reason == .disconnected {
@@ -113,9 +140,12 @@ extension WorkspaceStore {
         }
         productivity.dictationEpoch &+= 1
         let detachedSession = productivity.activeDictationSession
+        let detachedStartTask = productivity.dictationStartTask
         let detachedTask = productivity.dictationTask
         productivity.activeDictationSession = nil
+        productivity.dictationStartTask = nil
         productivity.dictationTask = nil
+        detachedStartTask?.cancel()
         detachedTask?.cancel()
         productivity.dictationState = Self.cancelledDictationState(for: reason)
         if let detachedSession {

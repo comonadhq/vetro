@@ -3,118 +3,8 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import SwiftUI
-import Synchronization
 import Testing
 @testable import VetroClient
-
-@MainActor
-private final class FakeClientPasteboard: ClientPasteboardAccessing {
-    private var storedText: String?
-    private(set) var readCount = 0
-    private(set) var writeCount = 0
-    private(set) var writtenValues: [String] = []
-
-    init(initialText: String? = nil) {
-        storedText = initialText
-    }
-
-    func readString() -> String? {
-        readCount += 1
-        return storedText
-    }
-
-    func writeString(_ text: String) {
-        writeCount += 1
-        storedText = text
-        writtenValues.append(text)
-    }
-
-    func setLocalValueForTest(_ text: String?) {
-        storedText = text
-    }
-}
-
-private final class FakeDictationSession: DictationTranscribingSession, @unchecked Sendable {
-    private let continuation: AsyncStream<DictationStreamEvent>.Continuation
-    let events: AsyncStream<DictationStreamEvent>
-    private let state = Mutex<(finishedCount: Int, cancelledCount: Int)>((0, 0))
-
-    init() {
-        var captured: AsyncStream<DictationStreamEvent>.Continuation?
-        events = AsyncStream { continuation in
-            captured = continuation
-        }
-        guard let unwrapped = captured else {
-            preconditionFailure("AsyncStream continuation unavailable")
-        }
-        continuation = unwrapped
-    }
-
-    var finishedCount: Int {
-        state.withLock { $0.finishedCount }
-    }
-
-    var cancelledCount: Int {
-        state.withLock { $0.cancelledCount }
-    }
-
-    func emit(_ event: DictationStreamEvent) {
-        continuation.yield(event)
-    }
-
-    func finishGracefully() async {
-        state.withLock { $0.finishedCount += 1 }
-        continuation.finish()
-    }
-
-    func cancelImmediately() async {
-        state.withLock { $0.cancelledCount += 1 }
-        continuation.finish()
-    }
-}
-
-private final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable {
-    private let lock = Mutex(())
-    private var permission: DictationPermissionStatus = .granted
-    private var startError: DictationBackendError?
-    private var sessions: [FakeDictationSession] = []
-    private var startCallCount = 0
-
-    func setPermission(_ status: DictationPermissionStatus) {
-        lock.withLock { _ in permission = status }
-    }
-
-    func setStartError(_ error: DictationBackendError?) {
-        lock.withLock { _ in startError = error }
-    }
-
-    var latestSession: FakeDictationSession? {
-        lock.withLock { _ in sessions.last }
-    }
-
-    var totalStarts: Int {
-        lock.withLock { _ in startCallCount }
-    }
-
-    func requestMicrophonePermission() async -> DictationPermissionStatus {
-        lock.withLock { _ in permission }
-    }
-
-    func startSession(locale _: Locale) async throws(DictationBackendError) -> any DictationTranscribingSession {
-        try lock.withLock { _ throws(DictationBackendError) in
-            startCallCount += 1
-            if let startError {
-                throw startError
-            }
-            guard permission == .granted else {
-                throw .permissionDenied
-            }
-            let session = FakeDictationSession()
-            sessions.append(session)
-            return session
-        }
-    }
-}
 
 @Suite("Client On-Device Dictation, Clipboard Sync, and Mac Shortcut Bar", .serialized)
 @MainActor
@@ -325,17 +215,31 @@ struct ClientDictationClipboardShortcutTests {
 
         #expect(SettingsIndex.settingsSearch("Clipboard").map(\.destination) == [.general])
     }
-}
 
-private struct StubDictationBiometricPort: BiometricAuthPort {
-    let succeeds: Bool
+    @Test("View-Only cancellation during asset preparation never opens microphone")
+    func cancellingDictationDuringAssetPreparationNeverOpensMicrophone() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let backend = FakeDictationBackend()
+        let store = try await makeConnectedStore(
+            transport: transport,
+            dictationBackend: backend,
+            pasteboard: FakeClientPasteboard()
+        )
+        defer { Task { await store.disconnect(reason: "test done") } }
+        await deliverReadyDisplaySurface(revision: 3, on: transport, store: store)
 
-    func canEvaluateBiometrics() -> Bool {
-        true
-    }
+        backend.suspendNextStartDuringPreparation()
+        let startTask = Task { await store.startDictation() }
+        await backend.waitUntilPreparationEntered()
 
-    func authenticate(reason _: String) async -> BiometricAuthOutcome {
-        succeeds ? .authenticated : .cancelled
+        try await deliverControl(.setInputEnabled(false), on: transport)
+        #expect(await waitUntilCondition { !store.isEffectiveInputEnabled && !store.dictationState.isActive })
+
+        backend.resumePreparation()
+        await startTask.value
+
+        #expect(backend.openedMicrophoneCount == 0)
+        #expect(!store.dictationState.isActive)
     }
 }
 

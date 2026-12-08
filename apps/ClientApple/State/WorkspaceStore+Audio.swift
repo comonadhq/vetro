@@ -53,6 +53,7 @@ struct ClientProductivityState {
     var dictationState: ClientDictationState = .idle
     var dictationEpoch: UInt64 = 0
     var activeDictationSession: (any DictationTranscribingSession)?
+    var dictationStartTask: Task<Void, Never>?
     var dictationTask: Task<Void, Never>?
 }
 

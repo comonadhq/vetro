@@ -15,6 +15,7 @@ enum DictationStreamEvent: Equatable, Sendable {
 }
 
 enum DictationBackendError: Error, Equatable, Sendable {
+    case cancelled
     case permissionDenied
     case unsupportedLocale
     case onDeviceAssetUnavailable
@@ -23,6 +24,8 @@ enum DictationBackendError: Error, Equatable, Sendable {
 
     var userMessage: String {
         switch self {
+        case .cancelled:
+            ""
         case .permissionDenied:
             "Microphone access is required for on-device dictation."
         case .unsupportedLocale:
@@ -45,7 +48,10 @@ protocol DictationTranscribingSession: Sendable {
 
 protocol OnDeviceDictationBackend: Sendable {
     func requestMicrophonePermission() async -> DictationPermissionStatus
-    func startSession(locale: Locale) async throws(DictationBackendError) -> any DictationTranscribingSession
+    func startSession(
+        locale: Locale,
+        isStillAuthorized: @escaping @Sendable () async -> Bool
+    ) async throws(DictationBackendError) -> any DictationTranscribingSession
 }
 
 private final class OneShotDictationAudioBox: @unchecked Sendable {
@@ -362,25 +368,33 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
         }
     }
 
-    func startSession(locale: Locale) async throws(DictationBackendError) -> any DictationTranscribingSession {
+    func startSession(
+        locale: Locale,
+        isStillAuthorized: @escaping @Sendable () async -> Bool
+    ) async throws(DictationBackendError) -> any DictationTranscribingSession {
+        try await requireAuthorized(isStillAuthorized)
         guard await requestMicrophonePermission() == .granted else {
             throw .permissionDenied
         }
+        try await requireAuthorized(isStillAuthorized)
         guard let supportedLocale = await DictationTranscriber.supportedLocale(equivalentTo: locale) else {
             throw .unsupportedLocale
         }
         let transcriber = DictationTranscriber(locale: supportedLocale, preset: .progressiveShortDictation)
         try await ensureOnDeviceAssetsInstalled(for: transcriber, locale: supportedLocale)
+        try await requireAuthorized(isStillAuthorized)
 
         guard let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             throw .audioEngineFailed("No compatible on-device audio format.")
         }
+        try await requireAuthorized(isStillAuthorized)
 
         let (inputStream, inputContinuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let audioBox = DictationAudioEngineBox()
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         do {
             try await analyzer.prepareToAnalyze(in: analyzerFormat)
+            try await requireAuthorized(isStillAuthorized)
             try audioBox.start(targetFormat: analyzerFormat, inputContinuation: inputContinuation)
             try await analyzer.start(inputSequence: inputStream)
         } catch let backendError as DictationBackendError {
@@ -401,6 +415,14 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
             audioBox: audioBox,
             inputContinuation: inputContinuation
         )
+    }
+
+    private func requireAuthorized(
+        _ isStillAuthorized: @escaping @Sendable () async -> Bool
+    ) async throws(DictationBackendError) {
+        guard !Task.isCancelled, await isStillAuthorized() else {
+            throw .cancelled
+        }
     }
 
     private func ensureOnDeviceAssetsInstalled(
