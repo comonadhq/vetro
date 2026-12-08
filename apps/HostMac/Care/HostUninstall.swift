@@ -90,11 +90,18 @@ struct HostUninstall: Sendable {
         sessionID: UUID,
         bundlePath: String
     ) -> Result<HostUninstallPreviewOutcome, HostUninstallRefusal> {
+        let deadline = now() + walkTimeLimit
+        guard now() < deadline else {
+            return .failure(HostUninstallRefusal(
+                status: .refusedPolicy,
+                reason: .walkTimedOut,
+                path: bundlePath
+            ))
+        }
         switch evaluateBundle(at: bundlePath) {
         case let .failure(refusal):
             return .failure(refusal)
         case let .success(info):
-            let deadline = now() + walkTimeLimit
             let sizeResult = files.size(at: info.bundlePath, deadline: deadline, now: now)
             let previewID = UUID()
             guard let payload = try? UninstallPreviewPayload(
@@ -144,7 +151,12 @@ struct HostUninstall: Sendable {
         case let .failure(refusal):
             return makeRefusalConfirm(requestID: requestID, previewID: previewID, refusal: refusal)
         case .success:
-            switch files.trash(at: target.bundlePath) {
+            switch files.trash(
+                at: target.bundlePath,
+                expectedIdentity: nil,
+                withinRoot: nil,
+                expectedRootIdentity: nil
+            ) {
             case let .success(trashedURL):
                 let result = makeSuccessResult(
                     requestID: requestID,
@@ -192,23 +204,28 @@ private extension HostUninstall {
         deadline: ContinuousClock.Instant,
         descriptors: inout [InstalledAppDescriptor]
     ) -> Bool {
-        guard case let .success(entries) = files.directoryEntries(at: rootPath) else {
-            return false
-        }
-        for name in entries {
-            if now() >= deadline {
-                return true
+        var didHitTimeLimit = false
+        let result = files.forEachDirectoryEntry(at: rootPath, deadline: deadline, now: now) { name in
+            if didHitTimeLimit || now() >= deadline {
+                didHitTimeLimit = true
+                return
             }
             let entryPath = CarePathNormalizer.join(rootPath, name)
             if name.lowercased().hasSuffix(".app") {
-                if let descriptor = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline) {
-                    descriptors.append(descriptor)
+                if let inspected = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline) {
+                    descriptors.append(inspected.descriptor)
+                    if inspected.didHitTimeLimit {
+                        didHitTimeLimit = true
+                    }
                 }
             } else if scanSubfolder(entryPath, rootPath: rootPath, deadline: deadline, descriptors: &descriptors) {
-                return true
+                didHitTimeLimit = true
             }
         }
-        return false
+        if case .success(true) = result {
+            return true
+        }
+        return didHitTimeLimit
     }
 
     func scanSubfolder(
@@ -220,32 +237,43 @@ private extension HostUninstall {
         guard case let .success(attrs) = files.attributes(at: folderPath, withinRoot: rootPath),
               attrs.isDirectory,
               !attrs.isSymlink,
-              !attrs.hasSymlinkAncestor,
-              case let .success(nested) = files.directoryEntries(at: folderPath)
+              !attrs.hasSymlinkAncestor
         else {
             return false
         }
-        for name in nested where name.lowercased().hasSuffix(".app") {
-            if now() >= deadline {
-                return true
+        var didHitTimeLimit = false
+        let result = files.forEachDirectoryEntry(at: folderPath, deadline: deadline, now: now) { name in
+            guard name.lowercased().hasSuffix(".app") else {
+                return
+            }
+            if didHitTimeLimit || now() >= deadline {
+                didHitTimeLimit = true
+                return
             }
             let bundlePath = CarePathNormalizer.join(folderPath, name)
-            if let descriptor = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline) {
-                descriptors.append(descriptor)
+            if let inspected = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline) {
+                descriptors.append(inspected.descriptor)
+                if inspected.didHitTimeLimit {
+                    didHitTimeLimit = true
+                }
             }
         }
-        return false
+        if case .success(true) = result {
+            return true
+        }
+        return didHitTimeLimit
     }
 
     func inspectAppDescriptor(
         at bundlePath: String,
         rootPath: String,
         deadline: ContinuousClock.Instant
-    ) -> InstalledAppDescriptor? {
+    ) -> (descriptor: InstalledAppDescriptor, didHitTimeLimit: Bool)? {
         let attrsResult = files.attributes(at: bundlePath, withinRoot: rootPath)
         let metadata = files.readAppBundleMetadata(at: bundlePath)
         let denialReason: CareDenialReason?
         let sizeBytes: UInt64
+        var didHitTimeLimit = false
         switch attrsResult {
         case let .failure(reason):
             denialReason = reason
@@ -260,15 +288,20 @@ private extension HostUninstall {
             case .allow(.removeCleanupFile):
                 denialReason = .outsideAllowlist
             }
-            sizeBytes = files.size(at: bundlePath, deadline: deadline, now: now).bytes
+            let sizeResult = files.size(at: bundlePath, deadline: deadline, now: now)
+            sizeBytes = sizeResult.bytes
+            didHitTimeLimit = sizeResult.didHitTimeLimit
         }
-        return try? InstalledAppDescriptor(
+        guard let descriptor = try? InstalledAppDescriptor(
             name: metadata.name,
             bundleID: metadata.bundleID,
             bundlePath: bundlePath,
             sizeBytes: sizeBytes,
             denialReason: denialReason
-        )
+        ) else {
+            return nil
+        }
+        return (descriptor, didHitTimeLimit)
     }
 
     func evaluateBundle(at rawBundlePath: String) -> Result<EvaluatedAppBundle, HostUninstallRefusal> {

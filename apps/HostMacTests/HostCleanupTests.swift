@@ -186,6 +186,34 @@ struct HostCleanupTests {
         let timedOutcome = timedCleanup.buildPreview(requestID: UUID(), sessionID: UUID())
         #expect(timedOutcome.payload.didHitTimeLimit)
     }
+
+    @Test("CareFiles remove refuses deletion when Library ancestor is swapped to a symlink")
+    func careFilesRemoveRefusesSymlinkedLibraryAncestor() throws {
+        let fm = FileManager.default
+        let rawHome = fm.temporaryDirectory.appendingPathComponent("vetro-anc-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: rawHome, withIntermediateDirectories: true)
+        let home = URL(fileURLWithPath: CareFiles.canonicalRealPath(rawHome.path), isDirectory: true)
+        defer { try? fm.removeItem(at: home) }
+
+        let decoyRoot = home.appendingPathComponent("DecoyLibrary/Caches/com.example", isDirectory: true)
+        try fm.createDirectory(at: decoyRoot, withIntermediateDirectories: true)
+        let decoyFile = decoyRoot.appendingPathComponent("victim.txt")
+        try Data("must stay".utf8).write(to: decoyFile)
+
+        let symlinkLibrary = home.appendingPathComponent("Library")
+        try fm.createSymbolicLink(at: symlinkLibrary, withDestinationURL: home.appendingPathComponent("DecoyLibrary"))
+
+        let targetPath = home.appendingPathComponent("Library/Caches/com.example/victim.txt").path
+        let rootPath = home.appendingPathComponent("Library/Caches").path
+        let result = CareFiles().remove(at: targetPath, withinRoot: rootPath)
+
+        var deniedAsSymlink = false
+        if case .failure(.symlink) = result {
+            deniedAsSymlink = true
+        }
+        #expect(deniedAsSymlink)
+        #expect(fm.fileExists(atPath: decoyFile.path))
+    }
 }
 
 private struct TempCleanupHomeFixture {

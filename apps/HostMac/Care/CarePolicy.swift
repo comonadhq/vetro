@@ -83,6 +83,7 @@ enum CareVerdict: Equatable, Sendable {
 struct CareCleanupTargetItem: Equatable, Sendable {
     let displayPath: String
     let canonicalPath: String
+    let identity: CareFileIdentity
     let sizeBytes: UInt64
     let category: CareCleanupCategory
 }
@@ -172,6 +173,10 @@ enum CarePathNormalizer {
             parts.append(String(raw))
         }
         return parts
+    }
+
+    static func isExactStrictDescendant(_ child: [String], of ancestor: [String]) -> Bool {
+        child.count > ancestor.count && zip(ancestor, child).allSatisfy { $0 == $1 }
     }
 
     static func isStrictDescendant(_ child: [String], of ancestor: [String]) -> Bool {

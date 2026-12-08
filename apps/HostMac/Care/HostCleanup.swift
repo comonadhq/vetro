@@ -154,7 +154,11 @@ private extension HostCleanup {
             case let .deny(reason):
                 tracker.recordSkip(path: target.displayPath, reason: reason)
             case .allow(.removeCleanupFile):
-                switch files.remove(at: target.canonicalPath, withinRoot: rootPath) {
+                switch files.remove(
+                    at: target.canonicalPath,
+                    withinRoot: rootPath,
+                    expectedIdentity: target.identity
+                ) {
                 case .success:
                     tracker.recordRemoved(path: target.displayPath, bytes: attrs.sizeBytes)
                 case let .failure(reason):
@@ -193,24 +197,12 @@ private extension HostCleanup {
             if now() >= deadline {
                 return true
             }
-            let children: [String]
-            switch files.directoryEntries(at: currentDir) {
-            case let .success(names):
-                children = names
-            case let .failure(reason):
-                let display = CarePathNormalizer.displayPath(for: currentDir, homeDirectoryPath: homeDirectoryPath)
-                state.appendSkipped(path: display, reason: reason)
-                continue
-            }
-            for childName in children {
-                if now() >= deadline {
-                    return true
-                }
+            let enumResult = files.forEachDirectoryEntry(at: currentDir, deadline: deadline, now: now) { childName in
                 let childPath = CarePathNormalizer.join(currentDir, childName)
                 let display = CarePathNormalizer.displayPath(for: childPath, homeDirectoryPath: homeDirectoryPath)
                 if CarePolicy.isAppleOwnedRelativeComponent(childName) {
                     state.appendSkipped(path: display, reason: .appleOwnedPath)
-                    continue
+                    return
                 }
                 processChild(
                     childPath: childPath,
@@ -219,6 +211,15 @@ private extension HostCleanup {
                     stack: &stack,
                     state: &state
                 )
+            }
+            switch enumResult {
+            case .success(true):
+                return true
+            case .success(false):
+                break
+            case let .failure(reason):
+                let display = CarePathNormalizer.displayPath(for: currentDir, homeDirectoryPath: homeDirectoryPath)
+                state.appendSkipped(path: display, reason: reason)
             }
         }
         return false
@@ -255,6 +256,7 @@ private extension HostCleanup {
                 state.discovered.append(CareCleanupTargetItem(
                     displayPath: displayPath,
                     canonicalPath: childPath,
+                    identity: attrs.identity,
                     sizeBytes: attrs.sizeBytes,
                     category: category
                 ))

@@ -1,0 +1,148 @@
+import AppKit
+import CoreProtocol
+import Foundation
+
+struct CareFileIdentity: Equatable, Hashable, Sendable {
+    let device: UInt64
+    let inode: UInt64
+}
+
+struct CareFileAttributes: Equatable, Sendable {
+    let candidatePath: String
+    let resolvedPath: String
+    let identity: CareFileIdentity
+    let sizeBytes: UInt64
+    let isRegularFile: Bool
+    let isDirectory: Bool
+    let isSymlink: Bool
+    let hasSymlinkAncestor: Bool
+    let isRestricted: Bool
+    let isReadableAndWritable: Bool
+    let isWritable: Bool
+}
+
+struct CareAppBundleMetadata: Equatable, Sendable {
+    let name: String
+    let bundleID: String?
+    let isValidAppBundle: Bool
+}
+
+struct CareDirectorySizeResult: Equatable, Sendable {
+    let bytes: UInt64
+    let didHitTimeLimit: Bool
+}
+
+protocol RunningApplicationsPort: Sendable {
+    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool
+}
+
+struct WorkspaceRunningApplicationsPort: RunningApplicationsPort {
+    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
+        let normalizedTarget = CareFiles.canonicalRealPath(bundlePath)
+        let lowerBundleID = bundleID?.lowercased()
+        for app in NSWorkspace.shared.runningApplications {
+            if let lowerBundleID, let runningID = app.bundleIdentifier?.lowercased(), runningID == lowerBundleID {
+                return true
+            }
+            if let runningURL = app.bundleURL {
+                let runningPath = CareFiles.canonicalRealPath(runningURL.path)
+                if runningPath.lowercased() == normalizedTarget.lowercased() {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+}
+
+struct StubRunningApplicationsPort: RunningApplicationsPort {
+    let runningBundleIDs: Set<String>
+    let runningBundlePaths: Set<String>
+
+    init(runningBundleIDs: Set<String> = [], runningBundlePaths: Set<String> = []) {
+        self.runningBundleIDs = Set(runningBundleIDs.map { $0.lowercased() })
+        self.runningBundlePaths = Set(runningBundlePaths.map { $0.lowercased() })
+    }
+
+    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
+        if let bundleID, runningBundleIDs.contains(bundleID.lowercased()) {
+            return true
+        }
+        return runningBundlePaths.contains(bundlePath.lowercased())
+    }
+}
+
+protocol CareFilePort: Sendable {
+    func forEachDirectoryEntry(
+        at path: String,
+        deadline: ContinuousClock.Instant,
+        now: @Sendable () -> ContinuousClock.Instant,
+        visit: (String) -> Void
+    ) -> Result<Bool, CareDenialReason>
+    func attributes(at path: String, withinRoot rootPath: String?) -> Result<CareFileAttributes, CareDenialReason>
+    func size(
+        at path: String,
+        deadline: ContinuousClock.Instant,
+        now: @Sendable () -> ContinuousClock.Instant
+    ) -> CareDirectorySizeResult
+    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata
+    func remove(
+        at path: String,
+        withinRoot rootPath: String,
+        expectedIdentity: CareFileIdentity?
+    ) -> Result<Void, CareDenialReason>
+    func trash(
+        at path: String,
+        expectedIdentity: CareFileIdentity?,
+        withinRoot rootPath: String?,
+        expectedRootIdentity: CareFileIdentity?
+    ) -> Result<URL, CareDenialReason>
+}
+
+struct InertCareFilePort: CareFilePort {
+    func forEachDirectoryEntry(
+        at _: String,
+        deadline _: ContinuousClock.Instant,
+        now _: @Sendable () -> ContinuousClock.Instant,
+        visit _: (String) -> Void
+    ) -> Result<Bool, CareDenialReason> {
+        .success(false)
+    }
+
+    func attributes(at _: String, withinRoot _: String?) -> Result<CareFileAttributes, CareDenialReason> {
+        .failure(.disappeared)
+    }
+
+    func size(
+        at _: String,
+        deadline _: ContinuousClock.Instant,
+        now _: @Sendable () -> ContinuousClock.Instant
+    ) -> CareDirectorySizeResult {
+        CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
+    }
+
+    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
+        CareAppBundleMetadata(
+            name: URL(fileURLWithPath: bundlePath).deletingPathExtension().lastPathComponent,
+            bundleID: nil,
+            isValidAppBundle: false
+        )
+    }
+
+    func remove(
+        at _: String,
+        withinRoot _: String,
+        expectedIdentity _: CareFileIdentity?
+    ) -> Result<Void, CareDenialReason> {
+        .failure(.permissionDenied)
+    }
+
+    func trash(
+        at _: String,
+        expectedIdentity _: CareFileIdentity?,
+        withinRoot _: String?,
+        expectedRootIdentity _: CareFileIdentity?
+    ) -> Result<URL, CareDenialReason> {
+        .failure(.permissionDenied)
+    }
+}
