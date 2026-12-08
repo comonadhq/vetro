@@ -72,12 +72,10 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the download is a Mac build with the protocol version of the current iPhone app [control:site-offer-protocol]", () => {
+test("the download offers the released protocol 6 Mac build while the in-tree Client is protocol 10 [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
-  // The published Mac build is protocol 6. Later sessions raised the in-tree protocol to 10
-  // without tagging a new DMG, so the site keeps offering the build that exists.
   assert.equal(protocolVersion(released), 6);
   assert.equal(protocolVersion(current), 10);
   const releaseLinks = (markup: string) =>
