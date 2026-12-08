@@ -422,41 +422,47 @@ extension KeyboardToolbarTests {
         let fixture = try await makeConnectedToolbarStore(defaults: defaults, pauseFirstInput: true)
         let store = fixture.store
         let transport = fixture.transport
-        try #require(store.readyInputSurfaceRevision == 1)
+        do {
+            try #require(store.readyInputSurfaceRevision == 1)
 
-        let firstTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: []))
-        await transport.waitUntilFirstInputPaused()
-        let queuedCmdTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command]))
+            let firstTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: []))
+            await transport.waitUntilFirstInputPaused()
+            let queuedCmdTask = try #require(store.enqueuePhysicalKeyDown(hidUsageCode: 0xE3, modifiers: [.command]))
 
-        let info = try DisplaySurfaceInfo(
-            displayID: 2, isVirtual: false, aspect: nil, width: 1920, height: 1080, scaleFactor: 2
-        )
-        try await transport.enqueueInbound(
-            TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: info, surfaceRevision: 2)
-        )
-        let rev2Wait = ContinuousClock.now + .seconds(2)
-        while store.displayFocusState.activeOutcome?.surfaceRevision != 2, ContinuousClock.now < rev2Wait {
-            try await Task.sleep(for: .milliseconds(10))
+            let info = try DisplaySurfaceInfo(
+                displayID: 2, isVirtual: false, aspect: nil, width: 1920, height: 1080, scaleFactor: 2
+            )
+            try await transport.enqueueInbound(
+                TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(info: info, surfaceRevision: 2)
+            )
+            let rev2Wait = ContinuousClock.now + .seconds(2)
+            while store.displayFocusState.activeOutcome?.surfaceRevision != 2, ContinuousClock.now < rev2Wait {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            await transport.resumeFirstInput()
+            await firstTask.value
+            await queuedCmdTask.value
+
+            let rev2Keyframe = try TestVideoEncoderHelper.makeVideoWireFrame(
+                surfaceRevision: 2, sequence: 2, isKeyframe: true
+            )
+            await transport.enqueueInbound(rev2Keyframe)
+            let rev2Deadline = ContinuousClock.now + .seconds(2)
+            while store.readyInputSurfaceRevision != 2, ContinuousClock.now < rev2Deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            await store.beginHeldOnScreenModifier(.command)
+            await store.endHeldOnScreenModifier(.command)
+            let rev2Events = await transport.sentSurfaceInputs.filter { $0.surfaceRevision == 2 }.map(\.event)
+            #expect(rev2Events == [
+                .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
+                .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
+            ])
+        } catch {
+            await transport.resumeFirstInput()
+            await store.disconnect(reason: "test failed")
+            throw error
         }
-        await transport.resumeFirstInput()
-        await firstTask.value
-        await queuedCmdTask.value
-
-        let rev2Keyframe = try TestVideoEncoderHelper.makeVideoWireFrame(
-            surfaceRevision: 2, sequence: 2, isKeyframe: true
-        )
-        await transport.enqueueInbound(rev2Keyframe)
-        let rev2Deadline = ContinuousClock.now + .seconds(2)
-        while store.readyInputSurfaceRevision != 2, ContinuousClock.now < rev2Deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        await store.beginHeldOnScreenModifier(.command)
-        await store.endHeldOnScreenModifier(.command)
-        let rev2Events = await transport.sentSurfaceInputs.filter { $0.surfaceRevision == 2 }.map(\.event)
-        #expect(rev2Events == [
-            .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
-            .key(scancode: MacKeycodeMap.command, isDown: false, modifiers: [])
-        ])
         await store.disconnect(reason: "test complete")
     }
 
