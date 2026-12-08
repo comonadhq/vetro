@@ -404,9 +404,9 @@ extension WorkspaceStore {
         record: PairedHostRecord,
         generation: UInt64
     ) {
-        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: false)
+        let nextMachine: SessionStateMachine
         do {
-            try nextMachine.completeHandshake(peerID: record.publicKeyHex, inputEnabled: session.welcome.inputEnabled)
+            nextMachine = try makeNegotiatedFailoverStateMachine(peerID: record.publicKeyHex, welcome: session.welcome)
         } catch {
             Task { await session.transport.close() }
             finishFailoverFailure(generation: generation, detail: "\(error)", keepTarget: false)

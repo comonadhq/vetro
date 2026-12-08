@@ -230,4 +230,20 @@ extension WorkspaceStore {
             beginAutomaticFailover(for: droppedHostRecord, reason: reason)
         }
     }
+
+    func makeNegotiatedFailoverStateMachine(
+        peerID: String,
+        welcome: FailoverWelcomePayload
+    ) throws(ProtocolError) -> SessionStateMachine {
+        var nextMachine = SessionStateMachine(role: .client, requiresNegotiation: false)
+        try nextMachine.completeHandshake(peerID: peerID, inputEnabled: welcome.inputEnabled)
+        let payload = try ControlMessage.welcome(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            hostName: welcome.hostName,
+            displays: welcome.displays,
+            inputEnabled: welcome.inputEnabled
+        ).encode()
+        _ = try nextMachine.handleIncomingFrame(WireFrame(channel: .control, payload: payload))
+        return nextMachine
+    }
 }
