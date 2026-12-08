@@ -381,7 +381,12 @@ extension WorkspaceStore {
     }
 
     func triggerSystemAction(_ action: SystemAction) async {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard connectionState.isConnected,
+              activeTransport != nil,
+              isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              readyInputSurfaceRevision != nil
+        else {
             return
         }
         let events: [InputEvent] = [.systemAction(action)]

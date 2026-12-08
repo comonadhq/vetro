@@ -357,4 +357,25 @@ extension KeyboardToolbarTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Triggering a system action while the input surface is pending does not increment counters")
+    func triggerSystemActionWhileSurfacePendingLeavesCountersZero() async throws {
+        let suiteName = "vetro.test.toolbar.pending-surface.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let fixture = try await makeConnectedToolbarStore(defaults: defaults)
+        let store = fixture.store
+        let transport = fixture.transport
+
+        store.displayFocusState.pendingRequestID = UUID()
+        #expect(store.readyInputSurfaceRevision == nil)
+
+        await store.triggerSystemAction(.spotlight)
+
+        #expect(store.keyboardForwarder.counters.systemActionsCount == 0)
+        #expect(await transport.sentInputEvents.isEmpty)
+
+        await store.disconnect(reason: "test complete")
+    }
 }
