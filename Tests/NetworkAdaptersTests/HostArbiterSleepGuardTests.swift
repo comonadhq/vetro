@@ -105,9 +105,7 @@ struct HostArbiterSleepGuardTests {
             }
             rollbackSleepTask.withLock { $0 = sleepTask }
             rollbackSendTask.withLock { $0 = sendTask }
-            while await h.arbiter.displacementWaiterCount(for: firstID) < 2 {
-                await Task.yield()
-            }
+            await awaitDisplacementWaiters(count: 2, for: firstID, on: h.arbiter)
             throw .connectionClosed
         }
 
@@ -144,9 +142,7 @@ struct HostArbiterSleepGuardTests {
                 )
             }
             commitSleepTask.withLock { $0 = task }
-            while await h.arbiter.displacementWaiterCount(for: firstID) < 1 {
-                await Task.yield()
-            }
+            await awaitDisplacementWaiters(count: 1, for: firstID, on: h.arbiter)
             try await channel.sendHandshakeBytes(readyBytes)
         }
         let third = ClientQuicTransport(clientStaticKey: h.clientKey)
@@ -183,7 +179,7 @@ struct HostArbiterSleepGuardTests {
         await h.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
             await gate.release()
             try? await firstSendTask.value
-            await Task.yield()
+            await awaitDisplacementWaiters(count: 1, for: firstID, on: h.arbiter)
             throw .connectionClosed
         }
         let second = ClientQuicTransport(clientStaticKey: h.clientKey)
@@ -293,6 +289,20 @@ struct HostArbiterSleepGuardTests {
             if case .acceptControl(.hello) = action { harness.negotiated.withLock { _ = $0.insert(sessionID) } }
         }
         return harness
+    }
+
+    private func awaitDisplacementWaiters(
+        count expected: Int,
+        for sessionID: UUID,
+        on arbiter: HostSessionArbiter,
+        timeout: Duration = .seconds(2)
+    ) async {
+        let deadline = ContinuousClock.now + timeout
+        while await arbiter.displacementWaiterCount(for: sessionID) < expected, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        let observed = await arbiter.displacementWaiterCount(for: sessionID)
+        #expect(observed >= expected)
     }
 
     private func awaitNegotiatedSession(in check: () -> Bool) async throws {
