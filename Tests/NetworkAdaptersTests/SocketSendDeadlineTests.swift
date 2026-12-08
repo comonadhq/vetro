@@ -37,6 +37,7 @@ struct SocketSendDeadlineTests {
 
     @Test("S25: Timeout callback cancelling the caller still reports requestTimedOut when timer wins")
     func timeoutCallbackCancellingCallerStillReportsRequestTimedOut() async {
+        let startGate = SendGate()
         let gate = SendGate()
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: {
@@ -46,12 +47,17 @@ struct SocketSendDeadlineTests {
             }
         })
         let taskHandle = Mutex<Task<Void, Error>?>(nil)
+        let didCancelSender = Mutex(false)
         let sender = Task {
+            await startGate.holdUntilOpened()
             try await sendWithSocketDeadline(
                 deadlineFromNow(seconds: 0.03),
                 lifetime: lifetime,
                 onTimeout: {
-                    taskHandle.withLock { $0?.cancel() }
+                    if let task = taskHandle.withLock({ $0 }) {
+                        task.cancel()
+                        didCancelSender.withLock { $0 = true }
+                    }
                 },
                 send: {
                     await gate.holdUntilOpened()
@@ -60,9 +66,11 @@ struct SocketSendDeadlineTests {
             )
         }
         taskHandle.withLock { $0 = sender }
+        await startGate.open()
         await #expect(throws: NetworkAdapterError.requestTimedOut) {
             try await sender.value
         }
+        #expect(didCancelSender.withLock { $0 })
     }
 }
 
