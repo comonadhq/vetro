@@ -36,9 +36,6 @@ struct ClientPowerControlTests {
         try await waitUntilPowerCondition { store.connectionState.isConnected }
 
         #expect(store.canControlHostPower == true)
-        #expect(DeckMoreMacAction.visibleActions(canControlPower: store.canControlHostPower) == [
-            .macResources, .lockMac, .sleepMac
-        ])
 
         store.presentSleepConfirmation()
         #expect(store.isSleepConfirmationPresented == true)
@@ -55,12 +52,10 @@ struct ClientPowerControlTests {
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: false)
         #expect(store.canControlHostPower == false)
-        #expect(DeckMoreMacAction.visibleActions(canControlPower: store.canControlHostPower) == [.macResources])
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
         store.activeHostAccessLevel = .readOnlyDueToTierLimit
         #expect(store.canControlHostPower == false)
-        #expect(DeckMoreMacAction.visibleActions(canControlPower: store.canControlHostPower) == [.macResources])
         #expect(await store.requestLockMac() == nil)
         #expect(await store.requestSleepMac() == nil)
 

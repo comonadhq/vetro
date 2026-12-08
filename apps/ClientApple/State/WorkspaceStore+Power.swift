@@ -1,20 +1,6 @@
 import CoreProtocol
 import Foundation
 
-enum DeckMoreMacAction: Equatable, Hashable, Sendable {
-    case macResources
-    case lockMac
-    case sleepMac
-
-    static func visibleActions(canControlPower: Bool) -> [Self] {
-        if canControlPower {
-            [.macResources, .lockMac, .sleepMac]
-        } else {
-            [.macResources]
-        }
-    }
-}
-
 extension WorkspaceStore {
     var canControlHostPower: Bool {
         connectionState.isConnected && isEffectiveInputEnabled
