@@ -292,6 +292,48 @@ struct ClientDictationClipboardShortcutTests {
         )
         #expect(await waitUntilCondition { pasteboard.writtenValues == ["before lock", "fresh after unlock"] })
     }
+
+    @Test("Queued dictation chunk does not send after View-Only cancellation ends")
+    func queuedDictationChunkDropsAfterViewOnlyCancellationEnds() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let backend = FakeDictationBackend()
+        let store = try await makeConnectedStore(
+            transport: transport,
+            dictationBackend: backend,
+            pasteboard: FakeClientPasteboard()
+        )
+        defer { Task { await store.disconnect(reason: "test done") } }
+        await deliverReadyDisplaySurface(revision: 3, on: transport, store: store)
+
+        await store.startDictation()
+        let session = try #require(backend.latestSession)
+
+        await transport.pauseNextInputSend()
+        let blockerTask = Task { await store.triggerShortcut(.copy) }
+        await transport.waitUntilInputSendPaused()
+
+        let queueGenerationBefore = store.sendQueueGeneration
+        session.emit(.finalized("stale queued dictation"))
+        #expect(await waitUntilCondition { store.sendQueueGeneration > queueGenerationBefore })
+
+        try await deliverControl(.setInputEnabled(false), on: transport)
+        #expect(await waitUntilCondition { !store.isEffectiveInputEnabled && !store.dictationState.isActive })
+
+        try await deliverControl(.setInputEnabled(true), on: transport)
+        #expect(await waitUntilCondition { store.isEffectiveInputEnabled })
+
+        await transport.resumePausedInputSend()
+        await blockerTask.value
+        try await Task.sleep(for: .milliseconds(30))
+
+        let sentDictation = await transport.sentInputs.filter {
+            if case .dictatedText = $0.event {
+                return true
+            }
+            return false
+        }
+        #expect(sentDictation.isEmpty)
+    }
 }
 
 private extension ClientDictationClipboardShortcutTests {

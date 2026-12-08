@@ -5,6 +5,7 @@ import NetworkAdapters
 enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case ordinaryInput(InputEvent, WireFrame, surfaceRevision: UInt64, scrollTag: ScrollDispatchTag = .none)
+    case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
 }
 
@@ -26,6 +27,26 @@ extension WorkspaceStore {
         }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
         return didSend
+    }
+
+    func dispatchDictatedInput(_ event: InputEvent, dictationEpoch: UInt64) async {
+        guard let transport = activeTransport,
+              connectionState.isConnected,
+              isEffectiveInputEnabled,
+              isWorkspaceFocused,
+              let surfaceRevision = readyInputSurfaceRevision,
+              let payload = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event).encode(),
+              let frame = try? WireFrame(channel: .input, payload: payload)
+        else {
+            return
+        }
+        let entry = OutboundFrameEntry.dictatedInput(
+            event,
+            frame,
+            surfaceRevision: surfaceRevision,
+            dictationEpoch: dictationEpoch
+        )
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
     }
 
     func dispatchInputEvents(
@@ -135,6 +156,15 @@ extension WorkspaceStore {
                 return
             }
             recordDispatchedInput(event, scrollSource: scrollTag.activeSource)
+            lastDispatchedSurfaceRevision = surfaceRevision
+            try? await transport.sendFrame(frame)
+        case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
+            guard productivity.dictationEpoch == dictationEpoch,
+                  shouldSendOrdinaryInput(event, revision: surfaceRevision, scrollTag: .none)
+            else {
+                return
+            }
+            recordDispatchedInput(event, scrollSource: nil)
             lastDispatchedSurfaceRevision = surfaceRevision
             try? await transport.sendFrame(frame)
         case let .releaseInput(event, surfaceRevision):

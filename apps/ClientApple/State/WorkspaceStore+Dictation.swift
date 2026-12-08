@@ -232,7 +232,7 @@ extension WorkspaceStore {
             }
             let event = InputEvent.dictatedText(chunk)
             keyboardForwarder.recordEmittedEvents([event])
-            await dispatchInputEvents([event])
+            await dispatchDictatedInput(event, dictationEpoch: expectedEpoch)
         }
     }
 

@@ -199,6 +199,9 @@ actor ProductivityTransportDouble: ClientTransportSession {
     private let autoGrantCredit: Bool
     private let stopCreditAfterInitial: Bool
     private let suppressFinalConfirmation: Bool
+    private var shouldPauseNextInputSend = false
+    private var pausedInputGate: CheckedContinuation<Void, Never>?
+    private var pausedInputEntered: CheckedContinuation<Void, Never>?
 
     init(
         hostInputEnabled: Bool = true,
@@ -231,7 +234,35 @@ actor ProductivityTransportDouble: ClientTransportSession {
         "123-456"
     }
 
+    func pauseNextInputSend() {
+        shouldPauseNextInputSend = true
+    }
+
+    func waitUntilInputSendPaused() async {
+        if pausedInputGate != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pausedInputEntered = continuation
+        }
+    }
+
+    func resumePausedInputSend() {
+        let gate = pausedInputGate
+        pausedInputGate = nil
+        gate?.resume()
+    }
+
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
+        if frame.channel == .input, shouldPauseNextInputSend {
+            shouldPauseNextInputSend = false
+            await withCheckedContinuation { continuation in
+                pausedInputGate = continuation
+                let waiter = pausedInputEntered
+                pausedInputEntered = nil
+                waiter?.resume()
+            }
+        }
         if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) {
             sentControls.append(message)
         } else if frame.channel == .input, let input = try? SurfaceInput.decode(frame.payload) {
