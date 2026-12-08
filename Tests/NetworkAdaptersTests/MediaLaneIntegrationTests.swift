@@ -239,15 +239,15 @@ struct MediaLaneIntegrationTests {
             }
             group.addTask {
                 try? await Task.sleep(for: .milliseconds(700))
-                if !Task.isCancelled {
-                    await gate.release()
-                    await client.close()
-                    await server.stop()
-                }
                 return .connectionFailed("control send stalled past QUIC write deadline")
             }
             let first = await group.next().flatMap(\.self)
             group.cancelAll()
+            if first != .requestTimedOut {
+                await gate.release()
+                await client.close()
+                await server.stop()
+            }
             return first
         }
         #expect(controlError == .requestTimedOut)
@@ -299,15 +299,15 @@ struct MediaLaneIntegrationTests {
             }
             group.addTask {
                 try? await Task.sleep(for: .milliseconds(700))
-                if !Task.isCancelled {
-                    await gate.release()
-                    await client.close()
-                    await server.stop()
-                }
                 return .connectionFailed("Host control send stalled past QUIC write deadline")
             }
             let first = await group.next().flatMap(\.self)
             group.cancelAll()
+            if first != .requestTimedOut {
+                await gate.release()
+                await client.close()
+                await server.stop()
+            }
             return first
         }
         #expect(controlError == .requestTimedOut)
