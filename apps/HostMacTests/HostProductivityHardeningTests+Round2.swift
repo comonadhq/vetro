@@ -166,4 +166,74 @@ extension HostProductivityHardeningTests {
         await audioStopGate.release()
         await retireTask.value
     }
+
+    @Test("S18: Cancelling one file transfer preserves interactive Session grant for later offers")
+    func cancellingOneFileTransferPreservesSessionGrantForLaterOffers() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let firstBody = Data(repeating: 0x31, count: 4096)
+        let firstOffer = try makeHardeningOffer(name: "cancelled.bin", body: firstBody)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(firstOffer).encode()))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == firstOffer.transferID
+            } else {
+                false
+            }
+        }
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.cancel(firstOffer.transferID, .cancelledByClient).encode()
+        ))
+        _ = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.failed(id, .cancelledByClient)) = $0 {
+                id == firstOffer.transferID
+            } else {
+                false
+            }
+        }
+
+        let secondBody = Data(repeating: 0x32, count: 4096)
+        let secondOffer = try makeHardeningOffer(name: "second.bin", body: secondBody)
+        try await rig.client.sendFrame(WireFrame(channel: .bulk, payload: BulkFrame.offer(secondOffer).encode()))
+        let secondCredit = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.credit(id, _)) = $0 {
+                id == secondOffer.transferID
+            } else {
+                false
+            }
+        }
+        #expect(secondCredit)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.chunk(FileChunk(transferID: secondOffer.transferID, offset: 0, bytes: secondBody))
+                .encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .bulk,
+            payload: BulkFrame.complete(secondOffer.transferID).encode()
+        ))
+        let secondSaved = try await awaitControl(on: rig.client, timeout: .seconds(2)) {
+            if case let .fileTransfer(.saved(id, "second.bin")) = $0 {
+                id == secondOffer.transferID
+            } else {
+                false
+            }
+        }
+        #expect(secondSaved)
+    }
+
+    private func makeHardeningOffer(
+        id: FileTransferID = FileTransferID(UUID()),
+        name: String,
+        body: Data
+    ) throws -> FileOffer {
+        try FileOffer(
+            transferID: id,
+            name: TransferBasename(name),
+            size: FileByteCount(UInt64(body.count)),
+            digest: FileSHA256Digest(Data(SHA256.hash(data: body)))
+        )
+    }
 }

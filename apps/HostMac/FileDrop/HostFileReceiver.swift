@@ -197,7 +197,7 @@ actor HostFileReceiver {
     }
 
     private func discardStagingAndReset() async {
-        revokeActiveCommitSynchronously()
+        commitGateSlot.withLock { $0 = nil }
         transferEpoch &+= 1
         let url = stagingURL
         stagingURL = nil
