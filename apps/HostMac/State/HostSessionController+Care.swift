@@ -423,6 +423,55 @@ extension HostSessionController {
         await sendCareMessage(.careActionResult(result), peer: peer)
     }
 
+    func recordPreNegotiationCareRefusal(_ rejection: PreNegotiationCareRejection) {
+        let summary: CareAuditSummary? = switch rejection.message {
+        case let .listCareApps(requestID):
+            CareAuditSummary(requestID: requestID, action: .listApps, result: .refusedNotReady)
+        case let .requestCarePreview(requestID, .cleanup):
+            CareAuditSummary(requestID: requestID, action: .cleanupPreview, result: .refusedNotReady)
+        case let .requestCarePreview(requestID, .uninstall(bundlePath)):
+            CareAuditSummary(
+                requestID: requestID,
+                action: .uninstallPreview,
+                paths: [bundlePath],
+                result: .refusedNotReady
+            )
+        case let .confirmCarePreview(requestID, previewID):
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: .cleanupConfirm,
+                result: .refusedNotReady
+            )
+        case let .cancelCarePreview(requestID, previewID):
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: .cleanupCancel,
+                result: .refusedNotReady
+            )
+        default:
+            nil
+        }
+        guard let summary else {
+            return
+        }
+        let deviceName = pairedPeers
+            .first(where: { $0.publicKeyHex == rejection.peerPublicKey.hexString })?.name ?? "Paired Client"
+        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: rejection.peerPublicKey)
+        care.auditLog.record(CareAuditAttempt(
+            deviceName: deviceName,
+            peerKeyFingerprint: fingerprint,
+            sessionID: rejection.sessionID,
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            paths: summary.paths,
+            denials: [CareAuditDenial(path: summary.paths.first, reason: "refused_not_ready")],
+            result: .refusedNotReady
+        ))
+    }
+
     func refuseAndAuditCareAction(
         action: CareActionKind,
         status: CareActionStatus,

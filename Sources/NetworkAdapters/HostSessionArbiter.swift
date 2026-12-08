@@ -272,6 +272,7 @@ public actor HostSessionArbiter {
 
     var frameHandler: FrameHandler?
     var rejectedInputHandler: RejectedInputHandler?
+    var rejectedPreNegotiationCareHandler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
     var sessionEventHandler: SessionEventHandler?
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
     var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
@@ -341,6 +342,12 @@ public actor HostSessionArbiter {
 
     public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
         rejectedInputHandler = handler
+    }
+
+    public func setRejectedPreNegotiationCareHandler(
+        _ handler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
+    ) {
+        rejectedPreNegotiationCareHandler = handler
     }
 
     public func setSessionEventHandler(_ handler: SessionEventHandler?) {

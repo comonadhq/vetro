@@ -276,6 +276,44 @@ struct HostCleanupTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Pre-handshake care command before hello is rejected and writes one refused_not_ready audit entry")
+    func preHandshakeCareCommandWritesAuditEntry() async throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+
+        let auditLog = InMemoryCareAuditLog()
+        let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        try await controller.startHosting(port: 0)
+        let listeningPort = try #require(controller.listeningPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+
+        let client = ClientQuicTransport()
+        _ = try await client.pair(
+            host: "127.0.0.1",
+            port: listeningPort,
+            hostPublicKey: hostPublicKey,
+            preSharedKey: offer.ticket.preSharedKey,
+            clientName: "Early iPhone"
+        )
+        let reqID = UUID()
+        try await sendControl(.requestCarePreview(requestID: reqID, target: .cleanup), on: client)
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while auditLog.snapshot().isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let entries = auditLog.snapshot()
+        #expect(entries.count == 1)
+        #expect(entries.first?.requestID == reqID.uuidString)
+        #expect(entries.first?.result == "refused_not_ready")
+        #expect(entries.first?.action == "cleanup_preview")
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        await client.close()
+        await controller.stopHosting()
+    }
 }
 
 private struct TempCleanupHomeFixture {

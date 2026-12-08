@@ -29,6 +29,9 @@ extension HostSessionController {
         await arbiter.setFrameHandler { [weak self] sessionID, action, hostArbiter in
             await self?.handleSessionAction(sessionID: sessionID, action: action, on: hostArbiter)
         }
+        await arbiter.setRejectedPreNegotiationCareHandler { [weak self] rejection in
+            await self?.recordPreNegotiationCareRefusal(rejection)
+        }
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {

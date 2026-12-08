@@ -357,6 +357,16 @@ extension HostSessionArbiter {
             }
             return false
         } catch {
+            if frame.channel == .control,
+               let message = try? ControlMessage.decode(frame.payload),
+               PreNegotiationCareRejection.isClientCareControlMessage(message),
+               let rejectedPreNegotiationCareHandler {
+                await rejectedPreNegotiationCareHandler(PreNegotiationCareRejection(
+                    sessionID: sessionID,
+                    peerPublicKey: latest.peerPublicKey,
+                    message: message
+                ))
+            }
             activeConnection = latest
             throw .protocolViolation(error)
         }
