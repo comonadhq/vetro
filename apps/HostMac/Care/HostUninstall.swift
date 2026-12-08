@@ -147,6 +147,9 @@ struct HostUninstall: Sendable {
                 appName: info.metadata.name,
                 bundleID: info.metadata.bundleID,
                 bundlePath: info.bundlePath,
+                bundleIdentity: info.bundleIdentity,
+                rootPath: info.rootPath,
+                rootIdentity: info.rootIdentity,
                 bundleSizeBytes: sizeResult.bytes
             )
             let preview = CarePreview(previewID: previewID, sessionID: sessionID, kind: .uninstall(target))
@@ -174,12 +177,27 @@ struct HostUninstall: Sendable {
         switch evaluateBundle(at: target.bundlePath) {
         case let .failure(refusal):
             return makeRefusalConfirm(requestID: requestID, previewID: previewID, refusal: refusal)
-        case .success:
+        case let .success(info):
+            guard info.bundleIdentity == target.bundleIdentity,
+                  info.rootPath == target.rootPath,
+                  info.rootIdentity == target.rootIdentity,
+                  info.metadata.bundleID == target.bundleID
+            else {
+                return makeRefusalConfirm(
+                    requestID: requestID,
+                    previewID: previewID,
+                    refusal: HostUninstallRefusal(
+                        status: .refusedPolicy,
+                        reason: .disappeared,
+                        path: target.bundlePath
+                    )
+                )
+            }
             switch files.trash(
                 at: target.bundlePath,
-                expectedIdentity: nil,
-                withinRoot: nil,
-                expectedRootIdentity: nil
+                expectedIdentity: target.bundleIdentity,
+                withinRoot: target.rootPath,
+                expectedRootIdentity: target.rootIdentity
             ) {
             case let .success(trashedURL):
                 let result = makeSuccessResult(

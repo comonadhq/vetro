@@ -220,6 +220,48 @@ struct HostUninstallTests {
         #expect(plainDenied)
         #expect(appleDenied)
     }
+
+    @Test("App replaced at the same path between preview and confirm is refused and stays intact")
+    func replacedBundleAtSamePathIsRefusedAtConfirmTime() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let previewResult = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.sketchApp.path
+        )
+        guard case let .success(previewOutcome) = previewResult,
+              case let .uninstall(target) = previewOutcome.preview.kind
+        else {
+            Issue.record("Expected uninstall preview success")
+            return
+        }
+
+        try FileManager.default.removeItem(at: fixture.sketchApp)
+        _ = try createDummyApp(
+            in: fixture.appsDir,
+            folderName: "Sketch.app",
+            name: "ReplacementApp",
+            bundleID: "org.example.replacement"
+        )
+
+        let confirmOutcome = uninstall.confirm(
+            target: target,
+            requestID: UUID(),
+            previewID: previewOutcome.payload.previewID
+        )
+        #expect(confirmOutcome.result.status == .refusedPolicy)
+        #expect(confirmOutcome.result.removedCount == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.sketchApp.path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.trashDir.appendingPathComponent("Sketch.app").path))
+    }
 }
 
 private final class MutableRunningAppsPort: RunningApplicationsPort {

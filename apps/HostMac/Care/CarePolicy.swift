@@ -92,6 +92,9 @@ struct CareUninstallTargetItem: Equatable, Sendable {
     let appName: String
     let bundleID: String?
     let bundlePath: String
+    let bundleIdentity: CareFileIdentity
+    let rootPath: String
+    let rootIdentity: CareFileIdentity
     let bundleSizeBytes: UInt64
 }
 
