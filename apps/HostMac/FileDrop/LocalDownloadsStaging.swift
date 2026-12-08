@@ -4,35 +4,36 @@ import Foundation
 import Synchronization
 
 final class CommitAuthorityGate: Sendable {
-    private struct State {
-        var isRevoked = false
-        var activeCommit: (token: UUID, savedName: String)?
-    }
-
-    private let state = Mutex(State())
+    private let revokedFlag = Mutex(false)
+    private let linkLock = Mutex<(token: UUID, savedName: String)?>(nil)
 
     var isRevoked: Bool {
-        state.withLock { $0.isRevoked }
+        revokedFlag.withLock { $0 }
+    }
+
+    func markRevokedSynchronously() {
+        revokedFlag.withLock { $0 = true }
     }
 
     func revoke() {
-        state.withLock { $0.isRevoked = true }
+        markRevokedSynchronously()
+        linkLock.withLock { _ in }
     }
 
     func takeCommittedSavedName(for attemptToken: UUID) -> String? {
-        state.withLock { current in
-            guard let active = current.activeCommit, active.token == attemptToken else {
+        linkLock.withLock { current in
+            guard let active = current, active.token == attemptToken else {
                 return nil
             }
-            current.activeCommit = nil
+            current = nil
             return active.savedName
         }
     }
 
     func clearCommittedResult(for attemptToken: UUID) {
-        state.withLock { current in
-            if current.activeCommit?.token == attemptToken {
-                current.activeCommit = nil
+        linkLock.withLock { current in
+            if current?.token == attemptToken {
+                current = nil
             }
         }
     }
@@ -41,16 +42,16 @@ final class CommitAuthorityGate: Sendable {
         attemptToken: UUID,
         _ body: () -> DownloadsCommitResult
     ) -> DownloadsCommitResult {
-        state.withLock { current in
-            if let existing = current.activeCommit, existing.token == attemptToken {
+        linkLock.withLock { current in
+            if let existing = current, existing.token == attemptToken {
                 return .committed(savedName: existing.savedName)
             }
-            guard !current.isRevoked else {
+            guard !revokedFlag.withLock({ $0 }) else {
                 return .revoked
             }
             let result = body()
             if case let .committed(savedName) = result {
-                current.activeCommit = (attemptToken, savedName)
+                current = (attemptToken, savedName)
             }
             return result
         }

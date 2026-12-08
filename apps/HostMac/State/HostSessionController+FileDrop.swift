@@ -50,6 +50,7 @@ extension HostSessionController {
         } else {
             detachedGate = nil
         }
+        detachedGate?.markRevokedSynchronously()
         clearPendingBulkQueue(forSession: sessionID)
         let receiver = productivity.fileReceiver
         let revokeTask: Task<Void, Never>? = if detachedGate != nil || sessionID == nil {

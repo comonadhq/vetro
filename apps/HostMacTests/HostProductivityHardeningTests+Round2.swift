@@ -364,6 +364,47 @@ extension HostProductivityHardeningTests {
         await retireTask.value
     }
 
+    @Test("S24: Detaching the write grant flips revocation synchronously without waiting on link mutex")
+    func detachingWriteGrantBlocksNewCommitsImmediatelyBeforeReturning() async throws {
+        let rig = try await makeHardeningRig(negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            rig.controller.productivity.fileWriteAuthorityGate != nil
+        })
+        let grant = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
+        let releaseLink = DispatchSemaphore(value: 0)
+        let linkDone = DispatchSemaphore(value: 0)
+        await withCheckedContinuation { (entered: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async {
+                _ = grant.commitIfAuthorized(attemptToken: UUID()) {
+                    entered.resume()
+                    releaseLink.wait()
+                    return .storageFailed
+                }
+                linkDone.signal()
+            }
+        }
+        defer { releaseLink.signal() }
+
+        let detached = rig.controller.detachAndBeginRevokingFileWriteGrant(forSession: sessionID)
+        #expect(grant.isRevoked)
+
+        releaseLink.signal()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async {
+                linkDone.wait()
+                done.resume()
+            }
+        }
+        let nextOutcome = grant.commitIfAuthorized(attemptToken: UUID()) {
+            .committed(savedName: "sneaked.bin")
+        }
+        #expect(nextOutcome == .revoked)
+        await detached.revokeTask?.value
+    }
+
     private func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,
