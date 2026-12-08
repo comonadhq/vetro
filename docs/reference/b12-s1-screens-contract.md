@@ -29,7 +29,7 @@ The references are input only. This document uses a neutral key for each referen
 
 | App | Screen | Reference | Target |
 |---|---|---|---|
-| Client | `workspace-trackpad` | W2 | The status pill on top. The deck bar above a dark trackpad panel with a ring at each touch. |
+| Client | `workspace-trackpad` | W2 | The status pill on top. The deck bar above a dark trackpad panel with a reactive dot matrix under each touch. |
 | Client | `workspace-keyboard` | W1 | The deck bar above the full Mac keyboard with the system action row. |
 | Client | `workspace-media-keys` | W1 | The same keyboard with the 8 brightness, media and volume keys row. |
 | Client | `workspace-function-keys` | W1 | The same keyboard with the F1 to F12 row. |
@@ -95,7 +95,7 @@ The references are input only. This document uses a neutral key for each referen
 - `MacKeyboardView.layout(page:functionRow:width:)` gives the function row, the number row, 3 character rows and a modifier row with the 4 arrow keys (`apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
 - The function row switches between Esc with the 5 baseline actions, Esc with the 8 brightness, media and volume keys, and F1 to F12.
 - Each page shows a Shift key. The 2 symbol pages show it after "/", as a Mac keyboard does. Thus Shift with an arrow works on each page.
-- `TrackpadSurfaceView` draws a ring at each touch point on a dark rounded panel (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
+- `TrackpadSurfaceView` renders a reactive dot matrix on a dark rounded panel through `TrackpadDotField` and `TrackpadDotFieldRenderer` (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
 
 ## Client sheets and banners
 
@@ -152,6 +152,7 @@ The references are input only. This document uses a neutral key for each referen
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
 - In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
 - Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. Lock toggle, overlay and messages read that function [criterion:BIOMETRY-1].
+- The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
 ## Controls
 
@@ -169,6 +170,7 @@ The references are input only. This document uses a neutral key for each referen
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
 | SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
+| TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
 
 These tests also guard the screens, with no marker:
 

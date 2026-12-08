@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "change": "trackpad-dot-matrix",
+  "base": "a4658bb27d20b18571f7bab08e36ade724624d00",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": ".astack/proof/b05-s2.json",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": ".astack/proof/website-landing-refresh.json",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": ".astack/proof/trackpad-dot-matrix.json",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadDotField+Simulation.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadDotFieldRenderer.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadSurfaceView.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/TrackpadTouchRings.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TrackpadDotFieldTests.swift",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "docs/reference/b12-s1-screens-contract.md",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "docs/reference/b12-screen-map.md",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "formal/TrackpadDotFieldSafety.tla",
+      "obligation": "TRACKPAD-DOTS-1"
+    },
+    {
+      "path": "formal/TrackpadDotFieldSafety.cfg",
+      "obligation": "TRACKPAD-DOTS-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+      "symbol": "TrackpadDotField"
+    },
+    "terms": [
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The CADisplayLink never runs while the trackpad view is detached or the dot field is idle, including static preview rendering",
+        "modelRef": "DisplayLinkStoppedWhenDetachedOrIdle"
+      },
+      {
+        "name": "Reduced Motion clears and prevents elastic dot displacement across all touch transitions",
+        "modelRef": "ReducedMotionNeverDisplaces"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "TRACKPAD-DOTS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "TrackpadDotField",
+        "link": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "TrackpadDotField"
+        }
+      },
+      {
+        "name": "TrackpadDotSample",
+        "link": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "TrackpadDotSample"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "visibleDots",
+        "from": "TrackpadDotField",
+        "to": "TrackpadDotSample",
+        "link": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "visibleDots"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on TrackpadDotField and TrackpadDotSample",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/UI/TrackpadDotField.swift"
+  },
+  "abstraction": {
+    "hides": "Pooled CALayer sprite management, radial dot texture synthesis, and CADisplayLink frame stepping behind TrackpadDotFieldRenderer while isolating deterministic lattice and spring physics in TrackpadDotField",
+    "callersKnow": [
+      "TrackpadControlUIView feeds finger touches, pinch touches, hold-cue pulses, layout bounds, preview points, and window attachment to TrackpadDotFieldRenderer",
+      "TrackpadDotField keeps the surface blank at rest, computes radial illumination and bounded spring displacement per step(dt:), clears displacement under Reduced Motion, and stops animating once settled"
+    ],
+    "deletionTest": "Removing TrackpadDotField and putting spring and illumination math directly inside UIKit touch handlers prevents deterministic fixed-dt unit testing and couples frame-rate math to CADisplayLink wall clocks",
+    "alternatives": [
+      {
+        "name": "Keep static CAShapeLayer rings in TrackpadTouchRings",
+        "rejectedBecause": "Static stroked rings lack the radial dot-matrix illumination, elastic drag pull, trail decay, and smooth lift rebound requested from the reference recording"
+      },
+      {
+        "name": "Redraw full-surface CGContext bitmaps in UIView.draw on every frame",
+        "rejectedBecause": "Uploading multi-megabyte Retina backing stores at 120 Hz wastes memory bandwidth and battery compared to pooled textured CALayer sprites"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/TrackpadDotFieldRenderer.swift",
+          "symbol": "updateWindowAttachment"
+        },
+        "modelAction": "DetachWindow"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "touchBegan"
+        },
+        "modelAction": "TouchBegan"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "touchMoved"
+        },
+        "modelAction": "TouchMoved"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/TrackpadDotField.swift",
+          "symbol": "step"
+        },
+        "modelAction": "StepFrame"
+      }
+    ],
+    "omitted": [
+      "The finite TLA+ model abstracts continuous floating-point energy decay and harmonic spring coordinates into discrete energy levels and a displacement flag; TrackpadDotFieldTests verifies numerical falloff, displacement bounds, spring rebound, and multi-touch kinematics",
+      "The model omits GPU sprite compositing and visual sharpness; scripts/export-screens.sh renders light and dark iPhone and iPad screenshots for inspection"
+    ]
+  },
+  "model": {
+    "module": "formal/TrackpadDotFieldSafety.tla",
+    "config": "formal/TrackpadDotFieldSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two touches (f1, f2), three energy levels (0..2), boolean flags for window attachment, displacement, Reduced Motion, static preview, and CADisplayLink running state"
+    ],
+    "fairness": [
+      "WF_vars(StepFrame)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "DisplayLinkStoppedWhenDetachedOrIdle",
+      "DisplayLinkMatchesActivity",
+      "ReducedMotionNeverDisplaces"
+    ],
+    "properties": [
+      "LiveFieldEventuallySettles"
+    ]
+  },
+  "negative": {
+    "file": "formal/TrackpadDotFieldSafety.tla",
+    "action": "DetachWindow",
+    "original": "    /\\ displayLinkRunning' = FALSE\n",
+    "replacement": "    /\\ displayLinkRunning' = displayLinkRunning\n",
+    "defect": "Detaching the trackpad view without invalidating CADisplayLink leaves the display link running while detached, violating DisplayLinkStoppedWhenDetachedOrIdle",
+    "expect": {
+      "kind": "invariant",
+      "name": "DisplayLinkStoppedWhenDetachedOrIdle"
+    }
+  },
+  "limits": [
+    "The finite TLA+ model proves CADisplayLink lifecycle safety, Reduced Motion displacement absence, and eventual settling over two symbolic touches and three energy levels.",
+    "TrackpadDotFieldTests verifies numerical falloff, drag pull bounds, trail decay, two-finger scroll, pulses, Reduced Motion toggle, static preview, and UIWindow detach in Swift Testing on iOS Simulator.",
+    "Visual quality is verified on light and dark iPhone and iPad screenshots from scripts/export-screens.sh."
+  ]
+}
