@@ -36,11 +36,24 @@ extension HostSessionController {
         productivity.fileWriteAuthorityGate = (sessionID, CommitAuthorityGate())
     }
 
-    func revokeActiveFileCommitAuthoritySynchronously() {
-        productivity.fileWriteAuthorityGate?.gate.revoke()
-        productivity.fileWriteAuthorityGate = nil
-        clearPendingBulkQueue()
-        productivity.fileReceiver?.revokeActiveCommitSynchronously()
+    @discardableResult
+    func revokeActiveFileCommitAuthoritySynchronously(forSession sessionID: UUID? = nil) -> CommitAuthorityGate? {
+        let detachedGate: CommitAuthorityGate?
+        if let current = productivity.fileWriteAuthorityGate,
+           sessionID == nil || current.sessionID == sessionID {
+            detachedGate = current.gate
+            productivity.fileWriteAuthorityGate = nil
+        } else {
+            detachedGate = nil
+        }
+        detachedGate?.revoke()
+        clearPendingBulkQueue(forSession: sessionID)
+        if let detachedGate {
+            productivity.fileReceiver?.revokeActiveCommitSynchronously(matching: detachedGate)
+        } else if sessionID == nil {
+            productivity.fileReceiver?.revokeActiveCommitSynchronously()
+        }
+        return detachedGate
     }
 
     func abortActiveFileTransfer(
@@ -48,21 +61,49 @@ extension HostSessionController {
         failure: FileTransferFailure,
         notifyClient: Bool
     ) async {
-        revokeActiveFileCommitAuthoritySynchronously()
+        let targetGate = revokeActiveFileCommitAuthoritySynchronously(forSession: sessionID)
+        await finishRevokedFileTransfer(
+            forSession: sessionID,
+            failure: failure,
+            notifyClient: notifyClient,
+            revokedGate: targetGate
+        )
+    }
+
+    func finishRevokedFileTransfer(
+        forSession sessionID: UUID?,
+        failure: FileTransferFailure,
+        notifyClient: Bool,
+        revokedGate: CommitAuthorityGate?
+    ) async {
         guard let receiver = productivity.fileReceiver else {
             return
         }
-        await receiver.revoke(sessionID: sessionID, failure: failure, notifyClient: notifyClient)
+        await receiver.revoke(
+            sessionID: sessionID,
+            failure: failure,
+            notifyClient: notifyClient,
+            expectedGate: revokedGate
+        )
     }
 
-    func stopProductivity(forSession sessionID: UUID?) async {
-        revokeActiveFileCommitAuthoritySynchronously()
+    func stopProductivity(forSession sessionID: UUID?, revokedGate: CommitAuthorityGate? = nil) async {
+        let targetGate = revokedGate ?? revokeActiveFileCommitAuthoritySynchronously(forSession: sessionID)
         await stopHostAudio(forSession: sessionID)
-        await abortActiveFileTransfer(forSession: sessionID, failure: .disconnected, notifyClient: false)
+        await finishRevokedFileTransfer(
+            forSession: sessionID,
+            failure: .disconnected,
+            notifyClient: false,
+            revokedGate: targetGate
+        )
     }
 
-    private func clearPendingBulkQueue() {
-        productivity.bulkQueue.removeAll()
+    private func clearPendingBulkQueue(forSession sessionID: UUID? = nil) {
+        if let sessionID {
+            productivity.bulkQueue.removeAll { $0.sessionID == sessionID }
+        } else {
+            productivity.bulkQueue.removeAll()
+        }
     }
 
     private func ensureBulkDispatchLoopRunning() {

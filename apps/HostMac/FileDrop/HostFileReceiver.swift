@@ -54,21 +54,32 @@ actor HostFileReceiver {
         }
     }
 
-    nonisolated func revokeActiveCommitSynchronously() {
+    nonisolated func revokeActiveCommitSynchronously(matching expectedGate: CommitAuthorityGate? = nil) {
         commitGateSlot.withLock { gate in
+            if let expectedGate, gate !== expectedGate {
+                return
+            }
             gate?.revoke()
             gate = nil
         }
     }
 
-    func revoke(sessionID: UUID?, failure: FileTransferFailure, notifyClient: Bool) async {
+    func revoke(
+        sessionID: UUID?,
+        failure: FileTransferFailure,
+        notifyClient: Bool,
+        expectedGate: CommitAuthorityGate? = nil
+    ) async {
         if let sessionID, let activeSession = activeSessionID, activeSession != sessionID {
+            return
+        }
+        if let expectedGate, activeCommitGate !== expectedGate {
             return
         }
         let activeTransferID = ledger.activeTransferID
         let activeGate = activeCommitGate
         let attemptToken = activeAttemptToken
-        revokeActiveCommitSynchronously()
+        revokeActiveCommitSynchronously(matching: expectedGate)
         let targetSession = activeSessionID ?? sessionID
         let committedName = attemptToken.flatMap { activeGate?.takeCommittedSavedName(for: $0) }
         let step = ledger.revoke(failure)

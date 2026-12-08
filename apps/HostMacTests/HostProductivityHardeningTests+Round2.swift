@@ -282,6 +282,42 @@ extension HostProductivityHardeningTests {
         #expect(try Data(contentsOf: secondURL) == secondBody)
     }
 
+    @Test("S20: Earlier productivity teardown after await does not revoke a newer write grant")
+    func earlierCleanupAfterAwaitDoesNotRevokeNewerWriteGrant() async throws {
+        let audioStopGate = StagingPauseGate()
+        let rig = try await makeHardeningRig(audioStopGate: audioStopGate, negotiateHello: true)
+        defer { Task { await rig.tearDown() } }
+
+        let sessionID = try #require(rig.controller.activeSessionID)
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.clientActivity(.foreground).encode()
+        ))
+        try await rig.client.sendFrame(WireFrame(
+            channel: .control,
+            payload: ControlMessage.setAudioEnabled(true).encode()
+        ))
+        #expect(await waitUntilTrue(timeout: .seconds(2)) {
+            if case .streaming = rig.controller.audioStreamState {
+                true
+            } else {
+                false
+            }
+        })
+
+        let cleanupTask = Task { await rig.controller.stopProductivity(forSession: sessionID) }
+        await audioStopGate.waitUntilEntered()
+
+        rig.controller.refreshFileWriteAuthorityGate()
+        let newerGate = try #require(rig.controller.productivity.fileWriteAuthorityGate?.gate)
+        #expect(!newerGate.isRevoked)
+
+        await audioStopGate.release()
+        await cleanupTask.value
+        #expect(!newerGate.isRevoked)
+        #expect(rig.controller.productivity.fileWriteAuthorityGate?.gate === newerGate)
+    }
+
     private func makeHardeningOffer(
         id: FileTransferID = FileTransferID(UUID()),
         name: String,

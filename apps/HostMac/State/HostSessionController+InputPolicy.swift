@@ -36,9 +36,12 @@ extension HostSessionController {
         }
         isViewOnly = enabled
         notifyBadgeObserver()
+        let viewOnlySessionID = activeSessionID
+        let revokedGate: CommitAuthorityGate?
         if enabled {
-            revokeActiveFileCommitAuthoritySynchronously()
+            revokedGate = revokeActiveFileCommitAuthoritySynchronously(forSession: viewOnlySessionID)
         } else {
+            revokedGate = nil
             refreshFileWriteAuthorityGate()
         }
         var notification: PendingInputPolicyNotification?
@@ -54,8 +57,13 @@ extension HostSessionController {
             )
         }
         await sendInputPolicyNotification(notification)
-        if enabled {
-            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+        if enabled, let revokedGate {
+            await finishRevokedFileTransfer(
+                forSession: viewOnlySessionID,
+                failure: .viewOnly,
+                notifyClient: true,
+                revokedGate: revokedGate
+            )
         }
     }
 
@@ -179,7 +187,8 @@ extension HostSessionController {
             isViewOnly = true
             accessibilityPermission = .notAllowed
             notifyBadgeObserver()
-            revokeActiveFileCommitAuthoritySynchronously()
+            let forcedSessionID = activeSessionID
+            let revokedGate = revokeActiveFileCommitAuthoritySynchronously(forSession: forcedSessionID)
             var notification: PendingInputPolicyNotification?
             await enqueueInputPolicyUpdate { [weak self] epoch in
                 guard let self else {
@@ -193,7 +202,14 @@ extension HostSessionController {
                 )
             }
             await sendInputPolicyNotification(notification)
-            await abortActiveFileTransfer(forSession: activeSessionID, failure: .viewOnly, notifyClient: true)
+            if let revokedGate {
+                await finishRevokedFileTransfer(
+                    forSession: forcedSessionID,
+                    failure: .viewOnly,
+                    notifyClient: true,
+                    revokedGate: revokedGate
+                )
+            }
         }
     }
 

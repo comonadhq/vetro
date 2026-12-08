@@ -96,11 +96,14 @@ extension HostSessionController {
         case let .disconnected(sessionID, _, _):
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
+            let revokedGate: CommitAuthorityGate?
             if wasActive {
                 stopTunnelCongestionSampler()
-                clearActiveSessionState()
+                revokedGate = clearActiveSessionState()
+            } else {
+                revokedGate = nil
             }
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect)
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGate: revokedGate)
             if wasQuickTunnel {
                 await recordQuickTunnelSessionActivity()
             }
@@ -366,8 +369,9 @@ extension HostSessionController {
         }
     }
 
-    func clearActiveSessionState() {
-        revokeActiveFileCommitAuthoritySynchronously()
+    @discardableResult
+    func clearActiveSessionState() -> CommitAuthorityGate? {
+        let revokedGate = revokeActiveFileCommitAuthoritySynchronously()
         isSharingBadgeVisible = false
         isCaptureActive = false
         endSignInApproval(of: activeSessionID)
@@ -379,6 +383,7 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+        return revokedGate
     }
 
     func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
@@ -414,8 +419,8 @@ extension HostSessionController {
         if activePeerPublicKey == publicKey {
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
-            clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation)
+            let revokedGate = clearActiveSessionState()
+            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGate: revokedGate)
         }
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
