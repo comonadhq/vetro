@@ -133,7 +133,7 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
 
     func startSession(
         locale _: Locale,
-        isStillAuthorized: @escaping @Sendable () async -> Bool
+        isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession {
         let shouldSuspend = lock.withLock { _ -> Bool in
             startCallCount += 1
@@ -152,21 +152,24 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
                 entered?.resume()
             }
         }
-        guard !Task.isCancelled, await isStillAuthorized() else {
-            throw .cancelled
-        }
-        return try lock.withLock { _ throws(DictationBackendError) in
-            if let startError {
-                throw startError
+        let openResult: Result<any DictationTranscribingSession, DictationBackendError> = await MainActor.run {
+            guard !Task.isCancelled, isStillAuthorized() else {
+                return .failure(.cancelled)
             }
-            guard permission == .granted else {
-                throw .permissionDenied
+            return lock.withLock { _ in
+                if let startError {
+                    return .failure(startError)
+                }
+                guard permission == .granted else {
+                    return .failure(.permissionDenied)
+                }
+                microphoneOpenCount += 1
+                let session = FakeDictationSession()
+                sessions.append(session)
+                return .success(session)
             }
-            microphoneOpenCount += 1
-            let session = FakeDictationSession()
-            sessions.append(session)
-            return session
         }
+        return try openResult.get()
     }
 }
 

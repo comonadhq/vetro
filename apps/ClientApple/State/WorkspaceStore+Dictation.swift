@@ -74,11 +74,7 @@ extension WorkspaceStore {
         do {
             session = try await dictationBackend
                 .startSession(locale: productivityConfig.dictationLocale) { [weak self] in
-                    await MainActor.run {
-                        self?
-                            .isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) ??
-                            false
-                    }
+                    self?.isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) ?? false
                 }
         } catch .cancelled {
             if productivity.dictationEpoch == expectedEpoch {

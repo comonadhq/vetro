@@ -50,7 +50,7 @@ protocol OnDeviceDictationBackend: Sendable {
     func requestMicrophonePermission() async -> DictationPermissionStatus
     func startSession(
         locale: Locale,
-        isStillAuthorized: @escaping @Sendable () async -> Bool
+        isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession
 }
 
@@ -392,7 +392,7 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
 
     func startSession(
         locale: Locale,
-        isStillAuthorized: @escaping @Sendable () async -> Bool
+        isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession {
         try await requireAuthorized(isStillAuthorized)
         guard await requestMicrophonePermission() == .granted else {
@@ -416,9 +416,20 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         do {
             try await analyzer.prepareToAnalyze(in: analyzerFormat)
-            try await requireAuthorized(isStillAuthorized)
-            try audioBox.start(targetFormat: analyzerFormat, inputContinuation: inputContinuation)
+            let openOutcome: Result<Void, DictationBackendError> = await MainActor.run {
+                guard !Task.isCancelled, isStillAuthorized() else {
+                    return .failure(.cancelled)
+                }
+                do throws(DictationBackendError) {
+                    try audioBox.start(targetFormat: analyzerFormat, inputContinuation: inputContinuation)
+                    return .success(())
+                } catch {
+                    return .failure(error)
+                }
+            }
+            try openOutcome.get()
             try await analyzer.start(inputSequence: inputStream)
+            try await requireAuthorized(isStillAuthorized)
         } catch let backendError as DictationBackendError {
             audioBox.stop()
             inputContinuation.finish()
@@ -440,9 +451,12 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
     }
 
     private func requireAuthorized(
-        _ isStillAuthorized: @escaping @Sendable () async -> Bool
+        _ isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) {
-        guard !Task.isCancelled, await isStillAuthorized() else {
+        let authorized = await MainActor.run {
+            !Task.isCancelled && isStillAuthorized()
+        }
+        guard authorized else {
             throw .cancelled
         }
     }
