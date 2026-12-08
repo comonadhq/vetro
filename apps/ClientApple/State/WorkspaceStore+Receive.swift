@@ -47,14 +47,12 @@ extension WorkspaceStore {
         switch action {
         case let .acceptControl(message):
             await applyIncomingControl(message, fallbackHostName: fallbackHostName, token: token)
-        case .acceptMediaFrame(.video):
-            if let packet = try? VideoFramePacket.decode(frame.payload) {
-                renderVideoPacket(packet)
-            }
+        case let .acceptMedia(.acceptVideo(packet)):
+            renderVideoPacket(packet)
         case let .terminate(reason):
             cancelFailover()
             await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
-        case .acceptInput, .acceptMediaFrame:
+        case .acceptInput, .acceptMedia:
             break
         }
     }
@@ -102,7 +100,8 @@ extension WorkspaceStore {
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .clipboardText, .revokeSession,
-             .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest:
+             .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             break
         }
     }

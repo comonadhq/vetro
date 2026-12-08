@@ -180,7 +180,7 @@ extension HostSessionController {
             await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
-        case .acceptMediaFrame:
+        case .acceptMedia:
             break
         case .terminate:
             guard activeSessionID == sessionID else {
@@ -246,7 +246,8 @@ extension HostSessionController {
         case let .clientSignInRequest(url):
             receiveSignInRequest(url: url, sessionID: sessionID)
         case .welcome, .setInputEnabled, .pong, .clipboardText, .revokeSession,
-             .displaysUpdated, .windowList, .surfaceChanged:
+             .displaysUpdated, .windowList, .surfaceChanged, .clientActivity,
+             .setAudioEnabled, .audioState, .fileTransfer:
             break
         }
     }

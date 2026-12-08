@@ -212,7 +212,8 @@ extension HostSessionArbiter {
         case .hello, .welcome, .selectDisplay, .focusWindow, .requestKeyframe,
              .setInputEnabled, .clipboardText, .revokeSession,
              .configureVirtualDisplay, .displaysUpdated, .listWindows,
-             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest:
+             .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
+             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer:
             false
         }
     }

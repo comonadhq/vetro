@@ -43,6 +43,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-07: B12/S3 raises `ControlMessage.currentProtocolVersion` from 5 to 6. `SystemAction` adds 8 hardware keys at raw values 9 to 16 (`brightnessDown`, `brightnessUp`, `mediaPrevious`, `mediaPlayPause`, `mediaNext`, `volumeMute`, `volumeDown`, `volumeUp`). Raw values 0 and 17 fail with `valueOutOfRange`. Version 5 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(5)`.
 
+> Amended 2026-12-08: B05/S2 raises `ControlMessage.currentProtocolVersion` from 6 to 7. `ControlMessage` adds tags 18 to 21 (`clientActivity`, `setAudioEnabled`, `audioState`, `fileTransfer`). `ChannelKind.bulk` carries Client-to-Host `BulkFrame` messages (`offer`, `chunk`, `complete`, `cancel`), and `SessionAction.acceptMedia` replaces `acceptMediaFrame` through `MediaFrameDecoder`. Tags 22 to 27 stay reserved for B05/S3. Version 6 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(6)`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

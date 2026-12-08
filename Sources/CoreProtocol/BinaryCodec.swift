@@ -173,6 +173,18 @@ public struct BinaryReader: Sendable {
         return UUID(uuid: raw)
     }
 
+    public mutating func readRawBytes(count: Int) throws(ProtocolError) -> Data {
+        guard count >= 0 else {
+            throw .valueOutOfRange("negative byte count")
+        }
+        guard remainingCount >= count else {
+            throw .truncatedFrame
+        }
+        let slice = Data(bytes[cursor ..< (cursor + count)])
+        cursor += count
+        return slice
+    }
+
     public mutating func readLengthPrefixedBytes(maxBytes: Int) throws(ProtocolError) -> Data {
         let length = try Int(readUInt32())
         guard length <= maxBytes else {

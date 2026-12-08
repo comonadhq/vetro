@@ -30,8 +30,24 @@ struct SessionStateMachineTests {
             _ = try machine.handleIncomingFrame(clickFrame)
         }
 
-        let videoFrame = try WireFrame(channel: .video, payload: Data([1, 2, 3]))
-        #expect(try machine.handleIncomingFrame(videoFrame) == .acceptMediaFrame(.video))
+        let ping = ControlMessage.ping(timestampMs: 42)
+        let pingFrame = try WireFrame(channel: .control, payload: ping.encode())
+        #expect(try machine.handleIncomingFrame(pingFrame) == .acceptControl(ping))
+
+        var clientMachine = SessionStateMachine(role: .client)
+        try clientMachine.completeHandshake(peerID: "mac-1", inputEnabled: false, initialDisplayID: 1)
+        let videoPacket = try VideoFramePacket(
+            surfaceRevision: 1,
+            sequence: 1,
+            timestampUs: 16666,
+            codec: .hevc,
+            isKeyframe: true,
+            width: 1920,
+            height: 1080,
+            payload: Data([1, 2, 3])
+        )
+        let videoFrame = try WireFrame(channel: .video, payload: videoPacket.encode())
+        #expect(try clientMachine.handleIncomingFrame(videoFrame) == .acceptMedia(.acceptVideo(videoPacket)))
 
         try machine.setInputEnabled(true)
         #expect(try machine.handleIncomingFrame(clickFrame) == .acceptInput(surfaceInput))
@@ -58,7 +74,7 @@ struct SessionStateMachineTests {
 
     @Test(
         "Unsupported protocol version is rejected on hello and welcome [control:vd-proto-version]",
-        arguments: [UInt16(1), 2, 3, 4, 5, 99]
+        arguments: [UInt16(1), 2, 3, 4, 5, 6, 99]
     )
     func unsupportedProtocolVersionRejected(version: UInt16) throws {
         var hostMachine = SessionStateMachine(role: .host)
