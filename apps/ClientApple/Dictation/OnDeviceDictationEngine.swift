@@ -135,30 +135,32 @@ private final class PCMToAnalyzerConverter: @unchecked Sendable {
 }
 
 private final class DictationAudioEngineBox: @unchecked Sendable {
+    private let coordinator: ClientAudioSessionCoordinator
     private let lock = Mutex(())
     private var engine: AVAudioEngine?
     private var hasTap = false
+    private var ownsRecordingSession = false
+
+    init(coordinator: ClientAudioSessionCoordinator = .shared) {
+        self.coordinator = coordinator
+    }
 
     func start(
         targetFormat: AVAudioFormat,
         inputContinuation: AsyncStream<AnalyzerInput>.Continuation
     ) throws(DictationBackendError) {
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(
-                .playAndRecord,
-                mode: .measurement,
-                options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers]
-            )
-            try session.setActive(true)
+            try coordinator.activateRecording()
         } catch {
             throw .audioEngineFailed(error.localizedDescription)
         }
+        lock.withLock { _ in ownsRecordingSession = true }
 
         let newEngine = AVAudioEngine()
         let inputNode = newEngine.inputNode
         let tapFormat = inputNode.outputFormat(forBus: 0)
         guard tapFormat.sampleRate > 0, tapFormat.channelCount > 0 else {
+            releaseRecordingSession()
             throw .audioEngineFailed("Microphone input format is unavailable.")
         }
         let converter = PCMToAnalyzerConverter(inputFormat: tapFormat, targetFormat: targetFormat)
@@ -173,6 +175,7 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
             try newEngine.start()
         } catch {
             inputNode.removeTap(onBus: 0)
+            releaseRecordingSession()
             throw .audioEngineFailed(error.localizedDescription)
         }
         lock.withLock { _ in
@@ -182,18 +185,31 @@ private final class DictationAudioEngineBox: @unchecked Sendable {
     }
 
     func stop() {
-        let activeEngine: AVAudioEngine? = lock.withLock { _ in
+        let result: (engine: AVAudioEngine?, shouldReleaseSession: Bool) = lock.withLock { _ in
             let current = engine
             if hasTap {
                 current?.inputNode.removeTap(onBus: 0)
                 hasTap = false
             }
             engine = nil
+            let release = ownsRecordingSession
+            ownsRecordingSession = false
+            return (current, release)
+        }
+        result.engine?.stop()
+        if result.shouldReleaseSession {
+            coordinator.deactivateRecording()
+        }
+    }
+
+    private func releaseRecordingSession() {
+        let shouldRelease = lock.withLock { _ -> Bool in
+            let current = ownsRecordingSession
+            ownsRecordingSession = false
             return current
         }
-        if let activeEngine {
-            activeEngine.stop()
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if shouldRelease {
+            coordinator.deactivateRecording()
         }
     }
 }
@@ -354,6 +370,12 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 }
 
 struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
+    private let audioSessionCoordinator: ClientAudioSessionCoordinator
+
+    init(audioSessionCoordinator: ClientAudioSessionCoordinator = .shared) {
+        self.audioSessionCoordinator = audioSessionCoordinator
+    }
+
     func requestMicrophonePermission() async -> DictationPermissionStatus {
         switch AVAudioApplication.shared.recordPermission {
         case .granted:
@@ -390,7 +412,7 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
         try await requireAuthorized(isStillAuthorized)
 
         let (inputStream, inputContinuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
-        let audioBox = DictationAudioEngineBox()
+        let audioBox = DictationAudioEngineBox(coordinator: audioSessionCoordinator)
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         do {
             try await analyzer.prepareToAnalyze(in: analyzerFormat)

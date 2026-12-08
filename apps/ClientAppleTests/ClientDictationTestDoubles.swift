@@ -181,3 +181,16 @@ struct StubDictationBiometricPort: BiometricAuthPort {
         succeeds ? .authenticated : .cancelled
     }
 }
+
+final class RecordingAudioSessionModeApplier: ClientAudioSessionModeApplying, @unchecked Sendable {
+    private let lock = Mutex(())
+    private var modes: [ClientAudioSessionMode] = []
+
+    var appliedModes: [ClientAudioSessionMode] {
+        lock.withLock { _ in modes }
+    }
+
+    func apply(_ mode: ClientAudioSessionMode) throws {
+        lock.withLock { _ in modes.append(mode) }
+    }
+}

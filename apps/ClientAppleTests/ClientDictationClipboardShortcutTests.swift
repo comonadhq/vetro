@@ -334,6 +334,31 @@ struct ClientDictationClipboardShortcutTests {
         }
         #expect(sentDictation.isEmpty)
     }
+
+    @Test("Audio session coordinator keeps playback and recording coordinated")
+    func sharedAudioSessionCoordinatorCoordinatesPlaybackAndRecording() throws {
+        let applier = RecordingAudioSessionModeApplier()
+        let coordinator = ClientAudioSessionCoordinator(applier: applier)
+        let playbackSession = SystemAudioSessionController(coordinator: coordinator)
+
+        try playbackSession.activate()
+        try coordinator.activateRecording()
+        coordinator.deactivateRecording()
+        #expect(coordinator.currentMode == .playback)
+        #expect(applier.appliedModes == [.playback, .playAndRecord, .playback])
+
+        playbackSession.deactivate()
+        #expect(coordinator.currentMode == .inactive)
+
+        try coordinator.activateRecording()
+        try playbackSession.activate()
+        #expect(coordinator.currentMode == .playAndRecord)
+        playbackSession.deactivate()
+        #expect(coordinator.currentMode == .playAndRecord)
+        coordinator.deactivateRecording()
+        #expect(coordinator.currentMode == .inactive)
+        #expect(applier.appliedModes == [.playback, .playAndRecord, .playback, .inactive, .playAndRecord, .inactive])
+    }
 }
 
 private extension ClientDictationClipboardShortcutTests {
