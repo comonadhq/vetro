@@ -20,7 +20,8 @@
     "docs/reference/b15-s1-swipes-contract.md",
     "docs/reference/b15-s2-gestures-contract.md",
     "docs/reference/b12-s3-media-keys-contract.md",
-    "docs/reference/b13-s2-edge-cases-contract.md"
+    "docs/reference/b13-s2-edge-cases-contract.md",
+    "docs/reference/b13-s3-storekit-ios27-failover-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -106,7 +107,9 @@
     "Packages/VetroTailnet/go/relay/relay_test.go",
     "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
     "apps/ClientAppleTests/WalkTraceTests.swift",
-    "apps/HostMacTests/HostDefaultsCleanupTests.swift"
+    "apps/HostMacTests/HostDefaultsCleanupTests.swift",
+    "apps/ClientAppleTests/ClientTierAndGroupsTests+StoreKitSession.swift",
+    "apps/ClientAppleTests/FaceIDLockTests+PrivacyFlush.swift"
   ],
   "links": [
     {
@@ -752,6 +755,25 @@
       "criterion": "HOST-PLIST-1",
       "controls": [
         "host-tests-leave-zero-plists"
+      ]
+    },
+    {
+      "criterion": "STOREKIT-1",
+      "controls": [
+        "client-storekit-tiers",
+        "storekit-observer-teardown"
+      ]
+    },
+    {
+      "criterion": "IOS27-FLUSH-1",
+      "controls": [
+        "client-privacy-flush-ios27"
+      ]
+    },
+    {
+      "criterion": "FAILOVER-MODEL-1",
+      "controls": [
+        "free-route-access"
       ]
     }
   ],

@@ -22,10 +22,14 @@ struct VideoDisplaySurfaceView: View {
 
             ZStack(alignment: .topLeading) {
                 Color.black
-                if let displayLayer = renderer.displayLayer {
-                    SampleBufferLayerRepresentable(displayLayer: displayLayer, layerFrame: layerFrame)
-                        .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
-                        .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
+                if renderer.displayLayer != nil {
+                    SampleBufferLayerRepresentable(
+                        renderer: renderer,
+                        displayLayerRevision: renderer.displayLayerRevision,
+                        layerFrame: layerFrame
+                    )
+                    .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
+                    .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
                 if renderer.renderedFrameCount == 0 {
                     VStack(spacing: 8) {
@@ -125,23 +129,28 @@ final class PredictedCursorIndicatorUIView: UIView {
 }
 
 private struct SampleBufferLayerRepresentable: UIViewRepresentable {
-    let displayLayer: AVSampleBufferDisplayLayer
+    let renderer: HardwareVideoRenderer
+    let displayLayerRevision: UInt64
     let layerFrame: CGRect
 
     func makeUIView(context _: Context) -> DisplayLayerContainerView {
         let view = DisplayLayerContainerView()
-        view.attach(displayLayer: displayLayer, layerFrame: layerFrame)
+        if let displayLayer = renderer.displayLayer {
+            view.attach(displayLayer: displayLayer, layerFrame: layerFrame)
+        }
         return view
     }
 
     func updateUIView(_ uiView: DisplayLayerContainerView, context _: Context) {
-        uiView.attach(displayLayer: displayLayer, layerFrame: layerFrame)
+        if let displayLayer = renderer.displayLayer {
+            uiView.attach(displayLayer: displayLayer, layerFrame: layerFrame)
+        }
     }
 }
 
 @MainActor
 private final class DisplayLayerContainerView: UIView {
-    private var attachedLayer: AVSampleBufferDisplayLayer?
+    private weak var attachedLayer: AVSampleBufferDisplayLayer?
     private var targetLayerFrame: CGRect = .zero
 
     override init(frame: CGRect) {
@@ -159,7 +168,13 @@ private final class DisplayLayerContainerView: UIView {
         targetLayerFrame = layerFrame
         if attachedLayer !== displayLayer {
             attachedLayer?.removeFromSuperlayer()
-            layer.addSublayer(displayLayer)
+            for sublayer in layer.sublayers ?? []
+                where sublayer is AVSampleBufferDisplayLayer && sublayer !== displayLayer {
+                sublayer.removeFromSuperlayer()
+            }
+            if displayLayer.superlayer !== layer {
+                layer.addSublayer(displayLayer)
+            }
             attachedLayer = displayLayer
         }
         applyLayerFrame()
@@ -171,12 +186,13 @@ private final class DisplayLayerContainerView: UIView {
     }
 
     private func applyLayerFrame() {
-        guard let attachedLayer else {
+        let activeLayer = attachedLayer ?? layer.sublayers?.compactMap { $0 as? AVSampleBufferDisplayLayer }.last
+        guard let activeLayer else {
             return
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        attachedLayer.frame = targetLayerFrame
+        activeLayer.frame = targetLayerFrame
         CATransaction.commit()
     }
 }
