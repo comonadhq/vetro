@@ -4,6 +4,7 @@ import SwiftUI
 enum MenuBarFixture: View {
     case idle
     case sharing
+    case shortcutWarning
 
     var body: some View {
         MenuBarScreen(fixture: self)
@@ -24,6 +25,12 @@ enum MenuBarFixture: View {
             host.activeTransportKind = .tailscaleDirect
             host.isSharingBadgeVisible = true
             host.activeShortAuthenticationString = "482-913"
+        case .shortcutWarning:
+            host.accessibilityPermission = .allowed
+            host.screenRecordingPermission = .allowed
+            host.gestureShortcutCheckResult = HostGestureShortcutChecker.evaluate(
+                .success(PaneFixture.sampleShortcutMismatchEntries)
+            )
         }
         return host
     }

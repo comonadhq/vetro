@@ -8,6 +8,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let fileDropClock: any Clock<Duration>
     let audioDefaults: UserDefaults?
     let clipboardDefaults: UserDefaults?
+    let gestureGuideDefaults: UserDefaults?
+    let toolbarDefaults: UserDefaults?
     let dictationBackend: (any OnDeviceDictationBackend)?
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
@@ -19,6 +21,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         fileDropClock: any Clock<Duration> = ContinuousClock(),
         audioDefaults: UserDefaults? = nil,
         clipboardDefaults: UserDefaults? = nil,
+        gestureGuideDefaults: UserDefaults? = nil,
+        toolbarDefaults: UserDefaults? = nil,
         dictationBackend: (any OnDeviceDictationBackend)? = nil,
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil
@@ -29,6 +33,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.fileDropClock = fileDropClock
         self.audioDefaults = audioDefaults
         self.clipboardDefaults = clipboardDefaults ?? audioDefaults
+        self.gestureGuideDefaults = gestureGuideDefaults ?? audioDefaults
+        self.toolbarDefaults = toolbarDefaults ?? audioDefaults
         self.dictationBackend = dictationBackend
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
@@ -56,6 +62,15 @@ struct ClientProductivityState {
     var activeDictationSession: (any DictationTranscribingSession)?
     var dictationStartTask: Task<Void, Never>?
     var dictationTask: Task<Void, Never>?
+
+    static func initial(from config: ClientProductivityConfiguration) -> Self {
+        var state = Self()
+        state.isAudioEnabled = config.audioDefaults?.bool(forKey: ClientAudioPreference.storageKey) ?? false
+        state.isClipboardSyncEnabled = config.clipboardDefaults?.bool(
+            forKey: ClientClipboardPreference.storageKey
+        ) ?? false
+        return state
+    }
 }
 
 private func sleepClientAudioLease<C: Clock>(on clock: C, duration: Duration) async throws

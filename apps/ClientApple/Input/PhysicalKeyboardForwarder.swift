@@ -18,23 +18,77 @@ struct InputCheckCounters: Equatable, Sendable {
     var lastEventSummary = "None"
 }
 
+enum OutboundPhysicalKeyDown: Equatable, Sendable {
+    case initial(token: UInt64)
+    case repeatPress(token: UInt64)
+}
+
 struct PhysicalKeyboardForwarder: Equatable, Sendable {
-    private(set) var heldScancodes: Set<UInt16> = []
-    private(set) var activeModifiers: KeyModifiers = []
+    private(set) var physicalHeldScancodes: Set<UInt16> = []
+    private(set) var physicalModifiers: KeyModifiers = []
     private(set) var onScreenModifiers: KeyModifiers = []
+    private(set) var heldOnScreenModifiers: [UInt16: KeyModifiers] = [:]
     private(set) var isForwardingPaused = false
     private(set) var lastPauseReason: KeyboardPauseReason?
     private(set) var counters = InputCheckCounters()
+    private(set) var lastPhysicalKeyDown: OutboundPhysicalKeyDown?
+    private var nextPhysicalKeyDownToken: UInt64 = 0
+    private var physicalKeyDownTokens: [UInt16: UInt64] = [:]
+
+    var lastPhysicalKeyDownToken: UInt64? {
+        switch lastPhysicalKeyDown {
+        case let .initial(token), let .repeatPress(token):
+            token
+        case nil:
+            nil
+        }
+    }
+
+    var heldScancodes: Set<UInt16> {
+        physicalHeldScancodes.union(heldOnScreenModifiers.keys)
+    }
+
+    var activeHeldOnScreenModifiers: KeyModifiers {
+        heldOnScreenModifiers.values.reduce(into: []) { $0.formUnion($1) }
+    }
+
+    var activeModifiers: KeyModifiers {
+        physicalModifiers.union(activeHeldOnScreenModifiers)
+    }
+
+    var effectiveOnScreenModifiers: KeyModifiers {
+        onScreenModifiers.union(activeHeldOnScreenModifiers)
+    }
 
     mutating func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
         guard !isForwardingPaused,
               let scancode = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsageCode)
         else {
+            lastPhysicalKeyDown = nil
             return []
         }
-        heldScancodes.insert(scancode)
-        activeModifiers = modifiers
-        let event = InputEvent.key(scancode: scancode, isDown: true, modifiers: modifiers)
+        let alreadyHeldPhysically = physicalHeldScancodes.contains(scancode)
+        let alreadyHeldOnScreen = heldOnScreenModifiers[scancode] != nil
+        let token: UInt64
+        if alreadyHeldPhysically, let existingToken = physicalKeyDownTokens[scancode] {
+            token = existingToken
+        } else {
+            nextPhysicalKeyDownToken &+= 1
+            token = nextPhysicalKeyDownToken
+            physicalKeyDownTokens[scancode] = token
+        }
+        if alreadyHeldOnScreen {
+            lastPhysicalKeyDown = nil
+        } else {
+            lastPhysicalKeyDown = alreadyHeldPhysically ? .repeatPress(token: token) : .initial(token: token)
+        }
+        physicalHeldScancodes.insert(scancode)
+        physicalModifiers = modifiers
+        guard !alreadyHeldOnScreen else {
+            return []
+        }
+        let combined = activeModifiers
+        let event = InputEvent.key(scancode: scancode, isDown: true, modifiers: combined)
         counters.keysPressedCount += 1
         counters.lastEventSummary = "Key down 0x\(String(scancode, radix: 16))"
         return [event]
@@ -44,12 +98,14 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         guard let scancode = MacKeycodeMap.macVirtualKey(forHIDUsage: hidUsageCode) else {
             return []
         }
-        let wasHeld = heldScancodes.remove(scancode) != nil
-        activeModifiers = modifiers
-        guard wasHeld else {
+        physicalKeyDownTokens.removeValue(forKey: scancode)
+        let wasHeld = physicalHeldScancodes.remove(scancode) != nil
+        physicalModifiers = modifiers
+        guard wasHeld, heldOnScreenModifiers[scancode] == nil else {
             return []
         }
-        let event = InputEvent.key(scancode: scancode, isDown: false, modifiers: modifiers)
+        let combined = activeModifiers
+        let event = InputEvent.key(scancode: scancode, isDown: false, modifiers: combined)
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Key up 0x\(String(scancode, radix: 16))"
         return [event]
@@ -68,14 +124,46 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         for scancode in sortedHeld {
             releasedEvents.append(.key(scancode: scancode, isDown: false, modifiers: []))
         }
-        heldScancodes.removeAll()
-        activeModifiers = []
+        physicalHeldScancodes.removeAll()
+        physicalKeyDownTokens.removeAll()
+        lastPhysicalKeyDown = nil
+        physicalModifiers = []
         onScreenModifiers = []
+        heldOnScreenModifiers.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
             counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
         }
         return releasedEvents
+    }
+
+    func hasActivePhysicalKeyDown(_ scancode: UInt16, token: UInt64) -> Bool {
+        physicalKeyDownTokens[scancode] == token
+    }
+
+    mutating func clearUnsentPhysicalKeyDown(_ scancode: UInt16, token: UInt64) {
+        guard physicalKeyDownTokens[scancode] == token else {
+            return
+        }
+        physicalKeyDownTokens.removeValue(forKey: scancode)
+        physicalHeldScancodes.remove(scancode)
+        if let modifier = Self.modifierBit(for: scancode),
+           !physicalHeldScancodes.contains(where: { Self.modifierBit(for: $0) == modifier }) {
+            physicalModifiers.remove(modifier)
+        }
+        if physicalHeldScancodes.isEmpty {
+            physicalModifiers = []
+        }
+    }
+
+    private static func modifierBit(for scancode: UInt16) -> KeyModifiers? {
+        switch scancode {
+        case MacKeycodeMap.shift, 0x3C: .shift
+        case MacKeycodeMap.control, 0x3E: .control
+        case MacKeycodeMap.option, 0x3D: .option
+        case MacKeycodeMap.command, 0x36: .command
+        default: nil
+        }
     }
 
     mutating func resumeForwarding() {
@@ -95,26 +183,53 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         onScreenModifiers.formIntersection(shown)
     }
 
+    mutating func beginHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
+        guard !isForwardingPaused, heldOnScreenModifiers[modifier.scancode] == nil else {
+            return []
+        }
+        let alreadyHeldPhysically = physicalHeldScancodes.contains(modifier.scancode)
+        heldOnScreenModifiers[modifier.scancode] = modifier.keyModifier
+        onScreenModifiers.remove(modifier.keyModifier)
+        guard !alreadyHeldPhysically else {
+            return []
+        }
+        counters.keysPressedCount += 1
+        counters.lastEventSummary = "Hold modifier 0x\(String(modifier.scancode, radix: 16))"
+        return [.key(scancode: modifier.scancode, isDown: true, modifiers: activeModifiers)]
+    }
+
+    mutating func endHeldOnScreenModifier(_ modifier: ToolbarModifierKey) -> [InputEvent] {
+        guard heldOnScreenModifiers.removeValue(forKey: modifier.scancode) != nil,
+              !physicalHeldScancodes.contains(modifier.scancode) else {
+            return []
+        }
+        counters.keysReleasedCount += 1
+        counters.lastEventSummary = "Release modifier 0x\(String(modifier.scancode, radix: 16))"
+        return [.key(scancode: modifier.scancode, isDown: false, modifiers: activeModifiers)]
+    }
+
     mutating func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) -> [InputEvent] {
-        let modifiers = onScreenModifiers.union(extraModifiers)
+        let persistentMods = activeModifiers
+        let modifiers = persistentMods.union(onScreenModifiers).union(extraModifiers)
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Mac key 0x\(String(scancode, radix: 16))"
         return [
             .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: [])
+            .key(scancode: scancode, isDown: false, modifiers: persistentMods)
         ]
     }
 
     mutating func triggerShortcut(scancode: UInt16, modifiers: KeyModifiers) -> [InputEvent] {
+        let persistentMods = activeModifiers
         onScreenModifiers = []
         counters.keysPressedCount += 1
         counters.keysReleasedCount += 1
         counters.lastEventSummary = "Shortcut 0x\(String(scancode, radix: 16))"
         return [
             .key(scancode: scancode, isDown: true, modifiers: modifiers),
-            .key(scancode: scancode, isDown: false, modifiers: [])
+            .key(scancode: scancode, isDown: false, modifiers: persistentMods)
         ]
     }
 

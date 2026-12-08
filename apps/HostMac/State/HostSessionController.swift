@@ -111,17 +111,20 @@ struct HostProductivityServices {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: (any FrontmostApplicationObserving)?
+    let gestureShortcutReader: (any SymbolicHotKeyReading)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
         clipboardPollInterval: Duration = .milliseconds(350),
         clipboardClock: any Clock<Duration> = ContinuousClock(),
-        frontmostAppObserver: (any FrontmostApplicationObserving)? = nil
+        frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
+        gestureShortcutReader: (any SymbolicHotKeyReading)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
         self.clipboardClock = clipboardClock
         self.frontmostAppObserver = frontmostAppObserver
+        self.gestureShortcutReader = gestureShortcutReader
     }
 }
 
@@ -173,6 +176,7 @@ final class HostSessionController {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
+    let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
     let pairingRegistry = PairingRegistry()
 
@@ -214,6 +218,8 @@ final class HostSessionController {
     var isForcedViewOnly = false
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
+    var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
+    var isGestureShortcutWarningDismissed = false
     var activeSessionID: UUID?
     var activeSessionWelcomeSent = false
     var surfaceState = HostDisplaySurfaceState()
@@ -300,6 +306,8 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
+        gestureShortcutReader = productivityServices.gestureShortcutReader
+            ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
         self.identityStore = identityStore
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(

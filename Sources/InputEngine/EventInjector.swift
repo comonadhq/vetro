@@ -23,10 +23,32 @@ public struct ScrollInjection: Equatable, Sendable {
     }
 }
 
+public struct MouseButtonInjection: Equatable, Sendable {
+    public let button: MouseButton
+    public let isDown: Bool
+    public let x: Double
+    public let y: Double
+    public let modifiers: KeyModifiers
+
+    public init(
+        button: MouseButton,
+        isDown: Bool,
+        x: Double,
+        y: Double,
+        modifiers: KeyModifiers = []
+    ) {
+        self.button = button
+        self.isDown = isDown
+        self.x = x
+        self.y = y
+        self.modifiers = modifiers
+    }
+}
+
 public enum InjectedHIDAction: Equatable, Sendable {
-    case mouseMove(x: Double, y: Double)
-    case mouseDragged(button: MouseButton, x: Double, y: Double)
-    case mouseButton(button: MouseButton, isDown: Bool, x: Double, y: Double)
+    case mouseMove(x: Double, y: Double, modifiers: KeyModifiers = [])
+    case mouseDragged(button: MouseButton, x: Double, y: Double, modifiers: KeyModifiers = [])
+    case mouseButton(MouseButtonInjection)
     case scroll(ScrollInjection)
     case key(scancode: UInt16, isDown: Bool, modifiers: KeyModifiers)
     case modifierFlags(KeyModifiers)
@@ -34,6 +56,18 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case openAppsView
     case systemDefinedKey(keyType: Int32, isDown: Bool)
     case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
+
+    public static func mouseButton(
+        button: MouseButton,
+        isDown: Bool,
+        x: Double,
+        y: Double,
+        modifiers: KeyModifiers = []
+    ) -> Self {
+        .mouseButton(
+            MouseButtonInjection(button: button, isDown: isDown, x: x, y: y, modifiers: modifiers)
+        )
+    }
 }
 
 public protocol HIDEventInjector: Sendable {
@@ -51,19 +85,31 @@ public protocol HIDEventInjector: Sendable {
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
             switch action {
-            case let .mouseMove(x, y):
-                try postMouseEvent(source: requireEventSource(), type: .mouseMoved, button: .left, x: x, y: y)
-            case let .mouseDragged(button, x, y):
+            case let .mouseMove(x, y, modifiers):
+                try postMouseEvent(
+                    source: requireEventSource(),
+                    type: .mouseMoved,
+                    button: .left,
+                    point: GlobalPointerPoint(x: x, y: y),
+                    modifiers: modifiers
+                )
+            case let .mouseDragged(button, x, y, modifiers):
                 try postMouseEvent(
                     source: requireEventSource(),
                     type: Self.dragEventType(for: button),
                     button: button,
-                    x: x,
-                    y: y
+                    point: GlobalPointerPoint(x: x, y: y),
+                    modifiers: modifiers
                 )
-            case let .mouseButton(button, isDown, x, y):
-                let eventType = Self.buttonEventType(for: button, isDown: isDown)
-                try postMouseEvent(source: requireEventSource(), type: eventType, button: button, x: x, y: y)
+            case let .mouseButton(click):
+                let eventType = Self.buttonEventType(for: click.button, isDown: click.isDown)
+                try postMouseEvent(
+                    source: requireEventSource(),
+                    type: eventType,
+                    button: click.button,
+                    point: GlobalPointerPoint(x: click.x, y: click.y),
+                    modifiers: click.modifiers
+                )
             case let .scroll(scroll):
                 try postScrollEvent(source: requireEventSource(), scroll: scroll)
             case let .key(scancode, isDown, modifiers):
@@ -123,19 +169,49 @@ public protocol HIDEventInjector: Sendable {
             return flags
         }
 
+        public static func isModifierScancode(_ scancode: UInt16) -> Bool {
+            switch scancode {
+            case 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E:
+                true
+            default:
+                false
+            }
+        }
+
+        public static func makeMouseEvent(
+            source: CGEventSource?,
+            type: CGEventType,
+            button: MouseButton,
+            point: GlobalPointerPoint,
+            modifiers: KeyModifiers = []
+        ) -> CGEvent? {
+            guard let event = CGEvent(
+                mouseEventSource: source,
+                mouseType: type,
+                mouseCursorPosition: CGPoint(x: point.x, y: point.y),
+                mouseButton: cgMouseButton(for: button)
+            ) else {
+                return nil
+            }
+            if !modifiers.isEmpty {
+                event.flags = Self.cgEventFlags(for: modifiers)
+            }
+            return event
+        }
+
         private func postMouseEvent(
             source: CGEventSource,
             type: CGEventType,
             button: MouseButton,
-            x: Double,
-            y: Double
+            point: GlobalPointerPoint,
+            modifiers: KeyModifiers
         ) throws(InputEngineError) {
-            let point = CGPoint(x: x, y: y)
-            guard let event = CGEvent(
-                mouseEventSource: source,
-                mouseType: type,
-                mouseCursorPosition: point,
-                mouseButton: Self.cgMouseButton(for: button)
+            guard let event = Self.makeMouseEvent(
+                source: source,
+                type: type,
+                button: button,
+                point: point,
+                modifiers: modifiers
             ) else {
                 throw .eventCreationFailed("failed to construct mouse CGEvent")
             }
@@ -154,70 +230,6 @@ public protocol HIDEventInjector: Sendable {
                 return Int32.min
             }
             return Int32(rounded)
-        }
-
-        public static func cgScrollPhase(for phase: ScrollPhase) -> Int64 {
-            switch phase {
-            case .began:
-                Int64(CGScrollPhase.began.rawValue)
-            case .changed:
-                Int64(CGScrollPhase.changed.rawValue)
-            case .ended:
-                Int64(CGScrollPhase.ended.rawValue)
-            case .cancelled:
-                Int64(CGScrollPhase.cancelled.rawValue)
-            case .mayBegin:
-                Int64(CGScrollPhase.mayBegin.rawValue)
-            }
-        }
-
-        public static func cgMomentumPhase(for phase: ScrollMomentumPhase) -> Int64 {
-            switch phase {
-            case .began:
-                Int64(CGMomentumScrollPhase.begin.rawValue)
-            case .changed:
-                Int64(CGMomentumScrollPhase.continuous.rawValue)
-            case .ended:
-                Int64(CGMomentumScrollPhase.end.rawValue)
-            }
-        }
-
-        public static func makeScrollEvent(
-            source: CGEventSource?,
-            deltaX: Double,
-            deltaY: Double,
-            isPrecise: Bool,
-            location: GlobalPointerPoint?,
-            phase: ScrollGesturePhase = .none
-        ) -> CGEvent? {
-            let units: CGScrollEventUnit = isPrecise ? .pixel : .line
-            let wheel1 = Self.clampedScrollWheelDelta(deltaY)
-            let wheel2 = Self.clampedScrollWheelDelta(deltaX)
-            guard let event = CGEvent(
-                scrollWheelEvent2Source: source,
-                units: units,
-                wheelCount: 2,
-                wheel1: wheel1,
-                wheel2: wheel2,
-                wheel3: 0
-            ) else {
-                return nil
-            }
-            if let location {
-                event.location = CGPoint(x: location.x, y: location.y)
-            }
-            switch phase {
-            case .none:
-                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
-                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
-            case let .active(activePhase):
-                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: cgScrollPhase(for: activePhase))
-                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
-            case let .momentum(momentumPhase):
-                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
-                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: cgMomentumPhase(for: momentumPhase))
-            }
-            return event
         }
 
         private func postScrollEvent(
@@ -252,16 +264,36 @@ public protocol HIDEventInjector: Sendable {
             event.post(tap: .cghidEventTap)
         }
 
+        public static func makeKeyEvent(
+            source: CGEventSource?,
+            scancode: UInt16,
+            isDown: Bool,
+            modifiers: KeyModifiers
+        ) -> CGEvent? {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown) else {
+                return nil
+            }
+            if Self.isModifierScancode(scancode) {
+                event.type = .flagsChanged
+            }
+            event.flags = Self.cgEventFlags(for: modifiers)
+            return event
+        }
+
         private func postKeyEvent(
             source: CGEventSource,
             scancode: UInt16,
             isDown: Bool,
             modifiers: KeyModifiers
         ) throws(InputEngineError) {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown) else {
+            guard let event = Self.makeKeyEvent(
+                source: source,
+                scancode: scancode,
+                isDown: isDown,
+                modifiers: modifiers
+            ) else {
                 throw .eventCreationFailed("failed to construct keyboard CGEvent")
             }
-            event.flags = Self.cgEventFlags(for: modifiers)
             event.post(tap: .cghidEventTap)
         }
 
@@ -310,8 +342,76 @@ public protocol HIDEventInjector: Sendable {
                 keyUp.post(tap: .cghidEventTap)
             }
         }
+    }
 
-        private static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
+    public extension CGEventInjector {
+        static func cgScrollPhase(for phase: ScrollPhase) -> Int64 {
+            switch phase {
+            case .began:
+                Int64(CGScrollPhase.began.rawValue)
+            case .changed:
+                Int64(CGScrollPhase.changed.rawValue)
+            case .ended:
+                Int64(CGScrollPhase.ended.rawValue)
+            case .cancelled:
+                Int64(CGScrollPhase.cancelled.rawValue)
+            case .mayBegin:
+                Int64(CGScrollPhase.mayBegin.rawValue)
+            }
+        }
+
+        static func cgMomentumPhase(for phase: ScrollMomentumPhase) -> Int64 {
+            switch phase {
+            case .began:
+                Int64(CGMomentumScrollPhase.begin.rawValue)
+            case .changed:
+                Int64(CGMomentumScrollPhase.continuous.rawValue)
+            case .ended:
+                Int64(CGMomentumScrollPhase.end.rawValue)
+            }
+        }
+
+        static func makeScrollEvent(
+            source: CGEventSource?,
+            deltaX: Double,
+            deltaY: Double,
+            isPrecise: Bool,
+            location: GlobalPointerPoint?,
+            phase: ScrollGesturePhase = .none
+        ) -> CGEvent? {
+            let units: CGScrollEventUnit = isPrecise ? .pixel : .line
+            let wheel1 = Self.clampedScrollWheelDelta(deltaY)
+            let wheel2 = Self.clampedScrollWheelDelta(deltaX)
+            guard let event = CGEvent(
+                scrollWheelEvent2Source: source,
+                units: units,
+                wheelCount: 2,
+                wheel1: wheel1,
+                wheel2: wheel2,
+                wheel3: 0
+            ) else {
+                return nil
+            }
+            if let location {
+                event.location = CGPoint(x: location.x, y: location.y)
+            }
+            switch phase {
+            case .none:
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+            case let .active(activePhase):
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: cgScrollPhase(for: activePhase))
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+            case let .momentum(momentumPhase):
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: cgMomentumPhase(for: momentumPhase))
+            }
+            return event
+        }
+    }
+
+    private extension CGEventInjector {
+        static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
             switch button {
             case .left:
                 .left
@@ -322,7 +422,7 @@ public protocol HIDEventInjector: Sendable {
             }
         }
 
-        private static func dragEventType(for button: MouseButton) -> CGEventType {
+        static func dragEventType(for button: MouseButton) -> CGEventType {
             switch button {
             case .left:
                 .leftMouseDragged
@@ -333,7 +433,7 @@ public protocol HIDEventInjector: Sendable {
             }
         }
 
-        private static func buttonEventType(for button: MouseButton, isDown: Bool) -> CGEventType {
+        static func buttonEventType(for button: MouseButton, isDown: Bool) -> CGEventType {
             switch (button, isDown) {
             case (.left, true):
                 .leftMouseDown

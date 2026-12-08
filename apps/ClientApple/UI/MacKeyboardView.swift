@@ -18,11 +18,25 @@ struct MacKeyboardView: View {
     let store: WorkspaceStore
     @State private var page: Page = .letters
     @AppStorage(MacKeyboardView.functionRowStorageKey) private var functionRow: FunctionRow = .systemActions
+    @State private var holdEngine = ToolbarKeyHoldEngine()
+    @State private var holdTasks: [String: Task<Void, Never>] = [:]
+
+    nonisolated static func accessibilityLabel(tapName: String, holdAction: ToolbarHoldAction) -> String {
+        guard let holdPhrase = holdAction.spokenHoldPhrase else {
+            return tapName
+        }
+        return "\(tapName). \(holdPhrase)"
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let metrics = KeyboardMetrics(size: proxy.size)
-            let rows = Self.layout(page: page, functionRow: functionRow, width: metrics.widthClass)
+            let rows = Self.layout(
+                page: page,
+                functionRow: functionRow,
+                width: metrics.widthClass,
+                toolbar: store.toolbarConfiguration
+            )
             let panel = RoundedRectangle(cornerRadius: DeckMetrics.panelRadius, style: .continuous)
             Group {
                 if metrics.needsVerticalScroll {
@@ -39,6 +53,27 @@ struct MacKeyboardView: View {
                 }
             }
             .coordinateSpace(name: Self.coordinateSpaceName)
+        }
+        .onDisappear {
+            cancelAllActiveHolds()
+        }
+        .onChange(of: store.isEffectiveInputEnabled) { _, enabled in
+            if !enabled {
+                cancelAllActiveHolds()
+            }
+        }
+        .onChange(of: store.isWorkspaceFocused) { _, focused in
+            if !focused {
+                cancelAllActiveHolds()
+            }
+        }
+        .onChange(of: store.readyInputSurfaceRevision) { _, revision in
+            if revision == nil {
+                cancelAllActiveHolds()
+            }
+        }
+        .onChange(of: store.toolbarConfiguration) { _, _ in
+            cancelAllActiveHolds()
         }
     }
 
@@ -60,19 +95,47 @@ struct MacKeyboardView: View {
         .frame(width: metrics.keyboardWidth)
     }
 
+    @ViewBuilder
     private func keyButton(_ key: Key, widthClass: WidthClass, width: CGFloat, height: CGFloat) -> some View {
-        let face = KeyFace(role: key.role)
-        let isActive = isActive(key.role)
-        return Button {
-            press(key.role, widthClass: widthClass)
-        } label: {
-            KeyCapLabel(face: face, width: width, height: height)
+        let face = MacKeyboardKeyFace(role: key.role)
+        let active = isActive(key.role)
+        let holdAction = store.toolbarConfiguration.holdAction(forKeyID: key.id)
+        let spokenLabel = Self.accessibilityLabel(tapName: face.spokenName, holdAction: holdAction)
+        if holdAction == .none {
+            Button {
+                press(key.role, widthClass: widthClass)
+            } label: {
+                MacKeyboardKeyCapLabel(face: face, width: width, height: height)
+            }
+            .buttonStyle(MacKeyboardKeyCapButtonStyle(isSpecial: face.isSpecial, isActive: active))
+            .background(keyFrameReporter(for: face.frameName))
+            .accessibilityLabel(spokenLabel)
+            .accessibilityValue(accessibilityValue(for: key.role))
+            .accessibilityAddTraits(active ? .isSelected : [])
+        } else {
+            HoldableKeyboardKeyView(
+                face: face,
+                width: width,
+                height: height,
+                isActive: active,
+                spokenLabel: spokenLabel,
+                accessibilityValue: accessibilityValue(for: key.role),
+                holdActionTitle: holdAction.accessibilityActionTitle,
+                frameReporter: keyFrameReporter(for: face.frameName),
+                onTouchDown: { handleHoldTouchDown(keyID: key.id, holdAction: holdAction) },
+                onTouchUp: { insideBounds in
+                    handleHoldTouchUp(
+                        keyID: key.id,
+                        role: key.role,
+                        widthClass: widthClass,
+                        insideBounds: insideBounds
+                    )
+                },
+                onCancel: { handleHoldCancel(keyID: key.id) },
+                onAccessibleTap: { press(key.role, widthClass: widthClass) },
+                onAccessibleHold: { performAccessibleHold(holdAction) }
+            )
         }
-        .buttonStyle(KeyCapButtonStyle(isSpecial: face.isSpecial, isActive: isActive))
-        .background(keyFrameReporter(for: face.frameName))
-        .accessibilityLabel(face.spokenName)
-        .accessibilityValue(accessibilityValue(for: key.role))
-        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private func accessibilityValue(for role: Role) -> String {
@@ -82,11 +145,93 @@ struct MacKeyboardView: View {
     private func isActive(_ role: Role) -> Bool {
         switch role {
         case let .modifier(key):
-            store.keyboardForwarder.onScreenModifiers.contains(key.modifier)
+            store.keyboardForwarder.effectiveOnScreenModifiers.contains(key.modifier)
         case .functionRowToggle:
             functionRow != .systemActions
         case .type, .system, .page:
             false
+        }
+    }
+
+    private func handleHoldTouchDown(keyID: String, holdAction: ToolbarHoldAction) {
+        holdTasks[keyID]?.cancel()
+        let clock = ContinuousClock()
+        let start = clock.now
+        let deadline = start.advanced(by: ToolbarKeyHoldEngine.holdThreshold)
+        _ = holdEngine.touchDown(keyID: keyID, holdAction: holdAction, at: start)
+        holdTasks[keyID] = Task { @MainActor in
+            try? await clock.sleep(until: deadline)
+            guard !Task.isCancelled else {
+                return
+            }
+            let effect = holdEngine.evaluateHold(for: keyID, at: clock.now)
+            await applyHoldEffect(effect)
+        }
+    }
+
+    private func handleHoldTouchUp(keyID: String, role: Role, widthClass: WidthClass, insideBounds: Bool) {
+        holdTasks[keyID]?.cancel()
+        holdTasks.removeValue(forKey: keyID)
+        let effect = holdEngine.touchUp(keyID: keyID, insideBounds: insideBounds)
+        if effect == .performTap {
+            press(role, widthClass: widthClass)
+            return
+        }
+        Task { @MainActor in
+            await applyHoldEffect(effect)
+        }
+    }
+
+    private func applyHoldEffect(_ effect: ToolbarKeyHoldEffect) async {
+        switch effect {
+        case .none, .performTap:
+            break
+        case let .beginHeldModifier(modifier):
+            await store.beginHeldOnScreenModifier(modifier)
+        case let .endHeldModifier(modifier):
+            await store.endHeldOnScreenModifier(modifier)
+        case let .triggerSystemAction(action):
+            await store.triggerSystemAction(action)
+        case let .triggerShortcut(preset):
+            await store.triggerToolbarShortcut(preset)
+        }
+    }
+
+    private func performAccessibleHold(_ holdAction: ToolbarHoldAction) {
+        switch holdAction {
+        case .none:
+            break
+        case let .modifier(modifier):
+            store.toggleOnScreenModifier(modifier.keyModifier)
+        case let .systemAction(action):
+            Task { await store.triggerSystemAction(action) }
+        case let .shortcut(preset):
+            Task { await store.triggerToolbarShortcut(preset) }
+        }
+    }
+
+    private func handleHoldCancel(keyID: String) {
+        holdTasks[keyID]?.cancel()
+        holdTasks.removeValue(forKey: keyID)
+        let effect = holdEngine.cancel(keyID: keyID)
+        guard effect != .none else {
+            return
+        }
+        Task { @MainActor in
+            await applyHoldEffect(effect)
+        }
+    }
+
+    private func cancelAllActiveHolds() {
+        for task in holdTasks.values {
+            task.cancel()
+        }
+        holdTasks.removeAll()
+        let releasedModifiers = holdEngine.cancelAll()
+        for modifier in releasedModifiers {
+            Task { @MainActor in
+                await store.endHeldOnScreenModifier(modifier)
+            }
         }
     }
 
@@ -101,7 +246,12 @@ struct MacKeyboardView: View {
         case let .page(target):
             page = target
             store.keyboardForwarder.limitOnScreenModifiers(
-                to: Self.shownModifiers(page: target, functionRow: functionRow, width: widthClass)
+                to: Self.shownModifiers(
+                    page: target,
+                    functionRow: functionRow,
+                    width: widthClass,
+                    toolbar: store.toolbarConfiguration
+                )
             )
         case .functionRowToggle:
             functionRow = functionRow.toggled
@@ -188,191 +338,5 @@ private struct KeyboardMetrics {
 
     private static func gaps(in row: MacKeyboardView.Row, spacing: CGFloat) -> CGFloat {
         spacing * CGFloat(max(0, row.keys.count - 1))
-    }
-}
-
-private struct KeyFace {
-    let text: String
-    let systemImage: String?
-    let caption: String?
-    let isSpecial: Bool
-    let spokenName: String
-    let frameName: String
-
-    init(role: MacKeyboardView.Role) {
-        switch role {
-        case let .type(cap) where cap.label == "Space":
-            text = "space"
-            systemImage = nil
-            caption = nil
-            isSpecial = false
-            spokenName = "Space"
-            frameName = cap.label
-        case let .type(cap):
-            let named = Self.namedKeys[cap.label]
-            text = named == nil ? cap.label : ""
-            systemImage = named?.systemImage
-            caption = named?.caption
-            isSpecial = named != nil || cap.label.count > 1
-            spokenName = named?.spoken ?? cap.label
-            frameName = cap.label
-        case let .modifier(key):
-            let word = Self.modifierWord(key.modifier)
-            text = ""
-            systemImage = word
-            caption = word
-            isSpecial = true
-            spokenName = word.capitalized
-            frameName = word
-        case let .system(action):
-            let names = Self.systemActionNames(action)
-            text = ""
-            systemImage = names.systemImage
-            caption = nil
-            isSpecial = true
-            spokenName = names.spoken
-            frameName = names.spoken
-        case let .page(page):
-            let names = Self.pageNames(page)
-            text = names.face
-            systemImage = nil
-            caption = nil
-            isSpecial = true
-            spokenName = names.spoken
-            frameName = names.face
-        case .functionRowToggle:
-            text = "fn"
-            systemImage = "globe"
-            caption = nil
-            isSpecial = true
-            spokenName = "Function Keys"
-            frameName = "fn"
-        }
-    }
-
-    private struct NamedKey {
-        let systemImage: String
-        let caption: String?
-        let spoken: String
-    }
-
-    private static let namedKeys: [String: NamedKey] = [
-        "⇥": NamedKey(systemImage: "arrow.right.to.line", caption: "tab", spoken: "Tab"),
-        "⌫": NamedKey(systemImage: "delete.left", caption: "delete", spoken: "Delete"),
-        "⏎": NamedKey(systemImage: "return", caption: "return", spoken: "Return"),
-        "←": NamedKey(systemImage: "arrow.left", caption: nil, spoken: "Left Arrow"),
-        "→": NamedKey(systemImage: "arrow.right", caption: nil, spoken: "Right Arrow"),
-        "↑": NamedKey(systemImage: "arrow.up", caption: nil, spoken: "Up Arrow"),
-        "↓": NamedKey(systemImage: "arrow.down", caption: nil, spoken: "Down Arrow")
-    ]
-
-    private static func modifierWord(_ modifier: KeyModifiers) -> String {
-        if modifier == .control {
-            "control"
-        } else if modifier == .option {
-            "option"
-        } else if modifier == .command {
-            "command"
-        } else {
-            "shift"
-        }
-    }
-
-    private static func systemActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String) {
-        if let media = mediaActionNames(action) {
-            return media
-        }
-        switch action {
-        case .spotlight: return ("magnifyingglass", "Spotlight")
-        case .missionControl: return ("rectangle.3.group", "Mission Control")
-        case .spaceLeft: return ("arrow.left.square", "Previous Space")
-        case .spaceRight: return ("arrow.right.square", "Next Space")
-        case .appSwitcher: return ("square.on.square", "App Switcher")
-        case .appExpose: return ("rectangle.on.rectangle", "App Exposé")
-        case .showDesktop: return ("macwindow.on.rectangle", "Show Desktop")
-        case .showApps: return ("square.grid.3x3", "Apps")
-        case .brightnessDown, .brightnessUp, .mediaPrevious, .mediaPlayPause,
-             .mediaNext, .volumeMute, .volumeDown, .volumeUp:
-            preconditionFailure("Unhandled media system action \(action)")
-        }
-    }
-
-    private static func mediaActionNames(_ action: SystemAction) -> (systemImage: String, spoken: String)? {
-        switch action {
-        case .brightnessDown: ("sun.min", "Brightness Down")
-        case .brightnessUp: ("sun.max", "Brightness Up")
-        case .mediaPrevious: ("backward.fill", "Previous Track")
-        case .mediaPlayPause: ("playpause.fill", "Play or Pause")
-        case .mediaNext: ("forward.fill", "Next Track")
-        case .volumeMute: ("speaker.slash.fill", "Mute")
-        case .volumeDown: ("speaker.wave.1.fill", "Volume Down")
-        case .volumeUp: ("speaker.wave.3.fill", "Volume Up")
-        case .spotlight, .missionControl, .spaceLeft, .spaceRight,
-             .appSwitcher, .appExpose, .showDesktop, .showApps:
-            nil
-        }
-    }
-
-    private static func pageNames(_ page: MacKeyboardView.Page) -> (face: String, spoken: String) {
-        switch page {
-        case .letters: ("ABC", "Letters")
-        case .symbols: ("123", "Numbers and Symbols")
-        case .shiftedSymbols: ("#+=", "More Symbols")
-        }
-    }
-}
-
-private struct KeyCapLabel: View {
-    let face: KeyFace
-    let width: CGFloat
-    let height: CGFloat
-
-    var body: some View {
-        VStack(spacing: 1) {
-            if let systemImage = face.systemImage {
-                Image(systemName: systemImage)
-                    .font(.system(size: min(17, height * 0.42), weight: .medium))
-                if !face.text.isEmpty {
-                    Text(face.text)
-                        .font(.system(size: min(11, height * 0.28), weight: .medium))
-                }
-            } else {
-                Text(face.text)
-                    .font(.system(size: textSize, weight: face.isSpecial ? .medium : .regular))
-            }
-            if let caption = face.caption, width >= 44 {
-                Text(caption)
-                    .font(.system(size: min(10, height * 0.26), weight: .medium))
-                    .opacity(0.75)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(width: width, height: height)
-        .contentShape(.rect)
-    }
-
-    private var textSize: CGFloat {
-        let isCharacter = face.text.count == 1 && !face.isSpecial
-        return isCharacter ? min(22, height * 0.5) : min(15, height * 0.38)
-    }
-}
-
-private struct KeyCapButtonStyle: ButtonStyle {
-    let isSpecial: Bool
-    let isActive: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isActive ? Color.white : palette.textPrimary.color)
-            .background(fill(isPressed: configuration.isPressed), in: .rect(cornerRadius: 7, style: .continuous))
-            .shadow(color: DeckPalette.keyShadow.color, radius: 0, x: 0, y: 1)
-    }
-
-    private func fill(isPressed: Bool) -> Color {
-        if isActive {
-            return KitTint.blue.color
-        }
-        return isSpecial != isPressed ? DeckPalette.specialKey.color : DeckPalette.key.color
     }
 }

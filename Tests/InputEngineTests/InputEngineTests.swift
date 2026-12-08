@@ -268,7 +268,76 @@ struct InputEngineTests {
             let reconstructed = chunks.map { String(decoding: $0, as: UTF16.self) }.joined()
             #expect(reconstructed == text)
         }
+
+        @Test("Held modifier flags propagate to mouse CGEvents and modifier keys emit flagsChanged")
+        func heldModifierPropagatesToMouseAndModifierCGEvents() throws {
+            let mouseDown = try #require(
+                CGEventInjector.makeMouseEvent(
+                    source: nil,
+                    type: .leftMouseDown,
+                    button: .left,
+                    point: GlobalPointerPoint(x: 120, y: 240),
+                    modifiers: [.command, .shift]
+                )
+            )
+            #expect(mouseDown.flags.contains(.maskCommand))
+            #expect(mouseDown.flags.contains(.maskShift))
+
+            let modifierDown = try #require(
+                CGEventInjector.makeKeyEvent(source: nil, scancode: 0x37, isDown: true, modifiers: [.command])
+            )
+            #expect(modifierDown.type == .flagsChanged)
+            #expect(modifierDown.flags.contains(.maskCommand))
+
+            let modifierUp = try #require(
+                CGEventInjector.makeKeyEvent(source: nil, scancode: 0x37, isDown: false, modifiers: [])
+            )
+            #expect(modifierUp.type == .flagsChanged)
+            #expect(!modifierUp.flags.contains(.maskCommand))
+
+            let letterDown = try #require(
+                CGEventInjector.makeKeyEvent(source: nil, scancode: 0x00, isDown: true, modifiers: [.command])
+            )
+            #expect(letterDown.type == .keyDown)
+            #expect(letterDown.flags.contains(.maskCommand))
+        }
     #endif
+
+    @Test("Held Command modifier attaches to clicks and clears on key-up or releaseAllInputs")
+    func heldModifierAttachesToMouseClickAndClearsOnRelease() async throws {
+        let injector = RecordingHIDInjector()
+        let checker = MutablePermissionChecker(trusted: true)
+        let bounds = DisplayBounds(originX: 0, originY: 0, width: 1000, height: 1000)
+        let engine = InputEngine(injector: injector, permissionChecker: checker, displayBounds: bounds)
+        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
+
+        try await engine.handleInput(
+            .key(scancode: 0x37, isDown: true, modifiers: [.command]),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(
+            .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(
+            .pointerMove(normalizedX: 0.75, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(
+            .pointerButton(button: .left, isDown: false, normalizedX: 0.75, normalizedY: 0.5),
+            sessionPhase: activePhase
+        )
+        try await engine.handleInput(.key(scancode: 0x37, isDown: false, modifiers: []), sessionPhase: activePhase)
+
+        #expect(injector.recordedActions() == [
+            .key(scancode: 0x37, isDown: true, modifiers: [.command]),
+            .mouseButton(button: .left, isDown: true, x: 500, y: 500, modifiers: [.command]),
+            .mouseDragged(button: .left, x: 750, y: 500, modifiers: [.command]),
+            .mouseButton(button: .left, isDown: false, x: 750, y: 500, modifiers: [.command]),
+            .key(scancode: 0x37, isDown: false, modifiers: [])
+        ])
+        #expect(await engine.hasHeldInputs == false)
+    }
 }
 
 private final class RecordingHIDInjector: HIDEventInjector, @unchecked Sendable {

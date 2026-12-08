@@ -69,6 +69,7 @@ final class WorkspaceStore {
     var connectionState: ClientConnectionState = .disconnected
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
+    var touchAndToolbar = ClientTouchAndToolbarState()
     var inputMode: WorkspaceInputSurfaceMode = .trackpad
     var isSceneActive = true
     private(set) var isModalPresented = false
@@ -252,12 +253,8 @@ final class WorkspaceStore {
             creditTimeout: resolvedProductivity.fileDropCreditTimeout,
             clock: resolvedProductivity.fileDropClock
         )
-        productivity.isAudioEnabled = resolvedProductivity.audioDefaults?.bool(
-            forKey: ClientAudioPreference.storageKey
-        ) ?? false
-        productivity.isClipboardSyncEnabled = resolvedProductivity.clipboardDefaults?.bool(
-            forKey: ClientClipboardPreference.storageKey
-        ) ?? false
+        productivity = ClientProductivityState.initial(from: resolvedProductivity)
+        touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
 
         videoRenderer.onRequestKeyframe = { [weak self] in
@@ -376,7 +373,12 @@ extension WorkspaceStore {
     }
 
     func tapOnScreenKey(scancode: UInt16, extraModifiers: KeyModifiers = []) async {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard connectionState.isConnected,
+              activeTransport != nil,
+              isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              readyInputSurfaceRevision != nil
+        else {
             return
         }
         let events = keyboardForwarder.tapOnScreenKey(scancode: scancode, extraModifiers: extraModifiers)
@@ -384,7 +386,12 @@ extension WorkspaceStore {
     }
 
     func triggerSystemAction(_ action: SystemAction) async {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard connectionState.isConnected,
+              activeTransport != nil,
+              isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              readyInputSurfaceRevision != nil
+        else {
             return
         }
         let events: [InputEvent] = [.systemAction(action)]
@@ -398,11 +405,14 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueuePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard isWorkspaceFocused,
+              isEffectiveInputEnabled,
+              activeTransport == nil || readyInputSurfaceRevision != nil
+        else {
             return nil
         }
         let events = keyboardForwarder.handlePhysicalKeyDown(hidUsageCode: hidUsageCode, modifiers: modifiers)
-        return enqueueInputEvents(events)
+        return enqueueInputEvents(events, physicalKeyDown: keyboardForwarder.lastPhysicalKeyDown)
     }
 
     func handlePhysicalKeyUp(hidUsageCode: UInt16, modifiers: KeyModifiers) async {

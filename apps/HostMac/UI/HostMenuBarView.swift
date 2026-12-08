@@ -16,6 +16,11 @@ struct HostMenuBarView: View {
             if controller.accessibilityBannerMessage != nil || controller.screenRecordingBannerMessage != nil {
                 permissionBanners
             }
+            if controller.hasVisibleGestureShortcutAlert {
+                gestureShortcutWarningBanner
+            } else if controller.hasDismissedGestureShortcutAlert {
+                dismissedShortcutWarningRow
+            }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
             sessionCard
             actions
@@ -107,6 +112,50 @@ struct HostMenuBarView: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.color.opacity(0.14), in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var gestureShortcutWarningBanner: some View {
+        if let summary = controller.gestureShortcutMenuSummary {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(summary, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(palette.textPrimary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Details") {
+                        openSettings(HostSettingsRoute(pane: .permissions))
+                    }
+                    .buttonStyle(.kit())
+                    Button("Dismiss") {
+                        controller.dismissGestureShortcutWarning()
+                    }
+                    .buttonStyle(.kit())
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                KitTint.orange.color.opacity(0.14),
+                in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+            )
+        }
+    }
+
+    private var dismissedShortcutWarningRow: some View {
+        HStack(spacing: 8) {
+            Label("Gesture shortcut warning dismissed", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Show") {
+                controller.reopenGestureShortcutWarning()
+            }
+            .buttonStyle(.kit())
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
     }
 
     private var sessionCard: some View {

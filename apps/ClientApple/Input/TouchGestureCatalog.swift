@@ -1,0 +1,231 @@
+import CoreProtocol
+import Foundation
+
+enum SwipeDirection: String, CaseIterable, Equatable, Hashable, Sendable {
+    case up
+    case down
+    case left
+    case right
+}
+
+enum TouchGestureSurface: String, CaseIterable, Equatable, Hashable, Sendable {
+    case trackpad
+    case macPicture
+    case both
+}
+
+enum TouchGestureCategory: String, CaseIterable, Identifiable, Sendable {
+    case pointerAndScroll
+    case multiFingerSwipes
+    case zoom
+
+    var id: String {
+        rawValue
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .pointerAndScroll:
+            "Pointer & Scroll"
+        case .multiFingerSwipes:
+            "Three- & Four-Finger Swipes"
+        case .zoom:
+            "Pinch & Zoom"
+        }
+    }
+}
+
+enum TouchGestureCapability: Equatable, Hashable, Sendable {
+    case directTapClick(button: MouseButton, fingerCount: Int)
+    case directAndTrackpadDrag
+    case twoFingerScrollWithMomentum
+    case swipe(fingers: SwipeFingers, direction: SwipeDirection, action: SystemAction)
+    case pinchMacContent
+    case pinchLocalZoom
+}
+
+struct TouchGestureEntry: Identifiable, Equatable, Sendable {
+    let id: String
+    let category: TouchGestureCategory
+    let surface: TouchGestureSurface
+    let capability: TouchGestureCapability
+    let title: LocalizedStringResource
+    let gesture: LocalizedStringResource
+    let detail: LocalizedStringResource
+    let spokenLabel: LocalizedStringResource
+    let systemImage: String
+    let tint: KitTint
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id
+            && lhs.category == rhs.category
+            && lhs.surface == rhs.surface
+            && lhs.capability == rhs.capability
+            && lhs.systemImage == rhs.systemImage
+            && lhs.tint == rhs.tint
+    }
+}
+
+enum TouchGestureCatalog {
+    static let allEntries: [TouchGestureEntry] = [
+        TouchGestureEntry(
+            id: "tap-click",
+            category: .pointerAndScroll,
+            surface: .both,
+            capability: .directTapClick(button: .left, fingerCount: 1),
+            title: "Click",
+            gesture: "Tap with one finger",
+            detail: "Tap the Trackpad to click at the cursor, or tap directly on the Mac picture.",
+            spokenLabel: "Click. Tap with one finger on the Trackpad or directly on the Mac picture.",
+            systemImage: "hand.tap",
+            tint: .blue
+        ),
+        TouchGestureEntry(
+            id: "two-finger-tap-right-click",
+            category: .pointerAndScroll,
+            surface: .both,
+            capability: .directTapClick(button: .right, fingerCount: 2),
+            title: "Secondary Click",
+            gesture: "Tap with two fingers",
+            detail: "Tap with two fingers on the Trackpad or Mac picture to right-click.",
+            spokenLabel: "Secondary Click. Tap with two fingers on the Trackpad or Mac picture to right-click.",
+            systemImage: "hand.point.up.left",
+            tint: .indigo
+        ),
+        TouchGestureEntry(
+            id: "drag",
+            category: .pointerAndScroll,
+            surface: .both,
+            capability: .directAndTrackpadDrag,
+            title: "Drag",
+            gesture: "Touch and drag, or hold then drag",
+            detail: "Drag directly on the Mac picture, or hold briefly on the Trackpad then drag with a second finger.",
+            spokenLabel: "Drag. Touch and drag directly on the Mac picture, or hold on the Trackpad and drag.",
+            systemImage: "arrow.up.and.down.and.arrow.left.and.right",
+            tint: .teal
+        ),
+        TouchGestureEntry(
+            id: "two-finger-scroll",
+            category: .pointerAndScroll,
+            surface: .both,
+            capability: .twoFingerScrollWithMomentum,
+            title: "Scroll with Momentum",
+            gesture: "Drag with two fingers",
+            detail: "Slide two fingers on the Trackpad or Mac picture to scroll smoothly with Mac momentum.",
+            spokenLabel: "Scroll with Momentum. Drag with two fingers on the Trackpad or Mac picture to scroll.",
+            systemImage: "arrow.up.arrow.down",
+            tint: .blue
+        ),
+        TouchGestureEntry(
+            id: "swipe-three-up-mission-control",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .three, direction: .up, action: .missionControl),
+            title: "Mission Control",
+            gesture: "Three-finger swipe up",
+            detail: "Swipe up with three fingers on the Trackpad to open Mission Control.",
+            spokenLabel: "Mission Control. Three-finger swipe up on the Trackpad.",
+            systemImage: "rectangle.3.group",
+            tint: .purple
+        ),
+        TouchGestureEntry(
+            id: "swipe-three-down-app-expose",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .three, direction: .down, action: .appExpose),
+            title: "App Exposé",
+            gesture: "Three-finger swipe down",
+            detail: "Swipe down with three fingers on the Trackpad to show windows of the frontmost app.",
+            spokenLabel: "App Exposé. Three-finger swipe down on the Trackpad.",
+            systemImage: "rectangle.on.rectangle",
+            tint: .purple
+        ),
+        TouchGestureEntry(
+            id: "swipe-three-left-next-space",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .three, direction: .left, action: .spaceRight),
+            title: "Next Space",
+            gesture: "Three-finger swipe left",
+            detail: "Swipe left with three fingers on the Trackpad to move to the next Space.",
+            spokenLabel: "Next Space. Three-finger swipe left on the Trackpad.",
+            systemImage: "arrow.right.square",
+            tint: .purple
+        ),
+        TouchGestureEntry(
+            id: "swipe-three-right-previous-space",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .three, direction: .right, action: .spaceLeft),
+            title: "Previous Space",
+            gesture: "Three-finger swipe right",
+            detail: "Swipe right with three fingers on the Trackpad to move to the previous Space.",
+            spokenLabel: "Previous Space. Three-finger swipe right on the Trackpad.",
+            systemImage: "arrow.left.square",
+            tint: .purple
+        ),
+        TouchGestureEntry(
+            id: "swipe-four-up-apps",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .four, direction: .up, action: .showApps),
+            title: "Apps",
+            gesture: "Four-finger swipe up",
+            detail: "Swipe up with four fingers on the Trackpad to open Apps on your Mac.",
+            spokenLabel: "Apps. Four-finger swipe up on the Trackpad.",
+            systemImage: "square.grid.3x3",
+            tint: .orange
+        ),
+        TouchGestureEntry(
+            id: "swipe-four-down-show-desktop",
+            category: .multiFingerSwipes,
+            surface: .trackpad,
+            capability: .swipe(fingers: .four, direction: .down, action: .showDesktop),
+            title: "Show Desktop",
+            gesture: "Four-finger swipe down",
+            detail: "Swipe down with four fingers on the Trackpad to reveal the Desktop.",
+            spokenLabel: "Show Desktop. Four-finger swipe down on the Trackpad.",
+            systemImage: "macwindow.on.rectangle",
+            tint: .orange
+        ),
+        TouchGestureEntry(
+            id: "pinch-mac-content",
+            category: .zoom,
+            surface: .trackpad,
+            capability: .pinchMacContent,
+            title: "Zoom Mac Content",
+            gesture: "Pinch on the Trackpad",
+            detail: "Pinch with two fingers on the Trackpad to zoom inside Mac apps.",
+            spokenLabel: "Zoom Mac Content. Pinch with two fingers on the Trackpad to zoom inside Mac apps.",
+            systemImage: "plus.magnifyingglass",
+            tint: .green
+        ),
+        TouchGestureEntry(
+            id: "pinch-local-view",
+            category: .zoom,
+            surface: .macPicture,
+            capability: .pinchLocalZoom,
+            title: "Zoom Screen Locally",
+            gesture: "Pinch on the Mac picture",
+            detail: "Pinch directly on the Mac picture to zoom in on the streamed view on this device.",
+            spokenLabel: "Zoom Screen Locally. Pinch on the Mac picture to zoom in on the view.",
+            systemImage: "arrow.up.left.and.arrow.down.right",
+            tint: .green
+        )
+    ]
+
+    static func entries(in category: TouchGestureCategory) -> [TouchGestureEntry] {
+        allEntries.filter { $0.category == category }
+    }
+
+    static func swipeAction(for fingers: SwipeFingers, direction: SwipeDirection) -> SystemAction? {
+        for entry in allEntries {
+            if case let .swipe(entryFingers, entryDirection, action) = entry.capability,
+               entryFingers == fingers,
+               entryDirection == direction {
+                return action
+            }
+        }
+        return nil
+    }
+}

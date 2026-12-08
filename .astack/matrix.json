@@ -23,7 +23,8 @@
     "docs/reference/b13-s2-edge-cases-contract.md",
     "docs/reference/b13-s3-storekit-ios27-failover-contract.md",
     "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
-    "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md"
+    "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
+    "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -121,7 +122,10 @@
     "apps/ClientAppleTests/TrackpadDotFieldTests.swift",
     "Tests/CoreProtocolTests/ClipboardAndShortcutPolicyTests.swift",
     "apps/HostMacTests/HostClipboardAndShortcutTests.swift",
-    "apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift"
+    "apps/ClientAppleTests/ClientDictationClipboardShortcutTests.swift",
+    "apps/HostMacTests/HostGestureShortcutTests.swift",
+    "apps/ClientAppleTests/TouchGestureGuideTests.swift",
+    "apps/ClientAppleTests/KeyboardToolbarTests.swift"
   ],
   "links": [
     {
@@ -847,6 +851,28 @@
         "shortcut-presets-bundle-mapping",
         "host-frontmost-app-bundle-id-only",
         "client-shortcut-presets-and-surface-gate"
+      ]
+    },
+    {
+      "criterion": "TOOLBAR-1",
+      "controls": [
+        "keyboard-toolbar-layout",
+        "toolbar-hold-phases"
+      ]
+    },
+    {
+      "criterion": "GUIDE-1",
+      "controls": [
+        "gesture-catalog-matches-engine",
+        "gesture-guide-first-run-lifecycle"
+      ]
+    },
+    {
+      "criterion": "SHORTCUT-WARN-1",
+      "controls": [
+        "host-shortcut-warning-check",
+        "host-shortcut-warning-alerts",
+        "host-shortcut-warning-reopen"
       ]
     }
   ],

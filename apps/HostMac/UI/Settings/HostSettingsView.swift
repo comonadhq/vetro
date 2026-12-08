@@ -51,6 +51,9 @@ struct HostSettingsView: View {
         .sheet(isPresented: $route.isPairDevicePresented) {
             PairDeviceSheet(controller: controller)
         }
+        .task {
+            controller.recheckGestureShortcuts()
+        }
     }
 
     @ViewBuilder private var detail: some View {

@@ -11,8 +11,10 @@ enum HostScreen: String, CaseIterable, Sendable {
     case general
     case devices
     case permissions
+    case permissionsShortcutWarning = "permissions-shortcut-warning"
     case menuBar = "menu-bar"
     case menuBarSharing = "menu-bar-sharing"
+    case menuBarShortcutWarning = "menu-bar-shortcut-warning"
 
     @MainActor @ViewBuilder var fixture: some View {
         switch self {
@@ -25,8 +27,10 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .general: PaneFixture.general
         case .devices: PaneFixture.devices
         case .permissions: PaneFixture.permissions
+        case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning
         case .menuBar: MenuBarFixture.idle
         case .menuBarSharing: MenuBarFixture.sharing
+        case .menuBarShortcutWarning: MenuBarFixture.shortcutWarning
         }
     }
 }
