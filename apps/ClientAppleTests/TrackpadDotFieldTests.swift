@@ -21,7 +21,7 @@ struct TrackpadDotFieldTests {
         }
 
         let dots = field.visibleDots()
-        #expect(dots.count > 20)
+        #expect(dots.count == 68)
 
         let nearDot = try #require(
             dots.min { distance($0.restPosition, touchPoint) < distance($1.restPosition, touchPoint) }
@@ -61,15 +61,18 @@ struct TrackpadDotFieldTests {
         let maxAllowedOffset = field.configuration.spacing * 0.5
         #expect(draggedDots.allSatisfy { distance($0.position, $0.restPosition) < maxAllowedOffset })
 
-        let trailDot = draggedDots.first { distance($0.restPosition, start) <= 12 }
-        #expect(trailDot != nil)
+        let trailDot = try #require(draggedDots.first { distance($0.restPosition, start) <= 12 })
+        #expect(trailDot.opacity > 0.15)
 
         field.touchEnded(id: .finger(1))
         for _ in 0 ..< 12 {
             field.step(dt: 1.0 / 60.0)
         }
+        let postLiftDots = field.visibleDots()
+        let decayedTrailDot = try #require(postLiftDots.first { $0.restPosition == trailDot.restPosition })
+        #expect(decayedTrailDot.opacity < trailDot.opacity)
         let reboundingDot = try #require(
-            field.visibleDots().first { $0.restPosition == pulledDot.restPosition }
+            postLiftDots.first { $0.restPosition == pulledDot.restPosition }
         )
         #expect(abs(reboundingDot.position.x - reboundingDot.restPosition.x) < abs(pullOffsetX))
 
@@ -144,14 +147,14 @@ struct TrackpadDotFieldTests {
         #expect(reducedDots.allSatisfy { $0.position == $0.restPosition })
 
         var previewField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
-        previewField.setPreviewTouch(center)
+        previewField.previewTouch = center
         #expect(previewField.isAnimating == false)
-        #expect(previewField.visibleDots().count > 20)
-        previewField.setPreviewTouch(nil)
+        #expect(previewField.visibleDots().count == 68)
+        previewField.previewTouch = nil
         #expect(previewField.visibleDots().isEmpty)
     }
 
-    @Test("TrackpadControlUIView renders dot matrix for preview touch and stops display link when detached")
+    @Test("TrackpadControlUIView renders preview, stops display link on idle fade and detach")
     func trackpadViewRendersPreviewAndDetachesCleanly() async throws {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -166,7 +169,7 @@ struct TrackpadDotFieldTests {
 
         view.previewTouch = UnitPoint(x: 0.5, y: 0.5)
         view.layoutIfNeeded()
-        #expect(view.dotRenderer.visibleDotLayerCount > 20)
+        #expect(view.dotRenderer.visibleDotLayerCount == 68)
         #expect(view.dotRenderer.isAnimationRunning == false)
 
         view.previewTouch = nil
@@ -177,9 +180,18 @@ struct TrackpadDotFieldTests {
             window.addSubview(view)
             view.layoutIfNeeded()
             view.dotRenderer.touchesBegan([(.finger(1), CGPoint(x: 160, y: 100))])
-            #expect(view.dotRenderer.visibleDotLayerCount > 20)
+            #expect(view.dotRenderer.visibleDotLayerCount == 68)
             #expect(view.dotRenderer.isAnimationRunning)
 
+            view.dotRenderer.touchesEnded([.finger(1)])
+            for _ in 0 ..< 90 where view.dotRenderer.isAnimationRunning {
+                view.dotRenderer.stepFrame(dt: 1.0 / 60.0)
+            }
+            #expect(view.dotRenderer.isAnimationRunning == false)
+            #expect(view.dotRenderer.visibleDotLayerCount == 0)
+
+            view.dotRenderer.touchesBegan([(.finger(2), CGPoint(x: 160, y: 100))])
+            #expect(view.dotRenderer.isAnimationRunning)
             view.removeFromSuperview()
             #expect(view.dotRenderer.isAnimationRunning == false)
         }
@@ -192,7 +204,7 @@ struct TrackpadDotFieldTests {
     @Test("Resizing an idle fading field or enabling Reduced Motion clears stale residual animation state")
     func resizeAndReducedMotionClearStaleResidualState() {
         var resizedField = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
-        resizedField.setPreviewTouch(CGPoint(x: 160, y: 100))
+        resizedField.previewTouch = CGPoint(x: 160, y: 100)
         resizedField.touchBegan(id: .finger(1), at: CGPoint(x: 160, y: 100))
         resizedField.touchEnded(id: .finger(1))
         #expect(resizedField.isAnimating)

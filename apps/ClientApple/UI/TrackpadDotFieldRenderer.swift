@@ -68,7 +68,7 @@ final class TrackpadDotFieldRenderer {
         containerLayer.frame = bounds
         CATransaction.commit()
         field.resize(to: bounds.size)
-        field.setPreviewTouch(previewPoint)
+        field.previewTouch = previewPoint
         renderCurrentDots()
         syncDisplayLink()
     }

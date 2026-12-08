@@ -22,14 +22,14 @@ struct TrackpadDotField: Equatable, Sendable {
         var dragCoupling: Double = 0.34
         var dragVelocityCoupling: Double = 2.2
         var pressLensStrength: Double = 2.4
-        var springFrequency: Double = 19.0
+        var springFrequencyRadiansPerSecond: Double = 19.0
         var springDampingRatio: Double = 0.88
-        var attackTimeConstant: Double = 0.028
-        var decayTimeConstant: Double = 0.145
-        var reducedMotionDecayTimeConstant: Double = 0.08
-        var presenceAttackTimeConstant: Double = 0.035
+        var attackTimeConstantSeconds: Double = 0.028
+        var decayTimeConstantSeconds: Double = 0.145
+        var reducedMotionDecayTimeConstantSeconds: Double = 0.08
+        var presenceAttackTimeConstantSeconds: Double = 0.035
         var tapSeedEnergy: Double = 0.58
-        var pulseDuration: Double = 0.28
+        var pulseDurationSeconds: Double = 0.28
         var pulseMaxRadius: CGFloat = 112
         var pulseBandWidth: CGFloat = 28
         var pulseEnergyBoost: Double = 0.55
@@ -50,6 +50,13 @@ struct TrackpadDotField: Equatable, Sendable {
         var isDisplacementAtRest: Bool {
             offsetX == 0 && offsetY == 0 && velocityX == 0 && velocityY == 0
         }
+
+        mutating func clearDisplacement() {
+            offsetX = 0
+            offsetY = 0
+            velocityX = 0
+            velocityY = 0
+        }
     }
 
     struct ActiveTouch: Equatable, Sendable {
@@ -57,13 +64,6 @@ struct TrackpadDotField: Equatable, Sendable {
         var segmentStart: CGPoint
         var presence: Double
         var pendingDelta: CGVector
-    }
-
-    struct TouchSnapshot {
-        let location: CGPoint
-        let segmentStart: CGPoint
-        let presence: Double
-        let pendingDelta: CGVector
 
         var hasMotion: Bool {
             pendingDelta.dx != 0 || pendingDelta.dy != 0
@@ -184,10 +184,6 @@ struct TrackpadDotField: Equatable, Sendable {
         }
         pulses.append(PulseWave(origin: location, elapsed: 0))
         hasResidualState = true
-    }
-
-    mutating func setPreviewTouch(_ point: CGPoint?) {
-        previewTouch = point
     }
 
     mutating func step(dt rawDt: Double) {

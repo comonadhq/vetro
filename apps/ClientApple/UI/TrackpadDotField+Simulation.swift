@@ -5,10 +5,7 @@ extension TrackpadDotField {
     mutating func clearDisplacements() {
         var anyEnergy = false
         for index in dots.indices {
-            dots[index].offsetX = 0
-            dots[index].offsetY = 0
-            dots[index].velocityX = 0
-            dots[index].velocityY = 0
+            dots[index].clearDisplacement()
             if dots[index].energy > 0 {
                 anyEnergy = true
             }
@@ -52,26 +49,19 @@ extension TrackpadDotField {
         }
     }
 
-    mutating func advanceTouches(dt: Double) -> [TouchSnapshot] {
+    mutating func advanceTouches(dt: Double) -> [ActiveTouch] {
         guard !activeTouches.isEmpty else {
             return []
         }
-        let ramp = 1.0 - exp(-dt / configuration.presenceAttackTimeConstant)
-        var snapshots: [TouchSnapshot] = []
+        let ramp = 1.0 - exp(-dt / configuration.presenceAttackTimeConstantSeconds)
+        var snapshots: [ActiveTouch] = []
         snapshots.reserveCapacity(activeTouches.count)
         for id in activeTouches.keys {
             guard var touch = activeTouches[id] else {
                 continue
             }
             touch.presence += (1.0 - touch.presence) * ramp
-            snapshots.append(
-                TouchSnapshot(
-                    location: touch.location,
-                    segmentStart: touch.segmentStart,
-                    presence: touch.presence,
-                    pendingDelta: touch.pendingDelta
-                )
-            )
+            snapshots.append(touch)
             touch.segmentStart = touch.location
             touch.pendingDelta = .zero
             activeTouches[id] = touch
@@ -86,22 +76,22 @@ extension TrackpadDotField {
         for index in pulses.indices {
             pulses[index].elapsed += dt
         }
-        pulses.removeAll { $0.elapsed >= configuration.pulseDuration }
+        pulses.removeAll { $0.elapsed >= configuration.pulseDurationSeconds }
     }
 
     func makeStepParameters(dt: Double) -> StepParameters {
         let substeps = max(1, Int(ceil(dt / (1.0 / 120.0))))
-        let omega = configuration.springFrequency
+        let omega = configuration.springFrequencyRadiansPerSecond
         let decayTau = isReducedMotion
-            ? configuration.reducedMotionDecayTimeConstant
-            : configuration.decayTimeConstant
+            ? configuration.reducedMotionDecayTimeConstantSeconds
+            : configuration.decayTimeConstantSeconds
         return StepParameters(
             dt: dt,
             substeps: substeps,
             subDt: dt / Double(substeps),
             stiffness: omega * omega,
             damping: 2.0 * configuration.springDampingRatio * omega,
-            attackFactor: 1.0 - exp(-dt / configuration.attackTimeConstant),
+            attackFactor: 1.0 - exp(-dt / configuration.attackTimeConstantSeconds),
             decayFactor: exp(-dt / decayTau),
             maxDisplacement: Double(configuration.spacing * configuration.maxDisplacementRatio)
         )
@@ -109,7 +99,7 @@ extension TrackpadDotField {
 
     mutating func updateDot(
         at index: Int,
-        touches: [TouchSnapshot],
+        touches: [ActiveTouch],
         params: StepParameters
     ) -> Bool {
         var dot = dots[index]
@@ -119,7 +109,7 @@ extension TrackpadDotField {
         var targetEnergy = 0.0
         var targetOffsetX = 0.0
         var targetOffsetY = 0.0
-        accumulateTouchInfluence(
+        applyTouchInfluence(
             for: &dot,
             touches: touches,
             targetEnergy: &targetEnergy,
@@ -138,9 +128,9 @@ extension TrackpadDotField {
         return dot.energy > 0 || !dot.isDisplacementAtRest
     }
 
-    func accumulateTouchInfluence(
+    func applyTouchInfluence(
         for dot: inout DotState,
-        touches: [TouchSnapshot],
+        touches: [ActiveTouch],
         targetEnergy: inout Double,
         targetOffsetX: inout Double,
         targetOffsetY: inout Double
@@ -164,13 +154,14 @@ extension TrackpadDotField {
             let deltaY = dot.restPosition.y - touch.location.y
             let pointDistance = hypot(deltaX, deltaY)
             if pointDistance > 0.001, pointDistance < influenceRadius {
-                let normalized = Double(pointDistance / influenceRadius)
-                let lens = configuration.pressLensStrength
-                    * touch.presence
-                    * normalized
-                    * (1.0 - normalized * normalized)
-                targetOffsetX += Double(deltaX / pointDistance) * lens
-                targetOffsetY += Double(deltaY / pointDistance) * lens
+                let lens = pressLensOffset(
+                    deltaX: deltaX,
+                    deltaY: deltaY,
+                    distance: pointDistance,
+                    presence: touch.presence
+                )
+                targetOffsetX += lens.dx
+                targetOffsetY += lens.dy
             }
             if touch.hasMotion, pointDistance < pullRadius {
                 let pullWeight = Self.radialFalloff(distance: pointDistance, radius: pullRadius)
@@ -189,7 +180,7 @@ extension TrackpadDotField {
         targetOffsetY: inout Double
     ) {
         for pulse in pulses {
-            let progress = pulse.elapsed / configuration.pulseDuration
+            let progress = pulse.elapsed / configuration.pulseDurationSeconds
             let ringRadius = CGFloat(progress) * configuration.pulseMaxRadius
             let deltaX = restPosition.x - pulse.origin.x
             let deltaY = restPosition.y - pulse.origin.y
@@ -227,10 +218,7 @@ extension TrackpadDotField {
         params: StepParameters
     ) {
         guard !isReducedMotion else {
-            dot.offsetX = 0
-            dot.offsetY = 0
-            dot.velocityX = 0
-            dot.velocityY = 0
+            dot.clearDisplacement()
             return
         }
         guard !dot.isDisplacementAtRest || targetX != 0 || targetY != 0 else {
@@ -250,10 +238,7 @@ extension TrackpadDotField {
            targetY == 0,
            hypot(dot.offsetX, dot.offsetY) < 0.03,
            hypot(dot.velocityX, dot.velocityY) < 0.25 {
-            dot.offsetX = 0
-            dot.offsetY = 0
-            dot.velocityX = 0
-            dot.velocityY = 0
+            dot.clearDisplacement()
         }
     }
 
@@ -291,10 +276,9 @@ extension TrackpadDotField {
             var offsetX = 0.0
             var offsetY = 0.0
             if !isReducedMotion, distance > 0.001 {
-                let normalized = Double(distance / radius)
-                let lens = configuration.pressLensStrength * normalized * (1.0 - normalized * normalized)
-                offsetX = Double(deltaX / distance) * lens
-                offsetY = Double(deltaY / distance) * lens
+                let lens = pressLensOffset(deltaX: deltaX, deltaY: deltaY, distance: distance, presence: 1.0)
+                offsetX = lens.dx
+                offsetY = lens.dy
             }
             samples.append(
                 Self.makeSample(
@@ -306,6 +290,17 @@ extension TrackpadDotField {
             )
         }
         return samples
+    }
+
+    func pressLensOffset(
+        deltaX: CGFloat,
+        deltaY: CGFloat,
+        distance: CGFloat,
+        presence: Double
+    ) -> (dx: Double, dy: Double) {
+        let normalized = Double(distance / configuration.influenceRadius)
+        let lens = configuration.pressLensStrength * presence * normalized * (1.0 - normalized * normalized)
+        return (Double(deltaX / distance) * lens, Double(deltaY / distance) * lens)
     }
 
     static func makeSample(
