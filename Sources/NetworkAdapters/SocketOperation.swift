@@ -83,6 +83,7 @@ private final class SocketOperationFlag: Sendable {
 public func withSocketDeadline<Value: Sendable>(
     _ deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
+    onTimeout: (@Sendable () async -> Void)? = nil,
     operation: @escaping @Sendable () async throws -> Value
 ) async throws(NetworkAdapterError) -> Value {
     if Task.isCancelled {
@@ -90,6 +91,7 @@ public func withSocketDeadline<Value: Sendable>(
         throw .connectionClosed
     }
     guard deadline > ContinuousClock.now else {
+        await onTimeout?()
         await abortAndClose(lifetime)
         throw .requestTimedOut
     }
@@ -97,6 +99,7 @@ public func withSocketDeadline<Value: Sendable>(
     let result = await runSocketDeadlineRace(
         deadline: deadline,
         lifetime: lifetime,
+        onTimeout: onTimeout,
         operation: operation
     )
     switch result {
@@ -115,11 +118,12 @@ public func withSocketDeadline<Value: Sendable>(
 func sendWithSocketDeadline(
     _ deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
+    onTimeout: (@Sendable () async -> Void)? = nil,
     send: @escaping @Sendable () async throws -> Void
 ) async throws(NetworkAdapterError) {
     let isTaken = SocketOperationFlag()
     do throws(NetworkAdapterError) {
-        try await withSocketDeadline(deadline, lifetime: lifetime) {
+        try await withSocketDeadline(deadline, lifetime: lifetime, onTimeout: onTimeout) {
             try await send()
             isTaken.set()
         }
@@ -138,6 +142,7 @@ private func abortAndClose(_ lifetime: any SocketLifetime) async {
 private func runSocketDeadlineRace<Value: Sendable>(
     deadline: ContinuousClock.Instant,
     lifetime: any SocketLifetime,
+    onTimeout: (@Sendable () async -> Void)?,
     operation: @escaping @Sendable () async throws -> Value
 ) async -> Result<Value, NetworkAdapterError> {
     let didTimeOut = SocketOperationFlag()
@@ -150,6 +155,7 @@ private func runSocketDeadlineRace<Value: Sendable>(
                 do {
                     try await Task.sleep(until: deadline, clock: .continuous)
                     didTimeOut.set()
+                    await onTimeout?()
                     lifetime.abort()
                 } catch {}
                 return .timedOut

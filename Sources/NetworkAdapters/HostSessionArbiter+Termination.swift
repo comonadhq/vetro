@@ -355,15 +355,22 @@ extension HostSessionArbiter {
         lifetime.register(abort: { Task { await channel.close() } })
         let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         do throws(NetworkAdapterError) {
-            try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
-                if let interceptor {
-                    try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+            try await sendWithSocketDeadline(
+                deadline,
+                lifetime: lifetime,
+                onTimeout: { [weak self] in
+                    await self?.terminateSession(sessionID, cause: .requestTimedOut)
+                },
+                send: {
+                    if let interceptor {
+                        try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                            try await channel.sendEncryptedFrame(ciphertext)
+                        }
+                    } else {
                         try await channel.sendEncryptedFrame(ciphertext)
                     }
-                } else {
-                    try await channel.sendEncryptedFrame(ciphertext)
                 }
-            }
+            )
             return .success(())
         } catch {
             return .failure(error)

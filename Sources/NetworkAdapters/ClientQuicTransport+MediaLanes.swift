@@ -201,15 +201,22 @@ extension ClientQuicTransport {
         lifetime.register(abort: { Task { await activeChannel.close() } })
         let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         do throws(NetworkAdapterError) {
-            try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
-                if let interceptor {
-                    try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+            try await sendWithSocketDeadline(
+                deadline,
+                lifetime: lifetime,
+                onTimeout: { [weak self] in
+                    await self?.terminateSession(expectedSessionID, cause: .requestTimedOut)
+                },
+                send: {
+                    if let interceptor {
+                        try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                            try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
+                        }
+                    } else {
                         try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
                     }
-                } else {
-                    try await activeChannel.sendLengthPrefixedCiphertext(ciphertext)
                 }
-            }
+            )
             return .success(())
         } catch {
             return .failure(error)
