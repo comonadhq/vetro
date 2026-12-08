@@ -147,11 +147,6 @@ public struct MediaLaneQueues: Equatable, Sendable {
         audioBytes = 0
     }
 
-    public mutating func flushBulk() {
-        bulk.removeAll()
-        bulkBytes = 0
-    }
-
     public mutating func removeAll() {
         video.removeAll()
         audio.removeAll()
