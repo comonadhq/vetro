@@ -1,21 +1,60 @@
 import { faqs, faqAnswerText } from "@/lib/faq";
-import { guidePath, type Guide } from "@/lib/guides";
+import { guidePath, guidePublished, guideUpdated, guides, type Guide } from "@/lib/guides";
 import { site } from "@/lib/site";
 
-const published = "2026-12-05T00:00:00+00:00";
+export const organizationId = "https://comonad.co.uk/#org";
+export const websiteId = `${site.url}/#website`;
+export const appId = `${site.url}/#app`;
+
+const isoDate = (day: string) => `${day}T00:00:00+00:00`;
+
+export function organizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": organizationId,
+    name: "Comonad Limited",
+    url: site.comonadUrl,
+    description: site.entityDefinition,
+    logo: `${site.url}/apple-icon.png`,
+    sameAs: ["https://github.com/comonadhq"],
+  };
+}
+
+export function websiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": websiteId,
+    name: "Vetro",
+    alternateName: ["Vetro for Mac", site.appStoreName],
+    url: site.url,
+    inLanguage: "en-GB",
+    description: site.entityDefinition,
+    publisher: { "@id": organizationId },
+  };
+}
 
 export function softwareApplicationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": appId,
     name: site.productName,
-    alternateName: site.name,
+    alternateName: [site.name, site.appStoreName],
     applicationCategory: "UtilitiesApplication",
+    applicationSubCategory: "Remote desktop",
     operatingSystem: "macOS 26 or later",
     softwareVersion: site.version,
     url: site.url,
-    description: site.description,
-    downloadUrl: site.dmgUrl,
+    image: `${site.url}/opengraph-image`,
+    screenshot: [
+      `${site.url}/screens/client-workspace-trackpad-light.webp`,
+      `${site.url}/screens/host-remote-access-light.webp`,
+      `${site.url}/screens/ipad-workspace-keyboard-light.webp`,
+    ],
+    description: site.entityDefinition,
+    downloadUrl: site.releaseUrl,
     license: "https://opensource.org/licenses/MIT",
     isAccessibleForFree: true,
     offers: [
@@ -24,12 +63,16 @@ export function softwareApplicationJsonLd() {
         name: "Vetro for Mac, free tier",
         price: "0",
         priceCurrency: "USD",
+        url: site.url,
+        availability: "https://schema.org/InStock",
       },
       {
         "@type": "Offer",
         name: "Vetro Personal, yearly",
         price: "15.99",
         priceCurrency: "USD",
+        url: site.url,
+        availability: "https://schema.org/InStock",
         priceSpecification: {
           "@type": "UnitPriceSpecification",
           price: "15.99",
@@ -43,27 +86,22 @@ export function softwareApplicationJsonLd() {
         name: "Vetro Personal, one-off",
         price: "39.99",
         priceCurrency: "USD",
+        url: site.url,
+        availability: "https://schema.org/InStock",
       },
     ],
     featureList: [
       "Control your Mac from iPhone or iPad",
       "Works on home Wi-Fi with no router port",
-      "Built-in Tailscale with no separate Tailscale app",
-      "End-to-end encrypted on your Mac",
-      "Vetro Display virtual Retina screen and Focus Window",
+      "Built-in Tailscale and Cloudflare Tunnel",
+      "End-to-end encrypted",
       "Open source under the MIT licence",
+      "Dictation, Mac sound, clipboard and file transfer",
+      "CPU, memory and disk readings, clean-up and app removal",
+      "Keep awake, sleep and lock",
     ],
-    author: {
-      "@type": "Organization",
-      name: "Comonad Limited",
-      url: site.comonadUrl,
-    },
-    publisher: {
-      "@type": "Organization",
-      name: "Comonad Limited",
-      url: site.comonadUrl,
-    },
-    sameAs: [site.githubUrl],
+    author: { "@id": organizationId },
+    publisher: { "@id": organizationId },
   };
 }
 
@@ -83,7 +121,48 @@ export function faqPageJsonLd() {
 }
 
 export function homeJsonLd() {
-  return [softwareApplicationJsonLd(), faqPageJsonLd()];
+  return [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd(), faqPageJsonLd()];
+}
+
+export function guidesIndexJsonLd() {
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Mac remote control guides",
+      description: site.entityDefinition,
+      url: `${site.url}/guides`,
+      inLanguage: "en-GB",
+      isPartOf: { "@id": websiteId },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: guides.map((guide, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: guide.title,
+          url: `${site.url}${guidePath(guide.slug)}`,
+        })),
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: site.productName,
+          item: site.url,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Guides",
+          item: `${site.url}/guides`,
+        },
+      ],
+    },
+  ];
 }
 
 export function guideJsonLd(guide: Guide) {
@@ -94,26 +173,16 @@ export function guideJsonLd(guide: Guide) {
       "@type": "TechArticle",
       headline: guide.title,
       description: guide.description,
-      datePublished: published,
-      dateModified: published,
+      datePublished: isoDate(guidePublished(guide)),
+      dateModified: isoDate(guideUpdated(guide)),
       inLanguage: "en-GB",
+      image: `${url}/opengraph-image`,
       url,
       mainEntityOfPage: url,
-      author: {
-        "@type": "Organization",
-        name: "Comonad Limited",
-        url: site.comonadUrl,
-      },
-      publisher: {
-        "@type": "Organization",
-        name: "Comonad Limited",
-        url: site.comonadUrl,
-      },
-      isPartOf: {
-        "@type": "WebSite",
-        name: site.productName,
-        url: site.url,
-      },
+      about: { "@id": appId },
+      author: { "@id": organizationId },
+      publisher: { "@id": organizationId },
+      isPartOf: { "@id": websiteId },
     },
     {
       "@context": "https://schema.org",

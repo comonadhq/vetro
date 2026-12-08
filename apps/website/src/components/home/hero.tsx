@@ -58,7 +58,6 @@ export function Hero() {
                   darkSrc="/screens/host-remote-access-dark.webp"
                   height={1586}
                   lightSrc="/screens/host-remote-access-light.webp"
-                  priority
                   sizes="(min-width: 768px) 620px, 100vw"
                   width={1280}
                 />

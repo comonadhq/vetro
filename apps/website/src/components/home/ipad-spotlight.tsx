@@ -8,8 +8,10 @@ export function IpadSpotlight() {
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             {ipadHeading}
-            <span className="mt-2 block font-medium text-muted-foreground">{ipadSubheading}</span>
           </h2>
+          <p className="mt-2 text-xl leading-snug font-medium text-balance text-muted-foreground sm:text-2xl">
+            {ipadSubheading}
+          </p>
         </div>
 
         <div className="mx-auto mt-12 max-w-3xl">

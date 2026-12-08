@@ -5,7 +5,16 @@ import { notFound } from "next/navigation";
 import { DownloadForMac } from "@/components/download-for-mac";
 import { JsonLd } from "@/components/json-ld";
 import { RichText } from "@/components/rich-text";
-import { guideBySlug, guidePath, guides, type GuideBlock } from "@/lib/guides";
+import {
+  formatUpdated,
+  guideBySlug,
+  guideLimitsHeading,
+  guidePath,
+  guideStepsHeading,
+  guideUpdated,
+  guides,
+  type GuideBlock,
+} from "@/lib/guides";
 import { guideJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
 
@@ -31,7 +40,7 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
   });
 }
 
-function GuideBlockView({ block }: { readonly block: GuideBlock }) {
+function GuideBlockView({ block, slug }: { readonly block: GuideBlock; readonly slug: string }) {
   switch (block.kind) {
     case "answer":
       return (
@@ -51,7 +60,7 @@ function GuideBlockView({ block }: { readonly block: GuideBlock }) {
     case "steps":
       return (
         <div>
-          <h2 className="text-2xl tracking-tight">Steps</h2>
+          <h2 className="text-2xl tracking-tight">{guideStepsHeading(slug)}</h2>
           <ol className="mt-4 list-decimal space-y-4 pl-5 text-base leading-7 text-muted-foreground">
             {block.items.map((runs, index) => (
               <li key={index}>
@@ -64,7 +73,7 @@ function GuideBlockView({ block }: { readonly block: GuideBlock }) {
     case "limits":
       return (
         <div>
-          <h2 className="text-2xl tracking-tight">Limits</h2>
+          <h2 className="text-2xl tracking-tight">{guideLimitsHeading(slug)}</h2>
           <p className="mt-3 text-base leading-7 text-muted-foreground">
             <RichText runs={block.runs} />
           </p>
@@ -73,7 +82,7 @@ function GuideBlockView({ block }: { readonly block: GuideBlock }) {
     case "next":
       return (
         <div>
-          <h2 className="text-2xl tracking-tight">Next</h2>
+          <h2 className="text-2xl tracking-tight">Related guides</h2>
           <ul className="mt-3 space-y-2 text-base leading-7">
             {block.links.map((item) => (
               <li key={item.href}>
@@ -108,9 +117,10 @@ export default async function GuidePage({ params }: GuidePageProps) {
         </Link>
       </p>
       <h1 className="mt-3 text-4xl tracking-tight text-balance">{guide.title}</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Updated {formatUpdated(guideUpdated(guide))}</p>
       <div className="mt-8 space-y-8">
         {guide.blocks.map((block, index) => (
-          <GuideBlockView block={block} key={index} />
+          <GuideBlockView block={block} key={index} slug={guide.slug} />
         ))}
       </div>
       <div className="mt-10">

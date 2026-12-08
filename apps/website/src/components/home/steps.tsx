@@ -12,14 +12,14 @@ const accentStyles = {
     link: "text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300",
   },
   amber: {
-    icon: "text-amber-600 dark:text-amber-400",
-    emphasis: "text-amber-600 dark:text-amber-400",
-    link: "text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300",
+    icon: "text-amber-800 dark:text-amber-300",
+    emphasis: "text-amber-800 dark:text-amber-300",
+    link: "text-amber-800 hover:text-amber-950 dark:text-amber-300 dark:hover:text-amber-200",
   },
   teal: {
-    icon: "text-teal-600 dark:text-teal-400",
-    emphasis: "text-teal-600 dark:text-teal-400",
-    link: "text-teal-600 hover:text-teal-700 dark:text-teal-400 dark:hover:text-teal-300",
+    icon: "text-teal-800 dark:text-teal-300",
+    emphasis: "text-teal-800 dark:text-teal-300",
+    link: "text-teal-800 hover:text-teal-950 dark:text-teal-300 dark:hover:text-teal-200",
   },
 } as const satisfies Record<Step["accent"], { readonly icon: string; readonly emphasis: string; readonly link: string }>;
 
@@ -46,8 +46,10 @@ export function Steps() {
         <div className="max-w-3xl">
           <h2 className="text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             {stepsHeading}
-            <span className="block font-medium text-muted-foreground">{stepsAccentHeading}</span>
           </h2>
+          <p className="mt-2 text-3xl leading-[1.08] font-medium tracking-tight text-balance text-muted-foreground sm:text-5xl">
+            {stepsAccentHeading}
+          </p>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">{stepsIntro}</p>
         </div>
 

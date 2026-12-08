@@ -11,8 +11,9 @@ import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
 import { curious, plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
-import { guides } from "@/lib/guides";
-import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
+import { formatUpdated, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
+import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
+import { llmsTxt } from "@/lib/llms";
 import { socialMetadata } from "@/lib/metadata";
 import {
   heroBeta,
@@ -21,7 +22,6 @@ import {
   macAppTabs,
   problems,
   showcaseSlides,
-  specsLater,
   specsRows,
   steps,
 } from "@/lib/page-copy";
@@ -131,26 +131,36 @@ test("faq json-ld matches the visible answer text", () => {
   }
 });
 
-test("coming in 1.0 is removed everywhere, and later is only on wake answers [control:site-faq-labels]", () => {
-  const laterQuestions = ["Can I wake, sleep or lock the Mac?", "Does my Mac need to be on?"];
+test("feature answers have no release-status label [control:site-faq-labels]", () => {
+  const shipped = [
+    "Can I dictate, hear Mac sound, share the clipboard or send files?",
+    "Can I check Mac load or clear caches safely?",
+    "Can I keep my Mac awake, or sleep or lock it?",
+  ];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
     assert.doesNotMatch(answer, /Coming in 1\.0/, item.question);
-    if (laterQuestions.includes(item.question)) {
-      assert.match(answer, /Later/, item.question);
-    } else {
-      assert.doesNotMatch(answer, /Later/, item.question);
+    assert.doesNotMatch(answer, /Later You can/, item.question);
+    assert.doesNotMatch(answer, /\bLater\b/, item.question);
+    if (shipped.includes(item.question)) {
+      assert.match(answer, /^Yes\./, item.question);
     }
   }
   const files = walk("src").filter((file) => (file.endsWith(".ts") || file.endsWith(".tsx")) && !file.endsWith(".test.tsx"));
   for (const file of files) {
-    assert.doesNotMatch(readFileSync(file, "utf8"), /Coming in 1\.0/i, file);
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(source, /Coming in 1\.0/i, file);
+    assert.doesNotMatch(source, /no telemetry/i, file);
+    assert.doesNotMatch(source, /Native speed/, file);
+    assert.doesNotMatch(source, /fast trackpad/i, file);
   }
-  const wakeSpec = specsRows.find((row) => row.label === "Planned later");
-  assert.equal(wakeSpec?.availability, "later");
-  for (const slide of showcaseSlides) {
-    assert.doesNotMatch(slide.body, /Coming in 1\.0/);
-  }
+  assert.equal(
+    specsRows.find((row) => row.label === "Planned later"),
+    undefined,
+  );
+  const jsonLd = JSON.stringify(faqPageJsonLd());
+  assert.doesNotMatch(jsonLd, /Later You can/);
+  assert.doesNotMatch(jsonLd, /Coming in 1\.0/);
 });
 
 type LabelledCopy = { readonly text: string; readonly availability: unknown };
@@ -189,7 +199,7 @@ function laterCopy(value: unknown): string[] {
   return Object.values(value).flatMap(laterCopy);
 }
 
-test("Tailscale copy has no label, and each wake line says Later and names the same network [control:site-feature-labels]", () => {
+test("version 1.0 features have no availability label, and wake is not offered [control:site-feature-labels]", () => {
   const copy = labelledCopy([
     heroLead,
     problems,
@@ -204,18 +214,19 @@ test("Tailscale copy has no label, and each wake line says Later and names the s
   ]);
   const wake = copy.filter((item) => /\bwake\b/i.test(item.text));
   const tailscale = copy.filter((item) => /\bTailscale\b/.test(item.text));
-  assert.ok(wake.length > 0);
+  assert.equal(wake.length, 0);
   assert.ok(tailscale.length > 0);
-  for (const item of wake) {
-    assert.equal(item.availability, "later", item.text);
+  for (const item of copy) {
+    assert.equal(item.availability, undefined, item.text);
   }
   for (const item of tailscale) {
     assert.equal(item.availability, undefined, item.text);
   }
-  assert.match(specsLater, /\bwake\b/i);
   const specs = visibleText(renderToStaticMarkup(<Specs />));
   assert.doesNotMatch(specs, /Coming in 1\.0/);
-  assert.ok(specs.includes(`Later ${specsLater}`), specs);
+  assert.doesNotMatch(specs, /\bLater\b/);
+  assert.match(specs, /keep awake while connected, sleep and lock/);
+  assert.match(specs, /On-device voice dictation/);
   const laterLines = laterCopy([
     heroLead,
     problems,
@@ -228,17 +239,8 @@ test("Tailscale copy has no label, and each wake line says Later and names the s
     guides,
     specsRows,
   ]);
-  assert.ok(laterLines.length > 0);
-  for (const line of [...laterLines, specsLater]) {
-    assert.match(line, /\bwake\b/i, line);
-    assert.match(line, /\bsame network\b/, line);
-  }
-  for (const block of [...problems, ...showcaseSlides, ...macAppTabs, ...faqs, ...guides]) {
-    const words = copyStrings(block).join(" ");
-    if (/\bTailscale\b/.test(words)) {
-      assert.doesNotMatch(words, /\bwake\b/i, words.slice(0, 80));
-    }
-  }
+  assert.equal(laterLines.length, 0);
+  assert.match(specs, new RegExp(site.entityDefinition.slice(0, 40)));
 });
 
 test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
@@ -274,8 +276,26 @@ test("the four guides are in the sitemap with their own titles", () => {
   }
   assert.equal(
     guides.find((guide) => guide.slug === "use-mac-without-opening-router-ports")?.documentTitle,
-    "Remote control your Mac without opening a router port | Vetro for Mac",
+    "Use your Mac remotely with no router ports | Vetro",
   );
+  for (const guide of guides) {
+    assert.ok(guide.documentTitle.length <= 60, `${guide.slug} ${guide.documentTitle.length}`);
+    assert.equal(guideUpdated(guide), "2026-12-08");
+    assert.notEqual(guideStepsHeading(guide.slug), "Steps");
+    assert.notEqual(guideStepsHeading(guide.slug), "Limits");
+  }
+  const meta = socialMetadata({
+    title: "Mac remote control guides | Vetro for Mac",
+    description: "How to control your Mac from an iPhone or iPad with Vetro: install, pair, reach it away from home, headless Mac minis and encryption.",
+    path: "/guides",
+  });
+  const images = meta.openGraph && "images" in meta.openGraph ? meta.openGraph.images : undefined;
+  assert.ok(Array.isArray(images));
+  const image = images[0];
+  assert.equal(typeof image === "object" && image && "width" in image ? image.width : undefined, 1200);
+  assert.equal(typeof image === "object" && image && "height" in image ? image.height : undefined, 630);
+  const twitterImages = meta.twitter?.images;
+  assert.equal(Array.isArray(twitterImages) ? twitterImages[0] : twitterImages, "/guides/twitter-image");
   assert.equal(
     guides.find((guide) => guide.slug === "do-i-need-tailscale")?.description,
     "Not at home. Vetro uses your Wi-Fi on your own network. Away from home, sign in to Tailscale in Vetro. Vetro Personal adds a Cloudflare Tunnel.",
@@ -291,6 +311,10 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
     /plug in a screen/i,
     /24\.99|49\.99|[^0-9]7\.99|14\.99/,
     /[^0-9]9\.99|Tunnels plan/i,
+    /no telemetry/i,
+    /Native speed/,
+    /fast trackpad/i,
+    /Coming in 1\.0/i,
   ];
   for (const file of files) {
     if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {
@@ -390,4 +414,46 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
   assert.match(credit, /trademarks of Apple Inc\., registered in the U\.S\. and other countries and regions/);
   assert.match(credit, /Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc\./);
   assert.match(credit, /Tailscale is a trademark of Tailscale Inc\./);
+});
+
+test("llms files, sitemap dates, language and structured data stay in sync", () => {
+  const llms = llmsTxt();
+  for (const guide of guides) {
+    assert.match(llms, new RegExp(guide.slug));
+  }
+  assert.doesNotMatch(llms, /Coming in 1\.0/);
+  assert.doesNotMatch(llms, /Later You can/);
+  assert.doesNotMatch(llms, /no telemetry/i);
+  assert.match(llms, /\$15\.99/);
+  assert.match(llms, /\$39\.99/);
+  const entries = sitemap();
+  const lastModDay = (value: Date | string | undefined) => {
+    if (value instanceof Date) {
+      return value.toISOString().slice(0, 10);
+    }
+    return typeof value === "string" ? value.slice(0, 10) : "";
+  };
+  assert.ok(entries.every((entry) => entry.lastModified instanceof Date));
+  assert.equal(lastModDay(entries[0]?.lastModified), site.homeUpdated);
+  assert.ok(entries.every((entry) => lastModDay(entry.lastModified) !== "2026-12-05"));
+  const iphone = guides.find((guide) => guide.slug === "control-mac-from-iphone");
+  const added = guides.find((guide) => guide.slug === "cant-connect-to-my-mac");
+  assert.ok(iphone);
+  assert.ok(added);
+  assert.equal(guidePublished(iphone), "2026-12-05");
+  assert.equal(guidePublished(added), "2026-12-08");
+  assert.equal(formatUpdated("2026-12-08"), "8 December 2026");
+  const layout = readFileSync("src/app/layout.tsx", "utf8");
+  assert.match(layout, /lang="en-GB"/);
+  const graph = homeJsonLd();
+  const types = graph.map((node) => node["@type"]);
+  assert.ok(types.includes("Organization"));
+  assert.ok(types.includes("WebSite"));
+  assert.ok(types.includes("SoftwareApplication"));
+  assert.equal("aggregateRating" in (graph.find((node) => node["@type"] === "SoftwareApplication") ?? {}), false);
+  assert.match(readFileSync("src/app/guides/page.tsx", "utf8"), /ItemList|guidesIndexJsonLd/);
+  assert.match(readFileSync("src/app/guides/[slug]/page.tsx", "utf8"), /Updated /);
+  assert.equal(site.appStoreName, "Vetro: Mac Remote Control");
+  assert.match(heroBeta, /Vetro: Mac Remote Control/);
+  assert.match(heroBeta, /isn't on the App Store yet/);
 });

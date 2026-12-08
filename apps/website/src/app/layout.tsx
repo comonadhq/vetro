@@ -1,6 +1,6 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/site-footer";
@@ -9,6 +9,10 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { site } from "@/lib/site";
 
 import "./globals.css";
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -31,11 +35,13 @@ export const metadata: Metadata = {
     title: site.title,
     description: site.description,
     locale: "en_GB",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: site.title }],
   },
   twitter: {
     card: "summary_large_image",
     title: site.title,
     description: site.description,
+    images: ["/twitter-image"],
   },
   robots: {
     index: true,
@@ -47,7 +53,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
   return (
     <html
       className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
-      lang="en"
+      lang="en-GB"
       suppressHydrationWarning
     >
       <body className="min-h-full bg-background font-sans text-foreground">

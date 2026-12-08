@@ -15,8 +15,10 @@ export function DownloadBand() {
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             {downloadHeading}
-            <span className="mt-2 block font-medium text-muted-foreground">{downloadSubheading}</span>
           </h2>
+          <p className="mt-2 text-xl leading-snug font-medium text-balance text-muted-foreground sm:text-2xl">
+            {downloadSubheading}
+          </p>
           <p className="mt-3 text-base leading-7 text-muted-foreground">{downloadBody}</p>
         </div>
 

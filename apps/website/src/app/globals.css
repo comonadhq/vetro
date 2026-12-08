@@ -50,61 +50,17 @@
   }
 }
 
-@keyframes hero-shimmer {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 100% 50%;
-  }
-}
-
 .hero-accent {
-  background: linear-gradient(
-    105deg,
-    #1d4ed8 0%,
-    #4f46e5 28%,
-    #0284c7 58%,
-    #0d9488 84%,
-    #1d4ed8 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-bottom: 0.06em;
-  animation: hero-shimmer 10s ease-in-out infinite alternate;
+  color: #1d4ed8;
 }
 
 .dark .hero-accent {
-  background: linear-gradient(
-    105deg,
-    #93c5fd 0%,
-    #c4b5fd 28%,
-    #7dd3fc 58%,
-    #5eead4 84%,
-    #93c5fd 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #93c5fd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) .hero-accent {
-    background: linear-gradient(
-      105deg,
-      #93c5fd 0%,
-      #c4b5fd 28%,
-      #7dd3fc 58%,
-      #5eead4 84%,
-      #93c5fd 100%
-    );
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: #93c5fd;
   }
 }
 

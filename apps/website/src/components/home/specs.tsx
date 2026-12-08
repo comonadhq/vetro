@@ -1,11 +1,13 @@
 import { AvailabilityBadge } from "@/components/availability-badge";
 import { specsHeading, specsRows } from "@/lib/page-copy";
+import { site } from "@/lib/site";
 
 export function Specs() {
   return (
     <section className="border-b border-border py-20 md:py-28" id="specs">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
         <h2 className="text-3xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">{specsHeading}</h2>
+        <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">{site.entityDefinition}</p>
         <dl className="mt-10 border-t border-border">
           {specsRows.map((row) => (
             <div

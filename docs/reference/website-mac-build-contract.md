@@ -14,14 +14,12 @@ It maps the criteria of that change to automated controls.
 
 ## Feature labels
 
-- A label is one `Availability` value, `"later"` (`apps/website/src/lib/rich-text.ts`).
-- `availabilityLabels` gives the text `"Later"` for features planned after version 1.0.
-- `AvailabilityBadge` shows that text (`apps/website/src/components/availability-badge.tsx`).
-- The app is not released yet, so the site shows features of version 1.0 with no `"Coming in 1.0"` badge.
-- Tailscale sign-in, sleep, lock, keep awake, Mac load, clean-up, dictation, audio, file drop and clipboard carry no availability label.
-- Wake is not in version 1.0, as the B14 brief and index question 3 say. Each line about wake shows `"Later"`.
-- B18 plans wake on the same network only. Each `"Later"` line names the same network. A scene, an FAQ answer or a guide that names Tailscale does not offer wake.
-- The copy test makes sure that `"Coming in 1.0"` does not appear on the site. Each Tailscale line has no label, each wake line has `"later"`, and each `"later"` line names the same network [criterion:SITE-LABEL-1].
+- The site is the public page for the 1.0 release. It does not put `"Coming in 1.0"` or `"Later"` on a feature.
+- Dictation, Mac sound, clipboard, file transfer, CPU, memory and disk readings, clean-up, app removal, keep awake, sleep and lock are written as available. None of them carries an availability label.
+- Wake stays out of the page. Index decision D21 keeps wake in M4, so the site does not offer it and does not label it.
+- `availabilityLabels` still defines `"Later"` (`apps/website/src/lib/rich-text.ts`) so a future line can use it. No current line does.
+- The copy test makes sure that `"Coming in 1.0"`, `"Later You can"` and a wake offer do not appear, and that Tailscale lines have no label [criterion:SITE-LABEL-1].
+- The iOS App Store name, decided on 8 December 2026, is `Vetro: Mac Remote Control`. The subtitle is `Trackpad & keyboard, encrypted`. The website quotes that name where it talks about the App Store listing. Bundle display names are unchanged.
 
 ## Trademark credit
 

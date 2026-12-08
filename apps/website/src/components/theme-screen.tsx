@@ -22,13 +22,42 @@ export function ThemeScreen({
   readonly priority?: boolean;
   readonly className?: string;
 }) {
+  if (priority) {
+    return (
+      <>
+        <link as="image" fetchPriority="high" href={lightSrc} media="(prefers-color-scheme: light)" rel="preload" />
+        <link as="image" fetchPriority="high" href={darkSrc} media="(prefers-color-scheme: dark)" rel="preload" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          alt={alt}
+          className={cn("block h-auto w-full dark:hidden", className)}
+          decoding="async"
+          fetchPriority="high"
+          height={height}
+          src={lightSrc}
+          width={width}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          alt={alt}
+          className={cn("hidden h-auto w-full dark:block", className)}
+          decoding="async"
+          fetchPriority="low"
+          height={height}
+          loading="lazy"
+          src={darkSrc}
+          width={width}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <Image
         alt={alt}
         className={cn("block h-auto w-full dark:hidden", className)}
         height={height}
-        priority={priority}
         sizes={sizes}
         src={lightSrc}
         width={width}
@@ -37,7 +66,6 @@ export function ThemeScreen({
         alt={alt}
         className={cn("hidden h-auto w-full dark:block", className)}
         height={height}
-        priority={priority}
         sizes={sizes}
         src={darkSrc}
         width={width}
