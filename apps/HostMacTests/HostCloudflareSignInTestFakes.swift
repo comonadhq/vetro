@@ -146,6 +146,22 @@ struct BlockingCloudflaredSignInProvisioner: CloudflaredSignInProvisioning {
     }
 }
 
+struct GatedProvisionedSignInProvisioner: CloudflaredSignInProvisioning {
+    let gate: HostTestPauseGate
+    let result: CloudflareProvisionedTunnel
+
+    func signInAndProvision(
+        preferredSubdomain _: CloudflareTunnelName,
+        onSignInURL _: @escaping @Sendable (URL) async -> Void,
+        onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
+    ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
+        await onPhaseChange(.awaitingBrowserSignIn(signInURL: nil))
+        await gate.pauseOnce()
+        await onPhaseChange(.provisioningTunnel)
+        return result
+    }
+}
+
 struct GatedBinaryProvider: CloudflaredBinaryProviding {
     let gate: HostTestPauseGate
 

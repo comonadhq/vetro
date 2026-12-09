@@ -1,0 +1,68 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import InputEngine
+import NetworkAdapters
+import Testing
+import TransportCore
+@testable import VetroHost
+
+@MainActor
+@Suite("Host Cloudflare Sign-In Concurrency and Policy Edge Cases", .serialized)
+struct HostCloudflareSignInEdgeTests {
+    @Test("Sign-in rejects an incomplete Access draft without starting the tunnel or saving empty Access fields")
+    func signInRejectsIncompleteAccessDraftWithoutStartingOrSaving() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "aaaa1111-2222-3333-4444-555566667777",
+            accountTag: "acct-s12",
+            secretByte: 0x12
+        )
+        let provisioner = StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned))
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: provisioner
+        )
+        controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = ""
+
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        #expect(provisioner.callCount == 0)
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
+        #expect(controller.errorMessage(in: .tunnel)?.contains("Audience") == true)
+        #expect(try configStore.loadConfig() == nil)
+        #expect(try configStore.loadLocalCredentials() == nil)
+        #expect(runner.launches.isEmpty)
+
+        controller.cloudflareState.accessTeamDomain = ""
+        controller.cloudflareState.accessAudience = ""
+        let gate = HostTestPauseGate()
+        let gatedController = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: GatedProvisionedSignInProvisioner(gate: gate, result: provisioned)
+        )
+        let signInTask = Task { @MainActor in
+            await gatedController.signInToCloudflare(loopbackPort: 0)
+        }
+        await gate.waitUntilPaused()
+        gatedController.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        gatedController.cloudflareState.accessAudience = ""
+        await gate.release()
+        await signInTask.value
+        defer { Task { await gatedController.stopHosting() } }
+
+        #expect(gatedController.cloudflareState.activeRoute == nil)
+        #expect(gatedController.cloudflareState.signInState == .failed(.tunnelStartFailed))
+        #expect(gatedController.errorMessage(in: .tunnel)?.contains("Audience") == true)
+        #expect(try configStore.loadConfig() == nil)
+        #expect(runner.launches.isEmpty)
+    }
+}

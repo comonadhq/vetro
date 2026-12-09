@@ -64,18 +64,13 @@ extension HostSessionController {
         }
     }
 
-    func optionalDraftAccessSnapshot() -> ValidatedCloudflareAccessSnapshot? {
-        let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
-        let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !domain.isEmpty, !audience.isEmpty else {
+    func optionalDraftAccessSnapshot() throws(NetworkAdapterError) -> ValidatedCloudflareAccessSnapshot? {
+        guard let policy = try draftCloudflareAccessPolicy() else {
             return nil
         }
+        let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+        let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
         let emails = Array(Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)).sorted()
-        let policy = CloudflareAccessPolicy(
-            teamDomain: domain,
-            requiredAudience: audience,
-            allowedEmails: emails.isEmpty ? nil : Set(emails)
-        )
         return ValidatedCloudflareAccessSnapshot(
             teamDomain: domain,
             audience: audience,
@@ -85,7 +80,7 @@ extension HostSessionController {
     }
 
     func requiredDraftAccessSnapshot() throws(NetworkAdapterError) -> ValidatedCloudflareAccessSnapshot {
-        guard let snapshot = optionalDraftAccessSnapshot() else {
+        guard let snapshot = try optionalDraftAccessSnapshot() else {
             let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)

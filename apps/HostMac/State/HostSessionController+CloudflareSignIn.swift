@@ -26,6 +26,12 @@ extension HostSessionController {
     ) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        do {
+            _ = try optionalDraftAccessSnapshot()
+        } catch {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+            return
+        }
         guard let provisioner = cloudflaredSignInProvisioner else {
             cloudflareState.signInState = .failed(.cloudflaredUnavailable)
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
@@ -275,24 +281,24 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
             return
         }
-        let accessSnapshot = optionalDraftAccessSnapshot()
-        let summary = CloudflareManagedTunnelSummary(
-            tunnelID: provisioned.tunnelID,
-            tunnelName: provisioned.tunnelName,
-            hostname: validatedHost.rawValue,
-            zoneName: provisioned.zoneName,
-            accessConfigured: accessSnapshot != nil,
-            accessCapability: provisioned.accessCapability
-        )
-        let request = LocalTunnelStartRequest(
-            summary: summary,
-            hostname: validatedHost,
-            credentials: provisioned.credentials,
-            loopbackPort: loopbackPort,
-            accessSnapshot: accessSnapshot,
-            signInAttemptID: attemptID
-        )
         do {
+            let accessSnapshot = try optionalDraftAccessSnapshot()
+            let summary = CloudflareManagedTunnelSummary(
+                tunnelID: provisioned.tunnelID,
+                tunnelName: provisioned.tunnelName,
+                hostname: validatedHost.rawValue,
+                zoneName: provisioned.zoneName,
+                accessConfigured: accessSnapshot != nil,
+                accessCapability: provisioned.accessCapability
+            )
+            let request = LocalTunnelStartRequest(
+                summary: summary,
+                hostname: validatedHost,
+                credentials: provisioned.credentials,
+                loopbackPort: loopbackPort,
+                accessSnapshot: accessSnapshot,
+                signInAttemptID: attemptID
+            )
             try await startLocallyManagedCloudflareTunnel(request, persistToKeychain: true)
         } catch {
             if isSignInAttemptCurrent(attemptID) {
