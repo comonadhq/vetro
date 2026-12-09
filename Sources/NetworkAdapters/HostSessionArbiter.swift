@@ -220,8 +220,9 @@ public actor HostSessionArbiter {
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
+    var inFlightControlSends: Set<UUID> = []
+    var inFlightControlSendWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var liveSessionIDs: Set<UUID> = []
-    let taintedSendSessions = SessionTaintRegistry()
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]

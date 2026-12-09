@@ -71,43 +71,41 @@ struct HostCareTransportRevocationTests {
         #expect(!receivedRevokedFrame)
     }
 
-    @Test("Post-encrypt revocation while Session is displaced prevents rollback from restoring it before teardown")
+    @Test("Rollback waits for in-flight encrypted send and never restores a submit-refused displaced Session")
     func displacedSessionRevokedAfterEncryptIsNotRestoredOnReconnectFailure() async throws {
+        try await assertRollbackWaitsAndDropsDisplacedSession(failWithSocketError: false)
+    }
+
+    @Test("Rollback waits for in-flight encrypted send and never restores a socket-failed displaced Session")
+    func displacedSessionSocketErrorAfterEncryptIsNotRestoredOnReconnectFailure() async throws {
+        try await assertRollbackWaitsAndDropsDisplacedSession(failWithSocketError: true)
+    }
+
+    private func assertRollbackWaitsAndDropsDisplacedSession(failWithSocketError: Bool) async throws {
         let fixture = await makePairedArbiter(heartbeat: .default)
         let server = HostQuicServer(arbiter: fixture.arbiter)
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
 
-        let first = ClientQuicTransport(clientStaticKey: fixture.clientKey)
-        _ = try await first.connect(host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey)
+        let (first, firstID) = try await connectNegotiatedQuicClient(fixture: fixture, port: port)
         defer { Task { await first.close() } }
-        let firstID = try #require(await waitForSessionID(on: fixture.arbiter))
-        let hello = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
-        ).encode()
-        try await first.sendFrame(WireFrame(channel: .control, payload: hello))
-        try await waitUntil { fixture.negotiated.withLock { $0.contains(firstID) } }
 
         let writeEntered = LockedFlag()
         let releaseWrite = LockedFlag()
-        let afterSubmitRefused = LockedFlag()
-        let releaseAfterRollback = LockedFlag()
         let readyDeliveryEntered = LockedFlag()
         let submitRefused = LockedFlag()
         await fixture.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
             writeEntered.set()
             await releaseWrite.wait()
+            if failWithSocketError { throw .connectionClosed }
             try await proceed()
-            afterSubmitRefused.set()
-            await releaseAfterRollback.wait()
         }
 
         let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
         let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
         let auth = ControlSendAuthorization(
             isAuthorized: { true },
-            performAuthorizedSubmit: { _ in
-                submitRefused.set()
+            performAuthorizedSubmit: { _ in submitRefused.set()
                 return false
             }
         )
@@ -118,21 +116,48 @@ struct HostCareTransportRevocationTests {
 
         await fixture.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
             readyDeliveryEntered.set()
-            releaseWrite.set()
-            await afterSubmitRefused.wait()
             throw .connectionClosed
         }
 
         let second = ClientQuicTransport(clientStaticKey: fixture.clientKey)
         defer { Task { await second.close() } }
-        _ = try? await second.connect(
-            host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey, timeoutSeconds: 1.0
-        )
+        let reconnectTask = Task {
+            _ = try? await second.connect(
+                host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey, timeoutSeconds: 2.0
+            )
+        }
+        let rollbackWaited = await waitAsync {
+            await fixture.arbiter.inFlightControlSendWaiterCount(for: firstID) == 1
+        }
         #expect(readyDeliveryEntered.isSet == true)
-        #expect(submitRefused.isSet == true)
+        #expect(rollbackWaited == true)
+        releaseWrite.set()
+
+        await reconnectTask.value
         #expect(await fixture.arbiter.activeSessionID == nil)
-        releaseAfterRollback.set()
-        #expect(try await sendTask.value == false)
+        if failWithSocketError {
+            var caughtError = false
+            do { _ = try await sendTask.value } catch { caughtError = true }
+            #expect(caughtError)
+        } else {
+            #expect(submitRefused.isSet == true)
+            #expect(try await sendTask.value == false)
+        }
+    }
+
+    private func connectNegotiatedQuicClient(
+        fixture: PairedArbiterFixture,
+        port: UInt16
+    ) async throws -> (ClientQuicTransport, UUID) {
+        let client = ClientQuicTransport(clientStaticKey: fixture.clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey)
+        let sessionID = try #require(await waitForSessionID(on: fixture.arbiter))
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await waitUntil { fixture.negotiated.withLock { $0.contains(sessionID) } }
+        return (client, sessionID)
     }
 
     private func makePairedArbiter(heartbeat: ControlHeartbeatPolicy) async -> PairedArbiterFixture {
@@ -180,6 +205,17 @@ struct HostCareTransportRevocationTests {
             try? await Task.sleep(for: .milliseconds(5))
         }
         #expect(condition())
+    }
+
+    private func waitAsync(_ condition: @escaping @Sendable () async -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while ContinuousClock.now < deadline {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return await condition()
     }
 }
 

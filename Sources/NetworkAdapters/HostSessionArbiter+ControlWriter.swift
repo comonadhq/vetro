@@ -2,22 +2,6 @@ import CoreProtocol
 import Foundation
 import Synchronization
 
-final class SessionTaintRegistry: Sendable {
-    private let ids = Mutex<Set<UUID>>([])
-
-    func markTainted(_ sessionID: UUID) {
-        ids.withLock { _ = $0.insert(sessionID) }
-    }
-
-    func isTainted(_ sessionID: UUID) -> Bool {
-        ids.withLock { $0.contains(sessionID) }
-    }
-
-    func clear(_ sessionID: UUID) {
-        ids.withLock { _ = $0.remove(sessionID) }
-    }
-}
-
 public struct ControlSendAuthorization: Sendable {
     public let isAuthorized: @Sendable () -> Bool
     public let performAuthorizedSubmit: @Sendable (() -> Void) -> Bool
@@ -62,6 +46,42 @@ private enum SingleHostControlSendOutcome {
 }
 
 extension HostSessionArbiter {
+    func inFlightControlSendWaiterCount(for sessionID: UUID) -> Int {
+        inFlightControlSendWaiters[sessionID]?.count ?? 0
+    }
+
+    func awaitInFlightControlSend(for sessionID: UUID) async {
+        while inFlightControlSends.contains(sessionID) {
+            await withCheckedContinuation { continuation in
+                if !inFlightControlSends.contains(sessionID) {
+                    continuation.resume()
+                } else {
+                    inFlightControlSendWaiters[sessionID, default: []].append(continuation)
+                }
+            }
+        }
+    }
+
+    func finishInFlightControlSend(for sessionID: UUID) {
+        inFlightControlSends.remove(sessionID)
+        let waiters = inFlightControlSendWaiters.removeValue(forKey: sessionID) ?? []
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    func cleanupDisplacedConnection(_ previous: ActiveConnection, clearActive: Bool) async {
+        stopControlWriter(for: previous.id, cause: .connectionClosed)
+        stopFrameDispatchLoop(for: previous.id)
+        liveSessionIDs.remove(previous.id)
+        if clearActive {
+            activeConnection = nil
+        }
+        resumeDisplacementWaiters(for: previous.id)
+        await previous.mediaSender?.closeMedia()
+        await previous.channel.close()
+    }
+
     func enqueueHostControlFrame(
         _ frame: WireFrame,
         forSession sessionID: UUID,
@@ -130,6 +150,7 @@ extension HostSessionArbiter {
 
     private func runHostControlWriter(for sessionID: UUID, writerID: UUID) async {
         defer {
+            finishInFlightControlSend(for: sessionID)
             if controlWriterTasks[sessionID]?.id == writerID {
                 controlWriterTasks.removeValue(forKey: sessionID)
             }
@@ -147,13 +168,16 @@ extension HostSessionArbiter {
             )
             switch outcome {
             case .sent:
+                finishInFlightControlSend(for: sessionID)
                 item.continuation?.resume(returning: .success(true))
             case .revokedAfterEncrypt:
                 await terminateSession(sessionID, cause: .connectionClosed)
+                finishInFlightControlSend(for: sessionID)
                 item.continuation?.resume(returning: .success(false))
                 return
             case let .failed(error):
                 await terminateSession(sessionID, cause: error)
+                finishInFlightControlSend(for: sessionID)
                 item.continuation?.resume(returning: .failure(error))
                 return
             }
@@ -165,8 +189,7 @@ extension HostSessionArbiter {
         forSession sessionID: UUID,
         authorization: ControlSendAuthorization?
     ) async -> SingleHostControlSendOutcome {
-        guard !taintedSendSessions.isTainted(sessionID),
-              var active = activeConnection,
+        guard var active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else { return .failed(.connectionClosed) }
@@ -175,32 +198,21 @@ extension HostSessionArbiter {
             ciphertext = try active.transport.encrypt(frame.encode())
         } catch { return .failed(.noise(error)) }
         activeConnection = active
+        inFlightControlSends.insert(sessionID)
         let channel = active.channel
         let interceptor = controlWriteInterceptor
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { Task { await channel.close() } })
         let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         let didSend = Mutex(false)
-        let taint = taintedSendSessions
-        let submit: (@Sendable (() -> Void) -> Bool)? = authorization.map { auth in
-            { @Sendable submitAction in
-                if auth.performAuthorizedSubmit(submitAction) {
-                    return true
-                }
-                taint.markTainted(sessionID)
-                return false
-            }
-        }
+        let submit = authorization?.performAuthorizedSubmit
         do throws(NetworkAdapterError) {
             try await sendWithSocketDeadline(
                 deadline,
                 lifetime: lifetime,
                 onTimeout: { [weak self] in await self?.terminateSession(sessionID, cause: .requestTimedOut) },
                 send: {
-                    if let authorization, !authorization.isAuthorized() {
-                        taint.markTainted(sessionID)
-                        return
-                    }
+                    if let authorization, !authorization.isAuthorized() { return }
                     let sent: Bool
                     if let interceptor {
                         let box = Mutex(true)
@@ -215,15 +227,11 @@ extension HostSessionArbiter {
                     } else {
                         sent = try await channel.sendEncryptedFrame(ciphertext, performAuthorizedSubmit: submit)
                     }
-                    if !sent { taint.markTainted(sessionID) }
                     didSend.withLock { $0 = sent }
                 }
             )
             return didSend.withLock { $0 } ? .sent : .revokedAfterEncrypt
-        } catch {
-            taint.markTainted(sessionID)
-            return .failed(error)
-        }
+        } catch { return .failed(error) }
     }
 
     private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
