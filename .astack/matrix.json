@@ -29,7 +29,8 @@
     "docs/reference/b14-s2-care-contract.md",
     "docs/reference/b19-s1-app-rename-contract.md",
     "docs/reference/b18-s2-lock-screen-probe.md",
-    "docs/reference/b19-s2-client-release-contract.md"
+    "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b10-s3-cloudflare-signin-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -147,7 +148,11 @@
     "scripts/verify-lock-screen-probe.sh",
     "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
     "Packages/VetroTailnet/go/capi/notices_test.go",
-    "scripts/verify-client-release-archive.sh"
+    "scripts/verify-client-release-archive.sh",
+    "Tests/TransportCoreTests/CloudflareSignInTests.swift",
+    "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
+    "apps/HostMacTests/HostCloudflareSignInTests.swift",
+    "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift"
   ],
   "links": [
     {
@@ -1003,6 +1008,30 @@
         "client-third-party-notices",
         "client-go-notices-coverage",
         "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "CF-SIGNIN-1",
+      "controls": [
+        "cf-login-url-pinned"
+      ]
+    },
+    {
+      "criterion": "CF-SIGNIN-2",
+      "controls": [
+        "cf-zero-api-token"
+      ]
+    },
+    {
+      "criterion": "CF-HOST-SIGNIN-1",
+      "controls": [
+        "host-cf-sign-in"
+      ]
+    },
+    {
+      "criterion": "CF-CLIENT-SETTINGS-1",
+      "controls": [
+        "client-cf-settings"
       ]
     }
   ],

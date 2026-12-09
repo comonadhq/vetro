@@ -2,8 +2,9 @@
 EXTENDS Integers, FiniteSets
 
 (*
- * Finite safety and liveness model for Vetro B03/S2 Cloudflare Tunnel Dual-WSS:
- * 1) Cloudflare Access JWKS validation runs before any Noise handshake.
+ * Finite safety and liveness model for Vetro Cloudflare Tunnel Dual-WSS and Sign-In:
+ * 1) Cloudflare Access JWKS validation runs before any Noise handshake, and
+ *    applying an Access policy live evicts any pre-policy Named Tunnel session.
  * 2) Shared HostSessionArbiter enforces single-active-session, hostBusy,
  *    same-key preemption, and revocation across QUIC and Dual-WSS.
  * 3) Quick Tunnel requires explicit opt-in, one-shot per-attempt Host approval
@@ -12,17 +13,24 @@ EXTENDS Integers, FiniteSets
  * 4) /v1/ws/media uses a one-time bind token and a 1-slot pre-encryption
  *    drop queue so media stalls never desync ChaCha20-Poly1305 nonces and
  *    /v1/ws/control remains available and deliverable during a media stall.
+ * 5) Ephemeral cloudflared sign-in cert.pem is deleted on success, failure,
+ *    and cancel, and zero Cloudflare API tokens are persisted.
  *)
 
 Peers == {"peerA", "peerB"}
 Attempts == {1, 2}
 Transports == {"none", "quic", "cfNamed", "cfQuick"}
 BindStates == {"none", "pending", "bound", "consumed"}
+SignInPhases == {"idle", "staged", "provisioned"}
 
 VARIABLES
     policyActive,
     jwtValid,
     unauthNoiseAttempts,
+    activeNamedAuthenticated,
+    signInPhase,
+    certStaged,
+    apiTokenPersisted,
     quickEnabled,
     quickExpired,
     quickAttemptPeer,
@@ -46,6 +54,10 @@ vars == <<
     policyActive,
     jwtValid,
     unauthNoiseAttempts,
+    activeNamedAuthenticated,
+    signInPhase,
+    certStaged,
+    apiTokenPersisted,
     quickEnabled,
     quickExpired,
     quickAttemptPeer,
@@ -70,6 +82,10 @@ TypeOK ==
     /\ policyActive \in BOOLEAN
     /\ jwtValid \in BOOLEAN
     /\ unauthNoiseAttempts \in 0..2
+    /\ activeNamedAuthenticated \in BOOLEAN
+    /\ signInPhase \in SignInPhases
+    /\ certStaged \in BOOLEAN
+    /\ apiTokenPersisted \in BOOLEAN
     /\ quickEnabled \in BOOLEAN
     /\ quickExpired \in BOOLEAN
     /\ quickAttemptPeer \in ({"none"} \cup Peers)
@@ -93,6 +109,10 @@ Init ==
     /\ policyActive \in BOOLEAN
     /\ jwtValid \in BOOLEAN
     /\ unauthNoiseAttempts = 0
+    /\ activeNamedAuthenticated = FALSE
+    /\ signInPhase = "idle"
+    /\ certStaged = FALSE
+    /\ apiTokenPersisted = FALSE
     /\ quickEnabled = FALSE
     /\ quickExpired = FALSE
     /\ quickAttemptPeer = "none"
@@ -112,10 +132,79 @@ Init ==
     /\ mediaRxNonce = 0
     /\ controlPending = FALSE
 
+BeginCloudflareSignIn ==
+    /\ signInPhase \in {"idle", "provisioned"}
+    /\ signInPhase' = "staged"
+    /\ certStaged' = TRUE
+    /\ apiTokenPersisted' = FALSE
+    /\ UNCHANGED <<
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        quickEnabled, quickExpired, quickAttemptPeer, quickAttemptID,
+        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
+        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
+        mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
+        mediaTxNonce, mediaRxNonce, controlPending
+       >>
+
+CompleteCloudflareSignIn ==
+    /\ signInPhase = "staged"
+    /\ signInPhase' = "provisioned"
+    /\ certStaged' = FALSE
+    /\ apiTokenPersisted' = FALSE
+    /\ UNCHANGED <<
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        quickEnabled, quickExpired, quickAttemptPeer, quickAttemptID,
+        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
+        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
+        mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
+        mediaTxNonce, mediaRxNonce, controlPending
+       >>
+
+AbortCloudflareSignIn ==
+    /\ signInPhase = "staged"
+    /\ signInPhase' = "idle"
+    /\ certStaged' = FALSE
+    /\ apiTokenPersisted' = FALSE
+    /\ UNCHANGED <<
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        quickEnabled, quickExpired, quickAttemptPeer, quickAttemptID,
+        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
+        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
+        mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
+        mediaTxNonce, mediaRxNonce, controlPending
+       >>
+
+ApplyAccessPolicyLive ==
+    /\ ~policyActive
+    /\ policyActive' = TRUE
+    /\ IF activeTransport = "cfNamed"
+       THEN /\ activeOwner' = "none"
+            /\ activeTransport' = "none"
+            /\ activeNamedAuthenticated' = FALSE
+            /\ mediaBindState' = "none"
+            /\ mediaStalled' = FALSE
+            /\ mediaPendingSlot' = 0
+            /\ mediaInFlight' = 0
+            /\ mediaTxNonce' = 0
+            /\ mediaRxNonce' = 0
+            /\ controlPending' = FALSE
+       ELSE UNCHANGED <<
+            activeOwner, activeTransport, activeNamedAuthenticated,
+            mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
+            mediaTxNonce, mediaRxNonce, controlPending
+            >>
+    /\ UNCHANGED <<
+        jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, quickAttemptPeer,
+        quickAttemptID, quickApprovedAttemptID, nextAttemptID,
+        consumedQuickAttempts, unapprovedQuickPairs, pairedPeers
+       >>
+
 ToggleAccessJWT ==
     /\ jwtValid' \in BOOLEAN
     /\ UNCHANGED <<
-        policyActive, unauthNoiseAttempts, quickEnabled, quickExpired,
+        policyActive, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
         quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
         nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
         pairedPeers, activeOwner, activeTransport, mediaBindState,
@@ -131,7 +220,8 @@ EnableQuickTunnel ==
     /\ quickAttemptID' = 0
     /\ quickApprovedAttemptID' = 0
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, nextAttemptID,
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, nextAttemptID,
         consumedQuickAttempts, unapprovedQuickPairs, pairedPeers, activeOwner,
         activeTransport, mediaBindState, mediaStalled, mediaPendingSlot,
         mediaInFlight, mediaTxNonce, mediaRxNonce, controlPending
@@ -147,7 +237,8 @@ StartQuickTunnelAttempt(p) ==
     /\ quickAttemptID' = nextAttemptID
     /\ nextAttemptID' = nextAttemptID + 1
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled,
         quickExpired, quickApprovedAttemptID, consumedQuickAttempts,
         unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
         mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
@@ -164,7 +255,8 @@ ApproveQuickTunnelAttempt ==
     /\ quickApprovedAttemptID # quickAttemptID
     /\ quickApprovedAttemptID' = quickAttemptID
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled,
         quickExpired, quickAttemptPeer, quickAttemptID, nextAttemptID,
         consumedQuickAttempts, unapprovedQuickPairs, pairedPeers, activeOwner,
         activeTransport, mediaBindState, mediaStalled, mediaPendingSlot,
@@ -177,7 +269,8 @@ DenyQuickTunnelAttempt ==
     /\ quickAttemptID' = 0
     /\ quickApprovedAttemptID' = 0
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled,
         quickExpired, nextAttemptID, consumedQuickAttempts,
         unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
         mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
@@ -193,7 +286,8 @@ ExpireQuickTunnel ==
     /\ quickAttemptID' = 0
     /\ quickApprovedAttemptID' = 0
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled,
         nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
         pairedPeers, activeOwner, activeTransport, mediaBindState,
         mediaStalled, mediaPendingSlot, mediaInFlight, mediaTxNonce,
@@ -213,6 +307,7 @@ AcceptQUICSession(p) ==
        ELSE UNCHANGED <<quickAttemptPeer, quickAttemptID, quickApprovedAttemptID>>
     /\ activeOwner' = p
     /\ activeTransport' = "quic"
+    /\ activeNamedAuthenticated' = FALSE
     /\ mediaBindState' = "none"
     /\ mediaStalled' = FALSE
     /\ mediaPendingSlot' = 0
@@ -221,9 +316,9 @@ AcceptQUICSession(p) ==
     /\ mediaRxNonce' = 0
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs
+        policyActive, jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, nextAttemptID,
+        consumedQuickAttempts, unapprovedQuickPairs
        >>
 
 AcceptNamedTunnelNoise(p) ==
@@ -243,6 +338,7 @@ AcceptNamedTunnelNoise(p) ==
        ELSE UNCHANGED <<quickAttemptPeer, quickAttemptID, quickApprovedAttemptID>>
     /\ activeOwner' = p
     /\ activeTransport' = "cfNamed"
+    /\ activeNamedAuthenticated' = jwtValid
     /\ mediaBindState' = "pending"
     /\ mediaStalled' = FALSE
     /\ mediaPendingSlot' = 0
@@ -251,8 +347,9 @@ AcceptNamedTunnelNoise(p) ==
     /\ mediaRxNonce' = 0
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, quickEnabled, quickExpired,
-        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs
+        policyActive, jwtValid, signInPhase, certStaged, apiTokenPersisted,
+        quickEnabled, quickExpired, nextAttemptID, consumedQuickAttempts,
+        unapprovedQuickPairs
        >>
 
 AcceptQuickTunnelPair(p, a) ==
@@ -276,6 +373,7 @@ AcceptQuickTunnelPair(p, a) ==
     /\ pairedPeers' = pairedPeers \cup {p}
     /\ activeOwner' = p
     /\ activeTransport' = "cfQuick"
+    /\ activeNamedAuthenticated' = FALSE
     /\ mediaBindState' = "pending"
     /\ mediaStalled' = FALSE
     /\ mediaPendingSlot' = 0
@@ -284,8 +382,8 @@ AcceptQuickTunnelPair(p, a) ==
     /\ mediaRxNonce' = 0
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, nextAttemptID
+        policyActive, jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, nextAttemptID
        >>
 
 AcceptQuickTunnelReconnect(p) ==
@@ -295,6 +393,7 @@ AcceptQuickTunnelReconnect(p) ==
     /\ activeOwner \in {"none", p}
     /\ activeOwner' = p
     /\ activeTransport' = "cfQuick"
+    /\ activeNamedAuthenticated' = FALSE
     /\ mediaBindState' = "pending"
     /\ mediaStalled' = FALSE
     /\ mediaPendingSlot' = 0
@@ -303,16 +402,17 @@ AcceptQuickTunnelReconnect(p) ==
     /\ mediaRxNonce' = 0
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers
+        policyActive, jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, quickAttemptPeer,
+        quickAttemptID, quickApprovedAttemptID, nextAttemptID,
+        consumedQuickAttempts, unapprovedQuickPairs, pairedPeers
        >>
 
 DisconnectActiveSession ==
     /\ activeOwner # "none"
     /\ activeOwner' = "none"
     /\ activeTransport' = "none"
+    /\ activeNamedAuthenticated' = FALSE
     /\ mediaBindState' = "none"
     /\ mediaStalled' = FALSE
     /\ mediaPendingSlot' = 0
@@ -321,10 +421,10 @@ DisconnectActiveSession ==
     /\ mediaRxNonce' = 0
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers
+        policyActive, jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, quickAttemptPeer,
+        quickAttemptID, quickApprovedAttemptID, nextAttemptID,
+        consumedQuickAttempts, unapprovedQuickPairs, pairedPeers
        >>
 
 CompleteMediaBind ==
@@ -335,11 +435,12 @@ CompleteMediaBind ==
     /\ mediaRxNonce' = 1
     /\ mediaInFlight' = 0
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaStalled, mediaPendingSlot, controlPending
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaStalled,
+        mediaPendingSlot, controlPending
        >>
 
 EnqueueMediaFrame ==
@@ -347,12 +448,12 @@ EnqueueMediaFrame ==
     /\ mediaBindState \in {"pending", "bound"}
     /\ mediaPendingSlot' = 1
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaStalled, mediaInFlight, mediaTxNonce,
-        mediaRxNonce, controlPending
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaStalled, mediaInFlight, mediaTxNonce, mediaRxNonce, controlPending
        >>
 
 ToggleMediaStall ==
@@ -360,12 +461,13 @@ ToggleMediaStall ==
     /\ mediaBindState = "bound"
     /\ mediaStalled' = ~mediaStalled
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaPendingSlot, mediaInFlight, mediaTxNonce,
-        mediaRxNonce, controlPending
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaPendingSlot, mediaInFlight, mediaTxNonce, mediaRxNonce,
+        controlPending
        >>
 
 EncryptAndSendMediaFrame ==
@@ -379,11 +481,12 @@ EncryptAndSendMediaFrame ==
     /\ mediaInFlight' = 1
     /\ mediaTxNonce' = mediaTxNonce + 1
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaStalled, mediaRxNonce, controlPending
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaStalled, mediaRxNonce, controlPending
        >>
 
 ReceiveMediaFrame ==
@@ -394,12 +497,12 @@ ReceiveMediaFrame ==
     /\ mediaInFlight' = 0
     /\ mediaRxNonce' = mediaRxNonce + 1
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaStalled, mediaPendingSlot, mediaTxNonce,
-        controlPending
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaStalled, mediaPendingSlot, mediaTxNonce, controlPending
        >>
 
 EnqueueControlFrame ==
@@ -407,12 +510,13 @@ EnqueueControlFrame ==
     /\ ~controlPending
     /\ controlPending' = TRUE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
-        mediaTxNonce, mediaRxNonce
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaStalled, mediaPendingSlot, mediaInFlight, mediaTxNonce,
+        mediaRxNonce
        >>
 
 DeliverControlFrame ==
@@ -420,12 +524,13 @@ DeliverControlFrame ==
     /\ controlPending
     /\ controlPending' = FALSE
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs, pairedPeers, activeOwner, activeTransport,
-        mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
-        mediaTxNonce, mediaRxNonce
+        policyActive, jwtValid, unauthNoiseAttempts, activeNamedAuthenticated,
+        signInPhase, certStaged, apiTokenPersisted, quickEnabled, quickExpired,
+        quickAttemptPeer, quickAttemptID, quickApprovedAttemptID,
+        nextAttemptID, consumedQuickAttempts, unapprovedQuickPairs,
+        pairedPeers, activeOwner, activeTransport, mediaBindState,
+        mediaStalled, mediaPendingSlot, mediaInFlight, mediaTxNonce,
+        mediaRxNonce
        >>
 
 RevokePeer(p) ==
@@ -434,6 +539,7 @@ RevokePeer(p) ==
     /\ IF activeOwner = p
        THEN /\ activeOwner' = "none"
             /\ activeTransport' = "none"
+            /\ activeNamedAuthenticated' = FALSE
             /\ mediaBindState' = "consumed"
             /\ mediaStalled' = FALSE
             /\ mediaPendingSlot' = 0
@@ -442,18 +548,22 @@ RevokePeer(p) ==
             /\ mediaRxNonce' = 0
             /\ controlPending' = FALSE
        ELSE UNCHANGED <<
-            activeOwner, activeTransport, mediaBindState, mediaStalled,
-            mediaPendingSlot, mediaInFlight, mediaTxNonce, mediaRxNonce,
-            controlPending
+            activeOwner, activeTransport, activeNamedAuthenticated,
+            mediaBindState, mediaStalled, mediaPendingSlot, mediaInFlight,
+            mediaTxNonce, mediaRxNonce, controlPending
             >>
     /\ UNCHANGED <<
-        policyActive, jwtValid, unauthNoiseAttempts, quickEnabled,
-        quickExpired, quickAttemptPeer, quickAttemptID,
-        quickApprovedAttemptID, nextAttemptID, consumedQuickAttempts,
-        unapprovedQuickPairs
+        policyActive, jwtValid, unauthNoiseAttempts, signInPhase, certStaged,
+        apiTokenPersisted, quickEnabled, quickExpired, quickAttemptPeer,
+        quickAttemptID, quickApprovedAttemptID, nextAttemptID,
+        consumedQuickAttempts, unapprovedQuickPairs
        >>
 
 Next ==
+    \/ BeginCloudflareSignIn
+    \/ CompleteCloudflareSignIn
+    \/ AbortCloudflareSignIn
+    \/ ApplyAccessPolicyLive
     \/ ToggleAccessJWT
     \/ EnableQuickTunnel
     \/ \E p \in Peers : StartQuickTunnelAttempt(p)
@@ -477,7 +587,12 @@ Next ==
 Spec == Init /\ [][Next]_vars /\ WF_vars(DeliverControlFrame)
 
 AccessGateBeforeNoise ==
-    unauthNoiseAttempts = 0
+    /\ unauthNoiseAttempts = 0
+    /\ (policyActive /\ activeTransport = "cfNamed") => activeNamedAuthenticated
+
+ZeroAPITokenPersisted ==
+    /\ ~apiTokenPersisted
+    /\ (signInPhase # "staged") => ~certStaged
 
 QuickTunnelGuardEnforced ==
     /\ unapprovedQuickPairs = 0
