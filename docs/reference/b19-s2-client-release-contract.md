@@ -23,7 +23,8 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 ## Third-party licence notices
 
 - `project.yml` copies `apps/ClientApple/Resources/ThirdPartyNotices.json` into `VetroClient.app`.
-- The catalog stores full licence texts for Vetro, Noise Protocol Framework, the Go `1.27.4` runtime, and all 27 iOS-linked Go modules.
+- The catalog stores full licence texts for Vetro, Noise Protocol Framework, the Go `1.27.4` runtime, and all 26 iOS-linked Go modules.
+- `Packages/VetroTailnet/go/build-tags` includes `ts_omit_webclient` so the unused React and Inter font web client assets stay out of the binary.
 - It also stores the disjoint list of unlinked `go.mod` modules.
 - `AboutSettingsView.swift`, `SettingsSheetView.swift`, `ThirdPartyNotices.swift`, and `ThirdPartyNoticesView.swift` show each linked library, its version, and its verbatim licence text with `Text(verbatim:)`.
 - Zero clickable links and zero Vetro self-build or external purchase links exist in About or third-party notices (ADR 0004 D2).

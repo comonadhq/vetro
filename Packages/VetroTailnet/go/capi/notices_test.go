@@ -64,6 +64,9 @@ func TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list linked iOS Go modules: %v", err)
 	}
+	if _, embedded := linkedModules["github.com/tailscale/web-client-prebuilt"]; embedded {
+		t.Fatalf("web-client-prebuilt must be excluded via ts_omit_webclient so React and Inter font assets are not embedded")
+	}
 
 	violations := auditGoNoticeCoverage(catalog, goVersion, goModModules, linkedModules)
 	if len(violations) > 0 {

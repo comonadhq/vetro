@@ -12,6 +12,14 @@
       "obligation": "CLIENT-VER-1"
     },
     {
+      "path": "Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/build-tags",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
       "path": "Packages/VetroTailnet/go/capi/notices_test.go",
       "obligation": "CLIENT-NOTICES-1"
     },
@@ -68,8 +76,16 @@
       "obligation": "CLIENT-VER-1"
     },
     {
+      "path": "docs/reference/b10-s1-tailnet-node-contract.md",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
       "path": "docs/reference/b19-s2-client-release-contract.md",
       "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "docs/self-building.md",
+      "obligation": "CLIENT-NOTICES-1"
     },
     {
       "path": "formal/XcodeCloudReleaseConfig.cfg",
@@ -172,7 +188,7 @@
     "callersKnow": [
       "VetroClient builds with CFBundleShortVersionString 1.0 in every configuration while VetroHost stays on 0.2.0",
       "VetroClient.app bundles PrivacyInfo.xcprivacy declaring CA92.1, C617.1, 3B52.1, and 35F9.1, NSPrivacyTracking false, and DeviceID plus UserID for Tailscale App Functionality",
-      "Settings About opens Third-Party Licenses showing the Go runtime and all 27 iOS-linked Go modules with verbatim licence text and zero self-build links",
+      "Settings About opens Third-Party Licenses showing the Go runtime and all 26 iOS-linked Go modules with verbatim licence text and zero self-build links",
       "Both Swift and Go tests fail when a dependency is added to go.mod or the Client SwiftPM graph without a matching notice"
     ],
     "deletionTest": "Removing ClientReleaseComplianceTests and notices_test.go lets Client marketing version drift back to 0.2.0, drops PrivacyInfo.xcprivacy from the bundle, or lets new Go or SwiftPM dependencies ship without required third-party notices.",
@@ -206,7 +222,7 @@
       }
     ],
     "omitted": [
-      "The TLA+ model abstracts away the exact XML keys of PrivacyInfo.xcprivacy, the 27 individual Go module licence texts, and the SwiftUI layout; ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, and exported Settings gallery PNGs verify those details"
+      "The TLA+ model abstracts away the exact XML keys of PrivacyInfo.xcprivacy, the 26 individual Go module licence texts, and the SwiftUI layout; ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, and exported Settings gallery PNGs verify those details"
     ]
   },
   "model": {

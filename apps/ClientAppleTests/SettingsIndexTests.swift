@@ -62,7 +62,7 @@ struct SettingsIndexTests {
         let visible = content.allVisibleStrings.joined(separator: "\n")
 
         #expect(content.primaryLicenses.count == 2)
-        #expect(content.thirdPartyNotices.count >= 28)
+        #expect(content.thirdPartyNotices.count >= 27)
         #expect(visible.contains("Copyright (c) 2026 Comonad Limited"))
         #expect(visible.contains("Permission is hereby granted, free of charge"))
         #expect(visible.contains("Copyright (c) 2020 Tailscale Inc & contributors."))
