@@ -101,6 +101,7 @@ public actor ClientDualWebSocketTransport {
         var controlTask: URLSessionWebSocketTask?
         var mediaTask: URLSessionWebSocketTask?
         var controlPrefetch: FirstControlReadBox?
+        var inProvisionalSASCallback = false
         var cleanupWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
@@ -324,9 +325,13 @@ public actor ClientDualWebSocketTransport {
         pending?.mediaTask?.cancel(with: .normalClosure, reason: nil)
         pending?.session.invalidateAndCancel()
         let pendingPrefetch = pending?.controlPrefetch
+        let inProvisionalSAS = pending?.inProvisionalSASCallback ?? false
+        if inProvisionalSAS, let pendingGeneration = pending?.generation {
+            finishPendingHandshake(generation: pendingGeneration)
+        }
         await prefetch?.cancel()
         await pendingPrefetch?.cancel()
-        if let pendingGeneration = pending?.generation {
+        if !inProvisionalSAS, let pendingGeneration = pending?.generation {
             await waitForPendingHandshakeCleanup(generation: pendingGeneration)
         }
     }
@@ -343,7 +348,7 @@ extension ClientDualWebSocketTransport {
         case reconnect
     }
 
-    private struct ConnectDeadlines {
+    struct ConnectDeadlines {
         let handshake: ContinuousClock.Instant
         let overall: ContinuousClock.Instant
         let sessionTimeout: TimeInterval
@@ -369,7 +374,7 @@ extension ClientDualWebSocketTransport {
         let generation: UUID
     }
 
-    private struct EstablishedHandshakeRequest {
+    struct EstablishedHandshakeRequest {
         let endpoint: DualWebSocketEndpoint
         let hostPublicKey: NoisePublicKey
         let mode: ConnectMode
@@ -432,13 +437,7 @@ extension ClientDualWebSocketTransport {
             timeoutSeconds: request.deadlines.sessionTimeout
         )
         setPendingHandshakeControlTask(openedControl, generation: request.generation)
-        let finalized = try await runControlHandshake(
-            on: openedControl,
-            hostPublicKey: request.hostPublicKey,
-            mode: request.mode,
-            delegate: request.delegate,
-            deadline: request.deadlines.handshake
-        )
+        let finalized = try await runControlHandshake(on: openedControl, request: request)
         try ensureHandshakeCurrent(request.generation)
         let prefetch = FirstControlReadBox(controlSession: finalized.controlSession)
         setPendingHandshakeControlPrefetch(prefetch, generation: request.generation)

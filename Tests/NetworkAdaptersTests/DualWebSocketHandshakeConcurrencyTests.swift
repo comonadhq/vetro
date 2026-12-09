@@ -69,6 +69,58 @@ struct DualWebSocketHandshakeConcurrencyTests {
         #expect(await fixture.arbiter.waitForActiveSessionID() != nil)
     }
 
+    @Test("Calling close from onProvisionalSAS does not deadlock pairing and blocks media open")
+    func closingFromProvisionalSASCallbackDoesNotDeadlockPairing() async throws {
+        let fixture = try await startServerFixture(pairClient: false)
+        defer { Task { await fixture.server.stop() } }
+
+        let client = ClientDualWebSocketTransport(
+            clientStaticKey: fixture.clientKey,
+            heartbeatPolicy: .disabled
+        )
+        defer { Task { await client.close() } }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: fixture.port)
+        let ticket = await fixture.arbiter.beginPairing(mode: .qrCode)
+
+        let pairCompleted = Mutex(false)
+        let pairTask = Task<Result<DualWebSocketHandshakeResult, NetworkAdapterError>, Never> {
+            do throws(NetworkAdapterError) {
+                let result = try await client.pair(
+                    endpoint: endpoint,
+                    hostPublicKey: fixture.hostKey.publicKey,
+                    ticketID: ticket.ticketID,
+                    preSharedKey: ticket.preSharedKey,
+                    clientName: "iPhone",
+                    onProvisionalSAS: { _ in
+                        await client.close()
+                    }
+                )
+                pairCompleted.withLock { $0 = true }
+                return .success(result)
+            } catch {
+                pairCompleted.withLock { $0 = true }
+                return .failure(error)
+            }
+        }
+
+        let finished = await waitUntil(timeout: .seconds(2)) {
+            pairCompleted.withLock { $0 }
+        }
+        #expect(finished)
+        guard finished else {
+            pairTask.cancel()
+            return
+        }
+        let result = await pairTask.value
+        guard case .failure(.connectionClosed) = result else {
+            Issue.record("Expected .connectionClosed after closing in onProvisionalSAS, got \(result)")
+            return
+        }
+        #expect(await client.openedMediaSocketCountForTesting == 0)
+        #expect(await client.hasOpenLanes == false)
+        #expect(await fixture.arbiter.activeSessionID == nil)
+    }
+
     private struct ServerFixture {
         let hostKey: NoisePrivateKey
         let clientKey: NoisePrivateKey

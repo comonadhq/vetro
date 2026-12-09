@@ -237,6 +237,12 @@ extension ClientDualWebSocketTransport {
         }
     }
 
+    func setPendingHandshakeInProvisionalSAS(_ active: Bool, generation: UUID) {
+        if pendingHandshake?.generation == generation {
+            pendingHandshake?.inProvisionalSASCallback = active
+        }
+    }
+
     func cleanupFailedHandshake(generation: UUID, session: URLSession) async {
         let pending = pendingHandshake?.generation == generation ? pendingHandshake : nil
         pending?.mediaTask?.cancel(with: .normalClosure, reason: nil)

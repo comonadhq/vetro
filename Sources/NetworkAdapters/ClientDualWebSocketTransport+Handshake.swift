@@ -7,16 +7,13 @@ import TransportCore
 extension ClientDualWebSocketTransport {
     func runControlHandshake(
         on wsTask: URLSessionWebSocketTask,
-        hostPublicKey: NoisePublicKey,
-        mode: ConnectMode,
-        delegate sessionDelegate: DualWebSocketSessionDelegate,
-        deadline: ContinuousClock.Instant
+        request: EstablishedHandshakeRequest
     ) async throws(NetworkAdapterError) -> FinalizedDualWebSocketSession {
         let pattern: NoisePattern
         let psk: NoisePreSharedKey?
         let clientPayload: Data
         let provisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
-        switch mode {
+        switch request.mode {
         case let .pairing(_, preSharedKey, clientName, onProvisionalSAS):
             pattern = .ikPSK2
             psk = preSharedKey
@@ -28,32 +25,44 @@ extension ClientDualWebSocketTransport {
             clientPayload = Data()
             provisionalSAS = nil
         }
-        var handshake = try makeClientHandshakeState(pattern: pattern, hostPublicKey: hostPublicKey, preSharedKey: psk)
+        var handshake = try makeClientHandshakeState(
+            pattern: pattern,
+            hostPublicKey: request.hostPublicKey,
+            preSharedKey: psk
+        )
         let message1: Data
         do {
             message1 = try handshake.writeMessage(payload: clientPayload)
         } catch {
             throw .noise(error)
         }
-        let wire: Data = switch mode {
+        let wire: Data = switch request.mode {
         case let .pairing(ticketID, _, _, _):
             try HandshakeClientMessage.pairing(ticketID: ticketID, noiseMessage1: message1).encode()
         case .reconnect:
             try HandshakeClientMessage.reconnect(noiseMessage1: message1).encode()
         }
-        try await sendBinary(wire, on: wsTask, delegate: sessionDelegate, deadline: deadline)
-        let respBytes = try await receiveBinary(on: wsTask, delegate: sessionDelegate, deadline: deadline)
+        try await sendBinary(wire, on: wsTask, delegate: request.delegate, deadline: request.deadlines.handshake)
+        let respBytes = try await receiveBinary(
+            on: wsTask,
+            delegate: request.delegate,
+            deadline: request.deadlines.handshake
+        )
         let serverResponse = try HandshakeServerResponse.decode(respBytes)
         let message2 = try extractAcceptedMessage2(serverResponse)
         var finalized = try completeInitiatorHandshake(handshake: &handshake, message2: message2)
         if let provisionalSAS {
+            try ensureHandshakeCurrent(request.generation)
+            setPendingHandshakeInProvisionalSAS(true, generation: request.generation)
             await provisionalSAS(finalized.controlSession.shortAuthenticationString)
+            setPendingHandshakeInProvisionalSAS(false, generation: request.generation)
+            try ensureHandshakeCurrent(request.generation)
         }
         try await completeControlConfirmation(
             on: wsTask,
             transport: &finalized.controlSession,
-            delegate: sessionDelegate,
-            deadline: deadline
+            delegate: request.delegate,
+            deadline: request.deadlines.handshake
         )
         return finalized
     }
