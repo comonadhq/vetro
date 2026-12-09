@@ -35,10 +35,11 @@ final class GatedPreflightAuditLog: CareAuditLogging {
         inner = InMemoryCareAuditLog(protectedDirectoryPath: protectedDirectoryPath)
     }
 
-    func verifyWritable() -> Bool {
+    @discardableResult
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
         enteredSemaphore.signal()
         _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
-        return true
+        return inner.reserveForConfirm(attempt)
     }
 
     func waitUntilPreflightEntered() -> Bool {

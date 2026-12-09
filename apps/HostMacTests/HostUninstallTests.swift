@@ -62,7 +62,9 @@ struct HostUninstallTests {
         #expect(FileManager.default.fileExists(atPath: fixture.documentFile.path))
         #expect(FileManager.default.fileExists(atPath: fixture.containerFile.path))
         #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
-        #expect(auditLog.readEntries().count == 5)
+        let entries = auditLog.readEntries()
+        #expect(entries.count == 6)
+        #expect(entries.contains(where: { $0.action == "uninstall_confirm" && $0.result == "started" }))
 
         await client.close()
         await controller.stopHosting()

@@ -1,5 +1,6 @@
 import CoreProtocol
 import CryptoNoise
+import Darwin
 import Foundation
 import Testing
 @testable import VetroHost
@@ -161,6 +162,31 @@ struct HostAuditLogTests {
         #expect(secondRecorded == false)
         #expect(afterSize == beforeSize)
         #expect(afterSize <= 512)
+    }
+
+    @Test("Audit log rejects a named pipe at the active log path without blocking")
+    func auditLogRejectsNamedPipeWithoutBlocking() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: auditDir, withIntermediateDirectories: true)
+        let log = HostAuditLog(directoryURL: auditDir, maxFileBytes: 4096)
+        #expect(Darwin.mkfifo(log.activeFileURL.path, 0o600) == 0)
+
+        let attempt = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: UUID(),
+            action: .cleanupConfirm,
+            paths: ["~/Library/Caches/com.example/a.bin"],
+            outcome: .started
+        )
+        #expect(log.reserveForConfirm(attempt) == false)
+        #expect(log.record(attempt) == false)
+        #expect(log.readEntries().isEmpty)
     }
 
     private func makeTempDir() throws -> URL {

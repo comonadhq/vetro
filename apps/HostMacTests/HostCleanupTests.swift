@@ -80,7 +80,8 @@ struct HostCleanupTests {
 
         let auditRaw = try String(contentsOf: auditLog.activeFileURL, encoding: .utf8)
         #expect(!auditRaw.contains("DO-NOT-LOG-SECRET-CACHE-BYTES"))
-        #expect(auditLog.readEntries().count == 5)
+        #expect(auditLog.readEntries().count == 6)
+        #expect(auditLog.readEntries().contains { $0.action == "cleanup_confirm" && $0.result == "started" })
 
         await client.close()
         await controller.stopHosting()
@@ -314,7 +315,9 @@ struct HostCleanupTests {
         await client.close()
         await controller.stopHosting()
     }
+}
 
+extension HostCleanupTests {
     @Test("Toggling view-only and restoring input during audit preflight cannot revive consumed confirm")
     func viewOnlyToggleDuringAuditPreflightCannotReviveConfirm() async throws {
         let fixture = try makeTempHomeFixture()
@@ -339,6 +342,34 @@ struct HostCleanupTests {
         let result = try await receiveCareActionResult(on: client)
         #expect(result.requestID == confirmReq)
         #expect(result.status == .refusedViewOnly)
+        #expect(result.removedCount == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Blocked audit rotation refuses cleanup confirm before deleting any file")
+    func blockedAuditRotationRefusesConfirmBeforeDeletingFiles() async throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir, maxFileBytes: 1200)
+        let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await startPairedCareSession(on: controller)
+
+        let previewReq = UUID()
+        try await sendControl(.requestCarePreview(requestID: previewReq, target: .cleanup), on: client)
+        let preview = try await receiveCleanupPreview(on: client)
+        #expect(auditLog.readEntries().count == 1)
+
+        try FileManager.default.createDirectory(at: auditLog.rotatedFileURL, withIntermediateDirectories: true)
+        try Data("block".utf8).write(to: auditLog.rotatedFileURL.appendingPathComponent("blocker"))
+
+        let confirmReq = UUID()
+        try await sendControl(.confirmCarePreview(requestID: confirmReq, previewID: preview.previewID), on: client)
+        let result = try await receiveCareActionResult(on: client)
+        #expect(result.requestID == confirmReq)
+        #expect(result.status == .failed)
         #expect(result.removedCount == 0)
         #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
 

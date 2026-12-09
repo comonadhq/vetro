@@ -295,17 +295,28 @@ extension HostSessionController {
         return ok
     }
 
-    func verifyCareAuditWritable(
+    func reserveCareAuditForConfirm(
         action: CareActionKind,
+        paths: [String],
         requestID: UUID,
         previewID: UUID?,
         peer: CareSessionPeer
     ) async -> Bool {
         let auditLog = care.auditLog
-        let writable = await Task.detached(priority: .userInitiated) {
-            auditLog.verifyWritable()
+        let attempt = CareAuditAttempt(
+            deviceName: peer.deviceName,
+            peerKeyFingerprint: peer.peerKeyFingerprint,
+            sessionID: peer.sessionID,
+            requestID: requestID,
+            previewID: previewID,
+            action: action,
+            paths: paths,
+            outcome: .started
+        )
+        let reserved = await Task.detached(priority: .userInitiated) {
+            auditLog.reserveForConfirm(attempt)
         }.value
-        guard writable else {
+        guard reserved else {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
             await sendCareResult(
                 try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .failed),

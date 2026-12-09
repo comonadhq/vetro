@@ -25,6 +25,18 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
     let freedBytes: UInt64
 }
 
+enum CareAuditOutcome: Equatable, Sendable {
+    case started
+    case status(CareActionStatus)
+
+    var label: String {
+        switch self {
+        case .started: "started"
+        case let .status(status): CareAuditFormatter.statusLabel(status)
+        }
+    }
+}
+
 struct CareAuditAttempt: Equatable, Sendable {
     let deviceName: String
     let peerKeyFingerprint: String
@@ -34,7 +46,7 @@ struct CareAuditAttempt: Equatable, Sendable {
     let action: CareActionKind
     let paths: [String]
     let denials: [CareAuditDenial]
-    let result: CareActionStatus
+    let outcome: CareAuditOutcome
     let removedCount: UInt32
     let freedBytes: UInt64
 
@@ -51,6 +63,34 @@ struct CareAuditAttempt: Equatable, Sendable {
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
     ) {
+        self.init(
+            deviceName: deviceName,
+            peerKeyFingerprint: peerKeyFingerprint,
+            sessionID: sessionID,
+            requestID: requestID,
+            previewID: previewID,
+            action: action,
+            paths: paths,
+            denials: denials,
+            outcome: .status(result),
+            removedCount: removedCount,
+            freedBytes: freedBytes
+        )
+    }
+
+    init(
+        deviceName: String,
+        peerKeyFingerprint: String,
+        sessionID: UUID?,
+        requestID: UUID,
+        previewID: UUID?,
+        action: CareActionKind,
+        paths: [String] = [],
+        denials: [CareAuditDenial] = [],
+        outcome: CareAuditOutcome,
+        removedCount: UInt32 = 0,
+        freedBytes: UInt64 = 0
+    ) {
         self.deviceName = deviceName
         self.peerKeyFingerprint = peerKeyFingerprint
         self.sessionID = sessionID
@@ -59,7 +99,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         self.action = action
         self.paths = paths
         self.denials = denials
-        self.result = result
+        self.outcome = outcome
         self.removedCount = removedCount
         self.freedBytes = freedBytes
     }
@@ -136,7 +176,8 @@ enum CareAuditFormatter {
 
 protocol CareAuditLogging: Sendable {
     var protectedDirectoryPath: String { get }
-    func verifyWritable() -> Bool
+    @discardableResult
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool
 }
@@ -154,8 +195,9 @@ final class InMemoryCareAuditLog: CareAuditLogging {
         self.now = now
     }
 
-    func verifyWritable() -> Bool {
-        true
+    @discardableResult
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
+        record(attempt)
     }
 
     @discardableResult
@@ -210,35 +252,27 @@ final class HostAuditLog: CareAuditLogging {
             .appendingPathComponent("care-audit", isDirectory: true)
     }
 
-    func verifyWritable() -> Bool {
-        lock.withLock { _ in
-            guard ensureAuditDirectoryLocked() else {
+    @discardableResult
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
+        guard let lineData = encodeAttemptLine(attempt) else {
+            return false
+        }
+        let rotationHeadroom = min(maxFileBytes, lineData.count.saturatingAdd(lineData.count).saturatingAdd(256))
+        return lock.withLock { _ in
+            guard ensureAuditDirectoryLocked(), canRotateDestinationLocked() else {
                 return false
             }
-            let fd = open(activeFileURL.path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, mode_t(0o600))
-            guard fd >= 0 else {
-                return false
-            }
-            defer { close(fd) }
-            var fileStat = stat()
-            return fstat(fd, &fileStat) == 0 && (fileStat.st_mode & S_IFMT) == S_IFREG
+            return appendLocked(lineData, rotationCheckBytes: rotationHeadroom)
         }
     }
 
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool {
-        let entry = makeCareAuditEntry(from: attempt, timestamp: now())
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        guard var lineData = try? encoder.encode(entry) else {
-            return false
-        }
-        lineData.append(0x0A)
-        guard lineData.count <= maxFileBytes else {
+        guard let lineData = encodeAttemptLine(attempt) else {
             return false
         }
         return lock.withLock { _ in
-            appendLocked(lineData)
+            appendLocked(lineData, rotationCheckBytes: lineData.count)
         }
     }
 
@@ -248,11 +282,25 @@ final class HostAuditLog: CareAuditLogging {
         }
     }
 
-    private func appendLocked(_ lineData: Data) -> Bool {
+    private func encodeAttemptLine(_ attempt: CareAuditAttempt) -> Data? {
+        let entry = makeCareAuditEntry(from: attempt, timestamp: now())
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard var lineData = try? encoder.encode(entry) else {
+            return nil
+        }
+        lineData.append(0x0A)
+        guard lineData.count <= maxFileBytes else {
+            return nil
+        }
+        return lineData
+    }
+
+    private func appendLocked(_ lineData: Data, rotationCheckBytes: Int) -> Bool {
         guard ensureAuditDirectoryLocked() else {
             return false
         }
-        if shouldRotate(incomingByteCount: lineData.count) {
+        if shouldRotate(incomingByteCount: rotationCheckBytes) {
             guard rotateLocked() else {
                 return false
             }
@@ -289,23 +337,28 @@ final class HostAuditLog: CareAuditLogging {
         return currentSize > 0 && (currentSize + incomingByteCount > maxFileBytes)
     }
 
-    private func rotateLocked() -> Bool {
-        var activeStat = stat()
-        guard lstat(activeFileURL.path, &activeStat) == 0,
-              (activeStat.st_mode & S_IFMT) == S_IFREG
-        else {
-            return false
-        }
+    private func canRotateDestinationLocked() -> Bool {
         var rotatedStat = stat()
         if lstat(rotatedFileURL.path, &rotatedStat) == 0,
            (rotatedStat.st_mode & S_IFMT) == S_IFDIR {
+            return false
+        }
+        return true
+    }
+
+    private func rotateLocked() -> Bool {
+        var activeStat = stat()
+        guard lstat(activeFileURL.path, &activeStat) == 0,
+              (activeStat.st_mode & S_IFMT) == S_IFREG,
+              canRotateDestinationLocked()
+        else {
             return false
         }
         return Darwin.rename(activeFileURL.path, rotatedFileURL.path) == 0
     }
 
     private func writeAppendNoFollow(_ data: Data, to url: URL) -> Bool {
-        let flags = O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW
+        let flags = O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_NONBLOCK
         let fd = open(url.path, flags, mode_t(0o600))
         guard fd >= 0 else {
             return false
@@ -318,7 +371,7 @@ final class HostAuditLog: CareAuditLogging {
         else {
             return false
         }
-        return data.withUnsafeBytes { rawBuffer in
+        let wroteAll = data.withUnsafeBytes { rawBuffer -> Bool in
             guard let baseAddress = rawBuffer.baseAddress else {
                 return true
             }
@@ -338,12 +391,45 @@ final class HostAuditLog: CareAuditLogging {
             }
             return true
         }
+        guard wroteAll else {
+            return false
+        }
+        return fsync(fd) == 0
     }
 
     private func readEntriesLocked(from url: URL) -> [CareAuditEntry] {
-        guard let data = try? Data(contentsOf: url),
-              let content = String(data: data, encoding: .utf8)
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else {
+            return []
+        }
+        defer { close(fd) }
+        var fileStat = stat()
+        guard fstat(fd, &fileStat) == 0,
+              (fileStat.st_mode & S_IFMT) == S_IFREG,
+              fileStat.st_size > 0,
+              fileStat.st_size <= maxFileBytes
         else {
+            return []
+        }
+        let expectedSize = Int(fileStat.st_size)
+        var buffer = Data(count: expectedSize)
+        var totalRead = 0
+        let ok = buffer.withUnsafeMutableBytes { rawBuffer -> Bool in
+            guard let base = rawBuffer.baseAddress else {
+                return false
+            }
+            while totalRead < expectedSize {
+                let n = Darwin.read(fd, base.advanced(by: totalRead), expectedSize - totalRead)
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                if n == 0 { break }
+                totalRead += n
+            }
+            return totalRead > 0
+        }
+        guard ok, let content = String(data: buffer.prefix(totalRead), encoding: .utf8) else {
             return []
         }
         let decoder = JSONDecoder()
@@ -352,6 +438,13 @@ final class HostAuditLog: CareAuditLogging {
             .compactMap { line in
                 try? decoder.decode(CareAuditEntry.self, from: Data(line.utf8))
             }
+    }
+}
+
+private extension Int {
+    func saturatingAdd(_ other: Int) -> Int {
+        let (sum, overflow) = addingReportingOverflow(other)
+        return overflow ? Int.max : sum
     }
 }
 
@@ -369,7 +462,7 @@ private func makeCareAuditEntry(from attempt: CareAuditAttempt, timestamp: Date)
         action: CareAuditFormatter.actionLabel(attempt.action),
         paths: attempt.paths,
         denials: attempt.denials,
-        result: CareAuditFormatter.statusLabel(attempt.result),
+        result: attempt.outcome.label,
         removedCount: attempt.removedCount,
         freedBytes: attempt.freedBytes
     )

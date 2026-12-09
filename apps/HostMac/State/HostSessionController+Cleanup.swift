@@ -63,8 +63,9 @@ extension HostSessionController {
         peer: CareSessionPeer,
         grant: CareConfirmGrant
     ) async {
-        guard await verifyCareAuditWritable(
+        guard await reserveCareAuditForConfirm(
             action: .cleanupConfirm,
+            paths: targets.map(\.displayPath),
             requestID: requestID,
             previewID: previewID,
             peer: peer

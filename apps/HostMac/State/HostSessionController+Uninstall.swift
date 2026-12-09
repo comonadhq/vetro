@@ -91,8 +91,9 @@ extension HostSessionController {
         peer: CareSessionPeer,
         grant: CareConfirmGrant
     ) async {
-        guard await verifyCareAuditWritable(
+        guard await reserveCareAuditForConfirm(
             action: .uninstallConfirm,
+            paths: [target.bundlePath],
             requestID: requestID,
             previewID: previewID,
             peer: peer
