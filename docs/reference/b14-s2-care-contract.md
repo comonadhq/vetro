@@ -19,10 +19,10 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Each record stores timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords. It opens files with `O_NONBLOCK` and `O_NOFOLLOW` and examines them as regular files.
 - Before rotation or append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
-- Non-mutating attempts (list, preview, cancel, and pre-reservation refusals) write 1 entry with the final result. Each list or preview reserves audit space first. If reservation fails, the Host sends `.failed` and sends no preview or app list.
-- Confirmed mutations reserve a durable `fsync` `"started"` entry first and return a Host-issued `CareAuditReservationToken`. The reservation holds headroom for JSON-encoded recovery paths and blocks rotation while pending.
-- A post-reservation refusal consumes the token, writes 2 entries (`"started"` and the refusal), and removes nothing. This covers revoked authority and delete-time target checks.
-- If rotation or reservation fails, the Host refuses the mutation. If the final append fails later (disk full or external permission loss), the Host releases the token, sets `lastError`, and returns `.failed`. The `"started"` record stays on disk.
+- Cancels and pre-reservation refusals write 1 entry.
+- Lists, previews, and confirmed mutations reserve a durable `fsync` `"started"` entry first and return a Host-issued `CareAuditReservationToken`. The reservation holds headroom for skipped denials and JSON-encoded recovery paths, and blocks rotation while pending.
+- A post-reservation refusal or transport failure consumes the token, writes the final outcome (`"refused_*"` or `"failed"`), and removes nothing.
+- If rotation or reservation fails, the Host refuses the operation and sends `.failed`. If the final append fails later, the Host releases the token, sets `lastError`, and keeps the `"started"` record on disk. Confirmed mutations also return `.failed`.
 - When a write exceeds 1 MB, `HostAuditLog` examines the backup path and rotates atomically to `care-audit.1.jsonl`.
 
 ## Pure care policy and preview ledger
@@ -39,14 +39,14 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `CareFiles` and `CareFiles+Lookup` split paths on slash bytes and inspect attributes relative to the verified root descriptor with `O_NOFOLLOW` (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFiles+Lookup.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
 - `CareFiles` clears `errno` before `readdir`, propagates read errors into `CarePartialSizeReason`, and reads `Info.plist` with `O_NONBLOCK` under the scan deadline, reporting metadata timeouts as `walkTimedOut`.
 - `CareFiles+Staging` opens nested app parent folders from the verified root descriptor and stages targets in a private `0700` directory (`apps/HostMac/Care/CareFiles+Staging.swift`).
-- Before `unlinkat` or `renameatx_np`, it re-verifies that parent and staging descriptors stay at their verified paths inside the allowed root. It walks the home or source-volume Trash directory without symlinks, captures the Trash path before the rename, and keeps collision names bounded with `.app`. On rollback collision, it moves the item to a bounded visible `vetro-recovered-*` name and audits that path.
+- Before `unlinkat` and every `renameatx_np` attempt (including collision retries), it re-verifies that parent and staging descriptors stay at their verified paths inside the allowed root. It walks the home or source-volume Trash directory without symlinks, captures the Trash path before the rename, and keeps collision names bounded with `.app`. On rollback collision, it moves the item to a bounded visible `vetro-recovered-*` name and audits that path.
 - `HostCleanup` streams entries under a 5-second wall-clock cap and a 60 KiB wire cap, and removes 0 files during preview (`apps/HostMac/Care/HostCleanup.swift`, `apps/HostMac/State/HostSessionController+Cleanup.swift`).
 - On confirm, the Host captures a revocable `CareConfirmGrant` when it consumes the preview (`apps/HostMac/State/HostCareState.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - The Host then reserves the `"started"` audit entry, re-checks policy and staged identity, removes only listed entries, and reports skipped paths.
 - `HostUninstall` requires a matching Applications root before it reads candidate paths (`apps/HostMac/Care/HostUninstall+Scanning.swift`, `apps/HostMac/Care/HostUninstall.swift`).
 - It lists apps under one 5-second and 60 KiB cap, and previews one bundle with kept-data labels and `CarePartialSizeReason` (`apps/HostMac/State/HostSessionController+Uninstall.swift`).
 - On confirm, `HostUninstall` re-checks open-app state, staged bundle identity, metadata, and policy, moves only that bundle to the Trash, and records 0 freed bytes.
-- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. It checks the confirm grant and preview generation after audit waits and inside the `HostSessionArbiter` control writer before it sends a preview or app list. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `Sources/NetworkAdapters/HostSessionArbiter+Termination.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
+- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. It checks the confirm grant and preview generation after audit waits, in the `HostSessionArbiter` control writer, and inside the socket send task before transport handoff. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `Sources/NetworkAdapters/HostSessionArbiter+Termination.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - It clears pending previews and bumps the confirm generation on Session end or view-only switch.
 
 ## Client care sheets and Host App Management row
