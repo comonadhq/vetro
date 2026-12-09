@@ -127,6 +127,8 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case forbiddenSelfBuildOrWebLink(entryID: String, token: String)
 }
 
+typealias ThirdPartyNoticeViolations = [ThirdPartyNoticeViolation]
+
 enum ThirdPartyNoticeAudit {
     static let selfGoModulePath = "github.com/comonadhq/vetro/tailnet"
 
@@ -150,7 +152,7 @@ enum ThirdPartyNoticeAudit {
         goModVersion: String,
         goModModules: [String: String],
         swiftPackageGraph: SwiftPackageGraph
-    ) -> [ThirdPartyNoticeViolation] {
+    ) -> ThirdPartyNoticeViolations {
         var violations: [ThirdPartyNoticeViolation] = []
         if catalog.schemaVersion != 1 {
             violations.append(.invalidSchemaVersion(catalog.schemaVersion))
@@ -176,7 +178,7 @@ enum ThirdPartyNoticeAudit {
         return violations
     }
 
-    static func auditAppStoreCopyCompliance(catalog: ThirdPartyNoticeCatalog) -> [ThirdPartyNoticeViolation] {
+    static func auditAppStoreCopyCompliance(catalog: ThirdPartyNoticeCatalog) -> ThirdPartyNoticeViolations {
         var violations: [ThirdPartyNoticeViolation] = []
         for entry in catalog.entries {
             let metadataFields = [

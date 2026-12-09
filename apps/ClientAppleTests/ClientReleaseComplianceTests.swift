@@ -25,54 +25,16 @@ struct ClientReleaseComplianceTests {
             PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         )
 
-        #expect(plist["NSPrivacyTracking"] as? Bool == false)
-        let trackingDomains = try #require(plist["NSPrivacyTrackingDomains"] as? [String])
-        #expect(trackingDomains.isEmpty)
+        #expect(matchesExpectedPrivacyManifest(plist))
 
-        let collectedTypes = try #require(plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
-        #expect(collectedTypes.count == 2)
-        struct CollectedDataEntry: Equatable {
-            let linked: Bool
-            let tracking: Bool
-            let purposes: Set<String>
-        }
-        var collectedByType: [String: CollectedDataEntry] = [:]
-        for entry in collectedTypes {
-            let typeName = try #require(entry["NSPrivacyCollectedDataType"] as? String)
-            let linked = try #require(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool)
-            let tracking = try #require(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool)
-            let purposes = try #require(entry["NSPrivacyCollectedDataTypePurposes"] as? [String])
-            #expect(collectedByType[typeName] == nil)
-            collectedByType[typeName] = CollectedDataEntry(
-                linked: linked,
-                tracking: tracking,
-                purposes: Set(purposes)
-            )
-        }
-        let expectedCollected = CollectedDataEntry(
-            linked: true,
-            tracking: false,
-            purposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
-        )
-        #expect(collectedByType == [
-            "NSPrivacyCollectedDataTypeDeviceID": expectedCollected,
-            "NSPrivacyCollectedDataTypeUserID": expectedCollected
-        ])
+        var withExtraKey = plist
+        withExtraKey["NSUnexpectedKey"] = true
+        #expect(!matchesExpectedPrivacyManifest(withExtraKey))
 
+        var withDuplicateAPI = plist
         let apiTypes = try #require(plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
-        var reasonsByCategory: [String: Set<String>] = [:]
-        for entry in apiTypes {
-            let category = try #require(entry["NSPrivacyAccessedAPIType"] as? String)
-            let reasons = try #require(entry["NSPrivacyAccessedAPITypeReasons"] as? [String])
-            reasonsByCategory[category] = Set(reasons)
-        }
-
-        let expected: [String: Set<String>] = [
-            "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],
-            "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1", "3B52.1"],
-            "NSPrivacyAccessedAPICategorySystemBootTime": ["35F9.1"]
-        ]
-        #expect(reasonsByCategory == expected)
+        withDuplicateAPI["NSPrivacyAccessedAPITypes"] = apiTypes + Array(apiTypes.prefix(1))
+        #expect(!matchesExpectedPrivacyManifest(withDuplicateAPI))
     }
 
     @Test(
@@ -358,6 +320,46 @@ extension ClientReleaseComplianceTests {
 }
 
 private extension ClientReleaseComplianceTests {
+    func matchesExpectedPrivacyManifest(_ plist: [String: Any]) -> Bool {
+        let expected: [String: Any] = [
+            "NSPrivacyTracking": false,
+            "NSPrivacyTrackingDomains": [String](),
+            "NSPrivacyCollectedDataTypes": [
+                [
+                    "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
+                    "NSPrivacyCollectedDataTypeLinked": true,
+                    "NSPrivacyCollectedDataTypeTracking": false,
+                    "NSPrivacyCollectedDataTypePurposes": [
+                        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+                    ]
+                ],
+                [
+                    "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+                    "NSPrivacyCollectedDataTypeLinked": true,
+                    "NSPrivacyCollectedDataTypeTracking": false,
+                    "NSPrivacyCollectedDataTypePurposes": [
+                        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+                    ]
+                ]
+            ],
+            "NSPrivacyAccessedAPITypes": [
+                [
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+                    "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+                ],
+                [
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+                    "NSPrivacyAccessedAPITypeReasons": ["C617.1", "3B52.1"]
+                ],
+                [
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+                    "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+                ]
+            ]
+        ]
+        return NSDictionary(dictionary: plist).isEqual(to: expected)
+    }
+
     func sampleGoModModules() -> [String: String] {
         [
             "tailscale.com": "v1.106.3",

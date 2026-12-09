@@ -163,10 +163,10 @@
         }
       },
       {
-        "name": "ThirdPartyNoticeViolation",
+        "name": "ThirdPartyNoticeViolations",
         "link": {
           "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
-          "symbol": "ThirdPartyNoticeViolation"
+          "symbol": "ThirdPartyNoticeViolations"
         }
       }
     ],
@@ -174,7 +174,7 @@
       {
         "name": "auditAppStoreCopyCompliance",
         "from": "ThirdPartyNoticeCatalog",
-        "to": "ThirdPartyNoticeViolation",
+        "to": "ThirdPartyNoticeViolations",
         "link": {
           "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
           "symbol": "auditAppStoreCopyCompliance"
@@ -183,7 +183,7 @@
       }
     ],
     "composites": [],
-    "equality": "Equatable value equality on ThirdPartyNoticeCatalog and elementwise Equatable array equality on [ThirdPartyNoticeViolation], plus exact property-list dictionary equality on PrivacyInfo.xcprivacy and exact String equality on CFBundleShortVersionString",
+    "equality": "Equatable value equality on ThirdPartyNoticeCatalog and ThirdPartyNoticeViolations ([ThirdPartyNoticeViolation]), exact NSDictionary property-list equality on PrivacyInfo.xcprivacy, and exact String equality on CFBundleShortVersionString",
     "laws": [],
     "typedWitness": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift"
   },
