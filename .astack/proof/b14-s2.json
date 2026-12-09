@@ -252,8 +252,16 @@
       "obligation": "CARE-1"
     },
     {
+      "path": "apps/HostMacTests/HostAuditLogHardeningTests.swift",
+      "obligation": "AUDIT-1"
+    },
+    {
       "path": "apps/HostMacTests/HostAuditLogTests.swift",
       "obligation": "AUDIT-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCareAuthorityHardeningTests.swift",
+      "obligation": "CLEAN-1"
     },
     {
       "path": "apps/HostMacTests/HostCleanupHardeningTests.swift",
@@ -285,6 +293,10 @@
     },
     {
       "path": "apps/HostMacTests/HostUninstallTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTrashTests.swift",
       "obligation": "UNINSTALL-1"
     },
     {

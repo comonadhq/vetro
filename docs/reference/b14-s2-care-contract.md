@@ -18,11 +18,11 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `HostAuditLog` writes metadata-only JSON Lines records in Application Support through the serial background `CareAuditWriter` (`apps/HostMac/Care/HostAuditLog.swift`, `apps/HostMac/Care/HostAuditTypes.swift`, `apps/HostMac/State/HostCareState.swift`).
 - Each record stores timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords. It opens files with `O_NONBLOCK` and `O_NOFOLLOW` and examines them as regular files.
-- Before each append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
+- Before rotation or append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
 - Non-mutating attempts (list, preview, cancel, and pre-reservation refusals) write 1 entry.
-- Confirmed mutations reserve a durable `fsync` `"started"` entry first, holding headroom for the largest final record so completion needs no second rotation.
-- A post-reservation refusal (authority revoked after reservation, or a delete-time check refusing the target) writes 2 entries (`"started"` and the refusal) and removes nothing.
-- If rotation or reservation fails, the Host refuses the mutation. If the final append fails later (disk full or external permission loss), the Host sets `lastError` and returns `.failed`. The `"started"` record stays on disk.
+- Confirmed mutations reserve a durable `fsync` `"started"` entry first and return a Host-issued `CareAuditReservationToken`. The reservation holds headroom for JSON-encoded recovery paths and blocks rotation while pending.
+- A post-reservation refusal consumes the token, writes 2 entries (`"started"` and the refusal), and removes nothing. This covers revoked authority and delete-time target checks.
+- If rotation or reservation fails, the Host refuses the mutation. If the final append fails later (disk full or external permission loss), the Host releases the token, sets `lastError`, and returns `.failed`. The `"started"` record stays on disk.
 - When a write exceeds 1 MB, `HostAuditLog` examines the backup path and rotates atomically to `care-audit.1.jsonl`.
 
 ## Pure care policy and preview ledger
@@ -36,17 +36,17 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 ## Host cleanup and uninstall execution
 
-- `CareFiles` and `CareFiles+Lookup` inspect attributes relative to the verified root descriptor with `O_NOFOLLOW` (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFiles+Lookup.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
+- `CareFiles` and `CareFiles+Lookup` split paths on slash bytes and inspect attributes relative to the verified root descriptor with `O_NOFOLLOW` (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFiles+Lookup.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
 - `CareFiles` clears `errno` before `readdir`, propagates read errors into `CarePartialSizeReason`, and reads `Info.plist` with `O_NONBLOCK` under the scan deadline, reporting metadata timeouts as `walkTimedOut`.
 - `CareFiles+Staging` opens nested app parent folders from the verified root descriptor and stages targets in a private `0700` directory (`apps/HostMac/Care/CareFiles+Staging.swift`).
-- It examines staged identity before `unlinkat` or descriptor-based `renameatx_np` into a verified same-volume Trash directory. On rollback collision, it moves the item to a visible `.vetro-recovered-*` name and audits that path.
+- It examines staged identity before `unlinkat` or descriptor-based `renameatx_np` into a verified home or source-volume Trash directory walked without symlinks. On rollback collision, it moves the item to a bounded visible `vetro-recovered-*` name and audits that path.
 - `HostCleanup` streams entries under a 5-second wall-clock cap and a 60 KiB wire cap, and removes 0 files during preview (`apps/HostMac/Care/HostCleanup.swift`, `apps/HostMac/State/HostSessionController+Cleanup.swift`).
 - On confirm, the Host captures a revocable `CareConfirmGrant` when it consumes the preview (`apps/HostMac/State/HostCareState.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - The Host then reserves the `"started"` audit entry, re-checks policy and staged identity, removes only listed entries, and reports skipped paths.
 - `HostUninstall` requires a matching Applications root before it reads candidate paths (`apps/HostMac/Care/HostUninstall+Scanning.swift`, `apps/HostMac/Care/HostUninstall.swift`).
 - It lists apps under one 5-second and 60 KiB cap, and previews one bundle with kept-data labels and `CarePartialSizeReason` (`apps/HostMac/State/HostSessionController+Uninstall.swift`).
 - On confirm, `HostUninstall` re-checks open-app state, staged bundle identity, metadata, and policy, moves only that bundle to the Trash, and records 0 freed bytes.
-- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
+- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. It re-checks care authority and preview generation after audit waits before it records or sends previews or app lists. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - It clears pending previews and bumps the confirm generation on Session end or view-only switch.
 
 ## Client care sheets and Host App Management row
