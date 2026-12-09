@@ -24,6 +24,10 @@
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketHandshakeConcurrencyTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
