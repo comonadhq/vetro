@@ -407,59 +407,46 @@ extension HostCloudflareSignInTests {
         #expect(runner.launches.isEmpty)
     }
 
-    private func makeSampleProvisionedTunnel(
-        tunnelID: String,
-        accountTag: String,
-        secretByte: UInt8
-    ) throws -> CloudflareProvisionedTunnel {
-        let creds = try CloudflareTunnelCredentials(
-            accountTag: accountTag,
-            tunnelSecret: Data(repeating: secretByte, count: 32).base64EncodedString(),
-            tunnelID: tunnelID
+    @Test("Stopped or exited saved Cloudflare tunnel restarts saved credentials without re-provisioning")
+    func stoppedAndExitedSavedTunnelReusesCredentialsWithoutReprovisioning() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "88888888-9999-aaaa-bbbb-cccccccccccc",
+            accountTag: "acct-s6",
+            secretByte: 0x66
         )
-        return CloudflareProvisionedTunnel(
-            tunnelID: creds.tunnelID,
-            tunnelName: "studio-mac-vetro",
-            hostname: "studio-mac-vetro.example.com",
-            zoneName: "example.com",
-            credentials: creds,
-            accessCapability: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
+        let provisioner = StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned))
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: provisioner
         )
-    }
 
-    private func makeSignInController(
-        runner: StubHostCloudflaredRunner,
-        configStore: HostCloudflareConfigStore,
-        peerStore: InMemoryPeerStore = InMemoryPeerStore(),
-        provisioner: any CloudflaredSignInProvisioning,
-        jwk: [String: String]? = nil,
-        openURL: @escaping @MainActor (URL) -> Void = { _ in }
-    ) throws -> HostSessionController {
-        let jwksData: Data = if let jwk {
-            try JSONSerialization.data(withJSONObject: ["keys": [jwk]])
-        } else {
-            Data(#"{"keys":[]}"#.utf8)
-        }
-        return try HostSessionController(
-            hostStaticKey: NoisePrivateKey(),
-            hostName: "Studio Mac",
-            enableBonjour: false,
-            peerStore: peerStore,
-            captureSource: StubDisplayCaptureSource(
-                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
-            ),
-            inputInjector: StubHIDInjector(),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            displayBoundsResolver: { _ in .defaultBounds },
-            lanAddressResolver: { "192.168.1.40" },
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner, clock: { 1_800_000_000 }),
-            cloudflareConfigStore: configStore,
-            cloudflaredSignInProvisioner: provisioner,
-            cloudflareJWKSFetcher: StaticHostJWKSFetcher(data: jwksData),
-            clock: { 1_800_000_000 },
-            openURL: openURL
-        )
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+        #expect(provisioner.callCount == 1)
+
+        await controller.stopCloudflareTunnel()
+        let stoppedText = try visibleText(of: VStack(spacing: 8) {
+            HostCloudflareSectionView(controller: controller)
+        }.frame(width: 640))
+        #expect(stoppedText.contains("Start Tunnel"))
+        #expect(stoppedText.contains("Sign Out"))
+        #expect(!stoppedText.contains("Sign in to Cloudflare"))
+
+        await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+        #expect(provisioner.callCount == 1)
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
+
+        let runningHandle = try await runner.waitForLastHandle()
+        runningHandle.simulateExit(status: 1)
+        try await waitUntil { controller.cloudflareState.activeRoute == nil }
+        #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
+
+        await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+        #expect(provisioner.callCount == 1)
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
     }
 }

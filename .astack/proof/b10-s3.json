@@ -88,6 +88,10 @@
       "obligation": "CF-HOST-SIGNIN-1"
     },
     {
+      "path": "apps/HostMac/State/HostSessionController+CloudflareAccess.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
       "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
       "obligation": "CF-HOST-SIGNIN-1"
     },

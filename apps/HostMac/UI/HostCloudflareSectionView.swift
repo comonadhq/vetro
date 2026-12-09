@@ -55,16 +55,26 @@ struct HostCloudflareSectionView: View {
 
     private func statusRow(confirmation: CloudflareSignOutConfirmation?) -> some View {
         let step = controller.cloudflareSetupStep
+        let savedSummary = controller.cloudflareState.savedLocalTunnelSummary
+        let showsSavedStopped = controller.cloudflareState.signInState == .signedOut
+            && controller.cloudflareState.activeRoute == nil
+            && savedSummary != nil
         let showsSignInSubtitle = controller.cloudflareState.signInState != .signedOut
             || (controller.isCloudflareSignInAvailable && controller.cloudflareState.activeRoute == nil)
-        let subtitle = showsSignInSubtitle ? step.line : controller.cloudflareState.statusSummary
+        let subtitle: String = if showsSavedStopped, let savedSummary {
+            "Stopped · \(savedSummary.hostname)"
+        } else if showsSignInSubtitle {
+            step.line
+        } else {
+            controller.cloudflareState.statusSummary
+        }
         let canShowManualConfigure = controller.isHosting && !step.showsProgress
             && !isSignedInRunning
         return KitRow(
             glyph: statusGlyph,
             title: "Cloudflare Tunnel",
             subtitle: subtitle,
-            isSubtitleMonospaced: !showsSignInSubtitle
+            isSubtitleMonospaced: !showsSignInSubtitle && !showsSavedStopped
         ) {
             HStack(spacing: 8) {
                 if step.showsProgress {
@@ -94,11 +104,27 @@ struct HostCloudflareSectionView: View {
     @ViewBuilder private var signInControls: some View {
         switch controller.cloudflareState.signInState {
         case .signedOut, .failed:
-            if controller.isCloudflareSignInAvailable, controller.cloudflareState.activeRoute == nil {
-                Button(controller.cloudflareSetupStep.primaryAction?.title ?? "Sign in to Cloudflare") {
-                    Task { await controller.signInToCloudflare() }
+            if controller.cloudflareState.activeRoute == nil {
+                if controller.hasSavedLocalCloudflareTunnel {
+                    let isFailed = if case .failed = controller.cloudflareState.signInState {
+                        true
+                    } else {
+                        false
+                    }
+                    Button(isFailed ? "Retry" : "Start Tunnel") {
+                        Task { await controller.startSavedCloudflareTunnel() }
+                    }
+                    .buttonStyle(.kit(.prominent))
+                    Button("Sign Out") {
+                        Task { await controller.requestCloudflareSignOut() }
+                    }
+                    .buttonStyle(.kit())
+                } else if controller.isCloudflareSignInAvailable {
+                    Button(controller.cloudflareSetupStep.primaryAction?.title ?? "Sign in to Cloudflare") {
+                        Task { await controller.signInToCloudflare() }
+                    }
+                    .buttonStyle(.kit(.prominent))
                 }
-                .buttonStyle(.kit(.prominent))
             }
         case let .awaitingBrowserSignIn(signInURL):
             if signInURL != nil {
@@ -213,8 +239,10 @@ struct HostCloudflareSectionView: View {
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 10)
     }
+}
 
-    private func signOutConfirmationRow(_ confirmation: CloudflareSignOutConfirmation) -> some View {
+private extension HostCloudflareSectionView {
+    func signOutConfirmationRow(_ confirmation: CloudflareSignOutConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sign out of Cloudflare?")
@@ -242,7 +270,7 @@ struct HostCloudflareSectionView: View {
         .padding(.vertical, 12)
     }
 
-    private var quickTunnelToggleRow: some View {
+    var quickTunnelToggleRow: some View {
         KitRow(title: "Quick Tunnel", subtitle: "Opt-in. The Host approves each pairing.") {
             Toggle(
                 "Quick Tunnel",
@@ -258,7 +286,7 @@ struct HostCloudflareSectionView: View {
         }
     }
 
-    private var manualTunnelForm: some View {
+    var manualTunnelForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Hostname (mac.example.com)", text: $controller.cloudflareState.namedHostname)
             SecureField("Cloudflare Tunnel Token", text: $controller.cloudflareState.tunnelTokenDraft)
@@ -283,7 +311,7 @@ struct HostCloudflareSectionView: View {
         .padding(.vertical, 12)
     }
 
-    private var statusGlyph: KitRowGlyph {
+    var statusGlyph: KitRowGlyph {
         switch controller.cloudflareState.signInState {
         case .running:
             KitRowGlyph(systemImage: "cloud.fill", tint: .green)

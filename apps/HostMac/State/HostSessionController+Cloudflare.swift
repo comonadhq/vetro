@@ -239,6 +239,11 @@ extension HostSessionController {
         if let epoch, cloudflareEpoch != epoch {
             return
         }
+        let wasSignedInRunning = if case .running = cloudflareState.signInState {
+            true
+        } else {
+            false
+        }
         cloudflareEpoch &+= 1
         let teardownEpoch = cloudflareEpoch
         await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
@@ -246,6 +251,9 @@ extension HostSessionController {
             return
         }
         cloudflareState.statusSummary = "Failed"
+        if wasSignedInRunning {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+        }
         lastError = HostErrorNotice(area: .tunnel, message: "cloudflared exited unexpectedly (status \(status)).")
     }
 

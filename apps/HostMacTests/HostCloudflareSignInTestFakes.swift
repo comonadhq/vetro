@@ -1,8 +1,69 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
 import Synchronization
 import TransportCore
 @testable import VetroHost
+
+func makeSampleProvisionedTunnel(
+    tunnelID: String,
+    accountTag: String,
+    secretByte: UInt8
+) throws -> CloudflareProvisionedTunnel {
+    let creds = try CloudflareTunnelCredentials(
+        accountTag: accountTag,
+        tunnelSecret: Data(repeating: secretByte, count: 32).base64EncodedString(),
+        tunnelID: tunnelID
+    )
+    return CloudflareProvisionedTunnel(
+        tunnelID: creds.tunnelID,
+        tunnelName: "studio-mac-vetro",
+        hostname: "studio-mac-vetro.example.com",
+        zoneName: "example.com",
+        credentials: creds,
+        accessCapability: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
+    )
+}
+
+@MainActor
+func makeSignInController(
+    runner: StubHostCloudflaredRunner,
+    configStore: HostCloudflareConfigStore,
+    peerStore: InMemoryPeerStore = InMemoryPeerStore(),
+    provisioner: any CloudflaredSignInProvisioning,
+    jwk: [String: String]? = nil,
+    openURL: @escaping @MainActor (URL) -> Void = { _ in }
+) throws -> HostSessionController {
+    let jwksData: Data = if let jwk {
+        try JSONSerialization.data(withJSONObject: ["keys": [jwk]])
+    } else {
+        Data(#"{"keys":[]}"#.utf8)
+    }
+    return try HostSessionController(
+        hostStaticKey: NoisePrivateKey(),
+        hostName: "Studio Mac",
+        enableBonjour: false,
+        peerStore: peerStore,
+        captureSource: StubDisplayCaptureSource(
+            displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+        ),
+        inputInjector: StubHIDInjector(),
+        accessibilityChecker: StubAccessibilityChecker(trusted: true),
+        screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+        displayBoundsResolver: { _ in .defaultBounds },
+        lanAddressResolver: { "192.168.1.40" },
+        tailnetSettings: makeIsolatedHostTailnetSettings(),
+        cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner, clock: { 1_800_000_000 }),
+        cloudflareConfigStore: configStore,
+        cloudflaredSignInProvisioner: provisioner,
+        cloudflareJWKSFetcher: StaticHostJWKSFetcher(data: jwksData),
+        clock: { 1_800_000_000 },
+        openURL: openURL
+    )
+}
 
 final class RecordingCFKeychainBackend: KeychainRecordBackend, @unchecked Sendable {
     private let values = Mutex<[String: Data]>([:])
