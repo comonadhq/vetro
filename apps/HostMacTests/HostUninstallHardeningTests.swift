@@ -380,8 +380,8 @@ extension HostUninstallTests {
         #expect(!FileManager.default.fileExists(atPath: outsideDir.appendingPathComponent("Sketch.app").path))
     }
 
-    @Test("Parent directory replacement after staging still trashes only the verified staged bundle")
-    func parentSwapAfterStagingStillTrashesExactStagedBundle() throws {
+    @Test("Parent directory moved outside Applications before Trash rename refuses and restores both bundles")
+    func parentMoveOutsideApplicationsBeforeTrashRenameRefusesAndRestores() throws {
         let fixture = try makeTempAppsFixture()
         defer { fixture.cleanup() }
         let vendorDir = fixture.appsDir.appendingPathComponent("Vendor", isDirectory: true)
@@ -411,16 +411,21 @@ extension HostUninstallTests {
                 _ = Darwin.rename(decoyVendor.path, vendorDir.path)
             }
         )
-        let trashedURL = try files.trash(
+        let result = files.trash(
             at: realApp.path,
             expectedIdentity: initialAttrs.identity,
             withinRoot: fixture.appsDir.path,
             expectedRootIdentity: rootIdentity,
             expectedBundleID: "org.example.realtool"
-        ).get()
-
-        #expect(CareFiles().readAppBundleMetadata(at: trashedURL.path).bundleID == "org.example.realtool")
+        )
+        if case let .failure(error) = result, error.reason == .outsideAllowlist {
+        } else {
+            Issue.record("Expected .failure(.outsideAllowlist), got \(result)")
+        }
+        let movedRealApp = movedVendor.appendingPathComponent("Tool.app", isDirectory: true)
+        #expect(CareFiles().readAppBundleMetadata(at: movedRealApp.path).bundleID == "org.example.realtool")
         #expect(CareFiles().readAppBundleMetadata(at: realApp.path).bundleID == "org.example.decoytool")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.trashDir.path).isEmpty)
     }
 
     @Test("Corrupt Info.plist does not mask an expired scan deadline")

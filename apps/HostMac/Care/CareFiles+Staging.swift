@@ -156,11 +156,7 @@ extension CareFiles {
             return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
         }
 
-        switch moveStagedBundleToVerifiedTrash(
-            from: stage.fd,
-            stageDevice: stage.device,
-            bundleName: spec.bundleName
-        ) {
+        switch moveStagedBundleToVerifiedTrash(from: stage, spec: spec) {
         case let .success(url):
             return .success(url)
         case let .failure(reason):
@@ -326,13 +322,12 @@ extension CareFiles {
     }
 
     private func moveStagedBundleToVerifiedTrash(
-        from stageFD: Int32,
-        stageDevice: dev_t,
-        bundleName: String
+        from stage: StagingDirectory,
+        spec: TrashStagingSpec
     ) -> Result<URL, CareDenialReason> {
         let trashFD: Int32
         let fallbackTrashPath: String
-        switch openVerifiedTrashDirectory(forStageFD: stageFD, stageDevice: stageDevice) {
+        switch openVerifiedTrashDirectory(forStageFD: stage.fd, stageDevice: stage.device) {
         case let .success(opened):
             trashFD = opened.fd
             fallbackTrashPath = opened.path
@@ -344,8 +339,18 @@ extension CareFiles {
         let resolvedTrashPath = pathForDescriptor(trashFD) ?? fallbackTrashPath
         onBeforeTrashRename?()
 
+        if let rejection = Self.verifyDescriptorRemainsAtPath(
+            stage.fd,
+            rootParts: spec.rootParts,
+            expectedParts: spec.expectedParentParts + [stage.name],
+            expectedRootIdentity: spec.expectedRootIdentity
+        ) {
+            return .failure(rejection)
+        }
+
+        let bundleName = spec.bundleName
         let movedName: String
-        if renameatx_np(stageFD, bundleName, trashFD, bundleName, UInt32(RENAME_EXCL)) == 0 {
+        if renameatx_np(stage.fd, bundleName, trashFD, bundleName, UInt32(RENAME_EXCL)) == 0 {
             movedName = bundleName
         } else {
             let initialErr = errno
@@ -359,7 +364,7 @@ extension CareFiles {
                     for: bundleName,
                     suffix: String(UUID().uuidString.prefix(8))
                 )
-                if renameatx_np(stageFD, bundleName, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
+                if renameatx_np(stage.fd, bundleName, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
                     placedName = candidate
                     break
                 }
