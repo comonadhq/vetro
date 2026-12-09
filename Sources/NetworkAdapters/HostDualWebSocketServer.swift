@@ -220,13 +220,14 @@ public actor HostDualWebSocketServer {
             nwListener.cancel()
             throw .connectionClosed
         }
+        let effectiveEpoch = max(startedListenEpoch, serverEpoch)
         listener?.cancel()
         listener = nwListener
         listeningPort = readyPort
         listenEpoch = startedListenEpoch
-        serverEpoch = startedListenEpoch
+        serverEpoch = effectiveEpoch
         isStopped = false
-        await arbiter.registerListenerEpoch(startedListenEpoch, for: listenerID)
+        await arbiter.registerListenerEpoch(effectiveEpoch, for: listenerID)
         return readyPort
     }
 

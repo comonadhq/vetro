@@ -368,7 +368,7 @@ public actor HostSessionArbiter {
     }
 
     func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
-        listenerEpochs[listenerID] = epoch
+        listenerEpochs[listenerID] = max(listenerEpochs[listenerID] ?? 0, epoch)
     }
 
     func isListenerEpochValid(listenerID: UUID, epoch: UInt64) -> Bool {

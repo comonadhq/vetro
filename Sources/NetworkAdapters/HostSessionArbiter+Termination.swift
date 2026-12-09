@@ -15,6 +15,9 @@ extension HostSessionArbiter {
     }
 
     func advanceListenerEpoch(_ epoch: UInt64, for listenerID: UUID) async {
+        guard let current = listenerEpochs[listenerID], epoch > current else {
+            return
+        }
         await closeListenerState(listenerID, nextEpoch: epoch)
     }
 

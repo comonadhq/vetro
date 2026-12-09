@@ -398,4 +398,68 @@ import TransportCore
             #expect(forbidden == .manualDashboardSetupRequired(httpStatus: 403, apiCode: 10000))
         }
     }
+
+    extension CloudflaredSignInProvisionerTests {
+        @Test("Overlapping live Access policy applies keep monotonic arbiter epoch so valid handshakes succeed")
+        func overlappingAccessPolicyAppliesPreserveNewestArbiterEpoch() async throws {
+            let hostKey = NoisePrivateKey()
+            let clientKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            try await peerStore.savePeer(
+                PairedPeer(id: "p1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+            )
+            let server = HostDualWebSocketServer(
+                hostStaticKey: hostKey,
+                peerStore: peerStore,
+                routeMode: .namedTunnel(accessValidator: nil),
+                clock: { 1_800_000_000 }
+            )
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+
+            let jwk1 = try makeProvisionerTestES256Fixture(kid: "overlap-1")
+            let jwk2 = try makeProvisionerTestES256Fixture(kid: "overlap-2")
+            let validator1 = try jwk1.makeAccessValidator()
+            let validator2 = try jwk2.makeAccessValidator()
+
+            let hookCalls = Mutex<Int>(0)
+            let (firstEntered, firstEnteredCont) = AsyncStream<Void>.makeStream()
+            let (releaseFirst, releaseFirstCont) = AsyncStream<Void>.makeStream()
+            await server.setPolicyInvalidationHook {
+                let count = hookCalls.withLock { value -> Int in
+                    value += 1
+                    return value
+                }
+                if count == 1 {
+                    firstEnteredCont.yield(())
+                    firstEnteredCont.finish()
+                    for await _ in releaseFirst {
+                        break
+                    }
+                }
+            }
+
+            let apply1 = Task { await server.setRouteMode(.namedTunnel(accessValidator: validator1)) }
+            for await _ in firstEntered {
+                break
+            }
+            await server.setRouteMode(.namedTunnel(accessValidator: validator2))
+            releaseFirstCont.yield(())
+            releaseFirstCont.finish()
+            await apply1.value
+
+            let staleListenerID = UUID()
+            await server.arbiter.registerListenerEpoch(1, for: staleListenerID)
+            await server.arbiter.advanceListenerEpoch(3, for: staleListenerID)
+            await server.arbiter.advanceListenerEpoch(2, for: staleListenerID)
+            #expect(await server.arbiter.isListenerEpochValid(listenerID: staleListenerID, epoch: 3))
+
+            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await client.close() } }
+            let jwt2 = try jwk2.signOwnerJWT(email: "owner@comonad.co.uk")
+            let endpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(jwt2))
+            _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            #expect(await server.arbiter.activeSessionID != nil)
+        }
+    }
 #endif
