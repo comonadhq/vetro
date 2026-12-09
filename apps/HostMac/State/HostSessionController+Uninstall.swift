@@ -34,7 +34,7 @@ extension HostSessionController {
             return
         }
 
-        recordCareAudit(
+        await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 action: .listApps,
@@ -123,7 +123,7 @@ extension HostSessionController {
             )
         }.value
 
-        let auditOK = recordCareAudit(
+        let auditOK = await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -164,7 +164,7 @@ extension HostSessionController {
                 path: refusal.path,
                 reason: CareAuditFormatter.denialReasonLabel(refusal.reason)
             )
-            recordCareAudit(
+            await recordCareAudit(
                 CareAuditSummary(
                     requestID: requestID,
                     action: .uninstallPreview,
@@ -187,7 +187,7 @@ extension HostSessionController {
             )
         case let .success(previewOutcome):
             care.previewLedger.record(previewOutcome.preview)
-            recordCareAudit(
+            await recordCareAudit(
                 CareAuditSummary(
                     requestID: requestID,
                     previewID: previewOutcome.payload.previewID,

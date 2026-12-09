@@ -36,8 +36,34 @@ struct HostCareServices: Sendable {
     }
 }
 
+final class CareAuditWriter: Sendable {
+    private let queue = DispatchQueue(label: "uk.co.comonad.vetro.host.care-audit-io", qos: .userInitiated)
+    private let auditLog: any CareAuditLogging
+
+    init(auditLog: any CareAuditLogging) {
+        self.auditLog = auditLog
+    }
+
+    func reserveForConfirm(_ attempt: CareAuditAttempt) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { [auditLog] in
+                continuation.resume(returning: auditLog.reserveForConfirm(attempt))
+            }
+        }
+    }
+
+    func record(_ attempt: CareAuditAttempt) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { [auditLog] in
+                continuation.resume(returning: auditLog.record(attempt))
+            }
+        }
+    }
+}
+
 struct HostCareState {
     let auditLog: any CareAuditLogging
+    let auditWriter: CareAuditWriter
     let cleanup: HostCleanup
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
@@ -63,6 +89,7 @@ struct HostCareState {
             enableBonjour ? WorkspaceRunningApplicationsPort() : StubRunningApplicationsPort()
         )
         auditLog = resolvedAuditLog
+        auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
         cleanup = HostCleanup(
             homeDirectoryPath: resolvedHome,
             auditLogDirectoryPath: resolvedAuditLog.protectedDirectoryPath,

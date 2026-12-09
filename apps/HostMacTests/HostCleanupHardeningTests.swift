@@ -1,9 +1,39 @@
+import CapturePipeline
 import CoreProtocol
 import CryptoNoise
 import Darwin
 import Foundation
+import InputEngine
+import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
+
+private final class ThreadRecordingCareAuditLog: CareAuditLogging {
+    let protectedDirectoryPath: String
+    let sawMainThreadOnRecord = Mutex(false)
+    let sawMainThreadOnReserve = Mutex(false)
+    let recordCount = Mutex(0)
+    let reserveCount = Mutex(0)
+
+    init(protectedDirectoryPath: String) {
+        self.protectedDirectoryPath = protectedDirectoryPath
+    }
+
+    @discardableResult
+    func reserveForConfirm(_: CareAuditAttempt) -> Bool {
+        if Thread.isMainThread { sawMainThreadOnReserve.withLock { $0 = true } }
+        reserveCount.withLock { $0 += 1 }
+        return true
+    }
+
+    @discardableResult
+    func record(_: CareAuditAttempt) -> Bool {
+        if Thread.isMainThread { sawMainThreadOnRecord.withLock { $0 = true } }
+        recordCount.withLock { $0 += 1 }
+        return true
+    }
+}
 
 extension HostCleanupTests {
     @Test("Failed RENAME_EXCL restore moves an unapproved staged file to a visible recovery path and audits it")
@@ -55,5 +85,33 @@ extension HostCleanupTests {
 
         let recoveryDenial = try #require(outcome.denials.first { $0.reason == "rollback_recovered" })
         #expect(recoveryDenial.path == CareFiles.canonicalRealPath(recoveredURL.path))
+    }
+
+    @Test("Care audit record and reserve run on a background serial worker off the main thread")
+    func careAuditAppendsRunOffMainThread() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let spyAudit = ThreadRecordingCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: spyAudit)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        try await HostCleanupTestSupport.sendControl(
+            .requestCarePreview(requestID: UUID(), target: .cleanup),
+            on: client
+        )
+        let preview = try await HostCleanupTestSupport.receiveCleanupPreview(on: client)
+        try await HostCleanupTestSupport.sendControl(
+            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
+        _ = try await HostCleanupTestSupport.receiveCareActionResult(on: client)
+
+        #expect(spyAudit.recordCount.withLock { $0 } >= 2)
+        #expect(spyAudit.reserveCount.withLock { $0 } == 1)
+        #expect(spyAudit.sawMainThreadOnRecord.withLock { $0 } == false)
+        #expect(spyAudit.sawMainThreadOnReserve.withLock { $0 } == false)
+
+        await client.close()
+        await controller.stopHosting()
     }
 }

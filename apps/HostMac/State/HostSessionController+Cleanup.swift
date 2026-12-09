@@ -42,7 +42,7 @@ extension HostSessionController {
         let denials = outcome.payload.skippedEntries.map {
             CareAuditDenial(path: $0.path, reason: CareAuditFormatter.denialReasonLabel($0.reason))
         }
-        recordCareAudit(
+        await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: outcome.payload.previewID,
@@ -95,7 +95,7 @@ extension HostSessionController {
             )
         }.value
 
-        let auditOK = recordCareAudit(
+        let auditOK = await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,

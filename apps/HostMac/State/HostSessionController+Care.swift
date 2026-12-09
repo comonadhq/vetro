@@ -265,7 +265,7 @@ extension HostSessionController {
         case let .cleanup(targets): targets.map(\.displayPath)
         case let .uninstall(target): [target.bundlePath]
         }
-        recordCareAudit(
+        await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -282,8 +282,8 @@ extension HostSessionController {
     }
 
     @discardableResult
-    func recordCareAudit(_ summary: CareAuditSummary, peer: CareSessionPeer) -> Bool {
-        let ok = care.auditLog.record(CareAuditAttempt(
+    func recordCareAudit(_ summary: CareAuditSummary, peer: CareSessionPeer) async -> Bool {
+        let attempt = CareAuditAttempt(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
             sessionID: peer.sessionID,
@@ -295,7 +295,8 @@ extension HostSessionController {
             result: summary.result,
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
-        ))
+        )
+        let ok = await care.auditWriter.record(attempt)
         if !ok {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
         }
@@ -309,7 +310,6 @@ extension HostSessionController {
         previewID: UUID?,
         peer: CareSessionPeer
     ) async -> Bool {
-        let auditLog = care.auditLog
         let attempt = CareAuditAttempt(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
@@ -320,9 +320,7 @@ extension HostSessionController {
             paths: paths,
             outcome: .started
         )
-        let reserved = await Task.detached(priority: .userInitiated) {
-            auditLog.reserveForConfirm(attempt)
-        }.value
+        let reserved = await care.auditWriter.reserveForConfirm(attempt)
         guard reserved else {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
             await sendCareResult(
@@ -350,7 +348,7 @@ extension HostSessionController {
         await sendCareMessage(.careActionResult(result), peer: peer)
     }
 
-    func recordPreNegotiationCareRefusal(_ rejection: PreNegotiationCareRejection) {
+    func recordPreNegotiationCareRefusal(_ rejection: PreNegotiationCareRejection) async {
         let summary: CareAuditSummary? = switch rejection.message {
         case let .listCareApps(requestID):
             CareAuditSummary(requestID: requestID, action: .listApps, result: .refusedNotReady)
@@ -386,7 +384,7 @@ extension HostSessionController {
         let deviceName = pairedPeers
             .first(where: { $0.publicKeyHex == rejection.peerPublicKey.hexString })?.name ?? "Paired Client"
         let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: rejection.peerPublicKey)
-        care.auditLog.record(CareAuditAttempt(
+        let ok = await care.auditWriter.record(CareAuditAttempt(
             deviceName: deviceName,
             peerKeyFingerprint: fingerprint,
             sessionID: rejection.sessionID,
@@ -397,6 +395,9 @@ extension HostSessionController {
             denials: [CareAuditDenial(path: summary.paths.first, reason: "refused_not_ready")],
             result: .refusedNotReady
         ))
+        if !ok {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        }
     }
 
     func refuseAndAuditCareAction(
@@ -407,7 +408,7 @@ extension HostSessionController {
         peer: CareSessionPeer
     ) async {
         let reason = CareAuditFormatter.statusLabel(status)
-        recordCareAudit(
+        await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
