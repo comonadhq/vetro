@@ -195,10 +195,10 @@
     },
     "objects": [
       {
-        "name": "HostReleaseVersion",
+        "name": "HostUpdateInfoDictionary",
         "link": {
           "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
-          "symbol": "HostReleaseVersion"
+          "symbol": "infoDictionary"
         }
       },
       {
@@ -212,7 +212,7 @@
     "arrows": [
       {
         "name": "parseUpdateConfiguration",
-        "from": "HostReleaseVersion",
+        "from": "HostUpdateInfoDictionary",
         "to": "HostUpdateAvailability",
         "link": {
           "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
