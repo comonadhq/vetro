@@ -17,7 +17,7 @@ export function IpadSpotlight() {
         <div className="mx-auto mt-12 max-w-3xl">
           <IpadFrame>
             <ThemeScreen
-              alt="Vetro on iPad controlling a Mac desktop showing Swift code and a terminal above the Mac keyboard"
+              alt="Vetro on iPad showing a Mac desktop above the Mac keyboard"
               darkSrc="/screens/ipad-workspace-keyboard-dark.webp"
               height={1707}
               lightSrc="/screens/ipad-workspace-keyboard-light.webp"

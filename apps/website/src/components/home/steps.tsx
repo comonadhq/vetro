@@ -1,7 +1,9 @@
 import { ChevronRight, Globe, Laptop, QrCode } from "lucide-react";
 import Link from "next/link";
 
+import { GuideFigure } from "@/components/guide-figure";
 import { RichParagraphs } from "@/components/rich-text";
+import { guideScreens } from "@/lib/guide-screens";
 import { steps, stepsAccentHeading, stepsHeading, stepsIntro, type Step } from "@/lib/page-copy";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +24,12 @@ const accentStyles = {
     link: "text-teal-800 hover:text-teal-950 dark:text-teal-300 dark:hover:text-teal-200",
   },
 } as const satisfies Record<Step["accent"], { readonly icon: string; readonly emphasis: string; readonly link: string }>;
+
+const setupScreens = {
+  blue: guideScreens.permissions,
+  amber: guideScreens.pairing,
+  teal: guideScreens.remoteSignIn,
+} as const;
 
 function StepIcon({ accent }: { readonly accent: Step["accent"] }) {
   const className = cn("size-9", accentStyles[accent].icon);
@@ -78,13 +86,21 @@ export function Steps() {
                     />
                   </div>
                 </div>
-                <Link
-                  className={cn("mt-6 inline-flex items-center gap-1 text-sm font-medium hover:underline", colors.link)}
-                  href={step.guideHref}
-                >
-                  {step.guideLabel}
-                  <ChevronRight aria-hidden className="size-4" />
-                </Link>
+                <div className="mt-6 space-y-4">
+                  <div className={step.accent === "teal" ? "lg:max-w-44" : undefined}>
+                    <GuideFigure
+                      screen={setupScreens[step.accent]}
+                      sizes={step.accent === "teal" ? "(min-width: 1024px) 176px, 80vw" : "(min-width: 1024px) 300px, 80vw"}
+                    />
+                  </div>
+                  <Link
+                    className={cn("inline-flex items-center gap-1 text-sm font-medium hover:underline", colors.link)}
+                    href={step.guideHref}
+                  >
+                    {step.guideLabel}
+                    <ChevronRight aria-hidden className="size-4" />
+                  </Link>
+                </div>
               </li>
             );
           })}

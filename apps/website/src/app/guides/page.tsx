@@ -1,7 +1,6 @@
-import Link from "next/link";
-
+import { GuideTopic } from "@/components/guide-topic";
 import { JsonLd } from "@/components/json-ld";
-import { guidePath, guides } from "@/lib/guides";
+import { guideTopics } from "@/lib/guide-topics";
 import { guidesIndexJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
 import { guidesLead } from "@/lib/page-copy";
@@ -18,16 +17,9 @@ export default function GuidesIndexPage() {
       <JsonLd data={guidesIndexJsonLd()} />
       <h1 className="text-4xl tracking-tight">Mac remote control guides</h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">{guidesLead}</p>
-      <ul className="mt-10 border-t border-border">
-        {guides.map((guide) => (
-          <li className="border-b border-border" key={guide.slug}>
-            <Link className="block py-6 hover:bg-muted" href={guidePath(guide.slug)}>
-              <span className="text-base font-medium">{guide.title}</span>
-              <span className="mt-1 block text-base leading-7 text-muted-foreground">{guide.description}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-10 grid gap-x-10 lg:grid-cols-2">
+        {guideTopics.map((topic) => <GuideTopic key={topic.title} topic={topic} />)}
+      </div>
     </main>
   );
 }
