@@ -9,15 +9,20 @@ struct CareFiles: CareFilePort {
     private let trashDirectoryOverride: URL?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
+    private let readDirectoryEntry: @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>?
 
     init(
         trashDirectoryOverride: URL? = nil,
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
-        onBeforeTrashStage: (@Sendable () -> Void)? = nil
+        onBeforeTrashStage: (@Sendable () -> Void)? = nil,
+        readDirectoryEntry: @escaping @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = {
+            readdir($0)
+        }
     ) {
         self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
+        self.readDirectoryEntry = readDirectoryEntry
     }
 
     static func canonicalRealPath(_ path: String) -> String {
@@ -61,7 +66,15 @@ struct CareFiles: CareFilePort {
         }
         defer { closedir(dir) }
 
-        while let entryPtr = readdir(dir) {
+        while true {
+            errno = 0
+            guard let entryPtr = readDirectoryEntry(dir) else {
+                let err = errno
+                if err != 0 {
+                    return .failure(Self.mapErrno(err))
+                }
+                return .success(false)
+            }
             if now() >= deadline {
                 return .success(true)
             }
@@ -75,7 +88,6 @@ struct CareFiles: CareFilePort {
             }
             visit(name)
         }
-        return .success(false)
     }
 
     func attributes(at path: String, withinRoot _: String?) -> Result<CareFileAttributes, CareDenialReason> {

@@ -215,4 +215,24 @@ extension HostUninstallTests {
         #expect(files.readAppBundleMetadata(at: paddedApp.path).isValidAppBundle == false)
         #expect(files.readAppBundleMetadata(at: nulApp.path).isValidAppBundle == false)
     }
+
+    @Test("Directory readdir errors propagate into partial bundle size instead of looking like EOF")
+    func readdirErrorMarksDirectorySizeAsPartial() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let deadline = ContinuousClock.now + .seconds(5)
+
+        let failingFiles = CareFiles(readDirectoryEntry: { _ in
+            errno = EIO
+            return nil
+        })
+        let failedSize = failingFiles.size(at: fixture.sketchApp.path, deadline: deadline, now: { ContinuousClock.now })
+        #expect(failedSize.hadReadError == true)
+        #expect(failedSize.partialReason == .unreadableEntries)
+
+        errno = EIO
+        let cleanSize = CareFiles().size(at: fixture.sketchApp.path, deadline: deadline, now: { ContinuousClock.now })
+        #expect(cleanSize.hadReadError == false)
+        #expect(cleanSize.partialReason == nil)
+    }
 }
