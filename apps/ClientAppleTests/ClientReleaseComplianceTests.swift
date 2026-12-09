@@ -222,6 +222,50 @@ struct ClientReleaseComplianceTests {
         #expect(parsed.modules["example.com/dup"] == "v1.1.0")
         #expect(parsed.versionConflicts.isEmpty)
     }
+
+    @Test("YAML project parser supports arbitrary indentation, plain apostrophes, and escaped keys")
+    func projectYAMLParserSupportsArbitraryPositiveIndentation() {
+        let threeSpaceYAML = """
+        packages:
+           ActualClient:
+              url: https://github.com/example/ActualClient.git
+           Phantom:
+              url: https://github.com/example/Phantom.git
+        targets:
+           VetroClient:
+              info:
+                 properties:
+                    dependencies:
+                       - package: Phantom
+              dependencies:
+              - package: ActualClient
+        """
+        let threeSpaceGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [],
+            projectYAML: threeSpaceYAML,
+            packageResolvedJSON: nil
+        )
+        #expect(threeSpaceGraph.directClientPackages == ["actualclient"])
+
+        let quotedKeysYAML = """
+        "packages":
+          "QuotedClient":
+            "url": "https://github.com/example/QuotedClient.git"
+          O'Brien: # plain alias containing an apostrophe
+            url: https://github.com/example/actual-id.git
+        "targets":
+          "VetroClient":
+            "dependenc\\u0069es":
+              - "package": "QuotedClient"
+              - package: O'Brien
+        """
+        let quotedGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [],
+            projectYAML: quotedKeysYAML,
+            packageResolvedJSON: nil
+        )
+        #expect(quotedGraph.directClientPackages == ["quotedclient", "actual-id"])
+    }
 }
 
 private extension ClientReleaseComplianceTests {

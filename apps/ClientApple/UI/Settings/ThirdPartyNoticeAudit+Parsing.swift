@@ -19,6 +19,12 @@ private struct TargetDependencies {
     var packages: Set<String> = []
 }
 
+private struct YAMLCommentScanState {
+    var quote: UnicodeScalar?
+    var atScalarStart = true
+    var result = ""
+}
+
 private struct YAMLTargetParseState {
     var inTargets = false
     var targetIndent: Int?
@@ -106,55 +112,220 @@ private extension ThirdPartyNoticeAudit {
     }
 
     static func stripYAMLInlineComment(_ line: String) -> String {
-        var inSingleQuote = false
-        var inDoubleQuote = false
+        let scalars = line.unicodeScalars
+        var index = scalars.startIndex
+        var state = YAMLCommentScanState()
         var previousWasWhitespace = true
-        var result = ""
-        for character in line {
-            if character == "'", !inDoubleQuote {
-                inSingleQuote.toggle()
-            } else if character == "\"", !inSingleQuote {
-                inDoubleQuote.toggle()
-            } else if character == "#", !inSingleQuote, !inDoubleQuote, previousWasWhitespace {
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            let nextIndex = scalars.index(after: index)
+            if let activeQuote = state.quote {
+                index = advanceQuotedYAMLCommentScan(in: scalars, from: index, activeQuote: activeQuote, state: &state)
+            } else if scalar == "#", previousWasWhitespace {
                 break
+            } else {
+                if scalar == "'" || scalar == "\"", state.atScalarStart {
+                    state.quote = scalar
+                    state.atScalarStart = false
+                } else {
+                    state.atScalarStart = scalar.properties.isWhitespace || scalar == ":" || scalar == "-"
+                }
+                state.result.unicodeScalars.append(scalar)
+                index = nextIndex
             }
-            result.append(character)
-            previousWasWhitespace = character.isWhitespace
+            previousWasWhitespace = scalar.properties.isWhitespace
         }
-        return result
+        return state.result
     }
 
-    static func unquoteYAMLString(_ raw: Substring) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        if trimmed.count >= 2,
-           (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
-           || (trimmed.hasPrefix("'") && trimmed.hasSuffix("'")) {
-            return String(trimmed.dropFirst().dropLast())
+    static func advanceQuotedYAMLCommentScan(
+        in scalars: String.UnicodeScalarView,
+        from index: String.UnicodeScalarView.Index,
+        activeQuote: UnicodeScalar,
+        state: inout YAMLCommentScanState
+    ) -> String.UnicodeScalarView.Index {
+        let scalar = scalars[index]
+        let nextIndex = scalars.index(after: index)
+        state.result.unicodeScalars.append(scalar)
+        if activeQuote == "'", scalar == "'", nextIndex < scalars.endIndex, scalars[nextIndex] == "'" {
+            state.result.unicodeScalars.append(scalars[nextIndex])
+            return scalars.index(after: nextIndex)
         }
-        return trimmed
+        if activeQuote == "\"", scalar == "\\", nextIndex < scalars.endIndex {
+            state.result.unicodeScalars.append(scalars[nextIndex])
+            return scalars.index(after: nextIndex)
+        }
+        if scalar == activeQuote {
+            state.quote = nil
+            state.atScalarStart = false
+        }
+        return nextIndex
     }
 
     static func parseYAMLMappingLine(_ trimmed: String) -> (key: String, value: String)? {
-        var inSingleQuote = false
-        var inDoubleQuote = false
-        var index = trimmed.startIndex
-        while index < trimmed.endIndex {
-            let char = trimmed[index]
-            if char == "'", !inDoubleQuote {
-                inSingleQuote.toggle()
-            } else if char == "\"", !inSingleQuote {
-                inDoubleQuote.toggle()
-            } else if char == ":", !inSingleQuote, !inDoubleQuote {
-                let afterColon = trimmed.index(after: index)
-                if afterColon == trimmed.endIndex || trimmed[afterColon].isWhitespace {
-                    let key = unquoteYAMLString(trimmed[..<index])
-                    let value = unquoteYAMLString(trimmed[afterColon...])
-                    return key.isEmpty ? nil : (key, value)
-                }
+        let scalars = trimmed.unicodeScalars
+        var index = scalars.startIndex
+        guard index < scalars.endIndex else {
+            return nil
+        }
+        let key: String
+        if scalars[index] == "\"" || scalars[index] == "'" {
+            let decoded = scalars[index] == "\""
+                ? readYAMLDoubleQuoted(in: scalars, from: &index)
+                : readYAMLSingleQuoted(in: scalars, from: &index)
+            guard let decoded else {
+                return nil
             }
-            index = trimmed.index(after: index)
+            key = decoded
+            while index < scalars.endIndex, scalars[index].properties.isWhitespace {
+                index = scalars.index(after: index)
+            }
+            guard index < scalars.endIndex, scalars[index] == ":" else {
+                return nil
+            }
+            index = scalars.index(after: index)
+            if index < scalars.endIndex, !scalars[index].properties.isWhitespace {
+                return nil
+            }
+        } else {
+            guard let plainKey = readPlainYAMLKey(in: scalars, from: &index) else {
+                return nil
+            }
+            key = plainKey
+        }
+        guard !key.isEmpty else {
+            return nil
+        }
+        let rawValue = String(scalars[index...]).trimmingCharacters(in: .whitespaces)
+        return (key, decodeYAMLScalar(rawValue))
+    }
+
+    static func readPlainYAMLKey(
+        in scalars: String.UnicodeScalarView,
+        from index: inout String.UnicodeScalarView.Index
+    ) -> String? {
+        let start = index
+        while index < scalars.endIndex {
+            let nextIndex = scalars.index(after: index)
+            if scalars[index] == ":", nextIndex == scalars.endIndex || scalars[nextIndex].properties.isWhitespace {
+                let key = String(scalars[start ..< index]).trimmingCharacters(in: .whitespaces)
+                index = nextIndex
+                return key
+            }
+            index = nextIndex
         }
         return nil
+    }
+
+    static func decodeYAMLScalar(_ raw: String) -> String {
+        let scalars = raw.unicodeScalars
+        var index = scalars.startIndex
+        guard index < scalars.endIndex else {
+            return ""
+        }
+        if scalars[index] == "\"",
+           let decoded = readYAMLDoubleQuoted(in: scalars, from: &index),
+           index == scalars.endIndex {
+            return decoded
+        }
+        if scalars[index] == "'",
+           let decoded = readYAMLSingleQuoted(in: scalars, from: &index),
+           index == scalars.endIndex {
+            return decoded
+        }
+        return raw
+    }
+
+    static func readYAMLSingleQuoted(
+        in scalars: String.UnicodeScalarView,
+        from index: inout String.UnicodeScalarView.Index
+    ) -> String? {
+        index = scalars.index(after: index)
+        var result = ""
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            let nextIndex = scalars.index(after: index)
+            if scalar == "'" {
+                if nextIndex < scalars.endIndex, scalars[nextIndex] == "'" {
+                    result.unicodeScalars.append("'")
+                    index = scalars.index(after: nextIndex)
+                    continue
+                }
+                index = nextIndex
+                return result
+            }
+            result.unicodeScalars.append(scalar)
+            index = nextIndex
+        }
+        return nil
+    }
+
+    static func readYAMLDoubleQuoted(
+        in scalars: String.UnicodeScalarView,
+        from index: inout String.UnicodeScalarView.Index
+    ) -> String? {
+        index = scalars.index(after: index)
+        var result = ""
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            index = scalars.index(after: index)
+            if scalar == "\"" {
+                return result
+            }
+            if scalar == "\\", index < scalars.endIndex {
+                appendDecodedYAMLEscape(in: scalars, from: &index, to: &result)
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return nil
+    }
+
+    static func appendDecodedYAMLEscape(
+        in scalars: String.UnicodeScalarView,
+        from index: inout String.UnicodeScalarView.Index,
+        to result: inout String
+    ) {
+        let esc = scalars[index]
+        index = scalars.index(after: index)
+        if let simple = simpleYAMLEscapes[esc] {
+            result.unicodeScalars.append(simple)
+            return
+        }
+        let hexCount: Int? = esc == "x" ? 2 : esc == "u" ? 4 : esc == "U" ? 8 : nil
+        if let hexCount, let decoded = readYAMLHexScalar(in: scalars, from: &index, count: hexCount) {
+            result.unicodeScalars.append(decoded)
+        } else {
+            result.unicodeScalars.append(esc)
+        }
+    }
+
+    static let simpleYAMLEscapes: [UnicodeScalar: UnicodeScalar] = [
+        "0": "\u{0000}", "a": "\u{0007}", "b": "\u{0008}", "t": "\u{0009}", "\t": "\u{0009}",
+        "n": "\u{000A}", "v": "\u{000B}", "f": "\u{000C}", "r": "\u{000D}", "e": "\u{001B}",
+        " ": " ", "\"": "\"", "/": "/", "\\": "\\",
+        "N": "\u{0085}", "_": "\u{00A0}", "L": "\u{2028}", "P": "\u{2029}"
+    ]
+
+    static func readYAMLHexScalar(
+        in scalars: String.UnicodeScalarView,
+        from index: inout String.UnicodeScalarView.Index,
+        count: Int
+    ) -> UnicodeScalar? {
+        var digits = ""
+        var cursor = index
+        for _ in 0 ..< count {
+            guard cursor < scalars.endIndex else {
+                return nil
+            }
+            digits.append(Character(scalars[cursor]))
+            cursor = scalars.index(after: cursor)
+        }
+        guard let codePoint = UInt32(digits, radix: 16), let scalar = UnicodeScalar(codePoint) else {
+            return nil
+        }
+        index = cursor
+        return scalar
     }
 
     static func extractProjectYAMLPackages(from yaml: String) -> [String: String] {

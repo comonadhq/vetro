@@ -195,47 +195,6 @@ extension ClientReleaseComplianceTests {
         #expect(transitiveOverlap.contains(.overlappingSwiftPackage("shared")))
     }
 
-    @Test("YAML project parser supports arbitrary positive indentation and same-indent sequence items")
-    func projectYAMLParserSupportsArbitraryPositiveIndentation() {
-        let threeSpaceYAML = """
-        packages:
-           ActualClient:
-              url: https://github.com/example/ActualClient.git
-           Phantom:
-              url: https://github.com/example/Phantom.git
-        targets:
-           VetroClient:
-              info:
-                 properties:
-                    dependencies:
-                       - package: Phantom
-              dependencies:
-              - package: ActualClient
-        """
-        let threeSpaceGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
-            packageSwiftFiles: [],
-            projectYAML: threeSpaceYAML,
-            packageResolvedJSON: nil
-        )
-        #expect(threeSpaceGraph.directClientPackages == ["actualclient"])
-
-        let quotedKeysYAML = """
-        "packages":
-          "QuotedClient":
-            "url": "https://github.com/example/QuotedClient.git"
-        "targets":
-          "VetroClient":
-            "dependencies":
-              - "package": "QuotedClient"
-        """
-        let quotedGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
-            packageSwiftFiles: [],
-            projectYAML: quotedKeysYAML,
-            packageResolvedJSON: nil
-        )
-        #expect(quotedGraph.directClientPackages == ["quotedclient"])
-    }
-
     @Test("Notice audit normalizes mixed-case SwiftPM graph keys without trapping")
     func noticeAuditNormalizesMixedCaseSwiftPackageGraphKeysWithoutTrapping() {
         let baseCatalog = sampleNoticeCatalog()
