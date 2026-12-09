@@ -22,11 +22,21 @@ struct CleanupSheetView: View {
                     previewSummarySection(preview)
                     previewEntriesSection(preview)
                     if !preview.skippedEntries.isEmpty || preview.omittedSkippedCount > 0 {
-                        skippedSection(preview)
+                        skippedSection(
+                            entries: preview.skippedEntries,
+                            omittedCount: preview.omittedSkippedCount
+                        )
                     }
                     actionButtonsSection(preview)
                 } else if let message = store.careState.statusMessage {
                     resultSection(message: message)
+                    if let result = store.careState.lastResult,
+                       !result.skippedEntries.isEmpty || result.omittedSkippedCount > 0 {
+                        skippedSection(
+                            entries: result.skippedEntries,
+                            omittedCount: result.omittedSkippedCount
+                        )
+                    }
                 } else {
                     emptySection
                 }
@@ -93,13 +103,12 @@ struct CleanupSheetView: View {
         }
     }
 
-    private func skippedSection(_ preview: CleanupPreviewPayload) -> some View {
-        let omitted = preview.omittedSkippedCount
-        let footer = omitted > 0
-            ? "\(omitted) more protected or unreadable path\(omitted == 1 ? "" : "s") skipped."
+    private func skippedSection(entries: [CareSkippedEntry], omittedCount: UInt32) -> some View {
+        let footer = omittedCount > 0
+            ? "\(omittedCount) more protected or unreadable path\(omittedCount == 1 ? "" : "s") skipped."
             : "Protected, Apple-owned, symlink, and unreadable paths stay on this Mac."
         return KitSection(header: "Skipped Paths", footer: footer) {
-            ForEach(Array(preview.skippedEntries.enumerated()), id: \.offset) { _, item in
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, item in
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "hand.raised", tint: .gray),
                     title: item.path,

@@ -367,6 +367,52 @@ extension ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Cleanup confirm result renders skipped entries and omitted count after preview clears")
+    func cleanupConfirmResultRendersSkippedEntriesAndOmittedCount() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+
+        let req = try #require(await store.openCleanupSheet())
+        let previewID = UUID()
+        let preview = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: req,
+            previewID: previewID,
+            path: "~/Library/Caches/com.example/keep.bin",
+            sizeBytes: 2048
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == previewID
+        }
+
+        let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
+        let partialResult = try CareActionResult(
+            requestID: confirmReq,
+            previewID: previewID,
+            action: .cleanupConfirm,
+            status: .partial,
+            removedCount: 1,
+            freedBytes: 2048,
+            skippedEntries: [
+                CareSkippedEntry(path: "~/Library/Caches/com.example/locked.bin", reason: .permissionDenied)
+            ],
+            omittedSkippedCount: 2
+        )
+        try await ClientCareTestSupport.enqueueControl(.careActionResult(partialResult), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview == nil && store.careState.lastResult == partialResult
+        }
+
+        let visibleText = try await renderedVisibleText(
+            for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
+        )
+        #expect(visibleText.contains("Skipped Paths"))
+        #expect(visibleText.contains("locked.bin"))
+        #expect(visibleText.contains("Permission denied by macOS"))
+        #expect(visibleText.contains("2 more protected or unreadable paths skipped."))
+
+        await store.disconnect(reason: "test complete")
+    }
+
     #if DEBUG
         @Test("Screen export care fixtures render populated cleanup and app previews")
         func careScreenFixturesRenderPopulatedPreviews() async throws {
