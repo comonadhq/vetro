@@ -118,26 +118,32 @@ extension HostSessionController {
         }
     }
 
+    func careAuthorityRefusalStatus(
+        for sessionID: UUID,
+        expectedEpoch: UInt64? = nil
+    ) -> CareActionStatus? {
+        guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+            return .refusedNotReady
+        }
+        if isViewOnly || isForcedViewOnly {
+            return .refusedViewOnly
+        }
+        if let expectedEpoch, care.previewEpoch != expectedEpoch {
+            return .refusedStalePreview
+        }
+        return nil
+    }
+
     func verifyCareActionAllowed(
         action: CareActionKind,
         requestID: UUID,
         previewID: UUID?,
         peer: CareSessionPeer
     ) async -> Bool {
-        guard isHosting, activeSessionID == peer.sessionID, activeSessionWelcomeSent else {
+        if let status = careAuthorityRefusalStatus(for: peer.sessionID) {
             await refuseAndAuditCareAction(
                 action: action,
-                status: .refusedNotReady,
-                requestID: requestID,
-                previewID: previewID,
-                peer: peer
-            )
-            return false
-        }
-        if isViewOnly || isForcedViewOnly {
-            await refuseAndAuditCareAction(
-                action: action,
-                status: .refusedViewOnly,
+                status: status,
                 requestID: requestID,
                 previewID: previewID,
                 peer: peer
@@ -453,13 +459,14 @@ extension HostSessionController {
         reservation: CareAuditReservationToken,
         peer: CareSessionPeer
     ) async {
-        _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+        let auditOK = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+        let deliveredStatus: CareActionStatus = auditOK ? summary.result : .failed
         await sendCareResult(
             try? CareActionResult(
                 requestID: summary.requestID,
                 previewID: summary.previewID,
                 action: summary.action,
-                status: summary.result
+                status: deliveredStatus
             ),
             peer: peer
         )

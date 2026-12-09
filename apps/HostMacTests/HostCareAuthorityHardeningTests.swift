@@ -1,0 +1,274 @@
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+import Synchronization
+import Testing
+@testable import VetroHost
+
+private final class GatedCareAuditLog: CareAuditLogging {
+    let protectedDirectoryPath: String
+    private let inner: InMemoryCareAuditLog
+    private let state = Mutex<GateState>(GateState())
+    private let releaseSemaphore = DispatchSemaphore(value: 0)
+
+    private struct GateState {
+        var gateAction: CareActionKind?
+        var gateReserve = false
+        var failCompleteConfirm = false
+        var didEnter = false
+    }
+
+    init(protectedDirectoryPath: String) {
+        self.protectedDirectoryPath = protectedDirectoryPath
+        inner = InMemoryCareAuditLog(protectedDirectoryPath: protectedDirectoryPath)
+    }
+
+    func armRecordGate(for action: CareActionKind) {
+        state.withLock {
+            $0.gateAction = action
+            $0.didEnter = false
+        }
+    }
+
+    func armReserveGate(failCompleteConfirm: Bool) {
+        state.withLock {
+            $0.gateReserve = true
+            $0.failCompleteConfirm = failCompleteConfirm
+            $0.didEnter = false
+        }
+    }
+
+    func waitUntilEntered() async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while ContinuousClock.now < deadline {
+            let entered = state.withLock { current -> Bool in
+                guard current.didEnter else { return false }
+                current.didEnter = false
+                return true
+            }
+            if entered {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
+    }
+
+    func releaseGate() {
+        releaseSemaphore.signal()
+    }
+
+    private func notifyEnteredAndWaitForRelease() {
+        state.withLock { $0.didEnter = true }
+        _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
+    }
+
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        let shouldGate = state.withLock { current -> Bool in
+            guard current.gateReserve else { return false }
+            current.gateReserve = false
+            return true
+        }
+        if shouldGate {
+            notifyEnteredAndWaitForRelease()
+        }
+        return inner.reserveForConfirm(attempt)
+    }
+
+    @discardableResult
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) -> Bool {
+        let shouldFail = state.withLock { $0.failCompleteConfirm }
+        if shouldFail {
+            return false
+        }
+        return inner.completeConfirm(attempt, reservation: reservation)
+    }
+
+    @discardableResult
+    func record(_ attempt: CareAuditAttempt) -> Bool {
+        let shouldGate = state.withLock { current -> Bool in
+            guard current.gateAction == attempt.action, attempt.outcome == .status(.done) else {
+                return false
+            }
+            current.gateAction = nil
+            return true
+        }
+        if shouldGate {
+            notifyEnteredAndWaitForRelease()
+        }
+        return inner.record(attempt)
+    }
+}
+
+@Suite("Host Care Authority Audit Wait and Revocation Hardening Tests")
+struct HostCareAuthorityHardeningTests {
+    @Test("View-only toggle during audit wait blocks cleanup preview, app list, and uninstall preview delivery")
+    @MainActor
+    func viewOnlyDuringAuditWaitBlocksPreviewAndAppListDelivery() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let appsDir = fixture.homeDir.appendingPathComponent("Applications", isDirectory: true)
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        let appURL = try createMinimalApp(in: appsDir, name: "SampleApp", bundleID: "org.example.sample")
+
+        let appPath = CareFiles.canonicalRealPath(appURL.path)
+
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        try await assertViewOnlyDuringAuditWaitRefuses(
+            message: .requestCarePreview(requestID: UUID(), target: .cleanup),
+            gatedAction: .cleanupPreview,
+            auditLog: auditLog,
+            controller: controller,
+            client: client
+        )
+        #expect(controller.care.previewLedger.latestPreview == nil)
+
+        await controller.setViewOnly(false)
+        try await assertViewOnlyDuringAuditWaitRefuses(
+            message: .listCareApps(requestID: UUID()),
+            gatedAction: .listApps,
+            auditLog: auditLog,
+            controller: controller,
+            client: client
+        )
+
+        await controller.setViewOnly(false)
+        try await assertViewOnlyDuringAuditWaitRefuses(
+            message: .requestCarePreview(requestID: UUID(), target: .uninstall(bundlePath: appPath)),
+            gatedAction: .uninstallPreview,
+            auditLog: auditLog,
+            controller: controller,
+            client: client
+        )
+        #expect(controller.care.previewLedger.latestPreview == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Superseded preview epoch during audit wait refuses older preview instead of overwriting ledger")
+    @MainActor
+    func supersededPreviewEpochDuringAuditWaitRefusesOlderPreview() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        auditLog.armRecordGate(for: .cleanupPreview)
+        let req1 = UUID()
+        try await HostCleanupTestSupport.sendControl(
+            .requestCarePreview(requestID: req1, target: .cleanup),
+            on: client
+        )
+        #expect(await auditLog.waitUntilEntered())
+
+        controller.care.previewEpoch &+= 1
+        auditLog.releaseGate()
+
+        let reply = try await receiveControl(on: client)
+        guard case let .careActionResult(result) = reply else {
+            Issue.record("Expected refusedStalePreview for superseded audit wait, got \(reply)")
+            return
+        }
+        #expect(result.requestID == req1)
+        #expect(result.status == .refusedStalePreview)
+        #expect(controller.care.previewLedger.latestPreview == nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Failed final audit append after post-reservation revocation returns failed instead of refusedViewOnly")
+    @MainActor
+    func failedFinalAuditAppendAfterPostReservationRevocationReturnsFailed() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        try await HostCleanupTestSupport.sendControl(
+            .requestCarePreview(requestID: UUID(), target: .cleanup),
+            on: client
+        )
+        let preview = try await HostCleanupTestSupport.receiveCleanupPreview(on: client)
+        auditLog.armReserveGate(failCompleteConfirm: true)
+        let confirmReq = UUID()
+        try await HostCleanupTestSupport.sendControl(
+            .confirmCarePreview(requestID: confirmReq, previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
+        #expect(await auditLog.waitUntilEntered())
+        await controller.setViewOnly(true)
+        auditLog.releaseGate()
+
+        let result = try await HostCleanupTestSupport.receiveCareActionResult(on: client)
+        #expect(result.requestID == confirmReq)
+        #expect(result.status == .failed)
+        #expect(controller.lastError != nil)
+        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @MainActor
+    private func assertViewOnlyDuringAuditWaitRefuses(
+        message: ControlMessage,
+        gatedAction: CareActionKind,
+        auditLog: GatedCareAuditLog,
+        controller: HostSessionController,
+        client: ClientQuicTransport
+    ) async throws {
+        auditLog.armRecordGate(for: gatedAction)
+        try await HostCleanupTestSupport.sendControl(message, on: client)
+        #expect(await auditLog.waitUntilEntered())
+        await controller.setViewOnly(true)
+        auditLog.releaseGate()
+        let reply = try await receiveControl(on: client)
+        guard case let .careActionResult(result) = reply else {
+            Issue.record("Expected refusedViewOnly result for \(gatedAction), got \(reply)")
+            return
+        }
+        #expect(result.action == gatedAction)
+        #expect(result.status == .refusedViewOnly)
+    }
+
+    private func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
+        for _ in 0 ..< 8 {
+            let frame = try await client.receiveFrame()
+            if frame.channel == .control,
+               let message = try? ControlMessage.decode(frame.payload) {
+                switch message {
+                case .carePreview, .careAppList, .careActionResult:
+                    return message
+                default:
+                    continue
+                }
+            }
+        }
+        throw CancellationError()
+    }
+
+    private func createMinimalApp(in dir: URL, name: String, bundleID: String) throws -> URL {
+        let appURL = dir.appendingPathComponent("\(name).app", isDirectory: true)
+        let macOSDir = appURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        try FileManager.default.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundleName": name,
+            "CFBundleIdentifier": bundleID,
+            "CFBundleExecutable": name,
+            "CFBundlePackageType": "APPL"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: appURL.appendingPathComponent("Contents/Info.plist"))
+        let execURL = macOSDir.appendingPathComponent(name)
+        try Data("#!/bin/sh\n".utf8).write(to: execURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execURL.path)
+        return appURL
+    }
+}

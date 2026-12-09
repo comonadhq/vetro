@@ -17,16 +17,10 @@ extension HostSessionController {
             uninstallWorker.listInstalledApps(requestID: requestID)
         }.value
 
-        guard isHosting,
-              activeSessionID == peer.sessionID,
-              activeSessionWelcomeSent,
-              !isViewOnly,
-              !isForcedViewOnly
-        else {
-            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID) {
             await refuseAndAuditCareAction(
                 action: .listApps,
-                status: status,
+                status: refusalStatus,
                 requestID: requestID,
                 previewID: nil,
                 peer: peer
@@ -43,6 +37,16 @@ extension HostSessionController {
             ),
             peer: peer
         )
+        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID) {
+            await refuseAndAuditCareAction(
+                action: .listApps,
+                status: refusalStatus,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return
+        }
         await sendCareMessage(.careAppList(list), peer: peer)
     }
 
@@ -63,17 +67,10 @@ extension HostSessionController {
             uninstallWorker.buildPreview(requestID: requestID, sessionID: sessionID, bundlePath: bundlePath)
         }.value
 
-        guard isHosting,
-              activeSessionID == peer.sessionID,
-              activeSessionWelcomeSent,
-              !isViewOnly,
-              !isForcedViewOnly,
-              care.previewEpoch == expectedEpoch
-        else {
-            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
             await refuseAndAuditCareAction(
                 action: .uninstallPreview,
-                status: status,
+                status: refusalStatus,
                 requestID: requestID,
                 previewID: nil,
                 peer: peer
@@ -81,7 +78,12 @@ extension HostSessionController {
             return
         }
 
-        await deliverUninstallPreviewOutcome(outcome, requestID: requestID, peer: peer)
+        await deliverUninstallPreviewOutcome(
+            outcome,
+            requestID: requestID,
+            expectedEpoch: expectedEpoch,
+            peer: peer
+        )
     }
 
     func executeConfirmedUninstall(
@@ -147,6 +149,7 @@ extension HostSessionController {
     private func deliverUninstallPreviewOutcome(
         _ outcome: Result<HostUninstallPreviewOutcome, HostUninstallRefusal>,
         requestID: UUID,
+        expectedEpoch: UInt64,
         peer: CareSessionPeer
     ) async {
         switch outcome {
@@ -177,7 +180,6 @@ extension HostSessionController {
                 peer: peer
             )
         case let .success(previewOutcome):
-            care.previewLedger.record(previewOutcome.preview)
             await recordCareAudit(
                 CareAuditSummary(
                     requestID: requestID,
@@ -188,6 +190,17 @@ extension HostSessionController {
                 ),
                 peer: peer
             )
+            if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
+                await refuseAndAuditCareAction(
+                    action: .uninstallPreview,
+                    status: refusalStatus,
+                    requestID: requestID,
+                    previewID: previewOutcome.payload.previewID,
+                    peer: peer
+                )
+                return
+            }
+            care.previewLedger.record(previewOutcome.preview)
             await sendCareMessage(.carePreview(.uninstall(previewOutcome.payload)), peer: peer)
         }
     }

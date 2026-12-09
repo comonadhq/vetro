@@ -20,17 +20,10 @@ extension HostSessionController {
             cleanupWorker.buildPreview(requestID: requestID, sessionID: sessionID)
         }.value
 
-        guard isHosting,
-              activeSessionID == peer.sessionID,
-              activeSessionWelcomeSent,
-              !isViewOnly,
-              !isForcedViewOnly,
-              care.previewEpoch == expectedEpoch
-        else {
-            let status: CareActionStatus = (isViewOnly || isForcedViewOnly) ? .refusedViewOnly : .refusedNotReady
+        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
             await refuseAndAuditCareAction(
                 action: .cleanupPreview,
-                status: status,
+                status: refusalStatus,
                 requestID: requestID,
                 previewID: nil,
                 peer: peer
@@ -38,7 +31,6 @@ extension HostSessionController {
             return
         }
 
-        care.previewLedger.record(outcome.preview)
         let denials = outcome.payload.skippedEntries.map {
             CareAuditDenial(path: $0.path, reason: CareAuditFormatter.denialReasonLabel($0.reason))
         }
@@ -53,6 +45,17 @@ extension HostSessionController {
             ),
             peer: peer
         )
+        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
+            await refuseAndAuditCareAction(
+                action: .cleanupPreview,
+                status: refusalStatus,
+                requestID: requestID,
+                previewID: outcome.payload.previewID,
+                peer: peer
+            )
+            return
+        }
+        care.previewLedger.record(outcome.preview)
         await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
     }
 
