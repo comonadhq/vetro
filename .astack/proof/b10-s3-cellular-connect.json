@@ -176,7 +176,7 @@
   "abstraction": {
     "hides": "Cellular interface detection, per-route QUIC handshake timeout bounds, pending-connect cancellation during explicit route switching, and SwiftUI Connection Check and Lobby connecting indicators behind InitialDialContext and WorkspaceStore.connect",
     "callersKnow": [
-      "On cellular-only paths, automatic initial connect skips unreachable LAN routes whenever remote routes exist and keeps LAN-only Hosts working",
+      "When preflight samples a satisfied cellular path, automatic initial connect skips unreachable LAN routes whenever remote routes exist and keeps LAN-only Hosts working; the path snapshot stays fixed for that attempt across teardown while tier entitlement checks stay live",
       "LAN initial QUIC dials use a 5-second timeout while Tailscale dials keep a 15-second timeout",
       "Explicit route selection with replacePendingConnect cancels an in-flight connecting dial without cancelling Pairing and validates tier access before replacing",
       "ConnectionCheckSheetView disables route connect buttons while connecting, clears stale errors on Run Again, and WorkspaceLobbyView shows a cancelable connecting banner"
