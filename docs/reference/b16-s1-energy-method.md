@@ -29,7 +29,7 @@ Host content. One paired Mac on the same Wi-Fi with signed Vetro for Mac, displa
 
 Build. Step 2 uses the latest TestFlight or Release build from `main` before `B16/S1` Step 4 merges. Step 8 uses the matching TestFlight or Release build after `B16/S1` Steps 4 to 7 merge. Record the marketing version, build number, and git commit SHA for both apps.
 
-Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute Power Profiler trace. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro. Start and stop the trace from Control Center, or target Vetro in wireless Xcode Instruments. Inspect Display, GPU, Network, and CPU power impact in Instruments. Do not plug USB or MagSafe power into the iPhone during a run.
+Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute Power Profiler trace. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro. Start and stop recording from Control Center, then inspect Display, GPU, Network, and CPU power impact in Xcode Instruments. Do not plug USB or MagSafe power into the iPhone during a run.
 
 ## Runs
 
@@ -41,7 +41,7 @@ Then recharge it to the same start battery percent before Run 2.
 
 1. Apply every setting from the Fixed setup section above before the Session starts.
 2. Record the start battery percent from Settings, Battery.
-3. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro (or target Vetro in wireless Xcode Instruments).
+3. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro.
 4. Start the trace from Control Center.
 5. Open Vetro and connect to the paired Mac over Local Network Direct QUIC.
 6. Start a 60-minute timer.
