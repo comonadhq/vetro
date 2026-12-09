@@ -31,6 +31,15 @@ struct ValidatedCloudflareAccessSnapshot {
 }
 
 extension HostSessionController {
+    static let cloudflareAccessDashboardURL = URL(string: "https://one.dash.cloudflare.com/")
+
+    func openCloudflareAccessDashboard() {
+        guard let url = Self.cloudflareAccessDashboardURL else {
+            return
+        }
+        openURL(url)
+    }
+
     func applyCloudflareAccessPolicy() async throws(NetworkAdapterError) {
         clearError(in: .tunnel)
         guard case .cloudflareNamedTunnel = cloudflareState.activeRoute,
@@ -124,6 +133,20 @@ extension HostSessionController {
         cloudflareState.accessTeamDomain = snapshot?.teamDomain ?? ""
         cloudflareState.accessAudience = snapshot?.audience ?? ""
         cloudflareState.accessAllowedEmails = snapshot?.allowedEmails.joined(separator: ", ") ?? ""
+    }
+
+    func buildLocalTunnelValidator(
+        for accessSnapshot: ValidatedCloudflareAccessSnapshot?
+    ) throws(NetworkAdapterError) -> CloudflareAccessJWKSValidator? {
+        guard let accessSnapshot else {
+            return nil
+        }
+        do throws(NetworkAdapterError) {
+            return try makeNamedTunnelValidator(accessPolicy: accessSnapshot.policy)
+        } catch {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+            throw error
+        }
     }
 
     func persistUpdatedCloudflareAccessPolicy(

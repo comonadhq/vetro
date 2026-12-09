@@ -427,12 +427,9 @@ extension HostCloudflareSignInEdgeTests {
 
     @Test("Sign Out does not clear Keychain or running state when a newer tunnel starts during stop")
     func confirmSignOutDoesNotClearCredentialsIfNewTunnelStartsDuringStop() async throws {
-        let keychain = RecordingCFKeychainBackend()
-        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let configStore = HostCloudflareConfigStore(backend: RecordingCFKeychainBackend())
         let provisioned = try makeSampleProvisionedTunnel(
-            tunnelID: "1111aaaa-2222-3333-4444-5555bbbb6666",
-            accountTag: "acct-signout-race",
-            secretByte: 0x31
+            tunnelID: "1111aaaa-2222-3333-4444-5555bbbb6666", accountTag: "acct-signout-race", secretByte: 0x31
         )
         let controller = try makeSignInController(
             runner: StubHostCloudflaredRunner(stderrLines: []),
@@ -445,19 +442,13 @@ extension HostCloudflareSignInEdgeTests {
         let activeWS = try #require(controller.dualWebSocketServer)
         let arbiter = try #require(controller.sessionArbiter)
         let closeGate = HostTestPauseGate()
-        _ = await arbiter.trackAcceptedChannel(
-            BlockingCloseWireChannel(gate: closeGate),
-            listenerID: activeWS.listenerID
-        )
+        let channel = BlockingCloseWireChannel(gate: closeGate)
+        _ = await arbiter.trackAcceptedChannel(channel, listenerID: activeWS.listenerID)
 
-        let signOutTask = Task { @MainActor in
-            await controller.confirmCloudflareSignOut()
-        }
+        let signOutTask = Task { @MainActor in await controller.confirmCloudflareSignOut() }
         await closeGate.waitUntilPaused()
-
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
         #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
-
         await closeGate.release()
         await signOutTask.value
 
@@ -468,5 +459,37 @@ extension HostCloudflareSignInEdgeTests {
         if case .running = controller.cloudflareState.signInState {} else {
             Issue.record("Expected newer tunnel start to stay in .running state after superseded Sign Out")
         }
+    }
+
+    @Test("Enabling Quick Tunnel during provisioned startup clears sign-in progress and keeps Quick Tunnel running")
+    func quickTunnelSupersedingProvisionedStartClearsProvisioningState() async throws {
+        let gate = HostTestPauseGate()
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF | https://superseded-quick.trycloudflare.com |"])
+        let supervisor = CloudflaredSupervisor(
+            binaryProvider: FirstCallGatedBinaryProvider(gate: gate),
+            processRunner: runner,
+            clock: { 1_800_000_000 }
+        )
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "2222bbbb-3333-4444-5555-6666cccc7777", accountTag: "acct-superseded", secretByte: 0x39
+        )
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: HostCloudflareConfigStore(backend: RecordingCFKeychainBackend()),
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            supervisor: supervisor
+        )
+        defer { Task { await controller.stopHosting() } }
+        let signInTask = Task { @MainActor in await controller.signInToCloudflare(loopbackPort: 0) }
+        await gate.waitUntilPaused()
+        #expect(controller.cloudflareState.signInState == .provisioningTunnel)
+
+        let quickRoute = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        await gate.release()
+        await signInTask.value
+
+        #expect(controller.cloudflareState.signInState == .signedOut)
+        #expect(controller.cloudflareState.isQuickTunnelEnabled)
+        #expect(controller.cloudflareState.activeRoute == quickRoute)
     }
 }
