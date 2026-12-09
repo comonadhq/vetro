@@ -88,11 +88,17 @@ import TransportCore
             onSignInURL: @escaping @Sendable (URL) async -> Void,
             onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
         ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
+            guard !Task.isCancelled else {
+                throw .signInCancelled
+            }
             let binaryURL: URL
             do {
                 binaryURL = try await binaryProvider.resolveBinaryURL()
             } catch {
                 throw .cloudflaredUnavailable
+            }
+            guard !Task.isCancelled else {
+                throw .signInCancelled
             }
             let stagingDir = try createStagingDirectory()
             defer { removeStagingDirectory(stagingDir) }
@@ -166,6 +172,9 @@ import TransportCore
             onSignInURL: @escaping @Sendable (URL) async -> Void,
             onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
         ) async throws(CloudflareSignInFailure) {
+            guard !Task.isCancelled else {
+                throw .signInCancelled
+            }
             let launch = CloudflaredProcessLaunch(
                 executableURL: binaryURL,
                 arguments: ["tunnel", "--no-autoupdate", "login"],
@@ -295,6 +304,9 @@ import TransportCore
             environment: [String: String],
             failureKind: CloudflareSignInFailure
         ) async throws(CloudflareSignInFailure) -> (lines: [String], exitCode: Int32) {
+            guard !Task.isCancelled else {
+                throw .signInCancelled
+            }
             let launch = CloudflaredProcessLaunch(
                 executableURL: binaryURL,
                 arguments: arguments,
@@ -306,8 +318,9 @@ import TransportCore
             } catch {
                 throw failureKind
             }
+            let result: (lines: [String], exitCode: Int32)
             do {
-                return try await withTaskCancellationHandler {
+                result = try await withTaskCancellationHandler {
                     try await runWithTimeout(seconds: commandTimeoutSeconds) {
                         var lines: [String] = []
                         for await line in handle.outputLines {
@@ -323,8 +336,14 @@ import TransportCore
                 await handle.terminate()
                 throw Task.isCancelled ? .signInCancelled : failureKind
             }
+            guard !Task.isCancelled else {
+                throw .signInCancelled
+            }
+            return result
         }
+    }
 
+    extension CloudflaredSignInProvisioner {
         private static func extractCreatedName(from lines: [String]) -> String? {
             for line in lines {
                 if case let .success(record) = parseCloudflaredCreateOutput(Data(line.utf8)) {

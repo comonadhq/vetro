@@ -56,6 +56,15 @@ import TransportCore
         }
     }
 
+    private struct GatedSupervisorBinaryProvider: CloudflaredBinaryProviding {
+        let onResolve: @Sendable () async -> Void
+
+        func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
+            await onResolve()
+            return URL(fileURLWithPath: "/usr/bin/true")
+        }
+    }
+
     @Suite("Cloudflare Live Access Policy Eviction Scoping", .serialized, .timeLimit(.minutes(1)))
     struct CloudflaredPolicyEvictionTests {
         @Test("Delayed live Access apply preserves a session already authenticated under the new policy")
@@ -150,6 +159,52 @@ import TransportCore
 
             #expect(!FileManager.default.fileExists(atPath: configDir1.path))
             #expect(FileManager.default.fileExists(atPath: configDir2.path))
+        }
+
+        @Test("Cancelling a tunnel start task during binary resolution aborts before launching cloudflared")
+        func cancellingStartTaskDuringBinaryResolutionAbortsBeforeLaunchingProcess() async throws {
+            let (enteredResolve, enteredCont) = AsyncStream<Void>.makeStream()
+            let (releaseResolve, releaseCont) = AsyncStream<Void>.makeStream()
+            let runner = TwoStartSupervisorRunner {}
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: GatedSupervisorBinaryProvider {
+                    enteredCont.yield(())
+                    enteredCont.finish()
+                    for await _ in releaseResolve {
+                        break
+                    }
+                },
+                processRunner: runner,
+                clock: { 1_800_000_000 }
+            )
+            defer { Task { await supervisor.stop() } }
+
+            let creds = try CloudflareTunnelCredentials(
+                accountTag: "acct-cancel",
+                tunnelSecret: Data(repeating: 0x44, count: 32).base64EncodedString(),
+                tunnelID: "abcdef12-3456-7890-abcd-ef1234567890"
+            )
+            let host = try #require(CloudflareHostname(validating: "cancel-mac.example.com"))
+            let startTask = Task {
+                try await supervisor.startLocallyManagedNamedTunnel(
+                    hostname: host,
+                    credentials: creds,
+                    loopbackPort: 41779,
+                    startEpoch: 1
+                )
+            }
+            for await _ in enteredResolve {
+                break
+            }
+
+            startTask.cancel()
+            releaseCont.yield(())
+            releaseCont.finish()
+
+            await #expect(throws: NetworkAdapterError.connectionClosed) {
+                _ = try await startTask.value
+            }
+            #expect(runner.launches.isEmpty)
         }
     }
 #endif

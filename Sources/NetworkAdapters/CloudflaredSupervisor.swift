@@ -242,7 +242,11 @@ import TransportCore
             let handle = try processRunner.launch(launch)
             activeHandle = handle
             let route = try await awaitQuickTunnelRouteOrFail(handle: handle, startGeneration: startGeneration)
-            guard isEpochAllowed(startEpoch), generation == startGeneration, activeHandle === handle else {
+            guard !Task.isCancelled,
+                  isEpochAllowed(startEpoch),
+                  generation == startGeneration,
+                  activeHandle === handle
+            else {
                 if activeHandle === handle {
                     activeHandle = nil
                     state = .stopped
@@ -292,18 +296,18 @@ import TransportCore
         func prepareLaunchBinary(
             startEpoch: UInt64?
         ) async throws(NetworkAdapterError) -> (UInt64, URL) {
-            guard isEpochAllowed(startEpoch) else {
+            guard !Task.isCancelled, isEpochAllowed(startEpoch) else {
                 throw .connectionClosed
             }
             if let startEpoch {
                 minimumAllowedEpoch = max(minimumAllowedEpoch, startEpoch)
             }
             let startGeneration = await stopAndAdvanceGeneration()
-            guard isEpochAllowed(startEpoch), generation == startGeneration else {
+            guard !Task.isCancelled, isEpochAllowed(startEpoch), generation == startGeneration else {
                 throw .connectionClosed
             }
             let binaryURL = try await binaryProvider.resolveBinaryURL()
-            guard isEpochAllowed(startEpoch), generation == startGeneration else {
+            guard !Task.isCancelled, isEpochAllowed(startEpoch), generation == startGeneration else {
                 throw .connectionClosed
             }
             return (startGeneration, binaryURL)
