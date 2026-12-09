@@ -124,16 +124,21 @@ struct RemoveAppSheetView: View {
     @ViewBuilder
     private var appListSection: some View {
         if let appList = store.careState.installedApps {
-            let omitted = appList.omittedAppCount
-            let footer = omitted > 0
-                ? "\(omitted) more app\(omitted == 1 ? "" : "s") omitted for size limit."
-                : "Select an app to preview its bundle before moving it to the Trash."
+            let footer = appListFooter(for: appList)
             KitSection(header: "Installed Apps", footer: footer) {
                 if appList.apps.isEmpty {
-                    KitRow(
-                        title: "No Apps Found",
-                        subtitle: "No installed app bundles were found in Applications."
-                    )
+                    if appList.didHitTimeLimit {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                            title: "Scan Timed Out",
+                            subtitle: "The 5-second scan ended before any apps were listed. Refresh to try again."
+                        )
+                    } else {
+                        KitRow(
+                            title: "No Apps Found",
+                            subtitle: "No installed app bundles were found in Applications."
+                        )
+                    }
                 } else {
                     ForEach(appList.apps, id: \.bundlePath) { app in
                         appRow(app)
@@ -151,6 +156,21 @@ struct RemoveAppSheetView: View {
                     Task { await store.requestCareAppList() }
                 }
             }
+        }
+    }
+
+    private func appListFooter(for appList: CareAppList) -> String {
+        let omitted = appList.omittedAppCount
+        let omittedText = "\(omitted) more app\(omitted == 1 ? "" : "s") omitted for size limit."
+        switch (appList.didHitTimeLimit, omitted > 0) {
+        case (true, true):
+            return "Scan stopped at the 5-second limit. \(omittedText)"
+        case (true, false):
+            return "Scan stopped at the 5-second limit. Some installed apps may be missing."
+        case (false, true):
+            return omittedText
+        case (false, false):
+            return "Select an app to preview its bundle before moving it to the Trash."
         }
     }
 

@@ -63,9 +63,13 @@ struct CleanupSheetView: View {
         let subtitle = preview.omittedEntryCount > 0
             ? "\(count) listed, \(preview.omittedEntryCount) more omitted for size limit."
             : "\(count) file\(count == 1 ? "" : "s") ready to remove."
-        let footer = preview.didHitTimeLimit
-            ? "Scan stopped at the 5-second limit. Confirm removes only the listed files."
-            : "Removes regular files in ~/Library/Caches and ~/Library/Logs only. Documents stay untouched."
+        let footer: String = if preview.didHitTimeLimit {
+            preview.entries.isEmpty
+                ? "Scan stopped at the 5-second limit. Refresh to scan again."
+                : "Scan stopped at the 5-second limit. Confirm removes only the listed files."
+        } else {
+            "Removes regular files in ~/Library/Caches and ~/Library/Logs only. Documents stay untouched."
+        }
         return KitSection(header: "Cleanup Preview", footer: footer) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "trash", tint: .orange),
@@ -83,11 +87,19 @@ struct CleanupSheetView: View {
     private func previewEntriesSection(_ preview: CleanupPreviewPayload) -> some View {
         KitSection(header: "Files in This Preview") {
             if preview.entries.isEmpty {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark.circle", tint: .green),
-                    title: "Nothing to Clear",
-                    subtitle: "No removable cache or log files were found."
-                )
+                if preview.didHitTimeLimit {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                        title: "Scan Timed Out",
+                        subtitle: "The 5-second scan ended before any removable files were listed."
+                    )
+                } else {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "checkmark.circle", tint: .green),
+                        title: "Nothing to Clear",
+                        subtitle: "No removable cache or log files were found."
+                    )
+                }
             } else {
                 ForEach(Array(preview.entries.enumerated()), id: \.offset) { _, entry in
                     KitRow(

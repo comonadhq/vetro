@@ -430,7 +430,7 @@ extension ClientCareTests {
         }
     #endif
 
-    private func renderedVisibleText(for view: some View) async throws -> String {
+    func renderedVisibleText(for view: some View) async throws -> String {
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
             let controller = UIHostingController(rootView: view)
             window.rootViewController = controller
