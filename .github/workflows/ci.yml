@@ -225,6 +225,9 @@ jobs:
           fi
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClientSelfHosted -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
 
+      - name: Verify VetroClient Release archive compliance
+        run: ./scripts/verify-client-release-archive.sh
+
   ios-client-latest:
     name: VetroClient iOS Tests (Xcode 27.2)
     needs: changes

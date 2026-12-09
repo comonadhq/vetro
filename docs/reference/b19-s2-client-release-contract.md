@@ -37,7 +37,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - `apps/ClientApple/PrivacyInfo.xcprivacy` bundles into `VetroClient.app` and declares `CA92.1`, `C617.1`, `3B52.1`, `35F9.1`, `DeviceID`, `UserID`, and zero tracking [criterion:CLIENT-PRIVACY-1].
 - Third-Party Licenses lists every linked library with verbatim licence text and zero self-build links. Automated Go and Swift tests fail on any missing dependency [criterion:CLIENT-NOTICES-1].
 
-- `scripts/verify-client-release-archive.sh` archives `VetroClient` unsigned and inspects version `1.0`, exact `PrivacyInfo.xcprivacy`, `ThirdPartyNotices.json`, required-reason symbols, and zero web client assets.
+- `scripts/verify-client-release-archive.sh` runs in CI and archives `VetroClient` unsigned. It inspects version `1.0`, exact `PrivacyInfo.xcprivacy`, `ThirdPartyNotices.json`, `nm -u` symbols, Objective-C selectors, and zero web client assets.
 - The owner runs App Store Connect upload validation after merge. That step requires Apple Developer credentials and App Store Connect access.
 
 ## Controls

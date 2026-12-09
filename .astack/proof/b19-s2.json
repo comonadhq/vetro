@@ -12,6 +12,10 @@
       "obligation": "CLIENT-VER-1"
     },
     {
+      "path": ".github/workflows/ci.yml",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
       "path": "Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256",
       "obligation": "CLIENT-NOTICES-1"
     },

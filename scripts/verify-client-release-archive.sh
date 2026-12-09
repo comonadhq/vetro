@@ -15,27 +15,30 @@ trap cleanup EXIT
 audit_archive_app() {
   local app_dir=$1
   local expected_notices=$2
-  local symbol_override=${3:-}
 
-  python3 - "$app_dir" "$expected_notices" "$symbol_override" <<'PY'
+  python3 - "$app_dir" "$expected_notices" <<'PY'
 import json, os, plistlib, re, subprocess, sys
 
-app_dir, expected_notices, symbol_override = sys.argv[1:4]
+app_dir, expected_notices = sys.argv[1:3]
 info_path = os.path.join(app_dir, "Info.plist")
 privacy_path = os.path.join(app_dir, "PrivacyInfo.xcprivacy")
 notices_path = os.path.join(app_dir, "ThirdPartyNotices.json")
 binary_path = os.path.join(app_dir, "VetroClient")
 
-for required in (info_path, privacy_path, notices_path):
+for required in (info_path, privacy_path, notices_path, binary_path):
     if not os.path.isfile(required):
         sys.exit(f"missing archived bundle file: {required}")
 
 with open(info_path, "rb") as f:
     info = plistlib.load(f)
-assert info.get("CFBundleIdentifier") == "uk.co.comonad.vetro.client", info.get("CFBundleIdentifier")
-assert info.get("CFBundleDisplayName") == "Vetro", info.get("CFBundleDisplayName")
-assert info.get("CFBundleShortVersionString") == "1.0", info.get("CFBundleShortVersionString")
-assert info.get("ITSAppUsesNonExemptEncryption") is False, info.get("ITSAppUsesNonExemptEncryption")
+if info.get("CFBundleIdentifier") != "uk.co.comonad.vetro.client":
+    sys.exit(f"unexpected CFBundleIdentifier: {info.get('CFBundleIdentifier')}")
+if info.get("CFBundleDisplayName") != "Vetro":
+    sys.exit(f"unexpected CFBundleDisplayName: {info.get('CFBundleDisplayName')}")
+if info.get("CFBundleShortVersionString") != "1.0":
+    sys.exit(f"unexpected CFBundleShortVersionString: {info.get('CFBundleShortVersionString')}")
+if info.get("ITSAppUsesNonExemptEncryption") is not False:
+    sys.exit(f"unexpected ITSAppUsesNonExemptEncryption: {info.get('ITSAppUsesNonExemptEncryption')}")
 
 subprocess.run(["plutil", "-lint", privacy_path], check=True, stdout=subprocess.DEVNULL)
 with open(privacy_path, "rb") as f:
@@ -90,33 +93,50 @@ if not strict_plist_equal(privacy, expected_privacy):
     sys.exit(f"PrivacyInfo.xcprivacy mismatch: {privacy}")
 
 with open(notices_path, "rb") as f1, open(expected_notices, "rb") as f2:
-    assert f1.read() == f2.read(), "archived ThirdPartyNotices.json differs from repository resource"
-notices = json.load(open(notices_path, encoding="utf-8"))
-assert all(e["id"] != "github.com/tailscale/web-client-prebuilt" for e in notices["entries"])
+    if f1.read() != f2.read():
+        sys.exit("archived ThirdPartyNotices.json differs from repository resource")
+with open(notices_path, encoding="utf-8") as f:
+    notices = json.load(f)
+if any(e["id"] == "github.com/tailscale/web-client-prebuilt" for e in notices["entries"]):
+    sys.exit("archived ThirdPartyNotices.json must not include unlinked web-client-prebuilt")
 
-if symbol_override:
-    symbols = open(symbol_override, encoding="utf-8").read()
-else:
-    if not os.path.isfile(binary_path):
-        sys.exit(f"missing archived executable: {binary_path}")
-    symbols = subprocess.check_output(["nm", "-u", binary_path], text=True)
-    strings_out = subprocess.check_output(["strings", binary_path], text=True, errors="ignore")
-    for forbidden_asset in ("Inter.var.latin", "web-client-prebuilt"):
-        if forbidden_asset in strings_out:
-            sys.exit(f"archived binary still embeds forbidden web client asset: {forbidden_asset}")
+nm_symbols = subprocess.check_output(["nm", "-u", binary_path], text=True)
+methname_out = subprocess.check_output(
+    ["otool", "-v", "-s", "__TEXT", "__objc_methname", binary_path],
+    text=True,
+)
+objc_selectors = []
+for raw_line in methname_out.splitlines():
+    match = re.match(r"^[0-9a-fA-F]+\s+(.+)$", raw_line)
+    if match:
+        selector = match.group(1).strip()
+        if selector:
+            objc_selectors.append(selector)
+if not objc_selectors:
+    sys.exit(f"no Objective-C selectors found in __TEXT,__objc_methname of {binary_path}")
+
+strings_out = subprocess.check_output(["strings", binary_path], text=True, errors="ignore")
+for forbidden_asset in ("Inter.var.latin", "web-client-prebuilt"):
+    if forbidden_asset in strings_out:
+        sys.exit(f"archived binary still embeds forbidden web client asset: {forbidden_asset}")
 
 forbidden_api_re = re.compile(
-    r"(^|[^A-Za-z0-9_])(_?statfs|_?statvfs|_?fstatfs|_?fstatvfs|_?getattrlist|_?fgetattrlist|_?getattrlistat|"
-    r"activeInputModes|volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize|systemSize)($|[^A-Za-z0-9_])",
+    r"(^|[^A-Za-z0-9_])("
+    r"_?(?:f?statv?fs|f?getattrlist(?:at)?)(?:\$[A-Za-z0-9_]+)?|"
+    r"(?:_?objc_msgSend\$)?activeInputModes|"
+    r"(?:_?NSURL)?volumeAvailableCapacity(?:ForImportantUsage|ForOpportunisticUsage)?(?:Key)?|"
+    r"(?:_?NSURL)?volumeTotalCapacity(?:Key)?|"
+    r"(?:_?NSFile)?system(?:Free)?Size"
+    r")($|[^A-Za-z0-9_])",
     re.IGNORECASE,
 )
-for line in symbols.splitlines():
-    if forbidden_api_re.search(line):
-        sys.exit(f"undeclared required-reason API symbol found in VetroClient archive: {line}")
+for symbol in nm_symbols.splitlines() + objc_selectors:
+    if forbidden_api_re.search(symbol):
+        sys.exit(f"undeclared required-reason API symbol found in VetroClient archive: {symbol}")
 
 required_markers = ("NSUserDefaults", "_stat", "_mach_absolute_time")
 for marker in required_markers:
-    if marker not in symbols:
+    if marker not in nm_symbols:
         sys.exit(f"expected declared required-reason API symbol missing from audit input: {marker}")
 PY
 }
@@ -137,15 +157,66 @@ with open(sys.argv[1], "wb") as f:
     }, f)
 PY
 
-  local bad_syms="$TMP_ROOT/bad-symbols.txt"
-  printf '%s\n' "_OBJC_CLASS_\$_NSUserDefaults" "_stat" "_mach_absolute_time" "_statfs" >"$bad_syms"
-  if audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" "$bad_syms" >/dev/null 2>&1; then
+  cat > "$TMP_ROOT/statfs_probe.m" <<'OBJC'
+#import <Foundation/Foundation.h>
+#import <mach/mach_time.h>
+#import <sys/mount.h>
+#import <sys/stat.h>
+int main(void) {
+    struct stat st;
+    struct statfs sf;
+    (void)[NSUserDefaults standardUserDefaults];
+    (void)stat("/", &st);
+    (void)statfs("/", &sf);
+    return (int)mach_absolute_time();
+}
+OBJC
+  xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/statfs_probe.m" -o "$synthetic_app/VetroClient"
+  local statfs_err=""
+  if statfs_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 2>&1); then
     echo "Expected undeclared _statfs symbol negative control to fail" >&2
     exit 1
   fi
+  if [[ "$statfs_err" != *"undeclared required-reason API symbol"* ]] || [[ "$statfs_err" != *"statfs"* ]]; then
+    echo "Expected undeclared statfs API symbol error, got: $statfs_err" >&2
+    exit 1
+  fi
 
-  local good_syms="$TMP_ROOT/good-symbols.txt"
-  printf '%s\n' "_OBJC_CLASS_\$_NSUserDefaults" "_stat" "_mach_absolute_time" >"$good_syms"
+  cat > "$TMP_ROOT/keyboard_probe.m" <<'OBJC'
+#import <UIKit/UIKit.h>
+#import <mach/mach_time.h>
+#import <sys/stat.h>
+int main(void) {
+    struct stat st;
+    (void)[NSUserDefaults standardUserDefaults];
+    (void)stat("/", &st);
+    (void)[UITextInputMode activeInputModes];
+    return (int)mach_absolute_time();
+}
+OBJC
+  xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework UIKit -framework Foundation "$TMP_ROOT/keyboard_probe.m" -o "$synthetic_app/VetroClient"
+  local keyboard_err=""
+  if keyboard_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 2>&1); then
+    echo "Expected undeclared activeInputModes ObjC selector negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$keyboard_err" != *"undeclared required-reason API symbol"* ]] || [[ "$keyboard_err" != *"activeInputModes"* ]]; then
+    echo "Expected undeclared activeInputModes API error, got: $keyboard_err" >&2
+    exit 1
+  fi
+
+  cat > "$TMP_ROOT/clean_probe.m" <<'OBJC'
+#import <Foundation/Foundation.h>
+#import <mach/mach_time.h>
+#import <sys/stat.h>
+int main(void) {
+    struct stat st;
+    (void)[NSUserDefaults standardUserDefaults];
+    (void)stat("/", &st);
+    return (int)mach_absolute_time();
+}
+OBJC
+  xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/clean_probe.m" -o "$synthetic_app/VetroClient"
   python3 - "$synthetic_app/PrivacyInfo.xcprivacy" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
@@ -156,7 +227,7 @@ with open(sys.argv[1], "wb") as f:
     plistlib.dump(doc, f)
 PY
   local int_err=""
-  if int_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" "$good_syms" 2>&1); then
+  if int_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 2>&1); then
     echo "Expected integer 0/1 in PrivacyInfo.xcprivacy negative control to fail" >&2
     exit 1
   fi
