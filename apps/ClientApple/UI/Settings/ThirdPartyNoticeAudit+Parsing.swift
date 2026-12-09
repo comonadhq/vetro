@@ -122,8 +122,20 @@ extension ThirdPartyNoticeAudit {
             let identity = projectPackages[packageName] ?? packageName.lowercased()
             directPackages.insert(identity)
         }
+        var hostOnlyPackages = Set<String>()
+        let hostPackages = extractTransitiveTargetPackages(from: projectYAML, rootTarget: "VetroHost")
+        for packageName in hostPackages {
+            let identity = projectPackages[packageName] ?? packageName.lowercased()
+            if !directPackages.contains(identity) {
+                hostOnlyPackages.insert(identity)
+            }
+        }
         let resolvedPins = packageResolvedJSON.map(parsePackageResolved) ?? [:]
-        return SwiftPackageGraph(directClientPackages: directPackages, resolvedPins: resolvedPins)
+        return SwiftPackageGraph(
+            directClientPackages: directPackages,
+            hostOnlyDirectPackages: hostOnlyPackages,
+            resolvedPins: resolvedPins
+        )
     }
 
     static func parsePackageResolved(_ data: Data) -> [String: String] {
@@ -252,6 +264,7 @@ private extension ThirdPartyNoticeAudit {
             packages.formUnion(deps.packages)
             for nextTarget in deps.targets {
                 let normalized = nextTarget.replacingOccurrences(of: "_iOS", with: "")
+                    .replacingOccurrences(of: "_macOS", with: "")
                     .replacingOccurrences(of: "_${platform}", with: "")
                 if !visited.contains(normalized) {
                     queue.append(normalized)

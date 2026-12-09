@@ -100,9 +100,20 @@ struct ThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
 
 struct SwiftPackageGraph: Equatable, Sendable {
     let directClientPackages: Set<String>
+    let hostOnlyDirectPackages: Set<String>
     let resolvedPins: [String: String]
 
-    static let empty = Self(directClientPackages: [], resolvedPins: [:])
+    init(
+        directClientPackages: Set<String>,
+        hostOnlyDirectPackages: Set<String> = [],
+        resolvedPins: [String: String]
+    ) {
+        self.directClientPackages = directClientPackages
+        self.hostOnlyDirectPackages = hostOnlyDirectPackages
+        self.resolvedPins = resolvedPins
+    }
+
+    static let empty = Self(directClientPackages: [], hostOnlyDirectPackages: [], resolvedPins: [:])
 }
 
 enum ThirdPartyNoticeViolation: Equatable, Sendable {
@@ -119,10 +130,12 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case overlappingGoModule(String)
     case staleUnlinkedGoModule(String)
     case missingSwiftPackageNotice(String)
+    case unresolvedSwiftPackage(String)
     case swiftPackageVersionMismatch(package: String, expected: String, actual: String)
     case staleSwiftPackageNotice(String)
     case duplicateUnlinkedSwiftPackage(String)
     case overlappingSwiftPackage(String)
+    case unverifiedUnlinkedSwiftPackage(String)
     case staleUnlinkedSwiftPackage(String)
     case forbiddenSelfBuildOrWebLink(entryID: String, token: String)
 }
@@ -312,13 +325,19 @@ private extension ThirdPartyNoticeAudit {
             }
         }
         let directNormalized = Set(graph.directClientPackages.map { $0.lowercased() })
+        let hostOnlyNormalized = Set(graph.hostOnlyDirectPackages.map { $0.lowercased() })
         let allKnown = directNormalized.union(graph.resolvedPins.keys)
         for packageID in allKnown.sorted() {
             let entry = indexedSwiftPackages[packageID]
             let isDirect = directNormalized.contains(packageID)
             let isUnlinked = unlinkedSet.contains(packageID)
+            if isDirect, graph.resolvedPins[packageID] == nil {
+                violations.append(.unresolvedSwiftPackage(packageID))
+            }
             if isUnlinked, isDirect || entry != nil {
                 violations.append(.overlappingSwiftPackage(packageID))
+            } else if isUnlinked, !hostOnlyNormalized.contains(packageID) {
+                violations.append(.unverifiedUnlinkedSwiftPackage(packageID))
             } else if let entry {
                 if let wantVersion = graph.resolvedPins[packageID], entry.version != wantVersion {
                     violations.append(

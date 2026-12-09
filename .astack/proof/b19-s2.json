@@ -64,6 +64,10 @@
       "obligation": "CLIENT-NOTICES-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientReleaseComplianceTests+Audit.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
       "path": "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
       "obligation": "CLIENT-PRIVACY-1"
     },
