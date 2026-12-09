@@ -100,7 +100,7 @@ except Exception:
 print(f"Zone name: {zone_name or 'unavailable'} (HTTP {zone_http})")
 print(f"GET /accounts/{{accountID}}/access/apps?per_page=1 -> HTTP {access_http}, success={success}, code={first_code}, message={first_msg}")
 if access_http == "200" and success:
-    print("D40 RESULT: cert.pem token CAN access Cloudflare Access apps API.")
+    print("D40 RESULT: cert.pem token CAN list Cloudflare Access apps (read-only check; write permission not tested).")
 else:
-    print("D40 RESULT: cert.pem token CANNOT manage Cloudflare Access apps -> B10 D45 Option A dashboard handoff applies.")
+    print("D40 RESULT: cert.pem token CANNOT list Cloudflare Access apps -> B10 D45 Option A dashboard handoff applies.")
 PY

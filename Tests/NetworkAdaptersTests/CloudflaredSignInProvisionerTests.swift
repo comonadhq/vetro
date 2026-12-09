@@ -360,5 +360,32 @@ import TransportCore
             #expect(secondHost.hasSuffix(".example.com"))
             #expect(result.hostname == secondHost)
         }
+
+        @Test("D40 Access probe requires valid success envelope and reports read-only list permission only")
+        func accessProbeRequiresValidSuccessEnvelopeAndReportsListOnly() {
+            let malformed = URLSessionCloudflareAPIClient.interpretAccessAppsProbeResponse(
+                status: 200,
+                data: Data("<html>ok</html>".utf8)
+            )
+            #expect(malformed == .manualDashboardSetupRequired(httpStatus: 200, apiCode: nil))
+
+            let errorEnvelope = URLSessionCloudflareAPIClient.interpretAccessAppsProbeResponse(
+                status: 200,
+                data: Data(#"{"success":false,"errors":[{"code":9109}]}"#.utf8)
+            )
+            #expect(errorEnvelope == .manualDashboardSetupRequired(httpStatus: 200, apiCode: 9109))
+
+            let validList = URLSessionCloudflareAPIClient.interpretAccessAppsProbeResponse(
+                status: 200,
+                data: Data(#"{"success":true,"result":[]}"#.utf8)
+            )
+            #expect(validList == .canListAccessApps)
+
+            let forbidden = URLSessionCloudflareAPIClient.interpretAccessAppsProbeResponse(
+                status: 403,
+                data: Data(#"{"success":false,"errors":[{"code":10000}]}"#.utf8)
+            )
+            #expect(forbidden == .manualDashboardSetupRequired(httpStatus: 403, apiCode: 10000))
+        }
     }
 #endif

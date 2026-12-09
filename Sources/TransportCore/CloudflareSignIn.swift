@@ -3,7 +3,7 @@ import Foundation
 
 public enum CloudflareAccessAppCheckResult: Equatable, Sendable {
     case unknown
-    case canManageAccessApps
+    case canListAccessApps
     case manualDashboardSetupRequired(httpStatus: Int, apiCode: Int?)
 }
 

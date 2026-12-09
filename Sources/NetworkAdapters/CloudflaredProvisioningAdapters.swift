@@ -143,18 +143,23 @@ import TransportCore
             }
             do {
                 let (data, status) = try await performGET(url: url, apiToken: apiToken)
-                if let decoded = try? JSONDecoder().decode(CloudflareAPIEnvelope.self, from: data) {
-                    if status == 200, decoded.success {
-                        return .canManageAccessApps
-                    }
-                    return .manualDashboardSetupRequired(httpStatus: status, apiCode: decoded.errors?.first?.code)
-                }
-                return status == 200
-                    ? .canManageAccessApps
-                    : .manualDashboardSetupRequired(httpStatus: status, apiCode: nil)
+                return Self.interpretAccessAppsProbeResponse(status: status, data: data)
             } catch {
                 return .manualDashboardSetupRequired(httpStatus: 0, apiCode: nil)
             }
+        }
+
+        static func interpretAccessAppsProbeResponse(
+            status: Int,
+            data: Data
+        ) -> CloudflareAccessAppCheckResult {
+            guard let decoded = try? JSONDecoder().decode(CloudflareAPIEnvelope.self, from: data) else {
+                return .manualDashboardSetupRequired(httpStatus: status, apiCode: nil)
+            }
+            if status == 200, decoded.success {
+                return .canListAccessApps
+            }
+            return .manualDashboardSetupRequired(httpStatus: status, apiCode: decoded.errors?.first?.code)
         }
 
         private func performGET(url: URL, apiToken: String) async throws(NetworkAdapterError) -> (Data, Int) {
