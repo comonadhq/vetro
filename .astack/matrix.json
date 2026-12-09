@@ -27,7 +27,8 @@
     "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
     "docs/reference/b14-s2-care-contract.md",
-    "docs/reference/b19-s1-app-rename-contract.md"
+    "docs/reference/b19-s1-app-rename-contract.md",
+    "docs/reference/b18-s2-lock-screen-probe.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -141,7 +142,8 @@
     "apps/HostMacTests/HostCleanupTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
-    "apps/HostMacTests/AppDisplayNamingTests.swift"
+    "apps/HostMacTests/AppDisplayNamingTests.swift",
+    "scripts/verify-lock-screen-probe.sh"
   ],
   "links": [
     {
@@ -969,6 +971,12 @@
       "criterion": "RENAME-PKG-1",
       "controls": [
         "host-packaging-app-names"
+      ]
+    },
+    {
+      "criterion": "PROBE-LOCK-1",
+      "controls": [
+        "probe-lock-screen-readonly"
       ]
     }
   ],
