@@ -143,7 +143,7 @@ extension ThirdPartyNoticeAudit {
 
     static func extractHTTPURLs(from text: String) -> [String] {
         let pattern = #"https?://[^\s\)\]>"]+"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
             return []
         }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)

@@ -179,18 +179,36 @@ enum ThirdPartyNoticeAudit {
     static func auditAppStoreCopyCompliance(catalog: ThirdPartyNoticeCatalog) -> [ThirdPartyNoticeViolation] {
         var violations: [ThirdPartyNoticeViolation] = []
         for entry in catalog.entries {
-            let fields = [entry.name, entry.version, entry.license, entry.notice, entry.licenseText]
-            for field in fields {
-                let lowered = field.lowercased()
-                for token in forbiddenSelfBuildTokens where lowered.contains(token.lowercased()) {
-                    violations.append(.forbiddenSelfBuildOrWebLink(entryID: entry.id, token: token))
-                }
-                for url in extractHTTPURLs(from: field) where !allowedVerbatimApacheURLs.contains(url) {
+            let metadataFields = [
+                entry.name,
+                entry.version,
+                entry.license,
+                entry.notice,
+                entry.sourceModule ?? ""
+            ]
+            for field in metadataFields {
+                auditForbiddenTokens(in: field, entryID: entry.id, violations: &violations)
+                for url in extractHTTPURLs(from: field) {
                     violations.append(.forbiddenSelfBuildOrWebLink(entryID: entry.id, token: url))
                 }
             }
+            auditForbiddenTokens(in: entry.licenseText, entryID: entry.id, violations: &violations)
+            for url in extractHTTPURLs(from: entry.licenseText) where !allowedVerbatimApacheURLs.contains(url) {
+                violations.append(.forbiddenSelfBuildOrWebLink(entryID: entry.id, token: url))
+            }
         }
         return violations
+    }
+
+    private static func auditForbiddenTokens(
+        in text: String,
+        entryID: String,
+        violations: inout [ThirdPartyNoticeViolation]
+    ) {
+        let lowered = text.lowercased()
+        for token in forbiddenSelfBuildTokens where lowered.contains(token.lowercased()) {
+            violations.append(.forbiddenSelfBuildOrWebLink(entryID: entryID, token: token))
+        }
     }
 }
 

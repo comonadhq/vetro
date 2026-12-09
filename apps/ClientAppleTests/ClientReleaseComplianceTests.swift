@@ -140,7 +140,9 @@ struct ClientReleaseComplianceTests {
             #expect(source.contains("Text(verbatim:"))
         }
     }
+}
 
+extension ClientReleaseComplianceTests {
     @Test("Notice audit fails when go.mod or SwiftPM adds an unnoticed dependency or drifts in version")
     func noticeAuditRejectsMissingGoAndSwiftDependencies() {
         let baseCatalog = sampleNoticeCatalog()
@@ -288,6 +290,43 @@ struct ClientReleaseComplianceTests {
         )
         #expect(copyViolations.contains(expectedBilling))
         #expect(copyViolations.contains(expectedURL))
+    }
+
+    @Test("Notice copy audit inspects sourceModule, uppercase schemes, and restricts Apache URLs to licenseText")
+    func noticeAuditInspectsSourceModuleAndUppercaseURLs() {
+        let edgeCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: [
+                ThirdPartyNoticeEntry(
+                    id: "edge-link",
+                    name: "Edge",
+                    version: "1.0",
+                    license: "Apache-2.0",
+                    category: .goModule,
+                    notice: "http://www.apache.org/licenses/",
+                    sourceModule: "HTTPS://example.com/module",
+                    licenseText: "See HTTPS://EXAMPLE.COM/UPPER for details."
+                )
+            ],
+            unlinkedGoModules: []
+        )
+        let edgeViolations = ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: edgeCatalog)
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "http://www.apache.org/licenses/")
+            )
+        )
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://example.com/module")
+            )
+        )
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://EXAMPLE.COM/UPPER")
+            )
+        )
     }
 
     @Test("go.mod parser handles tab-separated directives and effective replace metadata")
