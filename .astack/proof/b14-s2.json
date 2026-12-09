@@ -64,6 +64,14 @@
       "obligation": "WIRE-CARE-1"
     },
     {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketChannel.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+ControlWriter.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
       "obligation": "WIRE-CARE-1"
     },
@@ -76,8 +84,16 @@
       "obligation": "WIRE-CARE-1"
     },
     {
+      "path": "Sources/NetworkAdapters/LoopbackWebSocketStream.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
       "path": "Sources/NetworkAdapters/PreNegotiationCareRejection.swift",
       "obligation": "AUDIT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/QuicFraming.swift",
+      "obligation": "WIRE-CARE-1"
     },
     {
       "path": "Sources/VetroFuzz/CareControlFuzz.swift",
@@ -104,7 +120,15 @@
       "obligation": "WIRE-CARE-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketHardeningTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/HostArbiterSleepGuardTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/HostCareTransportRevocationTests.swift",
       "obligation": "WIRE-CARE-1"
     },
     {
@@ -261,6 +285,10 @@
     },
     {
       "path": "apps/HostMacTests/HostCareAuthorityHardeningTests.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCareSendAuditHardeningTests.swift",
       "obligation": "CLEAN-1"
     },
     {
@@ -450,7 +478,7 @@
       },
       {
         "concrete": {
-          "path": "apps/HostMac/State/HostSessionController+Care.swift",
+          "path": "apps/HostMac/State/HostCareState.swift",
           "symbol": "performAuthorizedMutation"
         },
         "modelAction": "CommitInFlightConfirm"
