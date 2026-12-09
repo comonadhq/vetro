@@ -34,7 +34,7 @@ struct HostUninstallTests {
         #expect(appList.requestID == listReq)
         #expect(appList.apps.contains { $0.name == "Sketch" && $0.isRemovable })
         #expect(appList.apps.contains { $0.name == "RunningApp" && $0.denialReason == .runningApp })
-        #expect(appList.apps.contains { $0.name == "Vetro Host" && $0.denialReason == .vetroHostProtected })
+        #expect(appList.apps.contains { $0.name == "Vetro for Mac" && $0.denialReason == .vetroHostProtected })
 
         let preview1 = try await requestUninstallPreview(path: fixture.otherApp.path, on: client)
         let preview2 = try await requestUninstallPreview(path: fixture.sketchApp.path, on: client)

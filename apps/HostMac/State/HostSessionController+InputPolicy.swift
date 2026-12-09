@@ -24,7 +24,7 @@ extension HostSessionController {
 
     var accessibilityBannerMessage: String? {
         accessibilityPermission == .notAllowed
-            ? "Accessibility permission is missing. Vetro Host is in forced view-only mode."
+            ? "Accessibility permission is missing. Vetro for Mac is in forced view-only mode."
             : nil
     }
 

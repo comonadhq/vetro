@@ -118,7 +118,7 @@ struct ClientTailscaleEdgeTests {
         #expect(store.diagnosticResults.last?.status == ConnectionCheckEngine.tierRestrictedStatus(for: .extraHost))
     }
 
-    @Test("Stale LAN pointing to another Vetro Host falls back to Tailscale on pair and reconnect")
+    @Test("Stale LAN pointing to another Vetro for Mac falls back to Tailscale on pair and reconnect")
     func staleLANDifferentHostFallsBackToRealTailscaleHost() async throws {
         let wrongHostFixture = try await LoopbackLANHostFixture.start(hostName: "Other Mac on Coffee Wi-Fi")
         let realHostFixture = try await LoopbackLANHostFixture.start(hostName: "My Real Mac")

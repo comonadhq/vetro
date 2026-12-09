@@ -50,7 +50,7 @@ final class SignInApprovalPanelController {
             backing: .buffered,
             defer: false
         )
-        made.title = "Vetro Host"
+        made.title = "Vetro for Mac"
         made.titleVisibility = .hidden
         made.titlebarAppearsTransparent = true
         made.isMovableByWindowBackground = true
@@ -79,7 +79,7 @@ struct SignInApprovalPromptView: View {
                     .resizable()
                     .frame(width: 18, height: 18)
                     .accessibilityHidden(true)
-                Text("Vetro Host")
+                Text("Vetro for Mac")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Self.palette.textSecondary.color)
             }

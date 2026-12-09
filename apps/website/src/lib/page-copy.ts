@@ -105,7 +105,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     darkSrc: "/screens/client-workspace-trackpad-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro on iPhone showing a Mac desktop above the on-screen trackpad with a touch indicator",
+    alt: "Vetro on iPhone showing a Mac desktop above the dot-matrix trackpad",
   },
   {
     id: "keyboard",
@@ -175,7 +175,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
   },
 ];
 
-export const workspaceScreenNote = "Illustrative Mac screen composited into iPhone and iPad app captures.";
+export const workspaceScreenNote = "The workspace screenshots show an example Mac desktop.";
 
 export const ipadHeading = "Your Mac, on iPad.";
 
@@ -221,12 +221,12 @@ export const macAppTabs: readonly MacTab[] = [
   {
     id: "permissions",
     label: "Permissions",
-    caption: "Screen Recording and Accessibility, plus Local Network access for LAN pairing. Leave Accessibility off and Vetro stays view-only.",
+    caption: "Check Screen Recording and Accessibility here. App Management is used when you remove Mac apps remotely.",
     lightSrc: "/screens/host-permissions-light.webp",
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Permissions settings showing Screen Recording and Accessibility status",
+    alt: "Vetro for Mac Permissions settings showing Screen Recording, Accessibility and App Management",
   },
 ];
 
@@ -341,7 +341,7 @@ export const specsRows: readonly SpecRow[] = [
 ];
 
 export const trademarkCredit =
-  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
+  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
 
 export const downloadHeading = "Get Vetro.";
 
@@ -349,14 +349,5 @@ export const downloadSubheading = "Free on Mac today. Open source all the way do
 
 export const downloadBody = `Vetro for Mac ${site.version} (public beta) for macOS 26 or later. Pair your iPhone or iPad on Wi-Fi or built-in Tailscale.`;
 
-export const guidesHeading = "Popular guides";
-
 export const guidesLead =
-  "How to control your Mac from an iPhone or iPad with Vetro: install, pair, reach it away from home, headless Mac minis and encryption.";
-
-export const featuredGuideSlugs = [
-  "install-vetro-on-mac",
-  "do-i-need-tailscale",
-  "control-mac-mini-without-a-monitor",
-  "how-vetro-encryption-works",
-] as const;
+  "Set up Vetro, reach your Mac away from home, use the workspace and troubleshoot a connection.";

@@ -17,7 +17,7 @@ struct CarePolicyTests {
     }
 
     @Test(
-        "Uninstall policy refuses Vetro Host, running apps, /System, restricted, and symlink bundles",
+        "Uninstall policy refuses Vetro for Mac, running apps, /System, restricted, and symlink bundles",
         arguments: Self.uninstallPolicyCases
     )
     func uninstallVerdictEnforcesBundleSafety(candidate: UninstallCandidate, expected: CareVerdict) {

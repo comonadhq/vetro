@@ -9,7 +9,7 @@ struct GeneralPane: View {
             KitCard {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .green),
-                    title: "Vetro Host \(lifecycleStore.versionDisplayString)",
+                    title: "Vetro for Mac \(lifecycleStore.versionDisplayString)",
                     subtitle: updateLine
                 ) {
                     Button("Check Now") {
@@ -42,7 +42,7 @@ struct GeneralPane: View {
             }
             KitSectionHeader(title: "Launch")
             KitCard {
-                KitRow(title: "Launch at Startup", subtitle: "Opens Vetro Host when you log in to this Mac.") {
+                KitRow(title: "Launch at Startup", subtitle: "Opens Vetro for Mac when you log in to this Mac.") {
                     Toggle(
                         "Launch at Startup",
                         isOn: Binding(
@@ -72,7 +72,7 @@ struct GeneralPane: View {
     private var updateLine: String {
         switch lifecycleStore.updateAvailability {
         case .ready:
-            "Vetro Host looks for updates on its own."
+            "Vetro for Mac looks for updates on its own."
         case let .unconfigured(issue):
             issue.summaryMessage
         case .disabledForTests:
@@ -83,7 +83,7 @@ struct GeneralPane: View {
     private var approvalRow: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-            title: "Approve Vetro Host in System Settings > Login Items."
+            title: "Approve Vetro for Mac in System Settings > Login Items."
         ) {
             HStack(spacing: 8) {
                 Button("Open Login Items") {

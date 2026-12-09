@@ -14,7 +14,7 @@ public struct HostQuicConfiguration: Sendable {
     public let handshakeTimeoutSeconds: TimeInterval
 
     public init(
-        hostName: String = "Vetro Host",
+        hostName: String = "Vetro for Mac",
         defaultInputEnabled: Bool = true,
         enableBonjour: Bool = false,
         handshakeTimeoutSeconds: TimeInterval = 5.0

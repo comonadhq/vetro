@@ -310,7 +310,7 @@ ditto "$APP_OUT" "$STAGE_DIR/VetroHost.app"
 ln -s /Applications "$STAGE_DIR/Applications"
 
 hdiutil create \
-  -volname "Vetro Host" \
+  -volname "Vetro for Mac" \
   -srcfolder "$STAGE_DIR" \
   -ov \
   -format UDZO \

@@ -213,7 +213,7 @@ final class HostSessionController {
     init(
         hostStaticKey: NoisePrivateKey? = nil,
         identityStore: HostIdentityStore? = nil,
-        hostName: String = Host.current().localizedName ?? "Vetro Host",
+        hostName: String = Host.current().localizedName ?? "Vetro for Mac",
         enableBonjour: Bool = true,
         peerStore: any PeerStore = KeychainPeerStore(),
         revokeMarkStore: (any RevokeMarkStore)? = nil,

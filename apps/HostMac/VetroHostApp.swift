@@ -174,7 +174,7 @@ struct VetroHostApp: App {
 
     var body: some Scene {
         MenuBarExtra(
-            "Vetro Host",
+            "Vetro for Mac",
             systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
         ) {
             HostMenuBarView(
@@ -185,7 +185,7 @@ struct VetroHostApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Vetro Host Settings", id: HostSettingsView.windowID) {
+        Window("Vetro for Mac Settings", id: HostSettingsView.windowID) {
             HostSettingsView(controller: controller, lifecycleStore: lifecycleStore, route: $settingsRoute)
         }
         .defaultSize(width: 880, height: 680)

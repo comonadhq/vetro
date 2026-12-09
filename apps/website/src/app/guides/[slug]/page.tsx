@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DownloadForMac } from "@/components/download-for-mac";
+import { GuideFigure } from "@/components/guide-figure";
 import { JsonLd } from "@/components/json-ld";
 import { RichText } from "@/components/rich-text";
 import {
@@ -15,6 +16,7 @@ import {
   guides,
   type GuideBlock,
 } from "@/lib/guides";
+import { guideStep } from "@/lib/guide-types";
 import { guideJsonLd } from "@/lib/json-ld";
 import { socialMetadata } from "@/lib/metadata";
 
@@ -60,13 +62,24 @@ function GuideBlockView({ block, slug }: { readonly block: GuideBlock; readonly 
     case "steps":
       return (
         <div>
-          <h2 className="text-2xl tracking-tight">{guideStepsHeading(slug)}</h2>
-          <ol className="mt-4 list-decimal space-y-4 pl-5 text-base leading-7 text-muted-foreground">
-            {block.items.map((runs, index) => (
-              <li key={index}>
-                <RichText runs={runs} />
-              </li>
-            ))}
+          <h2 className="text-2xl tracking-tight">{block.heading ?? guideStepsHeading(slug)}</h2>
+          <ol className="mt-4 list-decimal space-y-5 pl-6 text-base leading-7 marker:font-medium marker:text-foreground">
+            {block.items.map((item, index) => {
+              const { runs, screen } = guideStep(item);
+              const compact = screen && screen.width / screen.height < 0.7;
+              return (
+                <li className="border-t border-border py-4 pl-2" key={index}>
+                  <div className={compact ? "grid items-start gap-5 md:grid-cols-[1fr_minmax(0,300px)]" : "space-y-4"}>
+                    <p><RichText runs={runs} /></p>
+                    {screen ? (
+                      <div className={compact ? "w-full max-w-[300px]" : "w-full max-w-[640px]"}>
+                        <GuideFigure screen={screen} sizes={compact ? "(min-width: 380px) 300px, 85vw" : "(min-width: 768px) 640px, 85vw"} />
+                      </div>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </div>
       );
@@ -109,7 +122,7 @@ export default async function GuidePage({ params }: GuidePageProps) {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 md:px-6 md:py-20" id="content">
+    <main className="mx-auto max-w-4xl px-4 py-16 md:px-6 md:py-20" id="content">
       <JsonLd data={guideJsonLd(guide)} />
       <p className="font-mono text-xs text-muted-foreground">
         <Link className="underline underline-offset-4" href="/guides">
