@@ -34,6 +34,7 @@ func makeSignInController(
     configStore: HostCloudflareConfigStore,
     peerStore: InMemoryPeerStore = InMemoryPeerStore(),
     provisioner: any CloudflaredSignInProvisioning,
+    supervisor: CloudflaredSupervisor? = nil,
     jwk: [String: String]? = nil,
     openURL: @escaping @MainActor (URL) -> Void = { _ in }
 ) throws -> HostSessionController {
@@ -42,6 +43,7 @@ func makeSignInController(
     } else {
         Data(#"{"keys":[]}"#.utf8)
     }
+    let resolvedSupervisor = supervisor ?? makeStubCloudflaredSupervisor(runner: runner, clock: { 1_800_000_000 })
     return try HostSessionController(
         hostStaticKey: NoisePrivateKey(),
         hostName: "Studio Mac",
@@ -56,7 +58,7 @@ func makeSignInController(
         displayBoundsResolver: { _ in .defaultBounds },
         lanAddressResolver: { "192.168.1.40" },
         tailnetSettings: makeIsolatedHostTailnetSettings(),
-        cloudflaredSupervisor: makeStubCloudflaredSupervisor(runner: runner, clock: { 1_800_000_000 }),
+        cloudflaredSupervisor: resolvedSupervisor,
         cloudflareConfigStore: configStore,
         cloudflaredSignInProvisioner: provisioner,
         cloudflareJWKSFetcher: StaticHostJWKSFetcher(data: jwksData),
@@ -167,6 +169,26 @@ struct GatedBinaryProvider: CloudflaredBinaryProviding {
 
     func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
         await gate.pauseOnce()
+        return URL(fileURLWithPath: "/usr/bin/true")
+    }
+}
+
+final class FirstCallGatedBinaryProvider: CloudflaredBinaryProviding, @unchecked Sendable {
+    private let gate: HostTestPauseGate
+    private let calls = Mutex<Int>(0)
+
+    init(gate: HostTestPauseGate) {
+        self.gate = gate
+    }
+
+    func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
+        let count = calls.withLock { value -> Int in
+            value += 1
+            return value
+        }
+        if count == 1 {
+            await gate.pauseOnce()
+        }
         return URL(fileURLWithPath: "/usr/bin/true")
     }
 }

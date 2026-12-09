@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
 @testable import VetroHost
@@ -101,5 +102,64 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.cloudflareState.isQuickTunnelEnabled)
         #expect(controller.cloudflareState.activeRoute == quickRoute)
         #expect(controller.dualWebSocketServer === quickServer)
+    }
+
+    @Test("Overlapping Start Tunnel calls keep the newer running state and Sign Out / Access controls")
+    func overlappingSavedTunnelStartsKeepRunningStateOfNewestStart() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let gate = HostTestPauseGate()
+        let supervisor = CloudflaredSupervisor(
+            binaryProvider: FirstCallGatedBinaryProvider(gate: gate),
+            processRunner: runner,
+            clock: { 1_800_000_000 }
+        )
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "bbbb2222-3333-4444-5555-666677778888",
+            accountTag: "acct-s14",
+            secretByte: 0x14
+        )
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            supervisor: supervisor
+        )
+        try await controller.startHosting()
+        defer { Task { await controller.stopHosting() } }
+
+        let savedConfig = HostCloudflareNamedConfig(
+            hostname: provisioned.hostname,
+            loopbackPort: 0,
+            tunnelID: provisioned.tunnelID,
+            tunnelName: provisioned.tunnelName,
+            zoneName: provisioned.zoneName,
+            authKind: .localCredentials
+        )
+        try configStore.save(config: savedConfig, localCredentials: provisioned.credentials)
+        controller.loadSavedCloudflareDraft()
+
+        let firstStart = Task { @MainActor in
+            await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+        }
+        await gate.waitUntilPaused()
+
+        await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
+        let expectedSummary = try #require(savedConfig.managedTunnelSummary)
+        #expect(controller.cloudflareState.signInState == .running(expectedSummary))
+
+        await gate.release()
+        await firstStart.value
+
+        #expect(controller.cloudflareState.signInState == .running(expectedSummary))
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
+        #expect(controller.errorMessage(in: .tunnel) == nil)
+        let rendered = try visibleText(of: VStack(spacing: 8) {
+            HostCloudflareSectionView(controller: controller)
+        }.frame(width: 640))
+        #expect(rendered.contains("Sign Out"))
+        #expect(rendered.contains("Protect with Cloudflare Access"))
     }
 }

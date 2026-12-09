@@ -155,10 +155,16 @@ extension HostSessionController {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
         if !isHosting {
+            let beforeHostingEpoch = hostingEpoch
+            let beforeCloudflareEpoch = cloudflareEpoch
             do {
                 try await startHosting()
             } catch {
-                cloudflareState.signInState = .failed(.tunnelStartFailed)
+                if hostingEpoch == beforeHostingEpoch,
+                   cloudflareEpoch == beforeCloudflareEpoch,
+                   cloudflareState.activeRoute == nil {
+                    cloudflareState.signInState = .failed(.tunnelStartFailed)
+                }
                 return
             }
             if case .running = cloudflareState.signInState {
@@ -203,14 +209,11 @@ extension HostSessionController {
             accessSnapshot: persistedAccess,
             signInAttemptID: nil
         )
-        do {
-            try await startLocallyManagedCloudflareTunnel(request, persistToKeychain: false)
-            syncAccessDraftFields(from: persistedAccess)
-        } catch {
-            if hostingEpoch == epoch {
-                cloudflareState.signInState = .failed(.tunnelStartFailed)
-            }
-        }
+        try? await startLocallyManagedCloudflareTunnel(
+            request,
+            persistToKeychain: false,
+            syncAccessDrafts: true
+        )
     }
 
     private func isSignInAttemptCurrent(_ attemptID: UUID) -> Bool {
@@ -285,35 +288,42 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
             return
         }
+        let accessSnapshot: ValidatedCloudflareAccessSnapshot?
         do {
-            let accessSnapshot = try optionalDraftAccessSnapshot()
-            let summary = CloudflareManagedTunnelSummary(
-                tunnelID: provisioned.tunnelID,
-                tunnelName: provisioned.tunnelName,
-                hostname: validatedHost.rawValue,
-                zoneName: provisioned.zoneName,
-                accessConfigured: accessSnapshot != nil,
-                accessCapability: provisioned.accessCapability
-            )
-            let request = LocalTunnelStartRequest(
-                summary: summary,
-                hostname: validatedHost,
-                credentials: provisioned.credentials,
-                loopbackPort: loopbackPort,
-                accessSnapshot: accessSnapshot,
-                signInAttemptID: attemptID
-            )
-            try await startLocallyManagedCloudflareTunnel(request, persistToKeychain: true)
+            accessSnapshot = try optionalDraftAccessSnapshot()
         } catch {
             if isSignInAttemptCurrent(attemptID) {
                 cloudflareState.signInState = .failed(.tunnelStartFailed)
             }
+            return
         }
+        let summary = CloudflareManagedTunnelSummary(
+            tunnelID: provisioned.tunnelID,
+            tunnelName: provisioned.tunnelName,
+            hostname: validatedHost.rawValue,
+            zoneName: provisioned.zoneName,
+            accessConfigured: accessSnapshot != nil,
+            accessCapability: provisioned.accessCapability
+        )
+        let request = LocalTunnelStartRequest(
+            summary: summary,
+            hostname: validatedHost,
+            credentials: provisioned.credentials,
+            loopbackPort: loopbackPort,
+            accessSnapshot: accessSnapshot,
+            signInAttemptID: attemptID
+        )
+        try? await startLocallyManagedCloudflareTunnel(
+            request,
+            persistToKeychain: true,
+            syncAccessDrafts: false
+        )
     }
 
     private func startLocallyManagedCloudflareTunnel(
         _ request: LocalTunnelStartRequest,
-        persistToKeychain: Bool
+        persistToKeychain: Bool,
+        syncAccessDrafts: Bool
     ) async throws(NetworkAdapterError) {
         guard isHosting, let arbiter = sessionArbiter else {
             throw .connectionClosed
@@ -321,11 +331,7 @@ extension HostSessionController {
         if let attemptID = request.signInAttemptID, !isSignInAttemptCurrent(attemptID) {
             throw .connectionClosed
         }
-        let validator: CloudflareAccessJWKSValidator? = if let accessSnapshot = request.accessSnapshot {
-            try makeNamedTunnelValidator(accessPolicy: accessSnapshot.policy)
-        } else {
-            nil
-        }
+        let validator = try buildLocalTunnelValidator(for: request)
         let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         if let attemptID = request.signInAttemptID {
             guard isSignInAttemptCurrent(attemptID) else {
@@ -366,14 +372,34 @@ extension HostSessionController {
             await cleanupFailedLocalTunnelStart(
                 wsServer: wsServer,
                 startEpoch: startEpoch,
+                startHostingEpoch: startHostingEpoch,
                 attemptID: request.signInAttemptID,
                 error: error
             )
             throw error
         }
 
-        publishStartedLocalTunnel(request, route: route, boundPort: boundPort)
+        publishStartedLocalTunnel(
+            request,
+            route: route,
+            boundPort: boundPort,
+            syncAccessDrafts: syncAccessDrafts
+        )
         await renewStaleQRCodeOffer()
+    }
+
+    private func buildLocalTunnelValidator(
+        for request: LocalTunnelStartRequest
+    ) throws(NetworkAdapterError) -> CloudflareAccessJWKSValidator? {
+        guard let accessSnapshot = request.accessSnapshot else {
+            return nil
+        }
+        do throws(NetworkAdapterError) {
+            return try makeNamedTunnelValidator(accessPolicy: accessSnapshot.policy)
+        } catch {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+            throw error
+        }
     }
 
     private func launchLocalTunnelRoute(
@@ -414,7 +440,8 @@ extension HostSessionController {
     private func publishStartedLocalTunnel(
         _ request: LocalTunnelStartRequest,
         route: TransportRoute,
-        boundPort: UInt16
+        boundPort: UInt16,
+        syncAccessDrafts: Bool
     ) {
         cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
@@ -425,6 +452,9 @@ extension HostSessionController {
         cloudflareState.statusSummary = "Named: \(request.hostname.rawValue)"
         cloudflareState.savedLocalTunnelSummary = request.summary
         cloudflareState.signInState = .running(request.summary)
+        if syncAccessDrafts {
+            syncAccessDraftFields(from: request.accessSnapshot)
+        }
     }
 
     private func ensureLocalStartCurrent(
@@ -441,6 +471,7 @@ extension HostSessionController {
     private func cleanupFailedLocalTunnelStart(
         wsServer: HostDualWebSocketServer,
         startEpoch: UInt64,
+        startHostingEpoch: UInt64,
         attemptID: UUID?,
         error: NetworkAdapterError
     ) async {
@@ -453,5 +484,8 @@ extension HostSessionController {
             return
         }
         await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
+        if isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+        }
     }
 }
