@@ -1,6 +1,111 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import Synchronization
+
+enum CareSendOutcome: Equatable, Sendable {
+    case sent
+    case revoked
+    case transportFailed
+}
+
+struct CareConfirmGrant: Equatable, Sendable {
+    let sessionID: UUID
+    let generation: UInt64
+}
+
+final class HostCareAuthorityGate: Sendable {
+    private struct State {
+        var authorizedSessionID: UUID?
+        var generation: UInt64 = 0
+        var previewEpoch: UInt64 = 0
+        var revocationReasons: [UInt64: CareActionStatus] = [:]
+    }
+
+    private let state = Mutex<State>(State())
+
+    func arm(sessionID: UUID) {
+        state.withLock { current in
+            if current.authorizedSessionID != sessionID {
+                if current.authorizedSessionID != nil {
+                    recordRevocationReason(.refusedNotReady, for: current.generation, in: &current)
+                }
+                current.generation &+= 1
+                current.authorizedSessionID = sessionID
+            }
+        }
+    }
+
+    func disarm(ifMatching sessionID: UUID? = nil, reason: CareActionStatus = .refusedViewOnly) {
+        state.withLock { current in
+            if let sessionID, current.authorizedSessionID != sessionID {
+                return
+            }
+            current.previewEpoch &+= 1
+            if current.authorizedSessionID != nil {
+                recordRevocationReason(reason, for: current.generation, in: &current)
+                current.generation &+= 1
+                current.authorizedSessionID = nil
+            }
+        }
+    }
+
+    @discardableResult
+    func bumpPreviewEpoch() -> UInt64 {
+        state.withLock { current in
+            current.previewEpoch &+= 1
+            return current.previewEpoch
+        }
+    }
+
+    func currentPreviewEpoch() -> UInt64 {
+        state.withLock { $0.previewEpoch }
+    }
+
+    func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
+        state.withLock { current in
+            guard current.authorizedSessionID == sessionID else {
+                return nil
+            }
+            return CareConfirmGrant(sessionID: sessionID, generation: current.generation)
+        }
+    }
+
+    func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> CareActionStatus? {
+        state.withLock { current in
+            if current.authorizedSessionID == grant.sessionID,
+               current.generation == grant.generation {
+                if let expectedEpoch, current.previewEpoch != expectedEpoch {
+                    return .refusedStalePreview
+                }
+                return nil
+            }
+            return current.revocationReasons[grant.generation] ?? .refusedNotReady
+        }
+    }
+
+    func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
+        revocationStatus(for: grant, expectedEpoch: expectedEpoch) == nil
+    }
+
+    func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
+        state.withLock { current in
+            guard current.authorizedSessionID == grant.sessionID,
+                  current.generation == grant.generation
+            else {
+                return nil
+            }
+            return mutation()
+        }
+    }
+
+    private func recordRevocationReason(_ reason: CareActionStatus, for generation: UInt64, in state: inout State) {
+        state.revocationReasons[generation] = reason
+        if state.revocationReasons.count > 16, let oldest = state.revocationReasons.keys.min() {
+            state.revocationReasons.removeValue(forKey: oldest)
+        }
+    }
+}
 
 struct HostCareServices: Sendable {
     let homeDirectoryPath: String?

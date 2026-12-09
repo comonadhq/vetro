@@ -1,113 +1,25 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
-import Synchronization
-
-enum CareSendOutcome: Equatable, Sendable {
-    case sent
-    case revoked
-    case transportFailed
-}
-
-struct CareConfirmGrant: Equatable, Sendable {
-    let sessionID: UUID
-    let generation: UInt64
-}
-
-final class HostCareAuthorityGate: Sendable {
-    private struct State {
-        var authorizedSessionID: UUID?
-        var generation: UInt64 = 0
-        var previewEpoch: UInt64 = 0
-    }
-
-    private let state = Mutex<State>(State())
-
-    func arm(sessionID: UUID) {
-        state.withLock { current in
-            if current.authorizedSessionID != sessionID {
-                current.generation &+= 1
-                current.authorizedSessionID = sessionID
-            }
-        }
-    }
-
-    func disarm(ifMatching sessionID: UUID? = nil) {
-        state.withLock { current in
-            if let sessionID, current.authorizedSessionID != sessionID {
-                return
-            }
-            current.previewEpoch &+= 1
-            if current.authorizedSessionID != nil {
-                current.generation &+= 1
-                current.authorizedSessionID = nil
-            }
-        }
-    }
-
-    @discardableResult
-    func bumpPreviewEpoch() -> UInt64 {
-        state.withLock { current in
-            current.previewEpoch &+= 1
-            return current.previewEpoch
-        }
-    }
-
-    func currentPreviewEpoch() -> UInt64 {
-        state.withLock { $0.previewEpoch }
-    }
-
-    func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
-        state.withLock { current in
-            guard current.authorizedSessionID == sessionID else {
-                return nil
-            }
-            return CareConfirmGrant(sessionID: sessionID, generation: current.generation)
-        }
-    }
-
-    func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
-        state.withLock { current in
-            guard current.authorizedSessionID == grant.sessionID,
-                  current.generation == grant.generation
-            else {
-                return false
-            }
-            if let expectedEpoch, current.previewEpoch != expectedEpoch {
-                return false
-            }
-            return true
-        }
-    }
-
-    func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
-        state.withLock { current in
-            guard current.authorizedSessionID == grant.sessionID,
-                  current.generation == grant.generation
-            else {
-                return nil
-            }
-            return mutation()
-        }
-    }
-}
 
 extension HostSessionController {
     func refreshCareAuthorityGate() {
         guard isHosting,
               let sessionID = activeSessionID,
-              activeSessionWelcomeSent,
-              !isViewOnly,
-              !isForcedViewOnly
+              activeSessionWelcomeSent
         else {
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedNotReady)
+            return
+        }
+        guard !isViewOnly, !isForcedViewOnly else {
+            disarmAndClearCareState(reason: .refusedViewOnly)
             return
         }
         care.authorityGate.arm(sessionID: sessionID)
     }
 
-    func disarmAndClearCareState(forSession sessionID: UUID? = nil) {
-        care.authorityGate.disarm(ifMatching: sessionID)
+    func disarmAndClearCareState(forSession sessionID: UUID? = nil, reason: CareActionStatus = .refusedViewOnly) {
+        care.authorityGate.disarm(ifMatching: sessionID, reason: reason)
         care.previewLedger.clear(forSession: sessionID)
     }
 
@@ -150,13 +62,13 @@ extension HostSessionController {
         grant: CareConfirmGrant? = nil,
         expectedEpoch: UInt64? = nil
     ) -> CareActionStatus? {
+        if let grant, let gateStatus = care.authorityGate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
+            return gateStatus
+        }
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return .refusedNotReady
         }
         if isViewOnly || isForcedViewOnly {
-            return .refusedViewOnly
-        }
-        if let grant, !care.authorityGate.isValid(grant) {
             return .refusedViewOnly
         }
         if let expectedEpoch, care.authorityGate.currentPreviewEpoch() != expectedEpoch {

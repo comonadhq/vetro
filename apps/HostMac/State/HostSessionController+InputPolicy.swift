@@ -31,14 +31,14 @@ extension HostSessionController {
     func setViewOnly(_ enabled: Bool) async {
         if !enabled, isForcedViewOnly {
             power.sleepGate.disarm()
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             isViewOnly = true
             notifyBadgeObserver()
             return
         }
         if enabled {
             power.sleepGate.disarm()
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedViewOnly)
         }
         isViewOnly = enabled
         notifyBadgeObserver()
@@ -129,7 +129,7 @@ extension HostSessionController {
             await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
         } else {
             power.sleepGate.disarm()
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {
@@ -195,7 +195,7 @@ extension HostSessionController {
             await sendInputPolicyNotification(notification)
         } else {
             power.sleepGate.disarm()
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             isForcedViewOnly = true
             isViewOnly = true
             accessibilityPermission = .notAllowed

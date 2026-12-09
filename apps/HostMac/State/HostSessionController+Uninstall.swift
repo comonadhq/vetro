@@ -94,14 +94,14 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard care.authorityGate.isValid(grant) else {
+        if let refusalStatus = care.authorityGate.revocationStatus(for: grant) {
             await refuseReservedConfirmAction(
                 CareAuditSummary(
                     requestID: requestID,
                     previewID: previewID,
                     action: .uninstallConfirm,
-                    denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(.refusedViewOnly))],
-                    result: .refusedViewOnly
+                    denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(refusalStatus))],
+                    result: refusalStatus
                 ),
                 reservation: reservation,
                 peer: peer

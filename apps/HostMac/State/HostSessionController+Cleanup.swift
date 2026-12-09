@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import Synchronization
 
 extension HostSessionController {
     func handleRequestCleanupPreview(requestID: UUID, peer: CareSessionPeer) async {
@@ -126,21 +127,32 @@ extension HostSessionController {
         let gate = care.authorityGate
         let grant = context.grant
         let expectedEpoch = context.expectedEpoch
+        let capturedRevocation = Mutex<CareActionStatus?>(nil)
         let sendOutcome = await sendCareMessage(
             context.message,
             peer: peer,
-            isAuthorized: { gate.isValid(grant, expectedEpoch: expectedEpoch) }
+            isAuthorized: {
+                if let status = gate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
+                    capturedRevocation.withLock { current in
+                        if current == nil { current = status }
+                    }
+                    return false
+                }
+                return true
+            }
         )
         switch sendOutcome {
         case .sent:
             _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
         case .revoked:
             clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
-            let status = careAuthorityRefusalStatus(
-                for: peer.sessionID,
-                grant: grant,
-                expectedEpoch: expectedEpoch
-            ) ?? .refusedViewOnly
+            let status = capturedRevocation.withLock { $0 }
+                ?? careAuthorityRefusalStatus(
+                    for: peer.sessionID,
+                    grant: grant,
+                    expectedEpoch: expectedEpoch
+                )
+                ?? .refusedViewOnly
             await refuseReservedConfirmAction(
                 makeCareRefusalSummary(from: summary, status: status),
                 reservation: reservation,
@@ -148,13 +160,8 @@ extension HostSessionController {
             )
         case .transportFailed:
             clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
-            let status = careAuthorityRefusalStatus(
-                for: peer.sessionID,
-                grant: grant,
-                expectedEpoch: expectedEpoch
-            ) ?? .failed
             _ = await completeConfirmCareAudit(
-                makeCareRefusalSummary(from: summary, status: status),
+                makeCareRefusalSummary(from: summary, status: .failed),
                 reservation: reservation,
                 peer: peer
             )
@@ -196,14 +203,14 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard care.authorityGate.isValid(grant) else {
+        if let refusalStatus = care.authorityGate.revocationStatus(for: grant) {
             await refuseReservedConfirmAction(
                 CareAuditSummary(
                     requestID: requestID,
                     previewID: previewID,
                     action: .cleanupConfirm,
-                    denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(.refusedViewOnly))],
-                    result: .refusedViewOnly
+                    denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(refusalStatus))],
+                    result: refusalStatus
                 ),
                 reservation: reservation,
                 peer: peer

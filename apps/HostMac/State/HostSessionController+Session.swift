@@ -98,7 +98,7 @@ extension HostSessionController {
             await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
             power.sleepGate.disarm(ifMatching: sessionID)
-            disarmAndClearCareState(forSession: sessionID)
+            disarmAndClearCareState(forSession: sessionID, reason: .refusedNotReady)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -366,7 +366,7 @@ extension HostSessionController {
         let previousSessionID = activeSessionID
         if let previousSessionID, previousSessionID != session.sessionID {
             power.sleepGate.disarm(ifMatching: previousSessionID)
-            disarmAndClearCareState(forSession: previousSessionID)
+            disarmAndClearCareState(forSession: previousSessionID, reason: .refusedNotReady)
         }
         recheckGestureShortcuts()
         stopTunnelCongestionSampler()
@@ -415,7 +415,7 @@ extension HostSessionController {
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
         releaseAllSessionHolds()
-        disarmAndClearCareState()
+        disarmAndClearCareState(reason: .refusedNotReady)
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
@@ -463,7 +463,7 @@ extension HostSessionController {
         }
         if activePeerPublicKey == publicKey {
             power.sleepGate.disarm()
-            disarmAndClearCareState()
+            disarmAndClearCareState(reason: .refusedNotReady)
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()
