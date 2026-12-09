@@ -99,13 +99,20 @@ public actor QuicStreamChannel {
     }
 
     public func sendLengthPrefixedCiphertext(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        _ = try await sendLengthPrefixedCiphertextIfAuthorized(ciphertext, isAuthorized: nil)
+    }
+
+    func sendLengthPrefixedCiphertextIfAuthorized(
+        _ ciphertext: Data,
+        isAuthorized: (@Sendable () -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
         guard ciphertext.count <= Self.maxCiphertextFrameBytes else {
             throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: ciphertext.count)
         }
         var packet = Data(capacity: 4 + ciphertext.count)
         packet.append(contentsOf: bigEndianUInt32(UInt32(ciphertext.count)))
         packet.append(ciphertext)
-        try await sendRaw(packet)
+        return try await sendRawIfAuthorized(packet, isAuthorized: isAuthorized)
     }
 
     public func readLengthPrefixedCiphertext() async throws(NetworkAdapterError) -> Data {
@@ -118,30 +125,40 @@ public actor QuicStreamChannel {
     }
 
     public func sendRaw(_ data: Data) async throws(NetworkAdapterError) {
+        _ = try await sendRawIfAuthorized(data, isAuthorized: nil)
+    }
+
+    func sendRawIfAuthorized(
+        _ data: Data,
+        isAuthorized: (@Sendable () -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
         guard !isClosed else {
             throw .connectionClosed
         }
+        if let isAuthorized, !isAuthorized() {
+            return false
+        }
         do {
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
+                    if let isAuthorized, !isAuthorized() {
+                        continuation.resume(returning: false)
+                        return
+                    }
                     let resumed = Mutex(false)
                     connection.send(content: data, completion: .contentProcessed { error in
                         let shouldResume = resumed.withLock { already in
-                            guard !already else {
-                                return false
-                            }
+                            guard !already else { return false }
                             already = true
                             return true
                         }
-                        guard shouldResume else {
-                            return
-                        }
+                        guard shouldResume else { return }
                         if let error {
                             continuation.resume(
                                 throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
                             )
                         } else {
-                            continuation.resume()
+                            continuation.resume(returning: true)
                         }
                     })
                 }

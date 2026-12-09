@@ -89,7 +89,10 @@ extension HostSessionMediaSender {
 protocol HostSessionWireChannel: AnyObject, Sendable {
     func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError)
     func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data
-    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError)
+    func sendEncryptedFrame(
+        _ ciphertext: Data,
+        isAuthorized: (@Sendable () -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
@@ -97,26 +100,12 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
 }
 
 extension HostSessionWireChannel {
+    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        _ = try await sendEncryptedFrame(ciphertext, isAuthorized: nil)
+    }
+
     func closeGracefully() async {
         await close()
-    }
-}
-
-extension QuicStreamChannel: HostSessionWireChannel {
-    func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError) {
-        try await sendRaw(data)
-    }
-
-    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
-        try await readLengthPrefixedCiphertext()
-    }
-
-    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
-        try await sendLengthPrefixedCiphertext(ciphertext)
-    }
-
-    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
-        try await readLengthPrefixedCiphertext()
     }
 }
 
@@ -465,6 +454,9 @@ public actor HostSessionArbiter {
         forSession sessionID: UUID? = nil,
         isAuthorized: (@Sendable () -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
+        if let isAuthorized, !isAuthorized() {
+            return false
+        }
         guard let active = activeConnection,
               sessionID == nil || active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)

@@ -433,7 +433,7 @@ private extension HostArbiterSleepGuardTests {
         #expect(receivedRefusal.status == .refusedViewOnly)
     }
 
-    @Test("Revocation between writer check and socket task transport handoff never transmits frame")
+    @Test("QUIC transport actor checks care grant right before submit and never transmits revoked frame")
     func socketTaskRevocationBeforeTransportHandoffNeverTransmitsFrame() async throws {
         let h = try await makeHarness()
         defer { Task { await h.server.stop() } }
@@ -447,29 +447,30 @@ private extension HostArbiterSleepGuardTests {
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
 
-        let reachedTransport = LockedBox(false)
+        let authorized = LockedBox(true)
+        let interceptorEntered = LockedBox(false)
         await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
-            reachedTransport.withLock { $0 = true }
+            #expect(authorized.withLock { $0 } == true)
+            interceptorEntered.withLock { $0 = true }
+            authorized.withLock { $0 = false }
             try await proceed()
         }
 
-        let checkCount = LockedBox(0)
         let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
         let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
-        var threwError = false
-        do {
-            _ = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) {
-                let count = checkCount.withLock { value -> Int in
-                    value += 1
-                    return value
-                }
-                return count <= 3
-            }
-        } catch {
-            threwError = true
+        let sent = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) {
+            authorized.withLock { $0 }
         }
-        #expect(threwError)
-        #expect(checkCount.withLock { $0 } >= 4)
-        #expect(reachedTransport.withLock { $0 } == false)
+        #expect(interceptorEntered.withLock { $0 } == true)
+        #expect(sent == false)
+        #expect(await h.arbiter.activeSessionID == nil)
+
+        var receivedRevokedFrame = false
+        if let frame = try? await client.receiveFrame(),
+           let message = try? ControlMessage.decode(frame.payload),
+           case .careAppList = message {
+            receivedRevokedFrame = true
+        }
+        #expect(!receivedRevokedFrame)
     }
 }
