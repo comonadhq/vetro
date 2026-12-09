@@ -117,7 +117,9 @@ extension HostSessionController {
 
     func confirmCloudflareSignOut() async {
         cloudflareState.signOutConfirmation = nil
+        let expectedSignOutEpoch = cloudflareEpoch &+ 1
         await stopCloudflareTunnel()
+        guard cloudflareEpoch == expectedSignOutEpoch, cloudflareSignInAttemptID == nil else { return }
         do {
             try cloudflareConfigStore?.clear()
         } catch {

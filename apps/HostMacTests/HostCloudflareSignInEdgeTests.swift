@@ -424,4 +424,49 @@ extension HostCloudflareSignInEdgeTests {
         #expect(persisted.accessTeamDomain == "team-b.cloudflareaccess.com")
         #expect(persisted.accessAudience == "aud-b")
     }
+
+    @Test("Sign Out does not clear Keychain or running state when a newer tunnel starts during stop")
+    func confirmSignOutDoesNotClearCredentialsIfNewTunnelStartsDuringStop() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "1111aaaa-2222-3333-4444-5555bbbb6666",
+            accountTag: "acct-signout-race",
+            secretByte: 0x31
+        )
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: configStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned))
+        )
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let activeWS = try #require(controller.dualWebSocketServer)
+        let arbiter = try #require(controller.sessionArbiter)
+        let closeGate = HostTestPauseGate()
+        _ = await arbiter.trackAcceptedChannel(
+            BlockingCloseWireChannel(gate: closeGate),
+            listenerID: activeWS.listenerID
+        )
+
+        let signOutTask = Task { @MainActor in
+            await controller.confirmCloudflareSignOut()
+        }
+        await closeGate.waitUntilPaused()
+
+        await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
+
+        await closeGate.release()
+        await signOutTask.value
+
+        #expect(try configStore.loadLocalCredentials() != nil)
+        #expect(try configStore.loadConfig() != nil)
+        #expect(controller.cloudflareState.savedLocalTunnelSummary != nil)
+        #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
+        if case .running = controller.cloudflareState.signInState {} else {
+            Issue.record("Expected newer tunnel start to stay in .running state after superseded Sign Out")
+        }
+    }
 }
