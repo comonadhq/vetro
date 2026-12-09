@@ -102,17 +102,21 @@ struct ClientReleaseComplianceTests {
             contentsOf: repoRoot.appendingPathComponent("project.yml"),
             encoding: .utf8
         )
-        let clientSwiftPackages = ThirdPartyNoticeAudit.parseClientSwiftPackages(
-            packageSwiftFiles: [rootPackageSwift, tailnetPackageSwift],
-            projectYAML: projectYAML
+        let packageResolvedData = try Data(
+            contentsOf: repoRoot.appendingPathComponent("Config/Package.resolved")
         )
-        #expect(clientSwiftPackages.isEmpty)
+        let swiftPackageGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [rootPackageSwift, tailnetPackageSwift],
+            projectYAML: projectYAML,
+            packageResolvedJSON: packageResolvedData
+        )
+        #expect(!swiftPackageGraph.resolvedPins.isEmpty)
 
         let violations = ThirdPartyNoticeAudit.audit(
             catalog: catalog,
             goModVersion: goVersion,
             goModModules: parsedGoMod.modules,
-            clientSwiftPackages: clientSwiftPackages
+            swiftPackageGraph: swiftPackageGraph
         )
         #expect(violations.isEmpty)
 
@@ -137,7 +141,7 @@ struct ClientReleaseComplianceTests {
         }
     }
 
-    @Test("Notice audit fails when go.mod or SwiftPM adds an unnoticed dependency")
+    @Test("Notice audit fails when go.mod or SwiftPM adds an unnoticed dependency or drifts in version")
     func noticeAuditRejectsMissingGoAndSwiftDependencies() {
         let baseCatalog = sampleNoticeCatalog()
         let goModModules = [
@@ -149,7 +153,7 @@ struct ClientReleaseComplianceTests {
                 catalog: baseCatalog,
                 goModVersion: "1.27.4",
                 goModModules: goModModules,
-                clientSwiftPackages: []
+                swiftPackageGraph: .empty
             ).isEmpty
         )
 
@@ -159,45 +163,99 @@ struct ClientReleaseComplianceTests {
             catalog: baseCatalog,
             goModVersion: "1.27.4",
             goModModules: addedGoMod,
-            clientSwiftPackages: []
+            swiftPackageGraph: .empty
         )
         #expect(missingGo.contains(.missingGoModuleNotice("example.com/new-dep")))
 
-        let syntheticYAML = """
-        packages:
-          Sparkle:
-            url: https://github.com/sparkle-project/Sparkle
-          SampleKit:
-            url: https://github.com/example/SampleKit.git
-          TransitiveKit:
-            url: https://github.com/example/TransitiveKit.git
-        targets:
-          NetworkAdapters:
-            dependencies:
-              - package: TransitiveKit
-          VetroHost:
-            dependencies:
-              - package: Sparkle
-          VetroClient:
-            dependencies:
-              - target: NetworkAdapters_iOS
-              - package: SampleKit
-        """
-        let manifest = #"dependencies: [.package(url: "https://github.com/example/CorePkg.git", from: "1.0.0")]"#
-        let parsedPackages = ThirdPartyNoticeAudit.parseClientSwiftPackages(
-            packageSwiftFiles: [manifest],
-            projectYAML: syntheticYAML
-        )
-        #expect(parsedPackages == ["samplekit", "transitivekit", "corepkg"])
+        let graph = sampleSwiftPackageGraph()
+        #expect(graph.directClientPackages == ["samplekit", "transitivekit", "corepkg"])
+        #expect(graph.resolvedPins["transitivepin"] == "deadbeef")
         let missingSwift = ThirdPartyNoticeAudit.audit(
             catalog: baseCatalog,
             goModVersion: "1.27.4",
             goModModules: goModModules,
-            clientSwiftPackages: parsedPackages
+            swiftPackageGraph: graph
         )
         #expect(missingSwift.contains(.missingSwiftPackageNotice("samplekit")))
         #expect(missingSwift.contains(.missingSwiftPackageNotice("transitivekit")))
         #expect(missingSwift.contains(.missingSwiftPackageNotice("corepkg")))
+        #expect(missingSwift.contains(.missingSwiftPackageNotice("transitivepin")))
+    }
+
+    @Test("Notice audit passes matching SwiftPM graphs and rejects overlapping unlinked pins")
+    func noticeAuditValidatesMatchingSwiftPackageGraphAndOverlap() {
+        let baseCatalog = sampleNoticeCatalog()
+        let goModModules = sampleGoModModules()
+        let graph = sampleSwiftPackageGraph()
+        let matchingEntries = [
+            sampleSwiftEntry(id: "samplekit", version: "1.2.3"),
+            sampleSwiftEntry(id: "transitivekit", version: "2.0.0"),
+            sampleSwiftEntry(id: "corepkg", version: "3.1.0"),
+            sampleSwiftEntry(id: "transitivepin", version: "deadbeef")
+        ]
+        let matchingCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: baseCatalog.entries + matchingEntries,
+            unlinkedGoModules: baseCatalog.unlinkedGoModules,
+            unlinkedSwiftPackages: ["sparkle"]
+        )
+        #expect(
+            ThirdPartyNoticeAudit.audit(
+                catalog: matchingCatalog,
+                goModVersion: "1.27.4",
+                goModModules: goModModules,
+                swiftPackageGraph: graph
+            ).isEmpty
+        )
+
+        let overlapCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: baseCatalog.entries + matchingEntries,
+            unlinkedGoModules: baseCatalog.unlinkedGoModules,
+            unlinkedSwiftPackages: ["sparkle", "samplekit"]
+        )
+        let overlapViolations = ThirdPartyNoticeAudit.audit(
+            catalog: overlapCatalog,
+            goModVersion: "1.27.4",
+            goModModules: goModModules,
+            swiftPackageGraph: graph
+        )
+        #expect(overlapViolations.contains(.overlappingSwiftPackage("samplekit")))
+    }
+
+    @Test("Notice audit rejects SwiftPM version and revision drift against Package.resolved")
+    func noticeAuditRejectsSwiftPackageVersionAndRevisionDrift() {
+        let baseCatalog = sampleNoticeCatalog()
+        let versionDriftCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: baseCatalog.entries + [
+                sampleSwiftEntry(id: "samplekit", version: "0.9.0"),
+                sampleSwiftEntry(id: "transitivekit", version: "2.0.0"),
+                sampleSwiftEntry(id: "corepkg", version: "3.1.0"),
+                sampleSwiftEntry(id: "transitivepin", version: "00000000")
+            ],
+            unlinkedGoModules: baseCatalog.unlinkedGoModules,
+            unlinkedSwiftPackages: ["sparkle"]
+        )
+        let versionViolations = ThirdPartyNoticeAudit.audit(
+            catalog: versionDriftCatalog,
+            goModVersion: "1.27.4",
+            goModModules: sampleGoModModules(),
+            swiftPackageGraph: sampleSwiftPackageGraph()
+        )
+        #expect(
+            versionViolations.contains(
+                .swiftPackageVersionMismatch(package: "samplekit", expected: "1.2.3", actual: "0.9.0")
+            )
+        )
+        #expect(
+            versionViolations.contains(
+                .swiftPackageVersionMismatch(package: "transitivepin", expected: "deadbeef", actual: "00000000")
+            )
+        )
     }
 
     @Test("Notice copy audit rejects self-build tokens and non-Apache URLs")
@@ -231,8 +289,17 @@ struct ClientReleaseComplianceTests {
         #expect(copyViolations.contains(expectedBilling))
         #expect(copyViolations.contains(expectedURL))
     }
+}
 
-    private func sampleNoticeCatalog() -> ThirdPartyNoticeCatalog {
+private extension ClientReleaseComplianceTests {
+    func sampleGoModModules() -> [String: String] {
+        [
+            "tailscale.com": "v1.106.3",
+            "example.com/windows-only": "v0.1.0"
+        ]
+    }
+
+    func sampleNoticeCatalog() -> ThirdPartyNoticeCatalog {
         ThirdPartyNoticeCatalog(
             schemaVersion: 1,
             goVersion: "1.27.4",
@@ -262,7 +329,60 @@ struct ClientReleaseComplianceTests {
         )
     }
 
-    private func repositoryRootURL() -> URL {
+    func sampleSwiftPackageGraph() -> SwiftPackageGraph {
+        let syntheticYAML = """
+        packages:
+          Sparkle:
+            url: https://github.com/sparkle-project/Sparkle
+          SampleKit:
+            url: https://github.com/example/SampleKit.git
+          TransitiveKit:
+            url: https://github.com/example/TransitiveKit.git
+        targets:
+          NetworkAdapters:
+            dependencies:
+              - package: TransitiveKit
+          VetroHost:
+            dependencies:
+              - package: Sparkle
+          VetroClient:
+            dependencies:
+              - target: NetworkAdapters_iOS
+              - package: SampleKit
+        """
+        let manifest = #"dependencies: [.package(url: "https://github.com/example/CorePkg.git", from: "1.0.0")]"#
+        let resolvedJSON = Data("""
+        {
+          "pins": [
+            { "identity": "sparkle", "state": { "version": "2.10.1" } },
+            { "identity": "samplekit", "state": { "version": "1.2.3" } },
+            { "identity": "transitivekit", "state": { "version": "2.0.0" } },
+            { "identity": "corepkg", "state": { "version": "3.1.0" } },
+            { "identity": "transitivepin", "state": { "revision": "deadbeef" } }
+          ]
+        }
+        """.utf8)
+        return ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [manifest],
+            projectYAML: syntheticYAML,
+            packageResolvedJSON: resolvedJSON
+        )
+    }
+
+    func sampleSwiftEntry(id: String, version: String) -> ThirdPartyNoticeEntry {
+        ThirdPartyNoticeEntry(
+            id: id,
+            name: id,
+            version: version,
+            license: "MIT",
+            category: .swiftPackage,
+            notice: id,
+            sourceModule: id,
+            licenseText: "MIT License"
+        )
+    }
+
+    func repositoryRootURL() -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()

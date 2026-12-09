@@ -30,8 +30,29 @@ struct ThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
     let goVersion: String
     let entries: [ThirdPartyNoticeEntry]
     let unlinkedGoModules: [String]
+    let unlinkedSwiftPackages: [String]
 
-    static let empty = Self(schemaVersion: 1, goVersion: "", entries: [], unlinkedGoModules: [])
+    init(
+        schemaVersion: Int,
+        goVersion: String,
+        entries: [ThirdPartyNoticeEntry],
+        unlinkedGoModules: [String],
+        unlinkedSwiftPackages: [String] = []
+    ) {
+        self.schemaVersion = schemaVersion
+        self.goVersion = goVersion
+        self.entries = entries
+        self.unlinkedGoModules = unlinkedGoModules
+        self.unlinkedSwiftPackages = unlinkedSwiftPackages
+    }
+
+    static let empty = Self(
+        schemaVersion: 1,
+        goVersion: "",
+        entries: [],
+        unlinkedGoModules: [],
+        unlinkedSwiftPackages: []
+    )
 
     static func load(from bundle: Bundle = .main) throws(ThirdPartyNoticeLoadError) -> Self {
         guard let url = bundle.url(forResource: "ThirdPartyNotices", withExtension: "json") else {
@@ -77,6 +98,13 @@ struct ThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
     }
 }
 
+struct SwiftPackageGraph: Equatable, Sendable {
+    let directClientPackages: Set<String>
+    let resolvedPins: [String: String]
+
+    static let empty = Self(directClientPackages: [], resolvedPins: [:])
+}
+
 enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case invalidSchemaVersion(Int)
     case goVersionMismatch(expected: String, actual: String)
@@ -91,11 +119,16 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case overlappingGoModule(String)
     case staleUnlinkedGoModule(String)
     case missingSwiftPackageNotice(String)
+    case swiftPackageVersionMismatch(package: String, expected: String, actual: String)
+    case staleSwiftPackageNotice(String)
+    case duplicateUnlinkedSwiftPackage(String)
+    case overlappingSwiftPackage(String)
+    case staleUnlinkedSwiftPackage(String)
     case forbiddenSelfBuildOrWebLink(entryID: String, token: String)
 }
 
 enum ThirdPartyNoticeAudit {
-    private static let selfGoModulePath = "github.com/comonadhq/vetro/tailnet"
+    static let selfGoModulePath = "github.com/comonadhq/vetro/tailnet"
 
     private static let allowedVerbatimApacheURLs: Set<String> = [
         "http://www.apache.org/licenses/",
@@ -112,62 +145,11 @@ enum ThirdPartyNoticeAudit {
         "sparkle-project"
     ]
 
-    static func parseGoMod(_ contents: String) -> (goVersion: String?, modules: [String: String]) {
-        var goVersion: String?
-        var modules: [String: String] = [:]
-        var inRequireBlock = false
-
-        for rawLine in contents.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let withoutComment = rawLine.split(separator: "//", maxSplits: 1).first ?? ""
-            let line = withoutComment.trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.isEmpty {
-                continue
-            }
-            if line.hasPrefix("go ") {
-                goVersion = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            if line == "require (" {
-                inRequireBlock = true
-                continue
-            }
-            if inRequireBlock {
-                if line == ")" {
-                    inRequireBlock = false
-                    continue
-                }
-                recordGoRequire(line, into: &modules)
-                continue
-            }
-            if line.hasPrefix("require ") {
-                recordGoRequire(String(line.dropFirst(8)), into: &modules)
-            }
-        }
-        return (goVersion, modules)
-    }
-
-    static func parseClientSwiftPackages(
-        packageSwiftFiles: [String],
-        projectYAML: String
-    ) -> Set<String> {
-        var packages = Set<String>()
-        for manifest in packageSwiftFiles {
-            packages.formUnion(extractRemoteSwiftPackageURLs(from: manifest))
-        }
-        let projectPackages = extractProjectYAMLPackages(from: projectYAML)
-        let clientPackages = extractTransitiveTargetPackages(from: projectYAML, rootTarget: "VetroClient")
-        for packageName in clientPackages {
-            let identity = projectPackages[packageName] ?? packageName.lowercased()
-            packages.insert(identity)
-        }
-        return packages
-    }
-
     static func audit(
         catalog: ThirdPartyNoticeCatalog,
         goModVersion: String,
         goModModules: [String: String],
-        clientSwiftPackages: Set<String>
+        swiftPackageGraph: SwiftPackageGraph
     ) -> [ThirdPartyNoticeViolation] {
         var violations: [ThirdPartyNoticeViolation] = []
         if catalog.schemaVersion != 1 {
@@ -184,9 +166,12 @@ enum ThirdPartyNoticeAudit {
             goModModules: goModModules,
             violations: &violations
         )
-        for packageID in clientSwiftPackages.sorted() where !indexed.swiftPackages.contains(packageID.lowercased()) {
-            violations.append(.missingSwiftPackageNotice(packageID))
-        }
+        auditSwiftPackages(
+            indexedSwiftPackages: indexed.swiftPackages,
+            unlinkedSwiftPackages: catalog.unlinkedSwiftPackages,
+            graph: swiftPackageGraph,
+            violations: &violations
+        )
         violations.append(contentsOf: auditAppStoreCopyCompliance(catalog: catalog))
         return violations
     }
@@ -212,7 +197,7 @@ enum ThirdPartyNoticeAudit {
 private extension ThirdPartyNoticeAudit {
     struct IndexedEntries {
         var goModules: [String: ThirdPartyNoticeEntry] = [:]
-        var swiftPackages: Set<String> = []
+        var swiftPackages: [String: ThirdPartyNoticeEntry] = [:]
     }
 
     static func indexEntries(
@@ -250,7 +235,7 @@ private extension ThirdPartyNoticeAudit {
                 }
             case .swiftPackage:
                 let key = (entry.sourceModule ?? entry.id).lowercased()
-                indexed.swiftPackages.insert(key)
+                indexed.swiftPackages[key] = entry
             }
         }
         if runtimeCount != 1 {
@@ -293,165 +278,42 @@ private extension ThirdPartyNoticeAudit {
         }
     }
 
-    static func recordGoRequire(_ line: String, into modules: inout [String: String]) {
-        let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard fields.count >= 2, fields[0] != selfGoModulePath else {
-            return
-        }
-        modules[fields[0]] = fields[1]
-    }
-
-    static func extractRemoteSwiftPackageURLs(from manifest: String) -> Set<String> {
-        let pattern = #"\.package\s*\([^)]*url:\s*"([^"]+)""#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
-        }
-        let range = NSRange(manifest.startIndex ..< manifest.endIndex, in: manifest)
-        var identities = Set<String>()
-        for match in regex.matches(in: manifest, range: range) {
-            guard match.numberOfRanges > 1, let captureRange = Range(match.range(at: 1), in: manifest) else {
-                continue
-            }
-            let urlString = String(manifest[captureRange])
-            identities.insert(packageIdentity(from: urlString))
-        }
-        return identities
-    }
-
-    static func extractProjectYAMLPackages(from yaml: String) -> [String: String] {
-        var result: [String: String] = [:]
-        var inPackages = false
-        var currentPackage: String?
-
-        for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let line = String(rawLine)
-            if line == "packages:" {
-                inPackages = true
-                currentPackage = nil
-                continue
-            }
-            if inPackages, !line.isEmpty, !line.hasPrefix(" ") {
-                break
-            }
-            guard inPackages else {
-                continue
-            }
-            if line.hasPrefix("  "), !line.hasPrefix("    "), line.trimmingCharacters(in: .whitespaces).hasSuffix(":") {
-                currentPackage = String(line.trimmingCharacters(in: .whitespaces).dropLast())
-            } else if let name = currentPackage,
-                      line.trimmingCharacters(in: .whitespaces).hasPrefix("url:") {
-                let rawURL = line.trimmingCharacters(in: .whitespaces)
-                    .dropFirst(4)
-                    .trimmingCharacters(in: .whitespaces)
-                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                result[name] = packageIdentity(from: rawURL)
-            }
-        }
-        return result
-    }
-
-    struct TargetDependencies {
-        var targets: Set<String> = []
-        var packages: Set<String> = []
-    }
-
-    static func extractTransitiveTargetPackages(from yaml: String, rootTarget: String) -> Set<String> {
-        let graph = parseTargetDependencyGraph(from: yaml)
-        var visited = Set<String>()
-        var queue = [rootTarget]
-        var packages = Set<String>()
-
-        while let current = queue.popLast() {
-            guard visited.insert(current).inserted, let deps = graph[current] else {
-                continue
-            }
-            packages.formUnion(deps.packages)
-            for nextTarget in deps.targets {
-                let normalized = nextTarget.replacingOccurrences(of: "_iOS", with: "")
-                    .replacingOccurrences(of: "_${platform}", with: "")
-                if !visited.contains(normalized) {
-                    queue.append(normalized)
-                }
-            }
-        }
-        return packages
-    }
-
-    static func parseTargetDependencyGraph(from yaml: String) -> [String: TargetDependencies] {
-        var graph: [String: TargetDependencies] = [:]
-        var inTargets = false
-        var currentTarget: String?
-        var inDependencies = false
-
-        for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let line = String(rawLine)
-            if line == "targets:" {
-                inTargets = true
-                currentTarget = nil
-                inDependencies = false
-                continue
-            }
-            if inTargets, !line.isEmpty, !line.hasPrefix(" ") {
-                break
-            }
-            guard inTargets else {
-                continue
-            }
-            if line.hasPrefix("  "), !line.hasPrefix("    "), line.trimmingCharacters(in: .whitespaces).hasSuffix(":") {
-                currentTarget = String(line.trimmingCharacters(in: .whitespaces).dropLast())
-                inDependencies = false
-            } else if line == "    dependencies:" {
-                inDependencies = true
-            } else if inDependencies, line.hasPrefix("    "), !line.hasPrefix("      ") {
-                inDependencies = false
-            } else if inDependencies, let target = currentTarget {
-                recordDependencyLine(line, for: target, into: &graph)
-            }
-        }
-        return graph
-    }
-
-    static func recordDependencyLine(
-        _ line: String,
-        for target: String,
-        into graph: inout [String: TargetDependencies]
+    static func auditSwiftPackages(
+        indexedSwiftPackages: [String: ThirdPartyNoticeEntry],
+        unlinkedSwiftPackages: [String],
+        graph: SwiftPackageGraph,
+        violations: inout [ThirdPartyNoticeViolation]
     ) {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        let quotes = CharacterSet(charactersIn: "\"'")
-        if trimmed.hasPrefix("- package:") {
-            let name = trimmed.dropFirst("- package:".count)
-                .trimmingCharacters(in: .whitespaces)
-                .trimmingCharacters(in: quotes)
-            if !name.isEmpty {
-                graph[target, default: TargetDependencies()].packages.insert(name)
-            }
-        } else if trimmed.hasPrefix("- target:") {
-            let name = trimmed.dropFirst("- target:".count)
-                .trimmingCharacters(in: .whitespaces)
-                .trimmingCharacters(in: quotes)
-            if !name.isEmpty {
-                graph[target, default: TargetDependencies()].targets.insert(name)
+        var unlinkedSet = Set<String>()
+        for packageID in unlinkedSwiftPackages {
+            let normalized = packageID.lowercased()
+            if !unlinkedSet.insert(normalized).inserted {
+                violations.append(.duplicateUnlinkedSwiftPackage(normalized))
             }
         }
-    }
-
-    static func packageIdentity(from urlString: String) -> String {
-        let trimmed = urlString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let lastComponent = trimmed.split(separator: "/").last.map(String.init) ?? trimmed
-        if lastComponent.lowercased().hasSuffix(".git") {
-            return String(lastComponent.dropLast(4)).lowercased()
+        let directNormalized = Set(graph.directClientPackages.map { $0.lowercased() })
+        let allKnown = directNormalized.union(graph.resolvedPins.keys)
+        for packageID in allKnown.sorted() {
+            let entry = indexedSwiftPackages[packageID]
+            let isDirect = directNormalized.contains(packageID)
+            let isUnlinked = unlinkedSet.contains(packageID)
+            if isUnlinked, isDirect || entry != nil {
+                violations.append(.overlappingSwiftPackage(packageID))
+            } else if let entry {
+                if let wantVersion = graph.resolvedPins[packageID], entry.version != wantVersion {
+                    violations.append(
+                        .swiftPackageVersionMismatch(package: packageID, expected: wantVersion, actual: entry.version)
+                    )
+                }
+            } else if !isUnlinked {
+                violations.append(.missingSwiftPackageNotice(packageID))
+            }
         }
-        return lastComponent.lowercased()
-    }
-
-    static func extractHTTPURLs(from text: String) -> [String] {
-        let pattern = #"https?://[^\s\)\]>"]+"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
+        for packageID in indexedSwiftPackages.keys.sorted() where !allKnown.contains(packageID) {
+            violations.append(.staleSwiftPackageNotice(packageID))
         }
-        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
-        return regex.matches(in: text, range: range).compactMap { match in
-            Range(match.range, in: text).map { String(text[$0]) }
+        for packageID in unlinkedSet.sorted() where graph.resolvedPins[packageID] == nil {
+            violations.append(.staleUnlinkedSwiftPackage(packageID))
         }
     }
 }
