@@ -153,6 +153,51 @@ extension CareFiles {
         return nil
     }
 
+    static func openVerifiedTrashParent(
+        path: String,
+        withinRoot rootPath: String?,
+        expectedRootIdentity: CareFileIdentity?
+    ) -> Result<(parentFD: Int32, bundleName: String), CareDenialReason> {
+        guard let rootPath,
+              let rootParts = CarePathNormalizer.components(of: rootPath),
+              let targetParts = CarePathNormalizer.components(of: path),
+              CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
+              let bundleName = targetParts.last
+        else {
+            return .failure(.outsideAllowlist)
+        }
+        let rootFD: Int32
+        switch openDirectoryNoFollow(components: rootParts) {
+        case let .success(opened):
+            rootFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        var rootStat = stat()
+        guard fstat(rootFD, &rootStat) == 0, (rootStat.st_mode & S_IFMT) == S_IFDIR else {
+            close(rootFD)
+            return .failure(.symlink)
+        }
+        if let expectedRootIdentity {
+            let liveRootID = CareFileIdentity(device: UInt64(rootStat.st_dev), inode: UInt64(rootStat.st_ino))
+            guard liveRootID == expectedRootIdentity else {
+                close(rootFD)
+                return .failure(.symlink)
+            }
+        }
+        let relativeParent = Array(targetParts[rootParts.count ..< (targetParts.count - 1)])
+        switch openRelativeDirectoryNoFollow(
+            from: rootFD,
+            relativeComponents: relativeParent,
+            closeStartOnExit: true
+        ) {
+        case let .success(parentFD):
+            return .success((parentFD, bundleName))
+        case let .failure(reason):
+            return .failure(reason)
+        }
+    }
+
     static func openVerifiedDescendantDirectory(
         rootComponents: [String],
         relativeComponents: [String]

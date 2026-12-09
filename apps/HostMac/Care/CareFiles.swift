@@ -231,36 +231,23 @@ struct CareFiles: CareFilePort {
         expectedRootIdentity: CareFileIdentity? = nil,
         expectedBundleID: String? = nil
     ) -> Result<URL, CareDenialReason> {
-        guard let rootPath,
-              let rootParts = CarePathNormalizer.components(of: rootPath),
-              let targetParts = CarePathNormalizer.components(of: path),
-              targetParts.count == rootParts.count + 1,
-              CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
-              let bundleName = targetParts.last
-        else {
-            return .failure(.outsideAllowlist)
-        }
-        let rootFD: Int32
-        switch Self.openDirectoryNoFollow(components: rootParts) {
+        let parentFD: Int32
+        let bundleName: String
+        switch Self.openVerifiedTrashParent(
+            path: path,
+            withinRoot: rootPath,
+            expectedRootIdentity: expectedRootIdentity
+        ) {
         case let .success(opened):
-            rootFD = opened
+            parentFD = opened.parentFD
+            bundleName = opened.bundleName
         case let .failure(reason):
             return .failure(reason)
         }
-        defer { close(rootFD) }
+        defer { close(parentFD) }
 
-        var rootStat = stat()
-        guard fstat(rootFD, &rootStat) == 0, (rootStat.st_mode & S_IFMT) == S_IFDIR else {
-            return .failure(.symlink)
-        }
-        if let expectedRootIdentity {
-            let liveRootID = CareFileIdentity(device: UInt64(rootStat.st_dev), inode: UInt64(rootStat.st_ino))
-            guard liveRootID == expectedRootIdentity else {
-                return .failure(.symlink)
-            }
-        }
         var initialStat = stat()
-        guard fstatat(rootFD, bundleName, &initialStat, AT_SYMLINK_NOFOLLOW) == 0 else {
+        guard fstatat(parentFD, bundleName, &initialStat, AT_SYMLINK_NOFOLLOW) == 0 else {
             return .failure(Self.mapErrno(errno))
         }
         if let expectedIdentity {
@@ -271,7 +258,7 @@ struct CareFiles: CareFilePort {
         }
         onBeforeTrashStage?()
         return stageAndTrashAppBundle(
-            in: rootFD,
+            in: parentFD,
             bundleName: bundleName,
             expectedIdentity: expectedIdentity,
             expectedBundleID: expectedBundleID

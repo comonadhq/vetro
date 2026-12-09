@@ -309,4 +309,44 @@ extension HostUninstallTests {
         #expect(existingRefusal.reason == .symlink)
         #expect(missingRefusal.reason == .symlink)
     }
+
+    @Test("App bundle inside an Applications subfolder passes preview and confirm Trash move")
+    func nestedSubfolderAppPassesPreviewAndConfirmTrash() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let vendorDir = fixture.appsDir.appendingPathComponent("Vendor", isDirectory: true)
+        try FileManager.default.createDirectory(at: vendorDir, withIntermediateDirectories: true)
+        let nestedApp = try createDummyApp(
+            in: vendorDir,
+            folderName: "NestedTool.app",
+            name: "NestedTool",
+            bundleID: "org.example.nestedtool"
+        )
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let previewResult = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: nestedApp.path
+        )
+        guard case let .success(previewOutcome) = previewResult,
+              case let .uninstall(target) = previewOutcome.preview.kind
+        else {
+            Issue.record("Expected nested app preview to succeed, got \(previewResult)")
+            return
+        }
+        let confirmOutcome = uninstall.confirm(
+            target: target,
+            requestID: UUID(),
+            previewID: previewOutcome.preview.previewID
+        )
+        #expect(confirmOutcome.result.status == .done)
+        #expect(confirmOutcome.result.removedCount == 1)
+        #expect(!FileManager.default.fileExists(atPath: nestedApp.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.trashDir.appendingPathComponent("NestedTool.app").path))
+    }
 }
