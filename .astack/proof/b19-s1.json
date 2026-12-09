@@ -222,7 +222,7 @@
       }
     ],
     "composites": [],
-    "equality": "Equatable value equality on HostReleaseVersion and HostUpdateAvailability, plus exact display-name equality across Info.plist, SwiftUI views, DMG volume metadata, Sparkle appcast XML, and Homebrew cask output",
+    "equality": "Trimmed String key-value equality for SUFeedURL and SUPublicEDKey in HostUpdateInfoDictionary and Equatable value equality on HostUpdateAvailability, plus exact display-name equality across Info.plist, SwiftUI views, DMG volume metadata, Sparkle appcast XML, and Homebrew cask output",
     "laws": [],
     "typedWitness": "apps/HostMac/Updates/HostUpdatePolicy.swift"
   },
