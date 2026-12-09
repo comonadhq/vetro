@@ -418,7 +418,8 @@ extension WorkspaceStore {
     }
 
     func handleIncomingCareActionResult(_ result: CareActionResult) {
-        guard let activeSheet = productivity.care.activeSheet,
+        guard canControlHostCare,
+              let activeSheet = productivity.care.activeSheet,
               let pending = productivity.care.pendingRequest,
               pending.matchesResult(result, activeSheet: activeSheet)
         else {

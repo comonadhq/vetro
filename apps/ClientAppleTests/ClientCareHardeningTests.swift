@@ -48,4 +48,57 @@ extension ClientCareTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Care action result is ignored after entitlement expires before refresh completes")
+    func careActionResultIgnoredAfterEntitlementExpiryBeforeRefresh() async throws {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
+        let lockController = FaceIDLockController(
+            authPort: CareAvailableBiometricPort(),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedTwoHostCareStore(
+            billingClient: billingClient,
+            lockController: lockController
+        )
+
+        let req = try #require(await store.openCleanupSheet())
+        let previewID = UUID()
+        let preview = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: req,
+            previewID: previewID,
+            path: "~/Library/Caches/com.example/expiry.bin",
+            sizeBytes: 1024
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == previewID
+        }
+
+        let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
+        store.entitlementSnapshot = ClientEntitlementSnapshot(
+            mode: .storeKitManaged,
+            tier: .personalYearly,
+            hasPendingPurchase: false,
+            expiresAt: .distantPast
+        )
+        #expect(store.canControlHostCare == false)
+
+        let doneResult = try CareActionResult(
+            requestID: confirmReq,
+            previewID: previewID,
+            action: .cleanupConfirm,
+            status: .done,
+            removedCount: 1,
+            freedBytes: 1024
+        )
+        try await ClientCareTestSupport.enqueueControl(.careActionResult(doneResult), on: transport)
+        try await Task.sleep(for: .milliseconds(80))
+
+        #expect(store.careState.lastResult == nil)
+        #expect(store.careState.statusMessage == nil)
+        #expect(store.careState.cleanupPreview?.previewID == previewID)
+
+        await store.disconnect(reason: "test complete")
+    }
 }
