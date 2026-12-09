@@ -45,7 +45,7 @@
     },
     {
       "path": "apps/ClientApple/UI/Settings/SettingsIndex.swift",
-      "obligation": "CLIENT-VER-1"
+      "obligation": "CLIENT-NOTICES-1"
     },
     {
       "path": "apps/ClientApple/UI/Settings/SettingsSheetView.swift",
