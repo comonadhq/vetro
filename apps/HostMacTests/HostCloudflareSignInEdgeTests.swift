@@ -300,3 +300,66 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.cloudflareState.signInState == .signedOut)
     }
 }
+
+extension HostCloudflareSignInEdgeTests {
+    @Test("Applying Access policy preserves a newer session admitted while setRouteMode is in flight")
+    func applyAccessPolicyPreservesSessionConnectedUnderNewPolicy() async throws {
+        let jwkFixture = try makeHostES256Fixture(kid: "c1-session")
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "eeee5555-6666-7777-8888-999900001111",
+            accountTag: "acct-c1",
+            secretByte: 0x21
+        )
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: configStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            jwk: jwkFixture.jwk
+        )
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let wsServer = try #require(controller.dualWebSocketServer)
+        let (enteredPolicy, enteredCont) = AsyncStream<Void>.makeStream()
+        let (releasePolicy, releaseCont) = AsyncStream<Void>.makeStream()
+        await wsServer.setPolicyInvalidationHook {
+            enteredCont.yield(())
+            enteredCont.finish()
+            for await _ in releasePolicy {
+                break
+            }
+        }
+
+        controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "vetro-aud"
+        let applyTask = Task { @MainActor in
+            try await controller.applyCloudflareAccessPolicy()
+        }
+        for await _ in enteredPolicy {
+            break
+        }
+
+        let newSessionID = UUID()
+        var machine = SessionStateMachine()
+        try machine.completeHandshake(peerID: "peer-new", inputEnabled: true)
+        let newSession = AuthenticatedPeerSession(
+            sessionID: newSessionID,
+            peerID: "peer-new",
+            peerPublicKey: NoisePrivateKey().publicKey,
+            shortAuthenticationString: "123456",
+            wasNewlyPaired: false,
+            sessionState: machine,
+            transportKind: .cloudflareNamedTunnel
+        )
+        await controller.handleSessionEvent(.connected(newSession))
+        #expect(controller.activeSessionID == newSessionID)
+
+        releaseCont.yield(())
+        releaseCont.finish()
+        try await applyTask.value
+
+        #expect(controller.activeSessionID == newSessionID)
+    }
+}

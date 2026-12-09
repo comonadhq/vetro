@@ -43,11 +43,12 @@ extension HostSessionController {
         }
         let snapshot = try requiredDraftAccessSnapshot()
         let validator = try makeNamedTunnelValidator(accessPolicy: snapshot.policy)
+        let preApplySessionID: UUID? = activeTransportKind == .cloudflareNamedTunnel ? activeSessionID : nil
         await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
-        if activeTransportKind == .cloudflareNamedTunnel, let sessionID = activeSessionID {
+        if let preApplySessionID, activeSessionID == preApplySessionID {
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+            await retireSessionSurface(preApplySessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
         try persistUpdatedCloudflareAccessPolicy(snapshot)
         if case let .running(summary) = cloudflareState.signInState {
