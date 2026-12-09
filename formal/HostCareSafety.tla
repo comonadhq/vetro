@@ -25,8 +25,8 @@ VARIABLES
     inFlightRevoked,
     policyValid,
     removed,
-    authorizedRemoved,
     prevRemoved,
+    prevStepAllowed,
     lastOp,
     auditCount
 
@@ -46,11 +46,23 @@ vars == <<
     inFlightRevoked,
     policyValid,
     removed,
-    authorizedRemoved,
     prevRemoved,
+    prevStepAllowed,
     lastOp,
     auditCount
 >>
+
+CommitGrantValid ==
+    /\ inFlightConfirm
+    /\ activeSession # 0
+    /\ activeSession = inFlightSession
+    /\ negotiated
+    /\ inputEnabled
+    /\ confirmGeneration = inFlightGeneration
+    /\ ~inFlightRevoked
+
+PreCommitAllowed ==
+    IF CommitGrantValid THEN inFlightEntries \cap policyValid ELSE {}
 
 Init ==
     /\ activeSession = 0
@@ -68,8 +80,8 @@ Init ==
     /\ inFlightRevoked = FALSE
     /\ policyValid = AllowedEntries
     /\ removed = {}
-    /\ authorizedRemoved = {}
     /\ prevRemoved = {}
+    /\ prevStepAllowed = {}
     /\ lastOp = "none"
     /\ auditCount = 0
 
@@ -82,25 +94,23 @@ StartSession(s) ==
     /\ latestPreviewSession' = 0
     /\ latestPreviewEntries' = {}
     /\ olderPreviewEntries' = {}
-    /\ prevRemoved' = removed
     /\ lastOp' = "none"
     /\ UNCHANGED <<
         inputEnabled, confirmGeneration,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved, auditCount
+        policyValid, removed, auditCount
        >>
 
 CompleteHello ==
     /\ activeSession # 0
     /\ ~negotiated
     /\ negotiated' = TRUE
-    /\ prevRemoved' = removed
     /\ lastOp' = "none"
     /\ UNCHANGED <<
         activeSession, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved, auditCount
+        policyValid, removed, auditCount
        >>
 
 EndSession ==
@@ -114,12 +124,11 @@ EndSession ==
     /\ latestPreviewSession' = 0
     /\ latestPreviewEntries' = {}
     /\ inFlightRevoked' = IF inFlightConfirm THEN TRUE ELSE inFlightRevoked
-    /\ prevRemoved' = removed
     /\ lastOp' = "none"
     /\ UNCHANGED <<
         inputEnabled,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries,
-        policyValid, removed, authorizedRemoved, auditCount
+        policyValid, removed, auditCount
        >>
 
 ToggleViewOnly ==
@@ -132,34 +141,31 @@ ToggleViewOnly ==
         /\ latestPreviewSession' = 0
         /\ latestPreviewEntries' = {}
         /\ inFlightRevoked' = IF inFlightConfirm THEN TRUE ELSE inFlightRevoked
-        /\ prevRemoved' = removed
         /\ lastOp' = "none"
         /\ UNCHANGED <<
             activeSession, negotiated,
             inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries,
-            policyValid, removed, authorizedRemoved, auditCount
+            policyValid, removed, auditCount
            >>
     ELSE
         /\ inputEnabled' = TRUE
-        /\ prevRemoved' = removed
         /\ lastOp' = "none"
         /\ UNCHANGED <<
             activeSession, negotiated, confirmGeneration,
             latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
             inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-            policyValid, removed, authorizedRemoved, auditCount
+            policyValid, removed, auditCount
            >>
 
 FlipEntryPolicy(e) ==
     /\ e \in AllowedEntries
     /\ policyValid' = IF e \in policyValid THEN policyValid \ {e} ELSE policyValid \cup {e}
-    /\ prevRemoved' = removed
     /\ lastOp' = "none"
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        removed, authorizedRemoved, auditCount
+        removed, auditCount
        >>
 
 CreatePreview(pid, subset) ==
@@ -176,13 +182,12 @@ CreatePreview(pid, subset) ==
     /\ latestPreviewId' = pid
     /\ latestPreviewSession' = activeSession
     /\ latestPreviewEntries' = subset
-    /\ prevRemoved' = removed
     /\ lastOp' = "preview"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 StartConfirmNewestPreview ==
@@ -201,11 +206,10 @@ StartConfirmNewestPreview ==
     /\ latestPreviewId' = 0
     /\ latestPreviewSession' = 0
     /\ latestPreviewEntries' = {}
-    /\ prevRemoved' = removed
     /\ lastOp' = "confirm_start"
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
-        olderPreviewEntries, policyValid, removed, authorizedRemoved, auditCount
+        olderPreviewEntries, policyValid, removed, auditCount
        >>
 
 CommitInFlightConfirm ==
@@ -217,28 +221,24 @@ CommitInFlightConfirm ==
     /\ confirmGeneration = inFlightGeneration
     /\ ~inFlightRevoked
     /\ auditCount < MaxAudit
-    /\ LET toRemove == inFlightEntries \cap policyValid IN
-        /\ removed' = removed \cup toRemove
-        /\ authorizedRemoved' = authorizedRemoved \cup toRemove
-        /\ prevRemoved' = removed
-        /\ inFlightConfirm' = FALSE
-        /\ inFlightSession' = 0
-        /\ inFlightGeneration' = 0
-        /\ inFlightEntries' = {}
-        /\ inFlightRevoked' = FALSE
-        /\ lastOp' = "confirm_ok"
-        /\ auditCount' = auditCount + 1
-        /\ UNCHANGED <<
-            activeSession, negotiated, inputEnabled, confirmGeneration,
-            latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
-            policyValid
-           >>
+    /\ removed' = removed \cup (inFlightEntries \cap policyValid)
+    /\ inFlightConfirm' = FALSE
+    /\ inFlightSession' = 0
+    /\ inFlightGeneration' = 0
+    /\ inFlightEntries' = {}
+    /\ inFlightRevoked' = FALSE
+    /\ lastOp' = "confirm_ok"
+    /\ auditCount' = auditCount + 1
+    /\ UNCHANGED <<
+        activeSession, negotiated, inputEnabled, confirmGeneration,
+        latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
+        policyValid
+       >>
 
 AbortRevokedInFlightConfirm ==
     /\ inFlightConfirm
-    /\ ~(activeSession # 0 /\ activeSession = inFlightSession /\ negotiated /\ inputEnabled /\ confirmGeneration = inFlightGeneration /\ ~inFlightRevoked)
+    /\ ~CommitGrantValid
     /\ auditCount < MaxAudit
-    /\ prevRemoved' = removed
     /\ inFlightConfirm' = FALSE
     /\ inFlightSession' = 0
     /\ inFlightGeneration' = 0
@@ -249,7 +249,7 @@ AbortRevokedInFlightConfirm ==
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 ConfirmStalePreview(pid) ==
@@ -259,14 +259,13 @@ ConfirmStalePreview(pid) ==
     /\ pid \in PreviewIds
     /\ (latestPreviewId = 0 \/ pid # latestPreviewId \/ latestPreviewSession # activeSession)
     /\ auditCount < MaxAudit
-    /\ prevRemoved' = removed
     /\ lastOp' = "confirm_stale"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 CancelPreview(pid) ==
@@ -279,13 +278,12 @@ CancelPreview(pid) ==
     /\ latestPreviewId' = IF pid = latestPreviewId /\ latestPreviewSession = activeSession THEN 0 ELSE latestPreviewId
     /\ latestPreviewSession' = IF pid = latestPreviewId /\ latestPreviewSession = activeSession THEN 0 ELSE latestPreviewSession
     /\ latestPreviewEntries' = IF pid = latestPreviewId /\ latestPreviewSession = activeSession THEN {} ELSE latestPreviewEntries
-    /\ prevRemoved' = removed
     /\ lastOp' = "cancel"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 RefuseViewOnlyCare ==
@@ -293,28 +291,26 @@ RefuseViewOnlyCare ==
     /\ negotiated
     /\ ~inputEnabled
     /\ auditCount < MaxAudit
-    /\ prevRemoved' = removed
     /\ lastOp' = "refused_view_only"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 RefusePreHandshakeCare ==
     /\ activeSession # 0
     /\ ~negotiated
     /\ auditCount < MaxAudit
-    /\ prevRemoved' = removed
     /\ lastOp' = "refused_pre_handshake"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
 RefuseProtectedCare ==
@@ -322,17 +318,16 @@ RefuseProtectedCare ==
     /\ negotiated
     /\ inputEnabled
     /\ auditCount < MaxAudit
-    /\ prevRemoved' = removed
     /\ lastOp' = "refused_protected"
     /\ auditCount' = auditCount + 1
     /\ UNCHANGED <<
         activeSession, negotiated, inputEnabled, confirmGeneration,
         latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,
         inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,
-        policyValid, removed, authorizedRemoved
+        policyValid, removed
        >>
 
-Next ==
+CoreNext ==
     \/ \E s \in Sessions : StartSession(s)
     \/ CompleteHello
     \/ EndSession
@@ -347,6 +342,11 @@ Next ==
     \/ RefuseViewOnlyCare
     \/ RefusePreHandshakeCare
     \/ RefuseProtectedCare
+
+Next ==
+    /\ CoreNext
+    /\ prevRemoved' = removed
+    /\ prevStepAllowed' = PreCommitAllowed
 
 Spec == Init /\ [][Next]_vars
 
@@ -366,8 +366,8 @@ TypeOK ==
     /\ inFlightRevoked \in BOOLEAN
     /\ policyValid \subseteq AllowedEntries
     /\ removed \subseteq AllEntries
-    /\ authorizedRemoved \subseteq AllowedEntries
     /\ prevRemoved \subseteq AllEntries
+    /\ prevStepAllowed \subseteq AllowedEntries
     /\ lastOp \in {
         "none",
         "preview",
@@ -383,7 +383,8 @@ TypeOK ==
     /\ auditCount \in 0..MaxAudit
 
 ConfirmRemovesOnlyNewestPreview ==
-    /\ (removed \subseteq authorizedRemoved)
+    /\ ((removed \ prevRemoved) # {} => lastOp = "confirm_ok")
+    /\ ((removed \ prevRemoved) \subseteq prevStepAllowed)
     /\ (removed \cap ProtectedEntries = {})
     /\ (latestPreviewId # 0 => (latestPreviewSession = activeSession /\ negotiated /\ inputEnabled))
 

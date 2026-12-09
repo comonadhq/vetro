@@ -104,6 +104,10 @@
       "obligation": "WIRE-CARE-1"
     },
     {
+      "path": "Tests/NetworkAdaptersTests/HostArbiterSleepGuardTests.swift",
+      "obligation": "WIRE-CARE-1"
+    },
+    {
       "path": "apps/ClientApple/ScreenFixtures/Care.swift",
       "obligation": "CLEAN-1"
     },
@@ -156,6 +160,10 @@
       "obligation": "CLEAN-1"
     },
     {
+      "path": "apps/ClientAppleTests/ClientCareHardeningTests.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
       "path": "apps/ClientAppleTests/ClientCareTestSupport.swift",
       "obligation": "CLEAN-1"
     },
@@ -165,6 +173,10 @@
     },
     {
       "path": "apps/HostMac/Care/CareFilePorts.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+Staging.swift",
       "obligation": "CLEAN-1"
     },
     {
@@ -190,6 +202,10 @@
     {
       "path": "apps/HostMac/Care/HostUninstall.swift",
       "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostCareState.swift",
+      "obligation": "CLEAN-1"
     },
     {
       "path": "apps/HostMac/State/HostSessionController+Care.swift",
@@ -232,6 +248,10 @@
       "obligation": "AUDIT-1"
     },
     {
+      "path": "apps/HostMacTests/HostCleanupTestSupport.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
       "path": "apps/HostMacTests/HostCleanupTests.swift",
       "obligation": "CLEAN-1"
     },
@@ -241,6 +261,10 @@
     },
     {
       "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallHardeningTests.swift",
       "obligation": "UNINSTALL-1"
     },
     {
@@ -281,6 +305,10 @@
     },
     {
       "path": "formal/HostCareSafety.tla",
+      "obligation": "CARE-1"
+    },
+    {
+      "path": "scripts/verify-host-care-tla-negatives.sh",
       "obligation": "CARE-1"
     }
   ],
@@ -363,11 +391,11 @@
     "typedWitness": "apps/HostMac/Care/CarePolicy.swift"
   },
   "abstraction": {
-    "hides": "POSIX lstat, realpath, openat(O_NOFOLLOW), unlinkat, FileManager trashItem, NSWorkspace runningApplications checks, and rotating JSON Lines file I/O behind CareFiles, CarePolicy.careVerdict, CarePreviewLedger, and HostAuditLog",
+    "hides": "POSIX lstat, realpath, openat(O_NOFOLLOW|O_NONBLOCK), private 0700 renameat staging, unlinkat, FileManager trashItem, NSWorkspace runningApplications checks, and fsync-backed rotating JSON Lines file I/O behind CareFiles, CarePolicy.careVerdict, CarePreviewLedger, and HostAuditLog",
     "callersKnow": [
-      "CarePolicy.careVerdict allows only regular files under ~/Library/Caches and ~/Library/Logs and non-running third-party app bundles under /Applications or ~/Applications",
-      "CarePreviewLedger retains only the newest CarePreview of the active Session and clears it on cancel, Session end, or view-only switch",
-      "HostCleanup and HostUninstall re-check policy and symlink/running state at confirm time and write one metadata-only JSON Lines entry to HostAuditLog for every attempt",
+      "CarePolicy.careVerdict allows only regular files under ~/Library/Caches and ~/Library/Logs and non-running third-party app bundles with a regular executable in Contents/MacOS under /Applications or ~/Applications",
+      "CarePreviewLedger retains only the newest CarePreview of the active Session, validates CareOperationKind on confirm and cancel, and clears on cancel, Session end, or view-only switch",
+      "HostCleanup and HostUninstall capture an authority grant at preview consumption, reserve a durable fsync-backed started audit entry before any file removal or Trash move, re-check staged identity and policy, and write the final outcome entry to HostAuditLog",
       "ControlMessage v10 encodes tags 33 to 39 within a 60 KiB care payload cap enforced by SessionStateMachine and fuzzed by VetroFuzz"
     ],
     "deletionTest": "Removing CarePolicy.careVerdict lets cleanup or uninstall touch Documents, containers, symlinks, /System, running apps, or Vetro Host. Removing CarePreviewLedger lets stale or cross-Session confirm messages remove unreviewed paths. Removing HostAuditLog leaves destructive attempts unrecorded on the Mac.",
@@ -447,18 +475,19 @@
   },
   "negative": {
     "file": "formal/HostCareSafety.tla",
-    "action": "ConfirmStalePreview",
-    "original": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ prevRemoved' = removed\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<\n        activeSession, negotiated, inputEnabled, confirmGeneration,\n        latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,\n        inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,\n        policyValid, removed, authorizedRemoved\n       >>\n",
-    "replacement": "ConfirmStalePreview(pid) ==\n    /\\ activeSession # 0\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ pid \\in PreviewIds\n    /\\ (latestPreviewId = 0 \\/ pid # latestPreviewId \\/ latestPreviewSession # activeSession)\n    /\\ auditCount < MaxAudit\n    /\\ removed' = removed \\cup olderPreviewEntries\n    /\\ prevRemoved' = removed\n    /\\ lastOp' = \"confirm_stale\"\n    /\\ auditCount' = auditCount + 1\n    /\\ UNCHANGED <<\n        activeSession, negotiated, inputEnabled, confirmGeneration,\n        latestPreviewId, latestPreviewSession, latestPreviewEntries, olderPreviewEntries,\n        inFlightConfirm, inFlightSession, inFlightGeneration, inFlightEntries, inFlightRevoked,\n        policyValid, authorizedRemoved\n       >>\n",
-    "defect": "Confirming an older preview adds olderPreviewEntries directly to the removed set without newest-preview authorization",
+    "action": "CommitInFlightConfirm",
+    "original": "CommitInFlightConfirm ==\n    /\\ inFlightConfirm\n    /\\ activeSession # 0\n    /\\ activeSession = inFlightSession\n    /\\ negotiated\n    /\\ inputEnabled\n    /\\ confirmGeneration = inFlightGeneration\n    /\\ ~inFlightRevoked\n",
+    "replacement": "CommitInFlightConfirm ==\n    /\\ inFlightConfirm\n    /\\ activeSession # 0\n    /\\ activeSession = inFlightSession\n    /\\ negotiated\n    /\\ inputEnabled\n",
+    "defect": "Omitting the generation and revocation checks in CommitInFlightConfirm lets a confirm revoked by view-only or Session end remove files after input resumes",
     "expect": {
       "kind": "invariant",
       "name": "ConfirmRemovesOnlyNewestPreview"
     }
   },
   "limits": [
-    "The finite model checks Session negotiation, view-only preview clearing, revocable generation gating between confirm start and file mutation, policy changes between preview and confirm, stale confirmation, cancellation, and refusals across 61,824 distinct states and 415,161 generated states; the negative control mutates the actual removed set on stale confirmation and violates ConfirmRemovesOnlyNewestPreview.",
-    "Protocol v10 wire encoding, 60 KiB cap enforcement, VetroFuzz mutation testing (25,000 iterations), pure CarePolicy allowlist verdicts, delete-time symlink and running-app re-checks, Trash-only app removal, rotating JSON Lines audit logging, and Client/Host UI are verified by unit, integration, and gallery tests inside isolated temporary home directories.",
+    "The finite model checks Session negotiation, view-only preview clearing, revocable generation gating between confirm start and file mutation, policy changes between preview and confirm, stale confirmation, cancellation, and refusals across 65,308 distinct states and 441,451 generated states; pre-commit authorization (prevStepAllowed) is computed from pre-state variables independently of removed'.",
+    "Automated negative controls in .astack/proof/b14-s2.json and scripts/verify-host-care-tla-negatives.sh verify that dropping revocation checks, ignoring policyValid, removing olderPreviewEntries, mutating removed on stale confirm, or mutating removed on view-only refusal each violate ConfirmRemovesOnlyNewestPreview.",
+    "Protocol v10 wire encoding, 60 KiB cap enforcement, VetroFuzz mutation testing (25,000 iterations), pure CarePolicy allowlist verdicts, staged delete-time identity and symlink/running-app re-checks, Trash-only app removal, fsync-backed rotating JSON Lines audit reservation, and Client/Host UI are verified by unit, integration, and gallery tests inside isolated temporary home directories.",
     "Two-device physical hardware walk C covering B14/S1 and B14/S2 runs with the owner after merge."
   ]
 }
