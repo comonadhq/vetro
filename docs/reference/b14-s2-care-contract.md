@@ -31,7 +31,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Cleanup allows only regular files under `~/Library/Caches` and `~/Library/Logs`.
 - Cleanup denies Documents, Desktop, Pictures, Movies, iCloud Drive, app containers, `com.apple` paths, the audit log directory, and symbolic links or symlink ancestors.
 - Uninstall allows only closed third-party `.app` bundles with a non-empty name under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable basename in `Contents/MacOS` with zero slash or NUL bytes.
-- Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro Host, open apps, non-bundles, symlinks, and unwritable bundles.
+- Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro for Mac, open apps, non-bundles, symlinks, and unwritable bundles.
 - `CarePreviewLedger` stores only the newest `CarePreview` for the active Session. It validates preview ID, Session ID, and `CareOperationKind` on confirm and cancel.
 
 ## Host cleanup and uninstall execution
@@ -64,7 +64,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 - Protocol v10 tags 33 to 39 round-trip and reject malformed or over-60-KiB payloads. `SessionStateMachine` enforces direction, negotiation, and version 10. `VetroFuzz` fuzzes previews and app lists. This criterion tracks B14 `WIRE-2` [criterion:WIRE-CARE-1].
 - `HostAuditLog` writes JSON Lines entries for each attempt, stores 0 file bytes, and rotates at 1 MB with 1 backup file [criterion:AUDIT-1].
-- `careVerdict` passes only regular files under `~/Library/Caches` and `~/Library/Logs`. It denies documents, containers, `com.apple` paths, the audit log, symlinks, `/System`, restricted bundles, Vetro Host, and open apps [criterion:CARE-1].
+- `careVerdict` passes only regular files under `~/Library/Caches` and `~/Library/Logs`. It denies documents, containers, `com.apple` paths, the audit log, symlinks, `/System`, restricted bundles, Vetro for Mac, and open apps [criterion:CARE-1].
 - Cleanup preview removes 0 files and lists paths, sizes, totals, and skipped entries. Confirm of the newest preview removes only those paths. Stale confirms, cancels, and view-only calls remove 0 files and write 1 audit entry. Client More hides cleanup when input is off or tier-limited [criterion:CLEAN-1].
 - Uninstall preview names the app, path, size, and kept user data. Confirm moves only that bundle to the Trash. Stale confirms, wrong apps, D11 refusals, and view-only calls move 0 files and write 1 audit entry. Host Permissions and docs name App Management [criterion:UNINSTALL-1].
 

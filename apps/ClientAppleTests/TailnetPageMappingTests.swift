@@ -143,7 +143,7 @@ struct TailnetPageMappingTests {
                 .lanOnly,
                 summary(
                     "LAN only",
-                    "Studio Mac has no tailnet route. To add one, open Pair Device in Vetro Host Settings "
+                    "Studio Mac has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings "
                         + "on the Mac and scan its code."
                 )
             ),

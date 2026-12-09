@@ -40,7 +40,7 @@ struct HostMenuBarView: View {
                     size: 30
                 )
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Vetro Host")
+                    Text("Vetro for Mac")
                         .font(.headline)
                         .foregroundStyle(palette.textPrimary.color)
                     Text(statusLine)

@@ -209,13 +209,13 @@ jobs:
             if [ "$IS_PRERELEASE" = "true" ]; then
               # shellcheck disable=SC2086
               gh release create "$TAG" $ASSETS \
-                --title "Vetro Host $TAG" \
+                --title "Vetro for Mac $TAG" \
                 --generate-notes \
                 --prerelease
             else
               # shellcheck disable=SC2086
               gh release create "$TAG" $ASSETS \
-                --title "Vetro Host $TAG" \
+                --title "Vetro for Mac $TAG" \
                 --generate-notes
             fi
           fi
@@ -225,8 +225,8 @@ jobs:
           else
             gh release create appcast dist/appcast.xml \
               --target "$GITHUB_SHA" \
-              --title "Vetro Host Sparkle Appcast" \
-              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro Host releases." \
+              --title "Vetro for Mac Sparkle Appcast" \
+              --notes "Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases." \
               --prerelease
           fi
 

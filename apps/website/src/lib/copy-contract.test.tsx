@@ -316,6 +316,7 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
     /Native speed/,
     /fast trackpad/i,
     /Coming in 1\.0/i,
+    /\bVetro\s+(?:Client|Host)\b/i,
   ];
   for (const file of files) {
     if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {

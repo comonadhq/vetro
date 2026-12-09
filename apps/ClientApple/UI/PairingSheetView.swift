@@ -164,8 +164,8 @@ struct PairingSheetView: View {
             return nil
         }
         return switch page {
-        case .scanner: "Open Pair Device in Vetro Host on your Mac, then scan its code."
-        case .manual: "Copy each value from the manual details in Vetro Host."
+        case .scanner: "Open Pair Device in Vetro for Mac on your Mac, then scan its code."
+        case .manual: "Copy each value from the manual details in Vetro for Mac."
         }
     }
 

@@ -184,7 +184,7 @@ public actor ClientDualWebSocketTransport {
         hostPublicKey: NoisePublicKey,
         ticketID: Data,
         preSharedKey: NoisePreSharedKey,
-        clientName: String = "Vetro Client",
+        clientName: String = "Vetro",
         timeoutSeconds: TimeInterval = 30.0,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {

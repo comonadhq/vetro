@@ -64,7 +64,7 @@ enum ClientCareCopy {
 
     static func denialReasonLabel(_ reason: CareDenialReason) -> String {
         switch reason {
-        case .vetroHostProtected: "Vetro Host cannot be removed remotely"
+        case .vetroHostProtected: "Vetro for Mac cannot be removed remotely"
         case .runningApp: "App is currently open"
         case .systemProtected: "Protected by macOS"
         case .restrictedBundle: "Restricted by macOS"
@@ -115,7 +115,7 @@ enum ClientCareCopy {
         case .refusedRunningApp:
             "Quit this app on the Mac before removing it."
         case .refusedVetroHost:
-            "Vetro Host cannot be removed remotely."
+            "Vetro for Mac cannot be removed remotely."
         case .refusedPolicy:
             "macOS or Vetro policy refused this request."
         case .failed:

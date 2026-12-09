@@ -36,19 +36,19 @@
 
 ## About Vetro
 
-Vetro is open-source remote control for a Mac you own. `VetroHost` is a menu bar app on macOS 26. `VetroClient` runs on iPhone and iPad (iOS 26 and iPadOS 26). Pairing handshakes use `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Later connections to a paired Host use `Noise_IK_25519_ChaChaPoly_SHA256` with the pinned static keys. Both run on Apple `CryptoKit`, including loopback and tunnels. Frame payloads are ChaChaPoly ciphertext.
+Vetro is open-source remote control for a Mac you own. **Vetro for Mac** (`VetroHost`) is a menu bar app on macOS 26. **Vetro** (`VetroClient`) runs on iPhone and iPad (iOS 26 and iPadOS 26). Pairing handshakes use `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Later connections to a paired Host use `Noise_IK_25519_ChaChaPoly_SHA256` with the pinned static keys. Both run on Apple `CryptoKit`, including loopback and tunnels. Frame payloads are ChaChaPoly ciphertext.
 
 > **Status:** Beta. The current Host pre-release is [`v0.2.0-beta.2`](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
-The macOS Host is free in every build. App Store builds of the Client check entitlements on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
+The macOS app (**Vetro for Mac**) is free in every build. App Store builds of **Vetro** for iPhone and iPad check entitlements on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
 ## Features
 
 - **Three routes**: Direct QUIC on the local network and on Tailscale. Dual WebSocket lanes (`/v1/ws/control` and `/v1/ws/media`) through a Cloudflare Named Tunnel, or through a Quick Tunnel that stays off until the Host approves it. Failover tries local network, then Tailscale, then the Named Tunnel, then the Quick Tunnel.
 - **Noise on CryptoKit**: `CryptoNoise` has no third-party cryptographic dependencies. Pairing exchanges static X25519 keys and a one-time 256-bit pre-shared key. Manual pairing waits until the Host approves a matching 6-digit SAS. Tests check the Cacophony `Noise_IK` and `Noise_IKpsk2` vectors in `Tests/CryptoNoiseTests/Resources/cacophony-ik-vectors.json`.
-- **Menu bar Host**: `VetroHost` captures with ScreenCaptureKit, encodes with VideoToolbox, and injects input with `CGEvent`. A sharing indicator is visible during a session. View-only mode drops input and keeps the picture. Missing Accessibility permission forces view-only. Each paired device can be revoked.
+- **Menu bar Host (Vetro for Mac)**: `VetroHost` captures with ScreenCaptureKit, encodes with VideoToolbox, and injects input with `CGEvent`. A sharing indicator is visible during a session. View-only mode drops input and keeps the picture. Missing Accessibility permission forces view-only. Each paired device can be revoked.
 - **Displays**: Vetro Display creates a virtual display on the Host. The Client can switch monitors or capture one window with Focus Window, mapping pointer input into that window.
-- **iPhone and iPad Client**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
+- **iPhone and iPad Client (Vetro)**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
 - **Signed Host updates**: Sparkle 2 (`2.10.1`) reads the `beta` channel of an Ed25519-signed appcast. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
 
 ## How It Works
@@ -97,7 +97,7 @@ That installs `VetroHost.app` from [`Casks/vetro-host@beta.rb`](https://github.c
 
 Download [VetroHost-0.2.0-beta.2.dmg](https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.dmg) from the [v0.2.0-beta.2 release](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). The image contains `VetroHost.app` and a link to `/Applications`.
 
-`VetroHost` has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
+Vetro for Mac (`VetroHost.app`) has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
 
 The iPhone and iPad Client is not in the cask or the DMG. Build it from source. TestFlight and Xcode Cloud setup for `uk.co.comonad.vetro.client` is the owner checklist in [docs/reference/testflight-xcode-cloud.md](./docs/reference/testflight-xcode-cloud.md). This README has no public TestFlight or App Store URL.
 

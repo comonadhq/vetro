@@ -88,7 +88,7 @@ public actor ClientQuicTransport {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
-        clientName: String = "Vetro Client",
+        clientName: String = "Vetro",
         onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
@@ -111,7 +111,7 @@ public actor ClientQuicTransport {
         port: UInt16,
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
-        clientName: String = "Vetro Client",
+        clientName: String = "Vetro",
         onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
