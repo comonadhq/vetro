@@ -15,25 +15,31 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 ## Host audit log
 
-- `HostAuditLog` writes metadata-only JSON Lines records in Application Support (`apps/HostMac/Care/HostAuditLog.swift`).
+- `HostAuditLog` writes metadata-only JSON Lines records in Application Support through the serial background `CareAuditWriter` (`apps/HostMac/Care/HostAuditLog.swift`, `apps/HostMac/Care/HostAuditTypes.swift`, `apps/HostMac/State/HostCareState.swift`).
 - Each record stores timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords. It opens files with `O_NONBLOCK` and `O_NOFOLLOW` and examines them as regular files.
-- Non-mutating attempts write 1 entry. Confirmed mutations reserve a durable `fsync` `"started"` entry first and append a final outcome entry afterward.
-- When a write exceeds 1 MB, `HostAuditLog` examines the backup path and rotates atomically to `care-audit.1.jsonl`. If rotation or reservation fails, the Host refuses the mutation.
+- Before each append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
+- Non-mutating attempts (list, preview, cancel, and pre-reservation refusals) write 1 entry.
+- Confirmed mutations reserve a durable `fsync` `"started"` entry first, holding headroom for the largest final record so completion needs no second rotation.
+- A post-reservation refusal (authority revoked after reservation, or a delete-time check refusing the target) writes 2 entries (`"started"` and the refusal) and removes nothing.
+- If rotation or reservation fails, the Host refuses the mutation. If the final append fails later (disk full or external permission loss), the Host sets `lastError` and returns `.failed`. The `"started"` record stays on disk.
+- When a write exceeds 1 MB, `HostAuditLog` examines the backup path and rotates atomically to `care-audit.1.jsonl`.
 
 ## Pure care policy and preview ledger
 
 - `CarePolicy.careVerdict` and top-level `careVerdict` evaluate each cleanup or uninstall candidate as a pure function with zero I/O (`apps/HostMac/Care/CarePolicy.swift`).
 - Cleanup allows only regular files under `~/Library/Caches` and `~/Library/Logs`.
 - Cleanup denies Documents, Desktop, Pictures, Movies, iCloud Drive, app containers, `com.apple` paths, the audit log directory, and symbolic links or symlink ancestors.
-- Uninstall allows only closed third-party `.app` bundles under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable file in `Contents/MacOS`.
+- Uninstall allows only closed third-party `.app` bundles under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and an exact regular executable basename in `Contents/MacOS` with zero NUL bytes.
 - Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro Host, open apps, non-bundles, symlinks, and unwritable bundles.
 - `CarePreviewLedger` stores only the newest `CarePreview` for the active Session. It validates preview ID, Session ID, and `CareOperationKind` on confirm and cancel.
 
 ## Host cleanup and uninstall execution
 
-- `CareFiles` opens every path component with `O_NOFOLLOW` and reads `Info.plist` with `O_NONBLOCK` under the scan deadline (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
-- `CareFiles+Staging` stages targets in a private `0700` directory on the same volume. It examines identity before `unlinkat` or `trashItem`, and restores on mismatch (`apps/HostMac/Care/CareFiles+Staging.swift`).
+- `CareFiles` and `CareFiles+Lookup` inspect attributes relative to the verified root descriptor with `O_NOFOLLOW` (`apps/HostMac/Care/CareFiles.swift`, `apps/HostMac/Care/CareFiles+Lookup.swift`, `apps/HostMac/Care/CareFilePorts.swift`).
+- `CareFiles` clears `errno` before `readdir`, propagates read errors into `CarePartialSizeReason`, and reads `Info.plist` with `O_NONBLOCK` under the scan deadline, reporting metadata timeouts as `walkTimedOut`.
+- `CareFiles+Staging` opens nested app parent folders from the verified root descriptor and stages targets in a private `0700` directory (`apps/HostMac/Care/CareFiles+Staging.swift`).
+- It examines staged identity before `unlinkat` or descriptor-based `renameatx_np` into a verified same-volume Trash directory. On rollback collision, it moves the item to a visible `.vetro-recovered-*` name and audits that path.
 - `HostCleanup` streams entries under a 5-second wall-clock cap and a 60 KiB wire cap, and removes 0 files during preview (`apps/HostMac/Care/HostCleanup.swift`, `apps/HostMac/State/HostSessionController+Cleanup.swift`).
 - On confirm, the Host captures a revocable `CareConfirmGrant` when it consumes the preview (`apps/HostMac/State/HostCareState.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - The Host then reserves the `"started"` audit entry, re-checks policy and staged identity, removes only listed entries, and reports skipped paths.
@@ -48,7 +54,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `DeckBarView` shows `Clear Caches` and `Remove App` under More only when `canControlHostCare` is true (`apps/ClientApple/State/WorkspaceStore+Care.swift`, `apps/ClientApple/UI/Deck/DeckBarView.swift`).
 - It hides both actions when input is off or access is `readOnlyDueToTierLimit`.
 - `WorkspaceStore+Care` requires `canControlHostCare` on incoming lists, previews, and results. It binds Cleanup Cancel to the displayed preview ID.
-- Both care requests and cancels use the care queue with generation checks (`apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
+- Both care requests and cancels use the care queue with generation checks. Repeated `closeCareSheet` calls leave a pending queued cancel intact (`apps/ClientApple/State/WorkspaceStore+Outbound.swift`).
 - `CleanupSheetView` shows each file path, size, total, skipped path, and any send error beside the retained preview (`apps/ClientApple/UI/Care/CleanupSheetView.swift`).
 - `RemoveAppSheetView` lists apps with denial reasons and previews one bundle with the kept-data notice (`apps/ClientApple/UI/Care/RemoveAppSheetView.swift`).
 - It shows partial-size causes and send errors beside the preview, and sends confirm or cancel with that preview ID.

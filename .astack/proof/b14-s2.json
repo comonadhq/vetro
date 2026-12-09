@@ -176,6 +176,10 @@
       "obligation": "CLEAN-1"
     },
     {
+      "path": "apps/HostMac/Care/CareFiles+Lookup.swift",
+      "obligation": "CLEAN-1"
+    },
+    {
       "path": "apps/HostMac/Care/CareFiles+Staging.swift",
       "obligation": "CLEAN-1"
     },
@@ -189,6 +193,10 @@
     },
     {
       "path": "apps/HostMac/Care/HostAuditLog.swift",
+      "obligation": "AUDIT-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostAuditTypes.swift",
       "obligation": "AUDIT-1"
     },
     {
@@ -246,6 +254,10 @@
     {
       "path": "apps/HostMacTests/HostAuditLogTests.swift",
       "obligation": "AUDIT-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCleanupHardeningTests.swift",
+      "obligation": "CLEAN-1"
     },
     {
       "path": "apps/HostMacTests/HostCleanupTestSupport.swift",
@@ -391,11 +403,11 @@
     "typedWitness": "apps/HostMac/Care/CarePolicy.swift"
   },
   "abstraction": {
-    "hides": "POSIX lstat, realpath, openat(O_NOFOLLOW|O_NONBLOCK), private 0700 renameat staging, unlinkat, FileManager trashItem, NSWorkspace runningApplications checks, and fsync-backed rotating JSON Lines file I/O behind CareFiles, CarePolicy.careVerdict, CarePreviewLedger, and HostAuditLog",
+    "hides": "POSIX root-relative fstatat/openat(O_NOFOLLOW|O_NONBLOCK), private 0700 renameat staging, rollback recovery naming, unlinkat, same-volume descriptor renameatx_np into verified Trash, NSWorkspace runningApplications checks, and serial background fsync-backed rotating JSON Lines I/O behind CareFiles, CarePolicy.careVerdict, CarePreviewLedger, CareAuditWriter, and HostAuditLog",
     "callersKnow": [
-      "CarePolicy.careVerdict allows only regular files under ~/Library/Caches and ~/Library/Logs and non-running third-party app bundles with a regular executable in Contents/MacOS under /Applications or ~/Applications",
+      "CarePolicy.careVerdict allows only regular files under ~/Library/Caches and ~/Library/Logs and non-running third-party app bundles with an exact regular executable basename in Contents/MacOS under /Applications or ~/Applications",
       "CarePreviewLedger retains only the newest CarePreview of the active Session, validates CareOperationKind on confirm and cancel, and clears on cancel, Session end, or view-only switch",
-      "HostCleanup and HostUninstall capture an authority grant at preview consumption, reserve a durable fsync-backed started audit entry before any file removal or Trash move, re-check staged identity and policy, and write the final outcome entry to HostAuditLog",
+      "HostCleanup and HostUninstall capture a CareConfirmGrant at preview consumption, repair incomplete audit tails and reserve worst-case headroom on a serial background worker before mutation, re-check staged identity and policy, and write the final outcome entry to HostAuditLog",
       "ControlMessage v10 encodes tags 33 to 39 within a 60 KiB care payload cap enforced by SessionStateMachine and fuzzed by VetroFuzz"
     ],
     "deletionTest": "Removing CarePolicy.careVerdict lets cleanup or uninstall touch Documents, containers, symlinks, /System, running apps, or Vetro Host. Removing CarePreviewLedger lets stale or cross-Session confirm messages remove unreviewed paths. Removing HostAuditLog leaves destructive attempts unrecorded on the Mac.",
