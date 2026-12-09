@@ -205,6 +205,10 @@ enum CarePathNormalizer {
         child.count > ancestor.count && zip(ancestor, child).allSatisfy { $0 == $1 }
     }
 
+    static func isEqualOrExactDescendant(_ child: [String], of ancestor: [String]) -> Bool {
+        child.count >= ancestor.count && zip(ancestor, child).allSatisfy { $0 == $1 }
+    }
+
     static func isStrictDescendant(_ child: [String], of ancestor: [String]) -> Bool {
         child.count > ancestor.count && zip(ancestor, child).allSatisfy { $0.lowercased() == $1.lowercased() }
     }

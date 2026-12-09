@@ -3,44 +3,81 @@ import Darwin
 import Foundation
 
 extension CareFiles {
-    func stageAndRemoveRegularFile(
-        in parentFD: Int32,
-        leafName: String,
-        expectedIdentity: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError> {
+    private struct StagingDirectory {
+        let fd: Int32
+        let name: String
+        let device: dev_t
+    }
+
+    private static func openPrivateStagingDirectory(
+        in parentFD: Int32
+    ) -> Result<StagingDirectory, CareDenialReason> {
         let stageDirName = ".vetro-care-stage-\(UUID().uuidString)"
         guard mkdirat(parentFD, stageDirName, mode_t(0o700)) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
+            return .failure(mapErrno(errno))
         }
-        defer { _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR) }
-
         let stageFD = openat(parentFD, stageDirName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard stageFD >= 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
+            let err = errno
+            _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR)
+            return .failure(mapErrno(err))
         }
-        defer { close(stageFD) }
-
         var stageStat = stat()
         guard fstat(stageFD, &stageStat) == 0,
               (stageStat.st_mode & S_IFMT) == S_IFDIR,
               stageStat.st_uid == geteuid(),
               (stageStat.st_mode & 0o077) == 0
         else {
-            return .failure(CareFileMutationError(.permissionDenied))
+            close(stageFD)
+            _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR)
+            return .failure(.permissionDenied)
+        }
+        return .success(StagingDirectory(fd: stageFD, name: stageDirName, device: stageStat.st_dev))
+    }
+
+    func stageAndRemoveRegularFile(
+        in parentFD: Int32,
+        leafName: String,
+        rootParts: [String],
+        expectedParentParts: [String],
+        expectedIdentity: CareFileIdentity?
+    ) -> Result<Void, CareFileMutationError> {
+        if let rejection = Self.verifyDescriptorRemainsAtPath(
+            parentFD,
+            rootParts: rootParts,
+            expectedParts: expectedParentParts
+        ) {
+            return .failure(CareFileMutationError(rejection))
+        }
+        let stage: StagingDirectory
+        switch Self.openPrivateStagingDirectory(in: parentFD) {
+        case let .success(opened):
+            stage = opened
+        case let .failure(reason):
+            return .failure(CareFileMutationError(reason))
+        }
+        defer {
+            close(stage.fd)
+            _ = unlinkat(parentFD, stage.name, AT_REMOVEDIR)
         }
 
         let stagedName = "item-\(UUID().uuidString)"
-        guard renameat(parentFD, leafName, stageFD, stagedName) == 0 else {
+        guard renameat(parentFD, leafName, stage.fd, stagedName) == 0 else {
             return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
 
-        if let rejection = verifyStagedRegularFile(
-            in: stageFD,
+        let rejection = verifyStagedRegularFile(
+            in: stage.fd,
             stagedName: stagedName,
             expectedIdentity: expectedIdentity
-        ) {
+        ) ?? Self.verifyDescriptorRemainsAtPath(
+            stage.fd,
+            rootParts: rootParts,
+            expectedParts: expectedParentParts + [stage.name]
+        )
+        if let rejection {
             let recoveryPath = restoreStagedEntry(
-                from: stageFD,
+                from: stage.fd,
                 stagedName: stagedName,
                 to: parentFD,
                 originalName: leafName
@@ -48,10 +85,10 @@ extension CareFiles {
             return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
         }
 
-        guard unlinkat(stageFD, stagedName, 0) == 0 else {
+        guard unlinkat(stage.fd, stagedName, 0) == 0 else {
             let err = errno
             let recoveryPath = restoreStagedEntry(
-                from: stageFD,
+                from: stage.fd,
                 stagedName: stagedName,
                 to: parentFD,
                 originalName: leafName
@@ -61,65 +98,77 @@ extension CareFiles {
         return .success(())
     }
 
+    struct TrashStagingSpec {
+        let bundleName: String
+        let rootParts: [String]
+        let expectedParentParts: [String]
+        let expectedRootIdentity: CareFileIdentity?
+        let expectedIdentity: CareFileIdentity?
+        let expectedBundleID: String?
+    }
+
     func stageAndTrashAppBundle(
         in parentFD: Int32,
-        bundleName: String,
-        expectedIdentity: CareFileIdentity?,
-        expectedBundleID: String?
+        spec: TrashStagingSpec
     ) -> Result<URL, CareFileMutationError> {
-        let stageDirName = ".vetro-care-stage-\(UUID().uuidString)"
-        guard mkdirat(parentFD, stageDirName, mode_t(0o700)) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-        defer { _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR) }
-
-        let stageFD = openat(parentFD, stageDirName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-        guard stageFD >= 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-        defer { close(stageFD) }
-
-        var stageStat = stat()
-        guard fstat(stageFD, &stageStat) == 0,
-              (stageStat.st_mode & S_IFMT) == S_IFDIR,
-              stageStat.st_uid == geteuid(),
-              (stageStat.st_mode & 0o077) == 0
-        else {
-            return .failure(CareFileMutationError(.permissionDenied))
-        }
-
-        guard renameat(parentFD, bundleName, stageFD, bundleName) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-
-        if let rejection = verifyStagedAppBundle(
-            in: stageFD,
-            bundleName: bundleName,
-            expectedIdentity: expectedIdentity,
-            expectedBundleID: expectedBundleID
+        if let rejection = Self.verifyDescriptorRemainsAtPath(
+            parentFD,
+            rootParts: spec.rootParts,
+            expectedParts: spec.expectedParentParts,
+            expectedRootIdentity: spec.expectedRootIdentity
         ) {
+            return .failure(CareFileMutationError(rejection))
+        }
+        let stage: StagingDirectory
+        switch Self.openPrivateStagingDirectory(in: parentFD) {
+        case let .success(opened):
+            stage = opened
+        case let .failure(reason):
+            return .failure(CareFileMutationError(reason))
+        }
+        defer {
+            close(stage.fd)
+            _ = unlinkat(parentFD, stage.name, AT_REMOVEDIR)
+        }
+
+        guard renameat(parentFD, spec.bundleName, stage.fd, spec.bundleName) == 0 else {
+            return .failure(CareFileMutationError(Self.mapErrno(errno)))
+        }
+
+        let rejection = verifyStagedAppBundle(
+            in: stage.fd,
+            bundleName: spec.bundleName,
+            expectedIdentity: spec.expectedIdentity,
+            expectedBundleID: spec.expectedBundleID
+        ) ?? Self.verifyDescriptorRemainsAtPath(
+            stage.fd,
+            rootParts: spec.rootParts,
+            expectedParts: spec.expectedParentParts + [stage.name],
+            expectedRootIdentity: spec.expectedRootIdentity
+        )
+        if let rejection {
             let recoveryPath = restoreStagedEntry(
-                from: stageFD,
-                stagedName: bundleName,
+                from: stage.fd,
+                stagedName: spec.bundleName,
                 to: parentFD,
-                originalName: bundleName
+                originalName: spec.bundleName
             )
             return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
         }
 
         switch moveStagedBundleToVerifiedTrash(
-            from: stageFD,
-            stageDevice: stageStat.st_dev,
-            bundleName: bundleName
+            from: stage.fd,
+            stageDevice: stage.device,
+            bundleName: spec.bundleName
         ) {
         case let .success(url):
             return .success(url)
         case let .failure(reason):
             let recoveryPath = restoreStagedEntry(
-                from: stageFD,
-                stagedName: bundleName,
+                from: stage.fd,
+                stagedName: spec.bundleName,
                 to: parentFD,
-                originalName: bundleName
+                originalName: spec.bundleName
             )
             return .failure(CareFileMutationError(reason, recoveryPath: recoveryPath))
         }
@@ -330,20 +379,6 @@ extension CareFiles {
         )
     }
 
-    static func mountPath(forOpenDescriptor fd: Int32) -> String? {
-        var fsStat = statfs()
-        guard fstatfs(fd, &fsStat) == 0 else {
-            return nil
-        }
-        return withUnsafeBytes(of: fsStat.f_mntonname) { rawBuffer in
-            let bytes = rawBuffer.prefix { $0 != 0 }
-            guard !bytes.isEmpty else {
-                return nil
-            }
-            return String(bytes: bytes, encoding: .utf8)
-        }
-    }
-
     static func openVerifiedTrashDirectory(
         forStageFD stageFD: Int32,
         stageDevice: dev_t,
@@ -429,45 +464,5 @@ extension CareFiles {
             allowedUIDs: [uid],
             openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
         ).map { (fd: $0, path: volumeTrashPath) }
-    }
-
-    static func openOrCreateChildDirectory(
-        in parentFD: Int32,
-        name: String,
-        expectedDevice: dev_t,
-        allowedUIDs: Set<uid_t>,
-        openFlags: Int32
-    ) -> Result<Int32, CareDenialReason> {
-        var leafStat = stat()
-        if fstatat(parentFD, name, &leafStat, AT_SYMLINK_NOFOLLOW) != 0 {
-            let err = errno
-            guard err == ENOENT else {
-                return .failure(mapErrno(err))
-            }
-            guard mkdirat(parentFD, name, mode_t(0o700)) == 0 || errno == EEXIST else {
-                return .failure(mapErrno(errno))
-            }
-        } else if (leafStat.st_mode & S_IFMT) == S_IFLNK {
-            return .failure(.symlink)
-        }
-
-        let dirFD = openat(parentFD, name, openFlags)
-        guard dirFD >= 0 else {
-            let err = errno
-            var checkStat = stat()
-            let isSymlink = fstatat(parentFD, name, &checkStat, AT_SYMLINK_NOFOLLOW) == 0
-                && (checkStat.st_mode & S_IFMT) == S_IFLNK
-            return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
-        }
-        var dirStat = stat()
-        guard fstat(dirFD, &dirStat) == 0,
-              (dirStat.st_mode & S_IFMT) == S_IFDIR,
-              allowedUIDs.contains(dirStat.st_uid),
-              dirStat.st_dev == expectedDevice
-        else {
-            close(dirFD)
-            return .failure(.permissionDenied)
-        }
-        return .success(dirFD)
     }
 }

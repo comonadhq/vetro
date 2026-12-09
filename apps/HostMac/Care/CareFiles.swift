@@ -241,6 +241,8 @@ struct CareFiles: CareFilePort {
         return stageAndRemoveRegularFile(
             in: parentFD,
             leafName: leafName,
+            rootParts: rootParts,
+            expectedParentParts: Array(targetParts.dropLast()),
             expectedIdentity: expectedIdentity
         )
     }
@@ -254,6 +256,8 @@ struct CareFiles: CareFilePort {
     ) -> Result<URL, CareFileMutationError> {
         let parentFD: Int32
         let bundleName: String
+        let rootParts: [String]
+        let expectedParentParts: [String]
         switch Self.openVerifiedTrashParent(
             path: path,
             withinRoot: rootPath,
@@ -262,6 +266,8 @@ struct CareFiles: CareFilePort {
         case let .success(opened):
             parentFD = opened.parentFD
             bundleName = opened.bundleName
+            rootParts = opened.rootParts
+            expectedParentParts = opened.parentParts
         case let .failure(reason):
             return .failure(CareFileMutationError(reason))
         }
@@ -280,9 +286,14 @@ struct CareFiles: CareFilePort {
         onBeforeTrashStage?()
         return stageAndTrashAppBundle(
             in: parentFD,
-            bundleName: bundleName,
-            expectedIdentity: expectedIdentity,
-            expectedBundleID: expectedBundleID
+            spec: TrashStagingSpec(
+                bundleName: bundleName,
+                rootParts: rootParts,
+                expectedParentParts: expectedParentParts,
+                expectedRootIdentity: expectedRootIdentity,
+                expectedIdentity: expectedIdentity,
+                expectedBundleID: expectedBundleID
+            )
         )
     }
 }

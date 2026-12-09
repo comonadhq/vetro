@@ -68,11 +68,18 @@ extension CareFiles {
         return .success(currentFD)
     }
 
+    struct VerifiedTrashParent {
+        let parentFD: Int32
+        let bundleName: String
+        let rootParts: [String]
+        let parentParts: [String]
+    }
+
     static func openVerifiedTrashParent(
         path: String,
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?
-    ) -> Result<(parentFD: Int32, bundleName: String), CareDenialReason> {
+    ) -> Result<VerifiedTrashParent, CareDenialReason> {
         guard let rootPath,
               let rootParts = CarePathNormalizer.components(of: rootPath),
               let targetParts = CarePathNormalizer.components(of: path),
@@ -107,10 +114,122 @@ extension CareFiles {
             closeStartOnExit: true
         ) {
         case let .success(parentFD):
-            return .success((parentFD, bundleName))
+            return .success(VerifiedTrashParent(
+                parentFD: parentFD,
+                bundleName: bundleName,
+                rootParts: rootParts,
+                parentParts: Array(targetParts.dropLast())
+            ))
         case let .failure(reason):
             return .failure(reason)
         }
+    }
+
+    static func verifyDescriptorRemainsAtPath(
+        _ fd: Int32,
+        rootParts: [String],
+        expectedParts: [String],
+        expectedRootIdentity: CareFileIdentity? = nil
+    ) -> CareDenialReason? {
+        var liveStat = stat()
+        guard fstat(fd, &liveStat) == 0, (liveStat.st_mode & S_IFMT) == S_IFDIR,
+              let livePath = pathForOpenDescriptor(fd),
+              let liveParts = CarePathNormalizer.components(of: livePath),
+              CarePathNormalizer.isEqualOrExactDescendant(liveParts, of: rootParts),
+              CarePathNormalizer.pathsEqual(liveParts, expectedParts)
+        else {
+            return .outsideAllowlist
+        }
+        let rootFD: Int32
+        switch openDirectoryNoFollow(components: rootParts) {
+        case let .success(opened):
+            rootFD = opened
+        case let .failure(reason):
+            return reason
+        }
+        var rootStat = stat()
+        guard fstat(rootFD, &rootStat) == 0, (rootStat.st_mode & S_IFMT) == S_IFDIR else {
+            close(rootFD)
+            return .outsideAllowlist
+        }
+        if let expectedRootIdentity {
+            let liveRootID = CareFileIdentity(device: UInt64(rootStat.st_dev), inode: UInt64(rootStat.st_ino))
+            guard liveRootID == expectedRootIdentity else {
+                close(rootFD)
+                return .symlink
+            }
+        }
+        let relative = Array(liveParts.dropFirst(rootParts.count))
+        let reopenedFD: Int32
+        switch openRelativeDirectoryNoFollow(from: rootFD, relativeComponents: relative, closeStartOnExit: true) {
+        case let .success(opened):
+            reopenedFD = opened
+        case let .failure(reason):
+            return reason
+        }
+        defer { close(reopenedFD) }
+        var reopenedStat = stat()
+        guard fstat(reopenedFD, &reopenedStat) == 0,
+              reopenedStat.st_dev == liveStat.st_dev,
+              reopenedStat.st_ino == liveStat.st_ino
+        else {
+            return .outsideAllowlist
+        }
+        return nil
+    }
+
+    static func mountPath(forOpenDescriptor fd: Int32) -> String? {
+        var fsStat = statfs()
+        guard fstatfs(fd, &fsStat) == 0 else {
+            return nil
+        }
+        return withUnsafeBytes(of: fsStat.f_mntonname) { rawBuffer in
+            let bytes = rawBuffer.prefix { $0 != 0 }
+            guard !bytes.isEmpty else {
+                return nil
+            }
+            return String(bytes: bytes, encoding: .utf8)
+        }
+    }
+
+    static func openOrCreateChildDirectory(
+        in parentFD: Int32,
+        name: String,
+        expectedDevice: dev_t,
+        allowedUIDs: Set<uid_t>,
+        openFlags: Int32
+    ) -> Result<Int32, CareDenialReason> {
+        var leafStat = stat()
+        if fstatat(parentFD, name, &leafStat, AT_SYMLINK_NOFOLLOW) != 0 {
+            let err = errno
+            guard err == ENOENT else {
+                return .failure(mapErrno(err))
+            }
+            guard mkdirat(parentFD, name, mode_t(0o700)) == 0 || errno == EEXIST else {
+                return .failure(mapErrno(errno))
+            }
+        } else if (leafStat.st_mode & S_IFMT) == S_IFLNK {
+            return .failure(.symlink)
+        }
+
+        let dirFD = openat(parentFD, name, openFlags)
+        guard dirFD >= 0 else {
+            let err = errno
+            var checkStat = stat()
+            let isSymlink = fstatat(parentFD, name, &checkStat, AT_SYMLINK_NOFOLLOW) == 0
+                && (checkStat.st_mode & S_IFMT) == S_IFLNK
+            return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
+        }
+        var dirStat = stat()
+        guard fstat(dirFD, &dirStat) == 0,
+              (dirStat.st_mode & S_IFMT) == S_IFDIR,
+              allowedUIDs.contains(dirStat.st_uid),
+              dirStat.st_dev == expectedDevice
+        else {
+            close(dirFD)
+            return .failure(.permissionDenied)
+        }
+        return .success(dirFD)
     }
 
     static func openVerifiedDescendantDirectory(

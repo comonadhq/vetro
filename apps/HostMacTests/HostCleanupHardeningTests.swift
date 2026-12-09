@@ -169,4 +169,30 @@ extension HostCleanupTests {
         let entries = try FileManager.default.contentsOfDirectory(atPath: parentURL.path)
         #expect(!entries.contains { $0.hasPrefix(".vetro-care-stage-") })
     }
+
+    @Test("Parent directory moved outside allowed root before staging prevents deletion")
+    func parentDirectoryMovedOutsideAllowedRootBeforeStagingPreventsDeletion() throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+        let movableDir = fixture.cachesDir.appendingPathComponent("com.example.movable", isDirectory: true)
+        try fm.createDirectory(at: movableDir, withIntermediateDirectories: true)
+        let victim = movableDir.appendingPathComponent("victim.cache")
+        try Data("must-stay-intact".utf8).write(to: victim)
+
+        let docsMoved = fixture.homeDir.appendingPathComponent("Documents/moved-cache-dir", isDirectory: true)
+        let targetPath = CareFiles.canonicalRealPath(victim.path)
+        let rootPath = CareFiles.canonicalRealPath(fixture.cachesDir.path)
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+
+        let files = CareFiles(onBeforeRemoveUnlink: {
+            try? FileManager.default.moveItem(at: movableDir, to: docsMoved)
+        })
+        let result = files.remove(at: targetPath, withinRoot: rootPath, expectedIdentity: initialAttrs.identity)
+        if case let .failure(error) = result, error.reason == .outsideAllowlist {
+        } else {
+            Issue.record("Expected .failure(.outsideAllowlist), got \(result)")
+        }
+        #expect(fm.fileExists(atPath: docsMoved.appendingPathComponent("victim.cache").path))
+    }
 }

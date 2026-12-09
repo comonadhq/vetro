@@ -227,4 +227,39 @@ extension HostUninstallTests {
         #expect(FileManager.default.fileExists(atPath: trashedURL.path))
         #expect(!FileManager.default.fileExists(atPath: targetPath))
     }
+
+    @Test("Nested app parent moved outside Applications before staging prevents trashing")
+    func nestedAppParentMovedOutsideApplicationsBeforeStagingPreventsTrashing() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+        let nestedDir = fixture.appsDir.appendingPathComponent("MovableVendor", isDirectory: true)
+        try fm.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let nestedApp = try createDummyApp(in: nestedDir, name: "VendorTool", bundleID: "org.example.vendortool")
+        let movedOutside = fixture.homeDir.appendingPathComponent("Documents/MovedVendor", isDirectory: true)
+
+        let targetPath = nestedApp.path
+        let rootPath = fixture.appsDir.path
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
+
+        let files = CareFiles(
+            trashDirectoryOverride: fixture.trashDir,
+            onBeforeTrashStage: {
+                try? FileManager.default.moveItem(at: nestedDir, to: movedOutside)
+            }
+        )
+        let result = files.trash(
+            at: targetPath,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: rootPath,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "org.example.vendortool"
+        )
+        if case let .failure(error) = result, error.reason == .outsideAllowlist {
+        } else {
+            Issue.record("Expected .failure(.outsideAllowlist), got \(result)")
+        }
+        #expect(fm.fileExists(atPath: movedOutside.appendingPathComponent("VendorTool.app").path))
+    }
 }
