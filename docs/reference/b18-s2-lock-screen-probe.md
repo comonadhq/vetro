@@ -43,8 +43,10 @@ The plan in `docs/plans/vetro-v1/B18.md` holds the block decisions and open ques
 
 - `CGEventInjector` builds events from `CGEventSource(stateID: .hidSystemState)` and posts to `.cghidEventTap` (`Sources/InputEngine/EventInjector.swift`).
 - `VetroHost` runs as an unprivileged `Aqua` app (`LSUIElement: true`) signed with `Developer ID Application` and Hardened Runtime (`project.yml`).
-- macOS `WindowServer` isolates the `loginwindow` Lock Screen context from unprivileged user-session synthetic events.
-- Accessibility and PostEvent TCC permissions authorize injection inside unlocked user sessions only, not into the locked `loginwindow` password field.
+- Physical macOS 27.2.1 (`Build 26B131`) testing falsified the assumption that user-space `CGEventPost` is always blocked at `loginwindow`.
+- In Run 2 (`t=3s`, `locked=true`, `secureInput=true`), `postedSingleA=true` delivered 1 bullet dot directly into the Lock Screen password box with 0 entitlements and 0 root helper.
+- That test ran from Terminal (inheriting Terminal Accessibility TCC), so Developer-ID Hardened-Runtime `VetroHost.app` still requires one direct confirmation check.
+- When the Mac display is turned off while locked (as B14/S1 `lockMac` permits), unlock must first wake the display (`IOPMAssertionDeclareUserActivity`) before typing.
 
 ### Opt-in physical confirmation command
 
@@ -68,11 +70,11 @@ Note that Terminal inherits Terminal TCC grants, so any positive result would st
 - `ScreenCaptureKit/Headers/SCStream.h` defines `SCFrameStatus` values `complete (0)`, `idle (1)`, `blank (2)`, `suspended (3)`, `started (4)`, and `stopped (5)`.
 - `ScreenCaptureKit/Headers/SCError.h` defines `SCStreamErrorNoCaptureSource (-3815)`, `SCStreamErrorSystemStoppedStream (-3821)`, and `SCStreamErrorNotSupported (-3823)`.
 - `ScreenCaptureKitSource` drops every sample whose `SCFrameStatus` differs from `.complete` and reports stop errors via delegate callbacks (`Sources/CapturePipeline/ScreenCaptureAdapter.swift`).
-- Live unlocked positive control enumerated 2 displays (primary `1800x1169`) and delivered 8 `complete` frames with valid images in 500 ms.
-- Live physical Lock Screen run (`t=5s`, 1 second after lock): `SCStream` emitted `SCFrameStatus.stopped` and terminated with `SCStreamErrorDomain Code=-3815` (`"Failed to find any displays or windows to capture"`).
-- Live physical unlock recovery (`t=8s` to `t=11s` and `t=22s` to `t=30s`): the stopped `SCStream` delivered 0 frames and did not auto-resume after unlock.
-- As a UX and Host architecture consequence, a locked Host cannot stream live `loginwindow` video to the Client.
-- Any future `#63` design must send a typed Host lock-state message while locked, then explicitly restart `SCStream` after unlock succeeds.
+- Live unlocked positive control enumerated 2 displays (primary `1800x1169`) and delivered 8 to 9 `complete` frames in 500 ms.
+- Physical Run 2 (display on, `t=2s` to `t=28s`): `SCStream` delivered 14 to 16 `complete` frames per second (`err=none`) while `locked=true` and `secureInput=true`.
+- Physical Run 1 (display turned off while locked, `t=5s`): `SCStream` emitted `SCFrameStatus.stopped` and terminated with `SCStreamErrorDomain Code=-3815` (`"Failed to find any displays or windows to capture"`).
+- After that `-3815` stop (`t=8s` to `t=11s`, `t=22s` to `t=30s`), `SCStream` delivered 0 frames and did not auto-resume on unlock.
+- The user or B14/S1 `lockMac` can turn the display off while locked. `#63` must therefore send a Host lock-state message, wake the display (`IOPMAssertionDeclareUserActivity`), and restart `SCStream` after unlock.
 
 ## Keychain availability while locked
 
@@ -100,7 +102,7 @@ Note that Terminal inherits Terminal TCC grants, so any positive result would st
 
 | Option | Mechanism | Entitlements and privileges | Notarization and self-build impact | Key trade-offs and risks |
 |---|---|---|---|---|
-| A. User-space `CGEventPost` | Current `CGEventInjector` in `VetroHost` | Accessibility TCC only; 0 new entitlements, 0 root code | None; existing DMG, Sparkle, and self-builds stay unchanged | Blocked at `loginwindow` by `WindowServer` isolation; cannot run when logged out |
+| A. User-space `CGEventPost` plus display wake | Current `CGEventInjector` plus `IOPMAssertionDeclareUserActivity` and `SCStream` restart | Accessibility TCC only; 0 new entitlements, 0 root code | None unless paired with Developer ID profile (`#106`) for Data Protection Keychain; self-builds work | Physical Run 2 proved 1 dot at `loginwindow` from Terminal; must confirm inside Developer-ID `VetroHost.app` and with display off; does not run when logged out or on `SecurityAgent` |
 | B. Virtual HID (`CoreHID` or `IOHIDUserDevice`) | `CoreHID.HIDVirtualDevice` (`macOS 15+`, `.hidDevice` on `26+`) or `IOHIDUserDeviceCreateWithProperties` | Apple-restricted `com.apple.developer.hid.virtual.device` plus Developer ID provisioning profile; 0 root code | Requires Apple portal request, embedded `.provisionprofile`, updated DMG signing; `#63` unavailable on ad-hoc self-builds | Weeks of discretionary Apple review; AMFI kills unprofiled launches; HID keycodes depend on active `loginwindow` layout; still needs post-grant Lock Screen proof; wider Secure Input blast radius |
 | C. Privileged `SMAppService.daemon` plus `LoginWindow` helper | Root `LaunchDaemon` (`Contents/Library/LaunchDaemons/`) plus `LimitLoadToSessionType: LoginWindow` helper | Root daemon plus System Settings Login Items approval; global `LoginWindow` agent outside `SMAppService.agent` user scope | Requires notarization for every daemon build, inside-out helper signing, and `unregister` plus `register` across Sparkle updates; breaks ad-hoc local runs | Introduces persistent root privilege; root cannot directly read per-user Data Protection Keychain; requires strict XPC `audit_token_t` signature pinning |
 | D. `AuthorizationPlugin` | `SFAuthorizationPluginView` on `system.login.screensaver` | Root `.pkg` installer into `/Library/Security/SecurityAgentPlugins` and `/etc/authorization` edit | Incompatible with drag-and-drop DMG and Sparkle updates | Avoids password typing, but carries high macOS login lockout risk and enterprise deployment overhead |
@@ -141,10 +143,10 @@ Any future ADR for `#63` must document these four issue threats plus four macOS-
 7. Virtual HID reach and layout mismatch (Option B). A kernel virtual HID keyboard can inject into Secure Input fields if misrouted. The Host must create it only when `CGSSessionScreenIsLocked == true`, release all keys, and cancel it immediately. USB HID usage codes also depend on the active `loginwindow` layout, so non-ASCII or mismatched layouts risk wrong keystrokes and login throttling.
 8. Audit log hygiene. Every unlock attempt (allowed, refused, replayed, or failed) writes device name, SHA-256 peer fingerprint, timestamp, and result to `HostAuditLog` (`apps/HostMac/Care/HostAuditLog.swift`) with 0 password bytes.
 
-## Recommendation per owner call 2A
+## Recommendation after physical probe results
 
-- Stop after `B18/S2` and keep `D21`, `AGENTS.md`, and `SECURITY.md` unchanged while `B19` finishes M3.
-- Do not pull `#63` into M3. Keep 0 stored passwords, 0 elevated helpers, and 0 new Apple entitlement requests.
-- Optionally run `./scripts/probe-lock-screen.sh --observe-lock 30 --post-single-a-when-locked` on physical macOS 27.2.1 to record the 0-dot confirmation at `loginwindow`.
-- If the owner wants `#63` in M4 after reviewing these trade-offs, prefer Option B over Option C. Option B uses `CoreHID.HIDVirtualDevice`, `com.apple.developer.hid.virtual.device`, a Developer ID provisioning profile, and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. Option B avoids persistent root code and enables Data Protection Keychain.
-- Otherwise choose Option E and keep Vetro free of stored Mac passwords, root helpers, and virtual HID entitlements.
+- Physical Run 2 proved that user-space `CGEventPost` delivers 1 bullet dot to macOS 27.2.1 `loginwindow` with 0 entitlements and 0 root code.
+- Physical Run 1 proved that turning the display off while locked stops `SCStream` with `-3815` and prevents auto-resume.
+- `#63` therefore does not need `SMAppService.daemon` or `com.apple.developer.hid.virtual.device` to type at `loginwindow`, if Developer-ID `VetroHost.app` confirms the same 1-dot behavior after display wake (`IOPMAssertionDeclareUserActivity`).
+- Issue `#106` remains the track for Developer ID profile packaging (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` Data Protection Keychain) and Apple Virtual HID tests on `SecurityAgent`.
+- Keep `AGENTS.md`, `SECURITY.md`, and `D21` unchanged until the owner chooses M4 or M3 for user-space `#63`.
