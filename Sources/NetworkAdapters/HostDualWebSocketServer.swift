@@ -435,7 +435,11 @@ extension HostDualWebSocketServer {
         routeContext: PeerRouteContext
     ) async {
         let controlChannel = DualWebSocketControlChannel(stream: stream)
-        let channelID = await arbiter.trackAcceptedChannel(controlChannel, listenerID: listenerID)
+        let channelID = await arbiter.trackAcceptedChannel(
+            controlChannel,
+            listenerID: listenerID,
+            serverEpoch: routeContext.acceptedEpoch
+        )
         inFlightStreams.removeValue(forKey: connectionID)
         guard !isStopped, routeContext.acceptedEpoch == serverEpoch else {
             await arbiter.untrackAcceptedChannel(channelID)

@@ -60,6 +60,14 @@
       "obligation": "CF-SIGNIN-2"
     },
     {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
       "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
       "obligation": "CF-SIGNIN-2"
     },
@@ -69,6 +77,10 @@
     },
     {
       "path": "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredPolicyEvictionTests.swift",
       "obligation": "CF-SIGNIN-2"
     },
     {

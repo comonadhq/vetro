@@ -161,6 +161,7 @@ public actor HostSessionArbiter {
     struct ActiveConnection {
         let id: UUID
         let listenerID: UUID
+        let listenerEpoch: UInt64
         let peerPublicKey: NoisePublicKey
         let revocationGeneration: UInt64
         let channel: any HostSessionWireChannel
@@ -235,7 +236,7 @@ public actor HostSessionArbiter {
     var maxPendingFrameActions = defaultMaxPendingFrameActions
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
-    var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
+    var acceptedChannels: [UUID: TrackedAcceptedChannel] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var tailnetNodeIDWriteWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]

@@ -5,10 +5,15 @@ import Foundation
 extension HostSessionArbiter {
     func trackAcceptedChannel(
         _ channel: any HostSessionWireChannel,
-        listenerID: UUID
+        listenerID: UUID,
+        serverEpoch: UInt64 = 0
     ) -> UUID {
         let id = UUID()
-        acceptedChannels[id] = (listenerID, channel)
+        acceptedChannels[id] = TrackedAcceptedChannel(
+            listenerID: listenerID,
+            serverEpoch: serverEpoch,
+            channel: channel
+        )
         return id
     }
 
@@ -138,9 +143,15 @@ extension HostSessionArbiter {
         await channel.closeGracefully()
     }
 
-    func invalidatePendingHandshakes(forListener listenerID: UUID) -> [any HostSessionWireChannel] {
+    func invalidatePendingHandshakes(
+        forListener listenerID: UUID,
+        beforeEpoch: UInt64? = nil
+    ) -> [any HostSessionWireChannel] {
         var channels: [any HostSessionWireChannel] = []
         for (id, var attempt) in pendingHandshakes where attempt.listenerID == listenerID {
+            if let beforeEpoch, attempt.serverEpoch >= beforeEpoch {
+                continue
+            }
             attempt.isInvalidated = true
             pendingHandshakes[id] = attempt
             activeApprovalTasks.removeValue(forKey: id)?.cancel()
