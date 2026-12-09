@@ -324,16 +324,18 @@ extension ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Screen export care fixtures render populated cleanup and app previews")
-    func careScreenFixturesRenderPopulatedPreviews() async throws {
-        let cleanupText = try await renderedVisibleText(for: CareFixture.cleanupPreview)
-        #expect(cleanupText.contains("Space to Free"))
-        #expect(cleanupText.contains("com.figma.Desktop"))
+    #if DEBUG
+        @Test("Screen export care fixtures render populated cleanup and app previews")
+        func careScreenFixturesRenderPopulatedPreviews() async throws {
+            let cleanupText = try await renderedVisibleText(for: CareFixture.cleanupPreview)
+            #expect(cleanupText.contains("Space to Free"))
+            #expect(cleanupText.contains("com.figma.Desktop"))
 
-        let appText = try await renderedVisibleText(for: CareFixture.appPreview)
-        #expect(appText.contains("Sketch"))
-        #expect(appText.contains("Move Sketch to Trash"))
-    }
+            let appText = try await renderedVisibleText(for: CareFixture.appPreview)
+            #expect(appText.contains("Sketch"))
+            #expect(appText.contains("Move Sketch to Trash"))
+        }
+    #endif
 
     private func renderedVisibleText(for view: some View) async throws -> String {
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
