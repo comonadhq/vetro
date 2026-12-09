@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "b19-s2-client-v1-version-privacy-manifest-notices",
-  "base": "37f3c7bba06e7ce150d0f8b4850a403631855c64",
+  "base": "a74a2c4f2be4cf55b71783f912d87467ac8840d7",
   "scope": [
     {
       "path": ".astack/matrix.json",

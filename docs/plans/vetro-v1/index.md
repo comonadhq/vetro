@@ -105,7 +105,7 @@ Blocks.
 - B07 Build the open-source Comonad E2EE relay and sell the Tunnels plan of ADR 0010 D3 (#18). Lane. e. Brief. stub.
 - B08 Add Widgets, Control Center controls and Siri Shortcuts that start a Session (#19). Lane. c. Brief. stub.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
-- B18 Wake a Mac on the same network, and decide unlock after a Lock Screen probe (#63). Lane. b. Depends on. B14. Brief. stub.
+- B18 Wake a Mac on the same network, provision virtual HID, and decide unlock (#63, #103, #106). Lane. b. Depends on. B14. Brief. B18.md.
 Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and Android Chrome WebCodecs HEVC fallback matrix.
 
 ## Not yet specified
@@ -119,7 +119,6 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 - B07 stub notes. B07/S1 relay ADR and service, B07/S2 relay route, B07/S3 Tunnels product (B16 D14).
 - B08 stub notes. B08/S1 waits on M3 only. Its Lock Screen widget shows a generic label (B16 D18).
 - B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 11). Browser cipher passes Noise vectors.
-- B18 stub notes. B18/S1 adds Wake-on-LAN after the multicast entitlement (draft, question 10). B18/S2 probes Lock Screen on macOS 26 and 27 with no stored password. B18/S3 holds #63 after an owner grant (draft, question 9).
 
 ## Premises
 

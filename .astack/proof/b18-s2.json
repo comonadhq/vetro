@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "change": "b18-s2-lock-screen-probe",
+  "base": "a8d472c4161c9cce6b4698f46dd470d3e485d108",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B18.md",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/index.md",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": "docs/reference/b18-s2-lock-screen-probe.md",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": "scripts/probe-lock-screen.sh",
+      "obligation": "PROBE-LOCK-1"
+    },
+    {
+      "path": "scripts/verify-lock-screen-probe.sh",
+      "obligation": "PROBE-LOCK-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "symbol": "SystemHostPowerControlPort"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No input event is injected while a Session is inactive, view-only, forced view-only, or missing Accessibility trust",
+        "modelRef": "NoInjectionWhenBlocked"
+      },
+      {
+        "name": "Missing Accessibility trust forces view-only mode and disables input injection",
+        "modelRef": "ForcedViewOnlyDisablesInput"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PROBE-LOCK-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "No-password macOS 26 and 27 Lock Screen probe script, B18 brief, and verified findings with zero runtime Host or Client behavior changes"
+    },
+    "objects": [
+      {
+        "name": "HostPowerControlPort",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "HostPowerControlPort"
+        }
+      },
+      {
+        "name": "SystemHostPowerControlPort",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "SystemHostPowerControlPort"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "isScreenLocked",
+        "from": "SystemHostPowerControlPort",
+        "to": "HostPowerControlPort",
+        "link": {
+          "path": "apps/HostMac/Power/HostPowerControl.swift",
+          "symbol": "isScreenLocked"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Read-only session lock inspection and deterministic exit codes verified by scripts/verify-lock-screen-probe.sh",
+    "laws": [],
+    "typedWitness": "apps/HostMac/Power/HostPowerControl.swift"
+  },
+  "abstraction": {
+    "hides": "Standalone Swift 6 diagnostic compilation, CoreGraphics session dictionary inspection, HIToolbox Secure Event Input positive control, ScreenCaptureKit frame polling, and Security plus CoreHID negative controls behind scripts/probe-lock-screen.sh",
+    "callersKnow": [
+      "Default mode of scripts/probe-lock-screen.sh runs read-only with 0 screen locks, 0 posted events, and 0 stored passwords",
+      "Interactive --post-single-a-when-locked refuses to run without --observe-lock and never sends Return or a password",
+      "B18.md and b18-s2-lock-screen-probe.md record verified macOS 27.2.1 findings while keeping AGENTS.md, SECURITY.md, and D21 unchanged for v1.0"
+    ],
+    "deletionTest": "Removing scripts/probe-lock-screen.sh or docs/reference/b18-s2-lock-screen-probe.md loses the reproducible macOS 26 and 27 Lock Screen measurement harness and the measured basis for deferring #63 and filing #106.",
+    "alternatives": [
+      {
+        "name": "Modify VetroHost runtime code, AGENTS.md, and SECURITY.md before running the Lock Screen probe",
+        "rejectedBecause": "Owner calls 1A and 2A require a zero-password probe before changing security policy, adding privileges, or requesting Apple entitlements"
+      },
+      {
+        "name": "Automatically lock the developer desktop during probe execution",
+        "rejectedBecause": "B18 D3 forbids involuntary desktop locking; manual locking is opt-in through --observe-lock"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "validateInputGate"
+        },
+        "modelAction": "ProcessKeyPress"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "releaseAllInputs"
+        },
+        "modelAction": "DisconnectSession"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model verifies that production Host input safety invariants remain unchanged; scripts/verify-lock-screen-probe.sh verifies the standalone diagnostic script, flag guards, and macOS 27.2.1 positive and negative controls."
+    ]
+  },
+  "model": {
+    "module": "formal/HostInputSafety.tla",
+    "config": "formal/HostInputSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two keys (k1, k2), two mouse buttons (left, right), hosting, active session, accessibility trust, forced view-only, and pending input flags"
+    ],
+    "fairness": [
+      "WF_vars(\\E k \\in Keys : ProcessKeyPress(k))"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoInjectionWhenBlocked",
+      "NoStuckInputsWhenInactiveOrViewOnly",
+      "PendingReleasePreservesOSHeldInputs",
+      "BadgeMatchesActiveSession",
+      "ForcedViewOnlyDisablesInput"
+    ],
+    "properties": [
+      "PendingInputDetectsAccessibilityLoss"
+    ]
+  },
+  "negative": {
+    "file": "formal/HostInputSafety.tla",
+    "action": "ProcessKeyPress",
+    "original": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly /\\ accessibilityTrusted\n",
+    "replacement": "    /\\ IF sessionActive /\\ inputEnabled /\\ ~forcedViewOnly\n",
+    "defect": "Dropping accessibilityTrusted in ProcessKeyPress allows input injection without Accessibility trust and violates NoInjectionWhenBlocked",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoInjectionWhenBlocked"
+    }
+  },
+  "limits": [
+    "B18/S2 changes 0 production Swift files and adds only plans, findings docs, and standalone diagnostic scripts; formal/HostInputSafety.tla confirms existing Host input safety invariants remain intact.",
+    "scripts/verify-lock-screen-probe.sh verifies Swift 6 -warnings-as-errors compilation, flag safety guards, and macOS 27.2.1 positive and negative controls without locking the desktop.",
+    "Two physical macOS 27.2.1 Lock Screen runs by the owner verified display-on 1-dot CGEventPost delivery and display-off SCStreamErrorDomain Code=-3815 termination."
+  ]
+}
