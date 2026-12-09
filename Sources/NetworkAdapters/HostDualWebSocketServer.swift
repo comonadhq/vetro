@@ -51,6 +51,7 @@ public actor HostDualWebSocketServer {
     var mediaRegistrationHook: (@Sendable () async -> Void)?
     var mediaReadySendHook: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     var streamTrackedHook: (@Sendable (UUID) -> Void)?
+    var policyInvalidationHook: (@Sendable () async -> Void)?
     var quickTunnelLastActivityUnixSeconds: Int64?
     var quickTunnelExpiryProvider: QuickTunnelExpiryProvider?
     private(set) var noiseHandshakeAttemptCount = 0
@@ -444,6 +445,9 @@ extension HostDualWebSocketServer {
         do throws(NetworkAdapterError) {
             let firstBytes = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
                 try await stream.readBinaryMessage()
+            }
+            guard !isStopped, routeContext.acceptedEpoch == serverEpoch else {
+                throw .connectionClosed
             }
             let clientMessage = try HandshakeClientMessage.decode(firstBytes)
             noiseHandshakeAttemptCount += 1

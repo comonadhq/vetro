@@ -458,6 +458,12 @@ extension HostDualWebSocketServer {
         for bind in staleBinds {
             bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
         }
+        if let policyInvalidationHook {
+            await policyInvalidationHook()
+        }
+        if hasActiveListener {
+            await arbiter.advanceListenerEpoch(policyEpoch, for: listenerID)
+        }
         for stream in staleStreams {
             await stream.close()
         }
@@ -466,9 +472,6 @@ extension HostDualWebSocketServer {
         }
         for mediaChannel in staleMediaChannels {
             await mediaChannel.closeMedia()
-        }
-        if hasActiveListener {
-            await arbiter.advanceListenerEpoch(policyEpoch, for: listenerID)
         }
     }
 
@@ -486,5 +489,9 @@ extension HostDualWebSocketServer {
 
     func setStreamTrackedHook(_ hook: (@Sendable (UUID) -> Void)?) {
         streamTrackedHook = hook
+    }
+
+    func setPolicyInvalidationHook(_ hook: (@Sendable () async -> Void)?) {
+        policyInvalidationHook = hook
     }
 }

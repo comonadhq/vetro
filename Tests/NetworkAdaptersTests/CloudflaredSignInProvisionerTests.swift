@@ -273,20 +273,7 @@ import TransportCore
             try await openDelegate.waitUntilOpened()
             try await Task.sleep(for: .milliseconds(30))
 
-            let jwk = try makeProvisionerTestES256Fixture(kid: "live-pol-pending")
-            let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [jwk.jwk]])
-            let policy = CloudflareAccessPolicy(
-                teamDomain: "comonad.cloudflareaccess.com",
-                requiredAudience: "vetro-aud",
-                allowedEmails: ["owner@comonad.co.uk"]
-            )
-            let validator = try CloudflareAccessJWKSValidator(
-                policy: policy,
-                fetcher: StaticProvisionerJWKSFetcher(data: jwksData),
-                clock: { 1_800_000_000 }
-            )
-            await server.setRouteMode(.namedTunnel(accessValidator: validator))
-
+            let validator = try makeProvisionerTestES256Fixture(kid: "live-pol-pending").makeAccessValidator()
             var handshake = try HandshakeState(
                 pattern: .ik,
                 role: .initiator,
@@ -294,15 +281,38 @@ import TransportCore
                 remoteStatic: hostKey.publicKey,
                 prologue: HostQuicConfiguration.protocolPrologue
             )
-            let msg1 = try handshake.writeMessage(payload: Data())
-            let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+            let wire = try HandshakeClientMessage.reconnect(noiseMessage1: handshake.writeMessage(payload: Data()))
+                .encode()
+
+            let (enteredGap, enteredGapCont) = AsyncStream<Void>.makeStream()
+            let (releaseGap, releaseGapCont) = AsyncStream<Void>.makeStream()
+            await server.setPolicyInvalidationHook {
+                enteredGapCont.yield(())
+                enteredGapCont.finish()
+                for await _ in releaseGap {
+                    break
+                }
+            }
+
+            let applyTask = Task {
+                await server.setRouteMode(.namedTunnel(accessValidator: validator))
+            }
+            for await _ in enteredGap {
+                break
+            }
             try? await wsTask.send(.data(wire))
-            if let received = try? await wsTask.receive(),
+            let received = try? await wsTask.receive()
+            releaseGapCont.yield(())
+            releaseGapCont.finish()
+            await applyTask.value
+
+            if let received,
                case let .data(respBytes) = received,
                let decoded = try? HandshakeServerResponse.decode(respBytes),
                case .accepted = decoded {
-                Issue.record("pre-upgraded WebSocket must not be accepted after Access policy applies")
+                Issue.record("pre-upgraded WebSocket must not be accepted during live Access policy apply")
             }
+            #expect(await server.noiseHandshakeAttemptCount == 0)
             #expect(await server.arbiter.activeSessionID == nil)
         }
 

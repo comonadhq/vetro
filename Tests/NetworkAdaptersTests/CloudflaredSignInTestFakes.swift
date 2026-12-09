@@ -284,6 +284,20 @@ import TransportCore
                 "email": email
             ])
         }
+
+        func makeAccessValidator() throws -> CloudflareAccessJWKSValidator {
+            let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [jwk]])
+            let policy = CloudflareAccessPolicy(
+                teamDomain: "comonad.cloudflareaccess.com",
+                requiredAudience: "vetro-aud",
+                allowedEmails: ["owner@comonad.co.uk"]
+            )
+            return try CloudflareAccessJWKSValidator(
+                policy: policy,
+                fetcher: StaticProvisionerJWKSFetcher(data: jwksData),
+                clock: { 1_800_000_000 }
+            )
+        }
     }
 
     func makeProvisionerTestES256Fixture(kid: String) throws -> ProvisionerJWKFixture {
