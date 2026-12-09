@@ -420,4 +420,44 @@ private extension HostArbiterSleepGuardTests {
         #expect(receivedRefusal.requestID == refusalID)
         #expect(receivedRefusal.status == .refusedViewOnly)
     }
+
+    @Test("Revocation between writer check and socket task transport handoff never transmits frame")
+    func socketTaskRevocationBeforeTransportHandoffNeverTransmitsFrame() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let client = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await h.arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
+
+        let reachedTransport = LockedBox(false)
+        await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            reachedTransport.withLock { $0 = true }
+            try await proceed()
+        }
+
+        let checkCount = LockedBox(0)
+        let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
+        let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
+        var threwError = false
+        do {
+            _ = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) {
+                let count = checkCount.withLock { value -> Int in
+                    value += 1
+                    return value
+                }
+                return count <= 3
+            }
+        } catch {
+            threwError = true
+        }
+        #expect(threwError)
+        #expect(checkCount.withLock { $0 } >= 4)
+        #expect(reachedTransport.withLock { $0 } == false)
+    }
 }

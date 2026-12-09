@@ -404,7 +404,9 @@ extension HostSessionArbiter {
                 item.continuation?.resume(returning: .success(false))
                 continue
             }
-            let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
+            let result = await performSingleHostControlSend(
+                item.frame, forSession: sessionID, isAuthorized: item.isAuthorized
+            )
             item.continuation?.resume(returning: result.map { true })
             if case let .failure(error) = result {
                 await terminateSession(sessionID, cause: error)
@@ -415,20 +417,17 @@ extension HostSessionArbiter {
 
     private func performSingleHostControlSend(
         _ frame: WireFrame,
-        forSession sessionID: UUID
+        forSession sessionID: UUID,
+        isAuthorized: (@Sendable () -> Bool)?
     ) async -> Result<Void, NetworkAdapterError> {
         guard var active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            return .failure(.connectionClosed)
-        }
+        else { return .failure(.connectionClosed) }
         let ciphertext: Data
         do {
             ciphertext = try active.transport.encrypt(frame.encode())
-        } catch {
-            return .failure(.noise(error))
-        }
+        } catch { return .failure(.noise(error)) }
         activeConnection = active
         let channel = active.channel
         let interceptor = controlWriteInterceptor
@@ -439,12 +438,12 @@ extension HostSessionArbiter {
             try await sendWithSocketDeadline(
                 deadline,
                 lifetime: lifetime,
-                onTimeout: { [weak self] in
-                    await self?.terminateSession(sessionID, cause: .requestTimedOut)
-                },
+                onTimeout: { [weak self] in await self?.terminateSession(sessionID, cause: .requestTimedOut) },
                 send: {
+                    if let isAuthorized, !isAuthorized() { throw NetworkAdapterError.connectionClosed }
                     if let interceptor {
                         try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
+                            if let isAuthorized, !isAuthorized() { throw .connectionClosed }
                             try await channel.sendEncryptedFrame(ciphertext)
                         }
                     } else {
@@ -453,9 +452,7 @@ extension HostSessionArbiter {
                 }
             )
             return .success(())
-        } catch {
-            return .failure(error)
-        }
+        } catch { return .failure(error) }
     }
 
     private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
