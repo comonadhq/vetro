@@ -318,9 +318,13 @@ actor GatedCloseSessionTransport: ClientTransportSession {
     private let closeGate: LifecycleGate?
     private let priorTransport: GatedCloseSessionTransport?
     private let pauseWelcome: Bool
+    private let pauseSendUntilClose: Bool
     private var deliveredWelcome = false
     private var closed = false
     private var receiveContinuation: CheckedContinuation<Void, Never>?
+    private var sendContinuation: CheckedContinuation<Void, Never>?
+    private var sendPaused = false
+    private var sendWaiters: [CheckedContinuation<Void, Never>] = []
     private var welcomeWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var closeCompleted = false
     private(set) var connectCallCount = 0
@@ -332,7 +336,8 @@ actor GatedCloseSessionTransport: ClientTransportSession {
         dialGate: LifecycleGate? = nil,
         closeGate: LifecycleGate? = nil,
         priorTransport: GatedCloseSessionTransport? = nil,
-        pauseWelcome: Bool = false
+        pauseWelcome: Bool = false,
+        pauseSendUntilClose: Bool = false
     ) throws {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
         let payload = try ControlMessage.welcome(
@@ -346,6 +351,20 @@ actor GatedCloseSessionTransport: ClientTransportSession {
         self.closeGate = closeGate
         self.priorTransport = priorTransport
         self.pauseWelcome = pauseWelcome
+        self.pauseSendUntilClose = pauseSendUntilClose
+    }
+
+    func waitUntilSendPaused() async {
+        if sendPaused {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if sendPaused {
+                continuation.resume()
+            } else {
+                sendWaiters.append(continuation)
+            }
+        }
     }
 
     func waitUntilAwaitingWelcome() async {
@@ -400,7 +419,26 @@ actor GatedCloseSessionTransport: ClientTransportSession {
         }
     }
 
-    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {
+        guard pauseSendUntilClose else {
+            return
+        }
+        sendPaused = true
+        for waiter in sendWaiters {
+            waiter.resume()
+        }
+        sendWaiters.removeAll()
+        if !closed {
+            await withCheckedContinuation { continuation in
+                if closed {
+                    continuation.resume()
+                } else {
+                    sendContinuation = continuation
+                }
+            }
+        }
+        throw .connectionClosed
+    }
 
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if pauseWelcome {
@@ -437,6 +475,8 @@ actor GatedCloseSessionTransport: ClientTransportSession {
     func close() async {
         closed = true
         wakeReceiver()
+        sendContinuation?.resume()
+        sendContinuation = nil
         if let closeGate {
             await closeGate.enterAndWait()
         }

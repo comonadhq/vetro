@@ -187,7 +187,14 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
-        let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        let wasConnected = connectionState.isConnected
+        let drainTask: Task<Void, Never>?
+        if wasConnected {
+            drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        } else {
+            resetLocalInputStateForSessionEnd()
+            drainTask = nil
+        }
         connectionState = .disconnected
         if clearConnectingOperation, operationState == .connecting {
             activeConnectToken = nil
@@ -195,7 +202,9 @@ extension WorkspaceStore {
         }
         activeConnectDialTask?.cancel()
         activeConnectDialTask = nil
-        await drainTask?.value
+        if let drainTask {
+            await drainTask.value
+        }
         if activeSessionToken == token {
             activeSessionToken = UUID()
             let teardownSessionToken = activeSessionToken
@@ -232,6 +241,14 @@ extension WorkspaceStore {
            let pending = pendingTransportTeardownsByHost[waitForHostPublicKeyHex] {
             await pending.task.value
         }
+    }
+
+    private func resetLocalInputStateForSessionEnd() {
+        resetScrollTrackingForBlockedInput()
+        _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
+        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
     }
 
     func enqueueSerializedTransportTeardown(
@@ -276,11 +293,7 @@ extension WorkspaceStore {
         let droppedHostRecord = droppedHostKey.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
-        resetScrollTrackingForBlockedInput()
-        _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
-        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
-        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
-        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
         if activeConnectToken == token {
             activeConnectToken = nil
