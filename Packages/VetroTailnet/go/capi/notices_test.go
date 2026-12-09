@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,25 @@ type bundledNoticeEntry struct {
 	Notice       string  `json:"notice"`
 	SourceModule *string `json:"sourceModule"`
 	LicenseText  string  `json:"licenseText"`
+}
+
+type goListPackage struct {
+	ImportPath string        `json:"ImportPath"`
+	Dir        string        `json:"Dir"`
+	Module     *goListModule `json:"Module"`
+}
+
+type goListModule struct {
+	Path    string        `json:"Path"`
+	Version string        `json:"Version"`
+	Dir     string        `json:"Dir"`
+	Replace *goListModule `json:"Replace"`
+}
+
+type linkedGoModuleInfo struct {
+	Version     string
+	Dir         string
+	PackageDirs map[string]bool
 }
 
 // [control:client-go-notices-coverage]
@@ -60,15 +80,25 @@ func TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod(t *testing.T) {
 	}
 	tags := strings.TrimSpace(string(tagsBytes))
 
-	linkedModules, err := listLinkedIOSGoModules(goRoot, tags)
+	linkedInfos, err := listLinkedIOSGoModuleInfos(goRoot, tags)
 	if err != nil {
 		t.Fatalf("list linked iOS Go modules: %v", err)
 	}
-	if _, embedded := linkedModules["github.com/tailscale/web-client-prebuilt"]; embedded {
+	if _, embedded := linkedInfos["github.com/tailscale/web-client-prebuilt"]; embedded {
 		t.Fatalf("web-client-prebuilt must be excluded via ts_omit_webclient so React and Inter font assets are not embedded")
 	}
 
+	linkedModules := make(map[string]string, len(linkedInfos))
+	for mod, info := range linkedInfos {
+		linkedModules[mod] = info.Version
+	}
+
 	violations := auditGoNoticeCoverage(catalog, goVersion, goModModules, linkedModules)
+	textViolations, err := auditUpstreamVerbatimTexts(catalog, linkedInfos)
+	if err != nil {
+		t.Fatalf("audit upstream license texts: %v", err)
+	}
+	violations = append(violations, textViolations...)
 	if len(violations) > 0 {
 		t.Fatalf("third-party notice coverage violations:\n%s", strings.Join(violations, "\n"))
 	}
@@ -244,6 +274,167 @@ func auditGoNoticeCoverage(
 	return violations
 }
 
+func auditUpstreamVerbatimTexts(
+	catalog bundledNoticeCatalog,
+	linkedInfos map[string]*linkedGoModuleInfo,
+) ([]string, error) {
+	var violations []string
+	gorootOut, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		return nil, fmt.Errorf("go env GOROOT: %w", err)
+	}
+	goroot := strings.TrimSpace(string(gorootOut))
+
+	var runtimeEntry *bundledNoticeEntry
+	goModuleEntries := make(map[string]bundledNoticeEntry)
+	for i := range catalog.Entries {
+		entry := &catalog.Entries[i]
+		switch entry.Category {
+		case "goRuntime":
+			runtimeEntry = entry
+		case "goModule":
+			if entry.SourceModule != nil {
+				goModuleEntries[*entry.SourceModule] = *entry
+			}
+		}
+	}
+
+	if runtimeEntry != nil {
+		normalizedRuntime := normalizeNoticeText(runtimeEntry.LicenseText)
+		for _, fileName := range []string{"LICENSE", "PATENTS"} {
+			upstream, foundPath, err := readGoToolchainLegalFile(goroot, fileName)
+			if err != nil {
+				return nil, err
+			}
+			if !strings.Contains(normalizedRuntime, normalizeNoticeText(upstream)) {
+				violations = append(violations, fmt.Sprintf("go-runtime notice omits verbatim text from %s", foundPath))
+			}
+		}
+	}
+
+	modNames := make([]string, 0, len(linkedInfos))
+	for mod := range linkedInfos {
+		modNames = append(modNames, mod)
+	}
+	slices.Sort(modNames)
+
+	for _, mod := range modNames {
+		entry, ok := goModuleEntries[mod]
+		if !ok {
+			continue
+		}
+		normalizedBundled := normalizeNoticeText(entry.LicenseText)
+		legalFiles, err := collectModuleLegalFiles(linkedInfos[mod])
+		if err != nil {
+			return nil, fmt.Errorf("collect legal files for %s: %w", mod, err)
+		}
+		if len(legalFiles) == 0 {
+			violations = append(violations, fmt.Sprintf("linked module %q has no upstream LICENSE file on disk", mod))
+			continue
+		}
+		for _, legalPath := range legalFiles {
+			raw, err := os.ReadFile(legalPath)
+			if err != nil {
+				return nil, err
+			}
+			rel, _ := filepath.Rel(linkedInfos[mod].Dir, legalPath)
+			if !strings.Contains(normalizedBundled, normalizeNoticeText(string(raw))) {
+				violations = append(violations, fmt.Sprintf("notice for %q omits verbatim text from %s", mod, rel))
+			}
+		}
+	}
+
+	slices.Sort(violations)
+	return violations, nil
+}
+
+func readGoToolchainLegalFile(goroot string, fileName string) (string, string, error) {
+	candidates := []string{
+		filepath.Join(goroot, fileName),
+		filepath.Join(filepath.Dir(goroot), fileName),
+	}
+	for _, candidate := range candidates {
+		raw, err := os.ReadFile(candidate)
+		if err == nil {
+			return string(raw), candidate, nil
+		}
+	}
+	return "", "", fmt.Errorf("Go toolchain %s not found under %s", fileName, goroot)
+}
+
+func collectModuleLegalFiles(info *linkedGoModuleInfo) ([]string, error) {
+	if info.Dir == "" {
+		return nil, nil
+	}
+	seen := make(map[string]bool)
+	var files []string
+	scanDir := func(dir string) error {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, item := range entries {
+			if item.IsDir() {
+				continue
+			}
+			name := item.Name()
+			if !isLegalNoticeFileName(name) {
+				continue
+			}
+			fullPath := filepath.Join(dir, name)
+			if !seen[fullPath] {
+				seen[fullPath] = true
+				files = append(files, fullPath)
+			}
+		}
+		return nil
+	}
+
+	if err := scanDir(info.Dir); err != nil {
+		return nil, err
+	}
+	for pkgDir := range info.PackageDirs {
+		cur := pkgDir
+		for cur != "" && strings.HasPrefix(cur, info.Dir) {
+			if err := scanDir(cur); err != nil {
+				return nil, err
+			}
+			if cur == info.Dir {
+				break
+			}
+			parent := filepath.Dir(cur)
+			if parent == cur {
+				break
+			}
+			cur = parent
+		}
+	}
+	slices.Sort(files)
+	return files, nil
+}
+
+func isLegalNoticeFileName(name string) bool {
+	lower := strings.ToLower(name)
+	if strings.HasSuffix(lower, ".go") || strings.HasSuffix(lower, ".tmpl") {
+		return false
+	}
+	for _, prefix := range []string{"license", "copying", "notice", "patent"} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeNoticeText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " \t")
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
 func parseGoModFile(path string) (string, map[string]string, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -299,33 +490,39 @@ func parseGoModFile(path string) (string, map[string]string, error) {
 	return goVersion, modules, nil
 }
 
-func listLinkedIOSGoModules(goRoot string, tags string) (map[string]string, error) {
-	modules := make(map[string]string)
+func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedGoModuleInfo, error) {
+	modules := make(map[string]*linkedGoModuleInfo)
 	for _, arch := range []string{"arm64", "amd64"} {
-		cmd := exec.Command(
-			"go",
-			"list",
-			"-tags", tags,
-			"-deps",
-			"-f", "{{if .Module}}{{.Module.Path}}|{{.Module.Version}}{{end}}",
-			"./capi",
-		)
+		cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json", "./capi")
 		cmd.Dir = goRoot
 		cmd.Env = append(os.Environ(), "GOOS=ios", "GOARCH="+arch, "CGO_ENABLED=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return nil, fmt.Errorf("go list ios/%s failed: %v\n%s", arch, err, string(out))
 		}
-		for _, line := range strings.Split(string(out), "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" {
+		decoder := json.NewDecoder(strings.NewReader(string(out)))
+		for {
+			var pkg goListPackage
+			if err := decoder.Decode(&pkg); err == io.EOF {
+				break
+			} else if err != nil {
+				return nil, fmt.Errorf("decode go list json for ios/%s: %w", arch, err)
+			}
+			if pkg.Module == nil || pkg.Module.Path == "" || pkg.Module.Path == selfModulePath {
 				continue
 			}
-			parts := strings.SplitN(line, "|", 2)
-			if len(parts) != 2 || parts[0] == "" || parts[0] == selfModulePath {
-				continue
+			info := modules[pkg.Module.Path]
+			if info == nil {
+				info = &linkedGoModuleInfo{
+					Version:     pkg.Module.Version,
+					Dir:         pkg.Module.Dir,
+					PackageDirs: make(map[string]bool),
+				}
+				modules[pkg.Module.Path] = info
 			}
-			modules[parts[0]] = parts[1]
+			if pkg.Dir != "" {
+				info.PackageDirs[pkg.Dir] = true
+			}
 		}
 	}
 	return modules, nil
