@@ -90,39 +90,36 @@ struct CareFiles: CareFilePort {
         }
     }
 
-    func attributes(at path: String, withinRoot _: String?) -> Result<CareFileAttributes, CareDenialReason> {
-        var fileStat = stat()
-        guard lstat(path, &fileStat) == 0 else {
-            return .failure(Self.mapErrno(errno))
+    func attributes(at path: String, withinRoot rootPath: String?) -> Result<CareFileAttributes, CareDenialReason> {
+        guard let targetParts = CarePathNormalizer.components(of: path),
+              let leafName = targetParts.last
+        else {
+            return .failure(.outsideAllowlist)
         }
-        let mode = fileStat.st_mode & S_IFMT
-        let isSymlink = mode == S_IFLNK
-        let isRegularFile = mode == S_IFREG
-        let isDirectory = mode == S_IFDIR
-        let hasSymlinkAncestor = Self.detectSymlinkAncestor(for: path)
-        let resolvedPath = Self.resolveRealPath(of: path) ?? path
-        let isRestricted = (fileStat.st_flags & Self.restrictedFlagMask) != 0
-        let parentPath = URL(fileURLWithPath: path).deletingLastPathComponent().path
-        let parentWritable = access(parentPath, W_OK | X_OK) == 0
-        let selfWritable = access(path, W_OK) == 0
-        let selfReadable = access(path, R_OK) == 0
-        let isReadableAndWritable = selfReadable && selfWritable && parentWritable
-        let isWritable = selfWritable && parentWritable
-        let sizeBytes = isRegularFile ? UInt64(max(0, fileStat.st_size)) : 0
-        let identity = CareFileIdentity(device: UInt64(fileStat.st_dev), inode: UInt64(fileStat.st_ino))
-        return .success(CareFileAttributes(
-            candidatePath: path,
-            resolvedPath: resolvedPath,
-            identity: identity,
-            sizeBytes: sizeBytes,
-            isRegularFile: isRegularFile,
-            isDirectory: isDirectory,
-            isSymlink: isSymlink,
-            hasSymlinkAncestor: hasSymlinkAncestor,
-            isRestricted: isRestricted,
-            isReadableAndWritable: isReadableAndWritable,
-            isWritable: isWritable
-        ))
+        let parentFD: Int32
+        if let rootPath {
+            guard let rootParts = CarePathNormalizer.components(of: rootPath),
+                  CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts)
+            else {
+                return .failure(.outsideAllowlist)
+            }
+            let relativeParent = Array(targetParts[rootParts.count ..< (targetParts.count - 1)])
+            switch Self.openVerifiedDescendantDirectory(rootComponents: rootParts, relativeComponents: relativeParent) {
+            case let .success(opened):
+                parentFD = opened
+            case let .failure(reason):
+                return .failure(reason)
+            }
+        } else {
+            switch Self.openDirectoryNoFollow(components: Array(targetParts.dropLast())) {
+            case let .success(opened):
+                parentFD = opened
+            case let .failure(reason):
+                return .failure(reason)
+            }
+        }
+        defer { close(parentFD) }
+        return Self.readAttributes(in: parentFD, leafName: leafName, candidatePath: path)
     }
 
     func size(

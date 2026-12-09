@@ -268,4 +268,45 @@ extension HostUninstallTests {
         }
         #expect(refusal.reason == .walkTimedOut)
     }
+
+    @Test("Intermediate symlink inside Applications returns symlink for both existing and missing targets")
+    func symlinkAncestorInsideApplicationsReturnsSymlinkWithoutProbingOutside() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let outsideDir = fixture.homeDir.appendingPathComponent("OutsideVendor", isDirectory: true)
+        try FileManager.default.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        _ = try createDummyApp(
+            in: outsideDir,
+            folderName: "Secret.app",
+            name: "Secret",
+            bundleID: "org.example.secret"
+        )
+        let linkDir = fixture.appsDir.appendingPathComponent("VendorLink")
+        try FileManager.default.createSymbolicLink(at: linkDir, withDestinationURL: outsideDir)
+
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let existingResult = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: linkDir.appendingPathComponent("Secret.app").path
+        )
+        let missingResult = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: linkDir.appendingPathComponent("Missing.app").path
+        )
+        guard case let .failure(existingRefusal) = existingResult,
+              case let .failure(missingRefusal) = missingResult
+        else {
+            Issue.record("Expected both symlink-ancestor paths to fail")
+            return
+        }
+        #expect(existingRefusal.reason == .symlink)
+        #expect(missingRefusal.reason == .symlink)
+    }
 }
