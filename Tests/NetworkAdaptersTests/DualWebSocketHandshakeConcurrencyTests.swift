@@ -38,6 +38,10 @@ struct DualWebSocketHandshakeConcurrencyTests {
         let dial1 = Task {
             await Self.runConnect(client: client, endpoint: endpoint, hostPublicKey: fixture.hostKey.publicKey)
         }
+        let firstWaiting = await waitUntil(timeout: .seconds(2)) {
+            await client.pendingCleanupWaiterCountForTesting == 1
+        }
+        #expect(firstWaiting)
         let dial2 = Task {
             await Self.runConnect(client: client, endpoint: endpoint, hostPublicKey: fixture.hostKey.publicKey)
         }
@@ -55,16 +59,14 @@ struct DualWebSocketHandshakeConcurrencyTests {
             Issue.record("Expected initial dial to fail when superseded")
             return
         }
-        let successes = [result1, result2].filter {
-            if case .success = $0 { return true }
-            return false
+        guard case .failure(.connectionClosed) = result1 else {
+            Issue.record("Expected superseded dial1 to fail with .connectionClosed, got \(result1)")
+            return
         }
-        let failures = [result1, result2].filter {
-            if case .failure = $0 { return true }
-            return false
+        guard case .success = result2 else {
+            Issue.record("Expected latest dial2 to succeed, got \(result2)")
+            return
         }
-        #expect(successes.count == 1)
-        #expect(failures.count == 1)
         #expect(await client.openedControlSocketCountForTesting == 2)
         #expect(await fixture.arbiter.waitForActiveSessionID() != nil)
     }
