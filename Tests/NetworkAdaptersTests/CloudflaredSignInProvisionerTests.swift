@@ -218,7 +218,7 @@ import TransportCore
             defer { Task { await client.close() } }
             let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .none)
             _ = try await client.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey.publicKey)
-            #expect(await server.arbiter.activeSessionID != nil)
+            #expect(await server.arbiter.waitForActiveSessionID() != nil)
 
             let jwk = try makeProvisionerTestES256Fixture(kid: "live-pol-1")
             let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [jwk.jwk]])
@@ -244,7 +244,7 @@ import TransportCore
             let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
             let authEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(jwt))
             _ = try await retryClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
-            #expect(await server.arbiter.activeSessionID != nil)
+            #expect(await server.arbiter.waitForActiveSessionID() != nil)
         }
 
         @Test("Applying Access policy live invalidates pre-upgraded WebSockets before Noise completion")
@@ -448,7 +448,7 @@ import TransportCore
             let jwt2 = try jwk2.signOwnerJWT(email: "owner@comonad.co.uk")
             let endpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(jwt2))
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
-            #expect(await server.arbiter.activeSessionID != nil)
+            #expect(await server.arbiter.waitForActiveSessionID() != nil)
         }
 
         @Test("Listener replacement during live Access apply still evicts pre-policy active sessions")
@@ -461,7 +461,7 @@ import TransportCore
             defer { Task { await prePolicyClient.close() } }
             let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .none)
             _ = try await prePolicyClient.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey.publicKey)
-            #expect(await server.arbiter.activeSessionID != nil)
+            #expect(await server.arbiter.waitForActiveSessionID() != nil)
 
             let jwk = try makeProvisionerTestES256Fixture(kid: "s17-replace")
             let validator = try jwk.makeAccessValidator()
@@ -491,7 +491,7 @@ import TransportCore
             let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
             let authEndpoint = try DualWebSocketEndpoint(loopbackPort: replacedPort, auth: .accessJWT(jwt))
             _ = try await validClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
-            #expect(await server.arbiter.activeSessionID != nil)
+            #expect(await server.arbiter.waitForActiveSessionID() != nil)
         }
     }
 #endif

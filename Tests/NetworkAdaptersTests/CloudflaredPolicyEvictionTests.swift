@@ -36,7 +36,7 @@ import TransportCore
             let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
             let authEndpoint = try DualWebSocketEndpoint(loopbackPort: replacedPort, auth: .accessJWT(jwt))
             _ = try await validClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
-            let validSessionID = try #require(await server.arbiter.activeSessionID)
+            let validSessionID = try #require(await server.arbiter.waitForActiveSessionID())
 
             releasePolicyCont.yield(())
             releasePolicyCont.finish()
