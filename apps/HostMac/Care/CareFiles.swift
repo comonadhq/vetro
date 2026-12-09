@@ -170,7 +170,13 @@ struct CareFiles: CareFilePort {
         guard let bundleParts = CarePathNormalizer.components(of: bundlePath),
               case let .success(contentsFD) = Self.openDirectoryNoFollow(components: bundleParts + ["Contents"])
         else {
-            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+            let timedOut = deadline.map { now() >= $0 } ?? false
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: timedOut
+            )
         }
         defer { close(contentsFD) }
         return Self.readAppBundleMetadata(
@@ -291,34 +297,6 @@ struct CareFiles: CareFilePort {
 }
 
 extension CareFiles {
-    static func openDirectoryNoFollow(at path: String) -> Result<Int32, CareDenialReason> {
-        guard let parts = CarePathNormalizer.components(of: path) else {
-            return .failure(.outsideAllowlist)
-        }
-        return openDirectoryNoFollow(components: parts)
-    }
-
-    static func openDirectoryNoFollow(components: [String]) -> Result<Int32, CareDenialReason> {
-        var currentFD = open("/", O_RDONLY | O_DIRECTORY)
-        guard currentFD >= 0 else {
-            return .failure(mapErrno(errno))
-        }
-        for component in components {
-            let nextFD = openat(currentFD, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-            guard nextFD >= 0 else {
-                let err = errno
-                var compStat = stat()
-                let isSymlink = fstatat(currentFD, component, &compStat, AT_SYMLINK_NOFOLLOW) == 0
-                    && (compStat.st_mode & S_IFMT) == S_IFLNK
-                close(currentFD)
-                return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
-            }
-            close(currentFD)
-            currentFD = nextFD
-        }
-        return .success(currentFD)
-    }
-
     static func readAppBundleMetadata(
         inContentsFD contentsFD: Int32,
         fallbackName: String,
@@ -330,15 +308,22 @@ extension CareFiles {
         case let .success(readData):
             data = readData
         case let .failure(reason):
+            let timedOut = reason == .walkTimedOut || (deadline.map { now() >= $0 } ?? false)
             return CareAppBundleMetadata(
                 name: fallbackName,
                 bundleID: nil,
                 isValidAppBundle: false,
-                didHitTimeLimit: reason == .walkTimedOut
+                didHitTimeLimit: timedOut
             )
         }
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
-            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+            let timedOut = deadline.map { now() >= $0 } ?? false
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: timedOut
+            )
         }
         if let deadline, now() >= deadline {
             return CareAppBundleMetadata(
@@ -358,6 +343,14 @@ extension CareFiles {
         let executable = plist["CFBundleExecutable"] as? String
         let hasValidPackageType = packageType == nil || packageType == "APPL"
         let hasValidExecutable = hasRegularExecutable(named: executable, inContentsFD: contentsFD)
+        if let deadline, now() >= deadline {
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: true
+            )
+        }
         let isValidAppBundle = bundleID != nil && hasValidPackageType && hasValidExecutable
         return CareAppBundleMetadata(name: resolvedName, bundleID: bundleID, isValidAppBundle: isValidAppBundle)
     }

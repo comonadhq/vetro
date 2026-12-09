@@ -422,4 +422,29 @@ extension HostUninstallTests {
         #expect(CareFiles().readAppBundleMetadata(at: trashedURL.path).bundleID == "org.example.realtool")
         #expect(CareFiles().readAppBundleMetadata(at: realApp.path).bundleID == "org.example.decoytool")
     }
+
+    @Test("Corrupt Info.plist does not mask an expired scan deadline")
+    func corruptInfoPlistDoesNotMaskExpiredDeadline() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let badApp = fixture.appsDir.appendingPathComponent("Corrupt.app", isDirectory: true)
+        let contents = badApp.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        try Data("not-a-valid-plist".utf8).write(to: contents.appendingPathComponent("Info.plist"))
+
+        let start = ContinuousClock.now
+        let ticks = Mutex(0)
+        let metadata = CareFiles().readAppBundleMetadata(
+            at: badApp.path,
+            deadline: start + .seconds(5),
+            now: {
+                let count = ticks.withLock { value -> Int in
+                    value += 1
+                    return value
+                }
+                return count <= 3 ? start : start + .seconds(10)
+            }
+        )
+        #expect(metadata.didHitTimeLimit == true)
+    }
 }

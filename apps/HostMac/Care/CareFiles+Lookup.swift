@@ -3,6 +3,34 @@ import Darwin
 import Foundation
 
 extension CareFiles {
+    static func openDirectoryNoFollow(at path: String) -> Result<Int32, CareDenialReason> {
+        guard let parts = CarePathNormalizer.components(of: path) else {
+            return .failure(.outsideAllowlist)
+        }
+        return openDirectoryNoFollow(components: parts)
+    }
+
+    static func openDirectoryNoFollow(components: [String]) -> Result<Int32, CareDenialReason> {
+        var currentFD = open("/", O_RDONLY | O_DIRECTORY)
+        guard currentFD >= 0 else {
+            return .failure(mapErrno(errno))
+        }
+        for component in components {
+            let nextFD = openat(currentFD, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            guard nextFD >= 0 else {
+                let err = errno
+                var compStat = stat()
+                let isSymlink = fstatat(currentFD, component, &compStat, AT_SYMLINK_NOFOLLOW) == 0
+                    && (compStat.st_mode & S_IFMT) == S_IFLNK
+                close(currentFD)
+                return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
+            }
+            close(currentFD)
+            currentFD = nextFD
+        }
+        return .success(currentFD)
+    }
+
     static func openVerifiedTrashParent(
         path: String,
         withinRoot rootPath: String?,

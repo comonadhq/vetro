@@ -297,7 +297,7 @@ struct HostUninstallTests {
                     current += 1
                     return current
                 }
-                return step <= 6 ? base : base + .seconds(6)
+                return step <= 7 ? base : base + .seconds(6)
             }
         )
         let previewResult = uninstall.buildPreview(
