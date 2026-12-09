@@ -104,6 +104,10 @@
       "obligation": "CLIENT-VER-1"
     },
     {
+      "path": "scripts/verify-client-release-archive.sh",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
       "path": "scripts/verify-xcode-cloud-setup.sh",
       "obligation": "CLIENT-VER-1"
     }
@@ -205,15 +209,15 @@
     "relation": [
       {
         "concrete": {
-          "path": "scripts/verify-xcode-cloud-setup.sh",
-          "symbol": "verify_release_metadata"
+          "path": "scripts/verify-client-release-archive.sh",
+          "symbol": "verify_client_archive"
         },
         "modelAction": "ArchiveRelease"
       },
       {
         "concrete": {
-          "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
-          "symbol": "audit"
+          "path": "scripts/verify-xcode-cloud-setup.sh",
+          "symbol": "verify_release_metadata"
         },
         "modelAction": "ArchiveRelease"
       },
@@ -226,7 +230,7 @@
       }
     ],
     "omitted": [
-      "The TLA+ model abstracts away the exact XML keys of PrivacyInfo.xcprivacy, the 26 individual Go module licence texts, and the SwiftUI layout; ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, and exported Settings gallery PNGs verify those details"
+      "The TLA+ model abstracts away the exact XML keys of PrivacyInfo.xcprivacy, the 26 individual Go module licence texts, and the SwiftUI layout; ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, verify-client-release-archive.sh, and exported Settings gallery PNGs verify those details"
     ]
   },
   "model": {
@@ -260,7 +264,7 @@
   },
   "limits": [
     "The finite model checks release stage ordering, signing identity, frozen package resolution, and the presence of version 1.0, PrivacyInfo.xcprivacy, and complete notices on archived releases.",
-    "ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, VetroHostSmokeTests, notices_test.go, and verify-xcode-cloud-setup.sh verify exact plist contents, symbol usage, Go and SwiftPM dependency coverage, and App Store Guideline 3.1.1 compliance.",
-    "An unsigned iOS Release build and exported light and dark gallery PNGs verify the archived bundle artifacts and UI visually."
+    "ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, VetroHostSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, and verify-client-release-archive.sh verify exact plist contents, archived binary required-reason symbols, Go and SwiftPM dependency coverage, and App Store Guideline 3.1.1 compliance.",
+    "Server-side App Store Connect upload validation (ITMS) is an owner account gate run after merge with Apple Developer signing and App Store Connect credentials; the local unsigned iOS Release archive verifier checks all binary, plist, notice, and symbol invariants ahead of upload."
   ]
 }

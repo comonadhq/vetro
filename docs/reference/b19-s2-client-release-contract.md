@@ -37,14 +37,20 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - `apps/ClientApple/PrivacyInfo.xcprivacy` bundles into `VetroClient.app` and declares `CA92.1`, `C617.1`, `3B52.1`, `35F9.1`, `DeviceID`, `UserID`, and zero tracking [criterion:CLIENT-PRIVACY-1].
 - Third-Party Licenses lists every linked library with verbatim licence text and zero self-build links. Automated Go and Swift tests fail on any missing dependency [criterion:CLIENT-NOTICES-1].
 
+- `scripts/verify-client-release-archive.sh` archives `VetroClient` unsigned and inspects version `1.0`, exact `PrivacyInfo.xcprivacy`, `ThirdPartyNotices.json`, required-reason symbols, and zero web client assets.
+- The owner runs App Store Connect upload validation after merge. That step requires Apple Developer credentials and App Store Connect access.
+
 ## Controls
 
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | CLIENT-VER-1 | `client-version-1-0` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "VetroClient builds with CFBundleShortVersionString 1.0" |
+| CLIENT-VER-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-PRIVACY-1 | `client-privacy-manifest` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "PrivacyInfo.xcprivacy declares required-reason APIs and zero tracking" |
+| CLIENT-PRIVACY-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 | CLIENT-NOTICES-1 | `client-third-party-notices` | `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` | "Notices cover Go and SwiftPM dependencies with zero self-build links" |
 | CLIENT-NOTICES-1 | `client-go-notices-coverage` | `Packages/VetroTailnet/go/capi/notices_test.go` | "TestThirdPartyNoticesCoverAllLinkedIOSGoModulesAndGoMod" |
+| CLIENT-NOTICES-1 | `client-release-archive` | `scripts/verify-client-release-archive.sh` | "VetroClient Release archive verified" |
 
 ## Formal model
 

@@ -144,7 +144,8 @@
     "apps/ClientAppleTests/ClientCareTests.swift",
     "apps/HostMacTests/AppDisplayNamingTests.swift",
     "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
-    "Packages/VetroTailnet/go/capi/notices_test.go"
+    "Packages/VetroTailnet/go/capi/notices_test.go",
+    "scripts/verify-client-release-archive.sh"
   ],
   "links": [
     {
@@ -977,20 +978,23 @@
     {
       "criterion": "CLIENT-VER-1",
       "controls": [
-        "client-version-1-0"
+        "client-version-1-0",
+        "client-release-archive"
       ]
     },
     {
       "criterion": "CLIENT-PRIVACY-1",
       "controls": [
-        "client-privacy-manifest"
+        "client-privacy-manifest",
+        "client-release-archive"
       ]
     },
     {
       "criterion": "CLIENT-NOTICES-1",
       "controls": [
         "client-third-party-notices",
-        "client-go-notices-coverage"
+        "client-go-notices-coverage",
+        "client-release-archive"
       ]
     }
   ],
