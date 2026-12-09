@@ -14,7 +14,8 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 ## Privacy manifest
 
 - `project.yml` copies `apps/ClientApple/PrivacyInfo.xcprivacy` into `VetroClient.app`.
-- The manifest sets `NSPrivacyTracking` to `false`, `NSPrivacyTrackingDomains` to an empty array, and `NSPrivacyCollectedDataTypes` to an empty array.
+- The manifest sets `NSPrivacyTracking` to `false` and `NSPrivacyTrackingDomains` to an empty array.
+- It declares `NSPrivacyCollectedDataTypeDeviceID` and `NSPrivacyCollectedDataTypeUserID` as linked, not tracking, and used for `NSPrivacyCollectedDataTypePurposeAppFunctionality` during optional Tailscale sign-in.
 - It declares `NSPrivacyAccessedAPICategoryUserDefaults` with reason `CA92.1` for app-local preferences.
 - It declares `NSPrivacyAccessedAPICategoryFileTimestamp` with reasons `C617.1` and `3B52.1` for `VetroTailnetGo` container checks and File Drop transfers.
 - It declares `NSPrivacyAccessedAPICategorySystemBootTime` with reason `35F9.1` for monotonic timers in `VetroTailnetGo` and client gestures.
@@ -32,7 +33,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 ## Acceptance criteria
 
 - `VetroClient` builds with `CFBundleShortVersionString` `1.0` while `VetroHost` keeps `0.2.0`. The Xcode Cloud setup check and smoke tests pass [criterion:CLIENT-VER-1].
-- `apps/ClientApple/PrivacyInfo.xcprivacy` bundles into `VetroClient.app` and declares `CA92.1`, `C617.1`, `3B52.1`, `35F9.1`, zero tracking, and empty collected data [criterion:CLIENT-PRIVACY-1].
+- `apps/ClientApple/PrivacyInfo.xcprivacy` bundles into `VetroClient.app` and declares `CA92.1`, `C617.1`, `3B52.1`, `35F9.1`, `DeviceID`, `UserID`, and zero tracking [criterion:CLIENT-PRIVACY-1].
 - Third-Party Licenses lists every linked library with verbatim licence text and zero self-build links. Automated Go and Swift tests fail on any missing dependency [criterion:CLIENT-NOTICES-1].
 
 ## Controls

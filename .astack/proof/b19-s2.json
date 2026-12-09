@@ -171,7 +171,7 @@
     "hides": "XcodeGen target build settings, XML privacy manifest serialization, bundled JSON notice decoding, Go module graph listing, and SwiftUI verbatim licence rendering behind typed compliance checks and the in-app Third-Party Licenses view",
     "callersKnow": [
       "VetroClient builds with CFBundleShortVersionString 1.0 in every configuration while VetroHost stays on 0.2.0",
-      "VetroClient.app bundles PrivacyInfo.xcprivacy declaring CA92.1, C617.1, 3B52.1, and 35F9.1 with NSPrivacyTracking false and empty collected data types",
+      "VetroClient.app bundles PrivacyInfo.xcprivacy declaring CA92.1, C617.1, 3B52.1, and 35F9.1, NSPrivacyTracking false, and DeviceID plus UserID for Tailscale App Functionality",
       "Settings About opens Third-Party Licenses showing the Go runtime and all 27 iOS-linked Go modules with verbatim licence text and zero self-build links",
       "Both Swift and Go tests fail when a dependency is added to go.mod or the Client SwiftPM graph without a matching notice"
     ],
