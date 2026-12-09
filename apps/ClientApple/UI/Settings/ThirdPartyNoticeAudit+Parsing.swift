@@ -45,7 +45,7 @@ private struct GoModParseState {
 }
 
 extension ThirdPartyNoticeAudit {
-    static func parseGoMod(_ contents: String) -> (goVersion: String?, modules: [String: String]) {
+    static func parseGoMod(_ contents: String) -> ParsedGoMod {
         var state = GoModParseState()
 
         for rawLine in contents.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
@@ -60,8 +60,12 @@ extension ThirdPartyNoticeAudit {
                 handleGoModTopLevelLine(first: first, fields: fields, state: &state)
             }
         }
-        applyGoReplacements(state.replacements, to: &state.modules)
-        return (state.goVersion, state.modules)
+        let resolved = applyGoReplacements(state.replacements, to: state.modules)
+        return ParsedGoMod(
+            goVersion: state.goVersion,
+            modules: resolved.modules,
+            versionConflicts: resolved.versionConflicts
+        )
     }
 
     private static func handleGoModBlockLine(
@@ -192,7 +196,10 @@ private extension ThirdPartyNoticeAudit {
         return GoModReplaceRule(oldPath: oldPath, oldVersion: oldVersion, newPath: newPath, newVersion: newVersion)
     }
 
-    static func applyGoReplacements(_ replacements: [GoModReplaceRule], to modules: inout [String: String]) {
+    static func applyGoReplacements(
+        _ replacements: [GoModReplaceRule],
+        to modules: [String: String]
+    ) -> (modules: [String: String], versionConflicts: [String: [String]]) {
         var exactReplaces: [GoModReplaceKey: GoModReplaceRule] = [:]
         var wildcardReplaces: [String: GoModReplaceRule] = [:]
         for rule in replacements {
@@ -202,18 +209,37 @@ private extension ThirdPartyNoticeAudit {
                 wildcardReplaces[rule.oldPath] = rule
             }
         }
-        var resolved: [String: String] = [:]
-        for (modulePath, currentVersion) in modules {
-            let exactKey = GoModReplaceKey(path: modulePath, version: currentVersion)
-            guard let rule = exactReplaces[exactKey] ?? wildcardReplaces[modulePath] else {
-                resolved[modulePath] = currentVersion
+        var versionsByPath: [String: Set<String>] = [:]
+        for modulePath in modules.keys.sorted() {
+            guard let currentVersion = modules[modulePath] else {
                 continue
             }
-            if rule.newPath != selfGoModulePath {
-                resolved[rule.newPath] = rule.newVersion ?? currentVersion
+            let exactKey = GoModReplaceKey(path: modulePath, version: currentVersion)
+            let effectivePath: String
+            let effectiveVersion: String
+            if let rule = exactReplaces[exactKey] ?? wildcardReplaces[modulePath] {
+                if rule.newPath == selfGoModulePath {
+                    continue
+                }
+                effectivePath = rule.newPath
+                effectiveVersion = rule.newVersion ?? currentVersion
+            } else {
+                effectivePath = modulePath
+                effectiveVersion = currentVersion
+            }
+            versionsByPath[effectivePath, default: []].insert(effectiveVersion)
+        }
+        var resolved: [String: String] = [:]
+        var conflicts: [String: [String]] = [:]
+        for modulePath in versionsByPath.keys.sorted() {
+            let versions = versionsByPath[modulePath, default: []].sorted()
+            if versions.count > 1 {
+                conflicts[modulePath] = versions
+            } else if let onlyVersion = versions.first {
+                resolved[modulePath] = onlyVersion
             }
         }
-        modules = resolved
+        return (resolved, conflicts)
     }
 
     static func extractRemoteSwiftPackageURLs(from manifest: String) -> Set<String> {

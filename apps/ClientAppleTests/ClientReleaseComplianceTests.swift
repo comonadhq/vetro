@@ -61,6 +61,7 @@ struct ClientReleaseComplianceTests {
         let parsedGoMod = ThirdPartyNoticeAudit.parseGoMod(goModText)
         let goVersion = try #require(parsedGoMod.goVersion)
         #expect(!parsedGoMod.modules.isEmpty)
+        #expect(parsedGoMod.versionConflicts.isEmpty)
 
         let rootPackageSwift = try String(
             contentsOf: repoRoot.appendingPathComponent("Package.swift"),
@@ -88,6 +89,7 @@ struct ClientReleaseComplianceTests {
             catalog: catalog,
             goModVersion: goVersion,
             goModModules: parsedGoMod.modules,
+            goModVersionConflicts: parsedGoMod.versionConflicts,
             swiftPackageGraph: swiftPackageGraph
         )
         #expect(violations.isEmpty)

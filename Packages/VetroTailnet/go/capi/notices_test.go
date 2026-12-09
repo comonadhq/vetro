@@ -220,6 +220,41 @@ func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
 	}
 }
 
+func TestParseGoModRejectsConflictingEffectiveReplacementVersions(t *testing.T) {
+	dir := t.TempDir()
+	modFile := filepath.Join(dir, "go.mod")
+	contents := "module example.com/test\n\n" +
+		"go 1.27.4\n\n" +
+		"require (\n" +
+		"\texample.com/a v1.0.0\n" +
+		"\texample.com/b v1.0.0\n" +
+		")\n\n" +
+		"replace (\n" +
+		"\texample.com/a => example.com/fork v1.1.0\n" +
+		"\texample.com/b => example.com/fork v1.2.0\n" +
+		")\n"
+	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
+		t.Fatalf("write temp go.mod: %v", err)
+	}
+	_, modules, err := parseGoModFile(modFile)
+	if err == nil {
+		t.Fatalf("expected error for conflicting replacement versions of example.com/fork, got modules=%v", modules)
+	}
+	for _, want := range []string{"example.com/fork", "v1.1.0", "v1.2.0"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q missing expected token %q", err.Error(), want)
+		}
+	}
+
+	linked := make(map[string]*linkedGoModuleInfo)
+	if err := recordLinkedIOSGoModule(linked, &goListModule{Path: "example.com/fork", Version: "v1.1.0", Dir: "/a"}, "/a"); err != nil {
+		t.Fatalf("first linked module failed: %v", err)
+	}
+	if err := recordLinkedIOSGoModule(linked, &goListModule{Path: "example.com/fork", Version: "v1.2.0", Dir: "/b"}, "/b"); err == nil {
+		t.Fatalf("expected error when linked iOS Go modules resolve same path to two versions")
+	}
+}
+
 func auditGoNoticeCoverage(
 	catalog bundledNoticeCatalog,
 	goModVersion string,
@@ -530,24 +565,49 @@ func parseGoModFile(path string) (string, map[string]string, error) {
 			wildcardReplaces[rep.Old.Path] = rep.New
 		}
 	}
-	resolved := make(map[string]string, len(modules))
-	for modPath, currentVer := range modules {
+	versionsByPath := make(map[string]map[string]bool, len(modules))
+	for _, modPath := range sortedKeys(modules) {
+		currentVer := modules[modPath]
 		replacement, ok := exactReplaces[goModRequire{Path: modPath, Version: currentVer}]
 		if !ok {
 			replacement, ok = wildcardReplaces[modPath]
 		}
-		if !ok {
-			resolved[modPath] = currentVer
-			continue
+		effectivePath := modPath
+		effectiveVersion := currentVer
+		if ok {
+			effectivePath = replacement.Path
+			effectiveVersion = replacement.Version
+			if effectiveVersion == "" {
+				effectiveVersion = currentVer
+			}
+			if effectivePath == "" || effectivePath == selfModulePath {
+				continue
+			}
 		}
-		newPath := replacement.Path
-		newVersion := replacement.Version
-		if newVersion == "" {
-			newVersion = currentVer
+		if versionsByPath[effectivePath] == nil {
+			versionsByPath[effectivePath] = make(map[string]bool)
 		}
-		if newPath != "" && newPath != selfModulePath {
-			resolved[newPath] = newVersion
+		versionsByPath[effectivePath][effectiveVersion] = true
+	}
+	resolved := make(map[string]string, len(versionsByPath))
+	paths := make([]string, 0, len(versionsByPath))
+	for path := range versionsByPath {
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+	for _, modPath := range paths {
+		versions := make([]string, 0, len(versionsByPath[modPath]))
+		for version := range versionsByPath[modPath] {
+			versions = append(versions, version)
 		}
+		slices.Sort(versions)
+		if len(versions) > 1 {
+			return "", nil, fmt.Errorf(
+				"effective go.mod module %q resolves to multiple versions (%s)",
+				modPath, strings.Join(versions, ", "),
+			)
+		}
+		resolved[modPath] = versions[0]
 	}
 	return parsed.Go, resolved, nil
 }
@@ -572,6 +632,36 @@ func effectiveGoListModule(mod *goListModule) *goListModule {
 	return mod
 }
 
+func recordLinkedIOSGoModule(
+	modules map[string]*linkedGoModuleInfo,
+	effective *goListModule,
+	pkgDir string,
+) error {
+	if effective == nil || effective.Path == "" || effective.Path == selfModulePath {
+		return nil
+	}
+	info := modules[effective.Path]
+	if info == nil {
+		info = &linkedGoModuleInfo{
+			Version:     effective.Version,
+			Dir:         effective.Dir,
+			PackageDirs: make(map[string]bool),
+		}
+		modules[effective.Path] = info
+	} else if info.Version != effective.Version {
+		versions := []string{info.Version, effective.Version}
+		slices.Sort(versions)
+		return fmt.Errorf(
+			"linked iOS Go module %q resolves to multiple versions (%s)",
+			effective.Path, strings.Join(versions, ", "),
+		)
+	}
+	if pkgDir != "" {
+		info.PackageDirs[pkgDir] = true
+	}
+	return nil
+}
+
 func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedGoModuleInfo, error) {
 	modules := make(map[string]*linkedGoModuleInfo)
 	for _, arch := range []string{"arm64", "amd64"} {
@@ -591,20 +681,8 @@ func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedG
 				return nil, fmt.Errorf("decode go list json for ios/%s: %w", arch, err)
 			}
 			effective := effectiveGoListModule(pkg.Module)
-			if effective == nil || effective.Path == "" || effective.Path == selfModulePath {
-				continue
-			}
-			info := modules[effective.Path]
-			if info == nil {
-				info = &linkedGoModuleInfo{
-					Version:     effective.Version,
-					Dir:         effective.Dir,
-					PackageDirs: make(map[string]bool),
-				}
-				modules[effective.Path] = info
-			}
-			if pkg.Dir != "" {
-				info.PackageDirs[pkg.Dir] = true
+			if err := recordLinkedIOSGoModule(modules, effective, pkg.Dir); err != nil {
+				return nil, err
 			}
 		}
 	}

@@ -98,6 +98,12 @@ struct ThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
     }
 }
 
+struct ParsedGoMod: Equatable, Sendable {
+    let goVersion: String?
+    let modules: [String: String]
+    let versionConflicts: [String: [String]]
+}
+
 struct SwiftPackageGraph: Equatable, Sendable {
     let directClientPackages: Set<String>
     let hostOnlyDirectPackages: Set<String>
@@ -134,6 +140,7 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case missingGoModuleNotice(String)
     case goModuleVersionMismatch(module: String, expected: String, actual: String)
     case staleGoModuleNotice(String)
+    case conflictingGoModuleVersions(module: String, versions: [String])
     case duplicateUnlinkedGoModule(String)
     case overlappingGoModule(String)
     case staleUnlinkedGoModule(String)
@@ -172,6 +179,7 @@ enum ThirdPartyNoticeAudit {
         catalog: ThirdPartyNoticeCatalog,
         goModVersion: String,
         goModModules: [String: String],
+        goModVersionConflicts: [String: [String]] = [:],
         swiftPackageGraph: SwiftPackageGraph
     ) -> ThirdPartyNoticeViolations {
         var violations: [ThirdPartyNoticeViolation] = []
@@ -180,6 +188,10 @@ enum ThirdPartyNoticeAudit {
         }
         if catalog.goVersion != goModVersion {
             violations.append(.goVersionMismatch(expected: goModVersion, actual: catalog.goVersion))
+        }
+        for module in goModVersionConflicts.keys.sorted() {
+            let versions = goModVersionConflicts[module, default: []].sorted()
+            violations.append(.conflictingGoModuleVersions(module: module, versions: versions))
         }
 
         let indexed = indexEntries(catalog.entries, goModVersion: goModVersion, violations: &violations)

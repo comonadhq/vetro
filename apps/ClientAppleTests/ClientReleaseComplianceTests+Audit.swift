@@ -325,6 +325,57 @@ extension ClientReleaseComplianceTests {
         #expect(parsed.modules["example.com/exact"] == "v1.3.0")
         #expect(parsed.modules["example.com/wild"] == nil)
         #expect(parsed.modules["example.com/precedence"] == nil)
+        #expect(parsed.versionConflicts.isEmpty)
+    }
+
+    @Test("go.mod parser and audit reject conflicting effective replacement versions")
+    func goModParserAndAuditRejectConflictingEffectiveReplacementVersions() {
+        let goMod = """
+        module github.com/comonadhq/vetro/tailnet
+
+        go 1.27.4
+
+        require (
+        \texample.com/a v1.0.0
+        \texample.com/b v1.0.0
+        \texample.com/c v1.0.0
+        \texample.com/direct v1.5.0
+        \texample.com/d v1.0.0
+        \texample.com/e v1.0.0
+        )
+
+        replace (
+        \texample.com/a => example.com/fork v1.1.0
+        \texample.com/b => example.com/fork v1.2.0
+        \texample.com/c => example.com/direct v1.4.0
+        \texample.com/d => example.com/same v1.0.0
+        \texample.com/e => example.com/same v1.0.0
+        )
+        """
+        let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
+        #expect(parsed.modules["example.com/same"] == "v1.0.0")
+        #expect(parsed.modules["example.com/fork"] == nil)
+        #expect(parsed.modules["example.com/direct"] == nil)
+        #expect(parsed.versionConflicts["example.com/fork"] == ["v1.1.0", "v1.2.0"])
+        #expect(parsed.versionConflicts["example.com/direct"] == ["v1.4.0", "v1.5.0"])
+
+        let violations = ThirdPartyNoticeAudit.audit(
+            catalog: sampleNoticeCatalog(),
+            goModVersion: "1.27.4",
+            goModModules: parsed.modules,
+            goModVersionConflicts: parsed.versionConflicts,
+            swiftPackageGraph: .empty
+        )
+        #expect(
+            violations.contains(
+                .conflictingGoModuleVersions(module: "example.com/fork", versions: ["v1.1.0", "v1.2.0"])
+            )
+        )
+        #expect(
+            violations.contains(
+                .conflictingGoModuleVersions(module: "example.com/direct", versions: ["v1.4.0", "v1.5.0"])
+            )
+        )
     }
 }
 
