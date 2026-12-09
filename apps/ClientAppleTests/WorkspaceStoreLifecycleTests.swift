@@ -245,6 +245,69 @@ struct WorkspaceStoreLifecycleTests {
         #expect(await base.connectCallCount == 1)
     }
 
+    @Test("Disconnect serializes socket close before a retry dials and preserves replacement state")
+    func serializedTeardownWaitsForOldSocketCloseAndPreservesReplacementState() async throws {
+        let closeGate = LifecycleGate()
+        let firstTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", closeGate: closeGate)
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", priorTransport: firstTransport)
+        let nextIndex = Mutex(0)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = nextIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return index == 1 ? firstTransport : secondTransport
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 54321))
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        let disconnectTask = Task { @MainActor in
+            await store.disconnect(reason: "cancel")
+        }
+        await closeGate.waitUntilEntered()
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio.example.com")
+        let retryTask = Task { @MainActor in
+            try await store.connect(to: host, preferredRoute: cfRoute, replacePendingConnect: true)
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await secondTransport.connectCallCount == 0)
+
+        await closeGate.release()
+        await disconnectTask.value
+        try await retryTask.value
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        #expect(await firstTransport.closeCompleted)
+        #expect(await secondTransport.connectCallCount == 1)
+        #expect(await secondTransport.startedBeforePriorCloseCompleted == false)
+        #expect(store.activeConnectedHostPublicKeyHex == host.publicKeyHex)
+        #expect(store.activeTransportRoute == cfRoute)
+        #expect(store.activeShortAuthenticationString == "654321")
+        await store.disconnect(reason: "test cleanup")
+    }
+
     private func waitUntilMainActor(
         timeout: Duration = .seconds(3),
         condition: @MainActor () -> Bool
@@ -300,93 +363,4 @@ private final class ReloadFailingKeychainBackend: ClientKeychainBackend, Sendabl
             }
         }
     }
-}
-
-private actor LifecycleGate {
-    private var entered = false
-    private var released = false
-    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-
-    func enterAndWait() async {
-        entered = true
-        for waiter in enteredWaiters {
-            waiter.resume()
-        }
-        enteredWaiters.removeAll()
-        if released {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            if released {
-                continuation.resume()
-            } else {
-                releaseWaiters.append(continuation)
-            }
-        }
-    }
-
-    func waitUntilEntered() async {
-        if entered {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            if entered {
-                continuation.resume()
-            } else {
-                enteredWaiters.append(continuation)
-            }
-        }
-    }
-
-    func release() {
-        released = true
-        for waiter in releaseWaiters {
-            waiter.resume()
-        }
-        releaseWaiters.removeAll()
-    }
-}
-
-private actor CountingBaseTransport: ClientTransportSession {
-    private(set) var connectCallCount = 0
-
-    func pair(
-        parameters _: TransportPairingParameters,
-        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
-    ) async throws(NetworkAdapterError) -> String {
-        throw .connectionClosed
-    }
-
-    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        connectCallCount += 1
-        return "111111"
-    }
-
-    func connect(
-        host _: String,
-        port _: UInt16,
-        hostPublicKey _: NoisePublicKey
-    ) async throws(NetworkAdapterError) -> String {
-        connectCallCount += 1
-        return "111111"
-    }
-
-    func connect(
-        host _: String,
-        port _: UInt16,
-        hostPublicKey _: NoisePublicKey,
-        timeoutSeconds _: TimeInterval
-    ) async throws(NetworkAdapterError) -> String {
-        connectCallCount += 1
-        return "111111"
-    }
-
-    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
-
-    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
-        throw .connectionClosed
-    }
-
-    func close() async {}
 }

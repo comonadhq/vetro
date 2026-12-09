@@ -222,3 +222,218 @@ actor RecordingRouteTransport: ClientTransportSession {
         receiveContinuation = nil
     }
 }
+
+actor LifecycleGate {
+    private var entered = false
+    private var released = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func enterAndWait() async {
+        entered = true
+        for waiter in enteredWaiters {
+            waiter.resume()
+        }
+        enteredWaiters.removeAll()
+        if released {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiters.append(continuation)
+            }
+        }
+    }
+
+    func waitUntilEntered() async {
+        if entered {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if entered {
+                continuation.resume()
+            } else {
+                enteredWaiters.append(continuation)
+            }
+        }
+    }
+
+    func release() {
+        released = true
+        for waiter in releaseWaiters {
+            waiter.resume()
+        }
+        releaseWaiters.removeAll()
+    }
+}
+
+actor CountingBaseTransport: ClientTransportSession {
+    private(set) var connectCallCount = 0
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey,
+        timeoutSeconds _: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        throw .connectionClosed
+    }
+
+    func close() async {}
+}
+
+actor GatedCloseSessionTransport: ClientTransportSession {
+    private let welcomeFrame: WireFrame
+    private let closeGate: LifecycleGate?
+    private let priorTransport: GatedCloseSessionTransport?
+    private let pauseWelcome: Bool
+    private var deliveredWelcome = false
+    private var closed = false
+    private var receiveContinuation: CheckedContinuation<Void, Never>?
+    private var welcomeWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var closeCompleted = false
+    private(set) var connectCallCount = 0
+    private(set) var startedBeforePriorCloseCompleted = false
+    private(set) var waitingForWelcome = false
+
+    init(
+        hostName: String,
+        closeGate: LifecycleGate? = nil,
+        priorTransport: GatedCloseSessionTransport? = nil,
+        pauseWelcome: Bool = false
+    ) throws {
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let payload = try ControlMessage.welcome(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            hostName: hostName,
+            displays: [display],
+            inputEnabled: true
+        ).encode()
+        welcomeFrame = try WireFrame(channel: .control, payload: payload)
+        self.closeGate = closeGate
+        self.priorTransport = priorTransport
+        self.pauseWelcome = pauseWelcome
+    }
+
+    func waitUntilAwaitingWelcome() async {
+        if waitingForWelcome {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if waitingForWelcome {
+                continuation.resume()
+            } else {
+                welcomeWaiters.append(continuation)
+            }
+        }
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        await recordDialStart()
+        return "654321"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        await recordDialStart()
+        return "654321"
+    }
+
+    func connect(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        await recordDialStart()
+        return "654321"
+    }
+
+    private func recordDialStart() async {
+        connectCallCount += 1
+        if let priorTransport, !(await priorTransport.closeCompleted) {
+            startedBeforePriorCloseCompleted = true
+        }
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if pauseWelcome {
+            waitingForWelcome = true
+            for waiter in welcomeWaiters {
+                waiter.resume()
+            }
+            welcomeWaiters.removeAll()
+        } else if !deliveredWelcome, !closed {
+            deliveredWelcome = true
+            return welcomeFrame
+        }
+        if !closed {
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if closed || Task.isCancelled {
+                        continuation.resume()
+                    } else {
+                        receiveContinuation = continuation
+                    }
+                }
+            } onCancel: {
+                Task { await self.wakeReceiver() }
+            }
+        }
+        throw .connectionClosed
+    }
+
+    private func wakeReceiver() {
+        receiveContinuation?.resume()
+        receiveContinuation = nil
+    }
+
+    func close() async {
+        closed = true
+        wakeReceiver()
+        if let closeGate {
+            await closeGate.enterAndWait()
+        }
+        closeCompleted = true
+    }
+}

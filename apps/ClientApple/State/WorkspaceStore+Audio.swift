@@ -240,7 +240,7 @@ extension WorkspaceStore {
         }
     }
 
-    func stopClientProductivityForSessionEnd() async {
+    func resetClientProductivitySynchronouslyForSessionEnd() {
         stopAudioLeaseRenewal()
         audioController.resetForSessionEnd()
         cancelDictationSynchronously(reason: .disconnected)
@@ -260,7 +260,13 @@ extension WorkspaceStore {
         productivity.isResourceWatchActive = false
         productivity.latestResourceSnapshot = nil
         clearCareStateForLockOrPolicy()
+    }
+
+    func cancelClientFileDropForSessionEnd(expectedSessionToken: UUID) async {
         await fileDropSender.cancel(failure: .disconnected, sendBulk: nil)
+        guard activeSessionToken == expectedSessionToken else {
+            return
+        }
         if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
         } else if productivity.fileTransferProgress.isActive {

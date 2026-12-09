@@ -165,28 +165,53 @@ extension WorkspaceStore {
         activeConnectDialTask?.cancel()
         activeConnectDialTask = nil
         await drainTask?.value
-        guard activeSessionToken == token else {
+        if activeSessionToken == token {
+            activeSessionToken = UUID()
+            let teardownSessionToken = activeSessionToken
+            sendQueueTail?.cancel()
+            sendQueueTail = nil
+            resetDispatchedInputTracking()
+            receiveLoopTask?.cancel()
+            receiveLoopTask = nil
+            let transportToClose = activeTransport
+            activeTransport = nil
+            sessionStateMachine.close(reason: reason)
+            resetClientProductivitySynchronouslyForSessionEnd()
+            resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+            videoRenderer.resetForNewSession()
+            cursorState.resetCueAndDrag()
+            activeDisplayID = nil
+            activeShortAuthenticationString = nil
+            activeConnectedHostPublicKeyHex = nil
+            activeTransportRoute = nil
+            activeHostAccessLevel = .fullControl
+            let teardownTask = enqueueSerializedTransportTeardown(
+                transport: transportToClose,
+                expectedSessionToken: teardownSessionToken
+            )
+            await teardownTask.value
             return
         }
-        activeSessionToken = UUID()
-        sendQueueTail?.cancel()
-        sendQueueTail = nil
-        resetDispatchedInputTracking()
-        receiveLoopTask?.cancel()
-        receiveLoopTask = nil
-        let transportToClose = activeTransport
-        activeTransport = nil
-        sessionStateMachine.close(reason: reason)
-        await stopClientProductivityForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
-        videoRenderer.resetForNewSession()
-        cursorState.resetCueAndDrag()
-        activeDisplayID = nil
-        activeShortAuthenticationString = nil
-        activeConnectedHostPublicKeyHex = nil
-        activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
-        await transportToClose?.close()
+        await pendingTransportTeardownTask?.value
+    }
+
+    private func enqueueSerializedTransportTeardown(
+        transport: (any ClientTransportSession)?,
+        expectedSessionToken: UUID
+    ) -> Task<Void, Never> {
+        let previousTeardown = pendingTransportTeardownTask
+        pendingTransportTeardownGeneration &+= 1
+        let generation = pendingTransportTeardownGeneration
+        let nextTeardown = Task { @MainActor [weak self] in
+            await previousTeardown?.value
+            await self?.cancelClientFileDropForSessionEnd(expectedSessionToken: expectedSessionToken)
+            await transport?.close()
+            if let self, self.pendingTransportTeardownGeneration == generation {
+                self.pendingTransportTeardownTask = nil
+            }
+        }
+        pendingTransportTeardownTask = nextTeardown
+        return nextTeardown
     }
 
     func tearDownDroppedSession(
@@ -236,8 +261,12 @@ extension WorkspaceStore {
         lastErrorMessage = reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken
-        await stopClientProductivityForSessionEnd()
-        await existing?.close()
+        resetClientProductivitySynchronouslyForSessionEnd()
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: existing,
+            expectedSessionToken: postTearDownToken
+        )
+        await teardownTask.value
         let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
            effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {
