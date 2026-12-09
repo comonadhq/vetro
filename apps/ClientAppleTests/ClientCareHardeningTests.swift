@@ -293,7 +293,9 @@ extension ClientCareTests {
         try await ClientCareTestSupport.waitUntilCareCondition { await transport.isHoldingSend }
 
         let firstClose = Task { await store.closeCareSheet(expectedPreviewID: previewID) }
-        await Task.yield()
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.activeCareSheet == nil
+        }
         let secondClose = await store.closeCareSheet()
         #expect(secondClose == false)
 
