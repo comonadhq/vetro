@@ -81,119 +81,53 @@ enum ClientAppearancePreference: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct OpenSourceLicenseEntry: Equatable, Identifiable, Sendable {
-    let id: String
-    let name: String
-    let license: String
-    let notice: String
-    let licenseText: String
-}
-
 struct AboutSettingsContent: Equatable, Sendable {
     let version: String
     let build: String
     let buildMode: String
-    let licenses: [OpenSourceLicenseEntry]
+    let catalog: ThirdPartyNoticeCatalog
 
-    init(version: String, build: String, buildMode: String) {
+    var primaryLicenses: [ThirdPartyNoticeEntry] {
+        catalog.primaryEntries
+    }
+
+    var thirdPartyNotices: [ThirdPartyNoticeEntry] {
+        catalog.thirdPartyEntries
+    }
+
+    init(
+        version: String,
+        build: String,
+        buildMode: String,
+        catalog: ThirdPartyNoticeCatalog = (try? ThirdPartyNoticeCatalog.load()) ?? .empty
+    ) {
         self.version = version
         self.build = build
         self.buildMode = buildMode
-        licenses = Self.defaultLicenses
+        self.catalog = catalog
     }
 
     static func live(bundle: Bundle = .main) -> Self {
-        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return Self(version: version, build: build, buildMode: ClientRuntimeInfo.statusSummary)
+        let catalog = (try? ThirdPartyNoticeCatalog.load(from: bundle)) ?? .empty
+        return Self(
+            version: version,
+            build: build,
+            buildMode: ClientRuntimeInfo.statusSummary,
+            catalog: catalog
+        )
+    }
+
+    var allAboutPageStrings: [String] {
+        [version, build, buildMode, "Third-Party Licenses", "Go runtime and linked open-source libraries"]
+            + primaryLicenses.flatMap { [$0.name, $0.version, $0.license, $0.notice, $0.licenseText] }
     }
 
     var allVisibleStrings: [String] {
-        [version, build, buildMode] + licenses.flatMap { [$0.name, $0.license, $0.notice, $0.licenseText] }
+        allAboutPageStrings
+            + thirdPartyNotices.flatMap { [$0.name, $0.version, $0.license, $0.notice, $0.licenseText] }
     }
-
-    private static let defaultLicenses: [OpenSourceLicenseEntry] = [
-        OpenSourceLicenseEntry(
-            id: "vetro",
-            name: "Vetro",
-            license: "MIT License",
-            notice: "Open-source remote control suite for Mac, iPhone, and iPad.",
-            licenseText: """
-            MIT License
-
-            Copyright (c) 2026 Comonad Limited
-
-            Permission is hereby granted, free of charge, to any person obtaining a copy \
-            of this software and associated documentation files (the "Software"), to deal \
-            in the Software without restriction, including without limitation the rights \
-            to use, copy, modify, merge, publish, distribute, sublicense, and/or sell \
-            copies of the Software, and to permit persons to whom the Software is \
-            furnished to do so, subject to the following conditions:
-
-            The above copyright notice and this permission notice shall be included in all \
-            copies or substantial portions of the Software.
-
-            THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR \
-            IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, \
-            FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE \
-            AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER \
-            LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, \
-            OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE \
-            SOFTWARE.
-            """
-        ),
-        OpenSourceLicenseEntry(
-            id: "tailscale-go",
-            name: "Tailscale Core",
-            license: "BSD 3-Clause License",
-            notice: "Embedded peer-to-peer tailnet routing and WireGuard transport.",
-            licenseText: """
-            BSD 3-Clause License
-
-            Copyright (c) 2020 Tailscale Inc & contributors.
-
-            Redistribution and use in source and binary forms, with or without \
-            modification, are permitted provided that the following conditions are met:
-
-            1. Redistributions of source code must retain the above copyright notice, this \
-            list of conditions and the following disclaimer.
-
-            2. Redistributions in binary form must reproduce the above copyright notice, \
-            this list of conditions and the following disclaimer in the documentation \
-            and/or other materials provided with the distribution.
-
-            3. Neither the name of the copyright holder nor the names of its \
-            contributors may be used to endorse or promote products derived from \
-            this software without specific prior written permission.
-
-            THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" \
-            AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE \
-            IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE \
-            DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE \
-            FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL \
-            DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR \
-            SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER \
-            CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, \
-            OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE \
-            OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-            """
-        ),
-        OpenSourceLicenseEntry(
-            id: "noise-protocol",
-            name: "Noise Protocol Framework",
-            license: "Public Domain",
-            notice: "End-to-end encrypted IKpsk2 handshake and session transport.",
-            licenseText: """
-            Public Domain
-
-            The Noise Protocol Framework specification is placed in the public domain \
-            by Trevor Perrin and contributors.
-
-            Vetro implements the Noise_IKpsk2 handshake and session transport cipher \
-            using Apple CryptoKit primitives.
-            """
-        )
-    ]
 }
 
 enum SettingsIndex {
@@ -271,7 +205,7 @@ enum SettingsIndex {
             subtitle: nil,
             systemImage: "info.circle.fill",
             tint: .gray,
-            keywords: ["Version", "Build", "Licenses", "Open Source"]
+            keywords: ["Version", "Build", "Licenses", "Licences", "Third-Party", "Notices", "Open Source"]
         )
     ]
 

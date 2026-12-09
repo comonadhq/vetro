@@ -32,6 +32,7 @@
         case settingsPlan = "settings-plan"
         case settingsDiagnostics = "settings-diagnostics"
         case settingsAbout = "settings-about"
+        case settingsNotices = "settings-notices"
         case macs
         case macDetails = "mac-details"
         case tailscalePage = "tailscale-page"
@@ -96,6 +97,7 @@
             case .settingsPlan: SettingsFixture.plan
             case .settingsDiagnostics: SettingsFixture.diagnostics
             case .settingsAbout: SettingsFixture.about
+            case .settingsNotices: SettingsFixture.notices
             case .macs: MacsFixture.list
             case .macDetails: MacsFixture.details
             case .tailscalePage: TailnetFixture.page

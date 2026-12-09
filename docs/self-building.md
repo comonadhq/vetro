@@ -40,7 +40,7 @@ The script builds the macOS, iOS and iOS Simulator slices into `Packages/VetroTa
 
 `project.yml` links that path into both apps. So the xcframework must exist before you run `xcodegen generate --project apps`. The package tests (`swift test --package-path Packages/VetroTailnet`) also need it.
 
-The script builds with the Go build tags in `Packages/VetroTailnet/go/build-tags`. That file holds one comma-separated line, `ts_omit_logtail,ts_omit_cachenetmap,ts_omit_favorites,ts_omit_serviceclientprefs`. Each tag removes a feature that writes plaintext to the state directory, such as the node log buffer and the netmap cache. When the build does not have one of these tags, the node does not start.
+The script builds with the Go build tags in `Packages/VetroTailnet/go/build-tags`. That file holds one comma-separated line, `ts_omit_logtail,ts_omit_cachenetmap,ts_omit_favorites,ts_omit_serviceclientprefs,ts_omit_webclient`. The first four tags remove features that write plaintext to the state directory, such as the node log buffer and the netmap cache. When the build does not have those four tags, the node does not start. The `ts_omit_webclient` tag removes the unused prebuilt Tailscale web client assets.
 
 The build keeps Tailnet Lock, so on a locked tailnet the node examines the key signature of each peer. On such a tailnet, `tsnet` writes public Tailnet Lock data in plaintext under `tka-profiles/` in the state directory. That data holds the public lock keys, the disablement values and the state IDs. It holds no node name and no tailnet address.
 

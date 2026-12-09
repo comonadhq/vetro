@@ -65,7 +65,7 @@ It also maps the criteria of B10/S1 to automated controls.
 - Before each start, the node turns on `TS_NO_LOGS_NO_SUPPORT` (`prepareNodeEnvironment` in `Packages/VetroTailnet/go/node/node.go`).
 - Before each start, the node also unsets `TS_AUTHKEY`, `TS_AUTH_KEY`, `TS_CLIENT_SECRET`, `TS_CLIENT_ID`, `TS_ID_TOKEN` and `TS_AUDIENCE`.
 - The node sets `Logf` and `UserLogf` of its `tsnet.Server` to `logger.Discard` (`New` in `Packages/VetroTailnet/go/node/node.go`).
-- The file `Packages/VetroTailnet/go/build-tags` holds the Go build tags of the node: `ts_omit_logtail`, `ts_omit_cachenetmap`, `ts_omit_favorites` and `ts_omit_serviceclientprefs`. The xcframework build, the Go tests and CI read the tags from that file.
+- The file `Packages/VetroTailnet/go/build-tags` holds the Go build tags of the node: `ts_omit_logtail`, `ts_omit_cachenetmap`, `ts_omit_favorites`, `ts_omit_serviceclientprefs`, and `ts_omit_webclient`. The xcframework build, the Go tests and CI read the tags from that file.
 - `ts_omit_logtail` removes the logtail feature, so `tsnet` writes no log buffer (`tailscaled.log1.txt`, `tailscaled.log2.txt`) and no `tailscaled.log.conf` (`startLogger` in `tailscale.com/tsnet` v1.106.3).
 - `ts_omit_cachenetmap` removes the netmap disk cache. With that feature, a grant of `NodeAttrCacheNetworkMaps` makes `tsnet` write the netmap as plain JSON under `profile-data/<id>/netmap-cache/`.
 - That netmap holds the node name, the peer names, the tailnet addresses and the login names (`writeNetmapToDiskLockedWithPeers` in `tailscale.com/ipn/ipnlocal` v1.106.3).

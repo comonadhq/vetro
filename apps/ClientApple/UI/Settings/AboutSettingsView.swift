@@ -4,7 +4,8 @@ private let palette = KitPalette.standard
 
 struct AboutSettingsView: View {
     var content: AboutSettingsContent = .live()
-    @State private var selectedLicense: OpenSourceLicenseEntry?
+    var onOpenThirdPartyNotices: () -> Void = {}
+    @State private var selectedLicense: ThirdPartyNoticeEntry?
 
     var body: some View {
         KitScrollPage {
@@ -33,14 +34,14 @@ struct AboutSettingsView: View {
             }
 
             KitSection(header: "Open-Source Licenses") {
-                ForEach(content.licenses) { entry in
+                ForEach(content.primaryLicenses) { entry in
                     KitRow(
                         title: entry.name,
                         subtitle: entry.notice,
                         action: { selectedLicense = entry },
                         trailing: {
                             HStack(spacing: 6) {
-                                Text(entry.license)
+                                Text(verbatim: entry.license)
                                     .font(.subheadline)
                                     .foregroundStyle(palette.textSecondary.color)
                                 Image(systemName: "chevron.forward")
@@ -51,26 +52,26 @@ struct AboutSettingsView: View {
                         }
                     )
                 }
+                KitRow(
+                    title: "Third-Party Licenses",
+                    subtitle: "Go runtime and linked open-source libraries",
+                    action: onOpenThirdPartyNotices,
+                    trailing: {
+                        HStack(spacing: 6) {
+                            Text("\(content.thirdPartyNotices.count)")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(palette.textSecondary.color)
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(palette.textSecondary.color)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                )
             }
         }
         .sheet(item: $selectedLicense) { entry in
-            KitSheet(
-                title: entry.name,
-                subtitle: entry.license,
-                onClose: { selectedLicense = nil },
-                content: {
-                    KitScrollPage {
-                        KitCard {
-                            Text(entry.licenseText)
-                                .font(.footnote)
-                                .foregroundStyle(palette.textPrimary.color)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(KitMetrics.rowInset)
-                        }
-                    }
-                }
-            )
+            ThirdPartyNoticeDetailSheet(entry: entry, onClose: { selectedLicense = nil })
         }
     }
 }
