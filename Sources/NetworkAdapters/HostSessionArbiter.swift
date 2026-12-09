@@ -188,7 +188,8 @@ public actor HostSessionArbiter {
 
     struct QueuedHostControlSend {
         let frame: WireFrame
-        let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
+        let continuation: CheckedContinuation<Result<Bool, NetworkAdapterError>, Never>?
+        let isAuthorized: (@Sendable () -> Bool)?
     }
 
     struct PendingHandshake {
@@ -456,32 +457,27 @@ public actor HostSessionArbiter {
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        _ = try await sendFrameIfAuthorized(frame, forSession: sessionID, isAuthorized: nil)
+    }
+
+    public func sendFrameIfAuthorized(
+        _ frame: WireFrame,
+        forSession sessionID: UUID? = nil,
+        isAuthorized: (@Sendable () -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
         guard let active = activeConnection,
               sessionID == nil || active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            throw .connectionClosed
-        }
+        else { throw .connectionClosed }
         if frame.channel.webSocketLane == .media {
             if let mediaSender = active.mediaSender {
                 await mediaSender.enqueueMediaFrame(frame)
             } else {
                 try await enqueueQuicMediaFrame(frame, forSession: active.id)
             }
-            return
+            return true
         }
-        try await enqueueHostControlFrame(frame, forSession: active.id)
-    }
-
-    public func flushAudio(forSession sessionID: UUID? = nil) async {
-        guard let active = activeConnection, sessionID == nil || active.id == sessionID else {
-            return
-        }
-        if let mediaSender = active.mediaSender {
-            await mediaSender.flushAudio()
-        } else {
-            flushQuicAudio(forSession: active.id)
-        }
+        return try await enqueueHostControlFrame(frame, forSession: active.id, isAuthorized: isAuthorized)
     }
 
     public func stopAll() async {

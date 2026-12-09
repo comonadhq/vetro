@@ -178,7 +178,7 @@ struct HostCareAuthorityHardeningTests {
         )
         #expect(await auditLog.waitUntilEntered())
 
-        controller.care.previewEpoch &+= 1
+        controller.care.authorityGate.bumpPreviewEpoch()
         auditLog.releaseGate()
 
         let reply = try await receiveControl(on: client)

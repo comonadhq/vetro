@@ -11,8 +11,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        care.previewEpoch &+= 1
-        let expectedEpoch = care.previewEpoch
+        let expectedEpoch = care.authorityGate.bumpPreviewEpoch()
         let cleanupWorker = care.cleanup
         let sessionID = peer.sessionID
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -46,12 +45,125 @@ extension HostSessionController {
                 denials: denials,
                 result: .done
             ),
-            grant: grant,
-            expectedEpoch: expectedEpoch,
+            context: AuthorizedCareReplyContext(
+                message: .carePreview(.cleanup(outcome.payload)),
+                preview: outcome.preview,
+                grant: grant,
+                expectedEpoch: expectedEpoch
+            ),
             peer: peer
+        )
+    }
+
+    func authorizeCareReadRequest(
+        action: CareActionKind,
+        requestID: UUID,
+        peer: CareSessionPeer
+    ) async -> CareConfirmGrant? {
+        guard await verifyCareActionAllowed(
+            action: action,
+            requestID: requestID,
+            previewID: nil,
+            peer: peer
+        ) else {
+            return nil
+        }
+        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
+            await refuseAndAuditCareAction(
+                action: action,
+                status: .refusedViewOnly,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return nil
+        }
+        return grant
+    }
+
+    struct AuthorizedCareReplyContext {
+        let message: ControlMessage
+        let preview: CarePreview?
+        let grant: CareConfirmGrant
+        let expectedEpoch: UInt64?
+
+        init(
+            message: ControlMessage,
+            preview: CarePreview? = nil,
+            grant: CareConfirmGrant,
+            expectedEpoch: UInt64? = nil
         ) {
-            care.previewLedger.record(outcome.preview)
-            await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
+            self.message = message
+            self.preview = preview
+            self.grant = grant
+            self.expectedEpoch = expectedEpoch
+        }
+    }
+
+    func commitAuditedCareReply(
+        _ summary: CareAuditSummary,
+        context: AuthorizedCareReplyContext,
+        peer: CareSessionPeer
+    ) async {
+        let auditOK = await recordCareAudit(summary, peer: peer)
+        guard auditOK else {
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: .failed
+                ),
+                peer: peer
+            )
+            return
+        }
+        if let refusalStatus = careAuthorityRefusalStatus(
+            for: peer.sessionID,
+            grant: context.grant,
+            expectedEpoch: context.expectedEpoch
+        ) {
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: refusalStatus
+                ),
+                peer: peer
+            )
+            return
+        }
+        if let preview = context.preview {
+            care.previewLedger.record(preview)
+        }
+        let gate = care.authorityGate
+        let grant = context.grant
+        let expectedEpoch = context.expectedEpoch
+        let sent = await sendCareMessage(
+            context.message,
+            peer: peer,
+            isAuthorized: { gate.isValid(grant, expectedEpoch: expectedEpoch) }
+        )
+        if !sent {
+            if let preview = context.preview,
+               care.previewLedger.latestPreview?.previewID == preview.previewID {
+                care.previewLedger.clear(forSession: peer.sessionID)
+            }
+            let status = careAuthorityRefusalStatus(
+                for: peer.sessionID,
+                grant: grant,
+                expectedEpoch: expectedEpoch
+            ) ?? .refusedViewOnly
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: status
+                ),
+                peer: peer
+            )
         }
     }
 

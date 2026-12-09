@@ -328,15 +328,18 @@ extension HostSessionArbiter {
         enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID)
     }
 
-    func enqueueHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) async throws(NetworkAdapterError) {
+    func enqueueHostControlFrame(
+        _ frame: WireFrame,
+        forSession sessionID: UUID,
+        isAuthorized: (@Sendable () -> Bool)? = nil
+    ) async throws(NetworkAdapterError) -> Bool {
         guard let active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            throw .connectionClosed
-        }
+        else { throw .connectionClosed }
+        if let isAuthorized, !isAuthorized() { return false }
         ensureControlWriter(for: sessionID)
-        let result: Result<Void, NetworkAdapterError> = await withCheckedContinuation { continuation in
+        let result: Result<Bool, NetworkAdapterError> = await withCheckedContinuation { continuation in
             guard let current = activeConnection,
                   current.id == sessionID,
                   isTailscaleConnectionAllowedSynchronously(current)
@@ -344,28 +347,25 @@ extension HostSessionArbiter {
                 continuation.resume(returning: .failure(.connectionClosed))
                 return
             }
-            controlSendQueues[sessionID, default: []].append(
-                QueuedHostControlSend(frame: frame, continuation: continuation)
-            )
+            if let isAuthorized, !isAuthorized() {
+                continuation.resume(returning: .success(false))
+                return
+            }
+            let queued = QueuedHostControlSend(frame: frame, continuation: continuation, isAuthorized: isAuthorized)
+            controlSendQueues[sessionID, default: []].append(queued)
             resumeControlSendWaiter(for: sessionID)
         }
-        switch result {
-        case .success:
-            return
-        case let .failure(error):
-            throw error
-        }
+        return try result.get()
     }
 
     func enqueueFireAndForgetHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) {
         guard let active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            return
-        }
+        else { return }
         ensureControlWriter(for: sessionID)
-        controlSendQueues[sessionID, default: []].append(QueuedHostControlSend(frame: frame, continuation: nil))
+        let queued = QueuedHostControlSend(frame: frame, continuation: nil, isAuthorized: nil)
+        controlSendQueues[sessionID, default: []].append(queued)
         resumeControlSendWaiter(for: sessionID)
     }
 
@@ -400,8 +400,12 @@ extension HostSessionArbiter {
             guard let item = await nextQueuedHostControlSend(for: sessionID) else {
                 return
             }
+            if let isAuthorized = item.isAuthorized, !isAuthorized() {
+                item.continuation?.resume(returning: .success(false))
+                continue
+            }
             let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
-            item.continuation?.resume(returning: result)
+            item.continuation?.resume(returning: result.map { true })
             if case let .failure(error) = result {
                 await terminateSession(sessionID, cause: error)
                 return
@@ -466,7 +470,7 @@ extension HostSessionArbiter {
                 return first
             }
             if let mediaFrame = dequeueQuicMediaFrame(for: sessionID) {
-                return QueuedHostControlSend(frame: mediaFrame, continuation: nil)
+                return QueuedHostControlSend(frame: mediaFrame, continuation: nil, isAuthorized: nil)
             }
             guard activeConnection?.id == sessionID else {
                 return nil

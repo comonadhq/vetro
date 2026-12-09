@@ -76,7 +76,6 @@ struct HostCareState {
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
     var previewLedger = CarePreviewLedger()
-    var previewEpoch: UInt64 = 0
 
     init(services: HostCareServices = HostCareServices(), enableBonjour: Bool = false) {
         let resolvedHome = services.homeDirectoryPath

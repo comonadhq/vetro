@@ -19,6 +19,15 @@ struct SessionInstallRequest: Sendable {
 }
 
 extension HostSessionArbiter {
+    public func flushAudio(forSession sessionID: UUID? = nil) async {
+        guard let active = activeConnection, sessionID == nil || active.id == sessionID else { return }
+        if let mediaSender = active.mediaSender {
+            await mediaSender.flushAudio()
+        } else {
+            flushQuicAudio(forSession: active.id)
+        }
+    }
+
     func runActiveSessionLoop(session: AuthenticatedPeerSession, on channel: any HostSessionWireChannel) async {
         guard let active = activeConnection, active.id == session.sessionID, active.channel === channel else {
             return

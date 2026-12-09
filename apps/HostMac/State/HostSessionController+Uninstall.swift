@@ -34,11 +34,9 @@ extension HostSessionController {
                 paths: list.apps.map(\.bundlePath),
                 result: .done
             ),
-            grant: grant,
+            context: AuthorizedCareReplyContext(message: .careAppList(list), grant: grant),
             peer: peer
-        ) {
-            await sendCareMessage(.careAppList(list), peer: peer)
-        }
+        )
     }
 
     func handleRequestUninstallPreview(requestID: UUID, bundlePath: String, peer: CareSessionPeer) async {
@@ -49,8 +47,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        care.previewEpoch &+= 1
-        let expectedEpoch = care.previewEpoch
+        let expectedEpoch = care.authorityGate.bumpPreviewEpoch()
         let uninstallWorker = care.uninstall
         let sessionID = peer.sessionID
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -185,13 +182,14 @@ extension HostSessionController {
                     paths: [previewOutcome.payload.bundlePath],
                     result: .done
                 ),
-                grant: grant,
-                expectedEpoch: expectedEpoch,
+                context: AuthorizedCareReplyContext(
+                    message: .carePreview(.uninstall(previewOutcome.payload)),
+                    preview: previewOutcome.preview,
+                    grant: grant,
+                    expectedEpoch: expectedEpoch
+                ),
                 peer: peer
-            ) {
-                care.previewLedger.record(previewOutcome.preview)
-                await sendCareMessage(.carePreview(.uninstall(previewOutcome.payload)), peer: peer)
-            }
+            )
         }
     }
 }

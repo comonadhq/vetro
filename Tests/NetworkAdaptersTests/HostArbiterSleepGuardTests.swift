@@ -352,4 +352,72 @@ private extension HostArbiterSleepGuardTests {
         }
         #expect(check())
     }
+
+    @Test("Queued control frame is dropped by Host control writer when authorization revokes before send")
+    func queuedControlFrameIsDroppedWhenAuthorizationRevokesBeforeSend() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let client = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await h.arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
+
+        let firstWriteEntered = LockedBox(false)
+        let releaseFirstWrite = LockedBox(false)
+        let interceptedFirst = LockedBox(false)
+        await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            let isFirst = interceptedFirst.withLock { already -> Bool in
+                if already { return false }
+                already = true
+                return true
+            }
+            if isFirst {
+                firstWriteEntered.withLock { $0 = true }
+                let deadline = ContinuousClock.now + .seconds(3)
+                while !releaseFirstWrite.withLock({ $0 }), ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            try await proceed()
+        }
+
+        let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 42).encode())
+        let firstTask = Task { try await h.arbiter.sendFrame(pingFrame, forSession: sessionID) }
+        try await awaitNegotiatedSession(in: { firstWriteEntered.withLock { $0 } })
+
+        let authorized = LockedBox(true)
+        let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
+        let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
+        let listTask = Task {
+            try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) { authorized.withLock { $0 } }
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        authorized.withLock { $0 = false }
+        releaseFirstWrite.withLock { $0 = true }
+
+        try await firstTask.value
+        #expect(try await listTask.value == false)
+
+        let refusalID = UUID()
+        let refusal = try CareActionResult(
+            requestID: refusalID, previewID: nil, action: .listApps, status: .refusedViewOnly
+        )
+        let refusalFrame = try WireFrame(channel: .control, payload: ControlMessage.careActionResult(refusal).encode())
+        try await h.arbiter.sendFrame(refusalFrame, forSession: sessionID)
+
+        let msg1 = try await ControlMessage.decode(client.receiveFrame().payload)
+        let msg2 = try await ControlMessage.decode(client.receiveFrame().payload)
+        if case .ping(timestampMs: 42) = msg1 {} else { Issue.record("Expected ping, got \(msg1)") }
+        guard case let .careActionResult(receivedRefusal) = msg2 else {
+            Issue.record("Expected refusal instead of revoked app list, got \(msg2)")
+            return
+        }
+        #expect(receivedRefusal.requestID == refusalID)
+        #expect(receivedRefusal.status == .refusedViewOnly)
+    }
 }

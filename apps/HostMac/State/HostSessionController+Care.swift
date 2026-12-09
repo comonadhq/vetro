@@ -12,6 +12,7 @@ final class HostCareAuthorityGate: Sendable {
     private struct State {
         var authorizedSessionID: UUID?
         var generation: UInt64 = 0
+        var previewEpoch: UInt64 = 0
     }
 
     private let state = Mutex<State>(State())
@@ -30,11 +31,24 @@ final class HostCareAuthorityGate: Sendable {
             if let sessionID, current.authorizedSessionID != sessionID {
                 return
             }
+            current.previewEpoch &+= 1
             if current.authorizedSessionID != nil {
                 current.generation &+= 1
                 current.authorizedSessionID = nil
             }
         }
+    }
+
+    @discardableResult
+    func bumpPreviewEpoch() -> UInt64 {
+        state.withLock { current in
+            current.previewEpoch &+= 1
+            return current.previewEpoch
+        }
+    }
+
+    func currentPreviewEpoch() -> UInt64 {
+        state.withLock { $0.previewEpoch }
     }
 
     func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
@@ -46,9 +60,17 @@ final class HostCareAuthorityGate: Sendable {
         }
     }
 
-    func isValid(_ grant: CareConfirmGrant) -> Bool {
+    func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
         state.withLock { current in
-            current.authorizedSessionID == grant.sessionID && current.generation == grant.generation
+            guard current.authorizedSessionID == grant.sessionID,
+                  current.generation == grant.generation
+            else {
+                return false
+            }
+            if let expectedEpoch, current.previewEpoch != expectedEpoch {
+                return false
+            }
+            return true
         }
     }
 
@@ -80,7 +102,6 @@ extension HostSessionController {
 
     func disarmAndClearCareState(forSession sessionID: UUID? = nil) {
         care.authorityGate.disarm(ifMatching: sessionID)
-        care.previewEpoch &+= 1
         care.previewLedger.clear(forSession: sessionID)
     }
 
@@ -132,7 +153,7 @@ extension HostSessionController {
         if let grant, !care.authorityGate.isValid(grant) {
             return .refusedViewOnly
         }
-        if let expectedEpoch, care.previewEpoch != expectedEpoch {
+        if let expectedEpoch, care.authorityGate.currentPreviewEpoch() != expectedEpoch {
             return .refusedStalePreview
         }
         return nil
@@ -369,13 +390,22 @@ extension HostSessionController {
         return token
     }
 
-    func sendCareMessage(_ message: ControlMessage, peer: CareSessionPeer) async {
+    @discardableResult
+    func sendCareMessage(
+        _ message: ControlMessage,
+        peer: CareSessionPeer,
+        isAuthorized: (@Sendable () -> Bool)? = nil
+    ) async -> Bool {
         guard let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
-            return
+            return false
         }
-        try? await peer.host.sendFrame(frame, forSession: peer.sessionID)
+        return await (try? peer.host.sendFrameIfAuthorized(
+            frame,
+            forSession: peer.sessionID,
+            isAuthorized: isAuthorized
+        )) ?? false
     }
 
     func sendCareResult(_ result: CareActionResult?, peer: CareSessionPeer) async {
@@ -383,71 +413,6 @@ extension HostSessionController {
             return
         }
         await sendCareMessage(.careActionResult(result), peer: peer)
-    }
-
-    func authorizeCareReadRequest(
-        action: CareActionKind,
-        requestID: UUID,
-        peer: CareSessionPeer
-    ) async -> CareConfirmGrant? {
-        guard await verifyCareActionAllowed(
-            action: action,
-            requestID: requestID,
-            previewID: nil,
-            peer: peer
-        ) else {
-            return nil
-        }
-        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
-            await refuseAndAuditCareAction(
-                action: action,
-                status: .refusedViewOnly,
-                requestID: requestID,
-                previewID: nil,
-                peer: peer
-            )
-            return nil
-        }
-        return grant
-    }
-
-    func commitAuditedCareReply(
-        _ summary: CareAuditSummary,
-        grant: CareConfirmGrant,
-        expectedEpoch: UInt64? = nil,
-        peer: CareSessionPeer,
-        deliver: @MainActor () async -> Void
-    ) async {
-        let auditOK = await recordCareAudit(summary, peer: peer)
-        guard auditOK else {
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: .failed
-                ),
-                peer: peer
-            )
-            return
-        }
-        if let refusalStatus = careAuthorityRefusalStatus(
-            for: peer.sessionID,
-            grant: grant,
-            expectedEpoch: expectedEpoch
-        ) {
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: refusalStatus
-                ),
-                peer: peer
-            )
-            return
-        }
-        await deliver()
     }
 
     func refuseAndAuditCareAction(
