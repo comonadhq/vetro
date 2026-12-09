@@ -151,7 +151,7 @@ struct ClientCloudflareSettingsTests {
     }
 
     @Test("Connection Check host-scoped cancel and result filtering isolate concurrent Macs")
-    func connectionCheckIsolatesResultsAndCancelByHost() async throws {
+    func connectionCheckIsolatesResultsAndCancelByHost() async {
         let probeGate = LifecycleGate()
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -375,6 +375,7 @@ private actor CellularDialRecordingTransport: ClientTransportSession {
     private var deliveredWelcome = false
     private var closed = false
     private var lanPauseContinuation: CheckedContinuation<Void, Never>?
+    private var receiveContinuation: CheckedContinuation<Void, Never>?
     private var lanEnteredWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var lanDialCount = 0
     private(set) var dualWSSDialCount = 0
@@ -464,12 +465,31 @@ private actor CellularDialRecordingTransport: ClientTransportSession {
             deliveredWelcome = true
             return welcomeFrame
         }
+        if !closed {
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if closed || Task.isCancelled {
+                        continuation.resume()
+                    } else {
+                        receiveContinuation = continuation
+                    }
+                }
+            } onCancel: {
+                Task { await self.wakeReceiver() }
+            }
+        }
         throw .connectionClosed
+    }
+
+    private func wakeReceiver() {
+        receiveContinuation?.resume()
+        receiveContinuation = nil
     }
 
     func close() async {
         closed = true
         lanPauseContinuation?.resume()
         lanPauseContinuation = nil
+        wakeReceiver()
     }
 }

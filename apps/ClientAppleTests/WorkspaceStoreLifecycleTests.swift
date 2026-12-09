@@ -18,35 +18,13 @@ struct WorkspaceStoreLifecycleTests {
         let firstTransport = GatedPairingTransport(pairError: nil, pauseConnect: true, pauseWelcome: true)
         let secondTransport = GatedPairingTransport(pairError: nil, pauseConnect: true, pauseWelcome: true)
         let thirdTransport = GatedPairingTransport(pairError: nil, pauseConnect: false, pauseWelcome: true)
-        let transports = [firstTransport, secondTransport, thirdTransport]
-        let nextIndex = Mutex(0)
-        let store = WorkspaceStore(
+        let store = makeSequenceStore(
+            keychain: keychain,
             hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false,
-            transportFactory: { _ in
-                let index = nextIndex.withLock { current in
-                    let selected = min(current, transports.count - 1)
-                    current += 1
-                    return selected
-                }
-                return transports[index]
-            }
+            transports: [firstTransport, secondTransport, thirdTransport]
         )
-        let firstHost = PairedHostRecord(
-            hostName: "First Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
-        let secondHost = PairedHostRecord(
-            hostName: "Second Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54322"],
-            pairedAtUnixSeconds: 200,
-            lastConnectedAtUnixSeconds: nil
-        )
+        let firstHost = makeHost("First Mac", endpoints: ["lan://127.0.0.1:54321"], pairedAt: 100)
+        let secondHost = makeHost("Second Mac", endpoints: ["lan://127.0.0.1:54322"], pairedAt: 200)
         try await hostStore.saveHost(firstHost)
         try await hostStore.saveHost(secondHost)
         await store.loadPairedHosts()
@@ -120,35 +98,13 @@ struct WorkspaceStoreLifecycleTests {
         let hostStore = PairedHostStore(backend: keychain)
         let firstTransport = GatedOrderTransport(pauseFirstInput: true)
         let secondTransport = GatedOrderTransport(pauseFirstInput: false)
-        let transports = [firstTransport, secondTransport]
-        let nextIndex = Mutex(0)
-        let store = WorkspaceStore(
+        let store = makeSequenceStore(
+            keychain: keychain,
             hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            enableBonjour: false,
-            transportFactory: { _ in
-                let index = nextIndex.withLock { current in
-                    let selected = min(current, transports.count - 1)
-                    current += 1
-                    return selected
-                }
-                return transports[index]
-            }
+            transports: [firstTransport, secondTransport]
         )
-        let firstHost = PairedHostRecord(
-            hostName: "First Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
-        let secondHost = PairedHostRecord(
-            hostName: "Second Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54322"],
-            pairedAtUnixSeconds: 200,
-            lastConnectedAtUnixSeconds: nil
-        )
+        let firstHost = makeHost("First Mac", endpoints: ["lan://127.0.0.1:54321"], pairedAt: 100)
+        let secondHost = makeHost("Second Mac", endpoints: ["lan://127.0.0.1:54322"], pairedAt: 200)
         try await hostStore.saveHost(firstHost)
         try await hostStore.saveHost(secondHost)
         await store.loadPairedHosts()
@@ -194,6 +150,62 @@ struct WorkspaceStoreLifecycleTests {
         #expect(weakServer == nil)
     }
 
+    private func makeSequenceStore(
+        keychain: InMemoryClientKeychainBackend,
+        hostStore: PairedHostStore,
+        transports: [any ClientTransportSession],
+        entitlementAdapter: StoreKitEntitlementAdapter = StoreKitEntitlementAdapter()
+    ) -> WorkspaceStore {
+        let nextIndex = Mutex(0)
+        return WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: entitlementAdapter,
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = nextIndex.withLock { current -> Int in
+                    let selected = min(current, transports.count - 1)
+                    current += 1
+                    return selected
+                }
+                return transports[index]
+            },
+            networkPathMonitor: nil
+        )
+    }
+
+    private func makeHost(
+        _ name: String,
+        endpoints: [String],
+        pairedAt: Int64 = 100,
+        publicKeyHex: String = NoisePrivateKey().publicKey.hexString
+    ) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: name,
+            publicKeyHex: publicKeyHex,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: pairedAt,
+            lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    private func waitUntilMainActor(
+        timeout: Duration = .seconds(3),
+        condition: @MainActor () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                Issue.record("Timed out waiting for lifecycle condition")
+                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+}
+
+extension WorkspaceStoreLifecycleTests {
     @Test("Closing TailnetPathTransportSession while path.use is suspended prevents opening the backend")
     func closedTailnetTransportRejectsLateDialBeforeOpeningBackend() async throws {
         let closeGate = LifecycleGate()
@@ -250,32 +262,16 @@ struct WorkspaceStoreLifecycleTests {
         let closeGate = LifecycleGate()
         let firstTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", closeGate: closeGate)
         let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", priorTransport: firstTransport)
-        let nextIndex = Mutex(0)
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        let store = WorkspaceStore(
+        let store = makeSequenceStore(
+            keychain: keychain,
             hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            transportFactory: { _ in
-                let index = nextIndex.withLock { current -> Int in
-                    current += 1
-                    return current
-                }
-                return index == 1 ? firstTransport : secondTransport
-            },
-            networkPathMonitor: nil
+            transports: [firstTransport, secondTransport],
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
         )
         await store.refreshEntitlement()
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
+        let host = makeHost("Studio Mac", endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"])
         try await hostStore.saveHost(host)
         await store.loadPairedHosts()
 
@@ -318,45 +314,17 @@ struct WorkspaceStoreLifecycleTests {
             closeGate: closeGate
         )
         let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac")
-        let nextIndex = Mutex(0)
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        let billingClient = CountingStoreKitClient()
-        let personalExpiry = Date(timeIntervalSince1970: 1_900_000_000)
-        billingClient.setVerifiedEntitlements([
-            VerifiedEntitlement(
-                productID: StoreKitProductID.personalYearly.rawValue,
-                expirationDate: personalExpiry
-            )
-        ])
-        let adapter = StoreKitEntitlementAdapter(
-            entitlementMode: .storeKitManaged,
-            billingClient: billingClient,
-            currentDate: { Date(timeIntervalSince1970: 1_800_000_000) }
-        )
-        let store = WorkspaceStore(
+        let (billingClient, adapter) = makePersonalBillingAdapter()
+        let store = makeSequenceStore(
+            keychain: keychain,
             hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: adapter,
-            enableBonjour: false,
-            transportFactory: { _ in
-                let index = nextIndex.withLock { current -> Int in
-                    current += 1
-                    return current
-                }
-                return index == 1 ? firstTransport : secondTransport
-            },
-            networkPathMonitor: nil
+            transports: [firstTransport, secondTransport],
+            entitlementAdapter: adapter
         )
         await store.refreshEntitlement()
-        let host = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"],
-            pairedAtUnixSeconds: 100,
-            lastConnectedAtUnixSeconds: nil
-        )
+        let host = makeHost("Studio Mac", endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"])
         try await hostStore.saveHost(host)
         await store.loadPairedHosts()
 
@@ -393,18 +361,96 @@ struct WorkspaceStoreLifecycleTests {
         await store.disconnect(reason: "test cleanup")
     }
 
-    private func waitUntilMainActor(
-        timeout: Duration = .seconds(3),
-        condition: @MainActor () -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition() {
-            if ContinuousClock.now >= deadline {
-                Issue.record("Timed out waiting for lifecycle condition")
-                throw ProtocolError.invalidState(expected: "condition true", actual: "timeout")
-            }
-            try await Task.sleep(for: .milliseconds(10))
+    @Test("Explicit replacement while awaiting Welcome closes the pending transport and connects")
+    func explicitReplacementWhileAwaitingWelcomeClosesOldTransportAndConnects() async throws {
+        let firstTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", pauseWelcome: true)
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", priorTransport: firstTransport)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = makeSequenceStore(
+            keychain: keychain,
+            hostStore: hostStore,
+            transports: [firstTransport, secondTransport],
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
+        )
+        await store.refreshEntitlement()
+        let host = makeHost("Studio Mac", endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"])
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 54321))
+        await firstTransport.waitUntilAwaitingWelcome()
+        #expect(store.operationState == .connecting)
+        #expect(store.connectionState == .connecting(hostName: "Studio Mac"))
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio.example.com")
+        try await store.connect(to: host, preferredRoute: cfRoute, replacePendingConnect: true)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        #expect(await firstTransport.closeCompleted)
+        #expect(await secondTransport.connectCallCount == 1)
+        #expect(await secondTransport.startedBeforePriorCloseCompleted == false)
+        #expect(store.activeTransportRoute == cfRoute)
+        #expect(store.operationState == .idle)
+        await store.disconnect(reason: "test cleanup")
+    }
+
+    @Test("Explicit connect replacement is rejected while pairing is in progress")
+    func explicitReplacementRejectsWhilePairingIsInProgress() async throws {
+        let pairingTransport = GatedPairingTransport(pairError: .connectionClosed)
+        let connectTransport = try GatedCloseSessionTransport(hostName: "Studio Mac")
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = makeSequenceStore(
+            keychain: keychain,
+            hostStore: hostStore,
+            transports: [pairingTransport, connectTransport],
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
+        )
+        await store.refreshEntitlement()
+        let hostKey = NoisePrivateKey().publicKey
+        let uri = try PairingPayload(
+            hostPublicKey: hostKey,
+            preSharedKey: NoisePreSharedKey.generate(),
+            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
+            endpoints: ["lan://127.0.0.1:54321"],
+            hostName: "Studio Mac"
+        ).encodeURI()
+        let host = makeHost("Studio Mac", endpoints: ["cf://studio.example.com"], publicKeyHex: hostKey.hexString)
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        let pairTask = Task { @MainActor in
+            _ = try? await store.pairWithQRURI(uri)
         }
+        await pairingTransport.waitUntilPairingPaused()
+        #expect(store.operationState == .pairing)
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio.example.com")
+        await #expect(throws: ClientPairingError.self) {
+            try await store.connect(to: host, preferredRoute: cfRoute, replacePendingConnect: true)
+        }
+        #expect(await connectTransport.connectCallCount == 0)
+        #expect(store.operationState == .pairing)
+
+        await pairingTransport.resumePairing()
+        await pairTask.value
+    }
+
+    private func makePersonalBillingAdapter() -> (CountingStoreKitClient, StoreKitEntitlementAdapter) {
+        let billingClient = CountingStoreKitClient()
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(
+                productID: StoreKitProductID.personalYearly.rawValue,
+                expirationDate: Date(timeIntervalSince1970: 1_900_000_000)
+            )
+        ])
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            currentDate: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        return (billingClient, adapter)
     }
 }
 
