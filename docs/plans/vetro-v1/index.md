@@ -105,14 +105,14 @@ Blocks.
 - B07 Build the open-source Comonad E2EE relay and sell the Tunnels plan of ADR 0010 D3 (#18). Lane. e. Brief. stub.
 - B08 Add Widgets, Control Center controls and Siri Shortcuts that start a Session (#19). Lane. c. Brief. stub.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
-- B18 Wake a Mac on the same network, and decide unlock after a Lock Screen probe (#63). Lane. b. Depends on. B14. Brief. stub.
+- B18 Wake a Mac on the same network, and decide unlock after a Lock Screen probe (#63, #103). Lane. b. Depends on. B14. Brief. B18.md.
 Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and Android Chrome WebCodecs HEVC fallback matrix.
 
 ## Not yet specified
 
 - Launch-week early-bird Lifetime price window and promo codes.
 - M4 multi-region VPS provider, idle relay slot timeout, App Intents and Control Center toggles.
-- B19 stub notes. B19/S1 renames apps (#81) before B16/S2 localization. The iOS App Store name is Vetro: Mac Remote Control. The subtitle is Trackpad & keyboard, encrypted. Keywords: iphone,ipad,desktop,screen,sharing,mouse,secure,headless,mini,display,open,source,anywhere,wifi. The home-screen name stays Vetro. B19/S2 adds Client 1.0 version, privacy manifest and notices (#82).
+- B19 stub notes. B19/S1 renames apps (#81) before B16/S2 localization. The iOS App Store name is `Vetro: Mac Remote Control`. The subtitle is `Trackpad & keyboard, encrypted`. Keywords are `iphone,ipad,desktop,screen,sharing,mouse,secure,headless,mini,display,open,source,anywhere,wifi`. The home-screen name stays Vetro. B19/S2 adds Client 1.0 version, privacy manifest and notices (#82).
 - B06 stub notes:
   - B06/S1 audits the final protocol and cites REVOKE-1, after each M3 wire session, B10/S3 and B13/S2 (B16 D12). Under question 3, it starts with hello/welcome features (draft).
   - B06/S2 merges 1 fix PR per critical or high finding. B06/S3 waits on B06/S2, B10/S4, B11/S2, B12/S4, B16/S2 and B19.
@@ -120,7 +120,6 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 - B07 stub notes. B07/S1 relay ADR and service, B07/S2 relay route, B07/S3 Tunnels product (B16 D14).
 - B08 stub notes. B08/S1 waits on M3 only. Its Lock Screen widget shows a generic label (B16 D18).
 - B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 11). Browser cipher passes Noise vectors.
-- B18 stub notes. B18/S1 adds Wake-on-LAN after the multicast entitlement (draft, question 10). B18/S2 probes Lock Screen on macOS 26 and 27 with no stored password. B18/S3 holds #63 after an owner grant (draft, question 9).
 
 ## Premises
 
