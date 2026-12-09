@@ -20,11 +20,19 @@
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
       "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
       "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
@@ -41,6 +49,18 @@
     },
     {
       "path": "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscaleDialTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscaleTestDoubles.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceStoreLifecycleTests.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     }
   ],
@@ -59,11 +79,11 @@
     ],
     "invariants": [
       {
-        "name": "Disallowed Transport Routes are never dialed during initial connect or explicit route replacement",
+        "name": "Disallowed Transport Routes are never dialed during automatic initial connect or pre-dial tier checks",
         "modelRef": "DisallowedRoutesNeverDialed"
       },
       {
-        "name": "Ordered route selection installs at most one winning Session without duplicate installs",
+        "name": "Automatic ordered route selection installs at most one winning Session without duplicate installs",
         "modelRef": "OrderedRoutePriority"
       }
     ],
@@ -146,14 +166,15 @@
       },
       {
         "concrete": {
-          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
-          "symbol": "connect"
+          "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
+          "symbol": "validatePreDialTierAccess"
         },
-        "modelAction": "InstallWinner"
+        "modelAction": "StartProbe"
       }
     ],
     "omitted": [
-      "The TLA+ model abstracts away SwiftUI sheet state, NWPath interface classification, and ASWebAuthenticationSession retention; ClientCloudflareSettingsTests, VetroClientTests, and VetroClientSelfHostedTests verify those concrete details"
+      "TransportFailoverSafety.tla does not model explicit user route selection (which intentionally bypasses ordered route priority), pending-attempt ownership replacement, or serialized socket close on disconnect; those invariants are verified separately by gated concurrency tests in WorkspaceStoreLifecycleTests (closedTailnetTransportRejectsLateDialBeforeOpeningBackend, serializedTeardownWaitsForOldSocketCloseAndPreservesReplacementState, supersededConnectDoesNotPublishTierUpgradePromptOrThrowRouteNeedsPersonal, explicitReplacementWhileAwaitingWelcomeClosesOldTransportAndConnects, explicitReplacementRejectsWhilePairingIsInProgress).",
+      "The TLA+ model abstracts away SwiftUI sheet state, satisfied cellular NWPath classification, and ASWebAuthenticationSession retention; ClientTailscaleDialTests, ClientCloudflareSettingsTests, VetroClientTests, and VetroClientSelfHostedTests verify those concrete details."
     ]
   },
   "model": {
@@ -189,7 +210,8 @@
     }
   },
   "limits": [
-    "The finite model verifies tier-gated route dialing, ordered route priority without duplicate Session installs, symmetric Dual-WSS lane teardown, and epoch-fenced congestion updates.",
+    "The finite TLA+ model proves tier-gated automatic route probing (DisallowedRoutesNeverDialed), automatic ordered route priority without duplicate Session installs (OrderedRoutePriority), symmetric Dual-WSS lane teardown, and epoch-fenced congestion updates; it does not prove explicit route replacement or pending-attempt ownership transitions.",
+    "Explicit route replacement, late-dial invalidation after transport close, serialized socket teardown, superseded tier-denial suppression, and host-scoped Connection Check isolation are verified separately by gated Swift concurrency tests in WorkspaceStoreLifecycleTests, ClientTailscaleDialTests, and ClientCloudflareSettingsTests.",
     "Physical 5G cellular walk over live Cloudflare Tunnel remains verified directly on iPhone AV after deploying this fix."
   ]
 }
