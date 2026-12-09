@@ -376,4 +376,115 @@ extension DualWebSocketTeardownAndHeartbeatTests {
         #expect(heartbeat.tick(at: expiryAt - .milliseconds(1)) == .none)
         #expect(heartbeat.tick(at: expiryAt) == .expired)
     }
+
+    @Test("close during control-to-media transition waits for cleanup and blocks media open")
+    func closeDuringControlToMediaTransitionWaitsForCleanupAndBlocksMediaOpen() async throws {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+        )
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            controlHeartbeatPolicy: .disabled
+        )
+        let server = HostDualWebSocketServer(
+            arbiter: arbiter,
+            routeMode: .namedTunnel(accessValidator: nil)
+        )
+        let port = try await server.listen(port: 0)
+        defer { Task { await server.stop() } }
+
+        let hookGate = HandshakeTransitionGate()
+        let firstClient = ClientDualWebSocketTransport(
+            clientStaticKey: clientKey,
+            heartbeatPolicy: .disabled
+        )
+        await firstClient.setBeforeMediaOpenHookForTesting {
+            await hookGate.enterAndWait()
+        }
+        let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
+        let firstConnect = Task<Result<DualWebSocketHandshakeResult, NetworkAdapterError>, Never> {
+            do throws(NetworkAdapterError) {
+                return try await .success(firstClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey))
+            } catch {
+                return .failure(error)
+            }
+        }
+        await hookGate.waitUntilEntered()
+
+        let closeFinished = Mutex(false)
+        let closeTask = Task {
+            await firstClient.close()
+            closeFinished.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(closeFinished.withLock { $0 } == false)
+
+        await hookGate.release()
+        await closeTask.value
+        let firstResult = await firstConnect.value
+        guard case .failure = firstResult else {
+            Issue.record("Expected closed Dual-WSS handshake to fail instead of succeeding")
+            return
+        }
+        #expect(await firstClient.openedMediaSocketCountForTesting == 0)
+        #expect(await firstClient.hasOpenLanes == false)
+
+        let replacementClient = ClientDualWebSocketTransport(
+            clientStaticKey: clientKey,
+            heartbeatPolicy: .disabled
+        )
+        defer { Task { await replacementClient.close() } }
+        _ = try await replacementClient.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+        #expect(await arbiter.waitForActiveSessionID() != nil)
+    }
+}
+
+private actor HandshakeTransitionGate {
+    private var entered = false
+    private var released = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func enterAndWait() async {
+        entered = true
+        for waiter in enteredWaiters {
+            waiter.resume()
+        }
+        enteredWaiters.removeAll()
+        guard !released else {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiters.append(continuation)
+            }
+        }
+    }
+
+    func waitUntilEntered() async {
+        if entered {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if entered {
+                continuation.resume()
+            } else {
+                enteredWaiters.append(continuation)
+            }
+        }
+    }
+
+    func release() {
+        released = true
+        for waiter in releaseWaiters {
+            waiter.resume()
+        }
+        releaseWaiters.removeAll()
+    }
 }

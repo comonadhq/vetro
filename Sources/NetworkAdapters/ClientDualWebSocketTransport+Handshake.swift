@@ -138,20 +138,18 @@ extension ClientDualWebSocketTransport {
     }
 
     func openAndBindMediaLane(
-        endpoint: DualWebSocketEndpoint,
-        session: URLSession,
-        delegate sessionDelegate: DualWebSocketSessionDelegate,
-        control: (finalized: FinalizedDualWebSocketSession, prefetch: FirstControlReadBox),
-        deadlines: (handshake: ContinuousClock.Instant, overall: ContinuousClock.Instant)
+        _ request: MediaLaneHandshakeRequest
     ) async throws(NetworkAdapterError) -> (URLSessionWebSocketTask, TransportSession) {
-        if let terminal = await control.prefetch.cachedAuthenticatedTermination() {
+        try ensureHandshakeCurrent(request.generation)
+        if let terminal = await request.prefetch.cachedAuthenticatedTermination() {
             throw terminal
         }
-        let remaining = deadlines.handshake - ContinuousClock.now
+        try ensureHandshakeCurrent(request.generation)
+        let remaining = request.handshakeDeadline - ContinuousClock.now
         guard remaining > .zero else {
             if let terminal = await awaitAuthenticatedControlTermination(
-                from: control.prefetch,
-                overallDeadline: deadlines.overall
+                from: request.prefetch,
+                overallDeadline: request.overallDeadline
             ) {
                 throw terminal
             }
@@ -162,44 +160,54 @@ extension ClientDualWebSocketTransport {
             Double(remaining.components.seconds)
                 + Double(remaining.components.attoseconds) / 1_000_000_000_000_000_000.0
         )
-        let mediaWS: URLSessionWebSocketTask
-        do throws(NetworkAdapterError) {
-            mediaWS = try openWebSocketTask(
-                session: session,
-                endpoint: endpoint,
-                path: HostDualWebSocketServer.mediaPath,
-                timeoutSeconds: max(remainingSeconds + 0.5, 1.0)
-            )
-        } catch {
-            if let terminal = await awaitAuthenticatedControlTermination(
-                from: control.prefetch,
-                overallDeadline: deadlines.overall
-            ) {
-                throw terminal
-            }
-            throw error
-        }
-        await control.prefetch.registerTerminationCallback {
+        let mediaWS = try await openMediaWebSocketTask(request, remainingSeconds: remainingSeconds)
+        await request.prefetch.registerTerminationCallback {
             mediaWS.cancel(with: .normalClosure, reason: nil)
         }
         do throws(NetworkAdapterError) {
             let boundMedia = try await bindMediaLane(
-                subsession: control.finalized.mediaSubsession,
+                subsession: request.finalized.mediaSubsession,
                 mode: .session,
                 on: mediaWS,
-                delegate: sessionDelegate,
-                deadline: deadlines.handshake
+                delegate: request.delegate,
+                deadline: request.handshakeDeadline
             )
-            await control.prefetch.clearTerminationCallback()
+            await request.prefetch.clearTerminationCallback()
             return (mediaWS, boundMedia)
         } catch {
-            await control.prefetch.clearTerminationCallback()
+            await request.prefetch.clearTerminationCallback()
             mediaWS.cancel(with: .normalClosure, reason: nil)
             if error != .unauthorizedPeer, error != .hostBusy,
                let terminal = await awaitAuthenticatedControlTermination(
-                   from: control.prefetch,
-                   overallDeadline: deadlines.overall
+                   from: request.prefetch,
+                   overallDeadline: request.overallDeadline
                ) {
+                throw terminal
+            }
+            throw error
+        }
+    }
+
+    private func openMediaWebSocketTask(
+        _ request: MediaLaneHandshakeRequest,
+        remainingSeconds: Double
+    ) async throws(NetworkAdapterError) -> URLSessionWebSocketTask {
+        do throws(NetworkAdapterError) {
+            try ensureHandshakeCurrent(request.generation)
+            openedMediaSocketCountForTesting += 1
+            let mediaWS = try openWebSocketTask(
+                session: request.session,
+                endpoint: request.endpoint,
+                path: HostDualWebSocketServer.mediaPath,
+                timeoutSeconds: max(remainingSeconds + 0.5, 1.0)
+            )
+            registerPendingHandshakeMediaTask(mediaWS, generation: request.generation)
+            return mediaWS
+        } catch {
+            if let terminal = await awaitAuthenticatedControlTermination(
+                from: request.prefetch,
+                overallDeadline: request.overallDeadline
+            ) {
                 throw terminal
             }
             throw error
