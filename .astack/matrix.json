@@ -26,7 +26,8 @@
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
     "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
-    "docs/reference/b14-s2-care-contract.md"
+    "docs/reference/b14-s2-care-contract.md",
+    "docs/reference/b18-s2-lock-screen-probe.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -139,7 +140,8 @@
     "apps/HostMacTests/CarePolicyTests.swift",
     "apps/HostMacTests/HostCleanupTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
-    "apps/ClientAppleTests/ClientCareTests.swift"
+    "apps/ClientAppleTests/ClientCareTests.swift",
+    "scripts/verify-lock-screen-probe.sh"
   ],
   "links": [
     {
@@ -955,6 +957,12 @@
       "controls": [
         "host-uninstall-lifecycle",
         "client-care-sheets"
+      ]
+    },
+    {
+      "criterion": "PROBE-LOCK-1",
+      "controls": [
+        "probe-lock-screen-readonly"
       ]
     }
   ],
