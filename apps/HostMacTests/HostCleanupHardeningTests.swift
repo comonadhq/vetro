@@ -79,12 +79,16 @@ extension HostCleanupTests {
 
         let entries = try FileManager.default.contentsOfDirectory(atPath: parentURL.path)
         #expect(!entries.contains { $0.hasPrefix(".vetro-care-stage-") })
-        let recoveredName = try #require(entries.first { $0.contains(".vetro-recovered-") })
+        let recoveredName = try #require(entries.first { $0.hasPrefix("vetro-recovered-") })
         let recoveredURL = parentURL.appendingPathComponent(recoveredName)
         #expect(try Data(contentsOf: recoveredURL) == unapprovedData)
 
         let recoveryDenial = try #require(outcome.denials.first { $0.reason == "rollback_recovered" })
-        #expect(recoveryDenial.path == CareFiles.canonicalRealPath(recoveredURL.path))
+        let expectedDisplay = CarePathNormalizer.displayPath(
+            for: CareFiles.canonicalRealPath(recoveredURL.path),
+            homeDirectoryPath: CareFiles.canonicalRealPath(fixture.homeDir.path)
+        )
+        #expect(recoveryDenial.path == expectedDisplay)
     }
 
     @Test("Care audit record and reserve run on a background serial worker off the main thread")
@@ -113,5 +117,50 @@ extension HostCleanupTests {
 
         await client.close()
         await controller.stopHosting()
+    }
+
+    @Test("Rollback recovery uses a short visible name for dotfiles and near-NAME_MAX filenames")
+    func rollbackRecoveryUsesShortVisibleNameForDotfileAndLongFilename() throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let parentURL = fixture.cachesDir.appendingPathComponent("com.example.names", isDirectory: true)
+        try FileManager.default.createDirectory(at: parentURL, withIntermediateDirectories: true)
+
+        let longDotName = "." + String(repeating: "a", count: 245) + ".tmp"
+        let longDotURL = parentURL.appendingPathComponent(longDotName)
+        try Data("orig".utf8).write(to: longDotURL)
+        let targetPath = CareFiles.canonicalRealPath(longDotURL.path)
+        let initialAttrs = try CareFiles().attributes(
+            at: targetPath,
+            withinRoot: CareFiles.canonicalRealPath(fixture.cachesDir.path)
+        ).get()
+
+        let unapproved = Data("swapped-long-dotfile".utf8)
+        let competitor = Data("competitor".utf8)
+        let files = CareFiles(
+            onBeforeRemoveUnlink: {
+                let swapURL = parentURL.appendingPathComponent("swap-\(UUID().uuidString)")
+                try? unapproved.write(to: swapURL)
+                _ = Darwin.rename(swapURL.path, targetPath)
+            },
+            onBeforeStageRestore: {
+                try? competitor.write(to: URL(fileURLWithPath: targetPath))
+            }
+        )
+        let result = files.remove(
+            at: targetPath,
+            withinRoot: CareFiles.canonicalRealPath(fixture.cachesDir.path),
+            expectedIdentity: initialAttrs.identity
+        )
+        guard case let .failure(error) = result, let recoveryPath = error.recoveryPath else {
+            Issue.record("Expected failure with recoveryPath, got \(result)")
+            return
+        }
+        let recoveredName = URL(fileURLWithPath: recoveryPath).lastPathComponent
+        #expect(!recoveredName.hasPrefix("."))
+        #expect(recoveredName.utf8.count <= Int(NAME_MAX))
+        #expect(try Data(contentsOf: URL(fileURLWithPath: recoveryPath)) == unapproved)
+        let entries = try FileManager.default.contentsOfDirectory(atPath: parentURL.path)
+        #expect(!entries.contains { $0.hasPrefix(".vetro-care-stage-") })
     }
 }

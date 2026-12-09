@@ -138,7 +138,10 @@ extension CareFiles {
             return nil
         }
         for _ in 0 ..< 8 {
-            let recoveryName = "\(originalName).vetro-recovered-\(UUID().uuidString.prefix(8))"
+            let recoveryName = Self.makeVisibleRecoveryName(
+                for: originalName,
+                suffix: String(UUID().uuidString.prefix(8))
+            )
             if renameatx_np(stageFD, stagedName, parentFD, recoveryName, UInt32(RENAME_EXCL)) == 0 {
                 if let parentPath = Self.pathForOpenDescriptor(parentFD) {
                     return CarePathNormalizer.join(parentPath, recoveryName)
@@ -150,6 +153,46 @@ extension CareFiles {
             return CarePathNormalizer.join(stagePath, stagedName)
         }
         return stagedName
+    }
+
+    static func truncateUTF8(_ text: String, maxBytes: Int) -> String {
+        guard maxBytes > 0 else { return "" }
+        var bytesUsed = 0
+        var out = ""
+        for scalar in text.unicodeScalars {
+            let scalarLen = scalar.utf8.count
+            if bytesUsed + scalarLen > maxBytes {
+                break
+            }
+            out.unicodeScalars.append(scalar)
+            bytesUsed += scalarLen
+        }
+        return out
+    }
+
+    static func makeVisibleRecoveryName(for originalName: String, suffix: String) -> String {
+        let isApp = originalName.lowercased().hasSuffix(".app")
+        let stripped = String(originalName.drop(while: { $0 == "." }))
+        let stemSource = isApp ? String(stripped.dropLast(4)) : stripped
+        let prefix = "vetro-recovered-\(suffix)-"
+        let extSuffix = isApp ? ".app" : ""
+        let maxStemBytes = max(1, 200 - prefix.utf8.count - extSuffix.utf8.count)
+        let boundedStem = truncateUTF8(stemSource, maxBytes: maxStemBytes)
+        let safeStem = boundedStem.isEmpty ? "item" : boundedStem
+        return "\(prefix)\(safeStem)\(extSuffix)"
+    }
+
+    static func makeBoundedTrashCollisionName(for bundleName: String, suffix: String) -> String {
+        let url = URL(fileURLWithPath: bundleName)
+        let rawExt = url.pathExtension
+        let extSuffix = rawExt.isEmpty ? "" : ".\(truncateUTF8(rawExt, maxBytes: 16))"
+        let rawStem = url.deletingPathExtension().lastPathComponent
+        let cleanStem = String(rawStem.drop(while: { $0 == "." }))
+        let tagSuffix = "-\(suffix)\(extSuffix)"
+        let maxStemBytes = max(1, 240 - tagSuffix.utf8.count)
+        let boundedStem = truncateUTF8(cleanStem, maxBytes: maxStemBytes)
+        let safeStem = boundedStem.isEmpty ? "App" : boundedStem
+        return "\(safeStem)\(tagSuffix)"
     }
 
     private func verifyStagedAppBundle(
@@ -252,13 +295,13 @@ extension CareFiles {
             guard initialErr == EEXIST else {
                 return .failure(Self.mapErrno(initialErr))
             }
-            let stem = URL(fileURLWithPath: bundleName).deletingPathExtension().lastPathComponent
-            let ext = URL(fileURLWithPath: bundleName).pathExtension
             var placedName: String?
             var lastErr = initialErr
             for _ in 0 ..< 8 {
-                let suffix = UUID().uuidString.prefix(8)
-                let candidate = ext.isEmpty ? "\(stem)-\(suffix)" : "\(stem)-\(suffix).\(ext)"
+                let candidate = Self.makeBoundedTrashCollisionName(
+                    for: bundleName,
+                    suffix: String(UUID().uuidString.prefix(8))
+                )
                 if renameatx_np(stageFD, bundleName, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
                     placedName = candidate
                     break

@@ -184,7 +184,11 @@ private extension HostCleanup {
                 case let .failure(error):
                     tracker.recordSkip(path: target.displayPath, reason: error.reason)
                     if let recoveryPath = error.recoveryPath {
-                        tracker.denials.append(CareAuditDenial(path: recoveryPath, reason: "rollback_recovered"))
+                        let recoveryDisplay = CarePathNormalizer.displayPath(
+                            for: recoveryPath,
+                            homeDirectoryPath: homeDirectoryPath
+                        )
+                        tracker.denials.append(CareAuditDenial(path: recoveryDisplay, reason: "rollback_recovered"))
                     }
                 }
                 return true

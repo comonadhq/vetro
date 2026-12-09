@@ -447,4 +447,34 @@ extension HostUninstallTests {
         )
         #expect(metadata.didHitTimeLimit == true)
     }
+
+    @Test("Trash collision with a near-NAME_MAX app bundle creates a bounded unique .app name")
+    func trashCollisionWithLongAppNameStaysWithinNameMaxAndKeepsAppExtension() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let longAppName = String(repeating: "x", count: 248) + ".app"
+        let longApp = try createDummyApp(
+            in: fixture.appsDir,
+            folderName: longAppName,
+            name: "LongApp",
+            bundleID: "org.example.longapp"
+        )
+        let existingTrashCollision = fixture.trashDir.appendingPathComponent(longAppName, isDirectory: true)
+        try FileManager.default.createDirectory(at: existingTrashCollision, withIntermediateDirectories: true)
+
+        let initialAttrs = try CareFiles().attributes(at: longApp.path, withinRoot: fixture.appsDir.path).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: fixture.appsDir.path))
+        let trashedURL = try CareFiles(trashDirectoryOverride: fixture.trashDir).trash(
+            at: longApp.path,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: fixture.appsDir.path,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "org.example.longapp"
+        ).get()
+
+        let trashedName = trashedURL.lastPathComponent
+        #expect(trashedName.hasSuffix(".app"))
+        #expect(trashedName.utf8.count <= Int(NAME_MAX))
+        #expect(CareFiles().readAppBundleMetadata(at: trashedURL.path).bundleID == "org.example.longapp")
+    }
 }
