@@ -94,7 +94,7 @@
   "category": {
     "carrier": {
       "kind": "artifact",
-      "contract": "Fixed B16/S1 physical iPhone energy measurement method and synced M3 plans verified by scripts/verify-b16-energy-method.sh with zero Client or Host runtime behavior changes before Step 2"
+      "contract": "Fixed B16/S1 physical iPhone energy measurement method verified by scripts/verify-b16-energy-method.sh, alongside M3 plan updates checked by astack check plan --all --strict"
     },
     "objects": [
       {
