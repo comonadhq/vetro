@@ -1,214 +1,13 @@
 import CoreProtocol
-import CryptoKit
-import CryptoNoise
 import Darwin
 import Foundation
 import Synchronization
 
-struct CareAuditDenial: Codable, Equatable, Sendable {
-    let path: String?
-    let reason: String
-}
+private struct AuditReservationState {
+    var reservedFinalBytesByRequest: [UUID: Int] = [:]
 
-struct CareAuditEntry: Codable, Equatable, Sendable {
-    let timestamp: String
-    let deviceName: String
-    let peerKeyFingerprint: String
-    let sessionID: String?
-    let requestID: String
-    let previewID: String?
-    let action: String
-    let paths: [String]
-    let denials: [CareAuditDenial]
-    let result: String
-    let removedCount: UInt32
-    let freedBytes: UInt64
-}
-
-enum CareAuditOutcome: Equatable, Sendable {
-    case started
-    case status(CareActionStatus)
-
-    var label: String {
-        switch self {
-        case .started: "started"
-        case let .status(status): CareAuditFormatter.statusLabel(status)
-        }
-    }
-}
-
-struct CareAuditAttempt: Equatable, Sendable {
-    let deviceName: String
-    let peerKeyFingerprint: String
-    let sessionID: UUID?
-    let requestID: UUID
-    let previewID: UUID?
-    let action: CareActionKind
-    let paths: [String]
-    let denials: [CareAuditDenial]
-    let outcome: CareAuditOutcome
-    let removedCount: UInt32
-    let freedBytes: UInt64
-
-    init(
-        deviceName: String,
-        peerKeyFingerprint: String,
-        sessionID: UUID?,
-        requestID: UUID,
-        previewID: UUID?,
-        action: CareActionKind,
-        paths: [String] = [],
-        denials: [CareAuditDenial] = [],
-        result: CareActionStatus,
-        removedCount: UInt32 = 0,
-        freedBytes: UInt64 = 0
-    ) {
-        self.init(
-            deviceName: deviceName,
-            peerKeyFingerprint: peerKeyFingerprint,
-            sessionID: sessionID,
-            requestID: requestID,
-            previewID: previewID,
-            action: action,
-            paths: paths,
-            denials: denials,
-            outcome: .status(result),
-            removedCount: removedCount,
-            freedBytes: freedBytes
-        )
-    }
-
-    init(
-        deviceName: String,
-        peerKeyFingerprint: String,
-        sessionID: UUID?,
-        requestID: UUID,
-        previewID: UUID?,
-        action: CareActionKind,
-        paths: [String] = [],
-        denials: [CareAuditDenial] = [],
-        outcome: CareAuditOutcome,
-        removedCount: UInt32 = 0,
-        freedBytes: UInt64 = 0
-    ) {
-        self.deviceName = deviceName
-        self.peerKeyFingerprint = peerKeyFingerprint
-        self.sessionID = sessionID
-        self.requestID = requestID
-        self.previewID = previewID
-        self.action = action
-        self.paths = paths
-        self.denials = denials
-        self.outcome = outcome
-        self.removedCount = removedCount
-        self.freedBytes = freedBytes
-    }
-}
-
-enum CareAuditFormatter {
-    static func peerKeyFingerprint(for publicKey: NoisePublicKey?) -> String {
-        guard let publicKey else {
-            return "unknown"
-        }
-        let digest = SHA256.hash(data: publicKey.rawBytes)
-        return "sha256:" + digest.map { String(format: "%02x", $0) }.joined()
-    }
-
-    static func actionLabel(_ action: CareActionKind) -> String {
-        switch action {
-        case .listApps: "list_apps"
-        case .cleanupPreview: "cleanup_preview"
-        case .cleanupConfirm: "cleanup_confirm"
-        case .cleanupCancel: "cleanup_cancel"
-        case .uninstallPreview: "uninstall_preview"
-        case .uninstallConfirm: "uninstall_confirm"
-        case .uninstallCancel: "uninstall_cancel"
-        }
-    }
-
-    static func statusLabel(_ status: CareActionStatus) -> String {
-        switch status {
-        case .done: "done"
-        case .partial: "partial"
-        case .cancelled: "cancelled"
-        case .refusedViewOnly: "refused_view_only"
-        case .refusedNotReady: "refused_not_ready"
-        case .refusedStalePreview: "refused_stale_preview"
-        case .refusedProtected: "refused_protected"
-        case .refusedRunningApp: "refused_running_app"
-        case .refusedVetroHost: "refused_vetro_host"
-        case .refusedPolicy: "refused_policy"
-        case .failed: "failed"
-        }
-    }
-
-    static func denialReasonLabel(_ reason: CareDenialReason) -> String {
-        switch reason {
-        case .outsideAllowlist: "outside_allowlist"
-        case .appContainer: "app_container"
-        case .appleOwnedPath: "apple_owned_path"
-        case .symlink: "symlink"
-        case .notRegularFile: "not_regular_file"
-        case .auditLogProtected: "audit_log_protected"
-        case .permissionDenied: "permission_denied"
-        case .systemProtected, .restrictedBundle, .vetroHostProtected,
-             .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
-            extendedDenialReasonLabel(reason)
-        }
-    }
-
-    private static func extendedDenialReasonLabel(_ reason: CareDenialReason) -> String {
-        switch reason {
-        case .systemProtected: "system_protected"
-        case .restrictedBundle: "restricted_bundle"
-        case .vetroHostProtected: "vetro_host_protected"
-        case .runningApp: "running_app"
-        case .notAppBundle: "not_app_bundle"
-        case .disappeared: "disappeared"
-        case .walkTimedOut: "walk_timed_out"
-        case .removalFailed: "removal_failed"
-        case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
-             .notRegularFile, .auditLogProtected, .permissionDenied:
-            "outside_allowlist"
-        }
-    }
-}
-
-protocol CareAuditLogging: Sendable {
-    var protectedDirectoryPath: String { get }
-    @discardableResult
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool
-    @discardableResult
-    func record(_ attempt: CareAuditAttempt) -> Bool
-}
-
-final class InMemoryCareAuditLog: CareAuditLogging {
-    let protectedDirectoryPath: String
-    private let entries = Mutex<[CareAuditEntry]>([])
-    private let now: @Sendable () -> Date
-
-    init(
-        protectedDirectoryPath: String = "/var/empty/vetro-audit",
-        now: @escaping @Sendable () -> Date = Date.init
-    ) {
-        self.protectedDirectoryPath = protectedDirectoryPath
-        self.now = now
-    }
-
-    @discardableResult
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
-        record(attempt)
-    }
-
-    @discardableResult
-    func record(_ attempt: CareAuditAttempt) -> Bool {
-        let entry = makeCareAuditEntry(from: attempt, timestamp: now())
-        entries.withLock { $0.append(entry) }
-        return true
-    }
-
-    func snapshot() -> [CareAuditEntry] {
-        entries.withLock { $0 }
+    var totalReservedBytes: Int {
+        reservedFinalBytesByRequest.values.reduce(0) { $0.saturatingAdd($1) }
     }
 }
 
@@ -226,7 +25,7 @@ final class HostAuditLog: CareAuditLogging {
         directoryURL.path
     }
 
-    private let lock = Mutex<Void>(())
+    private let state = Mutex<AuditReservationState>(AuditReservationState())
     private let now: @Sendable () -> Date
 
     init(
@@ -254,15 +53,35 @@ final class HostAuditLog: CareAuditLogging {
 
     @discardableResult
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
-        guard let lineData = encodeAttemptLine(attempt) else {
+        guard let lineData = encodeAttemptLine(attempt),
+              let worstFinalBytes = worstCaseFinalRecordByteCount(for: attempt)
+        else {
             return false
         }
-        let rotationHeadroom = min(maxFileBytes, lineData.count.saturatingAdd(lineData.count).saturatingAdd(256))
-        return lock.withLock { _ in
+        let pairBytes = lineData.count.saturatingAdd(worstFinalBytes)
+        guard pairBytes <= maxFileBytes else {
+            return false
+        }
+        return state.withLock { reservation in
             guard ensureAuditDirectoryLocked(), canRotateDestinationLocked() else {
                 return false
             }
-            return appendLocked(lineData, rotationCheckBytes: rotationHeadroom)
+            let existingForRequest = reservation.reservedFinalBytesByRequest[attempt.requestID] ?? 0
+            let otherReserved = reservation.totalReservedBytes - existingForRequest
+            let totalNeeded = pairBytes.saturatingAdd(otherReserved)
+            guard totalNeeded <= maxFileBytes else {
+                return false
+            }
+            let reservedAfterWrite = otherReserved.saturatingAdd(worstFinalBytes)
+            guard appendLocked(
+                lineData,
+                requiredHeadroomBytes: totalNeeded,
+                reservedAfterWrite: reservedAfterWrite
+            ) else {
+                return false
+            }
+            reservation.reservedFinalBytesByRequest[attempt.requestID] = worstFinalBytes
+            return true
         }
     }
 
@@ -271,15 +90,56 @@ final class HostAuditLog: CareAuditLogging {
         guard let lineData = encodeAttemptLine(attempt) else {
             return false
         }
-        return lock.withLock { _ in
-            appendLocked(lineData, rotationCheckBytes: lineData.count)
+        return state.withLock { reservation in
+            let ownReserved = reservation.reservedFinalBytesByRequest.removeValue(forKey: attempt.requestID)
+            let remainingReserved = reservation.totalReservedBytes
+            let requiredHeadroom = lineData.count.saturatingAdd(remainingReserved)
+            guard requiredHeadroom <= maxFileBytes else {
+                if let ownReserved {
+                    reservation.reservedFinalBytesByRequest[attempt.requestID] = ownReserved
+                }
+                return false
+            }
+            let ok = appendLocked(
+                lineData,
+                requiredHeadroomBytes: requiredHeadroom,
+                reservedAfterWrite: remainingReserved
+            )
+            if !ok, let ownReserved {
+                reservation.reservedFinalBytesByRequest[attempt.requestID] = ownReserved
+            }
+            return ok
         }
     }
 
     func readEntries() -> [CareAuditEntry] {
-        lock.withLock { _ in
+        state.withLock { _ in
             readEntriesLocked(from: rotatedFileURL) + readEntriesLocked(from: activeFileURL)
         }
+    }
+
+    private func worstCaseFinalRecordByteCount(for attempt: CareAuditAttempt) -> Int? {
+        var worstDenials: [CareAuditDenial] = []
+        worstDenials.reserveCapacity(attempt.paths.count * 2)
+        for path in attempt.paths {
+            worstDenials.append(CareAuditDenial(path: path, reason: "audit_log_protected"))
+            let recoveryPlaceholder = String(repeating: "x", count: max(path.utf8.count + 96, 160))
+            worstDenials.append(CareAuditDenial(path: recoveryPlaceholder, reason: "rollback_recovered"))
+        }
+        let worstFinal = CareAuditAttempt(
+            deviceName: attempt.deviceName,
+            peerKeyFingerprint: attempt.peerKeyFingerprint,
+            sessionID: attempt.sessionID,
+            requestID: attempt.requestID,
+            previewID: attempt.previewID,
+            action: attempt.action,
+            paths: attempt.paths,
+            denials: worstDenials,
+            result: .refusedStalePreview,
+            removedCount: UInt32.max,
+            freedBytes: UInt64.max
+        )
+        return encodeAttemptLine(worstFinal)?.count
     }
 
     private func encodeAttemptLine(_ attempt: CareAuditAttempt) -> Data? {
@@ -296,16 +156,20 @@ final class HostAuditLog: CareAuditLogging {
         return lineData
     }
 
-    private func appendLocked(_ lineData: Data, rotationCheckBytes: Int) -> Bool {
+    private func appendLocked(
+        _ lineData: Data,
+        requiredHeadroomBytes: Int,
+        reservedAfterWrite: Int
+    ) -> Bool {
         guard ensureAuditDirectoryLocked() else {
             return false
         }
-        if shouldRotate(incomingByteCount: rotationCheckBytes) {
+        if shouldRotate(incomingByteCount: requiredHeadroomBytes) {
             guard rotateLocked() else {
                 return false
             }
         }
-        return writeAppendNoFollow(lineData, to: activeFileURL)
+        return writeAppendNoFollow(lineData, to: activeFileURL, reservedAfterWrite: reservedAfterWrite)
     }
 
     private func ensureAuditDirectoryLocked() -> Bool {
@@ -334,7 +198,7 @@ final class HostAuditLog: CareAuditLogging {
             return false
         }
         let currentSize = Int(max(0, fileStat.st_size))
-        return currentSize > 0 && (currentSize + incomingByteCount > maxFileBytes)
+        return currentSize > 0 && currentSize.saturatingAdd(incomingByteCount) > maxFileBytes
     }
 
     private func canRotateDestinationLocked() -> Bool {
@@ -356,9 +220,11 @@ final class HostAuditLog: CareAuditLogging {
         }
         return Darwin.rename(activeFileURL.path, rotatedFileURL.path) == 0
     }
+}
 
-    private func writeAppendNoFollow(_ data: Data, to url: URL) -> Bool {
-        let flags = O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW | O_NONBLOCK
+private extension HostAuditLog {
+    func writeAppendNoFollow(_ data: Data, to url: URL, reservedAfterWrite: Int) -> Bool {
+        let flags = O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK
         let fd = open(url.path, flags, mode_t(0o600))
         guard fd >= 0 else {
             return false
@@ -367,21 +233,71 @@ final class HostAuditLog: CareAuditLogging {
         var fileStat = stat()
         guard fstat(fd, &fileStat) == 0,
               (fileStat.st_mode & S_IFMT) == S_IFREG,
-              Int(max(0, fileStat.st_size)) + data.count <= maxFileBytes
+              fileStat.st_size >= 0,
+              fileStat.st_size <= maxFileBytes,
+              let cleanSize = repairTrailingIncompleteLineLocked(fd: fd, initialSize: Int(fileStat.st_size)),
+              cleanSize.saturatingAdd(data.count).saturatingAdd(reservedAfterWrite) <= maxFileBytes
         else {
             return false
         }
-        let wroteAll = data.withUnsafeBytes { rawBuffer -> Bool in
+        guard writeAll(data, to: fd, atOffset: cleanSize), fsync(fd) == 0 else {
+            _ = ftruncate(fd, off_t(cleanSize))
+            _ = fsync(fd)
+            return false
+        }
+        return true
+    }
+
+    func repairTrailingIncompleteLineLocked(fd: Int32, initialSize: Int) -> Int? {
+        guard initialSize > 0 else {
+            return 0
+        }
+        guard let existing = readAll(from: fd, byteCount: initialSize) else {
+            return nil
+        }
+        let decoder = JSONDecoder()
+        if existing.last == 0x0A {
+            let lineStart = existing.dropLast().lastIndex(of: 0x0A).map { $0 + 1 } ?? 0
+            let lastLine = existing[lineStart ..< (existing.count - 1)]
+            if (try? decoder.decode(CareAuditEntry.self, from: Data(lastLine))) != nil {
+                return initialSize
+            }
+        }
+        var searchEnd = existing.count
+        var validEnd = 0
+        while searchEnd > 0 {
+            guard let newlineIndex = existing[0 ..< searchEnd].lastIndex(of: 0x0A) else {
+                break
+            }
+            let prevStart = existing[0 ..< newlineIndex].lastIndex(of: 0x0A).map { $0 + 1 } ?? 0
+            let candidate = existing[prevStart ..< newlineIndex]
+            if (try? decoder.decode(CareAuditEntry.self, from: Data(candidate))) != nil {
+                validEnd = newlineIndex + 1
+                break
+            }
+            searchEnd = newlineIndex
+        }
+        guard ftruncate(fd, off_t(validEnd)) == 0, fsync(fd) == 0 else {
+            return nil
+        }
+        return validEnd
+    }
+
+    func writeAll(_ data: Data, to fd: Int32, atOffset startOffset: Int) -> Bool {
+        data.withUnsafeBytes { rawBuffer -> Bool in
             guard let baseAddress = rawBuffer.baseAddress else {
                 return true
             }
             var offset = 0
             while offset < rawBuffer.count {
-                let written = Darwin.write(fd, baseAddress.advanced(by: offset), rawBuffer.count - offset)
+                let written = Darwin.pwrite(
+                    fd,
+                    baseAddress.advanced(by: offset),
+                    rawBuffer.count - offset,
+                    off_t(startOffset + offset)
+                )
                 if written < 0 {
-                    if errno == EINTR {
-                        continue
-                    }
+                    if errno == EINTR { continue }
                     return false
                 }
                 if written == 0 {
@@ -391,13 +307,30 @@ final class HostAuditLog: CareAuditLogging {
             }
             return true
         }
-        guard wroteAll else {
-            return false
-        }
-        return fsync(fd) == 0
     }
 
-    private func readEntriesLocked(from url: URL) -> [CareAuditEntry] {
+    func readAll(from fd: Int32, byteCount: Int) -> Data? {
+        var buffer = Data(count: byteCount)
+        var totalRead = 0
+        let ok = buffer.withUnsafeMutableBytes { rawBuffer -> Bool in
+            guard let base = rawBuffer.baseAddress else {
+                return false
+            }
+            while totalRead < byteCount {
+                let count = Darwin.pread(fd, base.advanced(by: totalRead), byteCount - totalRead, off_t(totalRead))
+                if count < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                if count == 0 { break }
+                totalRead += count
+            }
+            return totalRead == byteCount
+        }
+        return ok ? buffer : nil
+    }
+
+    func readEntriesLocked(from url: URL) -> [CareAuditEntry] {
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else {
             return []
@@ -407,29 +340,10 @@ final class HostAuditLog: CareAuditLogging {
         guard fstat(fd, &fileStat) == 0,
               (fileStat.st_mode & S_IFMT) == S_IFREG,
               fileStat.st_size > 0,
-              fileStat.st_size <= maxFileBytes
+              fileStat.st_size <= maxFileBytes,
+              let bytes = readAll(from: fd, byteCount: Int(fileStat.st_size)),
+              let content = String(data: bytes, encoding: .utf8)
         else {
-            return []
-        }
-        let expectedSize = Int(fileStat.st_size)
-        var buffer = Data(count: expectedSize)
-        var totalRead = 0
-        let ok = buffer.withUnsafeMutableBytes { rawBuffer -> Bool in
-            guard let base = rawBuffer.baseAddress else {
-                return false
-            }
-            while totalRead < expectedSize {
-                let n = Darwin.read(fd, base.advanced(by: totalRead), expectedSize - totalRead)
-                if n < 0 {
-                    if errno == EINTR { continue }
-                    return false
-                }
-                if n == 0 { break }
-                totalRead += n
-            }
-            return totalRead > 0
-        }
-        guard ok, let content = String(data: buffer.prefix(totalRead), encoding: .utf8) else {
             return []
         }
         let decoder = JSONDecoder()
@@ -446,24 +360,4 @@ private extension Int {
         let (sum, overflow) = addingReportingOverflow(other)
         return overflow ? Int.max : sum
     }
-}
-
-private func makeCareAuditEntry(from attempt: CareAuditAttempt, timestamp: Date) -> CareAuditEntry {
-    let formattedTimestamp = timestamp.formatted(
-        Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-    )
-    return CareAuditEntry(
-        timestamp: formattedTimestamp,
-        deviceName: attempt.deviceName,
-        peerKeyFingerprint: attempt.peerKeyFingerprint,
-        sessionID: attempt.sessionID?.uuidString,
-        requestID: attempt.requestID.uuidString,
-        previewID: attempt.previewID?.uuidString,
-        action: CareAuditFormatter.actionLabel(attempt.action),
-        paths: attempt.paths,
-        denials: attempt.denials,
-        result: attempt.outcome.label,
-        removedCount: attempt.removedCount,
-        freedBytes: attempt.freedBytes
-    )
 }

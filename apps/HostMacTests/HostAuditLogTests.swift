@@ -189,6 +189,116 @@ struct HostAuditLogTests {
         #expect(log.readEntries().isEmpty)
     }
 
+    @Test("Incomplete trailing JSON line is repaired before confirm reservation so started entry decodes")
+    func incompleteTrailingJsonLineIsRepairedBeforeConfirmReservation() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        let log = HostAuditLog(directoryURL: auditDir, maxFileBytes: 8192)
+
+        let first = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: nil,
+            action: .cleanupPreview,
+            paths: ["~/Library/Caches/com.example/a.bin"],
+            result: .done
+        )
+        #expect(log.record(first) == true)
+
+        let handle = try FileHandle(forWritingTo: log.activeFileURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"timestamp\":\"2026-truncated-line".utf8))
+        try handle.close()
+
+        let started = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: UUID(),
+            action: .cleanupConfirm,
+            paths: ["~/Library/Caches/com.example/a.bin"],
+            outcome: .started
+        )
+        #expect(log.reserveForConfirm(started) == true)
+
+        let entries = log.readEntries()
+        #expect(entries.count == 2)
+        #expect(entries.last?.requestID == started.requestID.uuidString)
+        #expect(entries.last?.result == "started")
+    }
+
+    @Test("Confirm reservation guarantees the largest final record fits without another rotation")
+    func confirmReservationGuaranteesWorstCaseFinalRecordFitsWithoutSecondRotation() throws {
+        let tempRoot = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        let log = HostAuditLog(directoryURL: auditDir, maxFileBytes: 2800)
+
+        let paths = [
+            "~/Library/Caches/com.example.alpha/segment-one-long-entry.cache",
+            "~/Library/Caches/com.example.alpha/segment-two-long-entry.cache",
+            "~/Library/Caches/com.example.alpha/segment-three-long-entry.cache",
+            "~/Library/Caches/com.example.alpha/segment-four-long-entry.cache"
+        ]
+        let seed = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: UUID(),
+            requestID: UUID(),
+            previewID: nil,
+            action: .cleanupPreview,
+            paths: paths,
+            result: .done
+        )
+        #expect(log.record(seed) == true)
+        #expect(log.record(seed) == true)
+
+        let reqID = UUID()
+        let prevID = UUID()
+        let started = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: seed.sessionID,
+            requestID: reqID,
+            previewID: prevID,
+            action: .cleanupConfirm,
+            paths: paths,
+            outcome: .started
+        )
+        #expect(log.reserveForConfirm(started) == true)
+
+        try? FileManager.default.removeItem(at: log.rotatedFileURL)
+        try FileManager.default.createDirectory(at: log.rotatedFileURL, withIntermediateDirectories: true)
+        try Data("block".utf8).write(to: log.rotatedFileURL.appendingPathComponent("lock"))
+        _ = log.record(seed)
+
+        let worstDenials = paths.flatMap { path in
+            [
+                CareAuditDenial(path: path, reason: "audit_log_protected"),
+                CareAuditDenial(path: "\(path).vetro-recovered-12345678", reason: "rollback_recovered")
+            ]
+        }
+        let finalAttempt = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: started.sessionID,
+            requestID: reqID,
+            previewID: prevID,
+            action: .cleanupConfirm,
+            paths: paths,
+            denials: worstDenials,
+            result: .partial
+        )
+        #expect(log.record(finalAttempt) == true)
+        let entries = log.readEntries()
+        #expect(entries.contains { $0.requestID == reqID.uuidString && $0.result == "started" })
+        #expect(entries.contains { $0.requestID == reqID.uuidString && $0.result == "partial" })
+    }
+
     private func makeTempDir() throws -> URL {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-audit-\(UUID().uuidString)", isDirectory: true)
