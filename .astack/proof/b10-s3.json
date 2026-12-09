@@ -56,6 +56,10 @@
       "obligation": "CF-SIGNIN-2"
     },
     {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
       "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
       "obligation": "CF-SIGNIN-2"
     },
@@ -113,6 +117,10 @@
     },
     {
       "path": "apps/HostMacTests/HostCloudflareSignInTests.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareSignInEdgeTests.swift",
       "obligation": "CF-HOST-SIGNIN-1"
     },
     {
