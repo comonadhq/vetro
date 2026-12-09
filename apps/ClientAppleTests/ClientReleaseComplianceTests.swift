@@ -183,6 +183,45 @@ struct ClientReleaseComplianceTests {
             )
         )
     }
+
+    @Test("go.mod parser handles tab-separated directives and effective replace metadata")
+    func goModParserHandlesTabRequireAndReplaceDirectives() {
+        let goMod = """
+        module github.com/comonadhq/vetro/tailnet
+
+        go\t1.27.4
+
+        require\texample.com/tabmod v1.2.3
+        require\texample.com/orig v1.0.0
+        require (
+        \texample.com/versioned v1.4.0
+        \texample.com/precedence v1.2.0
+        \texample.com/dup v1.0.0
+        \texample.com/dup v1.1.0
+        )
+
+        replace\texample.com/orig => example.com/fork v1.9.0
+        replace (
+        \texample.com/versioned v1.4.0 => example.com/versioned-fork v1.5.0
+        \texample.com/precedence => example.com/wild v1.0.0
+        \texample.com/precedence v1.2.0 => example.com/exact v1.3.0
+        \texample.com/dup v1.0.0 => example.com/other v1.9.0
+        )
+        """
+        let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
+        #expect(parsed.goVersion == "1.27.4")
+        #expect(parsed.modules["example.com/tabmod"] == "v1.2.3")
+        #expect(parsed.modules["example.com/fork"] == "v1.9.0")
+        #expect(parsed.modules["example.com/orig"] == nil)
+        #expect(parsed.modules["example.com/versioned-fork"] == "v1.5.0")
+        #expect(parsed.modules["example.com/versioned"] == nil)
+        #expect(parsed.modules["example.com/exact"] == "v1.3.0")
+        #expect(parsed.modules["example.com/wild"] == nil)
+        #expect(parsed.modules["example.com/precedence"] == nil)
+        #expect(parsed.modules["example.com/other"] == "v1.9.0")
+        #expect(parsed.modules["example.com/dup"] == "v1.1.0")
+        #expect(parsed.versionConflicts.isEmpty)
+    }
 }
 
 private extension ClientReleaseComplianceTests {

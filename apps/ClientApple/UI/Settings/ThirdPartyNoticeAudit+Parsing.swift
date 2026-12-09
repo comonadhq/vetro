@@ -19,6 +19,15 @@ private struct TargetDependencies {
     var packages: Set<String> = []
 }
 
+private struct YAMLTargetParseState {
+    var inTargets = false
+    var targetIndent: Int?
+    var currentTarget: String?
+    var propertyIndent: Int?
+    var dependenciesIndent: Int?
+    var graph: [String: TargetDependencies] = [:]
+}
+
 extension ThirdPartyNoticeAudit {
     static func parseSwiftPackageGraph(
         packageSwiftFiles: [String],
@@ -115,9 +124,37 @@ private extension ThirdPartyNoticeAudit {
         return result
     }
 
-    static func unquoteYAMLKey(_ rawKey: Substring) -> String {
-        rawKey.trimmingCharacters(in: .whitespaces)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    static func unquoteYAMLString(_ raw: Substring) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if trimmed.count >= 2,
+           (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
+           || (trimmed.hasPrefix("'") && trimmed.hasSuffix("'")) {
+            return String(trimmed.dropFirst().dropLast())
+        }
+        return trimmed
+    }
+
+    static func parseYAMLMappingLine(_ trimmed: String) -> (key: String, value: String)? {
+        var inSingleQuote = false
+        var inDoubleQuote = false
+        var index = trimmed.startIndex
+        while index < trimmed.endIndex {
+            let char = trimmed[index]
+            if char == "'", !inDoubleQuote {
+                inSingleQuote.toggle()
+            } else if char == "\"", !inSingleQuote {
+                inDoubleQuote.toggle()
+            } else if char == ":", !inSingleQuote, !inDoubleQuote {
+                let afterColon = trimmed.index(after: index)
+                if afterColon == trimmed.endIndex || trimmed[afterColon].isWhitespace {
+                    let key = unquoteYAMLString(trimmed[..<index])
+                    let value = unquoteYAMLString(trimmed[afterColon...])
+                    return key.isEmpty ? nil : (key, value)
+                }
+            }
+            index = trimmed.index(after: index)
+        }
+        return nil
     }
 
     static func extractProjectYAMLPackages(from yaml: String) -> [String: String] {
@@ -125,6 +162,7 @@ private extension ThirdPartyNoticeAudit {
         var inPackages = false
         var packageIndent: Int?
         var currentPackage: String?
+        var propertyIndent: Int?
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let line = stripYAMLInlineComment(String(rawLine))
@@ -133,30 +171,35 @@ private extension ThirdPartyNoticeAudit {
                 continue
             }
             let indent = line.prefix { $0 == " " }.count
-            if indent == 0, trimmed == "packages:" {
-                inPackages = true
-                packageIndent = nil
-                currentPackage = nil
-                continue
-            }
-            if inPackages, indent == 0 {
-                break
+            let mapping = parseYAMLMappingLine(trimmed)
+            if indent == 0 {
+                if mapping?.key == "packages", mapping?.value.isEmpty == true {
+                    inPackages = true
+                    packageIndent = nil
+                    currentPackage = nil
+                    propertyIndent = nil
+                    continue
+                }
+                if inPackages {
+                    break
+                }
             }
             guard inPackages else {
                 continue
             }
-            if packageIndent == nil, trimmed.hasSuffix(":") {
+            if packageIndent == nil, let mapping, mapping.value.isEmpty {
                 packageIndent = indent
             }
-            if let entryIndent = packageIndent, indent == entryIndent, trimmed.hasSuffix(":") {
-                currentPackage = unquoteYAMLKey(trimmed.dropLast())
-            } else if let name = currentPackage, let entryIndent = packageIndent,
-                      indent > entryIndent, trimmed.hasPrefix("url:") {
-                let rawURL = trimmed
-                    .dropFirst(4)
-                    .trimmingCharacters(in: .whitespaces)
-                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                result[name] = packageIdentity(from: rawURL)
+            if let entryIndent = packageIndent, indent == entryIndent, let mapping, mapping.value.isEmpty {
+                currentPackage = mapping.key
+                propertyIndent = nil
+            } else if let name = currentPackage, let entryIndent = packageIndent, indent > entryIndent {
+                if propertyIndent == nil {
+                    propertyIndent = indent
+                }
+                if indent == propertyIndent, let mapping, mapping.key == "url", !mapping.value.isEmpty {
+                    result[name] = packageIdentity(from: mapping.value)
+                }
             }
         }
         return result
@@ -186,11 +229,7 @@ private extension ThirdPartyNoticeAudit {
     }
 
     static func parseTargetDependencyGraph(from yaml: String) -> [String: TargetDependencies] {
-        var graph: [String: TargetDependencies] = [:]
-        var inTargets = false
-        var targetIndent: Int?
-        var currentTarget: String?
-        var dependenciesIndent: Int?
+        var state = YAMLTargetParseState()
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let line = stripYAMLInlineComment(String(rawLine))
@@ -199,35 +238,56 @@ private extension ThirdPartyNoticeAudit {
                 continue
             }
             let indent = line.prefix { $0 == " " }.count
-            if indent == 0, trimmed == "targets:" {
-                inTargets = true
-                targetIndent = nil
-                currentTarget = nil
-                dependenciesIndent = nil
-                continue
+            if indent == 0 {
+                let mapping = parseYAMLMappingLine(trimmed)
+                if mapping?.key == "targets", mapping?.value.isEmpty == true {
+                    state.inTargets = true
+                    state.targetIndent = nil
+                    state.currentTarget = nil
+                    state.propertyIndent = nil
+                    state.dependenciesIndent = nil
+                    continue
+                }
+                if state.inTargets {
+                    break
+                }
             }
-            if inTargets, indent == 0 {
-                break
-            }
-            guard inTargets else {
-                continue
-            }
-            if targetIndent == nil, trimmed.hasSuffix(":") {
-                targetIndent = indent
-            }
-            if let entryIndent = targetIndent, indent == entryIndent, trimmed.hasSuffix(":") {
-                currentTarget = unquoteYAMLKey(trimmed.dropLast())
-                dependenciesIndent = nil
-            } else if let entryIndent = targetIndent, indent > entryIndent, trimmed == "dependencies:" {
-                dependenciesIndent = indent
-            } else if let depsIndent = dependenciesIndent,
-                      indent < depsIndent || (indent == depsIndent && !trimmed.hasPrefix("-")) {
-                dependenciesIndent = nil
-            } else if dependenciesIndent != nil, let target = currentTarget {
-                recordDependencyLine(trimmed, for: target, into: &graph)
+            if state.inTargets {
+                handleTargetBodyLine(trimmed: trimmed, indent: indent, state: &state)
             }
         }
-        return graph
+        return state.graph
+    }
+
+    static func handleTargetBodyLine(trimmed: String, indent: Int, state: inout YAMLTargetParseState) {
+        let mapping = parseYAMLMappingLine(trimmed)
+        if state.targetIndent == nil, let mapping, mapping.value.isEmpty {
+            state.targetIndent = indent
+        }
+        if let entryIndent = state.targetIndent, indent == entryIndent, let mapping, mapping.value.isEmpty {
+            state.currentTarget = mapping.key
+            state.propertyIndent = nil
+            state.dependenciesIndent = nil
+            return
+        }
+        guard let entryIndent = state.targetIndent, indent > entryIndent, let target = state.currentTarget else {
+            return
+        }
+        if state.propertyIndent == nil {
+            state.propertyIndent = indent
+        }
+        if indent == state.propertyIndent, !trimmed.hasPrefix("-") {
+            if let mapping, mapping.key == "dependencies", mapping.value.isEmpty {
+                state.dependenciesIndent = indent
+            } else {
+                state.dependenciesIndent = nil
+            }
+            return
+        }
+        if let depsIndent = state.dependenciesIndent,
+           indent > depsIndent || (indent == depsIndent && trimmed.hasPrefix("-")) {
+            recordDependencyLine(trimmed, for: target, into: &state.graph)
+        }
     }
 
     static func recordDependencyLine(
@@ -236,21 +296,21 @@ private extension ThirdPartyNoticeAudit {
         into graph: inout [String: TargetDependencies]
     ) {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        let quotes = CharacterSet(charactersIn: "\"'")
-        if trimmed.hasPrefix("- package:") {
-            let name = trimmed.dropFirst("- package:".count)
-                .trimmingCharacters(in: .whitespaces)
-                .trimmingCharacters(in: quotes)
-            if !name.isEmpty {
-                graph[target, default: TargetDependencies()].packages.insert(name)
-            }
-        } else if trimmed.hasPrefix("- target:") {
-            let name = trimmed.dropFirst("- target:".count)
-                .trimmingCharacters(in: .whitespaces)
-                .trimmingCharacters(in: quotes)
-            if !name.isEmpty {
-                graph[target, default: TargetDependencies()].targets.insert(name)
-            }
+        let content: String
+        if trimmed == "-" {
+            return
+        } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("-\t") {
+            content = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
+        } else {
+            content = trimmed
+        }
+        guard let mapping = parseYAMLMappingLine(content), !mapping.value.isEmpty else {
+            return
+        }
+        if mapping.key == "package" {
+            graph[target, default: TargetDependencies()].packages.insert(mapping.value)
+        } else if mapping.key == "target" {
+            graph[target, default: TargetDependencies()].targets.insert(mapping.value)
         }
     }
 
