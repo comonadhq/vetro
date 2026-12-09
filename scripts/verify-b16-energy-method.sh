@@ -16,10 +16,15 @@ verify_energy_method_doc() {
     field_count=$(grep -c -E "^${field}\. " "$target" || true)
     test "$field_count" = 1 || return 1
   done
-  grep -q '60 minutes' "$target" || return 1
-  grep -q '30 minutes under the privacy lock' "$target" || return 1
-  grep -q '0 energy figures' "$target" || return 1
-  grep -q 'Do not set numeric battery targets' "$target" || return 1
+  grep -Fq '### Run 1: Active control (60 minutes, screen on)' "$target" || return 1
+  grep -Fq '### Run 2: Privacy lock (60 minutes, screen on, 30 minutes locked)' "$target" || return 1
+  run1_steps=$(awk '/^### Run 1:/{f=1;next} /^### |^## /{f=0} f && /^[0-9]+\. /{c++} END{print c+0}' "$target")
+  run2_steps=$(awk '/^### Run 2:/{f=1;next} /^### |^## /{f=0} f && /^[0-9]+\. /{c++} END{print c+0}' "$target")
+  test "$run1_steps" -ge 5 || return 1
+  test "$run2_steps" -ge 5 || return 1
+  awk '/^### Run 2:/{f=1;next} /^### |^## /{f=0} f' "$target" | grep -Fq '30 minutes' || return 1
+  grep -Fq '0 energy figures' "$target" || return 1
+  grep -Fq 'Do not set numeric battery targets' "$target" || return 1
 }
 
 TMP_DIR=$(mktemp -d)
@@ -34,6 +39,18 @@ fi
 sed 's/^Readout\. /Device. /' "$DOC" > "$TMP_DIR/duplicate-device.md"
 if verify_energy_method_doc "$TMP_DIR/duplicate-device.md"; then
   echo "Expected verify_energy_method_doc to reject duplicate Device field" >&2
+  exit 1
+fi
+
+awk '/^## Runs$/{skip=1} /^## Baseline behavior notes$/{skip=0} !skip' "$DOC" > "$TMP_DIR/missing-runs.md"
+if verify_energy_method_doc "$TMP_DIR/missing-runs.md"; then
+  echo "Expected verify_energy_method_doc to reject stripped run sections" >&2
+  exit 1
+fi
+
+awk '/^### Run 2:/{skip=1} /^## Baseline behavior notes$/{skip=0} !skip' "$DOC" > "$TMP_DIR/missing-run2.md"
+if verify_energy_method_doc "$TMP_DIR/missing-run2.md"; then
+  echo "Expected verify_energy_method_doc to reject missing Run 2 section" >&2
   exit 1
 fi
 
