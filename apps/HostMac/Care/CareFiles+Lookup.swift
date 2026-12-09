@@ -120,9 +120,20 @@ extension CareFiles {
                 isWritable: false
             ))
         }
-        let parentWritable = faccessat(parentFD, ".", W_OK | X_OK, 0) == 0
-        let selfWritable = faccessat(parentFD, leafName, W_OK, 0) == 0
-        let selfReadable = faccessat(parentFD, leafName, R_OK, 0) == 0
+        let parentWritable = faccessat(parentFD, ".", W_OK | X_OK, AT_EACCESS) == 0
+        let accessCheck: (readable: Bool, writable: Bool)
+        switch checkLeafAccessNoFollow(
+            in: parentFD,
+            leafName: leafName,
+            expectedIdentity: identity,
+            isRegularFile: isRegularFile,
+            isDirectory: isDirectory
+        ) {
+        case let .success(result):
+            accessCheck = result
+        case let .failure(reason):
+            return .failure(reason)
+        }
         let resolvedParent = pathForOpenDescriptor(parentFD)
             ?? URL(fileURLWithPath: candidatePath).deletingLastPathComponent().path
         let resolvedPath = CarePathNormalizer.join(resolvedParent, leafName)
@@ -137,9 +148,62 @@ extension CareFiles {
             isSymlink: false,
             hasSymlinkAncestor: false,
             isRestricted: isRestricted,
-            isReadableAndWritable: selfReadable && selfWritable && parentWritable,
-            isWritable: selfWritable && parentWritable
+            isReadableAndWritable: accessCheck.readable && accessCheck.writable && parentWritable,
+            isWritable: accessCheck.writable && parentWritable
         ))
+    }
+
+    private static func checkLeafAccessNoFollow(
+        in parentFD: Int32,
+        leafName: String,
+        expectedIdentity: CareFileIdentity,
+        isRegularFile: Bool,
+        isDirectory: Bool
+    ) -> Result<(readable: Bool, writable: Bool), CareDenialReason> {
+        if isRegularFile {
+            let readFD = openat(parentFD, leafName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+            if readFD < 0, errno == ELOOP {
+                return .failure(.symlink)
+            }
+            var readable = false
+            if readFD >= 0 {
+                defer { close(readFD) }
+                var fdStat = stat()
+                readable = fstat(readFD, &fdStat) == 0
+                    && (fdStat.st_mode & S_IFMT) == S_IFREG
+                    && CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
+            }
+            let writeFD = openat(parentFD, leafName, O_WRONLY | O_NOFOLLOW | O_NONBLOCK)
+            if writeFD < 0, errno == ELOOP {
+                return .failure(.symlink)
+            }
+            var writable = false
+            if writeFD >= 0 {
+                defer { close(writeFD) }
+                var fdStat = stat()
+                writable = fstat(writeFD, &fdStat) == 0
+                    && (fdStat.st_mode & S_IFMT) == S_IFREG
+                    && CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
+            }
+            return .success((readable, writable))
+        }
+        if isDirectory {
+            let dirFD = openat(parentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            if dirFD < 0 {
+                return errno == ELOOP ? .failure(.symlink) : .success((false, false))
+            }
+            defer { close(dirFD) }
+            var fdStat = stat()
+            guard fstat(dirFD, &fdStat) == 0,
+                  (fdStat.st_mode & S_IFMT) == S_IFDIR,
+                  CareFileIdentity(device: UInt64(fdStat.st_dev), inode: UInt64(fdStat.st_ino)) == expectedIdentity
+            else {
+                return .success((false, false))
+            }
+            let writable = faccessat(dirFD, ".", W_OK | X_OK, AT_EACCESS) == 0
+            return .success((true, writable))
+        }
+        return .success((false, false))
     }
 
     static func pathForOpenDescriptor(_ fd: Int32) -> String? {

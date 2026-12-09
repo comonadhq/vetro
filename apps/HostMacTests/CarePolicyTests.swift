@@ -134,6 +134,14 @@ struct CarePolicyTests {
         ]
     }
 
+    @Test("Combining mark after slash splits on slash bytes and never leaves slash inside a component")
+    func combiningMarkAfterSlashNeverLeavesSlashInsidePathComponent() throws {
+        let components = try #require(CarePathNormalizer.components(of: "/Applications/Foo/\u{0301}Bar.app"))
+        #expect(components.count == 3)
+        #expect(components.allSatisfy { !$0.utf8.contains(UInt8(ascii: "/")) })
+        #expect(CarePathNormalizer.components(of: "/Applications/Foo/\u{0301}/../Bar.app") == nil)
+    }
+
     private static func makeCleanup(
         _ path: String,
         resolvedPath: String? = nil,

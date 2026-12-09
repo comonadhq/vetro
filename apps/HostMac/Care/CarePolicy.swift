@@ -172,18 +172,24 @@ enum CarePathNormalizer {
     }
 
     static func components(of path: String) -> [String]? {
-        guard !path.isEmpty, path.hasPrefix("/"), !path.utf8.contains(0) else {
+        let utf8 = path.utf8
+        guard utf8.first == UInt8(ascii: "/"), !utf8.contains(0) else {
             return nil
         }
         var parts: [String] = []
-        for raw in path.split(separator: "/", omittingEmptySubsequences: true) {
-            if raw == "." {
-                continue
-            }
-            if raw == ".." {
+        for rawSlice in utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: true) {
+            guard let component = String(bytes: rawSlice, encoding: .utf8),
+                  !component.utf8.contains(UInt8(ascii: "/"))
+            else {
                 return nil
             }
-            parts.append(String(raw))
+            if component == "." {
+                continue
+            }
+            if component == ".." {
+                return nil
+            }
+            parts.append(component)
         }
         return parts
     }
