@@ -331,6 +331,8 @@ fi
   raise "SLSA attestation must run before release publication" unless attest_idx < publish_idx
   publish_run = steps[publish_idx]["run"].to_s
   raise "release workflow titles must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"") && publish_run.include?("--title \"Vetro for Mac Sparkle Appcast\"")
+  appcast_upload_branch = publish_run[/if gh release view appcast.*?\n(.*?)\n\s*else\b/m, 1].to_s
+  raise "release workflow must edit existing appcast title and notes" unless appcast_upload_branch.include?("gh release edit appcast") && appcast_upload_branch.include?("--title \"Vetro for Mac Sparkle Appcast\"") && appcast_upload_branch.include?("--notes \"Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases.\"")
   raise "release workflow must not contain Vetro Host" if publish_run.include?("Vetro Host")
   steps.each do |s|
     next unless s["run"]
