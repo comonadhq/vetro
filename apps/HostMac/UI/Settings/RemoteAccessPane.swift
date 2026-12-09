@@ -23,8 +23,8 @@ struct RemoteAccessPane: View {
                 }
             }
             PairedDevicesGroup(controller: controller)
-            HostCloudflareSectionView(controller: controller)
-            Text("Vetro is not made by Tailscale.")
+            HostCloudflareSectionView(controller: controller, onPair: { isPairDevicePresented = true })
+            Text("Vetro is not made by Tailscale or Cloudflare.")
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary.color)
                 .frame(maxWidth: .infinity)

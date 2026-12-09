@@ -161,6 +161,7 @@ public actor HostSessionArbiter {
     struct ActiveConnection {
         let id: UUID
         let listenerID: UUID
+        let listenerEpoch: UInt64
         let peerPublicKey: NoisePublicKey
         let revocationGeneration: UInt64
         let channel: any HostSessionWireChannel
@@ -216,7 +217,7 @@ public actor HostSessionArbiter {
     let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
 
-    var listenerEpochs: [UUID: UInt64] = [:]
+    var listenerEpochs: [UUID: ListenerEpochState] = [:]
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
@@ -235,7 +236,7 @@ public actor HostSessionArbiter {
     var maxPendingFrameActions = defaultMaxPendingFrameActions
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
-    var acceptedChannels: [UUID: (listenerID: UUID, channel: any HostSessionWireChannel)] = [:]
+    var acceptedChannels: [UUID: TrackedAcceptedChannel] = [:]
     var activeWhoisTasks: [UUID: Task<TailscalePeerIdentity, any Error>] = [:]
     var tailnetNodeIDWriteWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var pendingHandshakes: [UUID: PendingHandshake] = [:]
@@ -367,12 +368,8 @@ public actor HostSessionArbiter {
         controlWriteInterceptor = interceptor
     }
 
-    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
-        listenerEpochs[listenerID] = epoch
-    }
-
     func isListenerEpochValid(listenerID: UUID, epoch: UInt64) -> Bool {
-        listenerEpochs[listenerID] == epoch
+        listenerEpochs[listenerID]?.current == epoch
     }
 
     func ensureListenerEpochValid(listenerID: UUID, epoch: UInt64) throws(NetworkAdapterError) {

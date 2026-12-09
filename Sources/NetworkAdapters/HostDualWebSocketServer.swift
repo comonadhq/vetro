@@ -34,9 +34,11 @@ public actor HostDualWebSocketServer {
     private var listener: NWListener?
     private var listeningPort: UInt16?
     private var isStopped = false
-    private var serverEpoch: UInt64 = 0
-    private var nextServerEpoch: UInt64 = 0
+    private var listenEpoch: UInt64 = 0
+    var serverEpoch: UInt64 = 0
+    var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
+    private var latestRouteModeGeneration: UInt64 = 0
     private var connectingConnections: [UUID: NWConnection] = [:]
     var inFlightStreams: [UUID: LoopbackWebSocketStream] = [:]
     private var inFlightTasks: [UUID: Task<Void, Never>] = [:]
@@ -50,6 +52,7 @@ public actor HostDualWebSocketServer {
     var mediaRegistrationHook: (@Sendable () async -> Void)?
     var mediaReadySendHook: (@Sendable () async throws(NetworkAdapterError) -> Void)?
     var streamTrackedHook: (@Sendable (UUID) -> Void)?
+    var policyInvalidationHook: (@Sendable () async -> Void)?
     var quickTunnelLastActivityUnixSeconds: Int64?
     var quickTunnelExpiryProvider: QuickTunnelExpiryProvider?
     private(set) var noiseHandshakeAttemptCount = 0
@@ -139,19 +142,23 @@ public actor HostDualWebSocketServer {
         listeningPort
     }
 
-    public func setRouteMode(_ mode: HostDualWebSocketRouteMode) async {
-        routeMode = mode
-        if case let .quickTunnel(policyGuard, startedAt) = mode {
-            quickTunnelLastActivityUnixSeconds = startedAt
-            let isStillActive = (try? policyGuard.validateActive(
-                startedAtUnixSeconds: startedAt,
-                nowUnixSeconds: clock()
-            )) != nil
-            if !isStillActive {
-                await arbiter.disconnectSessions(forTransportKind: .cloudflareQuickTunnel)
+    public func setRouteMode(_ mode: HostDualWebSocketRouteMode, generation: UInt64? = nil) async {
+        if let generation {
+            guard generation > latestRouteModeGeneration else {
+                return
             }
-        } else {
+            latestRouteModeGeneration = generation
+        }
+        let shouldInvalidate = shouldInvalidateForRouteModeTransition(from: routeMode, to: mode)
+        routeMode = mode
+        switch mode {
+        case let .quickTunnel(_, startedAt):
+            quickTunnelLastActivityUnixSeconds = startedAt
+        case .namedTunnel:
             quickTunnelLastActivityUnixSeconds = nil
+        }
+        if shouldInvalidate {
+            await invalidateForPolicyChange()
         }
     }
 
@@ -178,22 +185,6 @@ public actor HostDualWebSocketServer {
         return total
     }
 
-    func setMediaWriteInterceptor(_ interceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?) {
-        mediaWriteInterceptor = interceptor
-    }
-
-    func setMediaRegistrationHook(_ hook: (@Sendable () async -> Void)?) {
-        mediaRegistrationHook = hook
-    }
-
-    func setMediaReadySendHook(_ hook: (@Sendable () async throws(NetworkAdapterError) -> Void)?) {
-        mediaReadySendHook = hook
-    }
-
-    func setStreamTrackedHook(_ hook: (@Sendable (UUID) -> Void)?) {
-        streamTrackedHook = hook
-    }
-
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
         let startStopCount = stopCount
         try await arbiter.applyPendingRevokeMarks()
@@ -203,12 +194,7 @@ public actor HostDualWebSocketServer {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcpOptions)
-        let nwPort: NWEndpoint.Port
-        if port == 0 {
-            nwPort = .any
-        } else if let validPort = NWEndpoint.Port(rawValue: port) {
-            nwPort = validPort
-        } else {
+        guard let nwPort: NWEndpoint.Port = port == 0 ? .any : NWEndpoint.Port(rawValue: port) else {
             throw .listenerFailed("invalid loopback port \(port)")
         }
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: nwPort)
@@ -220,28 +206,30 @@ public actor HostDualWebSocketServer {
         }
 
         nextServerEpoch &+= 1
-        let listenEpoch = nextServerEpoch
+        let startedListenEpoch = nextServerEpoch
         nwListener.newConnectionHandler = { [weak self] connection in
             let connectionID = UUID()
             Task {
                 await self?.acceptIncomingTCPConnection(
                     connection,
                     connectionID: connectionID,
-                    acceptedEpoch: listenEpoch
+                    acceptedListenEpoch: startedListenEpoch
                 )
             }
         }
         let readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
-        guard stopCount == startStopCount, listenEpoch > serverEpoch else {
+        guard stopCount == startStopCount, startedListenEpoch > listenEpoch else {
             nwListener.cancel()
             throw .connectionClosed
         }
+        let effectiveEpoch = max(startedListenEpoch, serverEpoch)
         listener?.cancel()
         listener = nwListener
         listeningPort = readyPort
-        serverEpoch = listenEpoch
+        listenEpoch = startedListenEpoch
+        serverEpoch = effectiveEpoch
         isStopped = false
-        await arbiter.registerListenerEpoch(listenEpoch, for: listenerID)
+        await arbiter.registerListenerEpoch(effectiveEpoch, for: listenerID)
         return readyPort
     }
 
@@ -249,6 +237,7 @@ public actor HostDualWebSocketServer {
         stopCount &+= 1
         isStopped = true
         nextServerEpoch &+= 1
+        listenEpoch = nextServerEpoch
         serverEpoch = nextServerEpoch
         listener?.cancel()
         listener = nil
@@ -277,10 +266,7 @@ public actor HostDualWebSocketServer {
         for bind in pendingBinds {
             bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
         }
-        for stream in activeInFlightStreams {
-            await stream.close()
-        }
-        for stream in unattachedStreams {
+        for stream in activeInFlightStreams + unattachedStreams {
             await stream.close()
         }
         for connection in pendingConnections {
@@ -298,8 +284,8 @@ public actor HostDualWebSocketServer {
 }
 
 private extension HostDualWebSocketServer {
-    func acceptIncomingTCPConnection(_ connection: NWConnection, connectionID: UUID, acceptedEpoch: UInt64) {
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+    func acceptIncomingTCPConnection(_ connection: NWConnection, connectionID: UUID, acceptedListenEpoch: UInt64) {
+        guard !isStopped, acceptedListenEpoch == listenEpoch else {
             connection.cancel()
             return
         }
@@ -307,7 +293,7 @@ private extension HostDualWebSocketServer {
             await self.handleIncomingTCPConnection(
                 connection,
                 connectionID: connectionID,
-                acceptedEpoch: acceptedEpoch
+                acceptedListenEpoch: acceptedListenEpoch
             )
             self.finishInFlightTask(connectionID)
         }
@@ -320,9 +306,9 @@ private extension HostDualWebSocketServer {
     func handleIncomingTCPConnection(
         _ connection: NWConnection,
         connectionID: UUID,
-        acceptedEpoch: UInt64
+        acceptedListenEpoch: UInt64
     ) async {
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard !isStopped, acceptedListenEpoch == listenEpoch else {
             connection.cancel()
             return
         }
@@ -341,7 +327,7 @@ private extension HostDualWebSocketServer {
         inFlightStreams[connectionID] = stream
         streamTrackedHook?(connectionID)
         connectingConnections.removeValue(forKey: connectionID)
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard !isStopped, acceptedListenEpoch == listenEpoch else {
             inFlightStreams.removeValue(forKey: connectionID)
             await stream.close()
             return
@@ -368,7 +354,7 @@ private extension HostDualWebSocketServer {
             request: request,
             on: stream,
             connectionID: connectionID,
-            acceptedEpoch: acceptedEpoch
+            acceptedListenEpoch: acceptedListenEpoch
         )
     }
 
@@ -376,7 +362,7 @@ private extension HostDualWebSocketServer {
         request: WebSocketHTTPRequest,
         on stream: LoopbackWebSocketStream,
         connectionID: UUID,
-        acceptedEpoch: UInt64
+        acceptedListenEpoch: UInt64
     ) async {
         guard request.path == Self.controlPath || request.path == Self.mediaPath else {
             try? await stream.sendRawBytes(WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found"))
@@ -392,11 +378,17 @@ private extension HostDualWebSocketServer {
             await stream.close()
             return
         }
+        let authEpoch = serverEpoch
         let routeContext: PeerRouteContext
         do throws(NetworkAdapterError) {
-            routeContext = try await authorizeUpgrade(headers: request.headers, acceptedEpoch: acceptedEpoch)
+            routeContext = try await authorizeUpgrade(headers: request.headers, acceptedEpoch: authEpoch)
         } catch {
             await sendUpgradeRejection(error, on: stream)
+            inFlightStreams.removeValue(forKey: connectionID)
+            await stream.close()
+            return
+        }
+        guard !isStopped, acceptedListenEpoch == listenEpoch, authEpoch == serverEpoch else {
             inFlightStreams.removeValue(forKey: connectionID)
             await stream.close()
             return
@@ -417,7 +409,7 @@ private extension HostDualWebSocketServer {
             await stream.close()
             return
         }
-        guard !isStopped, acceptedEpoch == serverEpoch else {
+        guard !isStopped, acceptedListenEpoch == listenEpoch, authEpoch == serverEpoch else {
             inFlightStreams.removeValue(forKey: connectionID)
             await stream.close()
             return
@@ -432,18 +424,34 @@ private extension HostDualWebSocketServer {
 }
 
 extension HostDualWebSocketServer {
+    var hasActiveListener: Bool {
+        listener != nil && !isStopped
+    }
+
     func handleControlWebSocket(
         stream: LoopbackWebSocketStream,
         connectionID: UUID,
         routeContext: PeerRouteContext
     ) async {
         let controlChannel = DualWebSocketControlChannel(stream: stream)
-        let channelID = await arbiter.trackAcceptedChannel(controlChannel, listenerID: listenerID)
+        let channelID = await arbiter.trackAcceptedChannel(
+            controlChannel,
+            listenerID: listenerID,
+            serverEpoch: routeContext.acceptedEpoch
+        )
         inFlightStreams.removeValue(forKey: connectionID)
+        guard !isStopped, routeContext.acceptedEpoch == serverEpoch else {
+            await arbiter.untrackAcceptedChannel(channelID)
+            await controlChannel.close()
+            return
+        }
         let session: AuthenticatedPeerSession?
         do throws(NetworkAdapterError) {
             let firstBytes = try await runWithTimeout(seconds: handshakeTimeoutSeconds) {
                 try await stream.readBinaryMessage()
+            }
+            guard !isStopped, routeContext.acceptedEpoch == serverEpoch else {
+                throw .connectionClosed
             }
             let clientMessage = try HandshakeClientMessage.decode(firstBytes)
             noiseHandshakeAttemptCount += 1

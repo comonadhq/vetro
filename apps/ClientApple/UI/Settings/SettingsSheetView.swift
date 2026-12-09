@@ -179,6 +179,14 @@ struct SettingsSheetView: View {
         case .tailscale:
             Text(store.tailnetPageStatus().word)
                 .foregroundStyle(palette.textSecondary.color)
+        case .cloudflare:
+            Text(
+                CloudflareSettingsSummary.rowStatusWord(
+                    hosts: store.pairedHosts,
+                    isCloudflareUnlocked: store.entitlementSnapshot.hasUnlimitedHosts
+                )
+            )
+            .foregroundStyle(palette.textSecondary.color)
         case .general:
             Text(appearance.title)
                 .foregroundStyle(palette.textSecondary.color)
@@ -214,6 +222,14 @@ struct SettingsSheetView: View {
             )
         case .tailscale:
             TailnetPageView(store: store, onUpgrade: onOpenUpgrade)
+        case .cloudflare:
+            CloudflareSettingsView(
+                store: store,
+                onOpenCloudflareAuth: onOpenCloudflareAuth,
+                onOpenConnectionCheck: onOpenConnectionCheck,
+                onOpenPairing: onOpenPairing,
+                onUpgrade: onOpenUpgrade
+            )
         case .general:
             GeneralSettingsView(store: store)
         case .keyboardTrackpad:

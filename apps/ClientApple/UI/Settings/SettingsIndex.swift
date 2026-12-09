@@ -4,6 +4,7 @@ import SwiftUI
 enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable {
     case macs
     case tailscale
+    case cloudflare
     case general
     case keyboardTrackpad
     case security
@@ -19,6 +20,7 @@ enum SettingsDestination: String, CaseIterable, Hashable, Identifiable, Sendable
         switch self {
         case .macs: "Macs"
         case .tailscale: "Tailscale"
+        case .cloudflare: "Cloudflare"
         case .general: "General"
         case .keyboardTrackpad: "Keyboard & Trackpad"
         case .security: "Security"
@@ -149,6 +151,15 @@ enum SettingsIndex {
             systemImage: "point.3.connected.trianglepath.dotted",
             tint: .teal,
             keywords: ["Remote Access", "Tailnet", "Sign In", "Relay"]
+        ),
+        SettingsRow(
+            destination: .cloudflare,
+            section: .connections,
+            title: "Cloudflare",
+            subtitle: nil,
+            systemImage: "cloud.fill",
+            tint: .orange,
+            keywords: ["Cloudflare Tunnel", "Access", "Remote Access", "Domain", "Service Token", "Dual-WSS"]
         ),
         SettingsRow(
             destination: .general,

@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "change": "b10-s3-cloudflare-tunnel-sign-in-remote-setup",
+  "base": "c8d027572dfb1bb343459d0272899d84e83cf12b",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Sources/TransportCore/CloudflareSignIn.swift",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Sources/TransportCore/CloudflareTunnelCredentials.swift",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/CloudflareSignInFuzz.swift",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/VetroFuzzCLI.swift",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Tests/TransportCoreTests/CloudflareSignInTests.swift",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredProvisioningAdapters.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredSupervisor.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/CloudflaredSupervisor+LocalNamedTunnel.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Approvals.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "scripts/probe-cloudflared-cert-access.sh",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredPolicyEvictionTests.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredSignInTestFakes.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "apps/HostMac/Security/HostCloudflareConfigStore.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cloudflare.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+CloudflareSignIn.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+CloudflareAccess.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+RemoteSetup.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostCloudflareSectionView.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/RemoteAccessPane.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/PairDeviceSheet.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareSignInTests.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareSignInEdgeTests.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCloudflareSignInTestFakes.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/RemoteAccess.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/ScreenFixtures/HostScreen.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsIndex.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/CloudflareSettingsView.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsSheetView.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Settings.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/SettingsIndexTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B10.md",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "docs/reference/b10-s3-cloudflare-signin-contract.md",
+      "obligation": "CF-SIGNIN-1"
+    },
+    {
+      "path": "formal/CloudflareDualWSSSafety.tla",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "formal/CloudflareDualWSSSafety.cfg",
+      "obligation": "CF-SIGNIN-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/TransportCore/CloudflareSignIn.swift",
+      "symbol": "CloudflareSignInState"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "Cloudflare Access JWKS validation gates Noise handshakes and live Access policy activation evicts pre-policy Named Tunnel Sessions",
+        "modelRef": "AccessGateBeforeNoise"
+      },
+      {
+        "name": "Ephemeral cloudflared cert.pem is removed outside active staging and zero Cloudflare API tokens are persisted",
+        "modelRef": "ZeroAPITokenPersisted"
+      },
+      {
+        "name": "Shared HostSessionArbiter maintains at most one active Session across QUIC and Dual-WSS transports",
+        "modelRef": "SingleActiveSessionAcrossTransports"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0005-pricing-tiers-and-e2ee-relay.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-SIGNIN-1",
+        "CF-SIGNIN-2",
+        "CF-HOST-SIGNIN-1",
+        "CF-CLIENT-SETTINGS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "CloudflareSignInState",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "CloudflareSignInState"
+        }
+      },
+      {
+        "name": "CloudflareSetupStep",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "CloudflareSetupStep"
+        }
+      },
+      {
+        "name": "EphemeralCloudflareOriginCert",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "EphemeralCloudflareOriginCert"
+        }
+      },
+      {
+        "name": "CloudflareTunnelCredentials",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareTunnelCredentials.swift",
+          "symbol": "CloudflareTunnelCredentials"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "cloudflareSetupStep",
+        "from": "CloudflareSignInState",
+        "to": "CloudflareSetupStep",
+        "link": {
+          "path": "Sources/TransportCore/CloudflareSignIn.swift",
+          "symbol": "cloudflareSetupStep"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on CloudflareSignInState, CloudflareSetupStep, EphemeralCloudflareOriginCert, and CloudflareTunnelCredentials, with exact HTTPS host/path equality on pinned sign-in URLs",
+    "laws": [],
+    "typedWitness": "Sources/TransportCore/CloudflareSignIn.swift"
+  },
+  "abstraction": {
+    "hides": "Subprocess staging of cloudflared tunnel login/create/route dns, ephemeral cert.pem parsing and cleanup, Keychain persistence of tunnel credentials, and SwiftUI Remote Access and Settings layouts behind pure TransportCore state and typed adapters",
+    "callersKnow": [
+      "parseCloudflaredSignInURL accepts only https://dash.cloudflare.com/argotunnel with no user info, port, or fragment",
+      "CloudflaredSignInProvisioner deletes its isolated cert.pem staging directory on success, failure, and cancel, and persists zero Cloudflare API tokens",
+      "CloudflaredSupervisor starts locally-managed tunnels with TUNNEL_CRED_CONTENTS in environment and non-secret ingress YAML",
+      "HostDualWebSocketServer.setRouteMode disconnects active pre-policy Named Tunnel Sessions and invalidates pending pre-policy handshakes when an Access policy validator applies",
+      "Client Settings lists Cloudflare after Tailscale with paired tunnel Access states, Connection Check, and Free-tier Personal gating"
+    ],
+    "deletionTest": "Removing CloudflareSignInTests, CloudflaredSignInProvisionerTests, HostCloudflareSignInTests, and ClientCloudflareSettingsTests allows spoofed sign-in URLs, leaked cert.pem or API tokens, unauthenticated pre-policy Named Tunnel Sessions surviving Access apply, or missing Client Settings Cloudflare controls to ship.",
+    "alternatives": [
+      {
+        "name": "Register a Comonad Cloudflare OAuth app or persist a user Cloudflare API token in Keychain",
+        "rejectedBecause": "B10 D45 and ADR 0005 D2 prohibit Comonad OAuth apps and prohibit storing Cloudflare API tokens in Vetro; ephemeral cloudflared origin cert staging plus locally-managed tunnel credentials meets both constraints"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/CloudflaredSignInProvisioner.swift",
+          "symbol": "signInAndProvision"
+        },
+        "modelAction": "CompleteCloudflareSignIn"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostDualWebSocketServer.swift",
+          "symbol": "setRouteMode"
+        },
+        "modelAction": "ApplyAccessPolicyLive"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+CloudflareAccess.swift",
+          "symbol": "applyCloudflareAccessPolicy"
+        },
+        "modelAction": "ApplyAccessPolicyLive"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model abstracts away PEM base64 parsing, X.509 SAN decoding, Keychain API calls, and SwiftUI rendering; CloudflareSignInTests, CloudflareSignInFuzz, CloudflaredSignInProvisionerTests, HostCloudflareSignInTests, ClientCloudflareSettingsTests, and exported gallery PNGs verify those details"
+    ]
+  },
+  "model": {
+    "module": "formal/CloudflareDualWSSSafety.tla",
+    "config": "formal/CloudflareDualWSSSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two peers, two quick tunnel attempt IDs, four transports, four media bind states, three pending named-tunnel upgrade states, three sign-in staging phases, bounded nonces 0..3, and boolean Access policy and ephemeral token flags"
+    ],
+    "fairness": [
+      "WF_vars(DeliverControlFrame)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "AccessGateBeforeNoise",
+      "ZeroAPITokenPersisted",
+      "QuickTunnelGuardEnforced",
+      "SingleActiveSessionAcrossTransports",
+      "MediaBindAndNonceMonotonic"
+    ],
+    "properties": [
+      "ControlAvailableDuringMediaStall"
+    ]
+  },
+  "negative": {
+    "file": "formal/CloudflareDualWSSSafety.tla",
+    "action": "CompleteCloudflareSignIn",
+    "original": "    /\\ certStaged' = FALSE\n    /\\ apiTokenPersisted' = FALSE\n",
+    "replacement": "    /\\ certStaged' = FALSE\n    /\\ apiTokenPersisted' = TRUE\n",
+    "defect": "Setting apiTokenPersisted' to TRUE in CompleteCloudflareSignIn persists the ephemeral Cloudflare API token from cert.pem, violating ZeroAPITokenPersisted",
+    "expect": {
+      "kind": "invariant",
+      "name": "ZeroAPITokenPersisted"
+    }
+  },
+  "limits": [
+    "The finite model verifies Access JWKS gating before Noise, live Access policy eviction of pre-policy Named Tunnel Sessions, ephemeral cert.pem cleanup with zero persisted API tokens, single active Session arbitration, Quick Tunnel approval bounds, and Dual-WSS control liveness under media stalls.",
+    "Live Cloudflare account sign-in, the D40 cert.pem Access API probe, and physical-device cellular latency checks (#27) remain an owner account gate in B10/S3 step 6."
+  ]
+}

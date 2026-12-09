@@ -138,6 +138,7 @@ final class HostSessionController {
     let remoteAddressExtractor: (@Sendable (NWConnection) -> String?)?
     let cloudflaredSupervisor: CloudflaredSupervisor?
     let cloudflareConfigStore: HostCloudflareConfigStore?
+    let cloudflaredSignInProvisioner: (any CloudflaredSignInProvisioning)?
     let cloudflareJWKSFetcher: any CloudflareJWKSFetcher
     let hostDisplayName: String
     let enableBonjour: Bool
@@ -167,6 +168,10 @@ final class HostSessionController {
     var quickTunnelApprovalWaiter: PendingQuickTunnelApprovalWaiter?
     var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
     @ObservationIgnored var cloudflareEpoch: UInt64 = 0
+    @ObservationIgnored var cloudflareSignInTask: Task<Void, Never>?
+    @ObservationIgnored var cloudflareSignInAttemptID: UUID?
+    @ObservationIgnored var cloudflareSignInOwnedStartEpoch: UInt64?
+    @ObservationIgnored var cloudflareAccessApplyGeneration: UInt64 = 0
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var tunnelCongestionTask: Task<Void, Never>?
@@ -245,6 +250,7 @@ final class HostSessionController {
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
         cloudflareConfigStore: HostCloudflareConfigStore? = nil,
+        cloudflaredSignInProvisioner: (any CloudflaredSignInProvisioning)? = nil,
         cloudflareJWKSFetcher: any CloudflareJWKSFetcher = URLSessionCloudflareJWKSFetcher(),
         clock: @escaping HostQuicServer.Clock = { Int64(Date().timeIntervalSince1970) },
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
@@ -272,6 +278,7 @@ final class HostSessionController {
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
         self.cloudflareConfigStore = cloudflareConfigStore
+        self.cloudflaredSignInProvisioner = cloudflaredSignInProvisioner
         self.cloudflareJWKSFetcher = cloudflareJWKSFetcher
         hostDisplayName = hostName
         self.enableBonjour = enableBonjour
@@ -300,9 +307,12 @@ final class HostSessionController {
             liveWindowChecker: windowGeometryChecker,
             enableNativeMagnifyEvents: enableNativeMagnifyEvents
         )
+        finishInitialization(hostStaticKey: hostStaticKey, identityStore: identityStore)
+    }
+
+    private func finishInitialization(hostStaticKey: NoisePrivateKey?, identityStore: HostIdentityStore?) {
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
         loadSavedCloudflareDraft()
-
         if let hostStaticKey {
             installServer(with: hostStaticKey)
         } else if let identityStore {
@@ -353,6 +363,7 @@ final class HostSessionController {
         if tailnetSettings.hasStoredSignIn {
             await startTailnetServing(expectedEpoch: startedEpoch)
         }
+        await restoreSavedCloudflareTunnelIfConfigured(expectedEpoch: startedEpoch)
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
 

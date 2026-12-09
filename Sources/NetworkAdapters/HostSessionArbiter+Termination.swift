@@ -9,20 +9,58 @@ public enum ActiveSessionSleepOutcome: Equatable, Sendable {
     case sleepAccepted
 }
 
+struct ListenerEpochState {
+    var current: UInt64
+    var evicted: UInt64
+}
+
+struct TrackedAcceptedChannel {
+    let listenerID: UUID
+    let serverEpoch: UInt64
+    let channel: any HostSessionWireChannel
+}
+
 extension HostSessionArbiter {
+    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
+        let previous = listenerEpochs[listenerID]
+        listenerEpochs[listenerID] = ListenerEpochState(
+            current: max(previous?.current ?? 0, epoch),
+            evicted: previous?.evicted ?? 0
+        )
+    }
+
     func invalidateListener(_ listenerID: UUID) async {
-        listenerEpochs.removeValue(forKey: listenerID)
-        let unauthChannels = acceptedChannels.filter { $0.value.listenerID == listenerID }.map(\.value.channel)
-        for key in acceptedChannels.keys where acceptedChannels[key]?.listenerID == listenerID {
-            acceptedChannels.removeValue(forKey: key)
+        await closeListenerState(listenerID, nextState: nil, beforeEpoch: nil)
+    }
+
+    func advanceListenerEpoch(_ epoch: UInt64, for listenerID: UUID) async {
+        guard let state = listenerEpochs[listenerID], epoch > state.evicted else {
+            return
         }
-        let pendingChannels = invalidatePendingHandshakes(forListener: listenerID)
-        let inFlightWhois = Array(activeWhoisTasks.values)
-        if activeConnection?.listenerID == listenerID {
-            activeWhoisTasks.removeAll()
+        let nextState = ListenerEpochState(current: max(state.current, epoch), evicted: epoch)
+        await closeListenerState(listenerID, nextState: nextState, beforeEpoch: epoch)
+    }
+
+    private func closeListenerState(
+        _ listenerID: UUID,
+        nextState: ListenerEpochState?,
+        beforeEpoch: UInt64?
+    ) async {
+        if let nextState {
+            listenerEpochs[listenerID] = nextState
+        } else {
+            listenerEpochs.removeValue(forKey: listenerID)
         }
+        let shouldEvict: (UInt64) -> Bool = { epoch in
+            beforeEpoch.map { epoch < $0 } ?? true
+        }
+        let unauthKeys = acceptedChannels.compactMap { key, entry in
+            entry.listenerID == listenerID && shouldEvict(entry.serverEpoch) ? key : nil
+        }
+        let unauthChannels = unauthKeys.compactMap { acceptedChannels.removeValue(forKey: $0)?.channel }
+        let pendingChannels = invalidatePendingHandshakes(forListener: listenerID, beforeEpoch: beforeEpoch)
         var activeToClose: ActiveConnection?
-        if let active = activeConnection, active.listenerID == listenerID {
+        if let active = activeConnection, active.listenerID == listenerID, shouldEvict(active.listenerEpoch) {
             activeToClose = active
             activeConnection = nil
             liveSessionIDs.remove(active.id)
@@ -30,8 +68,13 @@ extension HostSessionArbiter {
             stopControlWriter(for: active.id, cause: .connectionClosed)
             stopFrameDispatchLoop(for: active.id)
         }
+        let inFlightWhois = activeToClose != nil ? Array(activeWhoisTasks.values) : []
+        if activeToClose != nil {
+            activeWhoisTasks.removeAll()
+        }
         var displacedToClose: [ActiveConnection] = []
-        for (id, displaced) in displacedConnections where displaced.listenerID == listenerID {
+        for (id, displaced) in displacedConnections
+            where displaced.listenerID == listenerID && shouldEvict(displaced.listenerEpoch) {
             displacedToClose.append(displaced)
             displacedConnections.removeValue(forKey: id)
             resumeDisplacementWaiters(for: id)
@@ -40,7 +83,7 @@ extension HostSessionArbiter {
             stopControlWriter(for: id, cause: .connectionClosed)
             stopFrameDispatchLoop(for: id)
         }
-        for task in inFlightWhois where activeToClose != nil {
+        for task in inFlightWhois {
             task.cancel()
         }
         for channel in unauthChannels {

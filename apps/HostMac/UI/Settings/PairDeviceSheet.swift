@@ -130,12 +130,26 @@ struct PairDeviceSheet: View {
                     .foregroundStyle(palette.textSecondary.color)
                     .textSelection(.enabled)
             }
-            Text("Your iPhone or iPad must reach this Mac, on the same network or on your tailnet.")
+            Text(reachabilityLine(for: offer))
                 .font(.callout)
                 .foregroundStyle(palette.textSecondary.color)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func reachabilityLine(for offer: ActivePairingOffer) -> String {
+        let hasCloudflare = offer.advertisedRoutes.contains { route in
+            switch route {
+            case .cloudflareNamedTunnel, .cloudflareQuickTunnel: true
+            case .localNetwork, .tailnet: false
+            }
+        }
+        if hasCloudflare {
+            return "Your iPhone or iPad can reach this Mac on the same network, on your tailnet, "
+                + "or through Cloudflare Tunnel."
+        }
+        return "Your iPhone or iPad must reach this Mac, on the same network or on your tailnet."
     }
 
     private func manualDetails(_ offer: ActivePairingOffer) -> some View {

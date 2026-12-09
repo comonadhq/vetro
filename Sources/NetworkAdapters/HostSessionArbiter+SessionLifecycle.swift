@@ -317,6 +317,7 @@ extension HostSessionArbiter {
         ActiveConnection(
             id: sessionID,
             listenerID: request.routeContext.listenerID,
+            listenerEpoch: request.routeContext.acceptedEpoch,
             peerPublicKey: state.transport.remoteStaticPublicKey,
             revocationGeneration: attempt.revocationGeneration,
             channel: request.channel,

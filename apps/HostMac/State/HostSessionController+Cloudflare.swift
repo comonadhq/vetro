@@ -13,6 +13,22 @@ struct PendingQuickTunnelApprovalWaiter {
     let continuation: CheckedContinuation<Bool, Never>
 }
 
+struct CloudflareSignOutConfirmation: Equatable, Sendable {
+    let hostname: String
+    let pairedCount: Int
+
+    var message: String {
+        switch pairedCount {
+        case 0:
+            "This Mac will stop its Cloudflare tunnel and remove its local tunnel credentials from Keychain."
+        case 1:
+            "Your 1 paired device stays paired. It can still connect on your local network or tailnet."
+        default:
+            "Your \(pairedCount) paired devices stay paired. They can still connect on your local network or tailnet."
+        }
+    }
+}
+
 struct HostCloudflareState: Equatable, Sendable {
     var activeRoute: TransportRoute?
     var loopbackPort: UInt16?
@@ -26,6 +42,9 @@ struct HostCloudflareState: Equatable, Sendable {
     var quickTunnelGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 1800)
     var quickTunnelExpiresAtUnixSeconds: Int64?
     var pendingQuickTunnelApproval: PendingQuickTunnelApprovalPrompt?
+    var signInState: CloudflareSignInState = .signedOut
+    var signOutConfirmation: CloudflareSignOutConfirmation?
+    var savedLocalTunnelSummary: CloudflareManagedTunnelSummary?
 }
 
 extension HostSessionController {
@@ -38,6 +57,9 @@ extension HostSessionController {
             cloudflareState.accessTeamDomain = config.accessTeamDomain
             cloudflareState.accessAudience = config.accessAudience
             cloudflareState.accessAllowedEmails = config.accessAllowedEmails.sorted().joined(separator: ", ")
+            if let summary = config.managedTunnelSummary, (try? store.loadLocalCredentials()) != nil {
+                cloudflareState.savedLocalTunnelSummary = summary
+            }
         }
         if let token = try? store.loadTunnelToken() {
             cloudflareState.tunnelTokenDraft = token
@@ -104,7 +126,10 @@ extension HostSessionController {
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
         cloudflareState.statusSummary = "Named: \(resolvedHost)"
+        cloudflareState.signInState = .signedOut
+        cloudflareState.savedLocalTunnelSummary = nil
         persistNamedTunnelDraft(hostname: resolvedHost, loopbackPort: loopbackPort, token: resolvedToken)
+        await renewStaleQRCodeOffer()
         return route
     }
 
@@ -164,7 +189,7 @@ extension HostSessionController {
         return route
     }
 
-    private func beginCloudflareTransition() async throws(NetworkAdapterError) -> (UInt64, UInt64) {
+    func beginCloudflareTransition() async throws(NetworkAdapterError) -> (UInt64, UInt64) {
         clearError(in: .tunnel)
         cloudflareEpoch &+= 1
         let startEpoch = cloudflareEpoch
@@ -174,7 +199,7 @@ extension HostSessionController {
         return (startEpoch, startHostingEpoch)
     }
 
-    private func ensureCloudflareStartCurrent(
+    func ensureCloudflareStartCurrent(
         startEpoch: UInt64,
         startHostingEpoch: UInt64
     ) throws(NetworkAdapterError) {
@@ -213,6 +238,11 @@ extension HostSessionController {
         if let epoch, cloudflareEpoch != epoch {
             return
         }
+        let wasSignedInRunning = if case .running = cloudflareState.signInState {
+            true
+        } else {
+            false
+        }
         cloudflareEpoch &+= 1
         let teardownEpoch = cloudflareEpoch
         await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
@@ -220,10 +250,13 @@ extension HostSessionController {
             return
         }
         cloudflareState.statusSummary = "Failed"
+        if wasSignedInRunning {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+        }
         lastError = HostErrorNotice(area: .tunnel, message: "cloudflared exited unexpectedly (status \(status)).")
     }
 
-    private func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
+    func configureCloudflaredSupervisorCallbacks(on supervisor: CloudflaredSupervisor) async {
         await supervisor.setQuickTunnelActivityChecker { [weak self] in
             await MainActor.run { self?.isQuickTunnelSessionActive ?? false }
         }
@@ -236,8 +269,26 @@ extension HostSessionController {
     }
 
     func stopCloudflareTunnel() async {
+        cloudflareSignInAttemptID = nil
+        cloudflareSignInOwnedStartEpoch = nil
+        cloudflareSignInTask?.cancel()
+        cloudflareSignInTask = nil
         cloudflareEpoch &+= 1
-        await tearDownCloudflareTunnel(forEpoch: cloudflareEpoch)
+        let stopEpoch = cloudflareEpoch
+        resetActiveOrPendingCloudflareSignInState()
+        await tearDownCloudflareTunnel(forEpoch: stopEpoch)
+        if cloudflareEpoch == stopEpoch, cloudflareSignInAttemptID == nil {
+            resetActiveOrPendingCloudflareSignInState()
+        }
+    }
+
+    private func resetActiveOrPendingCloudflareSignInState() {
+        switch cloudflareState.signInState {
+        case .running, .awaitingBrowserSignIn, .provisioningTunnel:
+            cloudflareState.signInState = .signedOut
+        case .signedOut, .failed:
+            break
+        }
     }
 
     func tearDownCloudflareTunnel(forEpoch targetEpoch: UInt64) async {
@@ -263,9 +314,12 @@ extension HostSessionController {
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
         cloudflareState.statusSummary = "Off"
+        if case .running = cloudflareState.signInState {
+            cloudflareState.signInState = .signedOut
+        }
     }
 
-    private func cleanupFailedCloudflareStart(
+    func cleanupFailedCloudflareStart(
         wsServer: HostDualWebSocketServer,
         startEpoch: UInt64,
         error: NetworkAdapterError
@@ -346,7 +400,7 @@ extension HostSessionController {
         }
     }
 
-    private func makeNamedTunnelValidator(
+    func makeNamedTunnelValidator(
         accessPolicy: CloudflareAccessPolicy?
     ) throws(NetworkAdapterError) -> CloudflareAccessJWKSValidator? {
         let resolvedPolicy: CloudflareAccessPolicy? = if let accessPolicy {
@@ -370,7 +424,7 @@ extension HostSessionController {
         }
     }
 
-    private func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {
+    func draftCloudflareAccessPolicy() throws(NetworkAdapterError) -> CloudflareAccessPolicy? {
         let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
         let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
         let emails = Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)

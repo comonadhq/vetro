@@ -5,6 +5,7 @@ enum HostScreen: String, CaseIterable, Sendable {
     case remoteAccess = "remote-access"
     case remoteAccessSignedOut = "remote-access-signed-out"
     case remoteAccessExpiring = "remote-access-expiring"
+    case remoteAccessCloudflare = "remote-access-cloudflare"
     case pairDevice = "pair-device"
     case pairDeviceManual = "pair-device-manual"
     case signInApproval = "sign-in-approval"
@@ -21,6 +22,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .remoteAccess: RemoteAccessFixture.signedIn
         case .remoteAccessSignedOut: RemoteAccessFixture.signedOut
         case .remoteAccessExpiring: RemoteAccessFixture.expiring
+        case .remoteAccessCloudflare: RemoteAccessFixture.cloudflareSignedIn
         case .pairDevice: PairDeviceFixture.qrCode
         case .pairDeviceManual: PairDeviceFixture.manualDetails
         case .signInApproval: PairDeviceFixture.signInApproval

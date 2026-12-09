@@ -6,6 +6,7 @@
     enum SettingsFixture: View {
         case root
         case searchEmpty
+        case cloudflare
         case general
         case keyboardTrackpad
         case security
@@ -54,6 +55,7 @@
         private var destination: SettingsDestination? {
             switch fixture {
             case .root, .searchEmpty: nil
+            case .cloudflare: .cloudflare
             case .general: .general
             case .keyboardTrackpad: .keyboardTrackpad
             case .security: .security
@@ -65,17 +67,34 @@
 
         private func seedPairedHosts() async {
             let hosts = [
-                ("Studio Mac", "lan://192.168.1.24:47800", "ts://studio-vetro.tail1a2b3.ts.net"),
-                ("MacBook Pro", "lan://192.168.1.31:47800", "ts://macbook-vetro.tail1a2b3.ts.net")
+                (
+                    "Studio Mac",
+                    [
+                        "lan://192.168.1.24:47800",
+                        "ts://studio-vetro.tail1a2b3.ts.net",
+                        "cf://studio-mac-vetro.example.com"
+                    ]
+                ),
+                (
+                    "MacBook Pro",
+                    ["lan://192.168.1.31:47800", "ts://macbook-vetro.tail1a2b3.ts.net"]
+                )
             ]
             for (index, item) in hosts.enumerated() {
                 _ = try? await hostStore.saveHost(PairedHostRecord(
                     hostName: item.0,
                     publicKeyHex: String(repeating: "\(index + 1)", count: 64),
-                    endpoints: [item.1, item.2],
+                    endpoints: item.1,
                     pairedAtUnixSeconds: 1_796_558_400,
                     lastConnectedAtUnixSeconds: 1_796_620_000
                 ))
+            }
+            if fixture == .cloudflare {
+                try? await store.saveCloudflareServiceToken(
+                    clientID: "vetro-fixture-client-id",
+                    clientSecret: "vetro-fixture-client-secret",
+                    forHostname: "studio-mac-vetro.example.com"
+                )
             }
             await store.loadPairedHosts()
         }
@@ -92,6 +111,7 @@
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
+                cloudflareAuthStore: CloudflareAuthStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: mode),
                 faceIDLockController: FaceIDLockController(
                     authPort: FixedBiometryFixturePort(biometry: .faceID),
