@@ -71,7 +71,7 @@ struct HostCareTransportRevocationTests {
         #expect(!receivedRevokedFrame)
     }
 
-    @Test("Post-encrypt revocation while Session is displaced prevents reconnect rollback from restoring it")
+    @Test("Post-encrypt revocation while Session is displaced prevents rollback from restoring it before teardown")
     func displacedSessionRevokedAfterEncryptIsNotRestoredOnReconnectFailure() async throws {
         let fixture = await makePairedArbiter(heartbeat: .default)
         let server = HostQuicServer(arbiter: fixture.arbiter)
@@ -88,38 +88,38 @@ struct HostCareTransportRevocationTests {
         try await first.sendFrame(WireFrame(channel: .control, payload: hello))
         try await waitUntil { fixture.negotiated.withLock { $0.contains(firstID) } }
 
-        let authorized = Mutex(true)
-        let writeEntered = Mutex(false)
-        let releaseWrite = Mutex(false)
+        let writeEntered = LockedFlag()
+        let releaseWrite = LockedFlag()
+        let afterSubmitRefused = LockedFlag()
+        let releaseAfterRollback = LockedFlag()
+        let readyDeliveryEntered = LockedFlag()
+        let submitRefused = LockedFlag()
         await fixture.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
-            writeEntered.withLock { $0 = true }
-            let deadline = ContinuousClock.now + .seconds(3)
-            while !releaseWrite.withLock({ $0 }), ContinuousClock.now < deadline {
-                try? await Task.sleep(for: .milliseconds(5))
-            }
-            authorized.withLock { $0 = false }
+            writeEntered.set()
+            await releaseWrite.wait()
             try await proceed()
+            afterSubmitRefused.set()
+            await releaseAfterRollback.wait()
         }
 
         let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
         let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
         let auth = ControlSendAuthorization(
-            isAuthorized: { authorized.withLock { $0 } },
-            performAuthorizedSubmit: { submit in
-                guard authorized.withLock({ $0 }) else { return false }
-                submit()
-                return true
+            isAuthorized: { true },
+            performAuthorizedSubmit: { _ in
+                submitRefused.set()
+                return false
             }
         )
         let sendTask = Task {
             try await fixture.arbiter.sendFrameIfAuthorized(listFrame, forSession: firstID, authorization: auth)
         }
-        try await waitUntil { writeEntered.withLock { $0 } }
+        try await waitUntil { writeEntered.isSet }
 
         await fixture.arbiter.setReadyDeliverySender { _, _ throws(NetworkAdapterError) in
-            releaseWrite.withLock { $0 = true }
-            let sent = try? await sendTask.value
-            #expect(sent == false)
+            readyDeliveryEntered.set()
+            releaseWrite.set()
+            await afterSubmitRefused.wait()
             throw .connectionClosed
         }
 
@@ -128,8 +128,11 @@ struct HostCareTransportRevocationTests {
         _ = try? await second.connect(
             host: "127.0.0.1", port: port, hostPublicKey: fixture.hostKey.publicKey, timeoutSeconds: 1.0
         )
-        #expect(try await sendTask.value == false)
+        #expect(readyDeliveryEntered.isSet == true)
+        #expect(submitRefused.isSet == true)
         #expect(await fixture.arbiter.activeSessionID == nil)
+        releaseAfterRollback.set()
+        #expect(try await sendTask.value == false)
     }
 
     private func makePairedArbiter(heartbeat: ControlHeartbeatPolicy) async -> PairedArbiterFixture {
@@ -177,5 +180,24 @@ struct HostCareTransportRevocationTests {
             try? await Task.sleep(for: .milliseconds(5))
         }
         #expect(condition())
+    }
+}
+
+private final class LockedFlag: Sendable {
+    private let state = Mutex(false)
+
+    var isSet: Bool {
+        state.withLock { $0 }
+    }
+
+    func set() {
+        state.withLock { $0 = true }
+    }
+
+    func wait() async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !isSet, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 }

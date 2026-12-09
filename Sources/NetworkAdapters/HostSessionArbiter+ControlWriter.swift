@@ -2,6 +2,22 @@ import CoreProtocol
 import Foundation
 import Synchronization
 
+final class SessionTaintRegistry: Sendable {
+    private let ids = Mutex<Set<UUID>>([])
+
+    func markTainted(_ sessionID: UUID) {
+        ids.withLock { _ = $0.insert(sessionID) }
+    }
+
+    func isTainted(_ sessionID: UUID) -> Bool {
+        ids.withLock { $0.contains(sessionID) }
+    }
+
+    func clear(_ sessionID: UUID) {
+        ids.withLock { _ = $0.remove(sessionID) }
+    }
+}
+
 public struct ControlSendAuthorization: Sendable {
     public let isAuthorized: @Sendable () -> Bool
     public let performAuthorizedSubmit: @Sendable (() -> Void) -> Bool
@@ -149,7 +165,8 @@ extension HostSessionArbiter {
         forSession sessionID: UUID,
         authorization: ControlSendAuthorization?
     ) async -> SingleHostControlSendOutcome {
-        guard var active = activeConnection,
+        guard !taintedSendSessions.isTainted(sessionID),
+              var active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else { return .failed(.connectionClosed) }
@@ -164,14 +181,26 @@ extension HostSessionArbiter {
         lifetime.register(abort: { Task { await channel.close() } })
         let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         let didSend = Mutex(false)
-        let submit = authorization?.performAuthorizedSubmit
+        let taint = taintedSendSessions
+        let submit: (@Sendable (() -> Void) -> Bool)? = authorization.map { auth in
+            { @Sendable submitAction in
+                if auth.performAuthorizedSubmit(submitAction) {
+                    return true
+                }
+                taint.markTainted(sessionID)
+                return false
+            }
+        }
         do throws(NetworkAdapterError) {
             try await sendWithSocketDeadline(
                 deadline,
                 lifetime: lifetime,
                 onTimeout: { [weak self] in await self?.terminateSession(sessionID, cause: .requestTimedOut) },
                 send: {
-                    if let authorization, !authorization.isAuthorized() { return }
+                    if let authorization, !authorization.isAuthorized() {
+                        taint.markTainted(sessionID)
+                        return
+                    }
                     let sent: Bool
                     if let interceptor {
                         let box = Mutex(true)
@@ -186,11 +215,15 @@ extension HostSessionArbiter {
                     } else {
                         sent = try await channel.sendEncryptedFrame(ciphertext, performAuthorizedSubmit: submit)
                     }
+                    if !sent { taint.markTainted(sessionID) }
                     didSend.withLock { $0 = sent }
                 }
             )
             return didSend.withLock { $0 } ? .sent : .revokedAfterEncrypt
-        } catch { return .failed(error) }
+        } catch {
+            taint.markTainted(sessionID)
+            return .failed(error)
+        }
     }
 
     private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {

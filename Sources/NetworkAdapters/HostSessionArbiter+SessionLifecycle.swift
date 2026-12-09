@@ -480,7 +480,7 @@ extension HostSessionArbiter {
         }
         let latestPrevious = displacedConnections.removeValue(forKey: previous.id)
         if let latestPrevious,
-           liveSessionIDs.contains(latestPrevious.id),
+           liveSessionIDs.contains(latestPrevious.id), !taintedSendSessions.isTainted(latestPrevious.id),
            isListenerEpochValid(listenerID: listenerID, epoch: acceptedEpoch),
            listenerEpochs[latestPrevious.listenerID] != nil,
            !isPeerRevoked(latestPrevious.peerPublicKey, since: latestPrevious.revocationGeneration),

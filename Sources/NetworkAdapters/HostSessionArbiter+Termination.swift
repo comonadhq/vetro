@@ -91,6 +91,7 @@ extension HostSessionArbiter {
         if let active = activeConnection, active.id == sessionID {
             activeConnection = nil
             liveSessionIDs.remove(sessionID)
+            taintedSendSessions.clear(sessionID)
             await active.mediaSender?.closeMedia()
             await active.channel.close()
             return
@@ -98,11 +99,13 @@ extension HostSessionArbiter {
         if let displaced = displacedConnections.removeValue(forKey: sessionID) {
             resumeDisplacementWaiters(for: sessionID)
             liveSessionIDs.remove(sessionID)
+            taintedSendSessions.clear(sessionID)
             await displaced.mediaSender?.closeMedia()
             await displaced.channel.close()
             return
         }
         liveSessionIDs.remove(sessionID)
+        taintedSendSessions.clear(sessionID)
     }
 
     public func resolvedSessionPhase(for sessionID: UUID) async -> SessionPhase? {
