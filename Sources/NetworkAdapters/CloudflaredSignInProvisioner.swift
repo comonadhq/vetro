@@ -54,6 +54,12 @@ import TransportCore
     }
 
     public actor CloudflaredSignInProvisioner: CloudflaredSignInProvisioning {
+        private struct StagedContext {
+            let binaryURL: URL
+            let certURL: URL
+            let stagingDir: URL
+        }
+
         private let binaryProvider: any CloudflaredBinaryProviding
         private let processRunner: any CloudflaredProvisioningProcessRunning
         private let apiClient: any CloudflareProvisioningAPIClient
@@ -109,28 +115,24 @@ import TransportCore
                 accountID: originCert.accountID,
                 apiToken: originCert.apiToken
             )
+            let staged = StagedContext(binaryURL: binaryURL, certURL: certURL, stagingDir: stagingDir)
             let created = try await createTunnelWithCollisionRetry(
-                binaryURL: binaryURL,
-                certURL: certURL,
-                stagingDir: stagingDir,
+                staged: staged,
                 baseName: preferredSubdomain
             )
-            guard let subdomainLabel = CloudflareTunnelName(validating: created.tunnelName),
-                  let hostname = CloudflareHostname.make(subdomain: subdomainLabel, zone: zoneName)
-            else {
+            guard let subdomainLabel = CloudflareTunnelName(validating: created.tunnelName) else {
                 throw .zoneResolutionFailed
             }
-            try await routeDNS(
-                binaryURL: binaryURL,
-                certURL: certURL,
-                stagingDir: stagingDir,
+            let routedHostname = try await routeDNSWithConflictRetry(
+                staged: staged,
                 tunnelID: created.credentials.tunnelID,
-                hostname: hostname.rawValue
+                baseLabel: subdomainLabel,
+                zoneName: zoneName
             )
             return CloudflareProvisionedTunnel(
                 tunnelID: created.credentials.tunnelID,
                 tunnelName: created.tunnelName,
-                hostname: hostname.rawValue,
+                hostname: routedHostname.rawValue,
                 zoneName: zoneName,
                 credentials: created.credentials,
                 accessCapability: accessCapability
@@ -231,22 +233,20 @@ import TransportCore
         }
 
         private func createTunnelWithCollisionRetry(
-            binaryURL: URL,
-            certURL: URL,
-            stagingDir: URL,
+            staged: StagedContext,
             baseName: CloudflareTunnelName
         ) async throws(CloudflareSignInFailure) -> (tunnelName: String, credentials: CloudflareTunnelCredentials) {
             let suffix = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(4)).lowercased()
             let candidates = [baseName, baseName.withDisambiguator(suffix)]
             for candidate in candidates {
-                let credURL = stagingDir.appendingPathComponent("cred-\(candidate.rawValue).json")
+                let credURL = staged.stagingDir.appendingPathComponent("cred-\(candidate.rawValue).json")
                 let result = try await runCommand(
-                    binaryURL: binaryURL,
+                    binaryURL: staged.binaryURL,
                     arguments: [
-                        "tunnel", "--no-autoupdate", "--origincert", certURL.path,
+                        "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
                         "create", "--cred-file", credURL.path, "--output", "json", candidate.rawValue
                     ],
-                    environment: ["HOME": stagingDir.path],
+                    environment: ["HOME": staged.stagingDir.path],
                     failureKind: .tunnelCreateFailed
                 )
                 if result.exitCode == 0,
@@ -259,25 +259,34 @@ import TransportCore
             throw .tunnelCreateFailed
         }
 
-        private func routeDNS(
-            binaryURL: URL,
-            certURL: URL,
-            stagingDir: URL,
+        private func routeDNSWithConflictRetry(
+            staged: StagedContext,
             tunnelID: String,
-            hostname: String
-        ) async throws(CloudflareSignInFailure) {
-            let result = try await runCommand(
-                binaryURL: binaryURL,
-                arguments: [
-                    "tunnel", "--no-autoupdate", "--origincert", certURL.path,
-                    "route", "dns", "--overwrite-dns", tunnelID, hostname
-                ],
-                environment: ["HOME": stagingDir.path],
-                failureKind: .dnsRouteFailed
-            )
-            guard result.exitCode == 0 else {
-                throw .dnsRouteFailed
+            baseLabel: CloudflareTunnelName,
+            zoneName: String
+        ) async throws(CloudflareSignInFailure) -> CloudflareHostname {
+            let suffix = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(4)).lowercased()
+            let labels = [baseLabel, baseLabel.withDisambiguator(suffix)]
+            var attemptedAny = false
+            for label in labels {
+                guard let candidate = CloudflareHostname.make(subdomain: label, zone: zoneName) else {
+                    continue
+                }
+                attemptedAny = true
+                let result = try await runCommand(
+                    binaryURL: staged.binaryURL,
+                    arguments: [
+                        "tunnel", "--no-autoupdate", "--origincert", staged.certURL.path,
+                        "route", "dns", tunnelID, candidate.rawValue
+                    ],
+                    environment: ["HOME": staged.stagingDir.path],
+                    failureKind: .dnsRouteFailed
+                )
+                if result.exitCode == 0 {
+                    return candidate
+                }
             }
+            throw attemptedAny ? .dnsRouteFailed : .zoneResolutionFailed
         }
 
         private func runCommand(

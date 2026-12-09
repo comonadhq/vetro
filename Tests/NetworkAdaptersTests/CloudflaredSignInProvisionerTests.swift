@@ -194,7 +194,9 @@ import TransportCore
             await supervisor.stop()
             #expect(!FileManager.default.fileExists(atPath: configPath))
         }
+    }
 
+    extension CloudflaredSignInProvisionerTests {
         @Test("Applying a Cloudflare Access policy live disconnects active unauthenticated Named Tunnel sessions")
         func applyingAccessPolicyDisconnectsPrePolicyNamedSession() async throws {
             let hostKey = NoisePrivateKey()
@@ -302,6 +304,61 @@ import TransportCore
                 Issue.record("pre-upgraded WebSocket must not be accepted after Access policy applies")
             }
             #expect(await server.arbiter.activeSessionID == nil)
+        }
+
+        @Test("DNS routing never passes --overwrite-dns and retries with a disambiguated hostname on conflict")
+        func dnsRoutingNeverOverwritesAndRetriesDisambiguatedHostname() async throws {
+            let stagingRoot = try makeTempStagingRoot(prefix: "vetro-cf-dns")
+            defer { try? FileManager.default.removeItem(at: stagingRoot) }
+
+            let tunnelID = "55555555-6666-7777-8888-999999999999"
+            let secret = Data(repeating: 0x22, count: 32).base64EncodedString()
+            let pem = makeFakeOriginCertPEM(zoneID: "zone-dns", accountID: "acct-dns", apiToken: "tok-dns")
+            let dnsCalls = Mutex<[[String]]>([])
+            let runner = ScriptedProvisioningRunner(
+                onLogin: { launch in
+                    try writeStagedCertPEM(pem, for: launch)
+                    return (lines: [], exitCode: 0)
+                },
+                onCreate: { launch in
+                    try writeStagedCredJSON(accountTag: "acct-dns", secret: secret, tunnelID: tunnelID, for: launch)
+                    return (lines: [#"{"id":"\#(tunnelID)","name":"studio-mac-vetro"}"#], exitCode: 0)
+                },
+                onRouteDNS: { launch in
+                    let attempt = dnsCalls.withLock { calls -> Int in
+                        calls.append(launch.arguments)
+                        return calls.count
+                    }
+                    if attempt == 1 {
+                        return (lines: ["Failed to add route: code: 1003, record already exists"], exitCode: 1)
+                    }
+                    return (lines: ["Added CNAME"], exitCode: 0)
+                }
+            )
+            let provisioner = makeTestProvisioner(
+                runner: runner,
+                apiClient: FakeCloudflareAPIClient(
+                    zoneNameResult: .success("example.com"),
+                    accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: nil)
+                ),
+                stagingRoot: stagingRoot
+            )
+
+            let result = try await provisioner.signInAndProvision(
+                preferredSubdomain: CloudflareTunnelName.vetroTunnel(deviceName: "Studio Mac"),
+                onSignInURL: { _ in },
+                onPhaseChange: { _ in }
+            )
+            let calls = dnsCalls.withLock { $0 }
+            #expect(calls.count == 2)
+            for args in calls {
+                #expect(!args.contains("--overwrite-dns"))
+            }
+            #expect(calls[0].last == "studio-mac-vetro.example.com")
+            let secondHost = try #require(calls[1].last)
+            #expect(secondHost.hasPrefix("studio-mac-vetro-"))
+            #expect(secondHost.hasSuffix(".example.com"))
+            #expect(result.hostname == secondHost)
         }
     }
 #endif
