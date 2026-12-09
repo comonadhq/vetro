@@ -24,11 +24,31 @@
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
+      "path": "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/CaptureSurfaceTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/SystemMediaKeyTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
       "path": "Tests/NetworkAdaptersTests/DualWebSocketHandshakeConcurrencyTests.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
       "path": "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {

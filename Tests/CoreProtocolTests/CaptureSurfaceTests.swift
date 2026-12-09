@@ -90,7 +90,7 @@ struct CaptureSurfaceTests {
     }
 
     @Test("v1 hello and welcome wire fixtures fail with unsupportedProtocolVersion before body decode")
-    func v1WireFixturesRejectWithUnsupportedVersion() throws {
+    func v1WireFixturesRejectWithUnsupportedVersion() {
         var truncatedV1Hello = BinaryWriter()
         truncatedV1Hello.writeUInt8(1)
         truncatedV1Hello.writeUInt16(1)
