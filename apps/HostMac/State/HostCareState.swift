@@ -88,6 +88,24 @@ final class HostCareAuthorityGate: Sendable {
         revocationStatus(for: grant, expectedEpoch: expectedEpoch) == nil
     }
 
+    func performAuthorizedSend(
+        _ grant: CareConfirmGrant,
+        expectedEpoch: UInt64? = nil,
+        _ submit: () -> Void
+    ) -> CareActionStatus? {
+        state.withLock { current in
+            if current.authorizedSessionID == grant.sessionID,
+               current.generation == grant.generation {
+                if let expectedEpoch, current.previewEpoch != expectedEpoch {
+                    return .refusedStalePreview
+                }
+                submit()
+                return nil
+            }
+            return current.revocationReasons[grant.generation] ?? .refusedNotReady
+        }
+    }
+
     func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
         state.withLock { current in
             guard current.authorizedSessionID == grant.sessionID,

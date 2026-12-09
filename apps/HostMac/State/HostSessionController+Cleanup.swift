@@ -124,22 +124,20 @@ extension HostSessionController {
         if let preview = context.preview {
             care.previewLedger.record(preview)
         }
-        let gate = care.authorityGate
-        let grant = context.grant
-        let expectedEpoch = context.expectedEpoch
         let capturedRevocation = Mutex<CareActionStatus?>(nil)
+        let sendAuthorization = makeCareSendAuthorization(
+            grant: context.grant,
+            expectedEpoch: context.expectedEpoch,
+            onRevoked: { status in
+                capturedRevocation.withLock { current in
+                    if current == nil { current = status }
+                }
+            }
+        )
         let sendOutcome = await sendCareMessage(
             context.message,
             peer: peer,
-            isAuthorized: {
-                if let status = gate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
-                    capturedRevocation.withLock { current in
-                        if current == nil { current = status }
-                    }
-                    return false
-                }
-                return true
-            }
+            authorization: sendAuthorization
         )
         switch sendOutcome {
         case .sent:
@@ -149,8 +147,8 @@ extension HostSessionController {
             let status = capturedRevocation.withLock { $0 }
                 ?? careAuthorityRefusalStatus(
                     for: peer.sessionID,
-                    grant: grant,
-                    expectedEpoch: expectedEpoch
+                    grant: context.grant,
+                    expectedEpoch: context.expectedEpoch
                 )
                 ?? .refusedViewOnly
             await refuseReservedConfirmAction(
@@ -166,6 +164,30 @@ extension HostSessionController {
                 peer: peer
             )
         }
+    }
+
+    private func makeCareSendAuthorization(
+        grant: CareConfirmGrant,
+        expectedEpoch: UInt64?,
+        onRevoked: @escaping @Sendable (CareActionStatus) -> Void
+    ) -> ControlSendAuthorization {
+        let gate = care.authorityGate
+        return ControlSendAuthorization(
+            isAuthorized: {
+                if let status = gate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
+                    onRevoked(status)
+                    return false
+                }
+                return true
+            },
+            performAuthorizedSubmit: { submit in
+                if let status = gate.performAuthorizedSend(grant, expectedEpoch: expectedEpoch, submit) {
+                    onRevoked(status)
+                    return false
+                }
+                return true
+            }
+        )
     }
 
     private func clearRecordedPreviewIfMatching(_ preview: CarePreview?, sessionID: UUID) {

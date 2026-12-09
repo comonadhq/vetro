@@ -91,7 +91,7 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
     func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data
     func sendEncryptedFrame(
         _ ciphertext: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
@@ -101,7 +101,7 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
 
 extension HostSessionWireChannel {
     func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
-        _ = try await sendEncryptedFrame(ciphertext, isAuthorized: nil)
+        _ = try await sendEncryptedFrame(ciphertext, performAuthorizedSubmit: nil)
     }
 
     func closeGracefully() async {
@@ -178,7 +178,7 @@ public actor HostSessionArbiter {
     struct QueuedHostControlSend {
         let frame: WireFrame
         let continuation: CheckedContinuation<Result<Bool, NetworkAdapterError>, Never>?
-        let isAuthorized: (@Sendable () -> Bool)?
+        let authorization: ControlSendAuthorization?
     }
 
     struct PendingHandshake {
@@ -446,15 +446,15 @@ public actor HostSessionArbiter {
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
-        _ = try await sendFrameIfAuthorized(frame, forSession: sessionID, isAuthorized: nil)
+        _ = try await sendFrameIfAuthorized(frame, forSession: sessionID, authorization: nil)
     }
 
     public func sendFrameIfAuthorized(
         _ frame: WireFrame,
         forSession sessionID: UUID? = nil,
-        isAuthorized: (@Sendable () -> Bool)?
+        authorization: ControlSendAuthorization?
     ) async throws(NetworkAdapterError) -> Bool {
-        if let isAuthorized, !isAuthorized() {
+        if let authorization, !authorization.isAuthorized() {
             return false
         }
         guard let active = activeConnection,
@@ -469,7 +469,7 @@ public actor HostSessionArbiter {
             }
             return true
         }
-        return try await enqueueHostControlFrame(frame, forSession: active.id, isAuthorized: isAuthorized)
+        return try await enqueueHostControlFrame(frame, forSession: active.id, authorization: authorization)
     }
 
     public func stopAll() async {

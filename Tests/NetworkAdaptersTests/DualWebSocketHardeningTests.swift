@@ -408,12 +408,9 @@ private actor StubArbiterWireChannel: HostSessionWireChannel {
 
     func sendEncryptedFrame(
         _: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        if let isAuthorized, !isAuthorized() {
-            return false
-        }
-        return true
+        performAuthorizedSubmit? {} ?? true
     }
 
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {

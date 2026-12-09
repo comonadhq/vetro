@@ -383,12 +383,9 @@ private extension HostArbiterSleepGuardTests {
         let releaseFirstWrite = LockedBox(false)
         let interceptedFirst = LockedBox(false)
         await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
-            let isFirst = interceptedFirst.withLock { already -> Bool in
-                if already { return false }
-                already = true
-                return true
-            }
-            if isFirst {
+            if interceptedFirst.withLock({ let was = $0
+                $0 = true
+                return !was }) {
                 firstWriteEntered.withLock { $0 = true }
                 let deadline = ContinuousClock.now + .seconds(3)
                 while !releaseFirstWrite.withLock({ $0 }), ContinuousClock.now < deadline {
@@ -405,8 +402,9 @@ private extension HostArbiterSleepGuardTests {
         let authorized = LockedBox(true)
         let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
         let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
+        let auth = makeToggleAuthorization(authorized)
         let listTask = Task {
-            try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) { authorized.withLock { $0 } }
+            try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID, authorization: auth)
         }
         await awaitQueuedControlSends(count: 1, for: sessionID, on: h.arbiter)
         authorized.withLock { $0 = false }
@@ -417,20 +415,19 @@ private extension HostArbiterSleepGuardTests {
 
         let refusalID = UUID()
         let refusal = try CareActionResult(
-            requestID: refusalID, previewID: nil, action: .listApps, status: .refusedViewOnly
+            requestID: refusalID,
+            previewID: nil,
+            action: .listApps,
+            status: .refusedViewOnly
         )
-        let refusalFrame = try WireFrame(channel: .control, payload: ControlMessage.careActionResult(refusal).encode())
-        try await h.arbiter.sendFrame(refusalFrame, forSession: sessionID)
-
+        try await h.arbiter.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.careActionResult(refusal).encode()),
+            forSession: sessionID
+        )
         let msg1 = try await ControlMessage.decode(client.receiveFrame().payload)
         let msg2 = try await ControlMessage.decode(client.receiveFrame().payload)
-        if case .ping(timestampMs: 42) = msg1 {} else { Issue.record("Expected ping, got \(msg1)") }
-        guard case let .careActionResult(receivedRefusal) = msg2 else {
-            Issue.record("Expected refusal instead of revoked app list, got \(msg2)")
-            return
-        }
-        #expect(receivedRefusal.requestID == refusalID)
-        #expect(receivedRefusal.status == .refusedViewOnly)
+        #expect(msg1 == .ping(timestampMs: 42))
+        #expect(msg2 == .careActionResult(refusal))
     }
 
     @Test("QUIC transport actor checks care grant right before submit and never transmits revoked frame")
@@ -447,21 +444,26 @@ private extension HostArbiterSleepGuardTests {
         try await client.sendFrame(WireFrame(channel: .control, payload: hello))
         try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
 
-        let authorized = LockedBox(true)
         let interceptorEntered = LockedBox(false)
+        let submitGateEntered = LockedBox(0)
         await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
-            #expect(authorized.withLock { $0 } == true)
             interceptorEntered.withLock { $0 = true }
-            authorized.withLock { $0 = false }
             try await proceed()
         }
 
         let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
         let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
-        let sent = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) {
-            authorized.withLock { $0 }
-        }
+        let auth = ControlSendAuthorization(
+            isAuthorized: { true },
+            performAuthorizedSubmit: { _ in
+                #expect(interceptorEntered.withLock { $0 } == true)
+                submitGateEntered.withLock { $0 += 1 }
+                return false
+            }
+        )
+        let sent = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID, authorization: auth)
         #expect(interceptorEntered.withLock { $0 } == true)
+        #expect(submitGateEntered.withLock { $0 } == 1)
         #expect(sent == false)
         #expect(await h.arbiter.activeSessionID == nil)
 
@@ -472,5 +474,16 @@ private extension HostArbiterSleepGuardTests {
             receivedRevokedFrame = true
         }
         #expect(!receivedRevokedFrame)
+    }
+
+    private func makeToggleAuthorization(_ authorized: LockedBox<Bool>) -> ControlSendAuthorization {
+        ControlSendAuthorization(
+            isAuthorized: { authorized.withLock { $0 } },
+            performAuthorizedSubmit: { submit in
+                guard authorized.withLock({ $0 }) else { return false }
+                submit()
+                return true
+            }
+        )
     }
 }

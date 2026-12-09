@@ -334,7 +334,7 @@ extension HostSessionController {
     func sendCareMessage(
         _ message: ControlMessage,
         peer: CareSessionPeer,
-        isAuthorized: (@Sendable () -> Bool)? = nil
+        authorization: ControlSendAuthorization? = nil
     ) async -> CareSendOutcome {
         guard let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
@@ -345,7 +345,7 @@ extension HostSessionController {
             let sent = try await peer.host.sendFrameIfAuthorized(
                 frame,
                 forSession: peer.sessionID,
-                isAuthorized: isAuthorized
+                authorization: authorization
             )
             return sent ? .sent : .revoked
         } catch {

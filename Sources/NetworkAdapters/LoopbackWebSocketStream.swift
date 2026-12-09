@@ -45,12 +45,12 @@ actor LoopbackWebSocketStream {
     }
 
     func sendRawBytes(_ data: Data) async throws(NetworkAdapterError) {
-        _ = try await sendRawBytesIfAuthorized(data, isAuthorized: nil)
+        _ = try await sendRawBytesIfAuthorized(data, performAuthorizedSubmit: nil)
     }
 
     func sendRawBytesIfAuthorized(
         _ data: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
         guard !isClosed else {
             throw .connectionClosed
@@ -59,9 +59,7 @@ actor LoopbackWebSocketStream {
             await close()
             throw .connectionClosed
         }
-        if let isAuthorized, !isAuthorized() {
-            return false
-        }
+        let connection = connection
         do {
             return try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
@@ -69,17 +67,22 @@ actor LoopbackWebSocketStream {
                         continuation.resume(throwing: NetworkAdapterError.connectionClosed)
                         return
                     }
-                    if let isAuthorized, !isAuthorized() {
-                        continuation.resume(returning: false)
-                        return
+                    let submit = {
+                        connection.send(content: data, completion: .contentProcessed { error in
+                            if let error {
+                                continuation.resume(throwing: error)
+                            } else {
+                                continuation.resume(returning: true)
+                            }
+                        })
                     }
-                    connection.send(content: data, completion: .contentProcessed { error in
-                        if let error {
-                            continuation.resume(throwing: error)
-                        } else {
-                            continuation.resume(returning: true)
-                        }
-                    })
+                    let submitted = performAuthorizedSubmit?(submit) ?? {
+                        submit()
+                        return true
+                    }()
+                    if !submitted {
+                        continuation.resume(returning: false)
+                    }
                 }
             } onCancel: {
                 Task {
@@ -93,15 +96,15 @@ actor LoopbackWebSocketStream {
     }
 
     func sendBinaryMessage(_ payload: Data) async throws(NetworkAdapterError) {
-        _ = try await sendBinaryMessageIfAuthorized(payload, isAuthorized: nil)
+        _ = try await sendBinaryMessageIfAuthorized(payload, performAuthorizedSubmit: nil)
     }
 
     func sendBinaryMessageIfAuthorized(
         _ payload: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
         let encoded = try WebSocketFrameCodec.encodeFrame(opcode: .binary, payload: payload)
-        return try await sendRawBytesIfAuthorized(encoded, isAuthorized: isAuthorized)
+        return try await sendRawBytesIfAuthorized(encoded, performAuthorizedSubmit: performAuthorizedSubmit)
     }
 
     func readBinaryMessage() async throws(NetworkAdapterError) -> Data {

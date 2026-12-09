@@ -2,6 +2,19 @@ import CoreProtocol
 import Foundation
 import Synchronization
 
+public struct ControlSendAuthorization: Sendable {
+    public let isAuthorized: @Sendable () -> Bool
+    public let performAuthorizedSubmit: @Sendable (() -> Void) -> Bool
+
+    public init(
+        isAuthorized: @escaping @Sendable () -> Bool,
+        performAuthorizedSubmit: @escaping @Sendable (() -> Void) -> Bool
+    ) {
+        self.isAuthorized = isAuthorized
+        self.performAuthorizedSubmit = performAuthorizedSubmit
+    }
+}
+
 extension QuicStreamChannel: HostSessionWireChannel {
     func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError) {
         try await sendRaw(data)
@@ -13,9 +26,12 @@ extension QuicStreamChannel: HostSessionWireChannel {
 
     func sendEncryptedFrame(
         _ ciphertext: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        try await sendLengthPrefixedCiphertextIfAuthorized(ciphertext, isAuthorized: isAuthorized)
+        try await sendLengthPrefixedCiphertextIfAuthorized(
+            ciphertext,
+            performAuthorizedSubmit: performAuthorizedSubmit
+        )
     }
 
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
@@ -33,13 +49,13 @@ extension HostSessionArbiter {
     func enqueueHostControlFrame(
         _ frame: WireFrame,
         forSession sessionID: UUID,
-        isAuthorized: (@Sendable () -> Bool)? = nil
+        authorization: ControlSendAuthorization? = nil
     ) async throws(NetworkAdapterError) -> Bool {
         guard let active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else { throw .connectionClosed }
-        if let isAuthorized, !isAuthorized() { return false }
+        if let authorization, !authorization.isAuthorized() { return false }
         ensureControlWriter(for: sessionID)
         let result: Result<Bool, NetworkAdapterError> = await withCheckedContinuation { continuation in
             guard let current = activeConnection,
@@ -49,11 +65,15 @@ extension HostSessionArbiter {
                 continuation.resume(returning: .failure(.connectionClosed))
                 return
             }
-            if let isAuthorized, !isAuthorized() {
+            if let authorization, !authorization.isAuthorized() {
                 continuation.resume(returning: .success(false))
                 return
             }
-            let queued = QueuedHostControlSend(frame: frame, continuation: continuation, isAuthorized: isAuthorized)
+            let queued = QueuedHostControlSend(
+                frame: frame,
+                continuation: continuation,
+                authorization: authorization
+            )
             controlSendQueues[sessionID, default: []].append(queued)
             resumeControlSendWaiter(for: sessionID)
         }
@@ -66,7 +86,7 @@ extension HostSessionArbiter {
               isTailscaleConnectionAllowedSynchronously(active)
         else { return }
         ensureControlWriter(for: sessionID)
-        let queued = QueuedHostControlSend(frame: frame, continuation: nil, isAuthorized: nil)
+        let queued = QueuedHostControlSend(frame: frame, continuation: nil, authorization: nil)
         controlSendQueues[sessionID, default: []].append(queued)
         resumeControlSendWaiter(for: sessionID)
     }
@@ -102,12 +122,12 @@ extension HostSessionArbiter {
             guard let item = await nextQueuedHostControlSend(for: sessionID) else {
                 return
             }
-            if let isAuthorized = item.isAuthorized, !isAuthorized() {
+            if let authorization = item.authorization, !authorization.isAuthorized() {
                 item.continuation?.resume(returning: .success(false))
                 continue
             }
             let outcome = await performSingleHostControlSend(
-                item.frame, forSession: sessionID, isAuthorized: item.isAuthorized
+                item.frame, forSession: sessionID, authorization: item.authorization
             )
             switch outcome {
             case .sent:
@@ -127,7 +147,7 @@ extension HostSessionArbiter {
     private func performSingleHostControlSend(
         _ frame: WireFrame,
         forSession sessionID: UUID,
-        isAuthorized: (@Sendable () -> Bool)?
+        authorization: ControlSendAuthorization?
     ) async -> SingleHostControlSendOutcome {
         guard var active = activeConnection,
               active.id == sessionID,
@@ -144,26 +164,27 @@ extension HostSessionArbiter {
         lifetime.register(abort: { Task { await channel.close() } })
         let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
         let didSend = Mutex(false)
+        let submit = authorization?.performAuthorizedSubmit
         do throws(NetworkAdapterError) {
             try await sendWithSocketDeadline(
                 deadline,
                 lifetime: lifetime,
                 onTimeout: { [weak self] in await self?.terminateSession(sessionID, cause: .requestTimedOut) },
                 send: {
-                    if let isAuthorized, !isAuthorized() { return }
+                    if let authorization, !authorization.isAuthorized() { return }
                     let sent: Bool
                     if let interceptor {
                         let box = Mutex(true)
                         try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
                             let delivered = try await channel.sendEncryptedFrame(
                                 ciphertext,
-                                isAuthorized: isAuthorized
+                                performAuthorizedSubmit: submit
                             )
                             box.withLock { $0 = delivered }
                         }
                         sent = box.withLock { $0 }
                     } else {
-                        sent = try await channel.sendEncryptedFrame(ciphertext, isAuthorized: isAuthorized)
+                        sent = try await channel.sendEncryptedFrame(ciphertext, performAuthorizedSubmit: submit)
                     }
                     didSend.withLock { $0 = sent }
                 }
@@ -184,7 +205,7 @@ extension HostSessionArbiter {
                 return first
             }
             if let mediaFrame = dequeueQuicMediaFrame(for: sessionID) {
-                return QueuedHostControlSend(frame: mediaFrame, continuation: nil, isAuthorized: nil)
+                return QueuedHostControlSend(frame: mediaFrame, continuation: nil, authorization: nil)
             }
             guard activeConnection?.id == sessionID else {
                 return nil

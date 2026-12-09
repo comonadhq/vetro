@@ -17,9 +17,12 @@ final class DualWebSocketControlChannel: HostSessionWireChannel {
 
     func sendEncryptedFrame(
         _ ciphertext: Data,
-        isAuthorized: (@Sendable () -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        try await stream.sendBinaryMessageIfAuthorized(ciphertext, isAuthorized: isAuthorized)
+        try await stream.sendBinaryMessageIfAuthorized(
+            ciphertext,
+            performAuthorizedSubmit: performAuthorizedSubmit
+        )
     }
 
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
