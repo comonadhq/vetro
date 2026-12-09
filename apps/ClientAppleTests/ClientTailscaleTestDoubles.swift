@@ -314,6 +314,7 @@ actor CountingBaseTransport: ClientTransportSession {
 
 actor GatedCloseSessionTransport: ClientTransportSession {
     private let welcomeFrame: WireFrame
+    private let dialGate: LifecycleGate?
     private let closeGate: LifecycleGate?
     private let priorTransport: GatedCloseSessionTransport?
     private let pauseWelcome: Bool
@@ -328,6 +329,7 @@ actor GatedCloseSessionTransport: ClientTransportSession {
 
     init(
         hostName: String,
+        dialGate: LifecycleGate? = nil,
         closeGate: LifecycleGate? = nil,
         priorTransport: GatedCloseSessionTransport? = nil,
         pauseWelcome: Bool = false
@@ -340,6 +342,7 @@ actor GatedCloseSessionTransport: ClientTransportSession {
             inputEnabled: true
         ).encode()
         welcomeFrame = try WireFrame(channel: .control, payload: payload)
+        self.dialGate = dialGate
         self.closeGate = closeGate
         self.priorTransport = priorTransport
         self.pauseWelcome = pauseWelcome
@@ -391,6 +394,9 @@ actor GatedCloseSessionTransport: ClientTransportSession {
         connectCallCount += 1
         if let priorTransport, !(await priorTransport.closeCompleted) {
             startedBeforePriorCloseCompleted = true
+        }
+        if let dialGate {
+            await dialGate.enterAndWait()
         }
     }
 

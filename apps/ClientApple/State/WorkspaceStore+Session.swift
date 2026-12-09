@@ -51,8 +51,8 @@ extension WorkspaceStore {
                 token: token
             )
         } catch {
-            await handleConnectFailure(error, transport: prepared.transport, token: token)
-            guard activeSessionToken == token, activeConnectToken == token else {
+            let wasCurrentAttempt = await handleConnectFailure(error, transport: prepared.transport, token: token)
+            guard wasCurrentAttempt else {
                 return
             }
             throw error
@@ -68,6 +68,9 @@ extension WorkspaceStore {
             transport: prepared.transport,
             token: token
         )
+        guard activeSessionToken == token, activeConnectToken == token else {
+            return
+        }
         let draft = ConnectedSessionDraft(
             record: record,
             transport: prepared.transport,
@@ -133,17 +136,18 @@ extension WorkspaceStore {
         access draftAccess: RouteAccess
     ) async throws {
         await draft.transport.close()
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            return
+        }
         if case let .needsPersonal(denial) = draftAccess {
             presentRouteDenial(denial)
         }
-        if activeSessionToken == draft.token {
-            activeSessionToken = UUID()
-            activeTransport = nil
-            activeConnectedHostPublicKeyHex = nil
-            activeTransportRoute = nil
-            activeHostAccessLevel = .fullControl
-            connectionState = .disconnected
-        }
+        activeSessionToken = UUID()
+        activeTransport = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
+        activeHostAccessLevel = .fullControl
+        connectionState = .disconnected
         if case let .needsPersonal(denial) = draftAccess {
             throw ClientPairingError.routeNeedsPersonal(denial)
         }

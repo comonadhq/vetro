@@ -308,6 +308,91 @@ struct WorkspaceStoreLifecycleTests {
         await store.disconnect(reason: "test cleanup")
     }
 
+    @Test("Superseded connect failure does not publish upgrade prompt or throw routeNeedsPersonal")
+    func supersededConnectDoesNotPublishTierUpgradePromptOrThrowRouteNeedsPersonal() async throws {
+        let dialGate = LifecycleGate()
+        let closeGate = LifecycleGate()
+        let firstTransport = try GatedCloseSessionTransport(
+            hostName: "Studio Mac",
+            dialGate: dialGate,
+            closeGate: closeGate
+        )
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac")
+        let nextIndex = Mutex(0)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let billingClient = CountingStoreKitClient()
+        let personalExpiry = Date(timeIntervalSince1970: 1_900_000_000)
+        billingClient.setVerifiedEntitlements([
+            VerifiedEntitlement(
+                productID: StoreKitProductID.personalYearly.rawValue,
+                expirationDate: personalExpiry
+            )
+        ])
+        let adapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: billingClient,
+            currentDate: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: adapter,
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = nextIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return index == 1 ? firstTransport : secondTransport
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let host = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"],
+            pairedAtUnixSeconds: 100,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio.example.com")
+        let firstAttempt = Task<Error?, Never> { @MainActor in
+            do {
+                try await store.connect(to: host, preferredRoute: cfRoute)
+                return nil
+            } catch {
+                return error
+            }
+        }
+        await dialGate.waitUntilEntered()
+        billingClient.setVerifiedEntitlements([])
+        await store.refreshEntitlement()
+        await dialGate.release()
+        await closeGate.waitUntilEntered()
+
+        let firstSessionToken = store.activeSessionToken
+        let lanRoute = TransportRoute.localNetwork(host: "127.0.0.1", port: 54321)
+        let replacementAttempt = Task { @MainActor in
+            try await store.connect(to: host, preferredRoute: lanRoute, replacePendingConnect: true)
+        }
+        try await waitUntilMainActor { store.activeSessionToken != firstSessionToken }
+        await closeGate.release()
+
+        let firstError = await firstAttempt.value
+        try await replacementAttempt.value
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        #expect(firstError == nil)
+        #expect(store.upgradePromptReason == nil)
+        #expect(store.activeTransportRoute == lanRoute)
+        await store.disconnect(reason: "test cleanup")
+    }
+
     private func waitUntilMainActor(
         timeout: Duration = .seconds(3),
         condition: @MainActor () -> Bool

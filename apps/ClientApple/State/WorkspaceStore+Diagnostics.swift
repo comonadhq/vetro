@@ -174,37 +174,42 @@ extension WorkspaceStore {
         guard case let .needsPersonal(denial) = access(to: record, over: route) else {
             return
         }
-        await handleConnectFailure(
+        let wasCurrentAttempt = await handleConnectFailure(
             ClientPairingError.routeNeedsPersonal(denial),
             transport: transport,
             token: token
         )
-        throw ClientPairingError.routeNeedsPersonal(denial)
+        if wasCurrentAttempt {
+            throw ClientPairingError.routeNeedsPersonal(denial)
+        }
     }
 
+    @discardableResult
     func handleConnectFailure(
         _ error: Error,
         transport: any ClientTransportSession,
         token: UUID
-    ) async {
+    ) async -> Bool {
         await transport.close()
+        guard activeSessionToken == token, activeConnectToken == token else {
+            return false
+        }
         if case let ClientPairingError.routeNeedsPersonal(denial) = error {
             upgradePromptReason = upgradeReason(for: denial)
         }
-        if activeSessionToken == token {
-            activeTransport = nil
-            activeConnectedHostPublicKeyHex = nil
-            activeTransportRoute = nil
-            activeHostAccessLevel = .fullControl
-            let message: String = if let adapterError = error as? NetworkAdapterError,
-                                     case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
-                unsupportedProtocolVersionMessage(version)
-            } else {
-                (error as? ClientPairingError)?.userMessage ?? "\(error)"
-            }
-            connectionState = .failed(message)
-            lastErrorMessage = message
+        activeTransport = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
+        activeHostAccessLevel = .fullControl
+        let message: String = if let adapterError = error as? NetworkAdapterError,
+                                 case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
+            unsupportedProtocolVersionMessage(version)
+        } else {
+            (error as? ClientPairingError)?.userMessage ?? "\(error)"
         }
+        connectionState = .failed(message)
+        lastErrorMessage = message
+        return true
     }
 
     func openTransportConnection(
