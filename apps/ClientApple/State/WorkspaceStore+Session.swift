@@ -210,9 +210,13 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
-        let wasConnected = connectionState.isConnected
+        let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
+            sessionStateMachine.isNegotiated
+        } else {
+            false
+        }
         let drainTask: Task<Void, Never>?
-        if wasConnected {
+        if hasEstablishedSession {
             drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
         } else {
             resetLocalInputStateForSessionEnd()
