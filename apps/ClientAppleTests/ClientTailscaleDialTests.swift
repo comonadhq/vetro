@@ -260,35 +260,10 @@ struct ClientTailscaleDialTests {
 
     @Test("LAN skip applies only on satisfied cellular while Wi-Fi Bonjour, explicit LAN, and 15s Tailscale hold")
     func initialDialSkipsLANOnlyOnSatisfiedCellularAndHonorsBonjourExplicitLANAndTimeouts() async throws {
-        let transport = try InitialDialPathMatrixTransport(hostName: "Studio Mac")
-        let keychain = InMemoryClientKeychainBackend()
-        let hostStore = PairedHostStore(backend: keychain)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-            enableBonjour: false,
-            clock: { 1500 },
-            transportFactory: { _ in transport },
-            hostAddressResolver: { host in
-                host == "192.168.1.148" ? ["192.168.1.148"] : ["100.80.12.5"]
-            },
-            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: 47800) },
-            networkPathMonitor: nil
-        )
-        await store.refreshEntitlement()
-
-        let hostKey = NoisePrivateKey().publicKey
-        let mixedHost = PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: hostKey.hexString,
-            endpoints: ["lan://192.168.1.148:56534", studioTailnetEndpoint, "cf://studio.example.com"],
-            pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        try await hostStore.saveHost(mixedHost)
-        await store.loadPairedHosts()
+        let fixture = try await makePathMatrixFixture()
+        let store = fixture.store
+        let transport = fixture.transport
+        let mixedHost = fixture.host
 
         store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .other)
         try await store.connect(to: mixedHost)
@@ -304,15 +279,7 @@ struct ClientTailscaleDialTests {
         await transport.reset()
 
         store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .wifi)
-        store.setDiscoveredHostsForTesting([
-            DiscoveredLocalHost(
-                serviceName: "Studio Mac",
-                domain: "local.",
-                hostPublicKeyFingerprint: String(hostKey.hexString.prefix(16)),
-                port: 56534,
-                endpoint: .hostPort(host: "192.168.1.148", port: 56534)
-            )
-        ])
+        store.setDiscoveredHostsForTesting([fixture.bonjourHost])
         try await store.connect(to: mixedHost)
         #expect(await transport.bonjourDialCount == 1)
         #expect(await transport.hostDials.isEmpty)
@@ -333,6 +300,54 @@ struct ClientTailscaleDialTests {
         #expect(await transport.hostDials == [.init(host: "127.0.0.1", timeout: 15.0)])
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         await store.disconnect(reason: "cellular tailscale done")
+    }
+}
+
+private extension ClientTailscaleDialTests {
+    struct PathMatrixFixture {
+        let store: WorkspaceStore
+        let transport: InitialDialPathMatrixTransport
+        let host: PairedHostRecord
+        let bonjourHost: DiscoveredLocalHost
+    }
+
+    func makePathMatrixFixture() async throws -> PathMatrixFixture {
+        let transport = try InitialDialPathMatrixTransport(hostName: "Studio Mac")
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport },
+            hostAddressResolver: { host in
+                host == "192.168.1.148" ? ["192.168.1.148"] : ["100.80.12.5"]
+            },
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: 47800) },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let hostKey = NoisePrivateKey().publicKey
+        let mixedHost = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://192.168.1.148:56534", studioTailnetEndpoint, "cf://studio.example.com"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(mixedHost)
+        await store.loadPairedHosts()
+        let bonjourHost = DiscoveredLocalHost(
+            serviceName: "Studio Mac",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(hostKey.hexString.prefix(16)),
+            port: 56534,
+            endpoint: .hostPort(host: "192.168.1.148", port: 56534)
+        )
+        return PathMatrixFixture(store: store, transport: transport, host: mixedHost, bonjourHost: bonjourHost)
     }
 }
 

@@ -392,7 +392,7 @@ actor GatedCloseSessionTransport: ClientTransportSession {
 
     private func recordDialStart() async {
         connectCallCount += 1
-        if let priorTransport, !(await priorTransport.closeCompleted) {
+        if let priorTransport, await !priorTransport.closeCompleted {
             startedBeforePriorCloseCompleted = true
         }
         if let dialGate {
