@@ -33,17 +33,23 @@ import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
 
-test("the pairing walkthrough renders a themed QR screenshot with a caption inside its step", async () => {
+test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", async () => {
   const slug = "pair-iphone-and-mac";
   const page = await GuidePage({ params: Promise.resolve({ slug }) });
   const markup = renderToStaticMarkup(page);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1])
-    .find((item) => item.includes("<figure") && item.includes("host-pair-device-light.webp"));
+    .find((item) => item.includes("<figure") && item.includes("host-pair-device-guide-qr-light.webp"));
   assert.ok(step, "the pairing instructions need an illustrated step");
-  assert.match(step, /host-pair-device-light\.webp/);
-  assert.match(step, /host-pair-device-dark\.webp/);
-  assert.match(step, /alt="[^"]+QR code[^"]*"/);
+  assert.match(step, /host-pair-device-guide-qr-dark\.webp/);
+  assert.match(step, /alt="[^"]+QR code that opens the pairing guide[^"]*"/);
+  assert.match(markup, /host-pair-device-manual-redacted-light\.webp/);
+  assert.match(markup, /host-pair-device-manual-redacted-dark\.webp/);
+  for (const name of ["host-pair-device", "host-pair-device-manual"]) {
+    for (const theme of ["light", "dark"]) {
+      assert.equal(existsSync(join("public", "screens", `${name}-${theme}.webp`)), false);
+    }
+  }
   const captions = [...step.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/g)];
   assert.ok(captions.length > 0);
   assert.ok(llmsFullTxt().includes(visibleText(captions[0][1])));

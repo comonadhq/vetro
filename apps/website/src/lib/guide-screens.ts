@@ -26,14 +26,14 @@ export const guideScreens = {
     "Start Hosting makes the Mac available for pairing and connections.",
   ),
   pairing: screen(
-    "host-pair-device", 920, 1188,
-    "Pair Device window in Vetro for Mac with a QR code and a Show Manual Details button",
-    "Scan the code shown on your own Mac. The QR code shown here is an example.",
+    "host-pair-device-guide-qr", 920, 1188,
+    "Pair Device window in Vetro for Mac with a QR code that opens the pairing guide",
+    "Scan this example with Camera to open the guide. To pair, use Vetro to scan the code on your own Mac.",
   ),
   manualPairing: screen(
-    "host-pair-device-manual", 920, 892,
-    "Manual pairing details in Vetro for Mac with a six-digit confirmation code",
-    "Compare the codes on your own devices before you approve pairing. The details shown here are examples.",
+    "host-pair-device-manual-redacted", 920, 892,
+    "Manual pairing in Vetro for Mac with the address, keys and confirmation code hidden",
+    "Compare the codes on your own devices before you approve pairing. The screenshot hides the pairing details.",
   ),
   devices: screen(
     "host-devices", 1200, 764,
