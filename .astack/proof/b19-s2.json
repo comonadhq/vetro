@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "change": "b19-s2-client-v1-version-privacy-manifest-notices",
+  "base": "37f3c7bba06e7ce150d0f8b4850a403631855c64",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "Packages/VetroTailnet/go/capi/notices_test.go",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/PrivacyInfo.xcprivacy",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
+      "path": "apps/ClientApple/Resources/ThirdPartyNotices.json",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/ClientScreen.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Settings.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/AboutSettingsView.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsIndex.swift",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/SettingsSheetView.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticesView.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/SettingsIndexTests.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B19.md",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "docs/reference/b19-s2-client-release-contract.md",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "formal/XcodeCloudReleaseConfig.cfg",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
+      "path": "formal/XcodeCloudReleaseConfig.tla",
+      "obligation": "CLIENT-PRIVACY-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "CLIENT-VER-1"
+    },
+    {
+      "path": "scripts/verify-xcode-cloud-setup.sh",
+      "obligation": "CLIENT-VER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+      "symbol": "ThirdPartyNoticeCatalog"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Tailnet Node",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "Archived Client releases use Apple Development signing and team 2NXKTJVY86",
+        "modelRef": "NoAdHocIdentityInRelease"
+      },
+      {
+        "name": "Archived Client releases ship version 1.0, a bundled PrivacyInfo.xcprivacy manifest, and complete third-party notices",
+        "modelRef": "ClientReleaseComplianceComplete"
+      },
+      {
+        "name": "Archived Client releases compile AppIcon and all four iPad orientations",
+        "modelRef": "TestFlightMetadataComplete"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CLIENT-VER-1",
+        "CLIENT-PRIVACY-1",
+        "CLIENT-NOTICES-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "ThirdPartyNoticeCatalog",
+        "link": {
+          "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+          "symbol": "ThirdPartyNoticeCatalog"
+        }
+      },
+      {
+        "name": "ThirdPartyNoticeViolation",
+        "link": {
+          "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+          "symbol": "ThirdPartyNoticeViolation"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "auditAppStoreCopyCompliance",
+        "from": "ThirdPartyNoticeCatalog",
+        "to": "ThirdPartyNoticeViolation",
+        "link": {
+          "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+          "symbol": "auditAppStoreCopyCompliance"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on ThirdPartyNoticeCatalog and elementwise Equatable array equality on [ThirdPartyNoticeViolation], plus exact property-list dictionary equality on PrivacyInfo.xcprivacy and exact String equality on CFBundleShortVersionString",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift"
+  },
+  "abstraction": {
+    "hides": "XcodeGen target build settings, XML privacy manifest serialization, bundled JSON notice decoding, Go module graph listing, and SwiftUI verbatim licence rendering behind typed compliance checks and the in-app Third-Party Licenses view",
+    "callersKnow": [
+      "VetroClient builds with CFBundleShortVersionString 1.0 in every configuration while VetroHost stays on 0.2.0",
+      "VetroClient.app bundles PrivacyInfo.xcprivacy declaring CA92.1, C617.1, 3B52.1, and 35F9.1 with NSPrivacyTracking false and empty collected data types",
+      "Settings About opens Third-Party Licenses showing the Go runtime and all 27 iOS-linked Go modules with verbatim licence text and zero self-build links",
+      "Both Swift and Go tests fail when a dependency is added to go.mod or the Client SwiftPM graph without a matching notice"
+    ],
+    "deletionTest": "Removing ClientReleaseComplianceTests and notices_test.go lets Client marketing version drift back to 0.2.0, drops PrivacyInfo.xcprivacy from the bundle, or lets new Go or SwiftPM dependencies ship without required third-party notices.",
+    "alternatives": [
+      {
+        "name": "Change MARKETING_VERSION to 1.0 in Config/Base.xcconfig for both targets and hardcode three summary notices in Swift",
+        "rejectedBecause": "Issue #82 requires keeping VetroHost on its own version, shipping full licence texts for every linked library, and failing automated tests whenever go.mod or the SwiftPM graph adds an unnoticed dependency"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "scripts/verify-xcode-cloud-setup.sh",
+          "symbol": "verify_release_metadata"
+        },
+        "modelAction": "ArchiveRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
+          "symbol": "audit"
+        },
+        "modelAction": "ArchiveRelease"
+      },
+      {
+        "concrete": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "CI_BUILD_NUMBER"
+        },
+        "modelAction": "GenerateProject"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model abstracts away the exact XML keys of PrivacyInfo.xcprivacy, the 27 individual Go module licence texts, and the SwiftUI layout; ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, notices_test.go, verify-xcode-cloud-setup.sh, and exported Settings gallery PNGs verify those details"
+    ]
+  },
+  "model": {
+    "module": "formal/XcodeCloudReleaseConfig.tla",
+    "config": "formal/XcodeCloudReleaseConfig.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Four build stages, three build configurations, three signing identities, and boolean compliance flags for build number, Package.resolved, clean tree, AppIcon, iPad orientations, version 1.0, privacy manifest, and third-party notices"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoAdHocIdentityInRelease",
+      "ValidBuildNumberRequired",
+      "FrozenPackageResolutionReady",
+      "TestFlightMetadataComplete",
+      "ClientReleaseComplianceComplete"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/XcodeCloudReleaseConfig.tla",
+    "action": "ArchiveRelease",
+    "original": "    /\\ privacyManifestBundled' = TRUE\n",
+    "replacement": "    /\\ privacyManifestBundled' = FALSE\n",
+    "defect": "Setting privacyManifestBundled' to FALSE in ArchiveRelease lets a Client Release archive finish without PrivacyInfo.xcprivacy, violating ClientReleaseComplianceComplete",
+    "expect": {
+      "kind": "invariant",
+      "name": "ClientReleaseComplianceComplete"
+    }
+  },
+  "limits": [
+    "The finite model checks release stage ordering, signing identity, frozen package resolution, and the presence of version 1.0, PrivacyInfo.xcprivacy, and complete notices on archived releases.",
+    "ClientReleaseComplianceTests, SettingsIndexTests, VetroClientSmokeTests, VetroHostSmokeTests, notices_test.go, and verify-xcode-cloud-setup.sh verify exact plist contents, symbol usage, Go and SwiftPM dependency coverage, and App Store Guideline 3.1.1 compliance.",
+    "An unsigned iOS Release build and exported light and dark gallery PNGs verify the archived bundle artifacts and UI visually."
+  ]
+}

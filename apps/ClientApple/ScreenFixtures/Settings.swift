@@ -12,6 +12,7 @@
         case plan
         case diagnostics
         case about
+        case notices
 
         var body: some View {
             SettingsFixtureScreen(fixture: self)
@@ -35,7 +36,8 @@
                 store: store,
                 initialQuery: fixture == .searchEmpty ? "zzz" : "",
                 initialDestination: destination,
-                aboutContent: AboutSettingsContent(version: "0.2.0", build: "28", buildMode: "Client ready")
+                initialShowingThirdPartyNotices: fixture == .notices,
+                aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
             )
             .defaultAppStorage(appearanceDefaults)
             .task {
@@ -57,7 +59,7 @@
             case .security: .security
             case .plan: .plan
             case .diagnostics: .diagnostics
-            case .about: .about
+            case .about, .notices: .about
             }
         }
 

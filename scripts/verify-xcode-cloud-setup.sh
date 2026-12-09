@@ -67,9 +67,12 @@ verify_release_metadata() {
   assert_setting "DEVELOPMENT_TEAM" "2NXKTJVY86"
   assert_setting "CODE_SIGN_STYLE" "Automatic"
   assert_setting "CODE_SIGN_IDENTITY" "Apple Development"
-  assert_setting "MARKETING_VERSION" "0.2.0"
+  assert_setting "MARKETING_VERSION" "1.0"
   assert_setting "CURRENT_PROJECT_VERSION" "42"
   assert_setting "ASSETCATALOG_COMPILER_APPICON_NAME" "AppIcon"
+
+  test -f "$REPO_ROOT/apps/ClientApple/PrivacyInfo.xcprivacy"
+  plutil -lint "$REPO_ROOT/apps/ClientApple/PrivacyInfo.xcprivacy" >/dev/null
 }
 
 verify_release_metadata

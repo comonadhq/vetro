@@ -339,6 +339,12 @@ targets:
         excludes:
           - Info.plist
           - VetroClientDebug.entitlements
+          - PrivacyInfo.xcprivacy
+          - Resources/ThirdPartyNotices.json
+      - path: apps/ClientApple/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: apps/ClientApple/Resources/ThirdPartyNotices.json
+        buildPhase: resources
     info:
       path: apps/ClientApple/Info.plist
       properties:
@@ -370,6 +376,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.client
         INFOPLIST_FILE: ClientApple/Info.plist
+        MARKETING_VERSION: "1.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: NO

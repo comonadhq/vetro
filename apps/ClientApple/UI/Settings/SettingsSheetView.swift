@@ -18,11 +18,13 @@ struct SettingsSheetView: View {
         .system.rawValue
     @State private var query: String
     @State private var activeDestination: SettingsDestination?
+    @State private var showingThirdPartyNotices: Bool
 
     init(
         store: WorkspaceStore,
         initialQuery: String = "",
         initialDestination: SettingsDestination? = nil,
+        initialShowingThirdPartyNotices: Bool = false,
         aboutContent: AboutSettingsContent = .live(),
         onConnectHost: @escaping (PairedHostRecord) -> Void = { _ in },
         onOpenPairing: @escaping () -> Void = {},
@@ -43,6 +45,7 @@ struct SettingsSheetView: View {
         self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _query = State(initialValue: initialQuery)
         _activeDestination = State(initialValue: initialDestination)
+        _showingThirdPartyNotices = State(initialValue: initialShowingThirdPartyNotices)
     }
 
     private var appearance: ClientAppearancePreference {
@@ -53,14 +56,31 @@ struct SettingsSheetView: View {
         SettingsIndex.settingsSearch(query)
     }
 
+    private var sheetTitle: String {
+        if activeDestination == .about, showingThirdPartyNotices {
+            return "Third-Party Licenses"
+        }
+        return activeDestination?.pageTitle ?? "Settings"
+    }
+
     var body: some View {
         KitSheet(
-            title: activeDestination?.pageTitle ?? "Settings",
-            onBack: activeDestination == nil ? nil : { activeDestination = nil },
+            title: sheetTitle,
+            onBack: activeDestination == nil ? nil : {
+                if activeDestination == .about, showingThirdPartyNotices {
+                    showingThirdPartyNotices = false
+                } else {
+                    activeDestination = nil
+                }
+            },
             onClose: { dismiss() },
             content: {
                 if let activeDestination {
-                    destinationView(activeDestination)
+                    if activeDestination == .about, showingThirdPartyNotices {
+                        ThirdPartyNoticesView(entries: aboutContent.thirdPartyNotices)
+                    } else {
+                        destinationView(activeDestination)
+                    }
                 } else {
                     VStack(spacing: 0) {
                         indexScrollContent
@@ -205,7 +225,10 @@ struct SettingsSheetView: View {
         case .diagnostics:
             DiagnosticsSettingsView(store: store)
         case .about:
-            AboutSettingsView(content: aboutContent)
+            AboutSettingsView(
+                content: aboutContent,
+                onOpenThirdPartyNotices: { showingThirdPartyNotices = true }
+            )
         }
     }
 

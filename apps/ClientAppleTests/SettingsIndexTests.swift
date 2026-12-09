@@ -25,14 +25,17 @@ struct SettingsIndexTests {
         let trimmedUpper = SettingsIndex.settingsSearch("  TAILSCALE  ")
         #expect(trimmedUpper.map(\.destination) == [.tailscale])
 
+        let noticeMatches = SettingsIndex.settingsSearch("notices")
+        #expect(noticeMatches.map(\.destination) == [.about])
+
         let emptyMatches = SettingsIndex.settingsSearch("zzz")
         #expect(emptyMatches.isEmpty)
         #expect(SettingsIndex.emptyMessage(for: "zzz") == "No Results for “zzz”")
     }
 
-    @Test("About content contains zero web addresses and zero self-build links")
-    func aboutHoldsNoWebAddresses() {
-        let content = AboutSettingsContent(version: "0.2.0", build: "28", buildMode: "Client ready")
+    @Test("About page contains zero web addresses and all notices contain zero self-build links")
+    func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
         let forbidden = [
             "http://",
             "https://",
@@ -44,22 +47,27 @@ struct SettingsIndexTests {
             "github",
             "VETRO_DISABLE_BILLING"
         ]
-        for line in content.allVisibleStrings {
+        for line in content.allAboutPageStrings {
             let lowered = line.lowercased()
             for token in forbidden {
                 #expect(!lowered.contains(token.lowercased()), "Unexpected token \(token) in \(line)")
             }
         }
+        #expect(ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: content.catalog).isEmpty)
     }
 
     @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
     func aboutBundlesFullLicenseNotices() {
-        let content = AboutSettingsContent(version: "0.2.0", build: "28", buildMode: "Client ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
         let visible = content.allVisibleStrings.joined(separator: "\n")
 
+        #expect(content.primaryLicenses.count == 2)
+        #expect(content.thirdPartyNotices.count >= 28)
         #expect(visible.contains("Copyright (c) 2026 Comonad Limited"))
         #expect(visible.contains("Permission is hereby granted, free of charge"))
         #expect(visible.contains("Copyright (c) 2020 Tailscale Inc & contributors."))
+        #expect(visible.contains("Copyright (C) 2017-2023 WireGuard LLC. All Rights Reserved."))
+        #expect(visible.contains("Copyright 2009 The Go Authors."))
         #expect(visible.contains("Redistribution and use in source and binary forms"))
         #expect(visible.contains("DISCLAIMED"))
         #expect(visible.contains("public domain"))

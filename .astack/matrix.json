@@ -27,7 +27,8 @@
     "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
     "docs/reference/b14-s2-care-contract.md",
-    "docs/reference/b19-s1-app-rename-contract.md"
+    "docs/reference/b19-s1-app-rename-contract.md",
+    "docs/reference/b19-s2-client-release-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -141,7 +142,9 @@
     "apps/HostMacTests/HostCleanupTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
-    "apps/HostMacTests/AppDisplayNamingTests.swift"
+    "apps/HostMacTests/AppDisplayNamingTests.swift",
+    "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
+    "Packages/VetroTailnet/go/capi/notices_test.go"
   ],
   "links": [
     {
@@ -969,6 +972,25 @@
       "criterion": "RENAME-PKG-1",
       "controls": [
         "host-packaging-app-names"
+      ]
+    },
+    {
+      "criterion": "CLIENT-VER-1",
+      "controls": [
+        "client-version-1-0"
+      ]
+    },
+    {
+      "criterion": "CLIENT-PRIVACY-1",
+      "controls": [
+        "client-privacy-manifest"
+      ]
+    },
+    {
+      "criterion": "CLIENT-NOTICES-1",
+      "controls": [
+        "client-third-party-notices",
+        "client-go-notices-coverage"
       ]
     }
   ],

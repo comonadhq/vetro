@@ -10,7 +10,10 @@ VARIABLES
     packageResolvedInstalled,
     trackedTreeClean,
     appIconCompiled,
-    ipadOrientationsComplete
+    ipadOrientationsComplete,
+    clientVersionIsOnePointZero,
+    privacyManifestBundled,
+    thirdPartyNoticesComplete
 
 vars == <<
     stage,
@@ -21,7 +24,10 @@ vars == <<
     packageResolvedInstalled,
     trackedTreeClean,
     appIconCompiled,
-    ipadOrientationsComplete
+    ipadOrientationsComplete,
+    clientVersionIsOnePointZero,
+    privacyManifestBundled,
+    thirdPartyNoticesComplete
 >>
 
 TypeOK ==
@@ -34,6 +40,9 @@ TypeOK ==
     /\ trackedTreeClean \in BOOLEAN
     /\ appIconCompiled \in BOOLEAN
     /\ ipadOrientationsComplete \in BOOLEAN
+    /\ clientVersionIsOnePointZero \in BOOLEAN
+    /\ privacyManifestBundled \in BOOLEAN
+    /\ thirdPartyNoticesComplete \in BOOLEAN
 
 Init ==
     /\ stage = "cloned"
@@ -45,12 +54,15 @@ Init ==
     /\ trackedTreeClean = TRUE
     /\ appIconCompiled = FALSE
     /\ ipadOrientationsComplete = FALSE
+    /\ clientVersionIsOnePointZero = FALSE
+    /\ privacyManifestBundled = FALSE
+    /\ thirdPartyNoticesComplete = FALSE
 
 RejectInvalidBuildNumber ==
     /\ stage = "cloned"
     /\ stage' = "rejected"
     /\ buildNumberValid' = FALSE
-    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, packageResolvedInstalled, trackedTreeClean, appIconCompiled, ipadOrientationsComplete>>
+    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, packageResolvedInstalled, trackedTreeClean, appIconCompiled, ipadOrientationsComplete, clientVersionIsOnePointZero, privacyManifestBundled, thirdPartyNoticesComplete>>
 
 GenerateProject ==
     /\ stage = "cloned"
@@ -58,7 +70,7 @@ GenerateProject ==
     /\ buildNumberValid' = TRUE
     /\ packageResolvedInstalled' = TRUE
     /\ trackedTreeClean' = TRUE
-    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, appIconCompiled, ipadOrientationsComplete>>
+    /\ UNCHANGED <<buildConfig, signingIdentity, developmentTeamSet, appIconCompiled, ipadOrientationsComplete, clientVersionIsOnePointZero, privacyManifestBundled, thirdPartyNoticesComplete>>
 
 ArchiveRelease ==
     /\ stage = "generated"
@@ -70,6 +82,9 @@ ArchiveRelease ==
     /\ developmentTeamSet' = TRUE
     /\ appIconCompiled' = TRUE
     /\ ipadOrientationsComplete' = TRUE
+    /\ clientVersionIsOnePointZero' = TRUE
+    /\ privacyManifestBundled' = TRUE
+    /\ thirdPartyNoticesComplete' = TRUE
     /\ UNCHANGED <<buildNumberValid, packageResolvedInstalled, trackedTreeClean>>
 
 BuildDebug ==
@@ -80,6 +95,9 @@ BuildDebug ==
     /\ developmentTeamSet' = FALSE
     /\ appIconCompiled' = TRUE
     /\ ipadOrientationsComplete' = TRUE
+    /\ clientVersionIsOnePointZero' = TRUE
+    /\ privacyManifestBundled' = TRUE
+    /\ thirdPartyNoticesComplete' = TRUE
     /\ UNCHANGED <<buildNumberValid, packageResolvedInstalled, trackedTreeClean>>
 
 Stutter == UNCHANGED vars
@@ -104,5 +122,9 @@ FrozenPackageResolutionReady ==
 
 TestFlightMetadataComplete ==
     (stage = "archived" /\ buildConfig = "release") => (appIconCompiled = TRUE /\ ipadOrientationsComplete = TRUE)
+
+ClientReleaseComplianceComplete ==
+    (stage = "archived" /\ buildConfig = "release") =>
+        (clientVersionIsOnePointZero = TRUE /\ privacyManifestBundled = TRUE /\ thirdPartyNoticesComplete = TRUE)
 
 ====
