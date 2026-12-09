@@ -235,6 +235,8 @@ struct ClientReleaseComplianceTests {
            VetroClient:
               info:
                  properties:
+                    CFBundleName: "Vetro
+                       Client"
                     dependencies:
                        - package: Phantom
               dependencies:

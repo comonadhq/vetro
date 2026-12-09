@@ -219,19 +219,21 @@ private extension ThirdPartyNoticeAudit {
 
     static func decodeYAMLScalar(_ raw: String) -> String {
         let scalars = raw.unicodeScalars
-        var index = scalars.startIndex
-        guard index < scalars.endIndex else {
+        guard let firstScalar = scalars.first else {
             return ""
         }
-        if scalars[index] == "\"",
-           let decoded = readYAMLDoubleQuoted(in: scalars, from: &index),
-           index == scalars.endIndex {
-            return decoded
+        var index = scalars.startIndex
+        if firstScalar == "\"" {
+            if let decoded = readYAMLDoubleQuoted(in: scalars, from: &index), index == scalars.endIndex {
+                return decoded
+            }
+            return raw
         }
-        if scalars[index] == "'",
-           let decoded = readYAMLSingleQuoted(in: scalars, from: &index),
-           index == scalars.endIndex {
-            return decoded
+        if firstScalar == "'" {
+            if let decoded = readYAMLSingleQuoted(in: scalars, from: &index), index == scalars.endIndex {
+                return decoded
+            }
+            return raw
         }
         return raw
     }
