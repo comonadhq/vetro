@@ -114,6 +114,75 @@ struct ClientReleaseComplianceTests {
             #expect(source.contains("Text(verbatim:"))
         }
     }
+
+    @Test("Notice copy audit rejects self-build tokens and non-Apache URLs")
+    func noticeAuditRejectsSelfBuildAndDisallowedURLs() {
+        let leakyCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: [
+                ThirdPartyNoticeEntry(
+                    id: "bad-link",
+                    name: "Bad",
+                    version: "1.0",
+                    license: "MIT",
+                    category: .goModule,
+                    notice: "Build with VETRO_DISABLE_BILLING",
+                    sourceModule: "example.com/bad",
+                    licenseText: "Visit https://example.com/self-build for downloads."
+                )
+            ],
+            unlinkedGoModules: []
+        )
+        let copyViolations = ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: leakyCatalog)
+        let expectedBilling = ThirdPartyNoticeViolation.forbiddenSelfBuildOrWebLink(
+            entryID: "bad-link",
+            token: "VETRO_DISABLE_BILLING"
+        )
+        let expectedURL = ThirdPartyNoticeViolation.forbiddenSelfBuildOrWebLink(
+            entryID: "bad-link",
+            token: "https://example.com/self-build"
+        )
+        #expect(copyViolations.contains(expectedBilling))
+        #expect(copyViolations.contains(expectedURL))
+    }
+
+    @Test("Notice copy audit inspects sourceModule, uppercase schemes, and restricts Apache URLs to licenseText")
+    func noticeAuditInspectsSourceModuleAndUppercaseURLs() {
+        let edgeCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: [
+                ThirdPartyNoticeEntry(
+                    id: "edge-link",
+                    name: "Edge",
+                    version: "1.0",
+                    license: "Apache-2.0",
+                    category: .goModule,
+                    notice: "http://www.apache.org/licenses/",
+                    sourceModule: "HTTPS://example.com/module",
+                    licenseText: "See HTTPS://EXAMPLE.COM/UPPER for details."
+                )
+            ],
+            unlinkedGoModules: []
+        )
+        let edgeViolations = ThirdPartyNoticeAudit.auditAppStoreCopyCompliance(catalog: edgeCatalog)
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "http://www.apache.org/licenses/")
+            )
+        )
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://example.com/module")
+            )
+        )
+        #expect(
+            edgeViolations.contains(
+                .forbiddenSelfBuildOrWebLink(entryID: "edge-link", token: "HTTPS://EXAMPLE.COM/UPPER")
+            )
+        )
+    }
 }
 
 private extension ClientReleaseComplianceTests {

@@ -148,6 +148,7 @@ enum ThirdPartyNoticeViolation: Equatable, Sendable {
     case unresolvedSwiftPackage(String)
     case swiftPackageVersionMismatch(package: String, expected: String, actual: String)
     case staleSwiftPackageNotice(String)
+    case conflictingSwiftPackagePins(package: String, versions: [String])
     case duplicateUnlinkedSwiftPackage(String)
     case overlappingSwiftPackage(String)
     case unverifiedUnlinkedSwiftPackage(String)
@@ -350,6 +351,40 @@ private extension ThirdPartyNoticeAudit {
         return (reachable, closureComplete)
     }
 
+    static func normalizeSwiftPins(
+        _ rawPins: [String: String],
+        violations: inout [ThirdPartyNoticeViolation]
+    ) -> (pins: [String: String], conflictingIDs: Set<String>) {
+        var versionsByID: [String: Set<String>] = [:]
+        for key in rawPins.keys.sorted() {
+            if let version = rawPins[key] {
+                versionsByID[key.lowercased(), default: []].insert(version)
+            }
+        }
+        var normalized: [String: String] = [:]
+        var conflictingIDs = Set<String>()
+        for packageID in versionsByID.keys.sorted() {
+            let versions = versionsByID[packageID, default: []].sorted()
+            if versions.count > 1 {
+                conflictingIDs.insert(packageID)
+                violations.append(.conflictingSwiftPackagePins(package: packageID, versions: versions))
+            } else if let version = versions.first {
+                normalized[packageID] = version
+            }
+        }
+        return (normalized, conflictingIDs)
+    }
+
+    static func normalizeSwiftDependencies(_ rawDependencies: [String: Set<String>]) -> [String: Set<String>] {
+        var normalized: [String: Set<String>] = [:]
+        for key in rawDependencies.keys.sorted() {
+            let lowerKey = key.lowercased()
+            let lowerValues = Set(rawDependencies[key, default: []].map { $0.lowercased() })
+            normalized[lowerKey, default: []].formUnion(lowerValues)
+        }
+        return normalized
+    }
+
     static func auditSwiftPackages(
         indexedSwiftPackages: [String: ThirdPartyNoticeEntry],
         unlinkedSwiftPackages: [String],
@@ -365,24 +400,18 @@ private extension ThirdPartyNoticeAudit {
         }
         let directNormalized = Set(graph.directClientPackages.map { $0.lowercased() })
         let hostOnlyNormalized = Set(graph.hostOnlyDirectPackages.map { $0.lowercased() })
-        let resolvedPins = Dictionary(
-            uniqueKeysWithValues: graph.resolvedPins.map { ($0.key.lowercased(), $0.value) }
-        )
-        let dependencies = Dictionary(
-            uniqueKeysWithValues: graph.packageDependencies.map {
-                ($0.key.lowercased(), Set($0.value.map { $0.lowercased() }))
-            }
-        )
+        let (resolvedPins, conflictingPinIDs) = normalizeSwiftPins(graph.resolvedPins, violations: &violations)
+        let dependencies = normalizeSwiftDependencies(graph.packageDependencies)
         let (clientReachable, closureComplete) = resolveClientSwiftReachability(
             directClientPackages: directNormalized,
             packageDependencies: dependencies
         )
-        let allKnown = clientReachable.union(resolvedPins.keys)
+        let allKnown = clientReachable.union(resolvedPins.keys).union(conflictingPinIDs)
         for packageID in allKnown.sorted() {
             let entry = indexedSwiftPackages[packageID]
             let isClientLinked = clientReachable.contains(packageID)
             let isUnlinked = unlinkedSet.contains(packageID)
-            if isClientLinked, resolvedPins[packageID] == nil {
+            if isClientLinked, resolvedPins[packageID] == nil, !conflictingPinIDs.contains(packageID) {
                 violations.append(.unresolvedSwiftPackage(packageID))
             }
             if isUnlinked, isClientLinked || entry != nil {
@@ -402,7 +431,8 @@ private extension ThirdPartyNoticeAudit {
         for packageID in indexedSwiftPackages.keys.sorted() where !allKnown.contains(packageID) {
             violations.append(.staleSwiftPackageNotice(packageID))
         }
-        for packageID in unlinkedSet.sorted() where resolvedPins[packageID] == nil {
+        for packageID in unlinkedSet.sorted()
+            where resolvedPins[packageID] == nil && !conflictingPinIDs.contains(packageID) {
             violations.append(.staleUnlinkedSwiftPackage(packageID))
         }
     }
