@@ -150,6 +150,48 @@ struct ClientCloudflareSettingsTests {
         #expect(await transport.lastLANTimeout == 5.0)
     }
 
+    @Test("Connection Check host-scoped cancel and result filtering isolate concurrent Macs")
+    func connectionCheckIsolatesResultsAndCancelByHost() async throws {
+        let probeGate = LifecycleGate()
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+                await probeGate.enterAndWait()
+                return 42
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let hostA = makeHost("Mac A", hex: "1", endpoints: ["cf://mac-a.example.com"])
+        let hostB = makeHost("Mac B", hex: "2", endpoints: ["cf://mac-b.example.com"])
+
+        let checkB = Task { @MainActor in
+            await store.runConnectionCheck(for: hostB)
+        }
+        await probeGate.waitUntilEntered()
+        store.cancelConnectionCheck(forHostPublicKeyHex: hostA.publicKeyHex)
+        await probeGate.release()
+        await checkB.value
+
+        #expect(store.diagnosticHost?.publicKeyHex == hostB.publicKeyHex)
+        #expect(store.diagnosticResults.count == 1)
+        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
+            for: hostA,
+            diagnosticHost: store.diagnosticHost,
+            results: store.diagnosticResults
+        ).isEmpty)
+        #expect(ConnectionCheckSheetView.displayedDiagnosticResults(
+            for: hostB,
+            diagnosticHost: store.diagnosticHost,
+            results: store.diagnosticResults
+        ).count == 1)
+    }
+
     @Test("Explicit Cloudflare route selection replaces a stuck connecting dial")
     func explicitCloudflareRouteReplacesStuckConnectingAttempt() async throws {
         let keychain = InMemoryClientKeychainBackend()

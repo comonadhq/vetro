@@ -54,7 +54,11 @@ extension WorkspaceStore {
         await task.value
     }
 
-    func cancelConnectionCheck() {
+    func cancelConnectionCheck(forHostPublicKeyHex expectedHostPublicKeyHex: String? = nil) {
+        if let expectedHostPublicKeyHex,
+           diagnosticHost?.publicKeyHex != expectedHostPublicKeyHex {
+            return
+        }
         connectionCheckGeneration &+= 1
         connectionCheckTask?.cancel()
         connectionCheckTask = nil

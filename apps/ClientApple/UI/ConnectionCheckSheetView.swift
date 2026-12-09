@@ -12,6 +12,23 @@ struct ConnectionCheckSheetView: View {
     @State private var connectErrorMessage: String?
     @State private var connectingRoute: TransportRoute?
     @State private var cloudflareAuthHostname: String?
+    @State private var checkGeneration = 0
+    @State private var isSheetActive = true
+
+    private var isCheckingThisHost: Bool {
+        store.isRunningConnectionCheck && store.diagnosticHost?.publicKeyHex == host.publicKeyHex
+    }
+
+    static func displayedDiagnosticResults(
+        for host: PairedHostRecord,
+        diagnosticHost: PairedHostRecord?,
+        results: [RouteDiagnosticResult]
+    ) -> [RouteDiagnosticResult] {
+        guard diagnosticHost?.publicKeyHex == host.publicKeyHex else {
+            return []
+        }
+        return results
+    }
 
     private var hostSubtitle: String {
         let count = host.parsedRoutes.count
@@ -23,7 +40,8 @@ struct ConnectionCheckSheetView: View {
             title: "Connection Check",
             subtitle: hostSubtitle,
             onClose: {
-                store.cancelConnectionCheck()
+                isSheetActive = false
+                store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
                 dismiss()
             },
             content: {
@@ -41,20 +59,21 @@ struct ConnectionCheckSheetView: View {
                         }
                     }
                     KitCard {
-                        KitActionRow(title: store.isRunningConnectionCheck ? "Checking..." : "Run Again") {
+                        KitActionRow(title: isCheckingThisHost ? "Checking..." : "Run Again") {
                             connectErrorMessage = nil
-                            Task { await store.runConnectionCheck(for: host) }
+                            checkGeneration &+= 1
                         }
-                        .disabled(store.isRunningConnectionCheck || connectingRoute != nil)
+                        .disabled(isCheckingThisHost || connectingRoute != nil)
                     }
                 }
             }
         )
-        .task(id: host.publicKeyHex) {
+        .task(id: "\(host.publicKeyHex)#\(checkGeneration)") {
             await store.runConnectionCheck(for: host)
         }
         .onDisappear {
-            store.cancelConnectionCheck()
+            isSheetActive = false
+            store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
         }
         .sheet(
             isPresented: Binding(
@@ -68,17 +87,25 @@ struct ConnectionCheckSheetView: View {
         ) {
             if let hostname = cloudflareAuthHostname {
                 CloudflareAuthSheetView(store: store, hostname: hostname) {
+                    guard isSheetActive else {
+                        return
+                    }
                     connectErrorMessage = nil
-                    Task { await store.runConnectionCheck(for: host) }
+                    checkGeneration &+= 1
                 }
             }
         }
     }
 
     private var routesSection: some View {
-        KitSection(header: "Routes") {
-            if store.diagnosticResults.isEmpty {
-                if store.isRunningConnectionCheck {
+        let displayedResults = Self.displayedDiagnosticResults(
+            for: host,
+            diagnosticHost: store.diagnosticHost,
+            results: store.diagnosticResults
+        )
+        return KitSection(header: "Routes") {
+            if displayedResults.isEmpty {
+                if isCheckingThisHost {
                     KitRow(title: "Checking saved routes...") {
                         ProgressView()
                     }
@@ -86,7 +113,7 @@ struct ConnectionCheckSheetView: View {
                     KitRow(title: "No saved routes for this Mac.")
                 }
             } else {
-                ForEach(store.diagnosticResults) { result in
+                ForEach(displayedResults) { result in
                     ConnectionCheckRouteRow(
                         result: result,
                         isConnectingThisRoute: connectingRoute == result.route,
@@ -103,14 +130,15 @@ struct ConnectionCheckSheetView: View {
     private func openUpgrade(for route: TransportRoute) {
         switch store.access(to: host, over: route) {
         case .allowed:
-            Task { await store.runConnectionCheck(for: host) }
+            checkGeneration &+= 1
         case let .needsPersonal(denial):
             openUpgrade(store.upgradeReason(for: denial))
         }
     }
 
     private func openUpgrade(_ reason: UpgradePromptReason) {
-        store.cancelConnectionCheck()
+        isSheetActive = false
+        store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
         dismiss()
         onUpgrade(reason)
     }
@@ -124,7 +152,7 @@ struct ConnectionCheckSheetView: View {
         Task {
             defer { connectingRoute = nil }
             do {
-                store.cancelConnectionCheck()
+                store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
                 try await store.connect(to: host, preferredRoute: route, replacePendingConnect: true)
                 if store.activeConnectedHostPublicKeyHex == host.publicKeyHex {
                     dismiss()
