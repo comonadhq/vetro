@@ -23,10 +23,11 @@ The plan in `docs/plans/vetro-v1/B18.md` holds the block decisions and open ques
 
 ### Measured macOS 27.2.1 output
 
-- `CGSessionCopyCurrentDictionary()` returned 11 keys on the unlocked console session.
-- `kCGSessionOnConsoleKey` read `true`, `kCGSessionLoginDoneKey` read `true`, and `CGSSessionScreenIsLocked` was absent (`false`).
+- Unlocked baseline (`t=1s` to `t=3s`): `CGSessionCopyCurrentDictionary()` returned 11 keys (`kCGSessionOnConsoleKey=true`, `kCGSessionLoginDoneKey=true`, `CGSSessionScreenIsLocked` absent (`false`)). `IsSecureEventInputEnabled()` read `false`.
 - `IsSecureEventInputEnabled()` positive control read `baseline=false`, `afterEnable=true(status=0)`, and `afterDisable=false(status=0)`.
 - TCC preflight read `AXIsProcessTrusted=true`, `CGPreflightPostEventAccess=true`, `CGPreflightListenEventAccess=true`, and `CGPreflightScreenCaptureAccess=true`.
+- Physical Lock Screen run (`t=4s` to `t=7s` and `t=12s` to `t=21s`): `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()` both flipped `true` simultaneously. `kCGSessionOnConsoleKey` and `kCGSessionLoginDoneKey` stayed `true` throughout lock.
+- Physical unlock transitions (`t=8s` and `t=22s`): both `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()` returned `false`.
 
 ### Reachability states
 
@@ -65,12 +66,13 @@ Note that Terminal inherits Terminal TCC grants, so any positive result would st
 ### ScreenCaptureKit while locked
 
 - `ScreenCaptureKit/Headers/SCStream.h` defines `SCFrameStatus` values `complete (0)`, `idle (1)`, `blank (2)`, `suspended (3)`, `started (4)`, and `stopped (5)`.
-- `ScreenCaptureKit/Headers/SCError.h` defines `SCStreamErrorSystemStoppedStream (-3821)` and `SCStreamErrorNotSupported (-3823)`.
-- `ScreenCaptureKitSource` drops every sample whose `SCFrameStatus` differs from `.complete` and reports inactive streams via delegate callbacks (`Sources/CapturePipeline/ScreenCaptureAdapter.swift`).
+- `ScreenCaptureKit/Headers/SCError.h` defines `SCStreamErrorNoCaptureSource (-3815)`, `SCStreamErrorSystemStoppedStream (-3821)`, and `SCStreamErrorNotSupported (-3823)`.
+- `ScreenCaptureKitSource` drops every sample whose `SCFrameStatus` differs from `.complete` and reports stop errors via delegate callbacks (`Sources/CapturePipeline/ScreenCaptureAdapter.swift`).
 - Live unlocked positive control enumerated 2 displays (primary `1800x1169`) and delivered 8 `complete` frames with valid images in 500 ms.
-- While locked, macOS withholds Lock Screen frames from user-space `ScreenCaptureKit` streams by delivering `blank` or `suspended` statuses or stopping the stream.
-- As a UX consequence, a locked Host cannot stream live `loginwindow` video to the Client.
-- Any future `#63` design must send a typed Host lock-state message so the Client shows a native biometric unlock view instead of a blank frame.
+- Live physical Lock Screen run (`t=5s`, 1 second after lock): `SCStream` emitted `SCFrameStatus.stopped` and terminated with `SCStreamErrorDomain Code=-3815` (`"Failed to find any displays or windows to capture"`).
+- Live physical unlock recovery (`t=8s` to `t=11s` and `t=22s` to `t=30s`): the stopped `SCStream` delivered 0 frames and did not auto-resume after unlock.
+- As a UX and Host architecture consequence, a locked Host cannot stream live `loginwindow` video to the Client.
+- Any future `#63` design must send a typed Host lock-state message while locked, then explicitly restart `SCStream` after unlock succeeds.
 
 ## Keychain availability while locked
 
