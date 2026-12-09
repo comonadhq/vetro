@@ -8,6 +8,26 @@
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+ControlPrefetch.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+Handshake.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
       "path": "apps/ClientApple/Pairing/ClientTransportSession.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
@@ -25,6 +45,10 @@
     },
     {
       "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
@@ -57,6 +81,10 @@
     },
     {
       "path": "apps/ClientAppleTests/ClientTailscaleTestDoubles.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceStoreConnectHardeningTests.swift",
       "obligation": "CF-CLIENT-SETTINGS-1"
     },
     {
@@ -173,7 +201,7 @@
       }
     ],
     "omitted": [
-      "TransportFailoverSafety.tla does not model explicit user route selection (which intentionally bypasses ordered route priority), pending-attempt ownership replacement, or serialized socket close on disconnect; those invariants are verified separately by gated concurrency tests in WorkspaceStoreLifecycleTests (closedTailnetTransportRejectsLateDialBeforeOpeningBackend, serializedTeardownWaitsForOldSocketCloseAndPreservesReplacementState, supersededConnectDoesNotPublishTierUpgradePromptOrThrowRouteNeedsPersonal, explicitReplacementWhileAwaitingWelcomeClosesOldTransportAndConnects, explicitReplacementRejectsWhilePairingIsInProgress).",
+      "TransportFailoverSafety.tla does not model explicit user route selection (which intentionally bypasses ordered route priority), pending-attempt ownership replacement, negotiating Hello skip-drain, in-flight Dual-WSS handshake cancellation, or serialized per-host socket close on disconnect; those invariants are verified separately by gated concurrency tests in WorkspaceStoreLifecycleTests, WorkspaceStoreConnectHardeningTests, and DualWebSocketTeardownAndHeartbeatTests.",
       "The TLA+ model abstracts away SwiftUI sheet state, satisfied cellular NWPath classification, and ASWebAuthenticationSession retention; ClientTailscaleDialTests, ClientCloudflareSettingsTests, VetroClientTests, and VetroClientSelfHostedTests verify those concrete details."
     ]
   },
@@ -211,7 +239,7 @@
   },
   "limits": [
     "The finite TLA+ model proves tier-gated automatic route probing (DisallowedRoutesNeverDialed), automatic ordered route priority without duplicate Session installs (OrderedRoutePriority), symmetric Dual-WSS lane teardown, and epoch-fenced congestion updates; it does not prove explicit route replacement or pending-attempt ownership transitions.",
-    "Explicit route replacement, late-dial invalidation after transport close, serialized socket teardown, superseded tier-denial suppression, and host-scoped Connection Check isolation are verified separately by gated Swift concurrency tests in WorkspaceStoreLifecycleTests, ClientTailscaleDialTests, and ClientCloudflareSettingsTests.",
+    "Explicit route replacement, negotiating Hello skip-drain, pending Dual-WSS handshake close serialization, late-dial invalidation after transport close, host-scoped teardown serialization, token-scoped lobby Cancel, superseded tier-denial suppression, and generation-scoped Connection Check isolation are verified separately by gated Swift concurrency tests in WorkspaceStoreLifecycleTests, WorkspaceStoreConnectHardeningTests, DualWebSocketTeardownAndHeartbeatTests, ClientTailscaleDialTests, and ClientCloudflareSettingsTests.",
     "Physical 5G cellular walk over live Cloudflare Tunnel remains verified directly on iPhone AV after deploying this fix."
   ]
 }
