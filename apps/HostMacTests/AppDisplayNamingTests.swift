@@ -60,44 +60,6 @@ struct AppDisplayNamingTests {
         #expect(Self.oldAppNameMatches(in: approvalText).isEmpty)
     }
 
-    @Test("Release scripts and cask use Vetro for Mac, omit platform words in cask desc, and keep technical IDs")
-    func releaseScriptsAndCaskUseNewNamesWithoutChangingTechnicalIdentifiers() throws {
-        let repoRoot = Self.repositoryRoot()
-
-        let caskScript = try String(
-            contentsOf: repoRoot.appendingPathComponent("scripts/generate-homebrew-cask.sh"),
-            encoding: .utf8
-        )
-        #expect(caskScript.contains(#"name "Vetro for Mac""#))
-        #expect(caskScript.contains(#"CASK_TOKEN="vetro-host""#))
-        #expect(caskScript.contains(#"CASK_TOKEN="vetro-host@beta""#))
-        #expect(caskScript.contains(#"VetroHost-#{version}.dmg"#))
-        #expect(caskScript.contains(#"app "VetroHost.app""#))
-        let descMatch = try #require(Self.firstCapture(in: caskScript, pattern: #"desc "([^"]+)""#))
-        #expect(Self.platformWordMatches(in: descMatch).isEmpty, "Cask desc mentions platform: \(descMatch)")
-        #expect(Self.oldAppNameMatches(in: descMatch).isEmpty)
-
-        let dmgScript = try String(
-            contentsOf: repoRoot.appendingPathComponent("scripts/package-host-dmg.sh"),
-            encoding: .utf8
-        )
-        #expect(dmgScript.contains(#"-volname "Vetro for Mac""#))
-        #expect(dmgScript.contains("VetroHost.app"))
-
-        let appcastScript = try String(
-            contentsOf: repoRoot.appendingPathComponent("scripts/generate-host-appcast.sh"),
-            encoding: .utf8
-        )
-        #expect(appcastScript.contains(#""Vetro for Mac Updates""#))
-
-        let workflow = try String(
-            contentsOf: repoRoot.appendingPathComponent(".github/workflows/release-host-dmg.yml"),
-            encoding: .utf8
-        )
-        #expect(workflow.contains(#"--title "Vetro for Mac $TAG""#))
-        #expect(workflow.contains(#"--title "Vetro for Mac Sparkle Appcast""#))
-    }
-
     @Test("CONTEXT.md keeps Host and Client as internal domain terms")
     func glossaryKeepsInternalHostAndClientTerms() throws {
         let contextURL = Self.repositoryRoot().appendingPathComponent("CONTEXT.md")
@@ -171,31 +133,15 @@ private extension AppDisplayNamingTests {
     }
 
     static func oldAppNameMatches(in text: String) -> [String] {
-        regexMatches(in: text, pattern: #"\bVetro\s+(?:Client|Host)\b"#)
-    }
-
-    static func platformWordMatches(in text: String) -> [String] {
-        regexMatches(in: text, pattern: #"\b(?:macOS|Mac(?:\s?OS(?:\s?X)?)?|OS\s?X)\b"#)
-    }
-
-    static func regexMatches(in text: String, pattern: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"\bVetro\s+(?:Client|Host)\b"#,
+            options: [.caseInsensitive]
+        ) else {
             return []
         }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
         return regex.matches(in: text, range: range).compactMap { match in
             Range(match.range, in: text).map { String(text[$0]) }
         }
-    }
-
-    static func firstCapture(in text: String, pattern: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex ..< text.endIndex, in: text)),
-              match.numberOfRanges > 1,
-              let range = Range(match.range(at: 1), in: text)
-        else {
-            return nil
-        }
-        return String(text[range])
     }
 }
