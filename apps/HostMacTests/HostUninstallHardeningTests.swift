@@ -349,4 +349,77 @@ extension HostUninstallTests {
         #expect(!FileManager.default.fileExists(atPath: nestedApp.path))
         #expect(FileManager.default.fileExists(atPath: fixture.trashDir.appendingPathComponent("NestedTool.app").path))
     }
+
+    @Test("Symlink Trash directory is refused and bundle is restored intact")
+    func symlinkTrashDirectoryIsRefusedAndBundleStaysIntact() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let outsideDir = fixture.homeDir.appendingPathComponent("OutsideTrashTarget", isDirectory: true)
+        try FileManager.default.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        let symlinkTrash = fixture.homeDir.appendingPathComponent("SymlinkTrash")
+        try FileManager.default.createSymbolicLink(at: symlinkTrash, withDestinationURL: outsideDir)
+
+        let targetPath = fixture.sketchApp.path
+        let rootPath = fixture.appsDir.path
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
+
+        let files = CareFiles(trashDirectoryOverride: symlinkTrash)
+        let result = files.trash(
+            at: targetPath,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: rootPath,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "com.bohemiancoding.sketch3"
+        )
+        if case let .failure(error) = result, error.reason == .symlink {
+        } else {
+            Issue.record("Expected .failure(.symlink), got \(result)")
+        }
+        #expect(FileManager.default.fileExists(atPath: targetPath))
+        #expect(!FileManager.default.fileExists(atPath: outsideDir.appendingPathComponent("Sketch.app").path))
+    }
+
+    @Test("Parent directory replacement after staging still trashes only the verified staged bundle")
+    func parentSwapAfterStagingStillTrashesExactStagedBundle() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let vendorDir = fixture.appsDir.appendingPathComponent("Vendor", isDirectory: true)
+        try FileManager.default.createDirectory(at: vendorDir, withIntermediateDirectories: true)
+        let realApp = try createDummyApp(
+            in: vendorDir,
+            folderName: "Tool.app",
+            name: "Tool",
+            bundleID: "org.example.realtool"
+        )
+        let decoyVendor = fixture.homeDir.appendingPathComponent("DecoyVendor", isDirectory: true)
+        try FileManager.default.createDirectory(at: decoyVendor, withIntermediateDirectories: true)
+        _ = try createDummyApp(
+            in: decoyVendor,
+            folderName: "Tool.app",
+            name: "Decoy",
+            bundleID: "org.example.decoytool"
+        )
+        let movedVendor = fixture.homeDir.appendingPathComponent("MovedVendor", isDirectory: true)
+        let initialAttrs = try CareFiles().attributes(at: realApp.path, withinRoot: fixture.appsDir.path).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: fixture.appsDir.path))
+
+        let files = CareFiles(
+            trashDirectoryOverride: fixture.trashDir,
+            onBeforeTrashRename: {
+                _ = Darwin.rename(vendorDir.path, movedVendor.path)
+                _ = Darwin.rename(decoyVendor.path, vendorDir.path)
+            }
+        )
+        let trashedURL = try files.trash(
+            at: realApp.path,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: fixture.appsDir.path,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "org.example.realtool"
+        ).get()
+
+        #expect(CareFiles().readAppBundleMetadata(at: trashedURL.path).bundleID == "org.example.realtool")
+        #expect(CareFiles().readAppBundleMetadata(at: realApp.path).bundleID == "org.example.decoytool")
+    }
 }

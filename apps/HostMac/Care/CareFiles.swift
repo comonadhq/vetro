@@ -9,6 +9,7 @@ struct CareFiles: CareFilePort {
     private let trashDirectoryOverride: URL?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
+    let onBeforeTrashRename: (@Sendable () -> Void)?
     let onBeforeStageRestore: (@Sendable () -> Void)?
     private let readDirectoryEntry: @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>?
 
@@ -16,6 +17,7 @@ struct CareFiles: CareFilePort {
         trashDirectoryOverride: URL? = nil,
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
+        onBeforeTrashRename: (@Sendable () -> Void)? = nil,
         onBeforeStageRestore: (@Sendable () -> Void)? = nil,
         readDirectoryEntry: @escaping @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = {
             readdir($0)
@@ -24,6 +26,7 @@ struct CareFiles: CareFilePort {
         self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
+        self.onBeforeTrashRename = onBeforeTrashRename
         self.onBeforeStageRestore = onBeforeStageRestore
         self.readDirectoryEntry = readDirectoryEntry
     }
@@ -260,23 +263,30 @@ struct CareFiles: CareFilePort {
             }
         }
         onBeforeTrashStage?()
+        let trashDirectoryURL = resolvedTrashDirectoryURL(forRootPath: rootPath)
         return stageAndTrashAppBundle(
             in: parentFD,
             bundleName: bundleName,
             expectedIdentity: expectedIdentity,
-            expectedBundleID: expectedBundleID
-        ) { stagedURL in
-            if let trashDirectoryOverride {
-                return moveToTestTrash(sourceURL: stagedURL, trashDirectory: trashDirectoryOverride)
-            }
-            var resultingURL: NSURL?
-            do {
-                try FileManager.default.trashItem(at: stagedURL, resultingItemURL: &resultingURL)
-                return .success((resultingURL as URL?) ?? stagedURL)
-            } catch let error as NSError {
-                return .failure(Self.mapCocoaError(error))
-            }
+            expectedBundleID: expectedBundleID,
+            trashDirectoryURL: trashDirectoryURL
+        )
+    }
+
+    private func resolvedTrashDirectoryURL(forRootPath rootPath: String?) -> URL {
+        if let trashDirectoryOverride {
+            return trashDirectoryOverride
         }
+        if let rootPath,
+           let systemTrash = try? FileManager.default.url(
+               for: .trashDirectory,
+               in: .userDomainMask,
+               appropriateFor: URL(fileURLWithPath: rootPath, isDirectory: true),
+               create: false
+           ) {
+            return systemTrash
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
     }
 }
 

@@ -62,19 +62,19 @@ extension CareFiles {
     }
 
     func stageAndTrashAppBundle(
-        in rootFD: Int32,
+        in parentFD: Int32,
         bundleName: String,
         expectedIdentity: CareFileIdentity?,
         expectedBundleID: String?,
-        moveStagedBundle: (URL) -> Result<URL, CareDenialReason>
+        trashDirectoryURL: URL
     ) -> Result<URL, CareFileMutationError> {
         let stageDirName = ".vetro-care-stage-\(UUID().uuidString)"
-        guard mkdirat(rootFD, stageDirName, mode_t(0o700)) == 0 else {
+        guard mkdirat(parentFD, stageDirName, mode_t(0o700)) == 0 else {
             return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
-        defer { _ = unlinkat(rootFD, stageDirName, AT_REMOVEDIR) }
+        defer { _ = unlinkat(parentFD, stageDirName, AT_REMOVEDIR) }
 
-        let stageFD = openat(rootFD, stageDirName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        let stageFD = openat(parentFD, stageDirName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard stageFD >= 0 else {
             return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
@@ -89,7 +89,7 @@ extension CareFiles {
             return .failure(CareFileMutationError(.permissionDenied))
         }
 
-        guard renameat(rootFD, bundleName, stageFD, bundleName) == 0 else {
+        guard renameat(parentFD, bundleName, stageFD, bundleName) == 0 else {
             return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
 
@@ -102,31 +102,25 @@ extension CareFiles {
             let recoveryPath = restoreStagedEntry(
                 from: stageFD,
                 stagedName: bundleName,
-                to: rootFD,
+                to: parentFD,
                 originalName: bundleName
             )
             return .failure(CareFileMutationError(rejection, recoveryPath: recoveryPath))
         }
 
-        guard let stageDirPath = Self.pathForOpenDescriptor(stageFD) else {
-            let recoveryPath = restoreStagedEntry(
-                from: stageFD,
-                stagedName: bundleName,
-                to: rootFD,
-                originalName: bundleName
-            )
-            return .failure(CareFileMutationError(.removalFailed, recoveryPath: recoveryPath))
-        }
-        let stagedBundleURL = URL(fileURLWithPath: stageDirPath, isDirectory: true)
-            .appendingPathComponent(bundleName, isDirectory: true)
-        switch moveStagedBundle(stagedBundleURL) {
+        switch moveStagedBundleToVerifiedTrash(
+            from: stageFD,
+            stageDevice: stageStat.st_dev,
+            bundleName: bundleName,
+            trashDirectoryURL: trashDirectoryURL
+        ) {
         case let .success(url):
             return .success(url)
         case let .failure(reason):
             let recoveryPath = restoreStagedEntry(
                 from: stageFD,
                 stagedName: bundleName,
-                to: rootFD,
+                to: parentFD,
                 originalName: bundleName
             )
             return .failure(CareFileMutationError(reason, recoveryPath: recoveryPath))
@@ -233,21 +227,111 @@ extension CareFiles {
         return nil
     }
 
-    func moveToTestTrash(sourceURL: URL, trashDirectory: URL) -> Result<URL, CareDenialReason> {
-        let fileManager = FileManager.default
-        do {
-            try fileManager.createDirectory(at: trashDirectory, withIntermediateDirectories: true)
-            var destination = trashDirectory.appendingPathComponent(sourceURL.lastPathComponent, isDirectory: true)
-            if fileManager.fileExists(atPath: destination.path) {
-                let stem = sourceURL.deletingPathExtension().lastPathComponent
-                let ext = sourceURL.pathExtension
-                let uniqueName = ext.isEmpty ? "\(stem)-\(UUID().uuidString)" : "\(stem)-\(UUID().uuidString).\(ext)"
-                destination = trashDirectory.appendingPathComponent(uniqueName, isDirectory: true)
-            }
-            try fileManager.moveItem(at: sourceURL, to: destination)
-            return .success(destination)
-        } catch let error as NSError {
-            return .failure(Self.mapCocoaError(error))
+    private func moveStagedBundleToVerifiedTrash(
+        from stageFD: Int32,
+        stageDevice: dev_t,
+        bundleName: String,
+        trashDirectoryURL: URL
+    ) -> Result<URL, CareDenialReason> {
+        let trashFD: Int32
+        switch Self.openVerifiedTrashDirectory(at: trashDirectoryURL, matchingDevice: stageDevice) {
+        case let .success(opened):
+            trashFD = opened
+        case let .failure(reason):
+            return .failure(reason)
         }
+        defer { close(trashFD) }
+
+        onBeforeTrashRename?()
+
+        let movedName: String?
+        if renameatx_np(stageFD, bundleName, trashFD, bundleName, UInt32(RENAME_EXCL)) == 0 {
+            movedName = bundleName
+        } else {
+            let initialErr = errno
+            guard initialErr == EEXIST else {
+                return .failure(Self.mapErrno(initialErr))
+            }
+            let stem = URL(fileURLWithPath: bundleName).deletingPathExtension().lastPathComponent
+            let ext = URL(fileURLWithPath: bundleName).pathExtension
+            var placedName: String?
+            var lastErr = initialErr
+            for _ in 0 ..< 8 {
+                let suffix = UUID().uuidString.prefix(8)
+                let candidate = ext.isEmpty ? "\(stem)-\(suffix)" : "\(stem)-\(suffix).\(ext)"
+                if renameatx_np(stageFD, bundleName, trashFD, candidate, UInt32(RENAME_EXCL)) == 0 {
+                    placedName = candidate
+                    break
+                }
+                lastErr = errno
+                if lastErr != EEXIST {
+                    return .failure(Self.mapErrno(lastErr))
+                }
+            }
+            guard let placedName else {
+                return .failure(Self.mapErrno(lastErr))
+            }
+            movedName = placedName
+        }
+        guard let finalName = movedName else {
+            return .failure(.removalFailed)
+        }
+        let resolvedTrashPath = Self.pathForOpenDescriptor(trashFD) ?? trashDirectoryURL.path
+        return .success(
+            URL(fileURLWithPath: resolvedTrashPath, isDirectory: true)
+                .appendingPathComponent(finalName, isDirectory: true)
+        )
+    }
+
+    private static func openVerifiedTrashDirectory(
+        at trashURL: URL,
+        matchingDevice expectedDevice: dev_t
+    ) -> Result<Int32, CareDenialReason> {
+        let parentPath = CarePathNormalizer.normalizeAbsolutePath(trashURL.deletingLastPathComponent().path)
+        let leafName = trashURL.lastPathComponent
+        guard !leafName.isEmpty, leafName != "/", leafName != ".", leafName != ".." else {
+            return .failure(.outsideAllowlist)
+        }
+        let canonicalParent = canonicalRealPath(parentPath)
+        let trashParentFD: Int32
+        switch openDirectoryNoFollow(at: canonicalParent) {
+        case let .success(opened):
+            trashParentFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        defer { close(trashParentFD) }
+
+        var leafStat = stat()
+        if fstatat(trashParentFD, leafName, &leafStat, AT_SYMLINK_NOFOLLOW) != 0 {
+            let err = errno
+            guard err == ENOENT else {
+                return .failure(mapErrno(err))
+            }
+            guard mkdirat(trashParentFD, leafName, mode_t(0o700)) == 0 || errno == EEXIST else {
+                return .failure(mapErrno(errno))
+            }
+        } else if (leafStat.st_mode & S_IFMT) == S_IFLNK {
+            return .failure(.symlink)
+        }
+
+        let trashFD = openat(trashParentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard trashFD >= 0 else {
+            let err = errno
+            var checkStat = stat()
+            let isSymlink = fstatat(trashParentFD, leafName, &checkStat, AT_SYMLINK_NOFOLLOW) == 0
+                && (checkStat.st_mode & S_IFMT) == S_IFLNK
+            return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
+        }
+        var trashStat = stat()
+        guard fstat(trashFD, &trashStat) == 0,
+              (trashStat.st_mode & S_IFMT) == S_IFDIR,
+              trashStat.st_uid == geteuid(),
+              trashStat.st_dev == expectedDevice
+        else {
+            close(trashFD)
+            return .failure(.permissionDenied)
+        }
+        return .success(trashFD)
     }
 }
