@@ -321,7 +321,8 @@ enum CarePolicy {
               let bundleID = candidate.bundleID,
               !bundleID.isEmpty,
               let lastName = resolvedParts.last,
-              lastName.lowercased().hasSuffix(".app")
+              lastName.lowercased().hasSuffix(".app"),
+              lastName.count > 4
         else {
             return .deny(.notAppBundle)
         }

@@ -181,10 +181,18 @@ extension CareFiles {
     }
 
     static func makeBoundedTrashCollisionName(for bundleName: String, suffix: String) -> String {
-        let url = URL(fileURLWithPath: bundleName)
-        let rawExt = url.pathExtension
-        let extSuffix = rawExt.isEmpty ? "" : ".\(truncateUTF8(rawExt, maxBytes: 16))"
-        let rawStem = url.deletingPathExtension().lastPathComponent
+        let isApp = bundleName.lowercased().hasSuffix(".app")
+        let extSuffix: String
+        let rawStem: String
+        if isApp {
+            extSuffix = String(bundleName.suffix(4))
+            rawStem = String(bundleName.dropLast(4))
+        } else {
+            let url = URL(fileURLWithPath: bundleName)
+            let rawExt = url.pathExtension
+            extSuffix = rawExt.isEmpty ? "" : ".\(truncateUTF8(rawExt, maxBytes: 16))"
+            rawStem = url.deletingPathExtension().lastPathComponent
+        }
         let cleanStem = String(rawStem.drop(while: { $0 == "." }))
         let tagSuffix = "-\(suffix)\(extSuffix)"
         let maxStemBytes = max(1, 240 - tagSuffix.utf8.count)
@@ -274,17 +282,20 @@ extension CareFiles {
         bundleName: String
     ) -> Result<URL, CareDenialReason> {
         let trashFD: Int32
+        let fallbackTrashPath: String
         switch openVerifiedTrashDirectory(forStageFD: stageFD, stageDevice: stageDevice) {
         case let .success(opened):
-            trashFD = opened
+            trashFD = opened.fd
+            fallbackTrashPath = opened.path
         case let .failure(reason):
             return .failure(reason)
         }
         defer { close(trashFD) }
 
+        let resolvedTrashPath = pathForDescriptor(trashFD) ?? fallbackTrashPath
         onBeforeTrashRename?()
 
-        let movedName: String?
+        let movedName: String
         if renameatx_np(stageFD, bundleName, trashFD, bundleName, UInt32(RENAME_EXCL)) == 0 {
             movedName = bundleName
         } else {
@@ -313,12 +324,9 @@ extension CareFiles {
             }
             movedName = placedName
         }
-        guard let finalName = movedName, let resolvedTrashPath = Self.pathForOpenDescriptor(trashFD) else {
-            return .failure(.removalFailed)
-        }
         return .success(
             URL(fileURLWithPath: resolvedTrashPath, isDirectory: true)
-                .appendingPathComponent(finalName, isDirectory: true)
+                .appendingPathComponent(movedName, isDirectory: true)
         )
     }
 
@@ -342,7 +350,7 @@ extension CareFiles {
         homeDirectoryPath: String,
         uid: uid_t = geteuid(),
         mountPathProvider: @Sendable (Int32) -> String? = mountPath(forOpenDescriptor:)
-    ) -> Result<Int32, CareDenialReason> {
+    ) -> Result<(fd: Int32, path: String), CareDenialReason> {
         let normalizedHome = CarePathNormalizer.normalizeAbsolutePath(homeDirectoryPath)
         let homeFD: Int32
         switch openDirectoryNoFollow(at: normalizedHome) {
@@ -358,13 +366,14 @@ extension CareFiles {
             return .failure(.permissionDenied)
         }
         if homeStat.st_dev == stageDevice {
+            let trashPath = CarePathNormalizer.join(normalizedHome, ".Trash")
             return openOrCreateChildDirectory(
                 in: homeFD,
                 name: ".Trash",
                 expectedDevice: stageDevice,
                 allowedUIDs: [uid],
                 openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
-            )
+            ).map { (fd: $0, path: trashPath) }
         }
         guard let mountPath = mountPathProvider(stageFD) else {
             return .failure(.permissionDenied)
@@ -376,7 +385,7 @@ extension CareFiles {
         atMountPath mountPath: String,
         expectedDevice: dev_t,
         uid: uid_t = geteuid()
-    ) -> Result<Int32, CareDenialReason> {
+    ) -> Result<(fd: Int32, path: String), CareDenialReason> {
         let normalizedMount = CarePathNormalizer.normalizeAbsolutePath(mountPath)
         let mountFD: Int32
         switch openDirectoryNoFollow(at: normalizedMount) {
@@ -408,13 +417,18 @@ extension CareFiles {
             return .failure(reason)
         }
         defer { close(trashesFD) }
+        let uidString = String(uid)
+        let volumeTrashPath = CarePathNormalizer.join(
+            CarePathNormalizer.join(normalizedMount, ".Trashes"),
+            uidString
+        )
         return openOrCreateChildDirectory(
             in: trashesFD,
-            name: String(uid),
+            name: uidString,
             expectedDevice: expectedDevice,
             allowedUIDs: [uid],
             openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
-        )
+        ).map { (fd: $0, path: volumeTrashPath) }
     }
 
     static func openOrCreateChildDirectory(

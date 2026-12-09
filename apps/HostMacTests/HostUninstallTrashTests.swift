@@ -151,4 +151,80 @@ extension HostUninstallTests {
         }
         #expect(fm.fileExists(atPath: otherPath))
     }
+
+    @Test("Bare .app bundle is denied by policy and collision naming preserves .app suffix")
+    func bareDotAppIsDeniedAndCollisionNamingPreservesAppSuffix() {
+        let verdict = careVerdict(.uninstall(UninstallCandidate(
+            homeDirectoryPath: "/Users/tester",
+            allowedApplicationRoots: ["/Applications"],
+            bundlePath: "/Applications/.app",
+            resolvedPath: "/Applications/.app",
+            bundleID: "org.example.dotapp",
+            hostBundleID: "uk.co.comonad.vetro.host",
+            hostBundlePath: "/Applications/VetroHost.app",
+            isDirectory: true,
+            isAppBundle: true,
+            isSymlink: false,
+            hasSymlinkAncestor: false,
+            isRestricted: false,
+            isRunning: false,
+            isWritable: true
+        )))
+        #expect(verdict == .deny(.notAppBundle))
+
+        let collided = CareFiles.makeBoundedTrashCollisionName(for: ".app", suffix: "12345678")
+        #expect(collided.lowercased().hasSuffix(".app"))
+        #expect(!collided.hasPrefix("."))
+        #expect(collided.utf8.count <= 240)
+    }
+
+    @Test("CFBundleExecutable with slash byte and combining mark is rejected")
+    func executableWithSlashByteAndCombiningMarkIsRejected() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+        let badApp = fixture.appsDir.appendingPathComponent("SlashMark.app", isDirectory: true)
+        let subDir = badApp.appendingPathComponent("Contents/MacOS/sub", isDirectory: true)
+        try fm.createDirectory(at: subDir, withIntermediateDirectories: true)
+        let execLeaf = "\u{0301}App"
+        let execURL = subDir.appendingPathComponent(execLeaf)
+        try Data("#!/bin/sh\n".utf8).write(to: execURL)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execURL.path)
+        let plist: [String: Any] = [
+            "CFBundleName": "SlashMark",
+            "CFBundleIdentifier": "org.example.slashmark",
+            "CFBundleExecutable": "sub/\(execLeaf)",
+            "CFBundlePackageType": "APPL"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: badApp.appendingPathComponent("Contents/Info.plist"))
+
+        let meta = CareFiles().readAppBundleMetadata(at: badApp.path)
+        #expect(!meta.isValidAppBundle)
+    }
+
+    @Test("Trash rename still reports success when descriptor path lookup returns nil")
+    func trashRenameReportsSuccessWhenDescriptorPathLookupReturnsNil() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let targetPath = fixture.sketchApp.path
+        let rootPath = fixture.appsDir.path
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
+
+        let files = CareFiles(
+            trashDirectoryOverride: fixture.trashDir,
+            pathForDescriptor: { _ in nil }
+        )
+        let trashedURL = try files.trash(
+            at: targetPath,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: rootPath,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "com.bohemiancoding.sketch3"
+        ).get()
+        #expect(trashedURL.path == fixture.trashDir.appendingPathComponent("Sketch.app").path)
+        #expect(FileManager.default.fileExists(atPath: trashedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: targetPath))
+    }
 }

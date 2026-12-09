@@ -3,6 +3,43 @@ import Darwin
 import Foundation
 
 extension CareFiles {
+    func openVerifiedTrashDirectory(
+        forStageFD stageFD: Int32,
+        stageDevice: dev_t
+    ) -> Result<(fd: Int32, path: String), CareDenialReason> {
+        let uid = geteuid()
+        if let trashDirectoryOverride {
+            let normalized = CarePathNormalizer.normalizeAbsolutePath(trashDirectoryOverride.path)
+            guard let parts = CarePathNormalizer.components(of: normalized),
+                  let leafName = parts.last
+            else {
+                return .failure(.outsideAllowlist)
+            }
+            let trashParentFD: Int32
+            switch Self.openDirectoryNoFollow(components: Array(parts.dropLast())) {
+            case let .success(opened):
+                trashParentFD = opened
+            case let .failure(reason):
+                return .failure(reason)
+            }
+            defer { close(trashParentFD) }
+            return Self.openOrCreateChildDirectory(
+                in: trashParentFD,
+                name: leafName,
+                expectedDevice: stageDevice,
+                allowedUIDs: [uid],
+                openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+            ).map { (fd: $0, path: normalized) }
+        }
+        return Self.openVerifiedTrashDirectory(
+            forStageFD: stageFD,
+            stageDevice: stageDevice,
+            homeDirectoryPath: homeDirectoryPath,
+            uid: uid,
+            mountPathProvider: volumeMountPathForDescriptor
+        )
+    }
+
     static func openDirectoryNoFollow(at path: String) -> Result<Int32, CareDenialReason> {
         guard let parts = CarePathNormalizer.components(of: path) else {
             return .failure(.outsideAllowlist)

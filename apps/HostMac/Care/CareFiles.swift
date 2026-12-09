@@ -6,9 +6,10 @@ struct CareFiles: CareFilePort {
     static let restrictedFlagMask: UInt32 = 0x0008_0000 | UInt32(SF_IMMUTABLE) | UInt32(UF_IMMUTABLE)
     static let maxInfoPlistBytes = 1_048_576
 
-    private let trashDirectoryOverride: URL?
-    private let homeDirectoryPath: String
-    private let volumeMountPathForDescriptor: @Sendable (Int32) -> String?
+    let trashDirectoryOverride: URL?
+    let homeDirectoryPath: String
+    let volumeMountPathForDescriptor: @Sendable (Int32) -> String?
+    let pathForDescriptor: @Sendable (Int32) -> String?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
     let onBeforeTrashRename: (@Sendable () -> Void)?
@@ -19,6 +20,7 @@ struct CareFiles: CareFilePort {
         trashDirectoryOverride: URL? = nil,
         homeDirectoryPath: String = FileManager.default.homeDirectoryForCurrentUser.path,
         volumeMountPathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.mountPath(forOpenDescriptor:),
+        pathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.pathForOpenDescriptor(_:),
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
         onBeforeTrashRename: (@Sendable () -> Void)? = nil,
@@ -30,6 +32,7 @@ struct CareFiles: CareFilePort {
         self.trashDirectoryOverride = trashDirectoryOverride
         self.homeDirectoryPath = homeDirectoryPath
         self.volumeMountPathForDescriptor = volumeMountPathForDescriptor
+        self.pathForDescriptor = pathForDescriptor
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
         self.onBeforeTrashRename = onBeforeTrashRename
@@ -282,40 +285,6 @@ struct CareFiles: CareFilePort {
             expectedBundleID: expectedBundleID
         )
     }
-
-    func openVerifiedTrashDirectory(forStageFD stageFD: Int32, stageDevice: dev_t) -> Result<Int32, CareDenialReason> {
-        let uid = geteuid()
-        if let trashDirectoryOverride {
-            let normalized = CarePathNormalizer.normalizeAbsolutePath(trashDirectoryOverride.path)
-            guard let parts = CarePathNormalizer.components(of: normalized),
-                  let leafName = parts.last
-            else {
-                return .failure(.outsideAllowlist)
-            }
-            let trashParentFD: Int32
-            switch Self.openDirectoryNoFollow(components: Array(parts.dropLast())) {
-            case let .success(opened):
-                trashParentFD = opened
-            case let .failure(reason):
-                return .failure(reason)
-            }
-            defer { close(trashParentFD) }
-            return Self.openOrCreateChildDirectory(
-                in: trashParentFD,
-                name: leafName,
-                expectedDevice: stageDevice,
-                allowedUIDs: [uid],
-                openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
-            )
-        }
-        return Self.openVerifiedTrashDirectory(
-            forStageFD: stageFD,
-            stageDevice: stageDevice,
-            homeDirectoryPath: homeDirectoryPath,
-            uid: uid,
-            mountPathProvider: volumeMountPathForDescriptor
-        )
-    }
 }
 
 extension CareFiles {
@@ -382,7 +351,7 @@ extension CareFiles {
               !executable.isEmpty,
               executable != ".",
               executable != "..",
-              !executable.contains("/"),
+              !executable.utf8.contains(UInt8(ascii: "/")),
               !executable.utf8.contains(0)
         else {
             return false
