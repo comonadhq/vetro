@@ -18,11 +18,16 @@ verify_energy_method_doc() {
   done
   grep -Fq '### Run 1: Active control (60 minutes, screen on)' "$target" || return 1
   grep -Fq '### Run 2: Privacy lock (60 minutes, screen on, 30 minutes locked)' "$target" || return 1
-  run1_steps=$(awk '/^### Run 1:/{f=1;next} /^### |^## /{f=0} f && /^[0-9]+\. /{c++} END{print c+0}' "$target")
-  run2_steps=$(awk '/^### Run 2:/{f=1;next} /^### |^## /{f=0} f && /^[0-9]+\. /{c++} END{print c+0}' "$target")
+  run1_body=$(awk '/^### Run 1:/{f=1;next} /^### |^## /{f=0} f' "$target")
+  run2_body=$(awk '/^### Run 2:/{f=1;next} /^### |^## /{f=0} f' "$target")
+  run1_steps=$(printf '%s\n' "$run1_body" | grep -c -E '^[0-9]+\. ' || true)
+  run2_steps=$(printf '%s\n' "$run2_body" | grep -c -E '^[0-9]+\. ' || true)
   test "$run1_steps" -ge 5 || return 1
   test "$run2_steps" -ge 5 || return 1
-  awk '/^### Run 2:/{f=1;next} /^### |^## /{f=0} f' "$target" | grep -Fq '30 minutes' || return 1
+  printf '%s\n' "$run1_body" | grep -Fq 'all 60 minutes' || return 1
+  printf '%s\n' "$run1_body" | grep -Fq 'end battery percent' || return 1
+  printf '%s\n' "$run2_body" | grep -Fq '30 minutes' || return 1
+  printf '%s\n' "$run2_body" | grep -Fq 'end battery percent' || return 1
   grep -Fq '0 energy figures' "$target" || return 1
   grep -Fq 'Do not set numeric battery targets' "$target" || return 1
 }
@@ -45,6 +50,12 @@ fi
 awk '/^## Runs$/{skip=1} /^## Baseline behavior notes$/{skip=0} !skip' "$DOC" > "$TMP_DIR/missing-runs.md"
 if verify_energy_method_doc "$TMP_DIR/missing-runs.md"; then
   echo "Expected verify_energy_method_doc to reject stripped run sections" >&2
+  exit 1
+fi
+
+awk '/^### Run 1:/{in1=1} /^### Run 2:/{in1=0} !(in1 && /^[6-9]\. |^1[0-9]\. /)' "$DOC" > "$TMP_DIR/truncated-run1.md"
+if verify_energy_method_doc "$TMP_DIR/truncated-run1.md"; then
+  echo "Expected verify_energy_method_doc to reject Run 1 without 60-minute interval and readout" >&2
   exit 1
 fi
 
