@@ -102,18 +102,26 @@ struct SwiftPackageGraph: Equatable, Sendable {
     let directClientPackages: Set<String>
     let hostOnlyDirectPackages: Set<String>
     let resolvedPins: [String: String]
+    let packageDependencies: [String: Set<String>]
 
     init(
         directClientPackages: Set<String>,
         hostOnlyDirectPackages: Set<String> = [],
-        resolvedPins: [String: String]
+        resolvedPins: [String: String],
+        packageDependencies: [String: Set<String>] = [:]
     ) {
         self.directClientPackages = directClientPackages
         self.hostOnlyDirectPackages = hostOnlyDirectPackages
         self.resolvedPins = resolvedPins
+        self.packageDependencies = packageDependencies
     }
 
-    static let empty = Self(directClientPackages: [], hostOnlyDirectPackages: [], resolvedPins: [:])
+    static let empty = Self(
+        directClientPackages: [],
+        hostOnlyDirectPackages: [],
+        resolvedPins: [:],
+        packageDependencies: [:]
+    )
 }
 
 enum ThirdPartyNoticeViolation: Equatable, Sendable {
@@ -311,6 +319,25 @@ private extension ThirdPartyNoticeAudit {
         }
     }
 
+    static func resolveClientSwiftReachability(
+        directClientPackages: Set<String>,
+        packageDependencies: [String: Set<String>]
+    ) -> (reachable: Set<String>, closureComplete: Bool) {
+        var reachable = directClientPackages
+        var queue = Array(directClientPackages)
+        var closureComplete = true
+        while let current = queue.popLast() {
+            guard let dependencies = packageDependencies[current] else {
+                closureComplete = false
+                continue
+            }
+            for dependency in dependencies where reachable.insert(dependency).inserted {
+                queue.append(dependency)
+            }
+        }
+        return (reachable, closureComplete)
+    }
+
     static func auditSwiftPackages(
         indexedSwiftPackages: [String: ThirdPartyNoticeEntry],
         unlinkedSwiftPackages: [String],
@@ -326,20 +353,32 @@ private extension ThirdPartyNoticeAudit {
         }
         let directNormalized = Set(graph.directClientPackages.map { $0.lowercased() })
         let hostOnlyNormalized = Set(graph.hostOnlyDirectPackages.map { $0.lowercased() })
-        let allKnown = directNormalized.union(graph.resolvedPins.keys)
+        let resolvedPins = Dictionary(
+            uniqueKeysWithValues: graph.resolvedPins.map { ($0.key.lowercased(), $0.value) }
+        )
+        let dependencies = Dictionary(
+            uniqueKeysWithValues: graph.packageDependencies.map {
+                ($0.key.lowercased(), Set($0.value.map { $0.lowercased() }))
+            }
+        )
+        let (clientReachable, closureComplete) = resolveClientSwiftReachability(
+            directClientPackages: directNormalized,
+            packageDependencies: dependencies
+        )
+        let allKnown = clientReachable.union(resolvedPins.keys)
         for packageID in allKnown.sorted() {
             let entry = indexedSwiftPackages[packageID]
-            let isDirect = directNormalized.contains(packageID)
+            let isClientLinked = clientReachable.contains(packageID)
             let isUnlinked = unlinkedSet.contains(packageID)
-            if isDirect, graph.resolvedPins[packageID] == nil {
+            if isClientLinked, resolvedPins[packageID] == nil {
                 violations.append(.unresolvedSwiftPackage(packageID))
             }
-            if isUnlinked, isDirect || entry != nil {
+            if isUnlinked, isClientLinked || entry != nil {
                 violations.append(.overlappingSwiftPackage(packageID))
-            } else if isUnlinked, !hostOnlyNormalized.contains(packageID) {
+            } else if isUnlinked, !closureComplete || !hostOnlyNormalized.contains(packageID) {
                 violations.append(.unverifiedUnlinkedSwiftPackage(packageID))
             } else if let entry {
-                if let wantVersion = graph.resolvedPins[packageID], entry.version != wantVersion {
+                if let wantVersion = resolvedPins[packageID], entry.version != wantVersion {
                     violations.append(
                         .swiftPackageVersionMismatch(package: packageID, expected: wantVersion, actual: entry.version)
                     )
@@ -351,7 +390,7 @@ private extension ThirdPartyNoticeAudit {
         for packageID in indexedSwiftPackages.keys.sorted() where !allKnown.contains(packageID) {
             violations.append(.staleSwiftPackageNotice(packageID))
         }
-        for packageID in unlinkedSet.sorted() where graph.resolvedPins[packageID] == nil {
+        for packageID in unlinkedSet.sorted() where resolvedPins[packageID] == nil {
             violations.append(.staleUnlinkedSwiftPackage(packageID))
         }
     }

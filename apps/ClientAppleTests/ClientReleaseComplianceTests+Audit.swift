@@ -46,7 +46,7 @@ extension ClientReleaseComplianceTests {
     func noticeAuditValidatesMatchingSwiftPackageGraphAndOverlap() {
         let baseCatalog = sampleNoticeCatalog()
         let goModModules = sampleGoModModules()
-        let graph = sampleSwiftPackageGraph()
+        let graph = sampleClosedSwiftPackageGraph()
         let matchingEntries = [
             sampleSwiftEntry(id: "samplekit", version: "1.2.3"),
             sampleSwiftEntry(id: "transitivekit", version: "2.0.0"),
@@ -129,6 +129,67 @@ extension ClientReleaseComplianceTests {
             swiftPackageGraph: graph
         )
         #expect(unverifiedViolations.contains(.unverifiedUnlinkedSwiftPackage("transitivepin")))
+    }
+
+    @Test("Notice audit rejects Host-declared packages that Client could reach transitively")
+    func noticeAuditRejectsHostPackageReachableTransitivelyFromClient() {
+        let baseCatalog = sampleNoticeCatalog()
+        let goModModules = sampleGoModModules()
+        let sharedDependencyYAML = """
+        packages:
+          Shared:
+            url: https://github.com/example/Shared.git
+          ClientKit:
+            url: https://github.com/example/ClientKit.git
+        targets:
+          VetroHost:
+            dependencies:
+              - package: Shared
+          VetroClient:
+            dependencies:
+              - package: ClientKit
+        """
+        let sharedResolved = Data("""
+        {
+          "pins": [
+            { "identity": "shared", "state": { "version": "2.0.0" } },
+            { "identity": "clientkit", "state": { "version": "1.0.0" } }
+          ]
+        }
+        """.utf8)
+        let sharedGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [],
+            projectYAML: sharedDependencyYAML,
+            packageResolvedJSON: sharedResolved
+        )
+        let sharedCatalog = ThirdPartyNoticeCatalog(
+            schemaVersion: 1,
+            goVersion: "1.27.4",
+            entries: baseCatalog.entries + [sampleSwiftEntry(id: "clientkit", version: "1.0.0")],
+            unlinkedGoModules: baseCatalog.unlinkedGoModules,
+            unlinkedSwiftPackages: ["shared"]
+        )
+        let sharedViolations = ThirdPartyNoticeAudit.audit(
+            catalog: sharedCatalog,
+            goModVersion: "1.27.4",
+            goModModules: goModModules,
+            swiftPackageGraph: sharedGraph
+        )
+        #expect(sharedViolations.contains(.unverifiedUnlinkedSwiftPackage("shared")))
+
+        let transitiveSharedGraph = SwiftPackageGraph(
+            directClientPackages: sharedGraph.directClientPackages,
+            hostOnlyDirectPackages: sharedGraph.hostOnlyDirectPackages,
+            resolvedPins: sharedGraph.resolvedPins,
+            packageDependencies: ["clientkit": ["shared"], "shared": []]
+        )
+        let transitiveOverlap = ThirdPartyNoticeAudit.audit(
+            catalog: sharedCatalog,
+            goModVersion: "1.27.4",
+            goModModules: goModModules,
+            swiftPackageGraph: transitiveSharedGraph
+        )
+        #expect(transitiveOverlap.contains(.overlappingSwiftPackage("shared")))
     }
 
     @Test("Notice audit rejects SwiftPM version and revision drift against Package.resolved")
@@ -342,6 +403,21 @@ private extension ClientReleaseComplianceTests {
             packageSwiftFiles: [manifest],
             projectYAML: syntheticYAML,
             packageResolvedJSON: resolvedJSON
+        )
+    }
+
+    func sampleClosedSwiftPackageGraph() -> SwiftPackageGraph {
+        let base = sampleSwiftPackageGraph()
+        return SwiftPackageGraph(
+            directClientPackages: base.directClientPackages,
+            hostOnlyDirectPackages: base.hostOnlyDirectPackages,
+            resolvedPins: base.resolvedPins,
+            packageDependencies: [
+                "samplekit": ["transitivepin"],
+                "transitivekit": [],
+                "corepkg": [],
+                "transitivepin": []
+            ]
         )
     }
 
