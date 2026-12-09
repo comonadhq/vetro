@@ -1,5 +1,6 @@
 import { faqs, faqAnswerText } from "@/lib/faq";
-import { guidePath, guidePublished, guideUpdated, guides, type Guide } from "@/lib/guides";
+import { guideIndexSlugs } from "@/lib/guide-topics";
+import { guideBySlug, guidePath, guidePublished, guideUpdated, type Guide } from "@/lib/guides";
 import { site } from "@/lib/site";
 
 export const organizationId = "https://comonad.co.uk/#org";
@@ -136,7 +137,7 @@ export function guidesIndexJsonLd() {
       isPartOf: { "@id": websiteId },
       mainEntity: {
         "@type": "ItemList",
-        itemListElement: guides.map((guide, index) => ({
+        itemListElement: guideIndexSlugs.map(guideBySlug).filter((guide) => guide !== undefined).map((guide, index) => ({
           "@type": "ListItem",
           position: index + 1,
           name: guide.title,

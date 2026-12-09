@@ -61,8 +61,10 @@ export const faqs = [
     question: "Can Vetro unlock my Mac or see password fields?",
     answer: [
       text(
-        "No. Vetro never bypasses the Lock Screen, Secure Input fields or FileVault. Face ID in Vetro locks the app on your phone so desktop previews stay hidden; it does not unlock your Mac.",
+        "No. macOS keeps the Lock Screen, Secure Input fields and FileVault protected. Vetro's app lock hides Mac previews on your iPhone or iPad. ",
       ),
+      link("Set up Privacy Lock", "/guides/protect-vetro-with-privacy-lock"),
+      text("."),
     ],
   },
   {
@@ -79,24 +81,30 @@ export const faqs = [
     question: "Can I dictate, hear Mac sound, share the clipboard or send files?",
     answer: [
       text(
-        "Yes. On-device dictation keeps audio off our servers, Mac sound plays while Vetro is open, clipboard syncs between devices, and files up to 100 MB drop into Downloads. Clipboard and file drops stay off in view-only.",
+        "Yes. Vetro transcribes dictation on your iPhone or iPad, plays Mac sound while in the foreground and sends files up to 100 MB to Downloads. Use a session with control access to send a file or the clipboard to the Mac. ",
       ),
+      link("Use audio, file drop, the clipboard and dictation", "/guides/mac-audio-files-and-dictation"),
+      text("."),
     ],
   },
   {
     question: "Can I check Mac load or clear caches safely?",
     answer: [
       text(
-        "Yes. View live CPU, memory and free disk space, clear caches, or move an app to the Trash. Every clean-up shows a preview first and asks you to confirm.",
+        "Yes. Open Mac Resources for live CPU, memory and free disk space. Vetro shows a preview before it clears caches or moves an app to Trash. ",
       ),
+      link("Clear caches or move an app to Trash", "/guides/clear-caches-and-remove-apps"),
+      text("."),
     ],
   },
   {
     question: "Can I keep my Mac awake, or sleep or lock it?",
     answer: [
       text(
-        "Yes. You can keep your Mac awake while connected, and you can sleep or lock it from your iPhone or iPad. After a restart, sign in on the Mac first.",
+        "Yes. Vetro keeps the Mac awake during an active session. To lock the Mac or put it to sleep, use the More menu during a session with control access. ",
       ),
+      link("Use Mac Resources and power controls", "/guides/mac-power-and-resources"),
+      text("."),
     ],
   },
   {

@@ -7,6 +7,7 @@ import {
   type Guide,
   type GuideBlock,
 } from "@/lib/guides";
+import { guideStep } from "@/lib/guide-types";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -17,7 +18,11 @@ function blockText(block: GuideBlock): string {
     case "prose":
       return plainText(block.runs);
     case "steps":
-      return block.items.map((item, index) => `${index + 1}. ${plainText(item)}`).join("\n");
+      return block.items.map((item, index) => {
+        const { runs, screen } = guideStep(item);
+        const instruction = `${index + 1}. ${plainText(runs)}`;
+        return screen ? `${instruction}\n   ${screen.caption}` : instruction;
+      }).join("\n");
     case "next":
       return block.links.map((item) => item.label).join("\n");
     default: {
@@ -34,7 +39,7 @@ function blockHeading(guide: Guide, block: GuideBlock): string | undefined {
     case "prose":
       return block.heading;
     case "steps":
-      return guideStepsHeading(guide.slug);
+      return block.heading ?? guideStepsHeading(guide.slug);
     case "limits":
       return guideLimitsHeading(guide.slug);
     case "next":

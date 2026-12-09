@@ -5,15 +5,19 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import GuidePage from "@/app/guides/[slug]/page";
 import { DownloadBand } from "@/components/home/download-band";
 import { Specs } from "@/components/home/specs";
+import { Steps } from "@/components/home/steps";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
 import { curious, plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
+import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
+import { guideIndexSlugs } from "@/lib/guide-topics";
 import { formatUpdated, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
-import { llmsTxt } from "@/lib/llms";
+import { llmsFullTxt, llmsTxt } from "@/lib/llms";
 import { socialMetadata } from "@/lib/metadata";
 import {
   heroBeta,
@@ -28,6 +32,47 @@ import {
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import sitemap from "@/app/sitemap";
+
+test("the pairing walkthrough renders a themed QR screenshot with a caption inside its step", async () => {
+  const slug = "pair-iphone-and-mac";
+  const page = await GuidePage({ params: Promise.resolve({ slug }) });
+  const markup = renderToStaticMarkup(page);
+  const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
+    .map((match) => match[1])
+    .find((item) => item.includes("<figure") && item.includes("host-pair-device-light.webp"));
+  assert.ok(step, "the pairing instructions need an illustrated step");
+  assert.match(step, /host-pair-device-light\.webp/);
+  assert.match(step, /host-pair-device-dark\.webp/);
+  assert.match(step, /alt="[^"]+QR code[^"]*"/);
+  const captions = [...step.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/g)];
+  assert.ok(captions.length > 0);
+  assert.ok(llmsFullTxt().includes(visibleText(captions[0][1])));
+});
+
+test("the Tailscale setup step shows the sign-in action", () => {
+  const markup = renderToStaticMarkup(<Steps />);
+  const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
+    .map((match) => match[1])
+    .find((item) => item.includes("Sign in to Tailscale and"));
+  assert.ok(step, "the home page needs a Tailscale setup step");
+  assert.match(step, /client-tailnet-sign-in-light\.webp/);
+  assert.match(step, /choose Sign In Here/);
+});
+
+test("guide figures have both theme assets and each guide is listed once", () => {
+  for (const screen of Object.values(guideScreens)) {
+    assert.ok(screen.alt.trim(), screen.name);
+    assert.ok(screen.caption.trim(), screen.name);
+    for (const theme of ["light", "dark"] as const) {
+      const path = join("public", guideScreenPath(screen, theme));
+      const bytes = readFileSync(path);
+      assert.ok(bytes.length > 1024, path);
+      assert.equal(bytes.toString("ascii", 0, 4), "RIFF", path);
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP", path);
+    }
+  }
+  assert.deepEqual([...guideIndexSlugs].sort(), guides.map(({ slug }) => slug).sort());
+});
 
 const p1Slugs = [
   "use-mac-without-opening-router-ports",
@@ -72,12 +117,11 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the download offers the released protocol 6 Mac build while the in-tree Client is protocol 10 [control:site-offer-protocol]", () => {
+test("the Mac download and current Vetro source use the same protocol [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
-  assert.equal(protocolVersion(released), 6);
-  assert.equal(protocolVersion(current), 10);
+  assert.equal(protocolVersion(released), protocolVersion(current));
   const releaseLinks = (markup: string) =>
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
@@ -281,7 +325,7 @@ test("the four guides are in the sitemap with their own titles", () => {
   );
   for (const guide of guides) {
     assert.ok(guide.documentTitle.length <= 60, `${guide.slug} ${guide.documentTitle.length}`);
-    assert.equal(guideUpdated(guide), "2026-12-08");
+    assert.ok(guideUpdated(guide) >= guidePublished(guide));
     assert.notEqual(guideStepsHeading(guide.slug), "Steps");
     assert.notEqual(guideStepsHeading(guide.slug), "Limits");
   }
