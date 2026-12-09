@@ -35,6 +35,16 @@ struct ClientReleaseComplianceTests {
         let apiTypes = try #require(plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
         withDuplicateAPI["NSPrivacyAccessedAPITypes"] = apiTypes + Array(apiTypes.prefix(1))
         #expect(!matchesExpectedPrivacyManifest(withDuplicateAPI))
+
+        var withIntegerTracking = plist
+        withIntegerTracking["NSPrivacyTracking"] = NSNumber(value: 0)
+        #expect(!matchesExpectedPrivacyManifest(withIntegerTracking))
+
+        var withIntegerLinked = plist
+        var collected = try #require(plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        collected[0]["NSPrivacyCollectedDataTypeLinked"] = NSNumber(value: 1)
+        withIntegerLinked["NSPrivacyCollectedDataTypes"] = collected
+        #expect(!matchesExpectedPrivacyManifest(withIntegerLinked))
     }
 
     @Test(
@@ -142,7 +152,46 @@ private extension ClientReleaseComplianceTests {
                 ]
             ]
         ]
-        return NSDictionary(dictionary: plist).isEqual(to: expected)
+        return strictPlistEquals(plist, expected)
+    }
+
+    func plistBoolean(_ value: Any) -> Bool? {
+        if let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+            return number.boolValue
+        }
+        return nil
+    }
+
+    func strictPlistEquals(_ lhs: Any, _ rhs: Any) -> Bool {
+        let leftBool = plistBoolean(lhs)
+        let rightBool = plistBoolean(rhs)
+        if leftBool != nil || rightBool != nil {
+            return leftBool == rightBool
+        }
+        if let leftDict = lhs as? [String: Any], let rightDict = rhs as? [String: Any] {
+            guard leftDict.count == rightDict.count else {
+                return false
+            }
+            return leftDict.allSatisfy { key, value in
+                guard let other = rightDict[key] else {
+                    return false
+                }
+                return strictPlistEquals(value, other)
+            }
+        }
+        if let leftArray = lhs as? [Any], let rightArray = rhs as? [Any] {
+            guard leftArray.count == rightArray.count else {
+                return false
+            }
+            return zip(leftArray, rightArray).allSatisfy { strictPlistEquals($0, $1) }
+        }
+        if let leftString = lhs as? String, let rightString = rhs as? String {
+            return leftString == rightString
+        }
+        if let leftNumber = lhs as? NSNumber, let rightNumber = rhs as? NSNumber {
+            return leftNumber == rightNumber
+        }
+        return false
     }
 
     func repositoryRootURL() -> URL {

@@ -191,7 +191,7 @@
       }
     ],
     "composites": [],
-    "equality": "Equatable value equality on ThirdPartyNoticeCatalog and ThirdPartyNoticeViolations ([ThirdPartyNoticeViolation]), exact NSDictionary property-list equality on PrivacyInfo.xcprivacy, and exact String equality on CFBundleShortVersionString",
+    "equality": "Equatable value equality on ThirdPartyNoticeCatalog and ThirdPartyNoticeViolations ([ThirdPartyNoticeViolation]), type-strict property-list equality distinguishing booleans from integers on PrivacyInfo.xcprivacy, and exact String equality on CFBundleShortVersionString",
     "laws": [],
     "typedWitness": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift"
   },

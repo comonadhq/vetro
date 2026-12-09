@@ -77,7 +77,17 @@ expected_privacy = {
         },
     ],
 }
-assert privacy == expected_privacy, f"PrivacyInfo.xcprivacy mismatch: {privacy}"
+def strict_plist_equal(lhs, rhs):
+    if type(lhs) is not type(rhs):
+        return False
+    if isinstance(lhs, dict):
+        return lhs.keys() == rhs.keys() and all(strict_plist_equal(lhs[k], rhs[k]) for k in lhs)
+    if isinstance(lhs, list):
+        return len(lhs) == len(rhs) and all(strict_plist_equal(a, b) for a, b in zip(lhs, rhs))
+    return lhs == rhs
+
+if not strict_plist_equal(privacy, expected_privacy):
+    sys.exit(f"PrivacyInfo.xcprivacy mismatch: {privacy}")
 
 with open(notices_path, "rb") as f1, open(expected_notices, "rb") as f2:
     assert f1.read() == f2.read(), "archived ThirdPartyNotices.json differs from repository resource"
@@ -131,6 +141,27 @@ PY
   printf '%s\n' "_OBJC_CLASS_\$_NSUserDefaults" "_stat" "_mach_absolute_time" "_statfs" >"$bad_syms"
   if audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" "$bad_syms" >/dev/null 2>&1; then
     echo "Expected undeclared _statfs symbol negative control to fail" >&2
+    exit 1
+  fi
+
+  local good_syms="$TMP_ROOT/good-symbols.txt"
+  printf '%s\n' "_OBJC_CLASS_\$_NSUserDefaults" "_stat" "_mach_absolute_time" >"$good_syms"
+  python3 - "$synthetic_app/PrivacyInfo.xcprivacy" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    doc = plistlib.load(f)
+doc["NSPrivacyTracking"] = 0
+doc["NSPrivacyCollectedDataTypes"][0]["NSPrivacyCollectedDataTypeLinked"] = 1
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(doc, f)
+PY
+  local int_err=""
+  if int_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" "$good_syms" 2>&1); then
+    echo "Expected integer 0/1 in PrivacyInfo.xcprivacy negative control to fail" >&2
+    exit 1
+  fi
+  if [[ "$int_err" != *"PrivacyInfo.xcprivacy mismatch"* ]]; then
+    echo "Expected PrivacyInfo.xcprivacy mismatch error, got: $int_err" >&2
     exit 1
   fi
 }
