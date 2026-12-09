@@ -176,9 +176,12 @@ func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
 		"require\texample.com/tabmod v1.2.3\n" +
 		"require\texample.com/orig v1.0.0\n" +
 		"require\texample.com/precedence v1.2.0\n" +
+		"require\texample.com/dup v1.0.0\n" +
+		"require\texample.com/dup v1.1.0\n" +
 		"replace\texample.com/orig => example.com/fork v1.9.0\n" +
 		"replace\texample.com/precedence => example.com/wild v1.0.0\n" +
-		"replace\texample.com/precedence v1.2.0 => example.com/exact v1.3.0\n"
+		"replace\texample.com/precedence v1.2.0 => example.com/exact v1.3.0\n" +
+		"replace\texample.com/dup v1.0.0 => example.com/other v1.9.0\n"
 	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
 		t.Fatalf("write temp go.mod: %v", err)
 	}
@@ -203,6 +206,9 @@ func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
 	}
 	if _, hasWild := modules["example.com/wild"]; hasWild {
 		t.Fatalf("wildcard replacement must not override version-specific replacement: %v", modules)
+	}
+	if modules["example.com/other"] != "v1.9.0" || modules["example.com/dup"] != "v1.1.0" {
+		t.Fatalf("expected repeated require to preserve both replaced v1.0.0 and kept v1.1.0, got %v", modules)
 	}
 
 	replaced := effectiveGoListModule(&goListModule{
@@ -550,12 +556,18 @@ func parseGoModFile(path string) (string, map[string]string, error) {
 	if parsed.Go == "" {
 		return "", nil, fmt.Errorf("go directive not found in %s", path)
 	}
-	modules := make(map[string]string, len(parsed.Require))
+	requires := make([]goModRequire, 0, len(parsed.Require))
 	for _, req := range parsed.Require {
 		if req.Path != "" && req.Path != selfModulePath {
-			modules[req.Path] = req.Version
+			requires = append(requires, req)
 		}
 	}
+	slices.SortFunc(requires, func(a, b goModRequire) int {
+		if a.Path != b.Path {
+			return strings.Compare(a.Path, b.Path)
+		}
+		return strings.Compare(a.Version, b.Version)
+	})
 	exactReplaces := make(map[goModRequire]goModRequire)
 	wildcardReplaces := make(map[string]goModRequire)
 	for _, rep := range parsed.Replace {
@@ -565,9 +577,10 @@ func parseGoModFile(path string) (string, map[string]string, error) {
 			wildcardReplaces[rep.Old.Path] = rep.New
 		}
 	}
-	versionsByPath := make(map[string]map[string]bool, len(modules))
-	for _, modPath := range sortedKeys(modules) {
-		currentVer := modules[modPath]
+	versionsByPath := make(map[string]map[string]bool, len(requires))
+	for _, req := range requires {
+		modPath := req.Path
+		currentVer := req.Version
 		replacement, ok := exactReplaces[goModRequire{Path: modPath, Version: currentVer}]
 		if !ok {
 			replacement, ok = wildcardReplaces[modPath]

@@ -285,6 +285,8 @@ extension ClientReleaseComplianceTests {
         require (
         \texample.com/versioned v1.4.0
         \texample.com/precedence v1.2.0
+        \texample.com/dup v1.0.0
+        \texample.com/dup v1.1.0
         )
 
         replace\texample.com/orig => example.com/fork v1.9.0
@@ -292,6 +294,7 @@ extension ClientReleaseComplianceTests {
         \texample.com/versioned v1.4.0 => example.com/versioned-fork v1.5.0
         \texample.com/precedence => example.com/wild v1.0.0
         \texample.com/precedence v1.2.0 => example.com/exact v1.3.0
+        \texample.com/dup v1.0.0 => example.com/other v1.9.0
         )
         """
         let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
@@ -304,6 +307,8 @@ extension ClientReleaseComplianceTests {
         #expect(parsed.modules["example.com/exact"] == "v1.3.0")
         #expect(parsed.modules["example.com/wild"] == nil)
         #expect(parsed.modules["example.com/precedence"] == nil)
+        #expect(parsed.modules["example.com/other"] == "v1.9.0")
+        #expect(parsed.modules["example.com/dup"] == "v1.1.0")
         #expect(parsed.versionConflicts.isEmpty)
     }
 
@@ -324,10 +329,10 @@ extension ClientReleaseComplianceTests {
         )
 
         replace (
-        \texample.com/a => example.com/fork v1.1.0
+        \texample.com/a => "example.com/fork" v1.1.0
         \texample.com/b => example.com/fork v1.2.0
-        \texample.com/c => example.com/direct v1.4.0
-        \texample.com/d => example.com/same v1.0.0
+        \texample.com/c => `example.com/direct` v1.4.0
+        \texample.com/d => "example.com/same" v1.0.0
         \texample.com/e => example.com/same v1.0.0
         )
         """

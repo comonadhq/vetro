@@ -30,6 +30,11 @@ private struct GoModReplaceKey: Hashable {
     let version: String
 }
 
+private struct GoModRequire: Hashable {
+    let path: String
+    let version: String
+}
+
 private struct GoModReplaceRule {
     let oldPath: String
     let oldVersion: String?
@@ -39,7 +44,7 @@ private struct GoModReplaceRule {
 
 private struct GoModParseState {
     var goVersion: String?
-    var modules: [String: String] = [:]
+    var requires: [GoModRequire] = []
     var replacements: [GoModReplaceRule] = []
     var block: GoModBlock = .none
 }
@@ -49,8 +54,7 @@ extension ThirdPartyNoticeAudit {
         var state = GoModParseState()
 
         for rawLine in contents.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let withoutComment = rawLine.split(separator: "//", maxSplits: 1).first ?? ""
-            let fields = withoutComment.split(whereSeparator: \.isWhitespace).map(String.init)
+            let fields = tokenizeGoModLine(rawLine)
             guard let first = fields.first else {
                 continue
             }
@@ -60,7 +64,7 @@ extension ThirdPartyNoticeAudit {
                 handleGoModTopLevelLine(first: first, fields: fields, state: &state)
             }
         }
-        let resolved = applyGoReplacements(state.replacements, to: state.modules)
+        let resolved = applyGoReplacements(state.replacements, to: state.requires)
         return ParsedGoMod(
             goVersion: state.goVersion,
             modules: resolved.modules,
@@ -79,7 +83,7 @@ extension ThirdPartyNoticeAudit {
         }
         switch state.block {
         case .require:
-            recordGoRequireFields(fields, into: &state.modules)
+            recordGoRequireFields(fields, into: &state.requires)
         case .replace:
             if let rule = parseGoReplaceFields(fields) {
                 state.replacements.append(rule)
@@ -103,7 +107,7 @@ extension ThirdPartyNoticeAudit {
             if fields.count >= 2, fields[1] == "(" {
                 state.block = .require
             } else {
-                recordGoRequireFields(Array(fields.dropFirst()), into: &state.modules)
+                recordGoRequireFields(Array(fields.dropFirst()), into: &state.requires)
             }
         case "replace":
             if fields.count >= 2, fields[1] == "(" {
@@ -175,11 +179,75 @@ extension ThirdPartyNoticeAudit {
 }
 
 private extension ThirdPartyNoticeAudit {
-    static func recordGoRequireFields(_ fields: [String], into modules: inout [String: String]) {
+    static func tokenizeGoModLine(_ rawLine: Substring) -> [String] {
+        var tokens: [String] = []
+        var index = rawLine.startIndex
+        while index < rawLine.endIndex {
+            let char = rawLine[index]
+            if char.isWhitespace {
+                index = rawLine.index(after: index)
+                continue
+            }
+            let nextIndex = rawLine.index(after: index)
+            if char == "/", nextIndex < rawLine.endIndex, rawLine[nextIndex] == "/" {
+                break
+            }
+            if char == "(" || char == ")" {
+                tokens.append(String(char))
+                index = nextIndex
+            } else if char == "\"" || char == "`" {
+                tokens.append(readQuotedGoModToken(in: rawLine, from: &index, quote: char))
+            } else {
+                tokens.append(readBareGoModToken(in: rawLine, from: &index))
+            }
+        }
+        return tokens
+    }
+
+    static func readQuotedGoModToken(
+        in line: Substring,
+        from index: inout Substring.Index,
+        quote: Character
+    ) -> String {
+        index = line.index(after: index)
+        var value = ""
+        while index < line.endIndex {
+            let char = line[index]
+            index = line.index(after: index)
+            if char == quote {
+                break
+            }
+            if quote == "\"", char == "\\", index < line.endIndex {
+                value.append(line[index])
+                index = line.index(after: index)
+            } else {
+                value.append(char)
+            }
+        }
+        return value
+    }
+
+    static func readBareGoModToken(in line: Substring, from index: inout Substring.Index) -> String {
+        let start = index
+        while index < line.endIndex {
+            let char = line[index]
+            if char.isWhitespace || char == "(" || char == ")" {
+                break
+            }
+            let nextIndex = line.index(after: index)
+            if char == "/", nextIndex < line.endIndex, line[nextIndex] == "/" {
+                break
+            }
+            index = nextIndex
+        }
+        return String(line[start ..< index])
+    }
+
+    static func recordGoRequireFields(_ fields: [String], into requires: inout [GoModRequire]) {
         guard fields.count >= 2, fields[0] != selfGoModulePath else {
             return
         }
-        modules[fields[0]] = fields[1]
+        requires.append(GoModRequire(path: fields[0], version: fields[1]))
     }
 
     static func parseGoReplaceFields(_ fields: [String]) -> GoModReplaceRule? {
@@ -198,7 +266,7 @@ private extension ThirdPartyNoticeAudit {
 
     static func applyGoReplacements(
         _ replacements: [GoModReplaceRule],
-        to modules: [String: String]
+        to requires: [GoModRequire]
     ) -> (modules: [String: String], versionConflicts: [String: [String]]) {
         var exactReplaces: [GoModReplaceKey: GoModReplaceRule] = [:]
         var wildcardReplaces: [String: GoModReplaceRule] = [:]
@@ -209,23 +277,23 @@ private extension ThirdPartyNoticeAudit {
                 wildcardReplaces[rule.oldPath] = rule
             }
         }
+        let sortedRequires = requires.sorted { lhs, rhs in
+            lhs.path != rhs.path ? lhs.path < rhs.path : lhs.version < rhs.version
+        }
         var versionsByPath: [String: Set<String>] = [:]
-        for modulePath in modules.keys.sorted() {
-            guard let currentVersion = modules[modulePath] else {
-                continue
-            }
-            let exactKey = GoModReplaceKey(path: modulePath, version: currentVersion)
+        for req in sortedRequires {
+            let exactKey = GoModReplaceKey(path: req.path, version: req.version)
             let effectivePath: String
             let effectiveVersion: String
-            if let rule = exactReplaces[exactKey] ?? wildcardReplaces[modulePath] {
+            if let rule = exactReplaces[exactKey] ?? wildcardReplaces[req.path] {
                 if rule.newPath == selfGoModulePath {
                     continue
                 }
                 effectivePath = rule.newPath
-                effectiveVersion = rule.newVersion ?? currentVersion
+                effectiveVersion = rule.newVersion ?? req.version
             } else {
-                effectivePath = modulePath
-                effectiveVersion = currentVersion
+                effectivePath = req.path
+                effectiveVersion = req.version
             }
             versionsByPath[effectivePath, default: []].insert(effectiveVersion)
         }
