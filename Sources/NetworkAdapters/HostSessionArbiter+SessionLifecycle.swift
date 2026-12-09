@@ -19,6 +19,19 @@ struct SessionInstallRequest: Sendable {
 }
 
 extension HostSessionArbiter {
+    func queuedControlSendCount(for sessionID: UUID) -> Int {
+        controlSendQueues[sessionID]?.count ?? 0
+    }
+
+    public func flushAudio(forSession sessionID: UUID? = nil) async {
+        guard let active = activeConnection, sessionID == nil || active.id == sessionID else { return }
+        if let mediaSender = active.mediaSender {
+            await mediaSender.flushAudio()
+        } else {
+            flushQuicAudio(forSession: active.id)
+        }
+    }
+
     func runActiveSessionLoop(session: AuthenticatedPeerSession, on channel: any HostSessionWireChannel) async {
         guard let active = activeConnection, active.id == session.sessionID, active.channel === channel else {
             return
@@ -358,6 +371,16 @@ extension HostSessionArbiter {
             return false
         } catch {
             activeConnection = latest
+            if frame.channel == .control,
+               let message = try? ControlMessage.decode(frame.payload),
+               PreNegotiationCareRejection.isClientCareControlMessage(message),
+               let rejectedPreNegotiationCareHandler {
+                await rejectedPreNegotiationCareHandler(PreNegotiationCareRejection(
+                    sessionID: sessionID,
+                    peerPublicKey: latest.peerPublicKey,
+                    message: message
+                ))
+            }
             throw .protocolViolation(error)
         }
         activeConnection = latest
@@ -442,17 +465,19 @@ extension HostSessionArbiter {
     ) async {
         guard activeConnection?.id == candidateSessionID else {
             if let previous, displacedConnections.removeValue(forKey: previous.id) != nil {
-                resumeDisplacementWaiters(for: previous.id)
-                stopControlWriter(for: previous.id, cause: .connectionClosed)
-                stopFrameDispatchLoop(for: previous.id)
-                liveSessionIDs.remove(previous.id)
-                await previous.mediaSender?.closeMedia()
-                await previous.channel.close()
+                await cleanupDisplacedConnection(previous, clearActive: false)
             }
             return
         }
         guard let previous else {
             activeConnection = nil
+            return
+        }
+        await awaitInFlightControlSend(for: previous.id)
+        guard activeConnection?.id == candidateSessionID else {
+            if displacedConnections.removeValue(forKey: previous.id) != nil {
+                await cleanupDisplacedConnection(previous, clearActive: false)
+            }
             return
         }
         let latestPrevious = displacedConnections.removeValue(forKey: previous.id)
@@ -465,13 +490,7 @@ extension HostSessionArbiter {
             activeConnection = latestPrevious
             resumeDisplacementWaiters(for: previous.id)
         } else {
-            stopControlWriter(for: previous.id, cause: .connectionClosed)
-            stopFrameDispatchLoop(for: previous.id)
-            liveSessionIDs.remove(previous.id)
-            activeConnection = nil
-            resumeDisplacementWaiters(for: previous.id)
-            await previous.mediaSender?.closeMedia()
-            await previous.channel.close()
+            await cleanupDisplacedConnection(previous, clearActive: true)
         }
     }
 }

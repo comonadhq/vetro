@@ -270,6 +270,7 @@ extension WorkspaceStore {
         activeHostAccessLevel = nextLevel
         if nextLevel == .readOnlyDueToTierLimit {
             cancelDictationSynchronously(reason: .viewOnly)
+            clearCareStateForLockOrPolicy()
             await enqueueReleaseHeldInputsAndDrag(reason: .workspaceBlurred)?.value
         } else if isWorkspaceFocused, connectionState.isConnected {
             keyboardForwarder.resumeForwarding()

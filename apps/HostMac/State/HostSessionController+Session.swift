@@ -29,6 +29,9 @@ extension HostSessionController {
         await arbiter.setFrameHandler { [weak self] sessionID, action, hostArbiter in
             await self?.handleSessionAction(sessionID: sessionID, action: action, on: hostArbiter)
         }
+        await arbiter.setRejectedPreNegotiationCareHandler { [weak self] rejection in
+            await self?.recordPreNegotiationCareRefusal(rejection)
+        }
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {
@@ -95,6 +98,7 @@ extension HostSessionController {
             await handleConnectedSession(session)
         case let .disconnected(sessionID, _, _):
             power.sleepGate.disarm(ifMatching: sessionID)
+            disarmAndClearCareState(forSession: sessionID, reason: .refusedNotReady)
             let wasActive = activeSessionID == sessionID
             let wasQuickTunnel = wasActive && activeTransportKind == .cloudflareQuickTunnel
             let revokedGrant: DetachedFileWriteGrant?
@@ -220,10 +224,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
-        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
-            return
-        }
-        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+        if await handleDelegatedControlMessage(message, sessionID: sessionID, on: host) {
             return
         }
         switch message {
@@ -247,9 +248,25 @@ extension HostSessionController {
              .revokeSession, .configureVirtualDisplay, .displaysUpdated, .listWindows,
              .windowList, .surfaceChanged, .requestSurfaceSync, .audioState, .fileTransfer,
              .clipboardPushResult, .frontmostApp, .lockMac, .sleepMac, .powerActionResult,
-             .setResourceWatch, .resourceSnapshot:
+             .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             break
         }
+    }
+
+    private func handleDelegatedControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        return await handleCareControlMessage(message, sessionID: sessionID, on: host)
     }
 
     private func handleSurfaceControlMessage(
@@ -332,6 +349,7 @@ extension HostSessionController {
         activeSessionWelcomeSent = true
         acquireSessionHold(for: sessionID)
         refreshFileWriteAuthorityGate()
+        refreshCareAuthorityGate()
         if welcomeGate.markWelcomeSent() {
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         }
@@ -348,6 +366,7 @@ extension HostSessionController {
         let previousSessionID = activeSessionID
         if let previousSessionID, previousSessionID != session.sessionID {
             power.sleepGate.disarm(ifMatching: previousSessionID)
+            disarmAndClearCareState(forSession: previousSessionID, reason: .refusedNotReady)
         }
         recheckGestureShortcuts()
         stopTunnelCongestionSampler()
@@ -396,6 +415,7 @@ extension HostSessionController {
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
         releaseAllSessionHolds()
+        disarmAndClearCareState(reason: .refusedNotReady)
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
@@ -443,6 +463,7 @@ extension HostSessionController {
         }
         if activePeerPublicKey == publicKey {
             power.sleepGate.disarm()
+            disarmAndClearCareState(reason: .refusedNotReady)
             let revokedSessionID = activeSessionID
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()

@@ -38,6 +38,21 @@ struct HostPermissionsPaneTests {
         #expect(HostPermission.allCases.map(controller.permissionStateWord) == ["Not Allowed", "Not Allowed"])
     }
 
+    @Test("Permissions pane shows App Management row with Privacy and Security button")
+    func permissionsPaneShowsAppManagementRowAndPrivacyButton() throws {
+        let controller = try makeDeniedHost()
+        let text = try visibleText(
+            of: PermissionsPane(controller: controller).frame(width: 640, height: 560),
+            size: CGSize(width: 640, height: 560)
+        )
+        #expect(text.contains("App Management"))
+        #expect(text.contains("Open Privacy & Security"))
+        #expect(
+            PermissionsPane.appManagementSettingsURL?.absoluteString
+                == "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
+        )
+    }
+
     private func makeDeniedHost() throws -> HostSessionController {
         try HostSessionController(
             hostStaticKey: NoisePrivateKey(),

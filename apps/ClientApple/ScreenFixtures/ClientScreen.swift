@@ -18,6 +18,8 @@
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
+        case cleanupPreview = "cleanup-preview"
+        case appPreview = "app-preview"
         case deviceGroups = "device-groups"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -80,6 +82,8 @@
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources
+            case .cleanupPreview: CareFixture.cleanupPreview
+            case .appPreview: CareFixture.appPreview
             case .deviceGroups: SheetFixture.deviceGroups
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock

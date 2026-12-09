@@ -31,12 +31,14 @@ extension HostSessionController {
     func setViewOnly(_ enabled: Bool) async {
         if !enabled, isForcedViewOnly {
             power.sleepGate.disarm()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             isViewOnly = true
             notifyBadgeObserver()
             return
         }
         if enabled {
             power.sleepGate.disarm()
+            disarmAndClearCareState(reason: .refusedViewOnly)
         }
         isViewOnly = enabled
         notifyBadgeObserver()
@@ -47,6 +49,7 @@ extension HostSessionController {
         } else {
             revokedGrant = nil
             refreshFileWriteAuthorityGate()
+            refreshCareAuthorityGate()
         }
         var notification: PendingInputPolicyNotification?
         await enqueueInputPolicyUpdate { [weak self] epoch in
@@ -126,6 +129,7 @@ extension HostSessionController {
             await enableInteractivePolicy(for: targetSessionID, epoch: epoch)
         } else {
             power.sleepGate.disarm()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             await disableInteractivePolicy(for: targetSessionID, epoch: epoch, releaseReason: releaseReason)
         }
         guard inputPolicyEpoch == epoch else {
@@ -169,6 +173,7 @@ extension HostSessionController {
             let wasForced = isForcedViewOnly
             isForcedViewOnly = false
             refreshFileWriteAuthorityGate()
+            refreshCareAuthorityGate()
             accessibilityPermission = .allowed
             notifyBadgeObserver()
             var notification: PendingInputPolicyNotification?
@@ -190,6 +195,7 @@ extension HostSessionController {
             await sendInputPolicyNotification(notification)
         } else {
             power.sleepGate.disarm()
+            disarmAndClearCareState(reason: .refusedViewOnly)
             isForcedViewOnly = true
             isViewOnly = true
             accessibilityPermission = .notAllowed

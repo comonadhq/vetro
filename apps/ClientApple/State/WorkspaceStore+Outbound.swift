@@ -12,6 +12,7 @@ struct OutboundOrdinaryInput {
 
 enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
+    case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
     case clipboardEnableControl(WireFrame, generation: UInt64)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
@@ -32,6 +33,23 @@ extension WorkspaceStore {
         }
         var didSend = false
         let entry = OutboundFrameEntry.control(frame) { result in
+            didSend = result
+        }
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
+        return didSend
+    }
+
+    func sendCareControlMessageChecked(_ message: ControlMessage, generation: UInt64) async -> Bool {
+        guard let transport = activeTransport,
+              canControlHostCare,
+              productivity.careGeneration == generation,
+              let payload = try? message.encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return false
+        }
+        var didSend = false
+        let entry = OutboundFrameEntry.careControl(frame, generation: generation) { result in
             didSend = result
         }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
@@ -179,6 +197,19 @@ extension WorkspaceStore {
     ) async {
         switch entry {
         case let .control(frame, onResult):
+            do {
+                try await transport.sendFrame(frame)
+                onResult?(true)
+            } catch {
+                onResult?(false)
+            }
+        case let .careControl(frame, generation, onResult):
+            guard canControlHostCare,
+                  productivity.careGeneration == generation
+            else {
+                onResult?(false)
+                return
+            }
             do {
                 try await transport.sendFrame(frame)
                 onResult?(true)

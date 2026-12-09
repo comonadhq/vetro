@@ -236,6 +236,18 @@ struct DeckMoreMenuButton: View {
                         Label("Sleep Mac…", systemImage: "moon.zzz")
                     }
                 }
+                if store.canControlHostCare {
+                    Button {
+                        Task { await store.openCleanupSheet() }
+                    } label: {
+                        Label("Clear Caches…", systemImage: "trash")
+                    }
+                    Button {
+                        Task { await store.openRemoveAppSheet() }
+                    } label: {
+                        Label("Remove App…", systemImage: "app.badge.checkmark")
+                    }
+                }
             }
             if actions.contains(.disconnect) {
                 Section {

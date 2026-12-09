@@ -76,7 +76,7 @@ Vetro treats local Wi-Fi, routers, and tunnel providers as untrusted. Details an
 2. An unknown client static key fails handshake message 1. That attempt does not add a paired device.
 3. A monotonic 64-bit nonce accepts only the next counter value. Encryption stops before the counter wraps (`UInt64.max`).
 4. Loopback on `127.0.0.1` still requires a completed handshake with a paired client key.
-5. The Host asks for Screen Recording and Accessibility. It does not bypass the Lock Screen, Secure Input, or FileVault.
+5. The Host asks for Screen Recording, Accessibility, and optional App Management when you remove a Mac app remotely. It does not bypass the Lock Screen, Secure Input, or FileVault.
 6. An active session shows a sharing indicator and a view-only switch, and the menu bar can revoke a paired device.
 
 ## Install
@@ -97,7 +97,7 @@ That installs `VetroHost.app` from [`Casks/vetro-host@beta.rb`](https://github.c
 
 Download [VetroHost-0.2.0-beta.2.dmg](https://github.com/comonadhq/vetro/releases/download/v0.2.0-beta.2/VetroHost-0.2.0-beta.2.dmg) from the [v0.2.0-beta.2 release](https://github.com/comonadhq/vetro/releases/tag/v0.2.0-beta.2). The image contains `VetroHost.app` and a link to `/Applications`.
 
-`VetroHost` has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
+`VetroHost` has no Dock icon. After the first launch, grant Screen Recording, Accessibility, and Local Network in System Settings, and optional App Management if you remove apps remotely. Signed builds check [the Sparkle appcast](https://github.com/comonadhq/vetro/releases/download/appcast/appcast.xml). The current feed lists `0.2.0-beta.2` and `0.2.0-beta.1` on `sparkle:channel` `beta`, with `minimumSystemVersion` `26.0`.
 
 The iPhone and iPad Client is not in the cask or the DMG. Build it from source. TestFlight and Xcode Cloud setup for `uk.co.comonad.vetro.client` is the owner checklist in [docs/reference/testflight-xcode-cloud.md](./docs/reference/testflight-xcode-cloud.md). This README has no public TestFlight or App Store URL.
 

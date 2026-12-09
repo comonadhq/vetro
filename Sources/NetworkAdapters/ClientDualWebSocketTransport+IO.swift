@@ -289,7 +289,9 @@ extension ClientDualWebSocketTransport {
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return false
         }
     }

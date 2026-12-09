@@ -9,7 +9,7 @@ Vetro assumes that local Wi-Fi networks, intermediate routers, and tunnel provid
 3. **Replay and nonce safety**: Monotonic 64-bit counters reject replayed frames and refuse encryption before nonce wrap.
 4. **Origin-side access checks**: Cloudflare Tunnel sessions can require `Cf-Access-Jwt-Assertion` validation against Cloudflare JWKS before WebSocket upgrade. Tailscale sessions can pin peers with LocalAPI `/whois`.
 5. **Loopback isolation**: Even local connections on `127.0.0.1` require a completed `Noise_IKpsk2` handshake with a paired client key.
-6. **macOS privacy boundaries**: Vetro respects Screen Recording and Accessibility TCC permissions. It never bypasses macOS Lock Screen, Secure Input fields, or FileVault.
+6. **macOS privacy boundaries**: Vetro respects Screen Recording, Accessibility, and optional App Management TCC permissions. It never bypasses macOS Lock Screen, Secure Input fields, or FileVault.
 7. **Visible sessions**: The macOS host shows a persistent sharing indicator and provides an immediate view-only kill switch and per-device revocation.
 
 ## Reporting a Vulnerability

@@ -36,7 +36,9 @@ extension ControlMessage {
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return false
         }
         return true
@@ -83,7 +85,9 @@ extension ControlMessage {
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             return nil
         }
     }

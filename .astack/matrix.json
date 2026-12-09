@@ -25,7 +25,8 @@
     "docs/reference/b05-s2-audio-filedrop-lanes-contract.md",
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
     "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
-    "docs/reference/b14-s1-power-resources-contract.md"
+    "docs/reference/b14-s1-power-resources-contract.md",
+    "docs/reference/b14-s2-care-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -132,7 +133,13 @@
     "apps/HostMacTests/HostPowerControlTests.swift",
     "apps/HostMacTests/HostResourceSnapshotTests.swift",
     "apps/ClientAppleTests/ClientPowerControlTests.swift",
-    "apps/ClientAppleTests/ClientResourceViewTests.swift"
+    "apps/ClientAppleTests/ClientResourceViewTests.swift",
+    "Tests/CoreProtocolTests/CareControlCodecTests.swift",
+    "apps/HostMacTests/HostAuditLogTests.swift",
+    "apps/HostMacTests/CarePolicyTests.swift",
+    "apps/HostMacTests/HostCleanupTests.swift",
+    "apps/HostMacTests/HostUninstallTests.swift",
+    "apps/ClientAppleTests/ClientCareTests.swift"
   ],
   "links": [
     {
@@ -915,6 +922,39 @@
       "controls": [
         "host-resource-sampler-watch",
         "client-resource-sheet-watch"
+      ]
+    },
+    {
+      "criterion": "WIRE-CARE-1",
+      "controls": [
+        "wire-b14-s2-v10",
+        "vd-proto-version"
+      ]
+    },
+    {
+      "criterion": "AUDIT-1",
+      "controls": [
+        "host-audit-log"
+      ]
+    },
+    {
+      "criterion": "CARE-1",
+      "controls": [
+        "care-policy-allowlist"
+      ]
+    },
+    {
+      "criterion": "CLEAN-1",
+      "controls": [
+        "host-cleanup-lifecycle",
+        "client-care-sheets"
+      ]
+    },
+    {
+      "criterion": "UNINSTALL-1",
+      "controls": [
+        "host-uninstall-lifecycle",
+        "client-care-sheets"
       ]
     }
   ],

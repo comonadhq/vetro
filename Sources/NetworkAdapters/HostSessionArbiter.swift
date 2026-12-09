@@ -89,7 +89,10 @@ extension HostSessionMediaSender {
 protocol HostSessionWireChannel: AnyObject, Sendable {
     func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError)
     func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data
-    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError)
+    func sendEncryptedFrame(
+        _ ciphertext: Data,
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) async
     func close() async
@@ -97,26 +100,12 @@ protocol HostSessionWireChannel: AnyObject, Sendable {
 }
 
 extension HostSessionWireChannel {
+    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        _ = try await sendEncryptedFrame(ciphertext, performAuthorizedSubmit: nil)
+    }
+
     func closeGracefully() async {
         await close()
-    }
-}
-
-extension QuicStreamChannel: HostSessionWireChannel {
-    func sendHandshakeBytes(_ data: Data) async throws(NetworkAdapterError) {
-        try await sendRaw(data)
-    }
-
-    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
-        try await readLengthPrefixedCiphertext()
-    }
-
-    func sendEncryptedFrame(_ ciphertext: Data) async throws(NetworkAdapterError) {
-        try await sendLengthPrefixedCiphertext(ciphertext)
-    }
-
-    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
-        try await readLengthPrefixedCiphertext()
     }
 }
 
@@ -188,7 +177,8 @@ public actor HostSessionArbiter {
 
     struct QueuedHostControlSend {
         let frame: WireFrame
-        let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
+        let continuation: CheckedContinuation<Result<Bool, NetworkAdapterError>, Never>?
+        let authorization: ControlSendAuthorization?
     }
 
     struct PendingHandshake {
@@ -230,6 +220,8 @@ public actor HostSessionArbiter {
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
+    var inFlightControlSends: Set<UUID> = []
+    var inFlightControlSendWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     var liveSessionIDs: Set<UUID> = []
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
@@ -272,6 +264,7 @@ public actor HostSessionArbiter {
 
     var frameHandler: FrameHandler?
     var rejectedInputHandler: RejectedInputHandler?
+    var rejectedPreNegotiationCareHandler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
     var sessionEventHandler: SessionEventHandler?
     var pairingRollbackObserver: (@Sendable (NoisePublicKey) async -> Void)?
     var revokeWaitObserver: (@Sendable (NoisePublicKey) async -> Void)?
@@ -341,6 +334,12 @@ public actor HostSessionArbiter {
 
     public func setRejectedInputHandler(_ handler: RejectedInputHandler?) {
         rejectedInputHandler = handler
+    }
+
+    public func setRejectedPreNegotiationCareHandler(
+        _ handler: (@Sendable (PreNegotiationCareRejection) async -> Void)?
+    ) {
+        rejectedPreNegotiationCareHandler = handler
     }
 
     public func setSessionEventHandler(_ handler: SessionEventHandler?) {
@@ -449,32 +448,30 @@ public actor HostSessionArbiter {
     }
 
     public func sendFrame(_ frame: WireFrame, forSession sessionID: UUID? = nil) async throws(NetworkAdapterError) {
+        _ = try await sendFrameIfAuthorized(frame, forSession: sessionID, authorization: nil)
+    }
+
+    public func sendFrameIfAuthorized(
+        _ frame: WireFrame,
+        forSession sessionID: UUID? = nil,
+        authorization: ControlSendAuthorization?
+    ) async throws(NetworkAdapterError) -> Bool {
+        if let authorization, !authorization.isAuthorized() {
+            return false
+        }
         guard let active = activeConnection,
               sessionID == nil || active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            throw .connectionClosed
-        }
+        else { throw .connectionClosed }
         if frame.channel.webSocketLane == .media {
             if let mediaSender = active.mediaSender {
                 await mediaSender.enqueueMediaFrame(frame)
             } else {
                 try await enqueueQuicMediaFrame(frame, forSession: active.id)
             }
-            return
+            return true
         }
-        try await enqueueHostControlFrame(frame, forSession: active.id)
-    }
-
-    public func flushAudio(forSession sessionID: UUID? = nil) async {
-        guard let active = activeConnection, sessionID == nil || active.id == sessionID else {
-            return
-        }
-        if let mediaSender = active.mediaSender {
-            await mediaSender.flushAudio()
-        } else {
-            flushQuicAudio(forSession: active.id)
-        }
+        return try await enqueueHostControlFrame(frame, forSession: active.id, authorization: authorization)
     }
 
     public func stopAll() async {

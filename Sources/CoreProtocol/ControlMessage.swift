@@ -17,7 +17,7 @@ public struct DisplayDescriptor: Equatable, Sendable {
 }
 
 public enum ControlMessage: Equatable, Sendable {
-    public static let currentProtocolVersion: UInt16 = 9
+    public static let currentProtocolVersion: UInt16 = 10
     public static let maxDisplays = 16
     public static let maxWindows = 64
     public static let maxNameBytes = 128
@@ -54,6 +54,13 @@ public enum ControlMessage: Equatable, Sendable {
     case powerActionResult(PowerActionResult)
     case setResourceWatch(enabled: Bool)
     case resourceSnapshot(HostResourceSnapshot)
+    case listCareApps(requestID: UUID)
+    case careAppList(CareAppList)
+    case requestCarePreview(requestID: UUID, target: CarePreviewTarget)
+    case carePreview(CarePreviewPayload)
+    case confirmCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
+    case cancelCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
+    case careActionResult(CareActionResult)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -86,6 +93,13 @@ public enum ControlMessage: Equatable, Sendable {
         case powerActionResult = 30
         case setResourceWatch = 31
         case resourceSnapshot = 32
+        case listCareApps = 33
+        case careAppList = 34
+        case requestCarePreview = 35
+        case carePreview = 36
+        case confirmCarePreview = 37
+        case cancelCarePreview = 38
+        case careActionResult = 39
     }
 
     public func encode() throws(ProtocolError) -> Data {

@@ -297,7 +297,9 @@ struct HostPowerControlTests {
         let triggered = Mutex(false)
         assertionPort.setOnRelease {
             let shouldTrigger = triggered.withLock { already in
-                if already { return false }
+                if already {
+                    return false
+                }
                 already = true
                 return true
             }

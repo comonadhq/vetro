@@ -99,13 +99,20 @@ public actor QuicStreamChannel {
     }
 
     public func sendLengthPrefixedCiphertext(_ ciphertext: Data) async throws(NetworkAdapterError) {
+        _ = try await sendLengthPrefixedCiphertextIfAuthorized(ciphertext, performAuthorizedSubmit: nil)
+    }
+
+    func sendLengthPrefixedCiphertextIfAuthorized(
+        _ ciphertext: Data,
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
         guard ciphertext.count <= Self.maxCiphertextFrameBytes else {
             throw .messageTooLarge(maxBytes: Self.maxCiphertextFrameBytes, actual: ciphertext.count)
         }
         var packet = Data(capacity: 4 + ciphertext.count)
         packet.append(contentsOf: bigEndianUInt32(UInt32(ciphertext.count)))
         packet.append(ciphertext)
-        try await sendRaw(packet)
+        return try await sendRawIfAuthorized(packet, performAuthorizedSubmit: performAuthorizedSubmit)
     }
 
     public func readLengthPrefixedCiphertext() async throws(NetworkAdapterError) -> Data {
@@ -118,32 +125,45 @@ public actor QuicStreamChannel {
     }
 
     public func sendRaw(_ data: Data) async throws(NetworkAdapterError) {
+        _ = try await sendRawIfAuthorized(data, performAuthorizedSubmit: nil)
+    }
+
+    func sendRawIfAuthorized(
+        _ data: Data,
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool {
         guard !isClosed else {
             throw .connectionClosed
         }
+        let connection = connection
         do {
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
                     let resumed = Mutex(false)
-                    connection.send(content: data, completion: .contentProcessed { error in
-                        let shouldResume = resumed.withLock { already in
-                            guard !already else {
-                                return false
+                    let submit = {
+                        connection.send(content: data, completion: .contentProcessed { error in
+                            let shouldResume = resumed.withLock { already in
+                                guard !already else { return false }
+                                already = true
+                                return true
                             }
-                            already = true
-                            return true
-                        }
-                        guard shouldResume else {
-                            return
-                        }
-                        if let error {
-                            continuation.resume(
-                                throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
-                            )
-                        } else {
-                            continuation.resume()
-                        }
-                    })
+                            guard shouldResume else { return }
+                            if let error {
+                                continuation.resume(
+                                    throwing: NetworkAdapterError.connectionFailed(error.localizedDescription)
+                                )
+                            } else {
+                                continuation.resume(returning: true)
+                            }
+                        })
+                    }
+                    let submitted = performAuthorizedSubmit?(submit) ?? {
+                        submit()
+                        return true
+                    }()
+                    if !submitted {
+                        continuation.resume(returning: false)
+                    }
                 }
             } onCancel: {
                 connection.cancel()

@@ -100,6 +100,7 @@ struct VetroFuzzCLI {
         var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
         var productivityRNG = SplitMix64(seed: config.seed ^ MediaProductivityFuzz.streamSalt)
         var powerResourcesRNG = SplitMix64(seed: config.seed ^ PowerResourcesFuzz.streamSalt)
+        var careControlRNG = SplitMix64(seed: config.seed ^ CareControlFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
@@ -108,11 +109,15 @@ struct VetroFuzzCLI {
         let signInFuzz = try SignInRequestFuzz()
         let productivityFuzz = try MediaProductivityFuzz()
         let powerResourcesFuzz = try PowerResourcesFuzz()
+        let careControlFuzz = try CareControlFuzz()
         var acceptedDecodings = 0
         var seededPairingDecodes = 0
         var seededSignInDecodes = 0
         var seededProductivityDecodes = 0
         var seededPowerResourcesDecodes = 0
+        var seededCarePreviewDecodes = 0
+        var seededCareAppListDecodes = 0
+        var seededCareControlDecodes = 0
         var approvalURLPasses = 0
 
         for iteration in 0 ..< config.iterations {
@@ -130,6 +135,11 @@ struct VetroFuzzCLI {
             seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
             powerResourcesFuzz.roundTripGenerated(rng: &powerResourcesRNG)
             seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
+            careControlFuzz.roundTripGeneratedPreview(rng: &careControlRNG)
+            careControlFuzz.roundTripGeneratedAppList(rng: &careControlRNG)
+            seededCarePreviewDecodes += careControlFuzz.decodeMutatedPreview(rng: &careControlRNG)
+            seededCareAppListDecodes += careControlFuzz.decodeMutatedAppList(rng: &careControlRNG)
+            seededCareControlDecodes += careControlFuzz.decodeMutatedControl(rng: &careControlRNG)
         }
 
         print(
@@ -138,6 +148,9 @@ struct VetroFuzzCLI {
                 + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
                 + "seededProductivityDecodes=\(seededProductivityDecodes), "
                 + "seededPowerResourcesDecodes=\(seededPowerResourcesDecodes), "
+                + "seededCarePreviewDecodes=\(seededCarePreviewDecodes), "
+                + "seededCareAppListDecodes=\(seededCareAppListDecodes), "
+                + "seededCareControlDecodes=\(seededCareControlDecodes), "
                 + "approvalURLPasses=\(approvalURLPasses)"
         )
     }

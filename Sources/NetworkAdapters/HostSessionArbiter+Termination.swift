@@ -88,13 +88,21 @@ extension HostSessionArbiter {
         stopHeartbeatLoop(for: sessionID)
         stopControlWriter(for: sessionID, cause: cause)
         stopFrameDispatchLoop(for: sessionID)
-        guard let active = activeConnection, active.id == sessionID else {
+        if let active = activeConnection, active.id == sessionID {
+            activeConnection = nil
+            liveSessionIDs.remove(sessionID)
+            await active.mediaSender?.closeMedia()
+            await active.channel.close()
             return
         }
-        activeConnection = nil
+        if let displaced = displacedConnections.removeValue(forKey: sessionID) {
+            resumeDisplacementWaiters(for: sessionID)
+            liveSessionIDs.remove(sessionID)
+            await displaced.mediaSender?.closeMedia()
+            await displaced.channel.close()
+            return
+        }
         liveSessionIDs.remove(sessionID)
-        await active.mediaSender?.closeMedia()
-        await active.channel.close()
     }
 
     public func resolvedSessionPhase(for sessionID: UUID) async -> SessionPhase? {
@@ -281,7 +289,9 @@ extension HostSessionArbiter {
              .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             false
         }
     }
@@ -324,166 +334,5 @@ extension HostSessionArbiter {
             return
         }
         enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID)
-    }
-
-    func enqueueHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) async throws(NetworkAdapterError) {
-        guard let active = activeConnection,
-              active.id == sessionID,
-              isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            throw .connectionClosed
-        }
-        ensureControlWriter(for: sessionID)
-        let result: Result<Void, NetworkAdapterError> = await withCheckedContinuation { continuation in
-            guard let current = activeConnection,
-                  current.id == sessionID,
-                  isTailscaleConnectionAllowedSynchronously(current)
-            else {
-                continuation.resume(returning: .failure(.connectionClosed))
-                return
-            }
-            controlSendQueues[sessionID, default: []].append(
-                QueuedHostControlSend(frame: frame, continuation: continuation)
-            )
-            resumeControlSendWaiter(for: sessionID)
-        }
-        switch result {
-        case .success:
-            return
-        case let .failure(error):
-            throw error
-        }
-    }
-
-    func enqueueFireAndForgetHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) {
-        guard let active = activeConnection,
-              active.id == sessionID,
-              isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            return
-        }
-        ensureControlWriter(for: sessionID)
-        controlSendQueues[sessionID, default: []].append(QueuedHostControlSend(frame: frame, continuation: nil))
-        resumeControlSendWaiter(for: sessionID)
-    }
-
-    func stopControlWriter(for sessionID: UUID, cause: NetworkAdapterError) {
-        controlWriterTasks.removeValue(forKey: sessionID)?.task.cancel()
-        resumeControlSendWaiter(for: sessionID)
-        clearQuicMediaState(for: sessionID, cause: cause)
-        let pending = controlSendQueues.removeValue(forKey: sessionID) ?? []
-        for item in pending {
-            item.continuation?.resume(returning: .failure(cause))
-        }
-    }
-
-    func ensureControlWriter(for sessionID: UUID) {
-        guard controlWriterTasks[sessionID] == nil else {
-            return
-        }
-        let writerID = UUID()
-        let task = Task<Void, Never> { [weak self] in
-            await self?.runHostControlWriter(for: sessionID, writerID: writerID)
-        }
-        controlWriterTasks[sessionID] = (id: writerID, task: task)
-    }
-
-    private func runHostControlWriter(for sessionID: UUID, writerID: UUID) async {
-        defer {
-            if controlWriterTasks[sessionID]?.id == writerID {
-                controlWriterTasks.removeValue(forKey: sessionID)
-            }
-        }
-        while !Task.isCancelled {
-            guard let item = await nextQueuedHostControlSend(for: sessionID) else {
-                return
-            }
-            let result = await performSingleHostControlSend(item.frame, forSession: sessionID)
-            item.continuation?.resume(returning: result)
-            if case let .failure(error) = result {
-                await terminateSession(sessionID, cause: error)
-                return
-            }
-        }
-    }
-
-    private func performSingleHostControlSend(
-        _ frame: WireFrame,
-        forSession sessionID: UUID
-    ) async -> Result<Void, NetworkAdapterError> {
-        guard var active = activeConnection,
-              active.id == sessionID,
-              isTailscaleConnectionAllowedSynchronously(active)
-        else {
-            return .failure(.connectionClosed)
-        }
-        let ciphertext: Data
-        do {
-            ciphertext = try active.transport.encrypt(frame.encode())
-        } catch {
-            return .failure(.noise(error))
-        }
-        activeConnection = active
-        let channel = active.channel
-        let interceptor = controlWriteInterceptor
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { Task { await channel.close() } })
-        let deadline = deadlineFromNow(seconds: writeTimeoutSeconds)
-        do throws(NetworkAdapterError) {
-            try await sendWithSocketDeadline(
-                deadline,
-                lifetime: lifetime,
-                onTimeout: { [weak self] in
-                    await self?.terminateSession(sessionID, cause: .requestTimedOut)
-                },
-                send: {
-                    if let interceptor {
-                        try await interceptor(ciphertext) { () async throws(NetworkAdapterError) in
-                            try await channel.sendEncryptedFrame(ciphertext)
-                        }
-                    } else {
-                        try await channel.sendEncryptedFrame(ciphertext)
-                    }
-                }
-            )
-            return .success(())
-        } catch {
-            return .failure(error)
-        }
-    }
-
-    private func nextQueuedHostControlSend(for sessionID: UUID) async -> QueuedHostControlSend? {
-        while !Task.isCancelled {
-            if displacedConnections[sessionID] != nil {
-                await awaitDisplacementResolution(for: sessionID)
-                continue
-            }
-            if var queue = controlSendQueues[sessionID], !queue.isEmpty {
-                let first = queue.removeFirst()
-                controlSendQueues[sessionID] = queue
-                return first
-            }
-            if let mediaFrame = dequeueQuicMediaFrame(for: sessionID) {
-                return QueuedHostControlSend(frame: mediaFrame, continuation: nil)
-            }
-            guard activeConnection?.id == sessionID else {
-                return nil
-            }
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let hasPendingControl = !(controlSendQueues[sessionID]?.isEmpty ?? true)
-                let hasPendingMedia = hasPendingQuicMedia(for: sessionID)
-                let sessionLost = activeConnection?.id != sessionID && displacedConnections[sessionID] == nil
-                if Task.isCancelled || sessionLost || hasPendingControl || hasPendingMedia {
-                    continuation.resume()
-                } else {
-                    controlSendWaiters[sessionID] = continuation
-                }
-            }
-        }
-        return nil
-    }
-
-    func resumeControlSendWaiter(for sessionID: UUID) {
-        controlSendWaiters.removeValue(forKey: sessionID)?.resume()
     }
 }

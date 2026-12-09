@@ -19,7 +19,7 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private final class Harness: Sendable {
+    fileprivate final class Harness: Sendable {
         let hostKey: NoisePrivateKey
         let clientKey: NoisePrivateKey
         let arbiter: HostSessionArbiter
@@ -223,7 +223,38 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private actor WriteGate {
+    @Test("Pre-negotiation care audit callback does not restore replaced connection on resume")
+    func preNegotiationCareAuditCallbackDoesNotOverwriteReplacementConnection() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let gate = WriteGate()
+        await h.arbiter.setRejectedPreNegotiationCareHandler { _ in
+            await gate.waitUntilReleasedIfFirst()
+        }
+
+        let first = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await first.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await first.close() } }
+        let firstID = try #require(await h.arbiter.activeSessionID)
+
+        let preHelloCare = try ControlMessage.listCareApps(requestID: UUID()).encode()
+        try await first.sendFrame(WireFrame(channel: .control, payload: preHelloCare))
+        #expect(await gate.waitUntilEntered(timeout: .seconds(2)))
+
+        let second = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await second.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await second.close() } }
+        let secondID = try #require(await h.arbiter.activeSessionID)
+        #expect(secondID != firstID)
+
+        await gate.release()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await h.arbiter.activeSessionID == secondID)
+    }
+}
+
+private extension HostArbiterSleepGuardTests {
+    actor WriteGate {
         private var interceptedFirst = false
         private var entered = false
         private var released = false
@@ -239,7 +270,9 @@ struct HostArbiterSleepGuardTests {
         }
 
         func waitUntilEntered(timeout: Duration) async -> Bool {
-            if entered { return true }
+            if entered {
+                return true
+            }
             let deadline = ContinuousClock.now + timeout
             while !entered, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(5))
@@ -255,7 +288,7 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private func sendWithinTimeout(
+    func sendWithinTimeout(
         frame: WireFrame,
         sessionID: UUID,
         on arbiter: HostSessionArbiter,
@@ -278,7 +311,7 @@ struct HostArbiterSleepGuardTests {
         return true
     }
 
-    private func makeHarness() async throws -> Harness {
+    func makeHarness() async throws -> Harness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore(initialPeers: [
@@ -295,12 +328,14 @@ struct HostArbiterSleepGuardTests {
             port: port
         )
         await arbiter.setFrameHandler { sessionID, action, _ in
-            if case .acceptControl(.hello) = action { harness.negotiated.withLock { _ = $0.insert(sessionID) } }
+            if case .acceptControl(.hello) = action {
+                harness.negotiated.withLock { _ = $0.insert(sessionID) }
+            }
         }
         return harness
     }
 
-    private func awaitDisplacementWaiters(
+    func awaitDisplacementWaiters(
         count expected: Int,
         for sessionID: UUID,
         on arbiter: HostSessionArbiter,
@@ -314,11 +349,145 @@ struct HostArbiterSleepGuardTests {
         #expect(observed >= expected)
     }
 
-    private func awaitNegotiatedSession(in check: () -> Bool) async throws {
+    func awaitQueuedControlSends(
+        count expected: Int,
+        for sessionID: UUID,
+        on arbiter: HostSessionArbiter
+    ) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await arbiter.queuedControlSendCount(for: sessionID) < expected, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(await arbiter.queuedControlSendCount(for: sessionID) >= expected)
+    }
+
+    func awaitNegotiatedSession(in check: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(2)
         while !check(), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(check())
+    }
+
+    @Test("Queued control frame is dropped by Host control writer when authorization revokes before send")
+    func queuedControlFrameIsDroppedWhenAuthorizationRevokesBeforeSend() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let client = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await h.arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
+
+        let firstWriteEntered = LockedBox(false)
+        let releaseFirstWrite = LockedBox(false)
+        let interceptedFirst = LockedBox(false)
+        await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            if interceptedFirst.withLock({ let was = $0
+                $0 = true
+                return !was }) {
+                firstWriteEntered.withLock { $0 = true }
+                let deadline = ContinuousClock.now + .seconds(3)
+                while !releaseFirstWrite.withLock({ $0 }), ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            try await proceed()
+        }
+
+        let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 42).encode())
+        let firstTask = Task { try await h.arbiter.sendFrame(pingFrame, forSession: sessionID) }
+        try await awaitNegotiatedSession(in: { firstWriteEntered.withLock { $0 } })
+
+        let authorized = LockedBox(true)
+        let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
+        let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
+        let auth = makeToggleAuthorization(authorized)
+        let listTask = Task {
+            try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID, authorization: auth)
+        }
+        await awaitQueuedControlSends(count: 1, for: sessionID, on: h.arbiter)
+        authorized.withLock { $0 = false }
+        releaseFirstWrite.withLock { $0 = true }
+
+        try await firstTask.value
+        #expect(try await listTask.value == false)
+
+        let refusalID = UUID()
+        let refusal = try CareActionResult(
+            requestID: refusalID,
+            previewID: nil,
+            action: .listApps,
+            status: .refusedViewOnly
+        )
+        try await h.arbiter.sendFrame(
+            WireFrame(channel: .control, payload: ControlMessage.careActionResult(refusal).encode()),
+            forSession: sessionID
+        )
+        let msg1 = try await ControlMessage.decode(client.receiveFrame().payload)
+        let msg2 = try await ControlMessage.decode(client.receiveFrame().payload)
+        #expect(msg1 == .ping(timestampMs: 42))
+        #expect(msg2 == .careActionResult(refusal))
+    }
+
+    @Test("QUIC transport actor checks care grant right before submit and never transmits revoked frame")
+    func socketTaskRevocationBeforeTransportHandoffNeverTransmitsFrame() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let client = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await client.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await client.close() } }
+        let sessionID = try #require(await h.arbiter.activeSessionID)
+        let hello = try ControlMessage.hello(
+            protocolVersion: ControlMessage.currentProtocolVersion, deviceName: "iPhone", supportsHEVC: true
+        ).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: hello))
+        try await awaitNegotiatedSession(in: { h.negotiated.withLock { $0.contains(sessionID) } })
+
+        let interceptorEntered = LockedBox(false)
+        let submitGateEntered = LockedBox(0)
+        await h.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            interceptorEntered.withLock { $0 = true }
+            try await proceed()
+        }
+
+        let appList = try CareAppList(requestID: UUID(), apps: [], omittedAppCount: 0, didHitTimeLimit: false)
+        let listFrame = try WireFrame(channel: .control, payload: ControlMessage.careAppList(appList).encode())
+        let auth = ControlSendAuthorization(
+            isAuthorized: { true },
+            performAuthorizedSubmit: { _ in
+                #expect(interceptorEntered.withLock { $0 } == true)
+                submitGateEntered.withLock { $0 += 1 }
+                return false
+            }
+        )
+        let sent = try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID, authorization: auth)
+        #expect(interceptorEntered.withLock { $0 } == true)
+        #expect(submitGateEntered.withLock { $0 } == 1)
+        #expect(sent == false)
+        #expect(await h.arbiter.activeSessionID == nil)
+
+        var receivedRevokedFrame = false
+        if let frame = try? await client.receiveFrame(),
+           let message = try? ControlMessage.decode(frame.payload),
+           case .careAppList = message {
+            receivedRevokedFrame = true
+        }
+        #expect(!receivedRevokedFrame)
+    }
+
+    private func makeToggleAuthorization(_ authorized: LockedBox<Bool>) -> ControlSendAuthorization {
+        ControlSendAuthorization(
+            isAuthorized: { authorized.withLock { $0 } },
+            performAuthorizedSubmit: { submit in
+                guard authorized.withLock({ $0 }) else { return false }
+                submit()
+                return true
+            }
+        )
     }
 }

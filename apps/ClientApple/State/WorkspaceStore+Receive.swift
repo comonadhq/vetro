@@ -90,7 +90,9 @@ extension WorkspaceStore {
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
-             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
+             .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
+             .listCareApps, .careAppList, .requestCarePreview, .carePreview,
+             .confirmCarePreview, .cancelCarePreview, .careActionResult:
             break
         }
     }
@@ -117,6 +119,15 @@ extension WorkspaceStore {
             return true
         case let .resourceSnapshot(snapshot):
             handleIncomingResourceSnapshot(snapshot)
+            return true
+        case let .careAppList(appList):
+            handleIncomingCareAppList(appList)
+            return true
+        case let .carePreview(preview):
+            handleIncomingCarePreview(preview)
+            return true
+        case let .careActionResult(result):
+            handleIncomingCareActionResult(result)
             return true
         default:
             return false
@@ -162,6 +173,7 @@ extension WorkspaceStore {
         }
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
+            clearCareStateForLockOrPolicy()
             await releaseHeldInputsForHostViewOnly()
         }
     }

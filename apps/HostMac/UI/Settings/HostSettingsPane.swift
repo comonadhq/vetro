@@ -51,7 +51,16 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .general:
             ["Updates", "Check Now", "Beta", "Launch at Startup", "Version"]
         case .permissions:
-            ["Screen Recording", "Accessibility", "Privacy", "Shortcuts", "Gestures", "Mission Control", "Spaces"]
+            [
+                "Screen Recording",
+                "Accessibility",
+                "App Management",
+                "Privacy",
+                "Shortcuts",
+                "Gestures",
+                "Mission Control",
+                "Spaces"
+            ]
         }
     }
 
