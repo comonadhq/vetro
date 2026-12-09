@@ -85,7 +85,11 @@ protocol CareFilePort: Sendable {
         deadline: ContinuousClock.Instant,
         now: @Sendable () -> ContinuousClock.Instant
     ) -> CareDirectorySizeResult
-    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata
+    func readAppBundleMetadata(
+        at bundlePath: String,
+        deadline: ContinuousClock.Instant?,
+        now: @Sendable () -> ContinuousClock.Instant
+    ) -> CareAppBundleMetadata
     func remove(
         at path: String,
         withinRoot rootPath: String,
@@ -97,6 +101,12 @@ protocol CareFilePort: Sendable {
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?
     ) -> Result<URL, CareDenialReason>
+}
+
+extension CareFilePort {
+    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
+        readAppBundleMetadata(at: bundlePath, deadline: nil, now: { ContinuousClock.now })
+    }
 }
 
 struct InertCareFilePort: CareFilePort {
@@ -121,7 +131,11 @@ struct InertCareFilePort: CareFilePort {
         CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
     }
 
-    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
+    func readAppBundleMetadata(
+        at bundlePath: String,
+        deadline _: ContinuousClock.Instant?,
+        now _: @Sendable () -> ContinuousClock.Instant
+    ) -> CareAppBundleMetadata {
         CareAppBundleMetadata(
             name: URL(fileURLWithPath: bundlePath).deletingPathExtension().lastPathComponent,
             bundleID: nil,

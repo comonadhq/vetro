@@ -81,7 +81,7 @@ extension HostUninstall {
         deadline: ContinuousClock.Instant
     ) -> (descriptor: InstalledAppDescriptor, didHitTimeLimit: Bool)? {
         let attrsResult = files.attributes(at: bundlePath, withinRoot: rootPath)
-        let metadata = files.readAppBundleMetadata(at: bundlePath)
+        let metadata = files.readAppBundleMetadata(at: bundlePath, deadline: deadline, now: now)
         let denialReason: CareDenialReason?
         let sizeBytes: UInt64
         var didHitTimeLimit = false
@@ -119,7 +119,10 @@ extension HostUninstall {
         return (descriptor, didHitTimeLimit)
     }
 
-    func evaluateBundle(at rawBundlePath: String) -> Result<EvaluatedAppBundle, HostUninstallRefusal> {
+    func evaluateBundle(
+        at rawBundlePath: String,
+        deadline: ContinuousClock.Instant? = nil
+    ) -> Result<EvaluatedAppBundle, HostUninstallRefusal> {
         let bundlePath = CarePathNormalizer.normalizeAbsolutePath(rawBundlePath)
         if let parts = CarePathNormalizer.components(of: bundlePath),
            parts.first?.lowercased() == "system" {
@@ -135,7 +138,7 @@ extension HostUninstall {
         case let .failure(reason):
             return .failure(HostUninstallRefusal(status: Self.status(for: reason), reason: reason, path: bundlePath))
         case let .success(attrs):
-            let metadata = files.readAppBundleMetadata(at: bundlePath)
+            let metadata = files.readAppBundleMetadata(at: bundlePath, deadline: deadline, now: now)
             let candidate = makeUninstallCandidate(
                 from: attrs,
                 metadata: metadata,

@@ -122,7 +122,7 @@ struct HostUninstall: Sendable {
                 path: bundlePath
             ))
         }
-        switch evaluateBundle(at: bundlePath) {
+        switch evaluateBundle(at: bundlePath, deadline: deadline) {
         case let .failure(refusal):
             return .failure(refusal)
         case let .success(info):

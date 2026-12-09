@@ -1,6 +1,7 @@
 import CapturePipeline
 import CoreProtocol
 import CryptoNoise
+import Darwin
 import Foundation
 import InputEngine
 import NetworkAdapters
@@ -284,7 +285,7 @@ struct HostUninstallTests {
                     current += 1
                     return current
                 }
-                return step <= 2 ? base : base + .seconds(6)
+                return step <= 6 ? base : base + .seconds(6)
             }
         )
         let previewResult = uninstall.buildPreview(
@@ -330,5 +331,42 @@ struct HostUninstallTests {
         #expect(files.readAppBundleMetadata(at: noBinApp.path).isValidAppBundle == false)
         #expect(files.readAppBundleMetadata(at: symBinApp.path).isValidAppBundle == false)
         #expect(files.readAppBundleMetadata(at: fixture.sketchApp.path).isValidAppBundle == true)
+    }
+}
+
+extension HostUninstallTests {
+    @Test("Metadata reader rejects a named pipe Info.plist immediately without blocking")
+    func fifoInfoPlistDoesNotBlockMetadataRead() async throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+
+        let fifoApp = fixture.appsDir.appendingPathComponent("FifoPlist.app", isDirectory: true)
+        let contents = fifoApp.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let plistPath = contents.appendingPathComponent("Info.plist").path
+        #expect(Darwin.mkfifo(plistPath, 0o600) == 0)
+
+        let finished = Mutex(false)
+        let task = Task.detached {
+            let meta = CareFiles().readAppBundleMetadata(at: fifoApp.path)
+            finished.withLock { $0 = true }
+            return meta
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let completedInTime = finished.withLock { $0 }
+        if !completedInTime {
+            let unblocker = Darwin.open(plistPath, O_WRONLY | O_NONBLOCK)
+            if unblocker >= 0 { Darwin.close(unblocker) }
+        }
+        let meta = await task.value
+        #expect(completedInTime)
+        #expect(meta.isValidAppBundle == false)
+
+        let expiredMeta = CareFiles().readAppBundleMetadata(
+            at: fixture.sketchApp.path,
+            deadline: ContinuousClock.now - .seconds(1),
+            now: { ContinuousClock.now }
+        )
+        #expect(expiredMeta.isValidAppBundle == false)
     }
 }

@@ -135,15 +135,27 @@ struct CareFiles: CareFilePort {
         return walkDirectorySize(rootPath: path, deadline: deadline, now: now)
     }
 
-    func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
+    func readAppBundleMetadata(
+        at bundlePath: String,
+        deadline: ContinuousClock.Instant? = nil,
+        now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) -> CareAppBundleMetadata {
         let fallbackName = URL(fileURLWithPath: bundlePath).deletingPathExtension().lastPathComponent
+        if let deadline, now() >= deadline {
+            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+        }
         guard let bundleParts = CarePathNormalizer.components(of: bundlePath),
               case let .success(contentsFD) = Self.openDirectoryNoFollow(components: bundleParts + ["Contents"])
         else {
             return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
         }
         defer { close(contentsFD) }
-        return Self.readAppBundleMetadata(inContentsFD: contentsFD, fallbackName: fallbackName)
+        return Self.readAppBundleMetadata(
+            inContentsFD: contentsFD,
+            fallbackName: fallbackName,
+            deadline: deadline,
+            now: now
+        )
     }
 
     func remove(
@@ -254,10 +266,18 @@ extension CareFiles {
         return .success(currentFD)
     }
 
-    static func readAppBundleMetadata(inContentsFD contentsFD: Int32, fallbackName: String) -> CareAppBundleMetadata {
-        guard let data = readBoundedInfoPlist(inContentsFD: contentsFD),
+    static func readAppBundleMetadata(
+        inContentsFD contentsFD: Int32,
+        fallbackName: String,
+        deadline: ContinuousClock.Instant? = nil,
+        now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) -> CareAppBundleMetadata {
+        guard let data = readBoundedInfoPlist(inContentsFD: contentsFD, deadline: deadline, now: now),
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else {
+            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+        }
+        if let deadline, now() >= deadline {
             return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
         }
         let displayName = (plist["CFBundleDisplayName"] as? String)
@@ -297,8 +317,15 @@ extension CareFiles {
         return isRegular && isExecutable
     }
 
-    static func readBoundedInfoPlist(inContentsFD contentsFD: Int32) -> Data? {
-        let plistFD = openat(contentsFD, "Info.plist", O_RDONLY | O_NOFOLLOW)
+    static func readBoundedInfoPlist(
+        inContentsFD contentsFD: Int32,
+        deadline: ContinuousClock.Instant? = nil,
+        now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) -> Data? {
+        if let deadline, now() >= deadline {
+            return nil
+        }
+        let plistFD = openat(contentsFD, "Info.plist", O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard plistFD >= 0 else {
             return nil
         }
@@ -320,6 +347,9 @@ extension CareFiles {
                 return false
             }
             while totalRead < expectedSize {
+                if let deadline, now() >= deadline {
+                    return false
+                }
                 let readCount = Darwin.read(plistFD, base.advanced(by: totalRead), expectedSize - totalRead)
                 if readCount < 0 {
                     if errno == EINTR {
