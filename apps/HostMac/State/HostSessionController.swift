@@ -170,6 +170,7 @@ final class HostSessionController {
     @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     @ObservationIgnored var cloudflareSignInTask: Task<Void, Never>?
     @ObservationIgnored var cloudflareSignInAttemptID: UUID?
+    @ObservationIgnored var cloudflareSignInOwnedStartEpoch: UInt64?
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var tunnelCongestionTask: Task<Void, Never>?

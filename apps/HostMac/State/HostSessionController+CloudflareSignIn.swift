@@ -66,8 +66,8 @@ extension HostSessionController {
         cloudflareSignInAttemptID = nil
         cloudflareSignInTask?.cancel()
         cloudflareSignInTask = nil
-        cloudflareEpoch &+= 1
-        let cancelEpoch = cloudflareEpoch
+        let shouldTearDownOwnedStartup = cloudflareSignInOwnedStartEpoch.map { $0 == cloudflareEpoch } ?? false
+        cloudflareSignInOwnedStartEpoch = nil
         clearError(in: .tunnel)
         switch cloudflareState.signInState {
         case .awaitingBrowserSignIn, .provisioningTunnel, .failed:
@@ -75,8 +75,12 @@ extension HostSessionController {
         case .signedOut, .running:
             break
         }
-        Task { @MainActor [weak self] in
-            await self?.tearDownCloudflareTunnel(forEpoch: cancelEpoch)
+        if shouldTearDownOwnedStartup {
+            cloudflareEpoch &+= 1
+            let cancelEpoch = cloudflareEpoch
+            Task { @MainActor [weak self] in
+                await self?.tearDownCloudflareTunnel(forEpoch: cancelEpoch)
+            }
         }
     }
 
@@ -323,8 +327,16 @@ extension HostSessionController {
             nil
         }
         let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
-        if let attemptID = request.signInAttemptID, !isSignInAttemptCurrent(attemptID) {
-            throw .connectionClosed
+        if let attemptID = request.signInAttemptID {
+            guard isSignInAttemptCurrent(attemptID) else {
+                throw .connectionClosed
+            }
+            cloudflareSignInOwnedStartEpoch = startEpoch
+        }
+        defer {
+            if cloudflareSignInOwnedStartEpoch == startEpoch {
+                cloudflareSignInOwnedStartEpoch = nil
+            }
         }
         let wsServer = HostDualWebSocketServer(
             arbiter: arbiter,
@@ -341,17 +353,7 @@ extension HostSessionController {
                 startHostingEpoch: startHostingEpoch,
                 attemptID: request.signInAttemptID
             )
-            if let supervisor = cloudflaredSupervisor {
-                await configureCloudflaredSupervisorCallbacks(on: supervisor)
-                route = try await supervisor.startLocallyManagedNamedTunnel(
-                    hostname: request.hostname,
-                    credentials: request.credentials,
-                    loopbackPort: boundPort,
-                    startEpoch: startEpoch
-                )
-            } else {
-                route = request.hostname.transportRoute
-            }
+            route = try await launchLocalTunnelRoute(request, boundPort: boundPort, startEpoch: startEpoch)
             try ensureLocalStartCurrent(
                 startEpoch: startEpoch,
                 startHostingEpoch: startHostingEpoch,
@@ -372,6 +374,23 @@ extension HostSessionController {
 
         publishStartedLocalTunnel(request, route: route, boundPort: boundPort)
         await renewStaleQRCodeOffer()
+    }
+
+    private func launchLocalTunnelRoute(
+        _ request: LocalTunnelStartRequest,
+        boundPort: UInt16,
+        startEpoch: UInt64
+    ) async throws(NetworkAdapterError) -> TransportRoute {
+        guard let supervisor = cloudflaredSupervisor else {
+            return request.hostname.transportRoute
+        }
+        await configureCloudflaredSupervisorCallbacks(on: supervisor)
+        return try await supervisor.startLocallyManagedNamedTunnel(
+            hostname: request.hostname,
+            credentials: request.credentials,
+            loopbackPort: boundPort,
+            startEpoch: startEpoch
+        )
     }
 
     private func persistLocalTunnelConfig(_ request: LocalTunnelStartRequest) throws(NetworkAdapterError) {

@@ -65,4 +65,41 @@ struct HostCloudflareSignInEdgeTests {
         #expect(try configStore.loadConfig() == nil)
         #expect(runner.launches.isEmpty)
     }
+
+    @Test("Cancelling browser sign-in does not tear down an active Quick Tunnel")
+    func cancellingSignInDuringBrowserWaitPreservesActiveQuickTunnel() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(
+            stderrLines: ["INF | https://s13-keep.trycloudflare.com |"]
+        )
+        let gate = HostTestPauseGate()
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: BlockingCloudflaredSignInProvisioner(gate: gate)
+        )
+        try await controller.startHosting()
+        defer { Task { await controller.stopHosting() } }
+
+        let signInTask = Task { @MainActor in
+            await controller.signInToCloudflare(loopbackPort: 0)
+        }
+        await gate.waitUntilPaused()
+
+        let quickRoute = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let quickServer = controller.dualWebSocketServer
+        #expect(quickRoute == .cloudflareQuickTunnel(hostname: "s13-keep.trycloudflare.com"))
+        #expect(controller.cloudflareState.isQuickTunnelEnabled)
+
+        controller.cancelCloudflareSignIn()
+        await gate.release()
+        await signInTask.value
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(controller.cloudflareState.signInState == .signedOut)
+        #expect(controller.cloudflareState.isQuickTunnelEnabled)
+        #expect(controller.cloudflareState.activeRoute == quickRoute)
+        #expect(controller.dualWebSocketServer === quickServer)
+    }
 }

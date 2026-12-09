@@ -270,6 +270,7 @@ extension HostSessionController {
 
     func stopCloudflareTunnel() async {
         cloudflareSignInAttemptID = nil
+        cloudflareSignInOwnedStartEpoch = nil
         cloudflareSignInTask?.cancel()
         cloudflareSignInTask = nil
         cloudflareEpoch &+= 1
