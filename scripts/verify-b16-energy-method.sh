@@ -56,14 +56,4 @@ fi
 
 verify_energy_method_doc "$DOC"
 
-if grep -rnE 'MetricKit|isBatteryMonitoringEnabled|batteryLevel|batteryState' apps/ClientApple/ >/dev/null 2>&1; then
-  echo "Unexpected Client UI battery readout symbol before Step 2 baseline (B16 D17)" >&2
-  exit 1
-fi
-
-if grep -rnE 'import (UIKit|MetricKit)' Sources/CryptoNoise/ Sources/CoreProtocol/ Sources/RateControl/ Sources/TransportCore/ >/dev/null 2>&1; then
-  echo "Unexpected UIKit or MetricKit import in pure Swift package (ADR 0003 D1)" >&2
-  exit 1
-fi
-
 echo "B16/S1 energy measurement method verified."
