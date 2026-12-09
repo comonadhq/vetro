@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "change": "b16-s1-energy-method",
+  "base": "ef8c3a399bc1de337072c0eb90b25c0490a1aaff",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B05.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B11.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B14.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B15.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B16.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B18.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B19.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/index.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "docs/reference/b16-s1-energy-method.md",
+      "obligation": "ENERGY-METHOD-1"
+    },
+    {
+      "path": "scripts/verify-b16-energy-method.sh",
+      "obligation": "ENERGY-METHOD-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Security/FaceIDLockController.swift",
+      "symbol": "FaceIDLockController"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Zero video frames render while the Client privacy lock or privacy blanking is active",
+        "modelRef": "NoVideoRenderedWhileLockedOrBlanked"
+      },
+      {
+        "name": "Privacy blanking completes before any App Switcher snapshot captures a desktop frame",
+        "modelRef": "FaceIDBlanksBeforeSnapshot"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "ENERGY-METHOD-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Fixed B16/S1 physical iPhone energy measurement method verified by scripts/verify-b16-energy-method.sh, alongside M3 plan updates checked by astack check plan --all --strict"
+    },
+    "objects": [
+      {
+        "name": "EnergyMethodDoc",
+        "link": {
+          "path": "docs/reference/b16-s1-energy-method.md",
+          "symbol": "Readout"
+        }
+      },
+      {
+        "name": "EnergyMethodVerification",
+        "link": {
+          "path": "scripts/verify-b16-energy-method.sh",
+          "symbol": "verify_energy_method_doc"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "verify_energy_method_doc",
+        "from": "EnergyMethodDoc",
+        "to": "EnergyMethodVerification",
+        "link": {
+          "path": "scripts/verify-b16-energy-method.sh",
+          "symbol": "verify_energy_method_doc"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Exact 8-field count, unique presence of all 8 field lines, and required Run 1 and Run 2 procedure sections in docs/reference/b16-s1-energy-method.md verified by scripts/verify-b16-energy-method.sh",
+    "laws": [],
+    "typedWitness": "scripts/verify-b16-energy-method.sh"
+  },
+  "abstraction": {
+    "hides": "Fixed physical iPhone setup constraints, untethered energy trace capture steps, and the Step 2 baseline record format behind docs/reference/b16-s1-energy-method.md and scripts/verify-b16-energy-method.sh",
+    "callersKnow": [
+      "docs/reference/b16-s1-energy-method.md holds all 8 required field lines and defines both 60-minute local-network runs",
+      "Zero energy figures exist in the Client UI and zero numeric battery targets or pause wire changes land before Step 2 completes on physical hardware",
+      "M3 plan briefs and index.md reflect all settled owner decisions and unblock B16/S1 while leaving B10.md untouched"
+    ],
+    "deletionTest": "Removing docs/reference/b16-s1-energy-method.md or scripts/verify-b16-energy-method.sh loses the fixed before-and-after physical iPhone method required by B16 D1 and D17 and removes the automated guard on the 8 required fields.",
+    "alternatives": [
+      {
+        "name": "Invent numeric battery targets or merge B16/S1 Step 4 video pause code before running the Step 2 baseline",
+        "rejectedBecause": "B16 D1 and issue #62 forbid setting targets or shipping reduction code before measuring both 60-minute runs on physical hardware"
+      },
+      {
+        "name": "Add an energy or battery readout line to the Client Diagnostics UI",
+        "rejectedBecause": "B16 D17 fixes the readout to iOS battery percent plus an external power trace with zero figures added to the app UI"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Policy.swift",
+          "symbol": "renderVideoPacket"
+        },
+        "modelAction": "ReceiveVideoFrame"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Lifecycle.swift",
+          "symbol": "applyDeactivationPrivacy"
+        },
+        "modelAction": "EnterScenePhase"
+      }
+    ],
+    "omitted": [
+      "Preservation evidence: formal/ClientSecurityAndBillingSafety.tla verifies existing Client privacy-lock video blocking invariants remain unchanged; scripts/verify-b16-energy-method.sh verifies the 8 unique required method fields, both Run 1 and Run 2 procedure sections, and negative controls."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientSecurityAndBillingSafety.tla",
+    "config": "formal/ClientSecurityAndBillingSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two entitlement modes (storeKitManaged, selfBuilt), three tiers, 0 to 2 paired hosts, 0 to 2 StoreKit calls, and three scene phases (active, inactive, background)"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "SelfBuiltNeverCallsStoreKit",
+      "NeverAuthorizesManagedRelay",
+      "FaceIDBlanksBeforeSnapshot",
+      "NoVideoRenderedWhileLockedOrBlanked",
+      "NoInputWhileReadOnlyOrLocked",
+      "NonDestructiveDowngradePreservesReadOnly"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/ClientSecurityAndBillingSafety.tla",
+    "action": "ReceiveVideoFrame",
+    "original": "    /\\ LET allowRender == (~privacyBlanked /\\ ~sessionLocked)\n",
+    "replacement": "    /\\ LET allowRender == TRUE\n",
+    "defect": "Setting allowRender to TRUE in ReceiveVideoFrame renders video frames while the privacy lock or privacy blanking is active, violating NoVideoRenderedWhileLockedOrBlanked",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoVideoRenderedWhileLockedOrBlanked"
+    }
+  },
+  "limits": [
+    "Preservation evidence: this PR changes 0 Swift or Go production files, and formal/ClientSecurityAndBillingSafety.tla confirms existing Client privacy-lock video blocking invariants stay intact.",
+    "scripts/verify-b16-energy-method.sh verifies the 8 unique required method fields, both 60-minute run procedure sections, and missing-field, duplicate-field, and stripped-runs negative controls.",
+    "Actual battery drain measurements and Power Profiler traces require physical iPhone and Mac hardware and are executed by the owner in B16/S1 Step 2 before Step 3 targets and Step 4 pause code."
+  ]
+}
