@@ -94,40 +94,40 @@
   "category": {
     "carrier": {
       "kind": "artifact",
-      "contract": "Fixed B16/S1 physical iPhone energy measurement method and synced M3 plans with zero Client or Host runtime behavior changes before the Step 2 baseline"
+      "contract": "Fixed B16/S1 physical iPhone energy measurement method and synced M3 plans verified by scripts/verify-b16-energy-method.sh with zero Client or Host runtime behavior changes before Step 2"
     },
     "objects": [
       {
-        "name": "FaceIDLockController",
+        "name": "EnergyMethodDoc",
         "link": {
-          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
-          "symbol": "FaceIDLockController"
+          "path": "docs/reference/b16-s1-energy-method.md",
+          "symbol": "Readout"
         }
       },
       {
-        "name": "PrivacySceneState",
+        "name": "EnergyMethodVerification",
         "link": {
-          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
-          "symbol": "PrivacySceneState"
+          "path": "scripts/verify-b16-energy-method.sh",
+          "symbol": "verify_energy_method_doc"
         }
       }
     ],
     "arrows": [
       {
-        "name": "shouldBlockVideoFrames",
-        "from": "FaceIDLockController",
-        "to": "PrivacySceneState",
+        "name": "verify_energy_method_doc",
+        "from": "EnergyMethodDoc",
+        "to": "EnergyMethodVerification",
         "link": {
-          "path": "apps/ClientApple/Security/FaceIDLockController.swift",
-          "symbol": "shouldBlockVideoFrames"
+          "path": "scripts/verify-b16-energy-method.sh",
+          "symbol": "verify_energy_method_doc"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact 8-field count and unique presence of Device, iOS, Transport, Duration, Brightness, Host content, Build, and Readout lines in docs/reference/b16-s1-energy-method.md verified by scripts/verify-b16-energy-method.sh",
+    "equality": "Exact 8-field count, unique presence of all 8 field lines, and required Run 1 and Run 2 procedure sections in docs/reference/b16-s1-energy-method.md verified by scripts/verify-b16-energy-method.sh",
     "laws": [],
-    "typedWitness": "apps/ClientApple/Security/FaceIDLockController.swift"
+    "typedWitness": "scripts/verify-b16-energy-method.sh"
   },
   "abstraction": {
     "hides": "Fixed physical iPhone setup constraints, untethered energy trace capture steps, and the Step 2 baseline record format behind docs/reference/b16-s1-energy-method.md and scripts/verify-b16-energy-method.sh",
@@ -164,7 +164,7 @@
       }
     ],
     "omitted": [
-      "The TLA+ model verifies existing Client privacy-lock video blocking invariants remain unchanged; scripts/verify-b16-energy-method.sh verifies the 8 required method fields, negative controls, zero Client UI energy symbols, and pure package boundaries."
+      "Preservation evidence: formal/ClientSecurityAndBillingSafety.tla verifies existing Client privacy-lock video blocking invariants remain unchanged; scripts/verify-b16-energy-method.sh verifies the 8 unique required method fields, both Run 1 and Run 2 procedure sections, and negative controls."
     ]
   },
   "model": {
@@ -198,8 +198,8 @@
     }
   },
   "limits": [
-    "This PR changes 0 Swift or Go production files and delivers M3 plan sync plus the B16/S1 Step 1 energy measurement method; formal/ClientSecurityAndBillingSafety.tla confirms existing Client privacy-lock video blocking invariants stay intact.",
-    "scripts/verify-b16-energy-method.sh verifies the 8 required method fields, missing-field and duplicate-field negative controls, zero Client battery UI symbols, and pure package boundaries.",
-    "Actual battery drain measurements and power traces require physical iPhone and Mac hardware and are executed by the owner in B16/S1 Step 2 before Step 3 targets and Step 4 pause code."
+    "Preservation evidence: this PR changes 0 Swift or Go production files, and formal/ClientSecurityAndBillingSafety.tla confirms existing Client privacy-lock video blocking invariants stay intact.",
+    "scripts/verify-b16-energy-method.sh verifies the 8 unique required method fields, both 60-minute run procedure sections, and missing-field, duplicate-field, and stripped-runs negative controls.",
+    "Actual battery drain measurements and Power Profiler traces require physical iPhone and Mac hardware and are executed by the owner in B16/S1 Step 2 before Step 3 targets and Step 4 pause code."
   ]
 }
