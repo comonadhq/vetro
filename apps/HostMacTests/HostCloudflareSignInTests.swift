@@ -449,4 +449,39 @@ extension HostCloudflareSignInTests {
         #expect(provisioner.callCount == 1)
         #expect(controller.cloudflareState.activeRoute == .cloudflareNamedTunnel(hostname: provisioned.hostname))
     }
+
+    @Test("Keychain persistence failures surface errors on Access apply and Sign Out instead of being swallowed")
+    func keychainPersistenceFailuresSurfaceErrors() async throws {
+        let jwkFixture = try makeHostES256Fixture(kid: "s9-kc")
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "99999999-aaaa-bbbb-cccc-dddddddddddd",
+            accountTag: "acct-s9",
+            secretByte: 0x79
+        )
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: configStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            jwk: jwkFixture.jwk
+        )
+
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        keychain.setFailOnWrite(true)
+        controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "vetro-aud"
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.applyCloudflareAccessPolicy()
+        }
+        #expect(controller.errorMessage(in: .tunnel) != nil)
+
+        keychain.setFailOnWrite(false)
+        keychain.setFailOnDelete(true)
+        await controller.confirmCloudflareSignOut()
+        #expect(controller.errorMessage(in: .tunnel) != nil)
+        #expect(try configStore.loadLocalCredentials() == provisioned.credentials)
+    }
 }

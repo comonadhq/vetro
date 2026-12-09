@@ -112,7 +112,16 @@ extension HostSessionController {
     func confirmCloudflareSignOut() async {
         cloudflareState.signOutConfirmation = nil
         await stopCloudflareTunnel()
-        try? cloudflareConfigStore?.clear()
+        do {
+            try cloudflareConfigStore?.clear()
+        } catch {
+            lastError = HostErrorNotice(
+                area: .tunnel,
+                message: "Could not remove Cloudflare tunnel credentials from Keychain."
+            )
+            loadSavedCloudflareDraft()
+            return
+        }
         cloudflareState.namedHostname = ""
         cloudflareState.tunnelTokenDraft = ""
         cloudflareState.accessTeamDomain = ""
@@ -346,6 +355,9 @@ extension HostSessionController {
                 startHostingEpoch: startHostingEpoch,
                 attemptID: request.signInAttemptID
             )
+            if persistToKeychain {
+                try persistLocalTunnelConfig(request)
+            }
         } catch {
             await cleanupFailedLocalTunnelStart(
                 wsServer: wsServer,
@@ -356,15 +368,32 @@ extension HostSessionController {
             throw error
         }
 
-        publishStartedLocalTunnel(request, route: route, boundPort: boundPort, persistToKeychain: persistToKeychain)
+        publishStartedLocalTunnel(request, route: route, boundPort: boundPort)
         await renewStaleQRCodeOffer()
+    }
+
+    private func persistLocalTunnelConfig(_ request: LocalTunnelStartRequest) throws(NetworkAdapterError) {
+        guard let store = cloudflareConfigStore else {
+            return
+        }
+        let config = HostCloudflareNamedConfig(
+            hostname: request.hostname.rawValue,
+            loopbackPort: request.loopbackPort,
+            accessTeamDomain: request.accessSnapshot?.teamDomain ?? "",
+            accessAudience: request.accessSnapshot?.audience ?? "",
+            accessAllowedEmails: request.accessSnapshot?.allowedEmails ?? [],
+            tunnelID: request.summary.tunnelID,
+            tunnelName: request.summary.tunnelName,
+            zoneName: request.summary.zoneName,
+            authKind: .localCredentials
+        )
+        try store.save(config: config, localCredentials: request.credentials)
     }
 
     private func publishStartedLocalTunnel(
         _ request: LocalTunnelStartRequest,
         route: TransportRoute,
-        boundPort: UInt16,
-        persistToKeychain: Bool
+        boundPort: UInt16
     ) {
         cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
@@ -375,21 +404,6 @@ extension HostSessionController {
         cloudflareState.statusSummary = "Named: \(request.hostname.rawValue)"
         cloudflareState.savedLocalTunnelSummary = request.summary
         cloudflareState.signInState = .running(request.summary)
-
-        if persistToKeychain, let store = cloudflareConfigStore {
-            let config = HostCloudflareNamedConfig(
-                hostname: request.hostname.rawValue,
-                loopbackPort: request.loopbackPort,
-                accessTeamDomain: request.accessSnapshot?.teamDomain ?? "",
-                accessAudience: request.accessSnapshot?.audience ?? "",
-                accessAllowedEmails: request.accessSnapshot?.allowedEmails ?? [],
-                tunnelID: request.summary.tunnelID,
-                tunnelName: request.summary.tunnelName,
-                zoneName: request.summary.zoneName,
-                authKind: .localCredentials
-            )
-            try? store.save(config: config, localCredentials: request.credentials)
-        }
     }
 
     private func ensureLocalStartCurrent(

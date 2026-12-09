@@ -49,7 +49,7 @@ extension HostSessionController {
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
-        persistUpdatedCloudflareAccessPolicy(snapshot)
+        try persistUpdatedCloudflareAccessPolicy(snapshot)
         if case let .running(summary) = cloudflareState.signInState {
             let updated = CloudflareManagedTunnelSummary(
                 tunnelID: summary.tunnelID,
@@ -99,7 +99,9 @@ extension HostSessionController {
         cloudflareState.accessAllowedEmails = snapshot?.allowedEmails.joined(separator: ", ") ?? ""
     }
 
-    func persistUpdatedCloudflareAccessPolicy(_ snapshot: ValidatedCloudflareAccessSnapshot) {
+    func persistUpdatedCloudflareAccessPolicy(
+        _ snapshot: ValidatedCloudflareAccessSnapshot
+    ) throws(NetworkAdapterError) {
         guard let store = cloudflareConfigStore else {
             return
         }
@@ -110,6 +112,11 @@ extension HostSessionController {
         existing.accessTeamDomain = snapshot.teamDomain
         existing.accessAudience = snapshot.audience
         existing.accessAllowedEmails = snapshot.allowedEmails
-        try? store.saveConfigOnly(existing)
+        do throws(NetworkAdapterError) {
+            try store.saveConfigOnly(existing)
+        } catch {
+            lastError = HostErrorNotice(area: .tunnel, message: "Could not save Cloudflare Access policy to Keychain.")
+            throw error
+        }
     }
 }

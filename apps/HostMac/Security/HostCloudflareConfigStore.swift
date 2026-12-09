@@ -90,6 +90,11 @@ struct HostCloudflareNamedConfig: Codable, Equatable, Sendable {
     }
 }
 
+private struct HostCloudflareLocalTunnelRecord: Codable, Equatable, Sendable {
+    var config: HostCloudflareNamedConfig
+    let credentialsJSON: String
+}
+
 struct HostCloudflareConfigStore: Sendable {
     static let defaultService = "uk.co.comonad.vetro.host.cloudflare"
     static let configAccount = "named-tunnel-config-v1"
@@ -108,6 +113,9 @@ struct HostCloudflareConfigStore: Sendable {
     }
 
     func loadConfig() throws(NetworkAdapterError) -> HostCloudflareNamedConfig? {
+        if let localRecord = try loadLocalRecord() {
+            return localRecord.config
+        }
         guard let data = try backend.readData(service: service, account: Self.configAccount) else {
             return nil
         }
@@ -129,6 +137,14 @@ struct HostCloudflareConfigStore: Sendable {
     }
 
     func loadLocalCredentials() throws(NetworkAdapterError) -> CloudflareTunnelCredentials? {
+        if let localRecord = try loadLocalRecord() {
+            guard case let .success(credentials) = CloudflareTunnelCredentials.decode(
+                from: Data(localRecord.credentialsJSON.utf8)
+            ) else {
+                throw .peerPersistenceFailed("Failed to decode Cloudflare Tunnel credentials")
+            }
+            return credentials
+        }
         guard let data = try backend.readData(service: service, account: Self.localCredentialsAccount) else {
             return nil
         }
@@ -141,7 +157,7 @@ struct HostCloudflareConfigStore: Sendable {
     func save(config: HostCloudflareNamedConfig, tunnelToken: String) throws(NetworkAdapterError) {
         var dashboardConfig = config
         dashboardConfig.authKind = .dashboardToken
-        try saveConfigOnly(dashboardConfig)
+        try writeConfigRecord(dashboardConfig)
         try backend.writeData(Data(tunnelToken.utf8), service: service, account: Self.tokenAccount)
         try backend.deleteData(service: service, account: Self.localCredentialsAccount)
     }
@@ -158,12 +174,45 @@ struct HostCloudflareConfigStore: Sendable {
         } catch {
             throw .peerPersistenceFailed("Failed to encode Cloudflare Tunnel credentials")
         }
-        try saveConfigOnly(localConfig)
-        try backend.writeData(Data(credsJSON.utf8), service: service, account: Self.localCredentialsAccount)
-        try backend.deleteData(service: service, account: Self.tokenAccount)
+        let record = HostCloudflareLocalTunnelRecord(config: localConfig, credentialsJSON: credsJSON)
+        try writeLocalRecord(record)
+        try? backend.deleteData(service: service, account: Self.configAccount)
+        try? backend.deleteData(service: service, account: Self.tokenAccount)
     }
 
     func saveConfigOnly(_ config: HostCloudflareNamedConfig) throws(NetworkAdapterError) {
+        if config.authKind == .localCredentials, var record = try loadLocalRecord() {
+            record.config = config
+            try writeLocalRecord(record)
+            return
+        }
+        try writeConfigRecord(config)
+    }
+
+    func clear() throws(NetworkAdapterError) {
+        try backend.deleteData(service: service, account: Self.localCredentialsAccount)
+        try backend.deleteData(service: service, account: Self.configAccount)
+        try backend.deleteData(service: service, account: Self.tokenAccount)
+    }
+
+    private func loadLocalRecord() throws(NetworkAdapterError) -> HostCloudflareLocalTunnelRecord? {
+        guard let data = try backend.readData(service: service, account: Self.localCredentialsAccount) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(HostCloudflareLocalTunnelRecord.self, from: data)
+    }
+
+    private func writeLocalRecord(_ record: HostCloudflareLocalTunnelRecord) throws(NetworkAdapterError) {
+        let encoded: Data
+        do {
+            encoded = try JSONEncoder().encode(record)
+        } catch {
+            throw .peerPersistenceFailed("Failed to encode Cloudflare local tunnel record")
+        }
+        try backend.writeData(encoded, service: service, account: Self.localCredentialsAccount)
+    }
+
+    private func writeConfigRecord(_ config: HostCloudflareNamedConfig) throws(NetworkAdapterError) {
         let encoded: Data
         do {
             encoded = try JSONEncoder().encode(config)
@@ -171,11 +220,5 @@ struct HostCloudflareConfigStore: Sendable {
             throw .peerPersistenceFailed("Failed to encode Cloudflare Named Tunnel configuration")
         }
         try backend.writeData(encoded, service: service, account: Self.configAccount)
-    }
-
-    func clear() throws(NetworkAdapterError) {
-        try backend.deleteData(service: service, account: Self.configAccount)
-        try backend.deleteData(service: service, account: Self.tokenAccount)
-        try backend.deleteData(service: service, account: Self.localCredentialsAccount)
     }
 }
