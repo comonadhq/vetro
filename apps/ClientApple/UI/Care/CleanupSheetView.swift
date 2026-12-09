@@ -16,6 +16,9 @@ struct CleanupSheetView: View {
                 if store.careState.isLoading {
                     loadingSection
                 } else if let preview = store.careState.cleanupPreview {
+                    if let message = store.careState.statusMessage {
+                        previewStatusBannerSection(message: message)
+                    }
                     previewSummarySection(preview)
                     previewEntriesSection(preview)
                     if !preview.skippedEntries.isEmpty || preview.omittedSkippedCount > 0 {
@@ -133,10 +136,24 @@ struct CleanupSheetView: View {
         }
     }
 
-    private func resultSection(message: String) -> some View {
-        KitSection(header: "Result") {
+    private func previewStatusBannerSection(message: String) -> some View {
+        KitSection(header: "Notice") {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "checkmark.circle.fill", tint: .green),
+                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                title: message
+            )
+            .accessibilityIdentifier("care.cleanup.statusBanner")
+        }
+    }
+
+    private func resultSection(message: String) -> some View {
+        let isSuccess = store.careState.lastResult?.status == .done
+        return KitSection(header: isSuccess ? "Result" : "Notice") {
+            KitRow(
+                glyph: KitRowGlyph(
+                    systemImage: isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                    tint: isSuccess ? .green : .orange
+                ),
                 title: message
             )
             KitActionRow(title: "Scan Again") {

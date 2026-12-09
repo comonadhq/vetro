@@ -22,11 +22,14 @@ struct RemoveAppSheetView: View {
                 if store.careState.isLoading {
                     loadingSection
                 } else if let preview {
+                    if let message = store.careState.statusMessage {
+                        resultBannerSection(message: message, isWarning: true)
+                    }
                     uninstallPreviewSection(preview)
                     uninstallActionsSection(preview)
                 } else {
                     if let message = store.careState.statusMessage {
-                        resultBannerSection(message: message)
+                        resultBannerSection(message: message, isWarning: store.careState.lastResult == nil)
                     }
                     appListSection
                 }
@@ -105,12 +108,16 @@ struct RemoveAppSheetView: View {
         }
     }
 
-    private func resultBannerSection(message: String) -> some View {
-        KitSection(header: "Result") {
+    private func resultBannerSection(message: String, isWarning: Bool = false) -> some View {
+        KitSection(header: isWarning ? "Notice" : "Result") {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "info.circle", tint: .blue),
+                glyph: KitRowGlyph(
+                    systemImage: isWarning ? "exclamationmark.triangle.fill" : "info.circle",
+                    tint: isWarning ? .orange : .blue
+                ),
                 title: message
             )
+            .accessibilityIdentifier("care.uninstall.statusBanner")
         }
     }
 

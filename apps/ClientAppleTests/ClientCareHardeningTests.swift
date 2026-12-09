@@ -1,7 +1,9 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 extension ClientCareTests {
@@ -266,5 +268,94 @@ extension ClientCareTests {
         })
 
         await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Failed confirm send renders the error banner beside the retained preview in both care sheets")
+    func failedConfirmSendShowsErrorBannerBesideRetainedPreview() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+
+        let cleanupReq = try #require(await store.openCleanupSheet())
+        let cleanupID = UUID()
+        let cleanupPreview = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: cleanupReq,
+            previewID: cleanupID,
+            path: "~/Library/Caches/com.example/retry.bin",
+            sizeBytes: 2048
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(cleanupPreview)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == cleanupID
+        }
+        await transport.failNextSend()
+        #expect(await store.confirmCleanupPreview(previewID: cleanupID) == nil)
+        let cleanupStrings = try renderedAccessibilityStrings(
+            for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
+        )
+        #expect(cleanupStrings.contains { $0.contains("Space to Free") })
+        #expect(cleanupStrings.contains { $0.contains("Could not send request to this Mac.") })
+
+        _ = try #require(await store.openRemoveAppSheet())
+        let sketch = try InstalledAppDescriptor(
+            name: "Sketch",
+            bundleID: "com.bohemiancoding.sketch3",
+            bundlePath: "/Applications/Sketch.app",
+            sizeBytes: 120_000_000,
+            denialReason: nil
+        )
+        let uninstallReq = try #require(await store.requestUninstallPreview(for: sketch))
+        let uninstallID = UUID()
+        let uninstallPreview = try ClientCareTestSupport.makeSketchUninstallPreview(
+            requestID: uninstallReq,
+            previewID: uninstallID
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(uninstallPreview)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.uninstallPreview?.previewID == uninstallID
+        }
+        await transport.failNextSend()
+        #expect(await store.confirmUninstallPreview(previewID: uninstallID) == nil)
+        let uninstallStrings = try renderedAccessibilityStrings(
+            for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {}
+        )
+        #expect(uninstallStrings.contains { $0.contains("Sketch") })
+        #expect(uninstallStrings.contains { $0.contains("Could not send request to this Mac.") })
+
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func renderedAccessibilityStrings(for view: some View) throws -> [String] {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        )
+        let controller = UIHostingController(rootView: view)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let hostedView = try #require(controller.view)
+        hostedView.setNeedsLayout()
+        hostedView.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        var strings: [String] = []
+        collectAccessibilityStrings(from: hostedView, into: &strings)
+        window.isHidden = true
+        return strings
+    }
+
+    private func collectAccessibilityStrings(from object: Any, into results: inout [String]) {
+        if let view = object as? UIView {
+            if let label = view.accessibilityLabel { results.append(label) }
+            if let id = view.accessibilityIdentifier { results.append(id) }
+            if let elements = view.accessibilityElements {
+                for element in elements { collectAccessibilityStrings(from: element, into: &results) }
+            }
+            for subview in view.subviews { collectAccessibilityStrings(from: subview, into: &results) }
+        } else if let obj = object as? NSObject {
+            if let label = obj.accessibilityLabel { results.append(label) }
+            if let value = obj.accessibilityValue { results.append(value) }
+            if let elements = obj.accessibilityElements {
+                for element in elements { collectAccessibilityStrings(from: element, into: &results) }
+            }
+        }
     }
 }
