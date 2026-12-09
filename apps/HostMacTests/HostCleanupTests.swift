@@ -376,6 +376,36 @@ extension HostCleanupTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("Concurrent replacement before unlink is restored intact and refused by staged remove")
+    func concurrentReplacementBeforeUnlinkIsRestoredAndNotDeleted() throws {
+        let fixture = try makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let targetPath = CareFiles.canonicalRealPath(fixture.cacheFile.path)
+        let rootPath = CareFiles.canonicalRealPath(fixture.cachesDir.path)
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+
+        let stagedFiles = CareFiles(onBeforeRemoveUnlink: {
+            let replacement = fixture.cacheFile.deletingLastPathComponent().appendingPathComponent("swap.tmp")
+            try? Data("UNPREVIEWED-REPLACEMENT".utf8).write(to: replacement)
+            _ = Darwin.rename(replacement.path, targetPath)
+        })
+
+        let result = stagedFiles.remove(
+            at: targetPath,
+            withinRoot: rootPath,
+            expectedIdentity: initialAttrs.identity
+        )
+        if case .failure(.disappeared) = result {
+        } else {
+            Issue.record("Expected .failure(.disappeared), got \(result)")
+        }
+        #expect(try String(contentsOf: fixture.cacheFile, encoding: .utf8) == "UNPREVIEWED-REPLACEMENT")
+        let remainingNames = try FileManager.default.contentsOfDirectory(
+            atPath: fixture.cacheFile.deletingLastPathComponent().path
+        )
+        #expect(!remainingNames.contains { $0.hasPrefix(".vetro-care-stage-") })
+    }
 }
 
 private extension HostCleanupTests {

@@ -3,13 +3,18 @@ import Darwin
 import Foundation
 
 struct CareFiles: CareFilePort {
-    private static let restrictedFlagMask: UInt32 = 0x0008_0000 | UInt32(SF_IMMUTABLE) | UInt32(UF_IMMUTABLE)
-    private static let maxInfoPlistBytes = 1_048_576
+    static let restrictedFlagMask: UInt32 = 0x0008_0000 | UInt32(SF_IMMUTABLE) | UInt32(UF_IMMUTABLE)
+    static let maxInfoPlistBytes = 1_048_576
 
     private let trashDirectoryOverride: URL?
+    private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
 
-    init(trashDirectoryOverride: URL? = nil) {
+    init(
+        trashDirectoryOverride: URL? = nil,
+        onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil
+    ) {
         self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
+        self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
     }
 
     static func canonicalRealPath(_ path: String) -> String {
@@ -191,10 +196,12 @@ struct CareFiles: CareFilePort {
                 return .failure(.disappeared)
             }
         }
-        guard unlinkat(parentFD, leafName, 0) == 0 else {
-            return .failure(Self.mapErrno(errno))
-        }
-        return .success(())
+        onBeforeRemoveUnlink?()
+        return stageAndRemoveRegularFile(
+            in: parentFD,
+            leafName: leafName,
+            expectedIdentity: expectedIdentity
+        )
     }
 
     func trash(
@@ -227,7 +234,7 @@ struct CareFiles: CareFilePort {
     }
 }
 
-private extension CareFiles {
+extension CareFiles {
     static func openDirectoryNoFollow(at path: String) -> Result<Int32, CareDenialReason> {
         guard let parts = CarePathNormalizer.components(of: path) else {
             return .failure(.outsideAllowlist)
