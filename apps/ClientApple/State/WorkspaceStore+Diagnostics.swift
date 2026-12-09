@@ -129,6 +129,10 @@ extension WorkspaceStore {
         }
     }
 
+    var preferRemoteOverLocalNetwork: Bool {
+        lastNetworkPathSnapshot.map { $0.isSatisfied && $0.kind == .cellular } ?? false
+    }
+
     func validatePreDialTierAccess(
         record: PairedHostRecord,
         preferredRoute: TransportRoute?
@@ -140,12 +144,18 @@ extension WorkspaceStore {
             }
             return
         }
+        let preferRemote = preferRemoteOverLocalNetwork
         let fingerprint = String(record.publicKeyHex.prefix(16))
-        guard !discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) else {
+        if !preferRemote,
+           discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             return
         }
+        let candidateRoutes = ClientRouteDialer.initialDialCandidateRoutes(
+            from: record.parsedRoutes,
+            preferRemoteOverLocalNetwork: preferRemote
+        )
         var firstDenial: RouteDenial?
-        for route in record.parsedRoutes {
+        for route in candidateRoutes {
             switch access(to: record, over: route) {
             case .allowed:
                 return
@@ -252,9 +262,6 @@ extension WorkspaceStore {
         token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
         let dialer = makeRouteDialer(dials: transport.dials)
-        let preferRemoteOverLocalNetwork = lastNetworkPathSnapshot.map {
-            $0.isSatisfied && $0.kind == .cellular
-        } ?? false
         let context = InitialDialContext(
             transport: transport,
             record: record,

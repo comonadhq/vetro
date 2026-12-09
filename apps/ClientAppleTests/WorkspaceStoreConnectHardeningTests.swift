@@ -175,6 +175,54 @@ struct WorkspaceStoreConnectHardeningTests {
         #expect(probeObservedCancel.withLock { $0 } == true)
     }
 
+    @Test("Cellular preflight rejects Free target with only Cloudflare candidates before disconnecting active session")
+    func cellularPreflightRejectsFreeCloudflareTargetBeforeDisconnectingActiveSession() async throws {
+        let firstTransport = try GatedCloseSessionTransport(hostName: "Host A")
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Host B")
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let freeAdapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: CountingStoreKitClient()
+        )
+        let store = makeStore(
+            keychain: keychain,
+            hostStore: hostStore,
+            transports: [firstTransport, secondTransport],
+            entitlementAdapter: freeAdapter
+        )
+        await store.refreshEntitlement()
+        let hostA = makeHost("Host A", endpoints: ["lan://127.0.0.1:54321"])
+        let hostB = makeHost("Host B", endpoints: ["lan://192.168.1.20:54321", "cf://host-b.example.com"])
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: hostA)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
+        store.setDiscoveredHostsForTesting([
+            DiscoveredLocalHost(
+                serviceName: "Host B",
+                domain: "local.",
+                hostPublicKeyFingerprint: String(hostB.publicKeyHex.prefix(16)),
+                port: 54321,
+                endpoint: .hostPort(host: "192.168.1.20", port: 54321)
+            )
+        ])
+
+        await #expect(throws: ClientPairingError.routeNeedsPersonal(.cloudflareTunnel)) {
+            try await store.connect(to: hostB)
+        }
+        #expect(await firstTransport.closeCompleted == false)
+        #expect(await secondTransport.connectCallCount == 0)
+        #expect(store.connectionState.isConnected)
+        #expect(store.activeConnectedHostPublicKeyHex == hostA.publicKeyHex)
+        #expect(store.upgradePromptReason == .cloudflareTunnel)
+        await store.disconnect(reason: "test cleanup")
+    }
+
     private func makeStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,

@@ -89,16 +89,25 @@ extension ClientRouteDialer {
         }
     }
 
+    static func initialDialCandidateRoutes(
+        from routes: [TransportRoute],
+        preferRemoteOverLocalNetwork: Bool
+    ) -> [TransportRoute] {
+        if preferRemoteOverLocalNetwork,
+           routes.contains(where: { !$0.isLocalNetwork }) {
+            return routes.filter { !$0.isLocalNetwork }
+        }
+        return routes
+    }
+
     private func dialRecordedRoutes(
         _ routes: [TransportRoute],
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
-        let candidateRoutes: [TransportRoute] = if context.preferRemoteOverLocalNetwork,
-                                                   routes.contains(where: { !$0.isLocalNetwork }) {
-            routes.filter { !$0.isLocalNetwork }
-        } else {
-            routes
-        }
+        let candidateRoutes = Self.initialDialCandidateRoutes(
+            from: routes,
+            preferRemoteOverLocalNetwork: context.preferRemoteOverLocalNetwork
+        )
         var lastError: Error?
         var routeDenial: RouteDenial?
         for route in candidateRoutes {
