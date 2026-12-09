@@ -75,7 +75,7 @@ extension HostUninstallTests {
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity
         )
-        if case .failure(.disappeared) = result {
+        if case let .failure(error) = result, error.reason == .disappeared {
         } else {
             Issue.record("Expected .failure(.disappeared), got \(result)")
         }

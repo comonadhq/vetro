@@ -81,9 +81,8 @@ struct HostCleanup: Sendable {
         targets: [CareCleanupTargetItem],
         requestID: UUID,
         previewID: UUID,
-        authorizeMutation: @Sendable (() -> Result<Void, CareDenialReason>) -> Result<Void, CareDenialReason>? = {
-            $0()
-        }
+        authorizeMutation: @Sendable (() -> Result<Void, CareFileMutationError>)
+            -> Result<Void, CareFileMutationError>? = { $0() }
     ) -> HostCleanupConfirmOutcome {
         var tracker = CleanupConfirmTracker()
         var revoked = false
@@ -155,7 +154,7 @@ private extension HostCleanup {
     func confirmSingleTarget(
         _ target: CareCleanupTargetItem,
         tracker: inout CleanupConfirmTracker,
-        authorizeMutation: @Sendable (() -> Result<Void, CareDenialReason>) -> Result<Void, CareDenialReason>?
+        authorizeMutation: @Sendable (() -> Result<Void, CareFileMutationError>) -> Result<Void, CareFileMutationError>?
     ) -> Bool {
         let rootPath = rootPath(for: target.category)
         switch files.attributes(at: target.canonicalPath, withinRoot: rootPath) {
@@ -182,8 +181,11 @@ private extension HostCleanup {
                 switch removeResult {
                 case .success:
                     tracker.recordRemoved(path: target.displayPath, bytes: attrs.sizeBytes)
-                case let .failure(reason):
-                    tracker.recordSkip(path: target.displayPath, reason: reason)
+                case let .failure(error):
+                    tracker.recordSkip(path: target.displayPath, reason: error.reason)
+                    if let recoveryPath = error.recoveryPath {
+                        tracker.denials.append(CareAuditDenial(path: recoveryPath, reason: "rollback_recovered"))
+                    }
                 }
                 return true
             case .allow(.trashAppBundle):

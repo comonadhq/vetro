@@ -162,9 +162,8 @@ struct HostUninstall: Sendable {
         target: CareUninstallTargetItem,
         requestID: UUID,
         previewID: UUID,
-        authorizeMutation: @Sendable (() -> Result<URL, CareDenialReason>) -> Result<URL, CareDenialReason>? = {
-            $0()
-        }
+        authorizeMutation: @Sendable (() -> Result<URL, CareFileMutationError>)
+            -> Result<URL, CareFileMutationError>? = { $0() }
     ) -> HostUninstallConfirmOutcome {
         switch evaluateBundle(at: target.bundlePath) {
         case let .failure(refusal):
@@ -194,35 +193,30 @@ struct HostUninstall: Sendable {
                     expectedBundleID: target.bundleID
                 )
             }) else {
-                return makeRefusalConfirm(
-                    requestID: requestID,
-                    previewID: previewID,
-                    refusal: HostUninstallRefusal(
-                        status: .refusedViewOnly,
-                        reason: .permissionDenied,
-                        path: target.bundlePath
-                    )
+                let refusal = HostUninstallRefusal(
+                    status: .refusedViewOnly,
+                    reason: .permissionDenied,
+                    path: target.bundlePath
                 )
+                return makeRefusalConfirm(requestID: requestID, previewID: previewID, refusal: refusal)
             }
             switch trashResult {
             case let .success(trashedURL):
-                let result = makeSuccessResult(
-                    requestID: requestID,
-                    previewID: previewID,
-                    freedBytes: 0
-                )
+                let result = makeSuccessResult(requestID: requestID, previewID: previewID, freedBytes: 0)
                 return HostUninstallConfirmOutcome(
                     result: result,
                     trashedURL: trashedURL,
                     paths: [target.bundlePath],
                     denials: []
                 )
-            case let .failure(reason):
-                let status: CareActionStatus = reason == .permissionDenied ? .refusedPolicy : .failed
+            case let .failure(error):
+                let status: CareActionStatus = error.reason == .permissionDenied ? .refusedPolicy : .failed
+                let refusal = HostUninstallRefusal(status: status, reason: error.reason, path: target.bundlePath)
                 return makeRefusalConfirm(
                     requestID: requestID,
                     previewID: previewID,
-                    refusal: HostUninstallRefusal(status: status, reason: reason, path: target.bundlePath)
+                    refusal: refusal,
+                    recoveryPath: error.recoveryPath
                 )
             }
         }
@@ -282,7 +276,8 @@ private extension HostUninstall {
     func makeRefusalConfirm(
         requestID: UUID,
         previewID: UUID,
-        refusal: HostUninstallRefusal
+        refusal: HostUninstallRefusal,
+        recoveryPath: String? = nil
     ) -> HostUninstallConfirmOutcome {
         let skipped = (try? CareSkippedEntry(path: refusal.path, reason: refusal.reason)).map { [$0] } ?? []
         let result: CareActionResult
@@ -297,15 +292,18 @@ private extension HostUninstall {
         } catch {
             preconditionFailure("Uninstall refusal CareActionResult failed validation: \(error)")
         }
-        let denial = CareAuditDenial(
+        var denials = [CareAuditDenial(
             path: refusal.path,
             reason: CareAuditFormatter.denialReasonLabel(refusal.reason)
-        )
+        )]
+        if let recoveryPath {
+            denials.append(CareAuditDenial(path: recoveryPath, reason: "rollback_recovered"))
+        }
         return HostUninstallConfirmOutcome(
             result: result,
             trashedURL: nil,
             paths: [refusal.path],
-            denials: [denial]
+            denials: denials
         )
     }
 

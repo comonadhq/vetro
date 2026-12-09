@@ -7,6 +7,16 @@ struct CareFileIdentity: Equatable, Hashable, Sendable {
     let inode: UInt64
 }
 
+struct CareFileMutationError: Error, Equatable, Sendable {
+    let reason: CareDenialReason
+    let recoveryPath: String?
+
+    init(_ reason: CareDenialReason, recoveryPath: String? = nil) {
+        self.reason = reason
+        self.recoveryPath = recoveryPath
+    }
+}
+
 struct CareFileAttributes: Equatable, Sendable {
     let candidatePath: String
     let resolvedPath: String
@@ -123,14 +133,14 @@ protocol CareFilePort: Sendable {
         at path: String,
         withinRoot rootPath: String,
         expectedIdentity: CareFileIdentity?
-    ) -> Result<Void, CareDenialReason>
+    ) -> Result<Void, CareFileMutationError>
     func trash(
         at path: String,
         expectedIdentity: CareFileIdentity?,
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?,
         expectedBundleID: String?
-    ) -> Result<URL, CareDenialReason>
+    ) -> Result<URL, CareFileMutationError>
 }
 
 extension CareFilePort {
@@ -143,7 +153,7 @@ extension CareFilePort {
         expectedIdentity: CareFileIdentity?,
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?
-    ) -> Result<URL, CareDenialReason> {
+    ) -> Result<URL, CareFileMutationError> {
         trash(
             at: path,
             expectedIdentity: expectedIdentity,
@@ -192,8 +202,8 @@ struct InertCareFilePort: CareFilePort {
         at _: String,
         withinRoot _: String,
         expectedIdentity _: CareFileIdentity?
-    ) -> Result<Void, CareDenialReason> {
-        .failure(.permissionDenied)
+    ) -> Result<Void, CareFileMutationError> {
+        .failure(CareFileMutationError(.permissionDenied))
     }
 
     func trash(
@@ -202,7 +212,7 @@ struct InertCareFilePort: CareFilePort {
         withinRoot _: String?,
         expectedRootIdentity _: CareFileIdentity?,
         expectedBundleID _: String?
-    ) -> Result<URL, CareDenialReason> {
-        .failure(.permissionDenied)
+    ) -> Result<URL, CareFileMutationError> {
+        .failure(CareFileMutationError(.permissionDenied))
     }
 }

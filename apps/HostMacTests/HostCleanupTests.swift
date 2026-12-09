@@ -217,7 +217,7 @@ struct HostCleanupTests {
         let result = CareFiles().remove(at: targetPath, withinRoot: rootPath)
 
         var deniedAsSymlink = false
-        if case .failure(.symlink) = result {
+        if case let .failure(error) = result, error.reason == .symlink {
             deniedAsSymlink = true
         }
         #expect(deniedAsSymlink)
@@ -411,7 +411,7 @@ extension HostCleanupTests {
             withinRoot: rootPath,
             expectedIdentity: initialAttrs.identity
         )
-        if case .failure(.disappeared) = result {
+        if case let .failure(error) = result, error.reason == .disappeared {
         } else {
             Issue.record("Expected .failure(.disappeared), got \(result)")
         }

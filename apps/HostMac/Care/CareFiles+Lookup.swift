@@ -1,0 +1,189 @@
+import CoreProtocol
+import Darwin
+import Foundation
+
+extension CareFiles {
+    static func openVerifiedTrashParent(
+        path: String,
+        withinRoot rootPath: String?,
+        expectedRootIdentity: CareFileIdentity?
+    ) -> Result<(parentFD: Int32, bundleName: String), CareDenialReason> {
+        guard let rootPath,
+              let rootParts = CarePathNormalizer.components(of: rootPath),
+              let targetParts = CarePathNormalizer.components(of: path),
+              CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
+              let bundleName = targetParts.last
+        else {
+            return .failure(.outsideAllowlist)
+        }
+        let rootFD: Int32
+        switch openDirectoryNoFollow(components: rootParts) {
+        case let .success(opened):
+            rootFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        var rootStat = stat()
+        guard fstat(rootFD, &rootStat) == 0, (rootStat.st_mode & S_IFMT) == S_IFDIR else {
+            close(rootFD)
+            return .failure(.symlink)
+        }
+        if let expectedRootIdentity {
+            let liveRootID = CareFileIdentity(device: UInt64(rootStat.st_dev), inode: UInt64(rootStat.st_ino))
+            guard liveRootID == expectedRootIdentity else {
+                close(rootFD)
+                return .failure(.symlink)
+            }
+        }
+        let relativeParent = Array(targetParts[rootParts.count ..< (targetParts.count - 1)])
+        switch openRelativeDirectoryNoFollow(
+            from: rootFD,
+            relativeComponents: relativeParent,
+            closeStartOnExit: true
+        ) {
+        case let .success(parentFD):
+            return .success((parentFD, bundleName))
+        case let .failure(reason):
+            return .failure(reason)
+        }
+    }
+
+    static func openVerifiedDescendantDirectory(
+        rootComponents: [String],
+        relativeComponents: [String]
+    ) -> Result<Int32, CareDenialReason> {
+        let rootFD: Int32
+        switch openDirectoryNoFollow(components: rootComponents) {
+        case let .success(opened):
+            rootFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        return openRelativeDirectoryNoFollow(
+            from: rootFD,
+            relativeComponents: relativeComponents,
+            closeStartOnExit: true
+        )
+    }
+
+    static func openRelativeDirectoryNoFollow(
+        from startFD: Int32,
+        relativeComponents: [String],
+        closeStartOnExit: Bool
+    ) -> Result<Int32, CareDenialReason> {
+        var currentFD = startFD
+        var ownsCurrent = closeStartOnExit
+        for component in relativeComponents {
+            let nextFD = openat(currentFD, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            guard nextFD >= 0 else {
+                let err = errno
+                var compStat = stat()
+                let isSymlink = fstatat(currentFD, component, &compStat, AT_SYMLINK_NOFOLLOW) == 0
+                    && (compStat.st_mode & S_IFMT) == S_IFLNK
+                if ownsCurrent { close(currentFD) }
+                return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
+            }
+            if ownsCurrent { close(currentFD) }
+            currentFD = nextFD
+            ownsCurrent = true
+        }
+        return .success(currentFD)
+    }
+
+    static func readAttributes(
+        in parentFD: Int32,
+        leafName: String,
+        candidatePath: String
+    ) -> Result<CareFileAttributes, CareDenialReason> {
+        var fileStat = stat()
+        guard fstatat(parentFD, leafName, &fileStat, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return .failure(mapErrno(errno))
+        }
+        let mode = fileStat.st_mode & S_IFMT
+        let isSymlink = mode == S_IFLNK
+        let isRegularFile = mode == S_IFREG
+        let isDirectory = mode == S_IFDIR
+        let isRestricted = (fileStat.st_flags & restrictedFlagMask) != 0
+        let identity = CareFileIdentity(device: UInt64(fileStat.st_dev), inode: UInt64(fileStat.st_ino))
+        if isSymlink {
+            return .success(CareFileAttributes(
+                candidatePath: candidatePath,
+                resolvedPath: candidatePath,
+                identity: identity,
+                sizeBytes: 0,
+                isRegularFile: false,
+                isDirectory: false,
+                isSymlink: true,
+                hasSymlinkAncestor: false,
+                isRestricted: isRestricted,
+                isReadableAndWritable: false,
+                isWritable: false
+            ))
+        }
+        let parentWritable = faccessat(parentFD, ".", W_OK | X_OK, 0) == 0
+        let selfWritable = faccessat(parentFD, leafName, W_OK, 0) == 0
+        let selfReadable = faccessat(parentFD, leafName, R_OK, 0) == 0
+        let resolvedParent = pathForOpenDescriptor(parentFD)
+            ?? URL(fileURLWithPath: candidatePath).deletingLastPathComponent().path
+        let resolvedPath = CarePathNormalizer.join(resolvedParent, leafName)
+        let sizeBytes = isRegularFile ? UInt64(max(0, fileStat.st_size)) : 0
+        return .success(CareFileAttributes(
+            candidatePath: candidatePath,
+            resolvedPath: resolvedPath,
+            identity: identity,
+            sizeBytes: sizeBytes,
+            isRegularFile: isRegularFile,
+            isDirectory: isDirectory,
+            isSymlink: false,
+            hasSymlinkAncestor: false,
+            isRestricted: isRestricted,
+            isReadableAndWritable: selfReadable && selfWritable && parentWritable,
+            isWritable: selfWritable && parentWritable
+        ))
+    }
+
+    static func pathForOpenDescriptor(_ fd: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(fd, F_GETPATH, &buffer) == 0 else {
+            return nil
+        }
+        return buffer.withUnsafeBufferPointer { ptr in
+            ptr.baseAddress.map { String(cString: $0) }
+        }
+    }
+
+    static func resolveRealPath(of path: String) -> String? {
+        guard let resolved = realpath(path, nil) else {
+            return nil
+        }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    static func mapErrno(_ code: Int32) -> CareDenialReason {
+        switch code {
+        case ENOENT: .disappeared
+        case EACCES, EPERM, EROFS: .permissionDenied
+        case ELOOP: .symlink
+        case EISDIR, ENOTDIR: .notRegularFile
+        default: .removalFailed
+        }
+    }
+
+    static func mapCocoaError(_ error: NSError) -> CareDenialReason {
+        if error.domain == NSCocoaErrorDomain {
+            switch error.code {
+            case NSFileReadNoPermissionError, NSFileWriteNoPermissionError, NSFileWriteVolumeReadOnlyError:
+                return .permissionDenied
+            case NSFileNoSuchFileError, NSFileReadNoSuchFileError:
+                return .disappeared
+            default:
+                return .removalFailed
+            }
+        }
+        if error.domain == NSPOSIXErrorDomain {
+            return mapErrno(Int32(error.code))
+        }
+        return .removalFailed
+    }
+}

@@ -9,12 +9,14 @@ struct CareFiles: CareFilePort {
     private let trashDirectoryOverride: URL?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
+    let onBeforeStageRestore: (@Sendable () -> Void)?
     private let readDirectoryEntry: @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>?
 
     init(
         trashDirectoryOverride: URL? = nil,
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
+        onBeforeStageRestore: (@Sendable () -> Void)? = nil,
         readDirectoryEntry: @escaping @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = {
             readdir($0)
         }
@@ -22,6 +24,7 @@ struct CareFiles: CareFilePort {
         self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
+        self.onBeforeStageRestore = onBeforeStageRestore
         self.readDirectoryEntry = readDirectoryEntry
     }
 
@@ -179,41 +182,41 @@ struct CareFiles: CareFilePort {
         at path: String,
         withinRoot rootPath: String,
         expectedIdentity: CareFileIdentity? = nil
-    ) -> Result<Void, CareDenialReason> {
+    ) -> Result<Void, CareFileMutationError> {
         guard let rootParts = CarePathNormalizer.components(of: rootPath),
               let targetParts = CarePathNormalizer.components(of: path),
               CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
               let leafName = targetParts.last
         else {
-            return .failure(.outsideAllowlist)
+            return .failure(CareFileMutationError(.outsideAllowlist))
         }
         let parentFD: Int32
         switch Self.openDirectoryNoFollow(components: Array(targetParts.dropLast())) {
         case let .success(opened):
             parentFD = opened
         case let .failure(reason):
-            return .failure(reason)
+            return .failure(CareFileMutationError(reason))
         }
         defer { close(parentFD) }
 
         var leafStat = stat()
         guard fstatat(parentFD, leafName, &leafStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return .failure(Self.mapErrno(errno))
+            return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
         let leafMode = leafStat.st_mode & S_IFMT
         if leafMode == S_IFLNK {
-            return .failure(.symlink)
+            return .failure(CareFileMutationError(.symlink))
         }
         guard leafMode == S_IFREG else {
-            return .failure(.notRegularFile)
+            return .failure(CareFileMutationError(.notRegularFile))
         }
         guard (leafStat.st_flags & Self.restrictedFlagMask) == 0 else {
-            return .failure(.systemProtected)
+            return .failure(CareFileMutationError(.systemProtected))
         }
         if let expectedIdentity {
             let liveIdentity = CareFileIdentity(device: UInt64(leafStat.st_dev), inode: UInt64(leafStat.st_ino))
             guard liveIdentity == expectedIdentity else {
-                return .failure(.disappeared)
+                return .failure(CareFileMutationError(.disappeared))
             }
         }
         onBeforeRemoveUnlink?()
@@ -230,7 +233,7 @@ struct CareFiles: CareFilePort {
         withinRoot rootPath: String? = nil,
         expectedRootIdentity: CareFileIdentity? = nil,
         expectedBundleID: String? = nil
-    ) -> Result<URL, CareDenialReason> {
+    ) -> Result<URL, CareFileMutationError> {
         let parentFD: Int32
         let bundleName: String
         switch Self.openVerifiedTrashParent(
@@ -242,18 +245,18 @@ struct CareFiles: CareFilePort {
             parentFD = opened.parentFD
             bundleName = opened.bundleName
         case let .failure(reason):
-            return .failure(reason)
+            return .failure(CareFileMutationError(reason))
         }
         defer { close(parentFD) }
 
         var initialStat = stat()
         guard fstatat(parentFD, bundleName, &initialStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return .failure(Self.mapErrno(errno))
+            return .failure(CareFileMutationError(Self.mapErrno(errno)))
         }
         if let expectedIdentity {
             let liveID = CareFileIdentity(device: UInt64(initialStat.st_dev), inode: UInt64(initialStat.st_ino))
             guard liveID == expectedIdentity else {
-                return .failure(.disappeared)
+                return .failure(CareFileMutationError(.disappeared))
             }
         }
         onBeforeTrashStage?()
