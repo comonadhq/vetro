@@ -133,8 +133,14 @@ extension HostUninstall {
             ))
         }
         let verifiedRoots = activeVerifiedRoots()
-        let matchedRoot = matchingRoot(for: bundlePath, in: verifiedRoots)
-        switch files.attributes(at: bundlePath, withinRoot: matchedRoot?.path) {
+        guard let matchedRoot = matchingRoot(for: bundlePath, in: verifiedRoots) else {
+            return .failure(HostUninstallRefusal(
+                status: .refusedPolicy,
+                reason: .outsideAllowlist,
+                path: bundlePath
+            ))
+        }
+        switch files.attributes(at: bundlePath, withinRoot: matchedRoot.path) {
         case let .failure(reason):
             return .failure(HostUninstallRefusal(status: Self.status(for: reason), reason: reason, path: bundlePath))
         case let .success(attrs):
@@ -146,13 +152,6 @@ extension HostUninstall {
             )
             switch careVerdict(.uninstall(candidate)) {
             case .allow(.trashAppBundle):
-                guard let matchedRoot else {
-                    return .failure(HostUninstallRefusal(
-                        status: .refusedPolicy,
-                        reason: .outsideAllowlist,
-                        path: bundlePath
-                    ))
-                }
                 return .success(EvaluatedAppBundle(
                     bundlePath: bundlePath,
                     bundleIdentity: attrs.identity,

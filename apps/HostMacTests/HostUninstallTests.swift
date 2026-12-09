@@ -410,4 +410,38 @@ extension HostUninstallTests {
         let rootNames = try FileManager.default.contentsOfDirectory(atPath: rootPath)
         #expect(!rootNames.contains { $0.hasPrefix(".vetro-care-stage-") })
     }
+
+    @Test("Paths outside verified Applications roots return outsideAllowlist without probing existence")
+    func pathsOutsideVerifiedRootsDoNotRevealExistence() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+
+        let existingOutside = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.documentFile.path
+        )
+        let missingOutside = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.homeDir.appendingPathComponent("Documents/definitely-missing.app").path
+        )
+
+        guard case let .failure(existingRefusal) = existingOutside,
+              case let .failure(missingRefusal) = missingOutside
+        else {
+            Issue.record("Expected both outside paths to be refused")
+            return
+        }
+        #expect(existingRefusal.status == .refusedPolicy)
+        #expect(existingRefusal.reason == .outsideAllowlist)
+        #expect(missingRefusal.status == .refusedPolicy)
+        #expect(missingRefusal.reason == .outsideAllowlist)
+    }
 }
