@@ -29,7 +29,7 @@ Host content. One paired Mac on the same Wi-Fi with signed Vetro for Mac, displa
 
 Build. Step 2 uses the latest TestFlight or Release build from `main` before `B16/S1` Step 4 merges. Step 8 uses the matching TestFlight or Release build after `B16/S1` Steps 4 to 7 merge. Record the marketing version, build number, and git commit SHA for both apps.
 
-Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute Power Profiler trace. Capture the trace with iPhone Settings, Developer, Performance Trace in Power Profiler mode or wireless Xcode Instruments over Wi-Fi. Inspect Display, GPU, Network, and CPU power impact in Instruments. Do not plug USB or MagSafe power into the iPhone during a run.
+Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute Power Profiler trace. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro. Start and stop the trace from Control Center, or target Vetro in wireless Xcode Instruments. Inspect Display, GPU, Network, and CPU power impact in Instruments. Do not plug USB or MagSafe power into the iPhone during a run.
 
 ## Runs
 
@@ -41,22 +41,23 @@ Then recharge it to the same start battery percent before Run 2.
 
 1. Apply every setting from the Fixed setup section above before the Session starts.
 2. Record the start battery percent from Settings, Battery.
-3. Start the untethered trace with Settings, Developer, Performance Trace in Power Profiler mode (or wireless Xcode Instruments).
-4. Open Vetro and connect to the paired Mac over Local Network Direct QUIC.
-5. Start a 60-minute timer.
-6. Keep the Session in the foreground with the screen on and unlocked for all 60 minutes.
-7. Drive the Mac against the fixed Host workload with pointer moves, trackpad scroll, and short text entry every 2 minutes.
-8. Make sure the Mac picture updates and input arrives throughout the run (`B16 D3`).
-9. At minute 60, disconnect the Session.
-10. Stop the energy trace.
-11. Record the end battery percent.
+3. In Settings, Developer, Performance Trace, choose Power Profiler mode and enable Vetro (or target Vetro in wireless Xcode Instruments).
+4. Start the trace from Control Center.
+5. Open Vetro and connect to the paired Mac over Local Network Direct QUIC.
+6. Start a 60-minute timer.
+7. Keep the Session in the foreground with the screen on and unlocked for all 60 minutes.
+8. Drive the Mac against the fixed Host workload with pointer moves, trackpad scroll, and short text entry every 2 minutes.
+9. Make sure the Mac picture updates and input arrives throughout the run (`B16 D3`).
+10. At minute 60, disconnect the Session.
+11. Stop the trace from Control Center.
+12. Record the end battery percent.
 
 ### Run 2: Privacy lock (60 minutes, screen on, 30 minutes locked)
 
 1. Turn on Face ID Lock (or Touch ID Lock) in Vetro Settings, Security before the Session starts.
 2. Recharge the iPhone to the same start battery percent as Run 1, then unplug power.
 3. Make sure all fixed setup settings match Run 1.
-4. Start the untethered Power Profiler trace.
+4. Make sure Vetro is enabled in Performance Trace (Power Profiler mode) and start the trace from Control Center.
 5. Connect over Local Network Direct QUIC against the same Host workload and start a 60-minute timer.
 6. Run active foreground control for minutes 0 to 15.
 7. At minute 15, open the App Switcher briefly and return to Vetro without biometric unlock.
@@ -64,7 +65,7 @@ Then recharge it to the same start battery percent before Run 2.
 9. Keep the iPhone untouched on the lock screen with the display on for 30 minutes (minutes 15 to 45).
 10. At minute 45, unlock with Face ID or Touch ID.
 11. Run active foreground control for minutes 45 to 60, and make sure the picture resumes and input arrives.
-12. At minute 60, disconnect the Session, stop the energy trace, and record the end battery percent.
+12. At minute 60, disconnect the Session, stop the trace from Control Center, and record the end battery percent.
 
 ## Baseline behavior notes
 
