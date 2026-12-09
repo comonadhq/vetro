@@ -88,13 +88,21 @@ extension HostSessionArbiter {
         stopHeartbeatLoop(for: sessionID)
         stopControlWriter(for: sessionID, cause: cause)
         stopFrameDispatchLoop(for: sessionID)
-        guard let active = activeConnection, active.id == sessionID else {
+        if let active = activeConnection, active.id == sessionID {
+            activeConnection = nil
+            liveSessionIDs.remove(sessionID)
+            await active.mediaSender?.closeMedia()
+            await active.channel.close()
             return
         }
-        activeConnection = nil
+        if let displaced = displacedConnections.removeValue(forKey: sessionID) {
+            resumeDisplacementWaiters(for: sessionID)
+            liveSessionIDs.remove(sessionID)
+            await displaced.mediaSender?.closeMedia()
+            await displaced.channel.close()
+            return
+        }
         liveSessionIDs.remove(sessionID)
-        await active.mediaSender?.closeMedia()
-        await active.channel.close()
     }
 
     public func resolvedSessionPhase(for sessionID: UUID) async -> SessionPhase? {
