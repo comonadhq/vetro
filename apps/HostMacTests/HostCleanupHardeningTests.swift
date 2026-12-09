@@ -20,10 +20,16 @@ private final class ThreadRecordingCareAuditLog: CareAuditLogging {
         self.protectedDirectoryPath = protectedDirectoryPath
     }
 
-    @discardableResult
-    func reserveForConfirm(_: CareAuditAttempt) -> Bool {
+    func reserveForConfirm(_: CareAuditAttempt) -> CareAuditReservationToken? {
         if Thread.isMainThread { sawMainThreadOnReserve.withLock { $0 = true } }
         reserveCount.withLock { $0 += 1 }
+        return CareAuditReservationToken()
+    }
+
+    @discardableResult
+    func completeConfirm(_: CareAuditAttempt, reservation _: CareAuditReservationToken) -> Bool {
+        if Thread.isMainThread { sawMainThreadOnRecord.withLock { $0 = true } }
+        recordCount.withLock { $0 += 1 }
         return true
     }
 

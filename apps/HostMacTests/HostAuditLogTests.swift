@@ -184,7 +184,7 @@ struct HostAuditLogTests {
             paths: ["~/Library/Caches/com.example/a.bin"],
             outcome: .started
         )
-        #expect(log.reserveForConfirm(attempt) == false)
+        #expect(log.reserveForConfirm(attempt) == nil)
         #expect(log.record(attempt) == false)
         #expect(log.readEntries().isEmpty)
     }
@@ -223,7 +223,7 @@ struct HostAuditLogTests {
             paths: ["~/Library/Caches/com.example/a.bin"],
             outcome: .started
         )
-        #expect(log.reserveForConfirm(started) == true)
+        #expect(log.reserveForConfirm(started) != nil)
 
         let entries = log.readEntries()
         #expect(entries.count == 2)
@@ -269,7 +269,7 @@ struct HostAuditLogTests {
             paths: paths,
             outcome: .started
         )
-        #expect(log.reserveForConfirm(started) == true)
+        let token = try #require(log.reserveForConfirm(started))
 
         try? FileManager.default.removeItem(at: log.rotatedFileURL)
         try FileManager.default.createDirectory(at: log.rotatedFileURL, withIntermediateDirectories: true)
@@ -293,7 +293,7 @@ struct HostAuditLogTests {
             denials: worstDenials,
             result: .partial
         )
-        #expect(log.record(finalAttempt) == true)
+        #expect(log.completeConfirm(finalAttempt, reservation: token) == true)
         let entries = log.readEntries()
         #expect(entries.contains { $0.requestID == reqID.uuidString && $0.result == "started" })
         #expect(entries.contains { $0.requestID == reqID.uuidString && $0.result == "partial" })

@@ -44,10 +44,18 @@ final class CareAuditWriter: Sendable {
         self.auditLog = auditLog
     }
 
-    func reserveForConfirm(_ attempt: CareAuditAttempt) async -> Bool {
+    func reserveForConfirm(_ attempt: CareAuditAttempt) async -> CareAuditReservationToken? {
         await withCheckedContinuation { continuation in
             queue.async { [auditLog] in
                 continuation.resume(returning: auditLog.reserveForConfirm(attempt))
+            }
+        }
+    }
+
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { [auditLog] in
+                continuation.resume(returning: auditLog.completeConfirm(attempt, reservation: reservation))
             }
         }
     }

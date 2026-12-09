@@ -91,7 +91,7 @@ extension HostSessionController {
         peer: CareSessionPeer,
         grant: CareConfirmGrant
     ) async {
-        guard await reserveCareAuditForConfirm(
+        guard let reservation = await reserveCareAuditForConfirm(
             action: .uninstallConfirm,
             paths: [target.bundlePath],
             requestID: requestID,
@@ -101,11 +101,15 @@ extension HostSessionController {
             return
         }
         guard care.authorityGate.isValid(grant) else {
-            await refuseAndAuditCareAction(
-                action: .uninstallConfirm,
-                status: .refusedViewOnly,
-                requestID: requestID,
-                previewID: previewID,
+            await refuseReservedConfirmAction(
+                CareAuditSummary(
+                    requestID: requestID,
+                    previewID: previewID,
+                    action: .uninstallConfirm,
+                    denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(.refusedViewOnly))],
+                    result: .refusedViewOnly
+                ),
+                reservation: reservation,
                 peer: peer
             )
             return
@@ -123,7 +127,7 @@ extension HostSessionController {
             )
         }.value
 
-        let auditOK = await recordCareAudit(
+        let auditOK = await completeConfirmCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -134,23 +138,10 @@ extension HostSessionController {
                 removedCount: outcome.result.removedCount,
                 freedBytes: outcome.result.freedBytes
             ),
+            reservation: reservation,
             peer: peer
         )
-        let deliveredResult: CareActionResult = if auditOK {
-            outcome.result
-        } else {
-            (try? CareActionResult(
-                requestID: requestID,
-                previewID: previewID,
-                action: .uninstallConfirm,
-                status: .failed,
-                removedCount: outcome.result.removedCount,
-                freedBytes: outcome.result.freedBytes,
-                skippedEntries: outcome.result.skippedEntries,
-                omittedSkippedCount: outcome.result.omittedSkippedCount
-            )) ?? outcome.result
-        }
-        await sendCareResult(deliveredResult, peer: peer)
+        await deliverConfirmAuditResult(outcome.result, auditOK: auditOK, peer: peer)
     }
 
     private func deliverUninstallPreviewOutcome(

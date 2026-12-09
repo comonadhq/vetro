@@ -303,13 +303,39 @@ extension HostSessionController {
         return ok
     }
 
+    @discardableResult
+    func completeConfirmCareAudit(
+        _ summary: CareAuditSummary,
+        reservation: CareAuditReservationToken,
+        peer: CareSessionPeer
+    ) async -> Bool {
+        let attempt = CareAuditAttempt(
+            deviceName: peer.deviceName,
+            peerKeyFingerprint: peer.peerKeyFingerprint,
+            sessionID: peer.sessionID,
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            paths: summary.paths,
+            denials: summary.denials,
+            result: summary.result,
+            removedCount: summary.removedCount,
+            freedBytes: summary.freedBytes
+        )
+        let ok = await care.auditWriter.completeConfirm(attempt, reservation: reservation)
+        if !ok {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        }
+        return ok
+    }
+
     func reserveCareAuditForConfirm(
         action: CareActionKind,
         paths: [String],
         requestID: UUID,
         previewID: UUID?,
         peer: CareSessionPeer
-    ) async -> Bool {
+    ) async -> CareAuditReservationToken? {
         let attempt = CareAuditAttempt(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
@@ -320,16 +346,16 @@ extension HostSessionController {
             paths: paths,
             outcome: .started
         )
-        let reserved = await care.auditWriter.reserveForConfirm(attempt)
-        guard reserved else {
+        let token = await care.auditWriter.reserveForConfirm(attempt)
+        guard let token else {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
             await sendCareResult(
                 try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .failed),
                 peer: peer
             )
-            return false
+            return nil
         }
-        return true
+        return token
     }
 
     func sendCareMessage(_ message: ControlMessage, peer: CareSessionPeer) async {
@@ -398,6 +424,45 @@ extension HostSessionController {
         if !ok {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
         }
+    }
+
+    func deliverConfirmAuditResult(
+        _ result: CareActionResult,
+        auditOK: Bool,
+        peer: CareSessionPeer
+    ) async {
+        let deliveredResult: CareActionResult = if auditOK {
+            result
+        } else {
+            (try? CareActionResult(
+                requestID: result.requestID,
+                previewID: result.previewID,
+                action: result.action,
+                status: .failed,
+                removedCount: result.removedCount,
+                freedBytes: result.freedBytes,
+                skippedEntries: result.skippedEntries,
+                omittedSkippedCount: result.omittedSkippedCount
+            )) ?? result
+        }
+        await sendCareResult(deliveredResult, peer: peer)
+    }
+
+    func refuseReservedConfirmAction(
+        _ summary: CareAuditSummary,
+        reservation: CareAuditReservationToken,
+        peer: CareSessionPeer
+    ) async {
+        _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+        await sendCareResult(
+            try? CareActionResult(
+                requestID: summary.requestID,
+                previewID: summary.previewID,
+                action: summary.action,
+                status: summary.result
+            ),
+            peer: peer
+        )
     }
 
     func refuseAndAuditCareAction(

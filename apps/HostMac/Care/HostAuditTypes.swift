@@ -173,10 +173,19 @@ enum CareAuditFormatter {
     }
 }
 
+struct CareAuditReservationToken: Equatable, Hashable, Sendable {
+    let id: UUID
+
+    init(id: UUID = UUID()) {
+        self.id = id
+    }
+}
+
 protocol CareAuditLogging: Sendable {
     var protectedDirectoryPath: String { get }
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken?
     @discardableResult
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) -> Bool
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool
 }
@@ -194,8 +203,12 @@ final class InMemoryCareAuditLog: CareAuditLogging {
         self.now = now
     }
 
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        record(attempt) ? CareAuditReservationToken() : nil
+    }
+
     @discardableResult
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation _: CareAuditReservationToken) -> Bool {
         record(attempt)
     }
 

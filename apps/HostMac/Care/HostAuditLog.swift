@@ -4,10 +4,10 @@ import Foundation
 import Synchronization
 
 private struct AuditReservationState {
-    var reservedFinalBytesByRequest: [UUID: Int] = [:]
+    var reservedFinalBytesByToken: [UUID: Int] = [:]
 
     var totalReservedBytes: Int {
-        reservedFinalBytesByRequest.values.reduce(0) { $0.saturatingAdd($1) }
+        reservedFinalBytesByToken.values.reduce(0) { $0.saturatingAdd($1) }
     }
 }
 
@@ -51,37 +51,59 @@ final class HostAuditLog: CareAuditLogging {
             .appendingPathComponent("care-audit", isDirectory: true)
     }
 
-    @discardableResult
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> Bool {
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         guard let lineData = encodeAttemptLine(attempt),
               let worstFinalBytes = worstCaseFinalRecordByteCount(for: attempt)
         else {
-            return false
+            return nil
         }
         let pairBytes = lineData.count.saturatingAdd(worstFinalBytes)
         guard pairBytes <= maxFileBytes else {
-            return false
+            return nil
         }
         return state.withLock { reservation in
             guard ensureAuditDirectoryLocked(), canRotateDestinationLocked() else {
-                return false
+                return nil
             }
-            let existingForRequest = reservation.reservedFinalBytesByRequest[attempt.requestID] ?? 0
-            let otherReserved = reservation.totalReservedBytes - existingForRequest
+            let otherReserved = reservation.totalReservedBytes
             let totalNeeded = pairBytes.saturatingAdd(otherReserved)
             guard totalNeeded <= maxFileBytes else {
-                return false
+                return nil
             }
             let reservedAfterWrite = otherReserved.saturatingAdd(worstFinalBytes)
             guard appendLocked(
                 lineData,
                 requiredHeadroomBytes: totalNeeded,
-                reservedAfterWrite: reservedAfterWrite
+                reservedAfterWrite: reservedAfterWrite,
+                allowRotation: reservation.reservedFinalBytesByToken.isEmpty
             ) else {
+                return nil
+            }
+            let token = CareAuditReservationToken()
+            reservation.reservedFinalBytesByToken[token.id] = worstFinalBytes
+            return token
+        }
+    }
+
+    @discardableResult
+    func completeConfirm(_ attempt: CareAuditAttempt, reservation token: CareAuditReservationToken) -> Bool {
+        let encoded = encodeAttemptLine(attempt)
+        return state.withLock { reservation in
+            guard reservation.reservedFinalBytesByToken.removeValue(forKey: token.id) != nil,
+                  let lineData = encoded else {
                 return false
             }
-            reservation.reservedFinalBytesByRequest[attempt.requestID] = worstFinalBytes
-            return true
+            let remainingReserved = reservation.totalReservedBytes
+            let requiredHeadroom = lineData.count.saturatingAdd(remainingReserved)
+            guard requiredHeadroom <= maxFileBytes else {
+                return false
+            }
+            return appendLocked(
+                lineData,
+                requiredHeadroomBytes: requiredHeadroom,
+                reservedAfterWrite: remainingReserved,
+                allowRotation: reservation.reservedFinalBytesByToken.isEmpty
+            )
         }
     }
 
@@ -91,24 +113,17 @@ final class HostAuditLog: CareAuditLogging {
             return false
         }
         return state.withLock { reservation in
-            let ownReserved = reservation.reservedFinalBytesByRequest.removeValue(forKey: attempt.requestID)
             let remainingReserved = reservation.totalReservedBytes
             let requiredHeadroom = lineData.count.saturatingAdd(remainingReserved)
             guard requiredHeadroom <= maxFileBytes else {
-                if let ownReserved {
-                    reservation.reservedFinalBytesByRequest[attempt.requestID] = ownReserved
-                }
                 return false
             }
-            let ok = appendLocked(
+            return appendLocked(
                 lineData,
                 requiredHeadroomBytes: requiredHeadroom,
-                reservedAfterWrite: remainingReserved
+                reservedAfterWrite: remainingReserved,
+                allowRotation: reservation.reservedFinalBytesByToken.isEmpty
             )
-            if !ok, let ownReserved {
-                reservation.reservedFinalBytesByRequest[attempt.requestID] = ownReserved
-            }
-            return ok
         }
     }
 
@@ -120,11 +135,16 @@ final class HostAuditLog: CareAuditLogging {
 
     private func worstCaseFinalRecordByteCount(for attempt: CareAuditAttempt) -> Int? {
         var worstDenials: [CareAuditDenial] = []
-        worstDenials.reserveCapacity(attempt.paths.count * 2)
-        for path in attempt.paths {
-            worstDenials.append(CareAuditDenial(path: path, reason: "audit_log_protected"))
-            let recoveryPlaceholder = String(repeating: "x", count: max(path.utf8.count + 96, 160))
-            worstDenials.append(CareAuditDenial(path: recoveryPlaceholder, reason: "rollback_recovered"))
+        worstDenials.reserveCapacity(max(1, attempt.paths.count * 2))
+        let stageRecoveryTail = "/.vetro-care-stage-00000000-0000-0000-0000-000000000000"
+            + "/vetro-recovered-00000000-item-00000000-0000-0000-0000-000000000000.app"
+        if attempt.paths.isEmpty {
+            worstDenials.append(CareAuditDenial(path: nil, reason: "refused_stale_preview"))
+        } else {
+            for path in attempt.paths {
+                worstDenials.append(CareAuditDenial(path: path, reason: "refused_stale_preview"))
+                worstDenials.append(CareAuditDenial(path: path + stageRecoveryTail, reason: "rollback_recovered"))
+            }
         }
         let worstFinal = CareAuditAttempt(
             deviceName: attempt.deviceName,
@@ -159,17 +179,37 @@ final class HostAuditLog: CareAuditLogging {
     private func appendLocked(
         _ lineData: Data,
         requiredHeadroomBytes: Int,
-        reservedAfterWrite: Int
+        reservedAfterWrite: Int,
+        allowRotation: Bool
     ) -> Bool {
-        guard ensureAuditDirectoryLocked() else {
+        guard ensureAuditDirectoryLocked(),
+              let cleanSize = repairActiveFileTailLocked()
+        else {
             return false
         }
-        if shouldRotate(incomingByteCount: requiredHeadroomBytes) {
-            guard rotateLocked() else {
+        if cleanSize > 0, cleanSize.saturatingAdd(requiredHeadroomBytes) > maxFileBytes {
+            guard allowRotation, rotateLocked() else {
                 return false
             }
         }
         return writeAppendNoFollow(lineData, to: activeFileURL, reservedAfterWrite: reservedAfterWrite)
+    }
+
+    private func repairActiveFileTailLocked() -> Int? {
+        let fd = open(activeFileURL.path, O_RDWR | O_NOFOLLOW | O_NONBLOCK)
+        if fd < 0 {
+            return errno == ENOENT ? 0 : nil
+        }
+        defer { close(fd) }
+        var fileStat = stat()
+        guard fstat(fd, &fileStat) == 0,
+              (fileStat.st_mode & S_IFMT) == S_IFREG,
+              fileStat.st_size >= 0,
+              fileStat.st_size <= maxFileBytes
+        else {
+            return nil
+        }
+        return repairTrailingIncompleteLineLocked(fd: fd, initialSize: Int(fileStat.st_size))
     }
 
     private func ensureAuditDirectoryLocked() -> Bool {
@@ -190,15 +230,6 @@ final class HostAuditLog: CareAuditLogging {
         } catch {
             return false
         }
-    }
-
-    private func shouldRotate(incomingByteCount: Int) -> Bool {
-        var fileStat = stat()
-        guard lstat(activeFileURL.path, &fileStat) == 0, (fileStat.st_mode & S_IFMT) == S_IFREG else {
-            return false
-        }
-        let currentSize = Int(max(0, fileStat.st_size))
-        return currentSize > 0 && currentSize.saturatingAdd(incomingByteCount) > maxFileBytes
     }
 
     private func canRotateDestinationLocked() -> Bool {
