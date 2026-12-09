@@ -24,7 +24,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .lanOnly:
             self.init(
                 word: "LAN only",
-                line: "\(hostName) has no tailnet route. To add one, open Pair Device in Vetro Host Settings "
+                line: "\(hostName) has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings "
                     + "on the Mac and scan its code.",
                 action: nil
             )

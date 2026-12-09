@@ -11,7 +11,7 @@ struct HostSignInApprovalTests {
     private let signInURL = "https://login.tailscale.com/a/1a2b3c4d5e"
     private let newerSignInURL = "https://login.tailscale.com/a/9f8e7d6c5b"
 
-    @Test("The floating sign-in approval panel names Vetro Host")
+    @Test("The floating sign-in approval panel names Vetro for Mac")
     func signInApprovalPanelNamesTheApp() throws {
         let prompt = SignInApprovalPrompt(
             id: UUID(),
@@ -23,7 +23,8 @@ struct HostSignInApprovalTests {
 
         let text = try visibleText(of: SignInApprovalPromptView(prompt: prompt, onOpen: {}, onDismiss: {}))
 
-        #expect(text.localizedCaseInsensitiveContains("Vetro Host"))
+        #expect(text.localizedCaseInsensitiveContains("Vetro for Mac"))
+        #expect(!text.localizedCaseInsensitiveContains("Vetro Host"))
     }
 
     @Test("One click on a valid LAN request opens it once, and 0 clicks open 0 pages")

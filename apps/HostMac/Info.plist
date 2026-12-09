@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vetro Host</string>
+	<string>Vetro for Mac</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,7 +31,7 @@
 		<string>_vetro._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Vetro Host advertises local network pairing and encrypted remote control sessions.</string>
+	<string>Vetro for Mac advertises local network pairing and encrypted remote control sessions.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

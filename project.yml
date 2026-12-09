@@ -233,13 +233,13 @@ targets:
     info:
       path: apps/HostMac/Info.plist
       properties:
-        CFBundleDisplayName: Vetro Host
+        CFBundleDisplayName: Vetro for Mac
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
-        NSLocalNetworkUsageDescription: "Vetro Host advertises local network pairing and encrypted remote control sessions."
+        NSLocalNetworkUsageDescription: "Vetro for Mac advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
           - _vetro._udp
         SUEnableAutomaticChecks: true

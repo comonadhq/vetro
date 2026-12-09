@@ -32,7 +32,7 @@ struct VetroHostSmokeTests {
         )
 
         #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.host")
-        #expect(plist["CFBundleDisplayName"] as? String == "Vetro Host")
+        #expect(plist["CFBundleDisplayName"] as? String == "Vetro for Mac")
         #expect(plist["CFBundleShortVersionString"] as? String == "0.2.0")
         #expect(plist["CFBundleIconName"] as? String == "AppIcon")
         #expect(plist["LSUIElement"] as? Bool == true)

@@ -322,9 +322,9 @@ for chan_name in sorted(by_channel.keys(), key=lambda c: (0 if c == "stable" els
 
 rss = ET.Element("rss", {"version": "2.0"})
 rss_channel = ET.SubElement(rss, "channel")
-ET.SubElement(rss_channel, "title").text = "Vetro Host Updates"
+ET.SubElement(rss_channel, "title").text = "Vetro for Mac Updates"
 ET.SubElement(rss_channel, "link").text = "https://github.com/comonadhq/vetro"
-ET.SubElement(rss_channel, "description").text = "Signed releases for Vetro Host on macOS 26."
+ET.SubElement(rss_channel, "description").text = "Signed releases for Vetro for Mac on macOS 26."
 ET.SubElement(rss_channel, "language").text = "en"
 for item in merged_items:
     rss_channel.append(item)

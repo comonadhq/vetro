@@ -107,7 +107,7 @@ Before the walk, make sure of these conditions:
 
 | # | Do | See |
 |---|---|---|
-| 1 | Start a timer. Open Vetro Host for the first time. | The Remote Setup window opens. It offers Tailscale with "Private, no domain needed". Cloudflare Tunnel shows "Uses your own domain". |
+| 1 | Start a timer. Open Vetro for Mac for the first time. | The Remote Setup window opens. It offers Tailscale with "Private, no domain needed". Cloudflare Tunnel shows "Uses your own domain". |
 | 2 | Select Tailscale. Click "Sign in to your tailnet". | The Tailscale sign-in page opens in the default browser. The window shows "Finish sign-in in your browser" and a Cancel button. |
 | 3 | Sign in to your tailnet in the browser. | The window shows "Signed in as `<your account>`", the tailnet name, the node name `<mac-name>-vetro` and the QR. A 120 s ring renews the QR. |
 | 4 | On the iPhone, with Wi-Fi on the Mac network, open Vetro. Tap Add Host, then Scan. Scan the QR. | The Mac shows in the lobby. A card shows "Reach `<mac-name>` from anywhere". |
@@ -129,7 +129,7 @@ Before the walk, make sure of these conditions:
 |---|---|---|
 | 1 | On the Mac, in Remote Setup, type a new device name that ends in `-vetro`. Click Rename. | Remote Setup shows the new node name. If the admin console keeps the old name, the line on "Auto-generate from OS hostname" shows. |
 | 2 | On the iPhone, open the Mac in the lobby. | A Session starts over cellular with no new scan. The Paired Macs list on the Tailscale page shows the new node name. |
-| 3 | Quit Vetro Host and open it again. | Remote Setup shows the new node name again. |
+| 3 | Quit Vetro for Mac and open it again. | Remote Setup shows the new node name again. |
 | 4 | Make the node key of the Mac expire. One method is the device key expiry call of the Tailscale API. | Remote Setup shows "Sign-in expired" and Renew Sign-In. Each paired device stays in the Paired Devices list. |
 | 5 | Click Renew Sign-In and sign in in the browser. | Remote Setup shows "Signed in as `<your account>`" with the same node name. The iPhone reaches the Mac with no new scan. |
 

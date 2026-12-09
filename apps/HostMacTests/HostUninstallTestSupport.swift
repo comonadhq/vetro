@@ -69,7 +69,7 @@ extension HostUninstallTests {
         let vetroHostApp = try createDummyApp(
             in: appsDir,
             folderName: "VetroHost.app",
-            name: "Vetro Host",
+            name: "Vetro for Mac",
             bundleID: "uk.co.comonad.vetro.host"
         )
         let symlinkApp = appsDir.appendingPathComponent("LinkedApp.app")

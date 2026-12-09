@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "change": "b19-s1-app-rename-vetro-and-vetro-for-mac",
+  "base": "a8d472c4161c9cce6b4698f46dd470d3e485d108",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": ".github/workflows/release-host-dmg.yml",
+      "obligation": "RENAME-PKG-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientQuicTransport.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostQuicServer.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientApple/State/TailnetReachSummary.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Care.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/PairingSheetView.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscaleEdgeTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/TailnetPageMappingTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/VetroClientSmokeTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/Info.plist",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+InputPolicy.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/UI/HostMenuBarView.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/UI/Settings/GeneralPane.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/UI/SignInApprovalPanel.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/AppDisplayNamingTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/CarePolicyTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostSignInApprovalTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTestSupport.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "apps/website/src/lib/copy-contract.test.tsx",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "docs/plans/vetro-v1/**",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "docs/reference/b10-s2-remote-setup-contract.md",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "docs/reference/b14-s2-care-contract.md",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "docs/reference/b19-s1-app-rename-contract.md",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "RENAME-UI-1"
+    },
+    {
+      "path": "scripts/generate-homebrew-cask.sh",
+      "obligation": "RENAME-PKG-1"
+    },
+    {
+      "path": "scripts/generate-host-appcast.sh",
+      "obligation": "RENAME-PKG-1"
+    },
+    {
+      "path": "scripts/package-host-dmg.sh",
+      "obligation": "RENAME-PKG-1"
+    },
+    {
+      "path": "scripts/verify-host-dmg-packaging.sh",
+      "obligation": "RENAME-PKG-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+      "symbol": "HostUpdateAvailability"
+    },
+    "terms": [
+      "Host",
+      "Client",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Sparkle starts only outside tests when SUFeedURL is HTTPS and SUPublicEDKey is 32 bytes",
+        "modelRef": "UpdaterStartsOnlyWhenConfigured"
+      },
+      {
+        "name": "Beta Host appcast updates preserve stable entries and stable cask stays isolated from beta publishes",
+        "modelRef": "StableAppcastPreservedAcrossBeta"
+      },
+      {
+        "name": "Published Host DMG and ZIP archives are notarized, stapled, and SLSA attested before release publication",
+        "modelRef": "AttestedAndStapledBeforePublish"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0006-host-sparkle-releases-and-homebrew-tap.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "RENAME-UI-1",
+        "RENAME-PKG-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "HostUpdateInfoDictionary",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "infoDictionary"
+        }
+      },
+      {
+        "name": "HostUpdateAvailability",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "HostUpdateAvailability"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "parseUpdateConfiguration",
+        "from": "HostUpdateInfoDictionary",
+        "to": "HostUpdateAvailability",
+        "link": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "parseUpdateConfiguration"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Trimmed String key-value equality for SUFeedURL and SUPublicEDKey in HostUpdateInfoDictionary and Equatable value equality on HostUpdateAvailability, plus exact display-name equality across Info.plist, SwiftUI views, DMG volume metadata, Sparkle appcast XML, and Homebrew cask output",
+    "laws": [],
+    "typedWitness": "apps/HostMac/Updates/HostUpdatePolicy.swift"
+  },
+  "abstraction": {
+    "hides": "Info.plist display name generation via XcodeGen, DMG volume creation via hdiutil, Sparkle appcast XML serialization, Homebrew cask Ruby generation, and GitHub Release title templating behind unchanged technical bundle IDs, schemes, tokens, and archive filenames",
+    "callersKnow": [
+      "VetroClient displays as Vetro and VetroHost displays as Vetro for Mac across bundle metadata, UI surfaces, docs, and release packaging",
+      "Homebrew cask name is Vetro for Mac and desc contains zero platform words while cask tokens vetro-host and vetro-host@beta and VetroHost.app stay fixed",
+      "AppDisplayNamingTests and verify-host-dmg-packaging.sh fail whenever any user-visible surface reintroduces Vetro Client or Vetro Host or adds a platform word to cask desc"
+    ],
+    "deletionTest": "Removing AppDisplayNamingTests and the packaging name checks lets new UI views, docs, DMG volume names, or Homebrew cask descriptions drift back to Vetro Host or Vetro Client or violate Homebrew audit rules.",
+    "alternatives": [
+      {
+        "name": "Rename VetroHost.app, bundle IDs, release asset filenames, and Homebrew cask tokens alongside the display name",
+        "rejectedBecause": "Issue #81 explicitly defers .app filename and asset renames until v1.0 upgrade testing proves Sparkle, Homebrew, Login Items, and macOS TCC grants remain unbroken"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Updates/HostUpdatePolicy.swift",
+          "symbol": "parseUpdateConfiguration"
+        },
+        "modelAction": "ConfigureHostUpdater"
+      },
+      {
+        "concrete": {
+          "path": "scripts/package-host-dmg.sh",
+          "symbol": "notarize_path"
+        },
+        "modelAction": "NotarizeAndStapleApp"
+      },
+      {
+        "concrete": {
+          "path": "scripts/generate-host-appcast.sh",
+          "symbol": "item_channel"
+        },
+        "modelAction": "PublishBetaRelease"
+      },
+      {
+        "concrete": {
+          "path": "scripts/generate-homebrew-cask.sh",
+          "symbol": "CASK_TOKEN"
+        },
+        "modelAction": "PublishStableRelease"
+      }
+    ],
+    "omitted": [
+      "The TLA+ model omits user-visible strings, SwiftUI text layout, DMG volume labels, and Homebrew cask description wording; AppDisplayNamingTests, VetroHostSmokeTests, VetroClientSmokeTests, copy-contract.test.tsx, verify-host-dmg-packaging.sh, and gallery PNG exports verify those surfaces"
+    ]
+  },
+  "model": {
+    "module": "formal/HostReleaseSafety.tla",
+    "config": "formal/HostReleaseSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Test flag, HTTPS feed flag, 32-byte key flag, stable and beta builds 0..3, appcast channel flags, cask build numbers, and release notarization, hashing, and SLSA attestation stages"
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "UpdaterStartsOnlyWhenConfigured",
+      "StableAppcastPreservedAcrossBeta",
+      "StableCaskNeverOverwrittenByBeta",
+      "AttestedAndStapledBeforePublish"
+    ],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/HostReleaseSafety.tla",
+    "action": "ConfigureHostUpdater",
+    "original": "    /\\ sparkleStarted' = (~inTests /\\ feedIsHttps /\\ keyIs32Bytes)\n",
+    "replacement": "    /\\ sparkleStarted' = (feedIsHttps /\\ keyIs32Bytes)\n",
+    "defect": "Omitting ~inTests in ConfigureHostUpdater lets Sparkle start inside unit test runs, violating UpdaterStartsOnlyWhenConfigured",
+    "expect": {
+      "kind": "invariant",
+      "name": "UpdaterStartsOnlyWhenConfigured"
+    }
+  },
+  "limits": [
+    "The finite model verifies Sparkle updater gating, notarization/attestation ordering, and stable/beta appcast and Homebrew cask isolation under unchanged bundle and token identities.",
+    "AppDisplayNamingTests, VetroHostSmokeTests, VetroClientSmokeTests, HostSignInApprovalTests, TailnetPageMappingTests, copy-contract.test.tsx, and verify-host-dmg-packaging.sh verify every user-visible display name, DMG volume label, appcast title, workflow title, and platform-free cask description.",
+    "Exported light and dark gallery PNGs verify the renamed Host and Client screens visually."
+  ]
+}

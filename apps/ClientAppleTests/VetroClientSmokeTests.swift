@@ -34,6 +34,7 @@ struct VetroClientSmokeTests {
         )
 
         #expect(plist["CFBundleIdentifier"] as? String == "uk.co.comonad.vetro.client")
+        #expect(plist["CFBundleDisplayName"] as? String == "Vetro")
         #expect(plist["CFBundleShortVersionString"] as? String == "0.2.0")
         let buildNumber = try #require(plist["CFBundleVersion"] as? String)
         #expect((Int(buildNumber) ?? 0) >= 1)
@@ -57,6 +58,25 @@ struct VetroClientSmokeTests {
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSCameraUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSFaceIDUsageDescription"] as? String)?.isEmpty == false)
+    }
+
+    @Test("Client user-visible copy uses Vetro for Mac and contains zero Vetro Host or Vetro Client strings")
+    func clientCopyUsesVetroForMac() throws {
+        let lanOnlyLine = TailnetReachSummary(reach: .lanOnly, hostName: "Studio Mac").line
+        let denialLabel = ClientCareCopy.denialReasonLabel(.vetroHostProtected)
+        let refusalResult = try CareActionResult(
+            requestID: UUID(),
+            previewID: nil,
+            action: .uninstallPreview,
+            status: .refusedVetroHost
+        )
+        let refusalStatus = ClientCareCopy.statusMessage(for: refusalResult)
+        let strings = [lanOnlyLine, denialLabel, refusalStatus]
+        for value in strings {
+            #expect(value.contains("Vetro for Mac"))
+            #expect(!value.localizedCaseInsensitiveContains("Vetro Host"))
+            #expect(!value.localizedCaseInsensitiveContains("Vetro Client"))
+        }
     }
 
     @Test("VetroClient iOS binaries contain zero VirtualDisplaySPI symbols or class strings [control:vd-ios-zero-spi]")

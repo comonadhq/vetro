@@ -1,5 +1,5 @@
 #!/bin/sh
-# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow]
+# [control:host-dmg-packaging] [control:host-appcast-channels] [control:host-homebrew-cask] [control:host-release-workflow] [control:host-packaging-app-names]
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -133,6 +133,10 @@ test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versio
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"
 
+DMG_VOLNAME=$(diskutil info -plist "$MOUNT_POINT" | plutil -extract VolumeName raw -)
+test "$DMG_VOLNAME" = "Vetro for Mac"
+DMG_DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
+test "$DMG_DISPLAY_NAME" = "Vetro for Mac"
 DMG_SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
 DMG_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$MOUNT_POINT/VetroHost.app/Contents/Info.plist")
 test "$DMG_SHORT" = "0.2.0-beta.1"
@@ -207,6 +211,8 @@ import xml.etree.ElementTree as ET
 
 NS = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
 root = ET.parse(sys.argv[1]).getroot()
+assert root.findtext("./channel/title") == "Vetro for Mac Updates", root.findtext("./channel/title")
+assert root.findtext("./channel/description") == "Signed releases for Vetro for Mac on macOS 26."
 items = root.findall("./channel/item")
 assert len(items) == 2, f"Expected 2 unique items, got {len(items)}"
 channels = []
@@ -257,6 +263,13 @@ DMG_SHA=$(awk '{print $1}' "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg.sha256")
   --dmg "$TMP_OUT/VetroHost-0.2.0-beta.1.dmg" \
   --output "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'cask "vetro-host@beta" do' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'name "Vetro for Mac"' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'desc "End-to-end encrypted host for Vetro remote control"' "$TMP_OUT/vetro-host@beta.rb"
+grep -q 'app "VetroHost.app"' "$TMP_OUT/vetro-host@beta.rb"
+if grep -E '^[[:space:]]*desc ' "$TMP_OUT/vetro-host@beta.rb" | grep -Eqi '\b(macOS|Mac( ?OS( ?X)?)?|OS ?X)\b'; then
+  echo "Homebrew cask desc must not contain a platform word" >&2
+  exit 1
+fi
 grep -q 'auto_updates true' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'conflicts_with cask: "vetro-host"' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'depends_on macos: ">= :tahoe"' "$TMP_OUT/vetro-host@beta.rb"
@@ -267,6 +280,8 @@ grep -q 'depends_on macos: ">= :tahoe"' "$TMP_OUT/vetro-host@beta.rb"
   --channel stable \
   --output "$TMP_OUT/vetro-host.rb"
 grep -q 'cask "vetro-host" do' "$TMP_OUT/vetro-host.rb"
+grep -q 'name "Vetro for Mac"' "$TMP_OUT/vetro-host.rb"
+grep -q 'desc "End-to-end encrypted host for Vetro remote control"' "$TMP_OUT/vetro-host.rb"
 if grep -q 'conflicts_with' "$TMP_OUT/vetro-host.rb"; then
   echo "Stable Cask must not include conflicts_with" >&2
   exit 1
@@ -314,6 +329,11 @@ fi
   raise "missing required workflow steps" unless attest_idx && publish_idx && secrets_idx && package_idx
   raise "secrets must validate before packaging" unless secrets_idx < package_idx
   raise "SLSA attestation must run before release publication" unless attest_idx < publish_idx
+  publish_run = steps[publish_idx]["run"].to_s
+  raise "release workflow titles must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"") && publish_run.include?("--title \"Vetro for Mac Sparkle Appcast\"")
+  appcast_upload_branch = publish_run[/if gh release view appcast.*?\n(.*?)\n\s*else\b/m, 1].to_s
+  raise "release workflow must edit existing appcast title and notes" unless appcast_upload_branch.include?("gh release edit appcast") && appcast_upload_branch.include?("--title \"Vetro for Mac Sparkle Appcast\"") && appcast_upload_branch.include?("--notes \"Shared Sparkle 2 appcast feed for stable and beta Vetro for Mac releases.\"")
+  raise "release workflow must not contain Vetro Host" if publish_run.include?("Vetro Host")
   steps.each do |s|
     next unless s["run"]
     IO.popen(["bash", "-n"], "w") { |io| io.write(s["run"]) }

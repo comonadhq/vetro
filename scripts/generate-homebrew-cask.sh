@@ -96,8 +96,8 @@ fi
   printf '  sha256 "%s"\n\n' "$SHA256"
   printf '  url "https://github.com/comonadhq/vetro/releases/download/v#{version}/VetroHost-#{version}.dmg",\n'
   printf '      verified: "github.com/comonadhq/vetro/"\n'
-  printf '  name "Vetro Host"\n'
-  printf '  desc "End-to-end encrypted macOS host for Vetro remote control"\n'
+  printf '  name "Vetro for Mac"\n'
+  printf '  desc "End-to-end encrypted host for Vetro remote control"\n'
   printf '  homepage "https://github.com/comonadhq/vetro"\n\n'
   printf '  auto_updates true\n'
   if [ -n "$CONFLICTS_LINE" ]; then
