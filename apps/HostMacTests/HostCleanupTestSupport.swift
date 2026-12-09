@@ -170,7 +170,7 @@ enum HostCleanupTestSupport {
 
     static func assertStaleCancelRefused(previewID: UUID, on client: ClientQuicTransport) async throws {
         let req = UUID()
-        try await sendControl(.cancelCarePreview(requestID: req, previewID: previewID), on: client)
+        try await sendControl(.cancelCarePreview(requestID: req, previewID: previewID, kind: .cleanup), on: client)
         let result = try await receiveCareActionResult(on: client)
         #expect(result.requestID == req)
         #expect(result.status == .refusedStalePreview)

@@ -108,18 +108,19 @@ struct CarePreview: Equatable, Sendable {
     let sessionID: UUID
     let kind: CarePreviewKind
 
-    var actionForConfirm: CareActionKind {
+    var operationKind: CareOperationKind {
         switch kind {
-        case .cleanup: .cleanupConfirm
-        case .uninstall: .uninstallConfirm
+        case .cleanup: .cleanup
+        case .uninstall: .uninstall
         }
     }
 
+    var actionForConfirm: CareActionKind {
+        operationKind.confirmAction
+    }
+
     var actionForCancel: CareActionKind {
-        switch kind {
-        case .cleanup: .cleanupCancel
-        case .uninstall: .uninstallCancel
-        }
+        operationKind.cancelAction
     }
 }
 
@@ -139,10 +140,15 @@ struct CarePreviewLedger: Equatable, Sendable {
         }
     }
 
-    mutating func consumeIfNewest(previewID: UUID, sessionID: UUID) -> CarePreview? {
+    mutating func consumeIfNewest(
+        previewID: UUID,
+        sessionID: UUID,
+        expectedKind: CareOperationKind? = nil
+    ) -> CarePreview? {
         guard let current = latestPreview,
               current.previewID == previewID,
-              current.sessionID == sessionID
+              current.sessionID == sessionID,
+              expectedKind == nil || current.operationKind == expectedKind
         else {
             return nil
         }
@@ -150,8 +156,12 @@ struct CarePreviewLedger: Equatable, Sendable {
         return current
     }
 
-    mutating func cancelIfNewest(previewID: UUID, sessionID: UUID) -> CarePreview? {
-        consumeIfNewest(previewID: previewID, sessionID: sessionID)
+    mutating func cancelIfNewest(
+        previewID: UUID,
+        sessionID: UUID,
+        expectedKind: CareOperationKind? = nil
+    ) -> CarePreview? {
+        consumeIfNewest(previewID: previewID, sessionID: sessionID, expectedKind: expectedKind)
     }
 }
 

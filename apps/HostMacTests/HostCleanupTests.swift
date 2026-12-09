@@ -50,7 +50,7 @@ struct HostCleanupTests {
 
         let staleConfirmReq = UUID()
         try await sendControl(
-            .confirmCarePreview(requestID: staleConfirmReq, previewID: preview1.previewID),
+            .confirmCarePreview(requestID: staleConfirmReq, previewID: preview1.previewID, kind: .cleanup),
             on: client
         )
         let staleResult = try await receiveCareActionResult(on: client)
@@ -61,7 +61,7 @@ struct HostCleanupTests {
 
         let confirmReq = UUID()
         try await sendControl(
-            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID),
+            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID, kind: .cleanup),
             on: client
         )
         let confirmResult = try await receiveCareActionResult(on: client)
@@ -100,7 +100,10 @@ struct HostCleanupTests {
         let preview = try await receiveCleanupPreview(on: client)
 
         let cancelReq = UUID()
-        try await sendControl(.cancelCarePreview(requestID: cancelReq, previewID: preview.previewID), on: client)
+        try await sendControl(
+            .cancelCarePreview(requestID: cancelReq, previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
         let cancelResult = try await receiveCareActionResult(on: client)
         #expect(cancelResult.status == .cancelled)
         #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
@@ -110,7 +113,10 @@ struct HostCleanupTests {
         try FileManager.default.removeItem(at: fixture.cacheFile)
         try FileManager.default.createSymbolicLink(at: fixture.cacheFile, withDestinationURL: fixture.documentFile)
 
-        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: swapPreview.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: UUID(), previewID: swapPreview.previewID, kind: .cleanup),
+            on: client
+        )
         let swapResult = try await receiveCareActionResult(on: client)
         #expect(swapResult.status == .partial)
         #expect(swapResult.removedCount == 1)
@@ -268,7 +274,10 @@ struct HostCleanupTests {
         try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
         let preview = try await receiveCleanupPreview(on: client)
 
-        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: preview.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
         let confirmResult = try await receiveCareActionResult(on: client)
         #expect(confirmResult.status == .failed)
         #expect(confirmResult.removedCount == 0)
@@ -331,7 +340,10 @@ extension HostCleanupTests {
         let preview = try await receiveCleanupPreview(on: client)
 
         let confirmReq = UUID()
-        try await sendControl(.confirmCarePreview(requestID: confirmReq, previewID: preview.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: confirmReq, previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
         let entered = await Task.detached { gatedAudit.waitUntilPreflightEntered() }.value
         #expect(entered)
 
@@ -366,7 +378,10 @@ extension HostCleanupTests {
         try Data("block".utf8).write(to: auditLog.rotatedFileURL.appendingPathComponent("blocker"))
 
         let confirmReq = UUID()
-        try await sendControl(.confirmCarePreview(requestID: confirmReq, previewID: preview.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: confirmReq, previewID: preview.previewID, kind: .cleanup),
+            on: client
+        )
         let result = try await receiveCareActionResult(on: client)
         #expect(result.requestID == confirmReq)
         #expect(result.status == .failed)

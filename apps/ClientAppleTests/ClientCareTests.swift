@@ -62,9 +62,9 @@ struct ClientCareTests {
         #expect(await store.confirmCleanupPreview(previewID: oldPreviewID) == nil)
         let confirmReq = try #require(await store.confirmCleanupPreview(previewID: newPreviewID))
         let sent = await sentControlMessages(on: transport)
-        #expect(sent.contains(.confirmCarePreview(requestID: confirmReq, previewID: newPreviewID)))
+        #expect(sent.contains(.confirmCarePreview(requestID: confirmReq, previewID: newPreviewID, kind: .cleanup)))
         #expect(!sent.contains { msg in
-            if case let .confirmCarePreview(_, id) = msg {
+            if case let .confirmCarePreview(_, id, _) = msg {
                 return id == oldPreviewID
             }
             return false
@@ -118,7 +118,11 @@ struct ClientCareTests {
 
         let cancelReq = try #require(await store.cancelCarePreview(previewID: previewID))
         let sentAfterCancel = await sentControlMessages(on: transport)
-        #expect(sentAfterCancel.contains(.cancelCarePreview(requestID: cancelReq, previewID: previewID)))
+        #expect(sentAfterCancel.contains(.cancelCarePreview(
+            requestID: cancelReq,
+            previewID: previewID,
+            kind: .uninstall
+        )))
         #expect(store.careState.uninstallPreview == nil)
 
         let previewReq2 = try #require(await store.requestUninstallPreview(for: sketch))
@@ -130,7 +134,11 @@ struct ClientCareTests {
         #expect(await store.confirmUninstallPreview(previewID: previewID) == nil)
         let confirmReq = try #require(await store.confirmUninstallPreview(previewID: previewID2))
         let sentAfterConfirm = await sentControlMessages(on: transport)
-        #expect(sentAfterConfirm.contains(.confirmCarePreview(requestID: confirmReq, previewID: previewID2)))
+        #expect(sentAfterConfirm.contains(.confirmCarePreview(
+            requestID: confirmReq,
+            previewID: previewID2,
+            kind: .uninstall
+        )))
 
         let doneResult = try CareActionResult(
             requestID: confirmReq,

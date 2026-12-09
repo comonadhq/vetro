@@ -34,7 +34,7 @@ enum PendingCareRequest: Equatable, Sendable {
                 && result.action == .uninstallConfirm && result.previewID == previewID
         case let .cancel(reqID, previewID, expectedSheet):
             activeSheet == expectedSheet && result.requestID == reqID
-                && (result.action == .cleanupCancel || result.action == .uninstallCancel)
+                && result.action == (expectedSheet == .cleanup ? .cleanupCancel : .uninstallCancel)
                 && result.previewID == previewID
         }
     }
@@ -269,7 +269,7 @@ extension WorkspaceStore {
         productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
         guard await sendCareControlMessageChecked(
-            .confirmCarePreview(requestID: requestID, previewID: previewID),
+            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -293,7 +293,7 @@ extension WorkspaceStore {
         productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
         guard await sendCareControlMessageChecked(
-            .confirmCarePreview(requestID: requestID, previewID: previewID),
+            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -311,6 +311,7 @@ extension WorkspaceStore {
         else {
             return nil
         }
+        let kind: CareOperationKind = sheet == .cleanup ? .cleanup : .uninstall
         productivity.care.cleanupPreview = nil
         productivity.care.uninstallPreview = nil
         productivity.care.isLoading = false
@@ -321,7 +322,9 @@ extension WorkspaceStore {
         let requestID = UUID()
         let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID, sheet: sheet)
         productivity.care.pendingRequest = pending
-        guard await sendControlMessageChecked(.cancelCarePreview(requestID: requestID, previewID: previewID)) else {
+        guard await sendControlMessageChecked(
+            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: kind)
+        ) else {
             resolveFailedCareSend(expectedPending: pending)
             return nil
         }
@@ -329,12 +332,21 @@ extension WorkspaceStore {
     }
 
     func closeCareSheet() async {
-        let pendingPreviewID = productivity.care.cleanupPreview?.previewID
-            ?? productivity.care.uninstallPreview?.previewID
+        let pendingCleanupID = productivity.care.cleanupPreview?.previewID
+        let pendingUninstallID = productivity.care.uninstallPreview?.previewID
         advanceCareGeneration()
         productivity.care = ClientCareState()
-        if let pendingPreviewID, connectionState.isConnected {
-            _ = await sendControlMessageChecked(.cancelCarePreview(requestID: UUID(), previewID: pendingPreviewID))
+        guard connectionState.isConnected else {
+            return
+        }
+        if let pendingCleanupID {
+            _ = await sendControlMessageChecked(
+                .cancelCarePreview(requestID: UUID(), previewID: pendingCleanupID, kind: .cleanup)
+            )
+        } else if let pendingUninstallID {
+            _ = await sendControlMessageChecked(
+                .cancelCarePreview(requestID: UUID(), previewID: pendingUninstallID, kind: .uninstall)
+            )
         }
     }
 

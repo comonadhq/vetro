@@ -13,14 +13,16 @@ extension ControlMessage {
             try Self.encodeCarePreviewRequest(requestID: requestID, target: target, into: &writer)
         case let .carePreview(preview):
             try Self.encodeCarePreview(preview, into: &writer)
-        case let .confirmCarePreview(requestID, previewID):
+        case let .confirmCarePreview(requestID, previewID, kind):
             writer.writeUInt8(Tag.confirmCarePreview.rawValue)
             writer.writeUUID(requestID)
             writer.writeUUID(previewID)
-        case let .cancelCarePreview(requestID, previewID):
+            writer.writeUInt8(kind.rawValue)
+        case let .cancelCarePreview(requestID, previewID, kind):
             writer.writeUInt8(Tag.cancelCarePreview.rawValue)
             writer.writeUUID(requestID)
             writer.writeUUID(previewID)
+            writer.writeUInt8(kind.rawValue)
         case let .careActionResult(result):
             try Self.encodeCareActionResult(result, into: &writer)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
@@ -54,10 +56,18 @@ extension ControlMessage {
             return try .carePreview(decodeCarePreview(&reader))
         case .confirmCarePreview:
             try ensureCarePayloadWithinLimit(reader)
-            return try .confirmCarePreview(requestID: reader.readUUID(), previewID: reader.readUUID())
+            return try .confirmCarePreview(
+                requestID: reader.readUUID(),
+                previewID: reader.readUUID(),
+                kind: decodeCareOperationKind(&reader)
+            )
         case .cancelCarePreview:
             try ensureCarePayloadWithinLimit(reader)
-            return try .cancelCarePreview(requestID: reader.readUUID(), previewID: reader.readUUID())
+            return try .cancelCarePreview(
+                requestID: reader.readUUID(),
+                previewID: reader.readUUID(),
+                kind: decodeCareOperationKind(&reader)
+            )
         case .careActionResult:
             try ensureCarePayloadWithinLimit(reader)
             return try .careActionResult(decodeCareActionResult(&reader))
@@ -69,6 +79,15 @@ extension ControlMessage {
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot:
             return nil
         }
+    }
+
+    private static func decodeCareOperationKind(_ reader: inout BinaryReader) throws(ProtocolError)
+        -> CareOperationKind {
+        let raw = try reader.readUInt8()
+        guard let kind = CareOperationKind(rawValue: raw) else {
+            throw .valueOutOfRange("unknown care operation kind \(raw)")
+        }
+        return kind
     }
 
     private static func ensureCarePayloadWithinLimit(_ reader: BinaryReader) throws(ProtocolError) {

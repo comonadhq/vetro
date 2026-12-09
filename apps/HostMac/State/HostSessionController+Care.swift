@@ -107,11 +107,11 @@ extension HostSessionController {
                 await handleRequestUninstallPreview(requestID: requestID, bundlePath: bundlePath, peer: peer)
             }
             return true
-        case let .confirmCarePreview(requestID, previewID):
-            await handleConfirmCarePreview(requestID: requestID, previewID: previewID, peer: peer)
+        case let .confirmCarePreview(requestID, previewID, kind):
+            await handleConfirmCarePreview(requestID: requestID, previewID: previewID, kind: kind, peer: peer)
             return true
-        case let .cancelCarePreview(requestID, previewID):
-            await handleCancelCarePreview(requestID: requestID, previewID: previewID, peer: peer)
+        case let .cancelCarePreview(requestID, previewID, kind):
+            await handleCancelCarePreview(requestID: requestID, previewID: previewID, kind: kind, peer: peer)
             return true
         default:
             return false
@@ -175,9 +175,10 @@ extension HostSessionController {
     func handleConfirmCarePreview(
         requestID: UUID,
         previewID: UUID,
+        kind: CareOperationKind,
         peer: CareSessionPeer
     ) async {
-        let pendingAction = care.previewLedger.latestPreview?.actionForConfirm ?? .cleanupConfirm
+        let pendingAction = kind.confirmAction
         guard await verifyCareActionAllowed(
             action: pendingAction,
             requestID: requestID,
@@ -186,7 +187,11 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard let preview = care.previewLedger.consumeIfNewest(previewID: previewID, sessionID: peer.sessionID) else {
+        guard let preview = care.previewLedger.consumeIfNewest(
+            previewID: previewID,
+            sessionID: peer.sessionID,
+            expectedKind: kind
+        ) else {
             await refuseAndAuditCareAction(
                 action: pendingAction,
                 status: .refusedStalePreview,
@@ -229,9 +234,10 @@ extension HostSessionController {
     func handleCancelCarePreview(
         requestID: UUID,
         previewID: UUID,
+        kind: CareOperationKind,
         peer: CareSessionPeer
     ) async {
-        let pendingAction = care.previewLedger.latestPreview?.actionForCancel ?? .cleanupCancel
+        let pendingAction = kind.cancelAction
         guard await verifyCareActionAllowed(
             action: pendingAction,
             requestID: requestID,
@@ -242,7 +248,8 @@ extension HostSessionController {
         }
         guard let cancelled = care.previewLedger.cancelIfNewest(
             previewID: previewID,
-            sessionID: peer.sessionID
+            sessionID: peer.sessionID,
+            expectedKind: kind
         ) else {
             await refuseAndAuditCareAction(
                 action: pendingAction,
@@ -356,18 +363,18 @@ extension HostSessionController {
                 paths: [bundlePath],
                 result: .refusedNotReady
             )
-        case let .confirmCarePreview(requestID, previewID):
+        case let .confirmCarePreview(requestID, previewID, kind):
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
-                action: .cleanupConfirm,
+                action: kind.confirmAction,
                 result: .refusedNotReady
             )
-        case let .cancelCarePreview(requestID, previewID):
+        case let .cancelCarePreview(requestID, previewID, kind):
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
-                action: .cleanupCancel,
+                action: kind.cancelAction,
                 result: .refusedNotReady
             )
         default:

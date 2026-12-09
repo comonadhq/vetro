@@ -260,8 +260,10 @@ struct CareControlFuzz {
                 requestID: requestID,
                 target: .uninstall(bundlePath: "/Applications/Sketch.app")
             ).encode(),
-            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID).encode(),
-            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID).encode(),
+            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup).encode(),
+            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall).encode(),
+            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup).encode(),
+            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall).encode(),
             ControlMessage.careActionResult(result).encode()
         ].map(Array.init)
     }

@@ -58,8 +58,8 @@ public enum ControlMessage: Equatable, Sendable {
     case careAppList(CareAppList)
     case requestCarePreview(requestID: UUID, target: CarePreviewTarget)
     case carePreview(CarePreviewPayload)
-    case confirmCarePreview(requestID: UUID, previewID: UUID)
-    case cancelCarePreview(requestID: UUID, previewID: UUID)
+    case confirmCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
+    case cancelCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
     case careActionResult(CareActionResult)
 
     enum Tag: UInt8 {

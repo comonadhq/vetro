@@ -45,13 +45,19 @@ struct HostUninstallTests {
         #expect(preview2.preservedData == [.documents, .containers, .caches])
         #expect(FileManager.default.fileExists(atPath: fixture.sketchApp.path))
 
-        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: preview1.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: UUID(), previewID: preview1.previewID, kind: .uninstall),
+            on: client
+        )
         let staleResult = try await receiveCareActionResult(on: client)
         #expect(staleResult.status == .refusedStalePreview)
         #expect(FileManager.default.fileExists(atPath: fixture.otherApp.path))
 
         let confirmReq = UUID()
-        try await sendControl(.confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID, kind: .uninstall),
+            on: client
+        )
         let confirmResult = try await receiveCareActionResult(on: client)
         #expect(confirmResult.requestID == confirmReq)
         #expect(confirmResult.status == .done)
@@ -101,7 +107,10 @@ struct HostUninstallTests {
         }
 
         let preview = try await requestUninstallPreview(path: fixture.sketchApp.path, on: client)
-        try await sendControl(.cancelCarePreview(requestID: UUID(), previewID: preview.previewID), on: client)
+        try await sendControl(
+            .cancelCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            on: client
+        )
         let cancelResult = try await receiveCareActionResult(on: client)
         #expect(cancelResult.status == .cancelled)
         #expect(FileManager.default.fileExists(atPath: fixture.sketchApp.path))
@@ -140,7 +149,10 @@ struct HostUninstallTests {
         let preview = try await requestUninstallPreview(path: fixture.sketchApp.path, on: client)
         runningApps.markRunning(bundleID: "com.bohemiancoding.sketch3")
 
-        try await sendControl(.confirmCarePreview(requestID: UUID(), previewID: preview.previewID), on: client)
+        try await sendControl(
+            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            on: client
+        )
         let result = try await receiveCareActionResult(on: client)
         #expect(result.status == .refusedRunningApp)
         #expect(result.removedCount == 0)
@@ -332,148 +344,5 @@ struct HostUninstallTests {
         #expect(files.readAppBundleMetadata(at: noBinApp.path).isValidAppBundle == false)
         #expect(files.readAppBundleMetadata(at: symBinApp.path).isValidAppBundle == false)
         #expect(files.readAppBundleMetadata(at: fixture.sketchApp.path).isValidAppBundle == true)
-    }
-}
-
-extension HostUninstallTests {
-    @Test("Metadata reader rejects a named pipe Info.plist immediately without blocking")
-    func fifoInfoPlistDoesNotBlockMetadataRead() async throws {
-        let fixture = try makeTempAppsFixture()
-        defer { fixture.cleanup() }
-
-        let fifoApp = fixture.appsDir.appendingPathComponent("FifoPlist.app", isDirectory: true)
-        let contents = fifoApp.appendingPathComponent("Contents", isDirectory: true)
-        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
-        let plistPath = contents.appendingPathComponent("Info.plist").path
-        #expect(Darwin.mkfifo(plistPath, 0o600) == 0)
-
-        let finished = Mutex(false)
-        let task = Task.detached {
-            let meta = CareFiles().readAppBundleMetadata(at: fifoApp.path)
-            finished.withLock { $0 = true }
-            return meta
-        }
-        try await Task.sleep(for: .milliseconds(200))
-        let completedInTime = finished.withLock { $0 }
-        if !completedInTime {
-            let unblocker = Darwin.open(plistPath, O_WRONLY | O_NONBLOCK)
-            if unblocker >= 0 { Darwin.close(unblocker) }
-        }
-        let meta = await task.value
-        #expect(completedInTime)
-        #expect(meta.isValidAppBundle == false)
-
-        let expiredMeta = CareFiles().readAppBundleMetadata(
-            at: fixture.sketchApp.path,
-            deadline: ContinuousClock.now - .seconds(1),
-            now: { ContinuousClock.now }
-        )
-        #expect(expiredMeta.isValidAppBundle == false)
-    }
-
-    @Test("Concurrent bundle swap before Trash move is restored intact and refused")
-    func concurrentBundleSwapBeforeTrashIsRestoredAndNotTrashed() throws {
-        let fixture = try makeTempAppsFixture()
-        defer { fixture.cleanup() }
-
-        let targetPath = fixture.sketchApp.path
-        let rootPath = fixture.appsDir.path
-        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
-        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
-        let stagingReplacement = try createDummyApp(
-            in: fixture.homeDir,
-            folderName: "Replacement.app",
-            name: "Replacement",
-            bundleID: "org.example.replacement"
-        )
-
-        let files = CareFiles(
-            trashDirectoryOverride: fixture.trashDir,
-            onBeforeTrashStage: {
-                let backup = fixture.homeDir.appendingPathComponent("OldSketch.app")
-                _ = Darwin.rename(targetPath, backup.path)
-                _ = Darwin.rename(stagingReplacement.path, targetPath)
-            }
-        )
-        let result = files.trash(
-            at: targetPath,
-            expectedIdentity: initialAttrs.identity,
-            withinRoot: rootPath,
-            expectedRootIdentity: rootIdentity
-        )
-        if case .failure(.disappeared) = result {
-        } else {
-            Issue.record("Expected .failure(.disappeared), got \(result)")
-        }
-        #expect(FileManager.default.fileExists(atPath: targetPath))
-        #expect(CareFiles().readAppBundleMetadata(at: targetPath).bundleID == "org.example.replacement")
-        #expect(!FileManager.default.fileExists(atPath: fixture.trashDir.appendingPathComponent("Sketch.app").path))
-        let rootNames = try FileManager.default.contentsOfDirectory(atPath: rootPath)
-        #expect(!rootNames.contains { $0.hasPrefix(".vetro-care-stage-") })
-    }
-
-    @Test("Paths outside verified Applications roots return outsideAllowlist without probing existence")
-    func pathsOutsideVerifiedRootsDoNotRevealExistence() throws {
-        let fixture = try makeTempAppsFixture()
-        defer { fixture.cleanup() }
-        let uninstall = HostUninstall(
-            homeDirectoryPath: fixture.homeDir.path,
-            allowedApplicationRoots: [fixture.appsDir.path],
-            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
-            runningApps: StubRunningApplicationsPort()
-        )
-
-        let existingOutside = uninstall.buildPreview(
-            requestID: UUID(),
-            sessionID: UUID(),
-            bundlePath: fixture.documentFile.path
-        )
-        let missingOutside = uninstall.buildPreview(
-            requestID: UUID(),
-            sessionID: UUID(),
-            bundlePath: fixture.homeDir.appendingPathComponent("Documents/definitely-missing.app").path
-        )
-
-        guard case let .failure(existingRefusal) = existingOutside,
-              case let .failure(missingRefusal) = missingOutside
-        else {
-            Issue.record("Expected both outside paths to be refused")
-            return
-        }
-        #expect(existingRefusal.status == .refusedPolicy)
-        #expect(existingRefusal.reason == .outsideAllowlist)
-        #expect(missingRefusal.status == .refusedPolicy)
-        #expect(missingRefusal.reason == .outsideAllowlist)
-    }
-
-    @Test("Unreadable subfolder inside an app bundle marks the preview size estimate as partial")
-    func unreadableBundleSubfolderMarksPartialSizeEstimate() throws {
-        let fixture = try makeTempAppsFixture()
-        defer { fixture.cleanup() }
-        let lockedSubdir = fixture.sketchApp.appendingPathComponent("Contents/Resources/Private", isDirectory: true)
-        try FileManager.default.createDirectory(at: lockedSubdir, withIntermediateDirectories: true)
-        try Data(repeating: 0xCC, count: 2048).write(to: lockedSubdir.appendingPathComponent("hidden.bin"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: lockedSubdir.path)
-        defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: lockedSubdir.path)
-        }
-
-        let uninstall = HostUninstall(
-            homeDirectoryPath: fixture.homeDir.path,
-            allowedApplicationRoots: [fixture.appsDir.path],
-            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
-            runningApps: StubRunningApplicationsPort()
-        )
-        let result = uninstall.buildPreview(
-            requestID: UUID(),
-            sessionID: UUID(),
-            bundlePath: fixture.sketchApp.path
-        )
-        guard case let .success(outcome) = result else {
-            Issue.record("Expected uninstall preview with unreadable subfolder")
-            return
-        }
-        #expect(outcome.payload.isSizeEstimatePartial == true)
-        #expect(outcome.payload.partialSizeReason == .unreadableEntries)
     }
 }

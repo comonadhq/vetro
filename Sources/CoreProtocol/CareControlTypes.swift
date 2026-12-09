@@ -137,6 +137,25 @@ public struct CleanupPreviewPayload: Equatable, Sendable {
     }
 }
 
+public enum CareOperationKind: UInt8, CaseIterable, Equatable, Sendable {
+    case cleanup = 1
+    case uninstall = 2
+
+    public var confirmAction: CareActionKind {
+        switch self {
+        case .cleanup: .cleanupConfirm
+        case .uninstall: .uninstallConfirm
+        }
+    }
+
+    public var cancelAction: CareActionKind {
+        switch self {
+        case .cleanup: .cleanupCancel
+        case .uninstall: .uninstallCancel
+        }
+    }
+}
+
 public enum CarePartialSizeReason: UInt8, CaseIterable, Equatable, Sendable {
     case timeLimit = 1
     case unreadableEntries = 2

@@ -78,8 +78,10 @@ struct CareControlCodecTests {
             (35, .requestCarePreview(requestID: requestID, target: .uninstall(bundlePath: "/Applications/Sketch.app"))),
             (36, .carePreview(.cleanup(cleanupPreview))),
             (36, .carePreview(.uninstall(uninstallPreview))),
-            (37, .confirmCarePreview(requestID: requestID, previewID: previewID)),
-            (38, .cancelCarePreview(requestID: requestID, previewID: previewID)),
+            (37, .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup)),
+            (37, .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)),
+            (38, .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup)),
+            (38, .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)),
             (39, .careActionResult(result))
         ]
     }
@@ -216,8 +218,8 @@ struct CareControlCodecTests {
             .listCareApps(requestID: requestID),
             .requestCarePreview(requestID: requestID, target: .cleanup),
             .requestCarePreview(requestID: requestID, target: .uninstall(bundlePath: "/Applications/Demo.app")),
-            .confirmCarePreview(requestID: requestID, previewID: previewID),
-            .cancelCarePreview(requestID: requestID, previewID: previewID)
+            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
+            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)
         ]
         let hostOnly = try Self.sampleHostOnlyMessages(requestID: requestID, previewID: previewID)
 
@@ -257,8 +259,8 @@ struct CareControlCodecTests {
         let clientOnly: [ControlMessage] = [
             .listCareApps(requestID: requestID),
             .requestCarePreview(requestID: requestID, target: .cleanup),
-            .confirmCarePreview(requestID: requestID, previewID: previewID),
-            .cancelCarePreview(requestID: requestID, previewID: previewID)
+            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
+            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)
         ]
         let hostOnly = try Self.sampleHostOnlyMessages(requestID: requestID, previewID: previewID)
 

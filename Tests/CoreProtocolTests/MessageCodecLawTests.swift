@@ -332,8 +332,8 @@ private extension MessageCodecLawTests {
             .careAppList(careAppList),
             .requestCarePreview(requestID: requestID, target: .cleanup),
             .carePreview(.cleanup(cleanupPreview)),
-            .confirmCarePreview(requestID: requestID, previewID: requestID),
-            .cancelCarePreview(requestID: requestID, previewID: requestID),
+            .confirmCarePreview(requestID: requestID, previewID: requestID, kind: .cleanup),
+            .cancelCarePreview(requestID: requestID, previewID: requestID, kind: .uninstall),
             .careActionResult(careResult),
             .configureVirtualDisplay(
                 requestID: requestID,
