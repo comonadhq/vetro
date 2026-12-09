@@ -3,6 +3,12 @@ import Foundation
 import NetworkAdapters
 import Synchronization
 
+enum CareSendOutcome: Equatable, Sendable {
+    case sent
+    case revoked
+    case transportFailed
+}
+
 struct CareConfirmGrant: Equatable, Sendable {
     let sessionID: UUID
     let generation: UInt64
@@ -335,30 +341,6 @@ extension HostSessionController {
         return ok
     }
 
-    func reserveCareAuditForRead(
-        _ summary: CareAuditSummary,
-        peer: CareSessionPeer
-    ) async -> CareAuditReservationToken? {
-        let attempt = CareAuditAttempt(
-            deviceName: peer.deviceName,
-            peerKeyFingerprint: peer.peerKeyFingerprint,
-            sessionID: peer.sessionID,
-            requestID: summary.requestID,
-            previewID: summary.previewID,
-            action: summary.action,
-            paths: summary.paths,
-            denials: summary.denials,
-            result: summary.result,
-            removedCount: summary.removedCount,
-            freedBytes: summary.freedBytes
-        )
-        let token = await care.auditWriter.reserveForRead(attempt)
-        if token == nil {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
-        }
-        return token
-    }
-
     @discardableResult
     func completeConfirmCareAudit(
         _ summary: CareAuditSummary,
@@ -392,21 +374,43 @@ extension HostSessionController {
         previewID: UUID?,
         peer: CareSessionPeer
     ) async -> CareAuditReservationToken? {
+        await reserveCareAuditForOperation(
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: action,
+                paths: paths,
+                result: .done
+            ),
+            peer: peer
+        )
+    }
+
+    func reserveCareAuditForOperation(
+        _ summary: CareAuditSummary,
+        peer: CareSessionPeer
+    ) async -> CareAuditReservationToken? {
         let attempt = CareAuditAttempt(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
             sessionID: peer.sessionID,
-            requestID: requestID,
-            previewID: previewID,
-            action: action,
-            paths: paths,
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            paths: summary.paths,
+            denials: summary.denials,
             outcome: .started
         )
         let token = await care.auditWriter.reserveForConfirm(attempt)
         guard let token else {
             lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
             await sendCareResult(
-                try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .failed),
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: .failed
+                ),
                 peer: peer
             )
             return nil
@@ -419,17 +423,22 @@ extension HostSessionController {
         _ message: ControlMessage,
         peer: CareSessionPeer,
         isAuthorized: (@Sendable () -> Bool)? = nil
-    ) async -> Bool {
+    ) async -> CareSendOutcome {
         guard let payload = try? message.encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
-            return false
+            return .transportFailed
         }
-        return await (try? peer.host.sendFrameIfAuthorized(
-            frame,
-            forSession: peer.sessionID,
-            isAuthorized: isAuthorized
-        )) ?? false
+        do {
+            let sent = try await peer.host.sendFrameIfAuthorized(
+                frame,
+                forSession: peer.sessionID,
+                isAuthorized: isAuthorized
+            )
+            return sent ? .sent : .revoked
+        } catch {
+            return .transportFailed
+        }
     }
 
     func sendCareResult(_ result: CareActionResult?, peer: CareSessionPeer) async {

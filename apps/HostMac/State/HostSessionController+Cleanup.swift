@@ -105,16 +105,7 @@ extension HostSessionController {
         context: AuthorizedCareReplyContext,
         peer: CareSessionPeer
     ) async {
-        guard let reservation = await reserveCareAuditForRead(summary, peer: peer) else {
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: .failed
-                ),
-                peer: peer
-            )
+        guard let reservation = await reserveCareAuditForOperation(summary, peer: peer) else {
             return
         }
         if let refusalStatus = careAuthorityRefusalStatus(
@@ -135,16 +126,16 @@ extension HostSessionController {
         let gate = care.authorityGate
         let grant = context.grant
         let expectedEpoch = context.expectedEpoch
-        let sent = await sendCareMessage(
+        let sendOutcome = await sendCareMessage(
             context.message,
             peer: peer,
             isAuthorized: { gate.isValid(grant, expectedEpoch: expectedEpoch) }
         )
-        guard sent else {
-            if let preview = context.preview,
-               care.previewLedger.latestPreview?.previewID == preview.previewID {
-                care.previewLedger.clear(forSession: peer.sessionID)
-            }
+        switch sendOutcome {
+        case .sent:
+            _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+        case .revoked:
+            clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
             let status = careAuthorityRefusalStatus(
                 for: peer.sessionID,
                 grant: grant,
@@ -155,9 +146,25 @@ extension HostSessionController {
                 reservation: reservation,
                 peer: peer
             )
-            return
+        case .transportFailed:
+            clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
+            let status = careAuthorityRefusalStatus(
+                for: peer.sessionID,
+                grant: grant,
+                expectedEpoch: expectedEpoch
+            ) ?? .failed
+            _ = await completeConfirmCareAudit(
+                makeCareRefusalSummary(from: summary, status: status),
+                reservation: reservation,
+                peer: peer
+            )
         }
-        _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+    }
+
+    private func clearRecordedPreviewIfMatching(_ preview: CarePreview?, sessionID: UUID) {
+        if let preview, care.previewLedger.latestPreview?.previewID == preview.previewID {
+            care.previewLedger.clear(forSession: sessionID)
+        }
     }
 
     private func makeCareRefusalSummary(

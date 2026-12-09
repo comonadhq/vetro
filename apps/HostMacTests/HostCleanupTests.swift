@@ -80,7 +80,7 @@ struct HostCleanupTests {
 
         let auditRaw = try String(contentsOf: auditLog.activeFileURL, encoding: .utf8)
         #expect(!auditRaw.contains("DO-NOT-LOG-SECRET-CACHE-BYTES"))
-        #expect(auditLog.readEntries().count == 6)
+        #expect(auditLog.readEntries().count == 8)
         #expect(auditLog.readEntries().contains { $0.action == "cleanup_confirm" && $0.result == "started" })
 
         await client.close()
@@ -366,14 +366,14 @@ extension HostCleanupTests {
     func blockedAuditRotationRefusesConfirmBeforeDeletingFiles() async throws {
         let fixture = try makeTempHomeFixture()
         defer { fixture.cleanup() }
-        let auditLog = HostAuditLog(directoryURL: fixture.auditDir, maxFileBytes: 1200)
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir, maxFileBytes: 4096)
         let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
         let client = try await startPairedCareSession(on: controller)
 
         let previewReq = UUID()
         try await sendControl(.requestCarePreview(requestID: previewReq, target: .cleanup), on: client)
         let preview = try await receiveCleanupPreview(on: client)
-        #expect(auditLog.readEntries().count == 1)
+        #expect(auditLog.readEntries().count == 2)
 
         try FileManager.default.createDirectory(at: auditLog.rotatedFileURL, withIntermediateDirectories: true)
         try Data("block".utf8).write(to: auditLog.rotatedFileURL.appendingPathComponent("blocker"))

@@ -44,14 +44,6 @@ final class CareAuditWriter: Sendable {
         self.auditLog = auditLog
     }
 
-    func reserveForRead(_ attempt: CareAuditAttempt) async -> CareAuditReservationToken? {
-        await withCheckedContinuation { continuation in
-            queue.async { [auditLog] in
-                continuation.resume(returning: auditLog.reserveForRead(attempt))
-            }
-        }
-    }
-
     func reserveForConfirm(_ attempt: CareAuditAttempt) async -> CareAuditReservationToken? {
         await withCheckedContinuation { continuation in
             queue.async { [auditLog] in

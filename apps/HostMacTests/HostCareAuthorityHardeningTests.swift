@@ -1,4 +1,5 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Synchronization
@@ -33,6 +34,10 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     func armFailRecord(_ shouldFail: Bool) {
         state.withLock { $0.failRecord = shouldFail }
+    }
+
+    func armFailCompleteConfirm(_ shouldFail: Bool) {
+        state.withLock { $0.failCompleteConfirm = shouldFail }
     }
 
     func snapshot() -> [CareAuditEntry] {
@@ -72,31 +77,23 @@ private final class GatedCareAuditLog: CareAuditLogging {
         _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
     }
 
-    func reserveForRead(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
-            let gate = current.gateAction == attempt.action && attempt.outcome == .status(.done)
-            if gate {
-                current.gateAction = nil
+            if current.gateReserve, attempt.action == .cleanupConfirm || attempt.action == .uninstallConfirm {
+                current.gateReserve = false
+                return (true, current.failRecord)
             }
-            return (gate, current.failRecord)
+            if current.gateAction == attempt.action {
+                current.gateAction = nil
+                return (true, current.failRecord)
+            }
+            return (false, current.failRecord)
         }
         if shouldGate {
             notifyEnteredAndWaitForRelease()
         }
         if shouldFail {
             return nil
-        }
-        return inner.reserveForRead(attempt)
-    }
-
-    func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
-        let shouldGate = state.withLock { current -> Bool in
-            guard current.gateReserve else { return false }
-            current.gateReserve = false
-            return true
-        }
-        if shouldGate {
-            notifyEnteredAndWaitForRelease()
         }
         return inner.reserveForConfirm(attempt)
     }
@@ -207,8 +204,7 @@ struct HostCareAuthorityHardeningTests {
         #expect(result.status == .refusedStalePreview)
         #expect(controller.care.previewLedger.latestPreview == nil)
         let matchingEntries = auditLog.snapshot().filter { $0.requestID == req1.uuidString }
-        #expect(matchingEntries.count == 1)
-        #expect(matchingEntries.first?.result == "refused_stale_preview")
+        #expect(matchingEntries.map(\.result) == ["started", "refused_stale_preview"])
 
         await client.close()
         await controller.stopHosting()
@@ -248,9 +244,9 @@ struct HostCareAuthorityHardeningTests {
         await controller.stopHosting()
     }
 
-    @Test("App list revoked then re-enabled during audit wait is still refused with a single audit entry")
+    @Test("App list revoked then re-enabled during audit wait is refused with final refusal result")
     @MainActor
-    func appListRevokedThenReenabledDuringAuditWaitIsRefusedWithSingleAuditEntry() async throws {
+    func appListRevokedThenReenabledDuringAuditWaitIsRefusedWithFinalResult() async throws {
         let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
         defer { fixture.cleanup() }
         let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
@@ -274,8 +270,7 @@ struct HostCareAuthorityHardeningTests {
         #expect(result.action == .listApps)
         #expect(result.status == .refusedViewOnly)
         let matchingEntries = auditLog.snapshot().filter { $0.requestID == listReq.uuidString }
-        #expect(matchingEntries.count == 1)
-        #expect(matchingEntries.first?.result == "refused_view_only")
+        #expect(matchingEntries.map(\.result) == ["started", "refused_view_only"])
 
         await client.close()
         await controller.stopHosting()
@@ -319,6 +314,66 @@ struct HostCareAuthorityHardeningTests {
         await controller.stopHosting()
     }
 
+    @Test("Failed final audit append after list reply still leaves durable started audit entry")
+    @MainActor
+    func failedFinalAuditAppendAfterListReplyLeavesDurableStartedEntry() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        auditLog.armFailCompleteConfirm(true)
+        let listReq = UUID()
+        try await HostCleanupTestSupport.sendControl(.listCareApps(requestID: listReq), on: client)
+        let reply = try await receiveControl(on: client)
+        if case .careAppList = reply {} else { Issue.record("Expected careAppList, got \(reply)") }
+
+        let entries = auditLog.snapshot().filter { $0.requestID == listReq.uuidString }
+        #expect(entries.contains { $0.result == "started" })
+        #expect(controller.lastError != nil)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Transport send error under valid grant logs failed instead of refused_view_only")
+    @MainActor
+    func transportSendErrorUnderValidGrantLogsFailedInsteadOfRefusedViewOnly() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        let sessionID = try #require(controller.activeSessionID)
+        let grant = try #require(controller.care.authorityGate.captureConfirmGrant(for: sessionID))
+        let detachedArbiter = HostSessionArbiter(
+            hostStaticKey: NoisePrivateKey(),
+            peerStore: InMemoryPeerStore(),
+            defaultInputEnabled: true
+        )
+        let peer = CareSessionPeer(
+            sessionID: sessionID,
+            host: detachedArbiter,
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test"
+        )
+        let listReq = UUID()
+        let appList = try CareAppList(requestID: listReq, apps: [], omittedAppCount: 0, didHitTimeLimit: false)
+        await controller.commitAuditedCareReply(
+            CareAuditSummary(requestID: listReq, action: .listApps, paths: [], result: .done),
+            context: HostSessionController.AuthorizedCareReplyContext(message: .careAppList(appList), grant: grant),
+            peer: peer
+        )
+        let entries = auditLog.snapshot().filter { $0.requestID == listReq.uuidString }
+        #expect(entries.last?.result == "failed")
+        #expect(!entries.contains { $0.result == "refused_view_only" })
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     @MainActor
     private func assertViewOnlyDuringAuditWaitRefuses(
         message: ControlMessage,
@@ -340,8 +395,8 @@ struct HostCareAuthorityHardeningTests {
         }
         #expect(result.action == gatedAction)
         #expect(result.status == .refusedViewOnly)
-        #expect(auditLog.snapshot().count == countBefore + 1)
-        #expect(auditLog.snapshot().last?.result == "refused_view_only")
+        let added = Array(auditLog.snapshot().dropFirst(countBefore))
+        #expect(added.map(\.result) == ["started", "refused_view_only"])
     }
 
     private func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {

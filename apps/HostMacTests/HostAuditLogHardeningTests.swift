@@ -253,42 +253,53 @@ extension HostAuditLogTests {
         #expect(log.reserveForConfirm(nextReserve) != nil)
     }
 
-    @Test("Read audit reservation writes zero entries upfront and commits one exact final result")
-    func readAuditReservationWritesZeroUpfrontAndCommitsExactFinalResult() throws {
+    @Test("Write-ahead reservation with skipped denials commits started and final result without rotation")
+    func writeAheadReservationWithDenialsCommitsStartedAndFinalResult() throws {
         let tempRoot = try makeTempAuditDir()
         defer { try? FileManager.default.removeItem(at: tempRoot) }
         let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
         let log = HostAuditLog(
             directoryURL: auditDir,
-            maxFileBytes: 1800,
+            maxFileBytes: 2400,
             now: { Date(timeIntervalSince1970: 1_796_700_000) }
         )
 
         let reqID = UUID()
-        let previewAttempt = makeAuditAttempt(
-            requestID: reqID,
-            action: .listApps,
-            paths: ["/Applications/Sketch.app"],
-            result: .done
-        )
-        let token = try #require(log.reserveForRead(previewAttempt))
-        #expect(log.readEntries().isEmpty)
-
-        let refusal = CareAuditAttempt(
+        let skippedDenials = [
+            CareAuditDenial(path: "~/Library/Caches/com.apple.Safari/db", reason: "apple_owned_path")
+        ]
+        let started = CareAuditAttempt(
             deviceName: "Alex iPhone",
             peerKeyFingerprint: "sha256:test",
-            sessionID: previewAttempt.sessionID,
+            sessionID: UUID(),
             requestID: reqID,
-            previewID: nil,
-            action: .listApps,
-            denials: [CareAuditDenial(path: nil, reason: "refused_view_only")],
-            result: .refusedViewOnly
+            previewID: UUID(),
+            action: .cleanupPreview,
+            paths: [],
+            denials: skippedDenials,
+            outcome: .started
         )
-        #expect(log.completeConfirm(refusal, reservation: token) == true)
+        let token = try #require(log.reserveForConfirm(started))
+        #expect(log.readEntries().map(\.result) == ["started"])
+
+        try FileManager.default.createDirectory(at: log.rotatedFileURL, withIntermediateDirectories: true)
+        try Data("block".utf8).write(to: log.rotatedFileURL.appendingPathComponent("lock"))
+
+        let finalDone = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: started.sessionID,
+            requestID: reqID,
+            previewID: started.previewID,
+            action: .cleanupPreview,
+            paths: [],
+            denials: skippedDenials,
+            result: .done
+        )
+        #expect(log.completeConfirm(finalDone, reservation: token) == true)
         let entries = log.readEntries()
-        #expect(entries.count == 1)
-        #expect(entries.first?.requestID == reqID.uuidString)
-        #expect(entries.first?.result == "refused_view_only")
+        #expect(entries.map(\.result) == ["started", "done"])
+        #expect(entries.last?.denials == skippedDenials)
     }
 
     private func makeTempAuditDir() throws -> URL {

@@ -35,13 +35,11 @@ final class GatedPreflightAuditLog: CareAuditLogging {
         inner = InMemoryCareAuditLog(protectedDirectoryPath: protectedDirectoryPath)
     }
 
-    func reserveForRead(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
-        inner.reserveForRead(attempt)
-    }
-
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
-        enteredSemaphore.signal()
-        _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
+        if attempt.action == .cleanupConfirm || attempt.action == .uninstallConfirm {
+            enteredSemaphore.signal()
+            _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
+        }
         return inner.reserveForConfirm(attempt)
     }
 

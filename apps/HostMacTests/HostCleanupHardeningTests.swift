@@ -20,11 +20,6 @@ private final class ThreadRecordingCareAuditLog: CareAuditLogging {
         self.protectedDirectoryPath = protectedDirectoryPath
     }
 
-    func reserveForRead(_: CareAuditAttempt) -> CareAuditReservationToken? {
-        if Thread.isMainThread { sawMainThreadOnReserve.withLock { $0 = true } }
-        return CareAuditReservationToken()
-    }
-
     func reserveForConfirm(_: CareAuditAttempt) -> CareAuditReservationToken? {
         if Thread.isMainThread { sawMainThreadOnReserve.withLock { $0 = true } }
         reserveCount.withLock { $0 += 1 }
@@ -122,7 +117,7 @@ extension HostCleanupTests {
         _ = try await HostCleanupTestSupport.receiveCareActionResult(on: client)
 
         #expect(spyAudit.recordCount.withLock { $0 } >= 2)
-        #expect(spyAudit.reserveCount.withLock { $0 } == 1)
+        #expect(spyAudit.reserveCount.withLock { $0 } == 2)
         #expect(spyAudit.sawMainThreadOnRecord.withLock { $0 } == false)
         #expect(spyAudit.sawMainThreadOnReserve.withLock { $0 } == false)
 

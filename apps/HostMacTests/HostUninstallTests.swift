@@ -70,7 +70,7 @@ struct HostUninstallTests {
         #expect(FileManager.default.fileExists(atPath: fixture.containerFile.path))
         #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
         let entries = auditLog.readEntries()
-        #expect(entries.count == 6)
+        #expect(entries.count == 9)
         #expect(entries.contains(where: { $0.action == "uninstall_confirm" && $0.result == "started" }))
 
         await client.close()
@@ -126,7 +126,7 @@ struct HostUninstallTests {
         #expect(FileManager.default.fileExists(atPath: fixture.vetroHostApp.path))
         #expect(FileManager.default.fileExists(atPath: fixture.runningApp.path))
         #expect(FileManager.default.fileExists(atPath: fixture.sketchApp.path))
-        #expect(auditLog.readEntries().count == refusalCases.count + 3)
+        #expect(auditLog.readEntries().count == refusalCases.count + 4)
 
         await client.close()
         await controller.stopHosting()
