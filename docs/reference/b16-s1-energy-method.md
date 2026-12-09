@@ -29,7 +29,7 @@ Host content. One paired Mac on the same Wi-Fi with signed Vetro for Mac, displa
 
 Build. Step 2 uses the latest TestFlight or Release build from `main` before `B16/S1` Step 4 merges. Step 8 uses the matching TestFlight or Release build after `B16/S1` Steps 4 to 7 merge. Record the marketing version, build number, and git commit SHA for both apps.
 
-Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute power trace. Capture the trace with iOS Developer Energy Logging (imported into Xcode Instruments) or wireless Xcode Instruments over Wi-Fi. Do not plug USB or MagSafe power into the iPhone during a run.
+Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute Power Profiler trace. Capture the trace with iPhone Settings, Developer, Performance Trace in Power Profiler mode or wireless Xcode Instruments over Wi-Fi. Inspect Display, GPU, Network, and CPU power impact in Instruments. Do not plug USB or MagSafe power into the iPhone during a run.
 
 ## Runs
 
@@ -41,7 +41,7 @@ Then recharge it to the same start battery percent before Run 2.
 
 1. Apply every setting from the Fixed setup section above before the Session starts.
 2. Record the start battery percent from Settings, Battery.
-3. Start the untethered energy trace (Settings, Developer, Logging, Energy, or wireless Xcode Instruments).
+3. Start the untethered trace with Settings, Developer, Performance Trace in Power Profiler mode (or wireless Xcode Instruments).
 4. Open Vetro and connect to the paired Mac over Local Network Direct QUIC.
 5. Start a 60-minute timer.
 6. Keep the Session in the foreground with the screen on and unlocked for all 60 minutes.
@@ -56,7 +56,7 @@ Then recharge it to the same start battery percent before Run 2.
 1. Turn on Face ID Lock (or Touch ID Lock) in Vetro Settings, Security before the Session starts.
 2. Recharge the iPhone to the same start battery percent as Run 1, then unplug power.
 3. Make sure all fixed setup settings match Run 1.
-4. Start the untethered energy trace.
+4. Start the untethered Power Profiler trace.
 5. Connect over Local Network Direct QUIC against the same Host workload and start a 60-minute timer.
 6. Run active foreground control for minutes 0 to 15.
 7. At minute 15, open the App Switcher briefly and return to Vetro without biometric unlock.
@@ -79,7 +79,7 @@ Under `B16 D1` and issue `#62`:
 
 - Do not set numeric battery targets (`B16/S1` Step 3) before Step 2 attaches both physical iPhone runs to `#62`.
 - Do not merge video pause code (`B16/S1` Step 4 to Step 6) before Step 3 records targets on `#62`.
-- Step 3 records `Target. Active control:`, `Target. Lock:`, and `Split.` (display, decode, network, and CPU) from the Step 2 power traces.
+- Step 3 records `Target. Active control:`, `Target. Lock:`, and `Split.` (display, GPU, network, and CPU) from the Step 2 Power Profiler traces.
 
 ## Baseline record template for issue #62
 
@@ -96,21 +96,21 @@ B16/S1 Step 2 Baseline Record
 - Brightness: 50% manual (Auto-Brightness off, True Tone off, Night Shift off, appearance: <Light/Dark>)
 - Host content: <Mac model, macOS version, repeatable workload description, Host audio off>
 - Build: Vetro <version> (<build>, <sha>) / Vetro for Mac <version> (<build>, <sha>)
-- Readout: Settings Battery % + <Instruments Energy Log / Power Profiler / iOS Developer Energy Log>
+- Readout: Settings Battery % + Power Profiler trace (Settings > Developer > Performance Trace in Power Profiler mode)
 
 Run 1 (Active control, 60 min, screen on):
 - Start battery: <xx>%
 - End battery: <yy>%
 - Net drop: <zz>%
 - Picture updates and input active: <yes/no>
-- Power trace summary (display, decode, network, CPU): <values + attached file>
+- Power Profiler summary (display, GPU, network, CPU): <values + attached trace>
 
 Run 2 (Privacy lock, 60 min, screen on, 30 min locked):
 - Start battery: <xx>%
 - End battery: <yy>%
 - Net drop: <zz>%
 - Session stayed connected during 30 min lock and resumed after Face ID: <yes/no>
-- Power trace summary (display, decode, network, CPU): <values + attached file>
+- Power Profiler summary (display, GPU, network, CPU): <values + attached trace>
 ```
 
 After posting the record on `#62`, run the Step 2 checkpoint command:
