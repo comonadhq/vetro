@@ -346,9 +346,15 @@ private extension ThirdPartyNoticeAudit {
         return result
     }
 
+    static func unquoteYAMLKey(_ rawKey: Substring) -> String {
+        rawKey.trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    }
+
     static func extractProjectYAMLPackages(from yaml: String) -> [String: String] {
         var result: [String: String] = [:]
         var inPackages = false
+        var packageIndent: Int?
         var currentPackage: String?
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
@@ -360,6 +366,7 @@ private extension ThirdPartyNoticeAudit {
             let indent = line.prefix { $0 == " " }.count
             if indent == 0, trimmed == "packages:" {
                 inPackages = true
+                packageIndent = nil
                 currentPackage = nil
                 continue
             }
@@ -369,9 +376,13 @@ private extension ThirdPartyNoticeAudit {
             guard inPackages else {
                 continue
             }
-            if indent == 2, trimmed.hasSuffix(":") {
-                currentPackage = String(trimmed.dropLast())
-            } else if let name = currentPackage, trimmed.hasPrefix("url:") {
+            if packageIndent == nil, trimmed.hasSuffix(":") {
+                packageIndent = indent
+            }
+            if let entryIndent = packageIndent, indent == entryIndent, trimmed.hasSuffix(":") {
+                currentPackage = unquoteYAMLKey(trimmed.dropLast())
+            } else if let name = currentPackage, let entryIndent = packageIndent,
+                      indent > entryIndent, trimmed.hasPrefix("url:") {
                 let rawURL = trimmed
                     .dropFirst(4)
                     .trimmingCharacters(in: .whitespaces)
@@ -408,8 +419,9 @@ private extension ThirdPartyNoticeAudit {
     static func parseTargetDependencyGraph(from yaml: String) -> [String: TargetDependencies] {
         var graph: [String: TargetDependencies] = [:]
         var inTargets = false
+        var targetIndent: Int?
         var currentTarget: String?
-        var inDependencies = false
+        var dependenciesIndent: Int?
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let line = stripYAMLInlineComment(String(rawLine))
@@ -420,8 +432,9 @@ private extension ThirdPartyNoticeAudit {
             let indent = line.prefix { $0 == " " }.count
             if indent == 0, trimmed == "targets:" {
                 inTargets = true
+                targetIndent = nil
                 currentTarget = nil
-                inDependencies = false
+                dependenciesIndent = nil
                 continue
             }
             if inTargets, indent == 0 {
@@ -430,14 +443,18 @@ private extension ThirdPartyNoticeAudit {
             guard inTargets else {
                 continue
             }
-            if indent == 2, trimmed.hasSuffix(":") {
-                currentTarget = String(trimmed.dropLast())
-                inDependencies = false
-            } else if indent == 4, trimmed == "dependencies:" {
-                inDependencies = true
-            } else if inDependencies, indent <= 4 {
-                inDependencies = false
-            } else if inDependencies, let target = currentTarget {
+            if targetIndent == nil, trimmed.hasSuffix(":") {
+                targetIndent = indent
+            }
+            if let entryIndent = targetIndent, indent == entryIndent, trimmed.hasSuffix(":") {
+                currentTarget = unquoteYAMLKey(trimmed.dropLast())
+                dependenciesIndent = nil
+            } else if let entryIndent = targetIndent, indent > entryIndent, trimmed == "dependencies:" {
+                dependenciesIndent = indent
+            } else if let depsIndent = dependenciesIndent,
+                      indent < depsIndent || (indent == depsIndent && !trimmed.hasPrefix("-")) {
+                dependenciesIndent = nil
+            } else if dependenciesIndent != nil, let target = currentTarget {
                 recordDependencyLine(trimmed, for: target, into: &graph)
             }
         }

@@ -195,6 +195,25 @@ extension ClientReleaseComplianceTests {
         #expect(transitiveOverlap.contains(.overlappingSwiftPackage("shared")))
     }
 
+    @Test("YAML project parser supports arbitrary positive indentation and same-indent sequence items")
+    func projectYAMLParserSupportsArbitraryPositiveIndentation() {
+        let threeSpaceYAML = """
+        packages:
+           ActualClient:
+              url: https://github.com/example/ActualClient.git
+        targets:
+           VetroClient:
+              dependencies:
+              - package: ActualClient
+        """
+        let threeSpaceGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
+            packageSwiftFiles: [],
+            projectYAML: threeSpaceYAML,
+            packageResolvedJSON: nil
+        )
+        #expect(threeSpaceGraph.directClientPackages == ["actualclient"])
+    }
+
     @Test("Notice audit normalizes mixed-case SwiftPM graph keys without trapping")
     func noticeAuditNormalizesMixedCaseSwiftPackageGraphKeysWithoutTrapping() {
         let baseCatalog = sampleNoticeCatalog()
