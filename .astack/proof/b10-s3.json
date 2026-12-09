@@ -52,6 +52,14 @@
       "obligation": "CF-SIGNIN-2"
     },
     {
+      "path": "Sources/NetworkAdapters/HostDualWebSocketServer+Media.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+      "obligation": "CF-SIGNIN-2"
+    },
+    {
       "path": "scripts/probe-cloudflared-cert-access.sh",
       "obligation": "CF-SIGNIN-2"
     },
@@ -303,7 +311,7 @@
     "config": "formal/CloudflareDualWSSSafety.cfg",
     "dependencies": [],
     "bounds": [
-      "Two peers, two quick tunnel attempt IDs, four transports, four media bind states, three sign-in staging phases, bounded nonces 0..3, and boolean Access policy and ephemeral token flags"
+      "Two peers, two quick tunnel attempt IDs, four transports, four media bind states, three pending named-tunnel upgrade states, three sign-in staging phases, bounded nonces 0..3, and boolean Access policy and ephemeral token flags"
     ],
     "fairness": [
       "WF_vars(DeliverControlFrame)"

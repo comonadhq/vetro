@@ -425,4 +425,66 @@ extension HostDualWebSocketServer {
             await attachment.stream.close()
         }
     }
+
+    func shouldInvalidateForRouteModeTransition(
+        from previous: HostDualWebSocketRouteMode,
+        to next: HostDualWebSocketRouteMode
+    ) -> Bool {
+        switch (previous, next) {
+        case (.quickTunnel, .namedTunnel), (.namedTunnel, .quickTunnel):
+            true
+        case let (.namedTunnel, .namedTunnel(accessValidator)):
+            accessValidator != nil
+        case let (.quickTunnel, .quickTunnel(policyGuard, startedAt)):
+            (try? policyGuard.validateActive(
+                startedAtUnixSeconds: startedAt,
+                nowUnixSeconds: clock()
+            )) == nil
+        }
+    }
+
+    func invalidateForPolicyChange() async {
+        nextServerEpoch &+= 1
+        let policyEpoch = nextServerEpoch
+        serverEpoch = policyEpoch
+        let staleStreams = Array(inFlightStreams.values)
+        inFlightStreams.removeAll()
+        let staleBinds = Array(pendingMediaBinds.values)
+        pendingMediaBinds.removeAll()
+        let staleAttachments = Array(boundMediaAttachments.values.map(\.stream))
+        boundMediaAttachments.removeAll()
+        let staleMediaChannels = Array(activeMediaChannels.values)
+        activeMediaChannels.removeAll()
+        for bind in staleBinds {
+            bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
+        }
+        for stream in staleStreams {
+            await stream.close()
+        }
+        for stream in staleAttachments {
+            await stream.close()
+        }
+        for mediaChannel in staleMediaChannels {
+            await mediaChannel.closeMedia()
+        }
+        if hasActiveListener {
+            await arbiter.advanceListenerEpoch(policyEpoch, for: listenerID)
+        }
+    }
+
+    func setMediaWriteInterceptor(_ interceptor: DualWebSocketMediaChannel.FrameWriteInterceptor?) {
+        mediaWriteInterceptor = interceptor
+    }
+
+    func setMediaRegistrationHook(_ hook: (@Sendable () async -> Void)?) {
+        mediaRegistrationHook = hook
+    }
+
+    func setMediaReadySendHook(_ hook: (@Sendable () async throws(NetworkAdapterError) -> Void)?) {
+        mediaReadySendHook = hook
+    }
+
+    func setStreamTrackedHook(_ hook: (@Sendable (UUID) -> Void)?) {
+        streamTrackedHook = hook
+    }
 }

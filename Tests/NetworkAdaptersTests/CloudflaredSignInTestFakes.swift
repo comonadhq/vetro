@@ -307,4 +307,45 @@ import TransportCore
             return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
         }
     }
+
+    final class WebSocketOpenWaitDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+        private let opened = Mutex<Bool>(false)
+        private let waiter = Mutex<CheckedContinuation<Void, any Error>?>(nil)
+
+        func waitUntilOpened() async throws {
+            try await withCheckedThrowingContinuation { cont in
+                if opened.withLock({ $0 }) {
+                    cont.resume()
+                } else {
+                    waiter.withLock { $0 = cont }
+                }
+            }
+        }
+
+        func urlSession(
+            _: URLSession,
+            webSocketTask _: URLSessionWebSocketTask,
+            didOpenWithProtocol _: String?
+        ) {
+            let cont = waiter.withLock { current -> CheckedContinuation<Void, any Error>? in
+                opened.withLock { $0 = true }
+                let captured = current
+                current = nil
+                return captured
+            }
+            cont?.resume()
+        }
+
+        func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
+            guard let error else {
+                return
+            }
+            let cont = waiter.withLock { current -> CheckedContinuation<Void, any Error>? in
+                let captured = current
+                current = nil
+                return captured
+            }
+            cont?.resume(throwing: error)
+        }
+    }
 #endif

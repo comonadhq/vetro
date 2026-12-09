@@ -11,7 +11,19 @@ public enum ActiveSessionSleepOutcome: Equatable, Sendable {
 
 extension HostSessionArbiter {
     func invalidateListener(_ listenerID: UUID) async {
-        listenerEpochs.removeValue(forKey: listenerID)
+        await closeListenerState(listenerID, nextEpoch: nil)
+    }
+
+    func advanceListenerEpoch(_ epoch: UInt64, for listenerID: UUID) async {
+        await closeListenerState(listenerID, nextEpoch: epoch)
+    }
+
+    private func closeListenerState(_ listenerID: UUID, nextEpoch: UInt64?) async {
+        if let nextEpoch {
+            listenerEpochs[listenerID] = nextEpoch
+        } else {
+            listenerEpochs.removeValue(forKey: listenerID)
+        }
         let unauthChannels = acceptedChannels.filter { $0.value.listenerID == listenerID }.map(\.value.channel)
         for key in acceptedChannels.keys where acceptedChannels[key]?.listenerID == listenerID {
             acceptedChannels.removeValue(forKey: key)

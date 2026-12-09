@@ -244,5 +244,64 @@ import TransportCore
             _ = try await retryClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
             #expect(await server.arbiter.activeSessionID != nil)
         }
+
+        @Test("Applying Access policy live invalidates pre-upgraded WebSockets before Noise completion")
+        func applyingAccessPolicyInvalidatesPreUpgradedPendingWebSocket() async throws {
+            let hostKey = NoisePrivateKey()
+            let clientKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            try await peerStore.savePeer(
+                PairedPeer(id: "p1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+            )
+            let server = HostDualWebSocketServer(
+                hostStaticKey: hostKey,
+                peerStore: peerStore,
+                routeMode: .namedTunnel(accessValidator: nil),
+                clock: { 1_800_000_000 }
+            )
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+
+            let wsURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
+            let openDelegate = WebSocketOpenWaitDelegate()
+            let session = URLSession(configuration: .ephemeral, delegate: openDelegate, delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let wsTask = session.webSocketTask(with: wsURL)
+            wsTask.resume()
+            try await openDelegate.waitUntilOpened()
+            try await Task.sleep(for: .milliseconds(30))
+
+            let jwk = try makeProvisionerTestES256Fixture(kid: "live-pol-pending")
+            let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [jwk.jwk]])
+            let policy = CloudflareAccessPolicy(
+                teamDomain: "comonad.cloudflareaccess.com",
+                requiredAudience: "vetro-aud",
+                allowedEmails: ["owner@comonad.co.uk"]
+            )
+            let validator = try CloudflareAccessJWKSValidator(
+                policy: policy,
+                fetcher: StaticProvisionerJWKSFetcher(data: jwksData),
+                clock: { 1_800_000_000 }
+            )
+            await server.setRouteMode(.namedTunnel(accessValidator: validator))
+
+            var handshake = try HandshakeState(
+                pattern: .ik,
+                role: .initiator,
+                localStatic: clientKey,
+                remoteStatic: hostKey.publicKey,
+                prologue: HostQuicConfiguration.protocolPrologue
+            )
+            let msg1 = try handshake.writeMessage(payload: Data())
+            let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()
+            try? await wsTask.send(.data(wire))
+            if let received = try? await wsTask.receive(),
+               case let .data(respBytes) = received,
+               let decoded = try? HandshakeServerResponse.decode(respBytes),
+               case .accepted = decoded {
+                Issue.record("pre-upgraded WebSocket must not be accepted after Access policy applies")
+            }
+            #expect(await server.arbiter.activeSessionID == nil)
+        }
     }
 #endif
