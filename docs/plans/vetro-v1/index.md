@@ -105,7 +105,7 @@ Blocks.
 - B07 Build the open-source Comonad E2EE relay and sell the Tunnels plan of ADR 0010 D3 (#18). Lane. e. Brief. stub.
 - B08 Add Widgets, Control Center controls and Siri Shortcuts that start a Session (#19). Lane. c. Brief. stub.
 - B17 Add a Safari 26 WebCodecs browser Client over the own Cloudflare Tunnel of the user (#20). Lane. e. Depends on. B10. Brief. stub.
-- B18 Wake a Mac on the same network, and decide unlock after a Lock Screen probe (#63, #103). Lane. b. Depends on. B14. Brief. B18.md.
+- B18 Wake a Mac on the same network, provision virtual HID, and decide unlock (#63, #103, #106). Lane. b. Depends on. B14. Brief. B18.md.
 Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and Android Chrome WebCodecs HEVC fallback matrix.
 
 ## Not yet specified
