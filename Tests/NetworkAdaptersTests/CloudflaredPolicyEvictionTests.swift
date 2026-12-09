@@ -1,10 +1,61 @@
 import CryptoNoise
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
 
 #if os(macOS)
+    private final class GatedTerminateHandle: CloudflaredProcessHandle, @unchecked Sendable {
+        let stderrLines: AsyncStream<String> = AsyncStream { $0.finish() }
+        private let onTerminate: (@Sendable () async -> Void)?
+        private let exitStream: AsyncStream<Int32>
+        private let exitCont: AsyncStream<Int32>.Continuation
+
+        init(onTerminate: (@Sendable () async -> Void)? = nil) {
+            self.onTerminate = onTerminate
+            let (stream, cont) = AsyncStream<Int32>.makeStream()
+            exitStream = stream
+            exitCont = cont
+        }
+
+        func waitUntilExit() async -> Int32 {
+            for await code in exitStream {
+                return code
+            }
+            return 0
+        }
+
+        func terminate() async {
+            if let onTerminate {
+                await onTerminate()
+            }
+            exitCont.yield(0)
+            exitCont.finish()
+        }
+    }
+
+    private final class TwoStartSupervisorRunner: CloudflaredProcessRunning, @unchecked Sendable {
+        let onFirstTerminate: @Sendable () async -> Void
+        private let state = Mutex<[CloudflaredProcessLaunch]>([])
+
+        init(onFirstTerminate: @escaping @Sendable () async -> Void) {
+            self.onFirstTerminate = onFirstTerminate
+        }
+
+        var launches: [CloudflaredProcessLaunch] {
+            state.withLock { $0 }
+        }
+
+        func launch(_ request: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
+            let count = state.withLock { list -> Int in
+                list.append(request)
+                return list.count
+            }
+            return GatedTerminateHandle(onTerminate: count == 1 ? onFirstTerminate : nil)
+        }
+    }
+
     @Suite("Cloudflare Live Access Policy Eviction Scoping", .serialized, .timeLimit(.minutes(1)))
     struct CloudflaredPolicyEvictionTests {
         @Test("Delayed live Access apply preserves a session already authenticated under the new policy")
@@ -43,6 +94,62 @@ import TransportCore
             await applyTask.value
 
             #expect(await server.arbiter.activeSessionID == validSessionID)
+        }
+
+        @Test("Overlapping stop and start detaches old ingress directory before awaiting handle termination")
+        func overlappingStopAndStartDetachesOldIngressDirectoryBeforeTerminate() async throws {
+            let (enteredTerminate, enteredCont) = AsyncStream<Void>.makeStream()
+            let (releaseTerminate, releaseCont) = AsyncStream<Void>.makeStream()
+            let runner = TwoStartSupervisorRunner {
+                enteredCont.yield(())
+                enteredCont.finish()
+                for await _ in releaseTerminate {
+                    break
+                }
+            }
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: StaticProvisioningBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 }
+            )
+            defer { Task { await supervisor.stop() } }
+
+            let creds = try CloudflareTunnelCredentials(
+                accountTag: "acct-c3",
+                tunnelSecret: Data(repeating: 0x33, count: 32).base64EncodedString(),
+                tunnelID: "12345678-1234-1234-1234-1234567890ab"
+            )
+            let host = try #require(CloudflareHostname(validating: "c3-mac.example.com"))
+            _ = try await supervisor.startLocallyManagedNamedTunnel(
+                hostname: host,
+                credentials: creds,
+                loopbackPort: 41779
+            )
+            let configIdx1 = try #require(runner.launches[0].arguments.firstIndex(of: "--config"))
+            let configDir1 = URL(fileURLWithPath: runner.launches[0].arguments[configIdx1 + 1])
+                .deletingLastPathComponent()
+
+            let stopTask = Task { await supervisor.stop() }
+            for await _ in enteredTerminate {
+                break
+            }
+
+            _ = try await supervisor.startLocallyManagedNamedTunnel(
+                hostname: host,
+                credentials: creds,
+                loopbackPort: 41779
+            )
+            let configIdx2 = try #require(runner.launches[1].arguments.firstIndex(of: "--config"))
+            let configDir2 = URL(fileURLWithPath: runner.launches[1].arguments[configIdx2 + 1])
+                .deletingLastPathComponent()
+            #expect(configDir1 != configDir2)
+
+            releaseCont.yield(())
+            releaseCont.finish()
+            await stopTask.value
+
+            #expect(!FileManager.default.fileExists(atPath: configDir1.path))
+            #expect(FileManager.default.fileExists(atPath: configDir2.path))
         }
     }
 #endif

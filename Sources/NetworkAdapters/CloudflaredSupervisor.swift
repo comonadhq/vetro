@@ -335,9 +335,13 @@ import TransportCore
             monitorTask = nil
             let handle = activeHandle
             activeHandle = nil
+            let configDir = activeConfigDirectory
+            activeConfigDirectory = nil
             state = .stopped
             await handle?.terminate()
-            removeActiveConfigDirectory()
+            if let configDir {
+                try? FileManager.default.removeItem(at: configDir)
+            }
             return currentGeneration
         }
 
