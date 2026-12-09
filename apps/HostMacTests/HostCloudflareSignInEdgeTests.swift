@@ -273,4 +273,30 @@ struct HostCloudflareSignInEdgeTests {
         }.frame(width: 640))
         #expect(rendered.contains("Retry"))
     }
+
+    @Test("Stopping hosting while Cloudflare sign-in is in progress resets sign-in state to signedOut")
+    func stoppingHostingDuringInProgressSignInResetsSignInState() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let gate = HostTestPauseGate()
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: BlockingCloudflaredSignInProvisioner(gate: gate)
+        )
+        try await controller.startHosting()
+
+        let signInTask = Task { @MainActor in
+            await controller.signInToCloudflare(loopbackPort: 0)
+        }
+        await gate.waitUntilPaused()
+        #expect(controller.cloudflareState.signInState == .awaitingBrowserSignIn(signInURL: nil))
+
+        await controller.stopHosting()
+        await gate.release()
+        await signInTask.value
+
+        #expect(controller.cloudflareState.signInState == .signedOut)
+    }
 }

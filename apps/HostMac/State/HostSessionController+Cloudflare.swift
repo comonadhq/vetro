@@ -274,9 +274,20 @@ extension HostSessionController {
         cloudflareSignInTask?.cancel()
         cloudflareSignInTask = nil
         cloudflareEpoch &+= 1
-        await tearDownCloudflareTunnel(forEpoch: cloudflareEpoch)
-        if case .running = cloudflareState.signInState {
+        let stopEpoch = cloudflareEpoch
+        resetActiveOrPendingCloudflareSignInState()
+        await tearDownCloudflareTunnel(forEpoch: stopEpoch)
+        if cloudflareEpoch == stopEpoch, cloudflareSignInAttemptID == nil {
+            resetActiveOrPendingCloudflareSignInState()
+        }
+    }
+
+    private func resetActiveOrPendingCloudflareSignInState() {
+        switch cloudflareState.signInState {
+        case .running, .awaitingBrowserSignIn, .provisioningTunnel:
             cloudflareState.signInState = .signedOut
+        case .signedOut, .failed:
+            break
         }
     }
 
