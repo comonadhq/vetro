@@ -305,25 +305,25 @@ extension WorkspaceStore {
     @discardableResult
     func cancelCarePreview(previewID: UUID) async -> UUID? {
         let activeID = productivity.care.cleanupPreview?.previewID ?? productivity.care.uninstallPreview?.previewID
-        guard activeID == previewID,
+        guard canControlHostCare,
+              activeID == previewID,
               !productivity.care.isConfirming,
               let sheet = productivity.care.activeSheet
         else {
             return nil
         }
         let kind: CareOperationKind = sheet == .cleanup ? .cleanup : .uninstall
+        let generation = productivity.careGeneration
         productivity.care.cleanupPreview = nil
         productivity.care.uninstallPreview = nil
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
-        guard connectionState.isConnected else {
-            return nil
-        }
         let requestID = UUID()
         let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID, sheet: sheet)
         productivity.care.pendingRequest = pending
-        guard await sendControlMessageChecked(
-            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: kind)
+        guard await sendCareControlMessageChecked(
+            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: kind),
+            generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
             return nil
@@ -340,23 +340,31 @@ extension WorkspaceStore {
                 return false
             }
         }
-        let pendingCleanupID = productivity.care.cleanupPreview?.previewID
-        let pendingUninstallID = productivity.care.uninstallPreview?.previewID
+        let cancelTarget = pendingCancelTarget()
         advanceCareGeneration()
+        let cancelGeneration = productivity.careGeneration
         productivity.care = ClientCareState()
-        guard connectionState.isConnected else {
+        guard canControlHostCare, let cancelTarget else {
             return true
         }
-        if let pendingCleanupID {
-            _ = await sendControlMessageChecked(
-                .cancelCarePreview(requestID: UUID(), previewID: pendingCleanupID, kind: .cleanup)
-            )
-        } else if let pendingUninstallID {
-            _ = await sendControlMessageChecked(
-                .cancelCarePreview(requestID: UUID(), previewID: pendingUninstallID, kind: .uninstall)
-            )
-        }
+        _ = await sendCareControlMessageChecked(
+            .cancelCarePreview(requestID: UUID(), previewID: cancelTarget.previewID, kind: cancelTarget.kind),
+            generation: cancelGeneration
+        )
         return true
+    }
+
+    private func pendingCancelTarget() -> (previewID: UUID, kind: CareOperationKind)? {
+        if let cleanupID = productivity.care.cleanupPreview?.previewID {
+            return (cleanupID, .cleanup)
+        }
+        if let uninstallID = productivity.care.uninstallPreview?.previewID {
+            return (uninstallID, .uninstall)
+        }
+        if case let .cancel(_, previewID, sheet) = productivity.care.pendingRequest {
+            return (previewID, sheet == .cleanup ? .cleanup : .uninstall)
+        }
+        return nil
     }
 
     func clearCareStateForLockOrPolicy() {
