@@ -223,4 +223,54 @@ struct HostCloudflareSignInEdgeTests {
         await secondSignInGate.release()
         await secondSignIn.value
     }
+
+    @Test("Start Tunnel transitions to failed and shows Retry when startHosting throws")
+    func startSavedTunnelSetsFailedAndShowsRetryWhenStartHostingFails() async throws {
+        let tunnelKeychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: tunnelKeychain)
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "dddd4444-5555-6666-7777-888899990000",
+            accountTag: "acct-s16",
+            secretByte: 0x16
+        )
+        let savedConfig = HostCloudflareNamedConfig(
+            hostname: provisioned.hostname,
+            loopbackPort: 0,
+            tunnelID: provisioned.tunnelID,
+            tunnelName: provisioned.tunnelName,
+            zoneName: provisioned.zoneName,
+            authKind: .localCredentials
+        )
+        try configStore.save(config: savedConfig, localCredentials: provisioned.credentials)
+
+        let failingIdentityKeychain = RecordingCFKeychainBackend()
+        failingIdentityKeychain.setFailOnWrite(true)
+        let controller = try HostSessionController(
+            hostStaticKey: nil,
+            identityStore: HostIdentityStore(backend: failingIdentityKeychain),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            lanAddressResolver: { "192.168.1.40" },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            cloudflareConfigStore: configStore,
+            clock: { 1_800_000_000 }
+        )
+
+        #expect(!controller.isHosting)
+        await controller.startSavedCloudflareTunnel(loopbackPort: 0)
+
+        #expect(controller.cloudflareState.signInState == .failed(.tunnelStartFailed))
+        let rendered = try visibleText(of: VStack(spacing: 8) {
+            HostCloudflareSectionView(controller: controller)
+        }.frame(width: 640))
+        #expect(rendered.contains("Retry"))
+    }
 }

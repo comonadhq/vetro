@@ -155,16 +155,20 @@ extension HostSessionController {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
         if !isHosting {
-            let beforeHostingEpoch = hostingEpoch
+            let expectedHostingEpoch = hostingEpoch &+ 1
             let beforeCloudflareEpoch = cloudflareEpoch
             do {
                 try await startHosting()
             } catch {
-                if hostingEpoch == beforeHostingEpoch,
+                if hostingEpoch == expectedHostingEpoch,
                    cloudflareEpoch == beforeCloudflareEpoch,
+                   cloudflareSignInAttemptID == nil,
                    cloudflareState.activeRoute == nil {
                     cloudflareState.signInState = .failed(.tunnelStartFailed)
                 }
+                return
+            }
+            guard isHosting, hostingEpoch == expectedHostingEpoch else {
                 return
             }
             if case .running = cloudflareState.signInState {
