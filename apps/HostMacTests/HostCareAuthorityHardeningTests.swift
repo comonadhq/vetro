@@ -1,9 +1,9 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import NetworkAdapters
 import Synchronization
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 private final class GatedCareAuditLog: CareAuditLogging {
@@ -34,10 +34,6 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     func armFailRecord(_ shouldFail: Bool) {
         state.withLock { $0.failRecord = shouldFail }
-    }
-
-    func armFailCompleteConfirm(_ shouldFail: Bool) {
-        state.withLock { $0.failCompleteConfirm = shouldFail }
     }
 
     func snapshot() -> [CareAuditEntry] {
@@ -314,24 +310,52 @@ struct HostCareAuthorityHardeningTests {
         await controller.stopHosting()
     }
 
-    @Test("Failed final audit append after list reply still leaves durable started audit entry")
+    @Test("Failed final audit append after list reply still leaves durable started audit entry on disk")
     @MainActor
     func failedFinalAuditAppendAfterListReplyLeavesDurableStartedEntry() async throws {
         let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
         defer { fixture.cleanup() }
-        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: auditLog.activeFileURL.path
+            )
+        }
         let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
         let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+        let arbiter = try #require(controller.sessionArbiter)
 
-        auditLog.armFailCompleteConfirm(true)
         let listReq = UUID()
+        let lockedAfterStarted = Mutex(false)
+        await arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            let shouldLock = lockedAfterStarted.withLock { already -> Bool in
+                guard !already else { return false }
+                already = true
+                return true
+            }
+            if shouldLock {
+                let onDisk = auditLog.readEntries().filter { $0.requestID == listReq.uuidString }
+                #expect(onDisk.map(\.result) == ["started"])
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o400],
+                    ofItemAtPath: auditLog.activeFileURL.path
+                )
+            }
+            try await proceed()
+        }
+
         try await HostCleanupTestSupport.sendControl(.listCareApps(requestID: listReq), on: client)
         let reply = try await receiveControl(on: client)
         if case .careAppList = reply {} else { Issue.record("Expected careAppList, got \(reply)") }
 
-        let entries = auditLog.snapshot().filter { $0.requestID == listReq.uuidString }
-        #expect(entries.contains { $0.result == "started" })
+        let deadline = ContinuousClock.now + .seconds(3)
+        while controller.lastError == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         #expect(controller.lastError != nil)
+        let entries = auditLog.readEntries().filter { $0.requestID == listReq.uuidString }
+        #expect(entries.map(\.result) == ["started"])
 
         await client.close()
         await controller.stopHosting()

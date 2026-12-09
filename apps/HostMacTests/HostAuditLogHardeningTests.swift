@@ -253,53 +253,112 @@ extension HostAuditLogTests {
         #expect(log.reserveForConfirm(nextReserve) != nil)
     }
 
-    @Test("Write-ahead reservation with skipped denials commits started and final result without rotation")
+    @Test("Write-ahead reservation rotates proactively for skipped denials so final result fits without rotation")
     func writeAheadReservationWithDenialsCommitsStartedAndFinalResult() throws {
         let tempRoot = try makeTempAuditDir()
         defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let fixedNow: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_796_700_000) }
+        let fixture = makeSkippedDenialsFixture()
+
+        let seedBytes = try measureEncodedLineBytes(fixture.seed, in: tempRoot, name: "m-seed", now: fixedNow)
+        let startedBytes = try measureEncodedLineBytes(fixture.started, in: tempRoot, name: "m-started", now: fixedNow)
+        let withoutDenialsBytes = try measureEncodedLineBytes(
+            fixture.worstWithoutDenials, in: tempRoot, name: "m-nod", now: fixedNow
+        )
+        let finalDoneBytes = try measureEncodedLineBytes(
+            fixture.finalDone, in: tempRoot, name: "m-final", now: fixedNow
+        )
+        let tightMaxBytes = seedBytes + startedBytes + withoutDenialsBytes
+        #expect(seedBytes + startedBytes + finalDoneBytes > tightMaxBytes)
+
         let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
-        let log = HostAuditLog(
-            directoryURL: auditDir,
-            maxFileBytes: 2400,
-            now: { Date(timeIntervalSince1970: 1_796_700_000) }
-        )
+        let log = HostAuditLog(directoryURL: auditDir, maxFileBytes: tightMaxBytes, now: fixedNow)
+        #expect(log.record(fixture.seed) == true)
+        let token = try #require(log.reserveForConfirm(fixture.started))
+        #expect(FileManager.default.fileExists(atPath: log.rotatedFileURL.path))
 
-        let reqID = UUID()
-        let skippedDenials = [
-            CareAuditDenial(path: "~/Library/Caches/com.apple.Safari/db", reason: "apple_owned_path")
-        ]
-        let started = CareAuditAttempt(
-            deviceName: "Alex iPhone",
-            peerKeyFingerprint: "sha256:test",
-            sessionID: UUID(),
-            requestID: reqID,
-            previewID: UUID(),
-            action: .cleanupPreview,
-            paths: [],
-            denials: skippedDenials,
-            outcome: .started
-        )
-        let token = try #require(log.reserveForConfirm(started))
-        #expect(log.readEntries().map(\.result) == ["started"])
-
+        try FileManager.default.removeItem(at: log.rotatedFileURL)
         try FileManager.default.createDirectory(at: log.rotatedFileURL, withIntermediateDirectories: true)
         try Data("block".utf8).write(to: log.rotatedFileURL.appendingPathComponent("lock"))
 
-        let finalDone = CareAuditAttempt(
-            deviceName: "Alex iPhone",
-            peerKeyFingerprint: "sha256:test",
-            sessionID: started.sessionID,
-            requestID: reqID,
-            previewID: started.previewID,
-            action: .cleanupPreview,
-            paths: [],
-            denials: skippedDenials,
-            result: .done
-        )
-        #expect(log.completeConfirm(finalDone, reservation: token) == true)
+        #expect(log.completeConfirm(fixture.finalDone, reservation: token) == true)
         let entries = log.readEntries()
         #expect(entries.map(\.result) == ["started", "done"])
-        #expect(entries.last?.denials == skippedDenials)
+        #expect(entries.last?.denials == fixture.skippedDenials)
+    }
+
+    private struct SkippedDenialsFixture {
+        let skippedDenials: [CareAuditDenial]
+        let seed: CareAuditAttempt
+        let started: CareAuditAttempt
+        let worstWithoutDenials: CareAuditAttempt
+        let finalDone: CareAuditAttempt
+    }
+
+    private func makeSkippedDenialsFixture() -> SkippedDenialsFixture {
+        let reqID = UUID()
+        let previewID = UUID()
+        let sessionID = UUID()
+        let skippedDenials = [
+            CareAuditDenial(path: "~/Library/Caches/com.apple.Safari/Cache.db", reason: "apple_owned_path"),
+            CareAuditDenial(path: "~/Library/Caches/com.apple.Mail/EnvelopeIndex", reason: "apple_owned_path")
+        ]
+        return SkippedDenialsFixture(
+            skippedDenials: skippedDenials,
+            seed: makeAuditAttempt(
+                requestID: UUID(),
+                action: .cleanupConfirm,
+                paths: ["~/Library/Caches/\(String(repeating: "s", count: 300)).cache"],
+                result: .done
+            ),
+            started: CareAuditAttempt(
+                deviceName: "Alex iPhone",
+                peerKeyFingerprint: "sha256:test",
+                sessionID: sessionID,
+                requestID: reqID,
+                previewID: previewID,
+                action: .cleanupPreview,
+                paths: [],
+                denials: skippedDenials,
+                outcome: .started
+            ),
+            worstWithoutDenials: CareAuditAttempt(
+                deviceName: "Alex iPhone",
+                peerKeyFingerprint: "sha256:test",
+                sessionID: sessionID,
+                requestID: reqID,
+                previewID: previewID,
+                action: .cleanupPreview,
+                paths: [],
+                denials: [CareAuditDenial(path: nil, reason: "refused_stale_preview")],
+                result: .refusedStalePreview,
+                removedCount: UInt32.max,
+                freedBytes: UInt64.max
+            ),
+            finalDone: CareAuditAttempt(
+                deviceName: "Alex iPhone",
+                peerKeyFingerprint: "sha256:test",
+                sessionID: sessionID,
+                requestID: reqID,
+                previewID: previewID,
+                action: .cleanupPreview,
+                paths: [],
+                denials: skippedDenials,
+                result: .done
+            )
+        )
+    }
+
+    private func measureEncodedLineBytes(
+        _ attempt: CareAuditAttempt,
+        in root: URL,
+        name: String,
+        now: @escaping @Sendable () -> Date
+    ) throws -> Int {
+        let dir = root.appendingPathComponent(name, isDirectory: true)
+        let scratch = HostAuditLog(directoryURL: dir, maxFileBytes: 16384, now: now)
+        #expect(scratch.record(attempt) == true)
+        return try Data(contentsOf: scratch.activeFileURL).count
     }
 
     private func makeTempAuditDir() throws -> URL {
