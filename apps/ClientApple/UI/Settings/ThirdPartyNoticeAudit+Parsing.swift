@@ -25,6 +25,11 @@ private enum GoModBlock {
     case replace
 }
 
+private struct GoModReplaceKey: Hashable {
+    let path: String
+    let version: String
+}
+
 private struct GoModReplaceRule {
     let oldPath: String
     let oldVersion: String?
@@ -188,18 +193,27 @@ private extension ThirdPartyNoticeAudit {
     }
 
     static func applyGoReplacements(_ replacements: [GoModReplaceRule], to modules: inout [String: String]) {
+        var exactReplaces: [GoModReplaceKey: GoModReplaceRule] = [:]
+        var wildcardReplaces: [String: GoModReplaceRule] = [:]
         for rule in replacements {
-            guard let currentVersion = modules[rule.oldPath] else {
-                continue
-            }
-            if let requiredOld = rule.oldVersion, requiredOld != currentVersion {
-                continue
-            }
-            modules.removeValue(forKey: rule.oldPath)
-            if rule.newPath != selfGoModulePath {
-                modules[rule.newPath] = rule.newVersion ?? currentVersion
+            if let oldVersion = rule.oldVersion {
+                exactReplaces[GoModReplaceKey(path: rule.oldPath, version: oldVersion)] = rule
+            } else {
+                wildcardReplaces[rule.oldPath] = rule
             }
         }
+        var resolved: [String: String] = [:]
+        for (modulePath, currentVersion) in modules {
+            let exactKey = GoModReplaceKey(path: modulePath, version: currentVersion)
+            guard let rule = exactReplaces[exactKey] ?? wildcardReplaces[modulePath] else {
+                resolved[modulePath] = currentVersion
+                continue
+            }
+            if rule.newPath != selfGoModulePath {
+                resolved[rule.newPath] = rule.newVersion ?? currentVersion
+            }
+        }
+        modules = resolved
     }
 
     static func extractRemoteSwiftPackageURLs(from manifest: String) -> Set<String> {

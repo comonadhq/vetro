@@ -175,7 +175,10 @@ func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
 		"go\t1.27.4\n\n" +
 		"require\texample.com/tabmod v1.2.3\n" +
 		"require\texample.com/orig v1.0.0\n" +
-		"replace\texample.com/orig => example.com/fork v1.9.0\n"
+		"require\texample.com/precedence v1.2.0\n" +
+		"replace\texample.com/orig => example.com/fork v1.9.0\n" +
+		"replace\texample.com/precedence => example.com/wild v1.0.0\n" +
+		"replace\texample.com/precedence v1.2.0 => example.com/exact v1.3.0\n"
 	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
 		t.Fatalf("write temp go.mod: %v", err)
 	}
@@ -194,6 +197,12 @@ func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
 	}
 	if _, hasOld := modules["example.com/orig"]; hasOld {
 		t.Fatalf("replaced module example.com/orig must not remain in effective map: %v", modules)
+	}
+	if modules["example.com/exact"] != "v1.3.0" {
+		t.Fatalf("expected version-specific replacement example.com/exact v1.3.0 to beat earlier wildcard, got %v", modules)
+	}
+	if _, hasWild := modules["example.com/wild"]; hasWild {
+		t.Fatalf("wildcard replacement must not override version-specific replacement: %v", modules)
 	}
 
 	replaced := effectiveGoListModule(&goListModule{
@@ -512,25 +521,35 @@ func parseGoModFile(path string) (string, map[string]string, error) {
 			modules[req.Path] = req.Version
 		}
 	}
+	exactReplaces := make(map[goModRequire]goModRequire)
+	wildcardReplaces := make(map[string]goModRequire)
 	for _, rep := range parsed.Replace {
-		currentVer, exists := modules[rep.Old.Path]
-		if !exists {
+		if rep.Old.Version != "" {
+			exactReplaces[rep.Old] = rep.New
+		} else {
+			wildcardReplaces[rep.Old.Path] = rep.New
+		}
+	}
+	resolved := make(map[string]string, len(modules))
+	for modPath, currentVer := range modules {
+		replacement, ok := exactReplaces[goModRequire{Path: modPath, Version: currentVer}]
+		if !ok {
+			replacement, ok = wildcardReplaces[modPath]
+		}
+		if !ok {
+			resolved[modPath] = currentVer
 			continue
 		}
-		if rep.Old.Version != "" && rep.Old.Version != currentVer {
-			continue
-		}
-		delete(modules, rep.Old.Path)
-		newPath := rep.New.Path
-		newVersion := rep.New.Version
+		newPath := replacement.Path
+		newVersion := replacement.Version
 		if newVersion == "" {
 			newVersion = currentVer
 		}
 		if newPath != "" && newPath != selfModulePath {
-			modules[newPath] = newVersion
+			resolved[newPath] = newVersion
 		}
 	}
-	return parsed.Go, modules, nil
+	return parsed.Go, resolved, nil
 }
 
 func effectiveGoListModule(mod *goListModule) *goListModule {
