@@ -26,7 +26,8 @@
     "docs/reference/b05-s3-dictation-clipboard-shortcuts-contract.md",
     "docs/reference/b15-s3-toolbar-guide-shortcuts-contract.md",
     "docs/reference/b14-s1-power-resources-contract.md",
-    "docs/reference/b14-s2-care-contract.md"
+    "docs/reference/b14-s2-care-contract.md",
+    "docs/reference/b19-s1-app-rename-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -139,7 +140,8 @@
     "apps/HostMacTests/CarePolicyTests.swift",
     "apps/HostMacTests/HostCleanupTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
-    "apps/ClientAppleTests/ClientCareTests.swift"
+    "apps/ClientAppleTests/ClientCareTests.swift",
+    "apps/HostMacTests/AppDisplayNamingTests.swift"
   ],
   "links": [
     {
@@ -955,6 +957,18 @@
       "controls": [
         "host-uninstall-lifecycle",
         "client-care-sheets"
+      ]
+    },
+    {
+      "criterion": "RENAME-UI-1",
+      "controls": [
+        "app-display-names-clean"
+      ]
+    },
+    {
+      "criterion": "RENAME-PKG-1",
+      "controls": [
+        "host-packaging-app-names"
       ]
     }
   ],
