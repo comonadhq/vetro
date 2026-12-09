@@ -10,7 +10,26 @@ struct ConnectionCheckSheetView: View {
     let onUpgrade: (UpgradePromptReason) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: String?
+    @State private var connectingRoute: TransportRoute?
     @State private var cloudflareAuthHostname: String?
+    @State private var checkGeneration = 0
+    @State private var ownedCheckGeneration: UInt64?
+    @State private var isSheetActive = true
+
+    private var isCheckingThisHost: Bool {
+        store.isRunningConnectionCheck && store.diagnosticHost?.publicKeyHex == host.publicKeyHex
+    }
+
+    static func displayedDiagnosticResults(
+        for host: PairedHostRecord,
+        diagnosticHost: PairedHostRecord?,
+        results: [RouteDiagnosticResult]
+    ) -> [RouteDiagnosticResult] {
+        guard diagnosticHost?.publicKeyHex == host.publicKeyHex else {
+            return []
+        }
+        return results
+    }
 
     private var hostSubtitle: String {
         let count = host.parsedRoutes.count
@@ -22,7 +41,8 @@ struct ConnectionCheckSheetView: View {
             title: "Connection Check",
             subtitle: hostSubtitle,
             onClose: {
-                store.cancelConnectionCheck()
+                isSheetActive = false
+                cancelOwnedConnectionCheck()
                 dismiss()
             },
             content: {
@@ -40,19 +60,23 @@ struct ConnectionCheckSheetView: View {
                         }
                     }
                     KitCard {
-                        KitActionRow(title: store.isRunningConnectionCheck ? "Checking..." : "Run Again") {
-                            Task { await store.runConnectionCheck(for: host) }
+                        KitActionRow(title: isCheckingThisHost ? "Checking..." : "Run Again") {
+                            connectErrorMessage = nil
+                            checkGeneration &+= 1
                         }
-                        .disabled(store.isRunningConnectionCheck)
+                        .disabled(isCheckingThisHost || connectingRoute != nil)
                     }
                 }
             }
         )
-        .task(id: host.publicKeyHex) {
-            await store.runConnectionCheck(for: host)
+        .task(id: "\(host.publicKeyHex)#\(checkGeneration)") {
+            await store.runConnectionCheck(for: host) { generation in
+                ownedCheckGeneration = generation
+            }
         }
         .onDisappear {
-            store.cancelConnectionCheck()
+            isSheetActive = false
+            cancelOwnedConnectionCheck()
         }
         .sheet(
             isPresented: Binding(
@@ -66,16 +90,25 @@ struct ConnectionCheckSheetView: View {
         ) {
             if let hostname = cloudflareAuthHostname {
                 CloudflareAuthSheetView(store: store, hostname: hostname) {
-                    Task { await store.runConnectionCheck(for: host) }
+                    guard isSheetActive else {
+                        return
+                    }
+                    connectErrorMessage = nil
+                    checkGeneration &+= 1
                 }
             }
         }
     }
 
     private var routesSection: some View {
-        KitSection(header: "Routes") {
-            if store.diagnosticResults.isEmpty {
-                if store.isRunningConnectionCheck {
+        let displayedResults = Self.displayedDiagnosticResults(
+            for: host,
+            diagnosticHost: store.diagnosticHost,
+            results: store.diagnosticResults
+        )
+        return KitSection(header: "Routes") {
+            if displayedResults.isEmpty {
+                if isCheckingThisHost {
                     KitRow(title: "Checking saved routes...") {
                         ProgressView()
                     }
@@ -83,9 +116,11 @@ struct ConnectionCheckSheetView: View {
                     KitRow(title: "No saved routes for this Mac.")
                 }
             } else {
-                ForEach(store.diagnosticResults) { result in
+                ForEach(displayedResults) { result in
                     ConnectionCheckRouteRow(
                         result: result,
+                        isConnectingThisRoute: connectingRoute == result.route,
+                        isConnectingAnyRoute: connectingRoute != nil,
                         onConnect: { connect(using: result.route) },
                         onUpgrade: { openUpgrade(for: result.route) },
                         onConfigureCloudflare: { cloudflareAuthHostname = $0 }
@@ -98,25 +133,41 @@ struct ConnectionCheckSheetView: View {
     private func openUpgrade(for route: TransportRoute) {
         switch store.access(to: host, over: route) {
         case .allowed:
-            Task { await store.runConnectionCheck(for: host) }
+            checkGeneration &+= 1
         case let .needsPersonal(denial):
             openUpgrade(store.upgradeReason(for: denial))
         }
     }
 
     private func openUpgrade(_ reason: UpgradePromptReason) {
-        store.cancelConnectionCheck()
+        isSheetActive = false
+        cancelOwnedConnectionCheck()
         dismiss()
         onUpgrade(reason)
     }
 
+    private func cancelOwnedConnectionCheck() {
+        guard let generation = ownedCheckGeneration else {
+            return
+        }
+        ownedCheckGeneration = nil
+        store.cancelConnectionCheck(generation: generation, forHostPublicKeyHex: host.publicKeyHex)
+    }
+
     private func connect(using route: TransportRoute) {
+        guard connectingRoute == nil else {
+            return
+        }
         connectErrorMessage = nil
+        connectingRoute = route
         Task {
+            defer { connectingRoute = nil }
             do {
-                store.cancelConnectionCheck()
-                try await store.connect(to: host, preferredRoute: route)
-                dismiss()
+                cancelOwnedConnectionCheck()
+                try await store.connect(to: host, preferredRoute: route, replacePendingConnect: true)
+                if store.activeConnectedHostPublicKeyHex == host.publicKeyHex {
+                    dismiss()
+                }
             } catch let error as ClientPairingError {
                 if case let .routeNeedsPersonal(denial) = error {
                     dismiss()
@@ -131,8 +182,16 @@ struct ConnectionCheckSheetView: View {
     }
 }
 
+private struct ConnectionCheckRouteAction {
+    let title: String
+    let disabled: Bool
+    let perform: () -> Void
+}
+
 private struct ConnectionCheckRouteRow: View {
     let result: RouteDiagnosticResult
+    let isConnectingThisRoute: Bool
+    let isConnectingAnyRoute: Bool
     let onConnect: () -> Void
     let onUpgrade: () -> Void
     let onConfigureCloudflare: (String) -> Void
@@ -165,8 +224,11 @@ private struct ConnectionCheckRouteRow: View {
                 if let action = routeAction {
                     Button(action.title, action: action.perform)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.textAction.color)
+                        .foregroundStyle(
+                            action.disabled ? palette.textSecondary.color : palette.textAction.color
+                        )
                         .buttonStyle(.plain)
+                        .disabled(action.disabled)
                         .padding(.top, 2)
                 }
             }
@@ -212,15 +274,27 @@ private struct ConnectionCheckRouteRow: View {
         }
     }
 
-    private var routeAction: (title: String, perform: () -> Void)? {
+    private var routeAction: ConnectionCheckRouteAction? {
         switch result.status {
         case .reachable:
-            ("Connect via \(result.label)", onConnect)
+            ConnectionCheckRouteAction(
+                title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.label)",
+                disabled: isConnectingAnyRoute,
+                perform: onConnect
+            )
         case .tierRestricted:
-            ("Upgrade to Vetro Personal", onUpgrade)
+            ConnectionCheckRouteAction(
+                title: "Upgrade to Vetro Personal",
+                disabled: isConnectingAnyRoute,
+                perform: onUpgrade
+            )
         case .authFailed:
             if case let .cloudflareNamedTunnel(hostname) = result.route {
-                ("Configure Cloudflare Access", { onConfigureCloudflare(hostname) })
+                ConnectionCheckRouteAction(
+                    title: "Configure Cloudflare Access",
+                    disabled: isConnectingAnyRoute,
+                    perform: { onConfigureCloudflare(hostname) }
+                )
             } else {
                 nil
             }

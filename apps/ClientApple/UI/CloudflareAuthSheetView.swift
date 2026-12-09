@@ -11,7 +11,18 @@ struct CloudflareAuthSheetView: View {
     @State private var statusMessage: String?
     @State private var errorMessage: String?
     @State private var isBusy = false
-    @State private var hasStoredCredentials = false
+    @State private var storedCredential: StoredCloudflareCredential?
+
+    private var hasStoredCredentials: Bool {
+        storedCredential != nil
+    }
+
+    private var isBrowserSignedIn: Bool {
+        if case .accessJWT = storedCredential {
+            return true
+        }
+        return false
+    }
 
     var body: some View {
         KitSheet(title: "Cloudflare Access", onClose: { dismiss() }, content: {
@@ -70,8 +81,15 @@ struct CloudflareAuthSheetView: View {
     }
 
     private var webSignInSection: some View {
-        KitSection(header: "Browser Sign-In", footer: "Use this for an email policy.") {
-            KitActionRow(title: isBusy ? "Signing In..." : "Sign In with Cloudflare Access") {
+        let title = if isBusy {
+            "Signing In..."
+        } else if isBrowserSignedIn {
+            "Sign In Again"
+        } else {
+            "Sign In with Cloudflare Access"
+        }
+        return KitSection(header: "Browser Sign-In", footer: "Use this for an email policy.") {
+            KitActionRow(title: title) {
                 startWebSignIn()
             }
             .disabled(isBusy)
@@ -80,7 +98,7 @@ struct CloudflareAuthSheetView: View {
 
     private func loadExisting() async {
         let existing = await store.storedCloudflareCredential(forHostname: hostname)
-        hasStoredCredentials = existing != nil
+        storedCredential = existing
         switch existing {
         case let .serviceToken(id, secret):
             clientID = id
@@ -105,7 +123,7 @@ struct CloudflareAuthSheetView: View {
                     clientSecret: clientSecret,
                     forHostname: hostname
                 )
-                hasStoredCredentials = true
+                storedCredential = .serviceToken(clientID: clientID, clientSecret: clientSecret)
                 statusMessage = "Service Token saved in Keychain."
                 onCredentialsUpdated()
             } catch {
@@ -121,8 +139,8 @@ struct CloudflareAuthSheetView: View {
         Task {
             defer { isBusy = false }
             do {
-                _ = try await store.signInToCloudflareAccessWeb(hostname: hostname)
-                hasStoredCredentials = true
+                let jwt = try await store.signInToCloudflareAccessWeb(hostname: hostname)
+                storedCredential = .accessJWT(jwt)
                 statusMessage = "Cloudflare Access sign-in complete."
                 onCredentialsUpdated()
             } catch let signInError as CloudflareWebSignInError {
@@ -143,7 +161,7 @@ struct CloudflareAuthSheetView: View {
                 try await store.clearCloudflareAuth(forHostname: hostname)
                 clientID = ""
                 clientSecret = ""
-                hasStoredCredentials = false
+                storedCredential = nil
                 statusMessage = "Saved credentials cleared."
                 onCredentialsUpdated()
             } catch {

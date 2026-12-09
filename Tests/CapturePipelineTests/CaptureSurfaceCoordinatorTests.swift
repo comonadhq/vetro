@@ -216,7 +216,7 @@
         }
 
         @Test("Missing display bounds fails closed instead of fabricating default bounds [control:vd-failed-switch]")
-        func missingDisplayBoundsFailsClosed() async throws {
+        func missingDisplayBoundsFailsClosed() async {
             let d1 = DisplayDescriptor(id: 9, name: "Ghost", width: 640, height: 360, scaleFactor: 1)
             let source = FakeSurfaceCaptureSource(displays: [d1])
             let coordinator = CaptureSessionCoordinator(

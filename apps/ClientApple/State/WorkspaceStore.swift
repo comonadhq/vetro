@@ -138,7 +138,11 @@ final class WorkspaceStore {
     @ObservationIgnored var retiredSurfaceRequestIDs: Set<UUID> = []
     @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
+    var pendingConnectAttempt: PendingConnectAttempt?
     @ObservationIgnored var activeConnectToken: UUID?
+    @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
+    @ObservationIgnored var pendingTransportTeardownsByHost: [String: PendingTransportTeardown] = [:]
+    @ObservationIgnored var pendingTransportTeardownGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
     @ObservationIgnored var failoverGeneration: UInt64 = 0

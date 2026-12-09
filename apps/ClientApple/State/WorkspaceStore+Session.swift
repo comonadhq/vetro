@@ -4,6 +4,16 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+struct PendingConnectAttempt: Equatable, Sendable {
+    let token: UUID
+    let hostName: String
+}
+
+struct PendingTransportTeardown {
+    let generation: UInt64
+    let task: Task<Void, Never>
+}
+
 private struct ConnectedSessionDraft {
     let record: PairedHostRecord
     let transport: any ClientTransportSession
@@ -13,67 +23,100 @@ private struct ConnectedSessionDraft {
 }
 
 extension WorkspaceStore {
-    func connect(to record: PairedHostRecord, preferredRoute: TransportRoute? = nil) async throws {
-        guard operationState == .idle else {
+    func connect(
+        to record: PairedHostRecord,
+        preferredRoute: TransportRoute? = nil,
+        replacePendingConnect: Bool = false
+    ) async throws {
+        let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
+        guard canProceed else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        let routeSelection = InitialRouteSelectionSnapshot(
+            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
+            discoveredHosts: discoveredHosts
+        )
+        try validatePreDialTierAccess(
+            record: record,
+            preferredRoute: preferredRoute,
+            routeSelection: routeSelection
+        )
         cancelFailover()
         let token = UUID()
         operationState = .connecting
         activeConnectToken = token
+        pendingConnectAttempt = PendingConnectAttempt(token: token, hostName: record.hostName)
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {
                 activeConnectToken = nil
+                pendingConnectAttempt = nil
                 if operationState == .connecting {
                     operationState = .idle
                 }
             }
         }
-        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
-        guard activeConnectToken == token else {
-            return
-        }
-        await performDisconnect(reason: "switching host", clearConnectingOperation: false)
+        await performDisconnect(
+            reason: "switching host",
+            clearConnectingOperation: false,
+            waitForHostPublicKeyHex: record.publicKeyHex
+        )
         guard activeConnectToken == token else {
             return
         }
         let prepared = try preparePendingConnection(for: record, token: token)
+        let openRequest = TransportOpenRequest(
+            transport: prepared.transport,
+            record: record,
+            hostKey: prepared.hostKey,
+            preferredRoute: preferredRoute,
+            routeSelection: routeSelection,
+            token: token
+        )
+        handedOffToReceiveLoop = try await dialAndFinishConnection(openRequest)
+    }
+
+    private func dialAndFinishConnection(_ request: TransportOpenRequest) async throws -> Bool {
         let handshakeResult: (sas: String, route: TransportRoute)
         do {
-            handshakeResult = try await openTransportConnection(
-                transport: prepared.transport,
-                record: record,
-                hostKey: prepared.hostKey,
-                preferredRoute: preferredRoute,
-                token: token
-            )
+            handshakeResult = try await openTransportConnection(request)
         } catch {
-            await handleConnectFailure(error, transport: prepared.transport, token: token)
-            guard activeSessionToken == token, activeConnectToken == token else {
-                return
+            let wasCurrentAttempt = await handleConnectFailure(
+                error,
+                transport: request.transport,
+                token: request.token
+            )
+            guard wasCurrentAttempt else {
+                return false
             }
             throw error
         }
 
-        guard activeSessionToken == token, activeConnectToken == token else {
-            await prepared.transport.close()
-            return
+        guard activeSessionToken == request.token, activeConnectToken == request.token else {
+            await request.transport.close()
+            return false
         }
-        try await enforcePostDialEntitlement(
-            record: record,
-            route: handshakeResult.route,
-            transport: prepared.transport,
-            token: token
-        )
         let draft = ConnectedSessionDraft(
-            record: record,
-            transport: prepared.transport,
-            token: token,
+            record: request.record,
+            transport: request.transport,
+            token: request.token,
             sas: handshakeResult.sas,
             route: handshakeResult.route
         )
-        handedOffToReceiveLoop = try await activateConnectedSession(draft)
+        return try await finishDialedConnection(draft)
+    }
+
+    private func finishDialedConnection(_ draft: ConnectedSessionDraft) async throws -> Bool {
+        try await enforcePostDialEntitlement(
+            record: draft.record,
+            route: draft.route,
+            transport: draft.transport,
+            token: draft.token
+        )
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            return false
+        }
+        return try await activateConnectedSession(draft)
     }
 
     private func activateConnectedSession(_ draft: ConnectedSessionDraft) async throws -> Bool {
@@ -83,22 +126,9 @@ extension WorkspaceStore {
         )) ?? false
         await loadPairedHosts()
         let draftAccess = access(to: draft.record, over: draft.route)
-        guard persisted, draftAccess == .allowed, activeSessionToken == draft.token else {
-            await draft.transport.close()
-            if case let .needsPersonal(denial) = draftAccess {
-                presentRouteDenial(denial)
-            }
-            if activeSessionToken == draft.token {
-                activeSessionToken = UUID()
-                activeTransport = nil
-                activeConnectedHostPublicKeyHex = nil
-                activeTransportRoute = nil
-                activeHostAccessLevel = .fullControl
-                connectionState = .disconnected
-            }
-            if case let .needsPersonal(denial) = draftAccess {
-                throw ClientPairingError.routeNeedsPersonal(denial)
-            }
+        let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
+        guard persisted, draftAccess == .allowed, isCurrentAttempt else {
+            try await rollbackRejectedConnectedSession(draft, access: draftAccess)
             return false
         }
 
@@ -123,7 +153,7 @@ extension WorkspaceStore {
                 supportsHEVC: true
             )
         )
-        guard activeSessionToken == draft.token else {
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             await draft.transport.close()
             return false
         }
@@ -139,42 +169,158 @@ extension WorkspaceStore {
         return true
     }
 
+    private func rollbackRejectedConnectedSession(
+        _ draft: ConnectedSessionDraft,
+        access draftAccess: RouteAccess
+    ) async throws {
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            await draft.transport.close()
+            return
+        }
+        activeTransport = nil
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: draft.transport,
+            hostPublicKeyHex: draft.record.publicKeyHex,
+            expectedSessionToken: nil
+        )
+        await teardownTask.value
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            return
+        }
+        if case let .needsPersonal(denial) = draftAccess {
+            presentRouteDenial(denial)
+        }
+        activeSessionToken = UUID()
+        activeTransport = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
+        activeHostAccessLevel = .fullControl
+        connectionState = .disconnected
+        if case let .needsPersonal(denial) = draftAccess {
+            throw ClientPairingError.routeNeedsPersonal(denial)
+        }
+    }
+
     func disconnect(reason: String) async {
         cancelFailover()
         await performDisconnect(reason: reason, clearConnectingOperation: true)
     }
 
-    private func performDisconnect(reason: String, clearConnectingOperation: Bool) async {
+    func cancelPendingConnect(token: UUID, reason: String = "Cancelled connection attempt.") async {
+        guard activeConnectToken == token else {
+            return
+        }
+        activeConnectToken = nil
+        pendingConnectAttempt = nil
+        if operationState == .connecting {
+            operationState = .idle
+        }
+        activeConnectDialTask?.cancel()
+        activeConnectDialTask = nil
+        if activeSessionToken == token {
+            await disconnect(reason: reason)
+        }
+    }
+
+    private func performDisconnect(
+        reason: String,
+        clearConnectingOperation: Bool,
+        waitForHostPublicKeyHex: String? = nil
+    ) async {
         let token = activeSessionToken
-        let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
+            sessionStateMachine.isNegotiated
+        } else {
+            false
+        }
+        let drainTask: Task<Void, Never>?
+        if hasEstablishedSession {
+            drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
+        } else {
+            resetLocalInputStateForSessionEnd()
+            drainTask = nil
+        }
         connectionState = .disconnected
         if clearConnectingOperation, operationState == .connecting {
             activeConnectToken = nil
+            pendingConnectAttempt = nil
             operationState = .idle
         }
-        await drainTask?.value
-        guard activeSessionToken == token else {
-            return
+        activeConnectDialTask?.cancel()
+        activeConnectDialTask = nil
+        if let drainTask {
+            await drainTask.value
         }
-        activeSessionToken = UUID()
-        sendQueueTail?.cancel()
-        sendQueueTail = nil
-        resetDispatchedInputTracking()
-        receiveLoopTask?.cancel()
-        receiveLoopTask = nil
-        let transportToClose = activeTransport
-        activeTransport = nil
-        sessionStateMachine.close(reason: reason)
-        await stopClientProductivityForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
-        videoRenderer.resetForNewSession()
-        cursorState.resetCueAndDrag()
-        activeDisplayID = nil
-        activeShortAuthenticationString = nil
-        activeConnectedHostPublicKeyHex = nil
-        activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
-        await transportToClose?.close()
+        if activeSessionToken == token {
+            activeSessionToken = UUID()
+            let teardownSessionToken = activeSessionToken
+            sendQueueTail?.cancel()
+            sendQueueTail = nil
+            resetDispatchedInputTracking()
+            receiveLoopTask?.cancel()
+            receiveLoopTask = nil
+            let transportToClose = activeTransport
+            let closedHostKey = activeConnectedHostPublicKeyHex
+            activeTransport = nil
+            sessionStateMachine.close(reason: reason)
+            resetClientProductivitySynchronouslyForSessionEnd()
+            resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+            videoRenderer.resetForNewSession()
+            cursorState.resetCueAndDrag()
+            activeDisplayID = nil
+            activeShortAuthenticationString = nil
+            activeConnectedHostPublicKeyHex = nil
+            activeTransportRoute = nil
+            activeHostAccessLevel = .fullControl
+            if let transportToClose {
+                let teardownTask = enqueueSerializedTransportTeardown(
+                    transport: transportToClose,
+                    hostPublicKeyHex: closedHostKey,
+                    expectedSessionToken: teardownSessionToken
+                )
+                await teardownTask.value
+            } else {
+                await cancelClientFileDropForSessionEnd(expectedSessionToken: teardownSessionToken)
+            }
+        }
+        if let waitForHostPublicKeyHex,
+           let pending = pendingTransportTeardownsByHost[waitForHostPublicKeyHex] {
+            await pending.task.value
+        }
+    }
+
+    private func resetLocalInputStateForSessionEnd() {
+        resetScrollTrackingForBlockedInput()
+        _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
+        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+    }
+
+    func enqueueSerializedTransportTeardown(
+        transport: (any ClientTransportSession)?,
+        hostPublicKeyHex: String?,
+        expectedSessionToken: UUID?
+    ) -> Task<Void, Never> {
+        let hostKey = hostPublicKeyHex ?? ""
+        let previousTeardown = pendingTransportTeardownsByHost[hostKey]?.task
+        pendingTransportTeardownGeneration &+= 1
+        let generation = pendingTransportTeardownGeneration
+        let nextTeardown = Task { @MainActor [weak self] in
+            await previousTeardown?.value
+            if let expectedSessionToken {
+                await self?.cancelClientFileDropForSessionEnd(expectedSessionToken: expectedSessionToken)
+            }
+            await transport?.close()
+            if let self, self.pendingTransportTeardownsByHost[hostKey]?.generation == generation {
+                self.pendingTransportTeardownsByHost[hostKey] = nil
+            }
+        }
+        pendingTransportTeardownsByHost[hostKey] = PendingTransportTeardown(
+            generation: generation,
+            task: nextTeardown
+        )
+        return nextTeardown
     }
 
     func tearDownDroppedSession(
@@ -189,17 +335,15 @@ extension WorkspaceStore {
         let wasConnected = connectionState.isConnected
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
-        let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
+        let droppedHostKey = activeConnectedHostPublicKeyHex
+        let droppedHostRecord = droppedHostKey.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
-        resetScrollTrackingForBlockedInput()
-        _ = keyboardForwarder.pauseAndReleaseAll(reason: .sessionDisconnected)
-        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
-        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
-        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
         if activeConnectToken == token {
             activeConnectToken = nil
+            pendingConnectAttempt = nil
             if operationState == .connecting {
                 operationState = .idle
             }
@@ -224,8 +368,13 @@ extension WorkspaceStore {
         lastErrorMessage = reason
         let expectedGeneration = failoverGeneration
         let postTearDownToken = activeSessionToken
-        await stopClientProductivityForSessionEnd()
-        await existing?.close()
+        resetClientProductivitySynchronouslyForSessionEnd()
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: existing,
+            hostPublicKeyHex: droppedHostKey,
+            expectedSessionToken: postTearDownToken
+        )
+        await teardownTask.value
         let stillValid = failoverGeneration == expectedGeneration && activeSessionToken == postTearDownToken
         if stillValid, activeConnectToken == nil, !connectionState.isConnected,
            effectiveAllowAutoFailover, wasConnected, let droppedHostRecord {

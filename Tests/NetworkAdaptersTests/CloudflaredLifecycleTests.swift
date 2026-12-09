@@ -146,7 +146,7 @@ import TransportCore
         }
 
         @Test("Quick Tunnel upgrade reads clock after awaiting expiry provider")
-        func quickTunnelUpgradeReadsClockAfterExpiryProvider() async throws {
+        func quickTunnelUpgradeReadsClockAfterExpiryProvider() async {
             let nowBox = Mutex<Int64>(1_800_000_059)
             let server = HostDualWebSocketServer(
                 hostStaticKey: NoisePrivateKey(),

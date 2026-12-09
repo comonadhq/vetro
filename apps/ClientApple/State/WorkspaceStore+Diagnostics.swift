@@ -3,14 +3,33 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+struct InitialRouteSelectionSnapshot {
+    let preferRemoteOverLocalNetwork: Bool
+    let discoveredHosts: [DiscoveredLocalHost]
+}
+
+struct TransportOpenRequest {
+    let transport: TailnetPathTransportSession
+    let record: PairedHostRecord
+    let hostKey: NoisePublicKey
+    let preferredRoute: TransportRoute?
+    let routeSelection: InitialRouteSelectionSnapshot
+    let token: UUID
+}
+
 extension WorkspaceStore {
     func runConnectionCheck(
         for host: PairedHostRecord,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        onAssignedGeneration: ((UInt64) -> Void)? = nil
     ) async {
+        guard !Task.isCancelled else {
+            return
+        }
         connectionCheckTask?.cancel()
         connectionCheckGeneration &+= 1
         let generation = connectionCheckGeneration
+        onAssignedGeneration?(generation)
         if diagnosticHost?.publicKeyHex != host.publicKeyHex {
             diagnosticResults = []
         }
@@ -51,10 +70,26 @@ extension WorkspaceStore {
             self.isRunningConnectionCheck = false
         }
         connectionCheckTask = task
-        await task.value
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelConnectionCheck(generation: generation)
+            }
+        }
     }
 
-    func cancelConnectionCheck() {
+    func cancelConnectionCheck(
+        generation expectedGeneration: UInt64? = nil,
+        forHostPublicKeyHex expectedHostPublicKeyHex: String? = nil
+    ) {
+        if let expectedGeneration, connectionCheckGeneration != expectedGeneration {
+            return
+        }
+        if let expectedHostPublicKeyHex,
+           diagnosticHost?.publicKeyHex != expectedHostPublicKeyHex {
+            return
+        }
         connectionCheckGeneration &+= 1
         connectionCheckTask?.cancel()
         connectionCheckTask = nil
@@ -108,10 +143,15 @@ extension WorkspaceStore {
         }
     }
 
+    var preferRemoteOverLocalNetwork: Bool {
+        lastNetworkPathSnapshot.map { $0.isSatisfied && $0.kind == .cellular } ?? false
+    }
+
     func validatePreDialTierAccess(
         record: PairedHostRecord,
-        preferredRoute: TransportRoute?
-    ) async throws {
+        preferredRoute: TransportRoute?,
+        routeSelection: InitialRouteSelectionSnapshot
+    ) throws {
         if let preferredRoute {
             if case let .needsPersonal(denial) = access(to: record, over: preferredRoute) {
                 presentRouteDenial(denial)
@@ -119,12 +159,18 @@ extension WorkspaceStore {
             }
             return
         }
+        let preferRemote = routeSelection.preferRemoteOverLocalNetwork
         let fingerprint = String(record.publicKeyHex.prefix(16))
-        guard !discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) else {
+        if !preferRemote,
+           routeSelection.discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             return
         }
+        let candidateRoutes = ClientRouteDialer.initialDialCandidateRoutes(
+            from: record.parsedRoutes,
+            preferRemoteOverLocalNetwork: preferRemote
+        )
         var firstDenial: RouteDenial?
-        for route in record.parsedRoutes {
+        for route in candidateRoutes {
             switch access(to: record, over: route) {
             case .allowed:
                 return
@@ -174,66 +220,89 @@ extension WorkspaceStore {
         guard case let .needsPersonal(denial) = access(to: record, over: route) else {
             return
         }
-        await handleConnectFailure(
+        let wasCurrentAttempt = await handleConnectFailure(
             ClientPairingError.routeNeedsPersonal(denial),
             transport: transport,
             token: token
         )
-        throw ClientPairingError.routeNeedsPersonal(denial)
+        if wasCurrentAttempt {
+            throw ClientPairingError.routeNeedsPersonal(denial)
+        }
     }
 
+    @discardableResult
     func handleConnectFailure(
         _ error: Error,
         transport: any ClientTransportSession,
         token: UUID
-    ) async {
-        await transport.close()
+    ) async -> Bool {
+        guard activeSessionToken == token, activeConnectToken == token else {
+            await transport.close()
+            return false
+        }
+        let hostKey = activeConnectedHostPublicKeyHex
+        activeTransport = nil
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: transport,
+            hostPublicKeyHex: hostKey,
+            expectedSessionToken: nil
+        )
+        await teardownTask.value
+        guard activeSessionToken == token, activeConnectToken == token else {
+            return false
+        }
         if case let ClientPairingError.routeNeedsPersonal(denial) = error {
             upgradePromptReason = upgradeReason(for: denial)
         }
-        if activeSessionToken == token {
-            activeTransport = nil
-            activeConnectedHostPublicKeyHex = nil
-            activeTransportRoute = nil
-            activeHostAccessLevel = .fullControl
-            let message: String = if let adapterError = error as? NetworkAdapterError,
-                                     case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
-                unsupportedProtocolVersionMessage(version)
-            } else {
-                (error as? ClientPairingError)?.userMessage ?? "\(error)"
-            }
-            connectionState = .failed(message)
-            lastErrorMessage = message
+        activeTransport = nil
+        activeConnectedHostPublicKeyHex = nil
+        activeTransportRoute = nil
+        activeHostAccessLevel = .fullControl
+        let message: String = if let adapterError = error as? NetworkAdapterError,
+                                 case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
+            unsupportedProtocolVersionMessage(version)
+        } else {
+            (error as? ClientPairingError)?.userMessage ?? "\(error)"
         }
+        connectionState = .failed(message)
+        lastErrorMessage = message
+        return true
     }
 
     func openTransportConnection(
-        transport: TailnetPathTransportSession,
-        record: PairedHostRecord,
-        hostKey: NoisePublicKey,
-        preferredRoute: TransportRoute?,
-        token: UUID
+        _ request: TransportOpenRequest
     ) async throws -> (sas: String, route: TransportRoute) {
-        let dialer = makeRouteDialer(dials: transport.dials)
+        let dialer = makeRouteDialer(dials: request.transport.dials)
+        let token = request.token
         let context = InitialDialContext(
-            transport: transport,
-            record: record,
-            hostKey: hostKey,
-            preferredRoute: preferredRoute,
-            discoveredHosts: discoveredHosts,
+            transport: request.transport,
+            record: request.record,
+            hostKey: request.hostKey,
+            preferredRoute: request.preferredRoute,
+            discoveredHosts: request.routeSelection.discoveredHosts,
+            preferRemoteOverLocalNetwork: request.routeSelection.preferRemoteOverLocalNetwork,
             isActive: { [weak self] in
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
             },
-            hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
+            hostAllowance: liveHostAllowance(forHostPublicKeyHex: request.record.publicKeyHex)
         )
+        let dialTask = Task<(sas: String, route: TransportRoute), Error> {
+            try await dialer.dialInitialConnection(context: context)
+        }
+        activeConnectDialTask = dialTask
+        defer {
+            if activeConnectToken == token {
+                activeConnectDialTask = nil
+            }
+        }
         do {
-            let dialed = try await dialer.dialInitialConnection(context: context)
-            await transport.dials.end()
+            let dialed = try await dialTask.value
+            await request.transport.dials.end()
             return dialed
         } catch {
-            await transport.dials.end()
+            await request.transport.dials.end()
             throw error
         }
     }

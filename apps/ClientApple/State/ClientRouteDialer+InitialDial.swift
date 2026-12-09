@@ -9,6 +9,7 @@ struct InitialDialContext: Sendable {
     let hostKey: NoisePublicKey
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
+    let preferRemoteOverLocalNetwork: Bool
     let isActive: @Sendable () async -> Bool
     let hostAllowance: @Sendable () async -> HostAllowance
 
@@ -51,7 +52,8 @@ extension ClientRouteDialer {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
         let fingerprint = String(context.record.publicKeyHex.prefix(16))
-        if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
+        if !context.preferRemoteOverLocalNetwork,
+           let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             do throws(NetworkAdapterError) {
                 let sas = try await context.transport.connect(
                     endpoint: discovered.endpoint,
@@ -87,13 +89,28 @@ extension ClientRouteDialer {
         }
     }
 
+    static func initialDialCandidateRoutes(
+        from routes: [TransportRoute],
+        preferRemoteOverLocalNetwork: Bool
+    ) -> [TransportRoute] {
+        if preferRemoteOverLocalNetwork,
+           routes.contains(where: { !$0.isLocalNetwork }) {
+            return routes.filter { !$0.isLocalNetwork }
+        }
+        return routes
+    }
+
     private func dialRecordedRoutes(
         _ routes: [TransportRoute],
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
+        let candidateRoutes = Self.initialDialCandidateRoutes(
+            from: routes,
+            preferRemoteOverLocalNetwork: context.preferRemoteOverLocalNetwork
+        )
         var lastError: Error?
         var routeDenial: RouteDenial?
-        for route in routes {
+        for route in candidateRoutes {
             let resolution = try await resolveAuthorizedDialTarget(route, context: context)
             switch resolution {
             case let .blockedByTier(denial):
@@ -219,10 +236,12 @@ extension ClientRouteDialer {
                 throw ClientPairingError.routeNeedsPersonal(denial)
             }
             do {
+                let timeoutSeconds: TimeInterval = target.effectiveRoute.isLocalNetwork ? 5.0 : 15.0
                 let sas = try await context.transport.connect(
                     host: dialHost,
                     port: target.port,
-                    hostPublicKey: context.hostKey
+                    hostPublicKey: context.hostKey,
+                    timeoutSeconds: timeoutSeconds
                 )
                 return (sas, target.effectiveRoute)
             } catch {

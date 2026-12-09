@@ -38,6 +38,13 @@ protocol ClientTransportSession: Sendable {
     ) async throws(NetworkAdapterError) -> String
 
     func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String
+
+    func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String
@@ -64,6 +71,15 @@ extension ClientTransportSession {
         onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
         throw .connectionFailed("Dual-WSS transport is unavailable on this session.")
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds _: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey)
     }
 
     func connect(
@@ -111,7 +127,7 @@ extension ClientQuicTransport: ClientTransportSession {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        try await connect(endpoint: endpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+        try await connect(endpoint: endpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
     }
 
     func connect(
@@ -119,7 +135,7 @@ extension ClientQuicTransport: ClientTransportSession {
         port: UInt16,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
     }
 }
 
@@ -127,6 +143,7 @@ actor TailnetPathTransportSession: ClientTransportSession {
     nonisolated let dials: TailnetDialScope
     private let base: any ClientTransportSession
     private let path: TailnetTransportPath
+    private var isClosed = false
 
     init(base: any ClientTransportSession, dials: TailnetDialScope) {
         self.base = base
@@ -180,6 +197,23 @@ actor TailnetPathTransportSession: ClientTransportSession {
     }
 
     func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        let endpoint = QuicDialEndpoint(host: host, port: port)
+        return try await dial(endpoint) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(
+                host: host,
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
+        }
+    }
+
+    func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
@@ -215,6 +249,7 @@ actor TailnetPathTransportSession: ClientTransportSession {
     }
 
     func close() async {
+        isClosed = true
         await base.close()
         await path.release()
     }
@@ -223,9 +258,22 @@ actor TailnetPathTransportSession: ClientTransportSession {
         _ endpoint: QuicDialEndpoint?,
         _ open: () async throws(NetworkAdapterError) -> String
     ) async throws(NetworkAdapterError) -> String {
+        guard !isClosed, !Task.isCancelled else {
+            throw .connectionClosed
+        }
         await path.use(endpoint)
+        guard !isClosed, !Task.isCancelled else {
+            await path.release()
+            throw .connectionClosed
+        }
         do throws(NetworkAdapterError) {
-            return try await open()
+            let sas = try await open()
+            guard !isClosed, !Task.isCancelled else {
+                await base.close()
+                await path.release()
+                throw .connectionClosed
+            }
+            return sas
         } catch {
             await path.release()
             throw error
@@ -252,6 +300,7 @@ actor LiveClientTransportSession: ClientTransportSession {
     private let heartbeatPolicy: ControlHeartbeatPolicy
     private var backend: ActiveBackend?
     private var backendGeneration: UInt64 = 0
+    private var isClosed = false
 
     init(
         clientStaticKey: NoisePrivateKey,
@@ -311,9 +360,23 @@ actor LiveClientTransportSession: ClientTransportSession {
         port: UInt16,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
         let quic = ClientQuicTransport(clientStaticKey: clientStaticKey)
         return try await runFencedBackend(.quic(quic)) { () async throws(NetworkAdapterError) -> String in
-            try await quic.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+            try await quic.connect(
+                host: host,
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
         }
     }
 
@@ -377,6 +440,11 @@ actor LiveClientTransportSession: ClientTransportSession {
     }
 
     func close() async {
+        isClosed = true
+        await closeActiveBackend()
+    }
+
+    private func closeActiveBackend() async {
         backendGeneration &+= 1
         let previous = backend
         backend = nil
@@ -387,8 +455,12 @@ actor LiveClientTransportSession: ClientTransportSession {
         _ candidate: ActiveBackend,
         operation: @Sendable () async throws(NetworkAdapterError) -> String
     ) async throws(NetworkAdapterError) -> String {
-        await close()
-        guard !Task.isCancelled else {
+        guard !isClosed, !Task.isCancelled else {
+            await candidate.close()
+            throw .connectionClosed
+        }
+        await closeActiveBackend()
+        guard !isClosed, !Task.isCancelled else {
             await candidate.close()
             throw .connectionClosed
         }
@@ -397,7 +469,7 @@ actor LiveClientTransportSession: ClientTransportSession {
         backend = candidate
         do throws(NetworkAdapterError) {
             let sas = try await operation()
-            guard backendGeneration == generation, !Task.isCancelled else {
+            guard !isClosed, backendGeneration == generation, !Task.isCancelled else {
                 await candidate.close()
                 if backendGeneration == generation {
                     backend = nil

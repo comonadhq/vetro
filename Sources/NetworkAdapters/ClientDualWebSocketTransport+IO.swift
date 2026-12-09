@@ -4,13 +4,13 @@ import Foundation
 
 extension ClientDualWebSocketTransport {
     func installActiveLanes(
+        generation: UUID,
         session: URLSession,
         delegate sessionDelegate: DualWebSocketSessionDelegate,
         control: (task: URLSessionWebSocketTask, transport: TransportSession),
         media: (task: URLSessionWebSocketTask, transport: TransportSession),
         controlPrefetch: FirstControlReadBox? = nil
     ) {
-        let generation = UUID()
         sessionGeneration = generation
         isClosing = false
         urlSession = session

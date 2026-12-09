@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "change": "b10-s3-cellular-cloudflare-connect",
+  "base": "8d7fd81ea4201d0f90eae39b7f21f2c6ad66364a",
+  "scope": [
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+ControlPrefetch.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+Handshake.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport+IO.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ClientDualWebSocketTransport.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/CapturePipelineTests/CaptureSurfaceCoordinatorTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/CaptureSurfaceTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/SystemMediaKeyTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/CloudflaredLifecycleTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketHandshakeConcurrencyTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/DualWebSocketTeardownAndHeartbeatTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/ClientTransportSession.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/Security/CloudflareAccessWebSignIn.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/CloudflareAuthSheetView.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/ConnectionCheckSheetView.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceLobbyView.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCloudflareSettingsTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscaleDialTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientTailscaleTestDoubles.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceStoreConnectHardeningTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/WorkspaceStoreLifecycleTests.swift",
+      "obligation": "CF-CLIENT-SETTINGS-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift",
+      "symbol": "InitialDialContext"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "Disallowed Transport Routes are never dialed during automatic initial connect or pre-dial tier checks",
+        "modelRef": "DisallowedRoutesNeverDialed"
+      },
+      {
+        "name": "Automatic ordered route selection installs at most one winning Session without duplicate installs",
+        "modelRef": "OrderedRoutePriority"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0005-pricing-tiers-and-e2ee-relay.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CF-CLIENT-SETTINGS-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "InitialDialContext",
+        "link": {
+          "path": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift",
+          "symbol": "InitialDialContext"
+        }
+      },
+      {
+        "name": "RouteAccess",
+        "link": {
+          "path": "Sources/TransportCore/RouteAccess.swift",
+          "symbol": "RouteAccess"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "access",
+        "from": "InitialDialContext",
+        "to": "RouteAccess",
+        "link": {
+          "path": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift",
+          "symbol": "access"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on RouteAccess, TransportRoute, NetworkPathSnapshot, and StoreOperationState",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift"
+  },
+  "abstraction": {
+    "hides": "Cellular interface detection, per-route QUIC handshake timeout bounds, pending-connect cancellation during explicit route switching, and SwiftUI Connection Check and Lobby connecting indicators behind InitialDialContext and WorkspaceStore.connect",
+    "callersKnow": [
+      "When preflight samples a satisfied cellular path, automatic initial connect skips unreachable LAN routes whenever remote routes exist and keeps LAN-only Hosts working; the path snapshot stays fixed for that attempt across teardown while tier entitlement checks stay live",
+      "LAN initial QUIC dials use a 5-second timeout while Tailscale dials keep a 15-second timeout",
+      "Explicit route selection with replacePendingConnect cancels an in-flight connecting dial without cancelling Pairing and validates tier access before replacing",
+      "ConnectionCheckSheetView disables route connect buttons while connecting, clears stale errors on Run Again, and WorkspaceLobbyView shows a cancelable connecting banner"
+    ],
+    "deletionTest": "Removing cellularInitialDialSkipsLANRouteAndConnectsOverCloudflare and explicitCloudflareRouteReplacesStuckConnectingAttempt lets cellular initial connects hang on unreachable LAN routes and lets Connection Check Cloudflare connects fail with duplicate-attempt errors.",
+    "alternatives": [
+      {
+        "name": "Remove the operationState == .idle concurrency guard from WorkspaceStore.connect",
+        "rejectedBecause": "Unconditional concurrent connects allow overlapping dials and Pairing races already guarded by WorkspaceStoreResponderTests and ClientTailscaleEdgeTests; opt-in replacePendingConnect preserves strict default mutual exclusion while allowing explicit route switches"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/ClientRouteDialer+InitialDial.swift",
+          "symbol": "dialInitialConnection"
+        },
+        "modelAction": "StartProbe"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Diagnostics.swift",
+          "symbol": "validatePreDialTierAccess"
+        },
+        "modelAction": "StartProbe"
+      }
+    ],
+    "omitted": [
+      "TransportFailoverSafety.tla does not model explicit user route selection (which intentionally bypasses ordered route priority), pending-attempt ownership replacement, negotiating Hello skip-drain, in-flight Dual-WSS handshake cancellation, or serialized per-host socket close on disconnect; those invariants are verified separately by gated concurrency tests in WorkspaceStoreLifecycleTests, WorkspaceStoreConnectHardeningTests, and DualWebSocketTeardownAndHeartbeatTests.",
+      "The TLA+ model abstracts away SwiftUI sheet state, satisfied cellular NWPath classification, and ASWebAuthenticationSession retention; ClientTailscaleDialTests, ClientCloudflareSettingsTests, VetroClientTests, and VetroClientSelfHostedTests verify those concrete details."
+    ]
+  },
+  "model": {
+    "module": "formal/TransportFailoverSafety.tla",
+    "config": "formal/TransportFailoverSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two hosts, three tiers, four routes, two session epochs, two capture sub-epochs, and four route availability sets including cellular-without-LAN"
+    ],
+    "fairness": [
+      "WF_vars(FlushPendingRelease)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "DisallowedRoutesNeverDialed",
+      "OrderedRoutePriority",
+      "SymmetricTeardownAndInputRelease",
+      "EpochFencedCongestion"
+    ],
+    "properties": [
+      "DroppedInputsEventuallyRelease"
+    ]
+  },
+  "negative": {
+    "file": "formal/TransportFailoverSafety.tla",
+    "action": "StartProbe",
+    "original": "    /\\ EligibleRoute(r)\n",
+    "replacement": "    /\\ TRUE\n",
+    "defect": "Removing EligibleRoute(r) from StartProbe allows disallowed Transport Routes to be dialed, violating DisallowedRoutesNeverDialed",
+    "expect": {
+      "kind": "invariant",
+      "name": "DisallowedRoutesNeverDialed"
+    }
+  },
+  "limits": [
+    "The finite TLA+ model proves tier-gated automatic route probing (DisallowedRoutesNeverDialed), automatic ordered route priority without duplicate Session installs (OrderedRoutePriority), symmetric Dual-WSS lane teardown, and epoch-fenced congestion updates; it does not prove explicit route replacement or pending-attempt ownership transitions.",
+    "Explicit route replacement, negotiating Hello skip-drain, pending Dual-WSS handshake close serialization, late-dial invalidation after transport close, host-scoped teardown serialization, token-scoped lobby Cancel, superseded tier-denial suppression, and generation-scoped Connection Check isolation are verified separately by gated Swift concurrency tests in WorkspaceStoreLifecycleTests, WorkspaceStoreConnectHardeningTests, DualWebSocketTeardownAndHeartbeatTests, ClientTailscaleDialTests, and ClientCloudflareSettingsTests.",
+    "Physical 5G cellular walk over live Cloudflare Tunnel remains verified directly on iPhone AV after deploying this fix."
+  ]
+}

@@ -156,6 +156,11 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
             throw .sessionFailed("No active window available for Cloudflare Access sign-in.")
         }
         let anchor = KeyWindowPresentationAnchor(window: activeWindow)
+        var retainedSession: ASWebAuthenticationSession?
+        defer {
+            withExtendedLifetime(retainedSession) {}
+            retainedSession = nil
+        }
         do {
             return try await withCheckedThrowingContinuation { continuation in
                 let session = ASWebAuthenticationSession(
@@ -176,7 +181,9 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
                 }
                 session.presentationContextProvider = anchor
                 session.prefersEphemeralWebBrowserSession = false
+                retainedSession = session
                 if !session.start() {
+                    retainedSession = nil
                     continuation.resume(
                         throwing: CloudflareWebSignInError.sessionFailed("could not start web authentication")
                     )

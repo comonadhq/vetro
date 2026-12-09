@@ -207,3 +207,75 @@ actor FirstControlReadBox {
         return nil
     }
 }
+
+extension ClientDualWebSocketTransport {
+    func isHandshakeCurrent(_ generation: UUID) -> Bool {
+        sessionGeneration == generation && activeDialGeneration == generation && !isClosing && !Task.isCancelled
+    }
+
+    func ensureHandshakeCurrent(_ generation: UUID) throws(NetworkAdapterError) {
+        guard isHandshakeCurrent(generation) else {
+            throw .connectionClosed
+        }
+    }
+
+    func registerPendingHandshakeMediaTask(_ mediaWS: URLSessionWebSocketTask, generation: UUID) {
+        if pendingHandshake?.generation == generation {
+            pendingHandshake?.mediaTask = mediaWS
+        }
+    }
+
+    func setPendingHandshakeControlTask(_ controlWS: URLSessionWebSocketTask, generation: UUID) {
+        if pendingHandshake?.generation == generation {
+            pendingHandshake?.controlTask = controlWS
+        }
+    }
+
+    func setPendingHandshakeControlPrefetch(_ prefetch: FirstControlReadBox, generation: UUID) {
+        if pendingHandshake?.generation == generation {
+            pendingHandshake?.controlPrefetch = prefetch
+        }
+    }
+
+    func setPendingHandshakeInProvisionalSAS(_ active: Bool, generation: UUID) {
+        if pendingHandshake?.generation == generation {
+            pendingHandshake?.inProvisionalSASCallback = active
+        }
+    }
+
+    func cleanupFailedHandshake(generation: UUID, session: URLSession) async {
+        let pending = pendingHandshake?.generation == generation ? pendingHandshake : nil
+        pending?.mediaTask?.cancel(with: .normalClosure, reason: nil)
+        pending?.controlTask?.cancel(with: .normalClosure, reason: nil)
+        session.invalidateAndCancel()
+        await pending?.controlPrefetch?.cancel()
+        finishPendingHandshake(generation: generation)
+    }
+
+    func finishPendingHandshake(generation: UUID) {
+        if activeDialGeneration == generation {
+            activeDialGeneration = nil
+        }
+        guard pendingHandshake?.generation == generation else {
+            return
+        }
+        let waiters = pendingHandshake?.cleanupWaiters ?? []
+        pendingHandshake = nil
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    func waitForPendingHandshakeCleanup(generation: UUID) async {
+        guard pendingHandshake?.generation == generation else {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if pendingHandshake?.generation == generation {
+                pendingHandshake?.cleanupWaiters.append(continuation)
+            } else {
+                continuation.resume()
+            }
+        }
+    }
+}

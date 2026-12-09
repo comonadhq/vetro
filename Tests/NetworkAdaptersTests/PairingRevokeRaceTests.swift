@@ -207,7 +207,7 @@ struct PairingRevokeRaceTests {
     }
 
     @Test("Stop while listen applies pending revoke marks rejects QUIC and Dual-WSS startup")
-    func stopDuringListenApplyPendingRevokeMarksRejectsStartup() async throws {
+    func stopDuringListenApplyPendingRevokeMarksRejectsStartup() async {
         let hostKey = NoisePrivateKey()
         let markURL = makeTemporaryMarkURL()
         defer { try? FileManager.default.removeItem(at: markURL.deletingLastPathComponent()) }

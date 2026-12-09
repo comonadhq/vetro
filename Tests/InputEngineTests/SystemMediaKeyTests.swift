@@ -68,7 +68,7 @@ struct SystemMediaKeyTests {
     }
 
     @Test("Blocked Host input gates inject zero events for media, brightness, and volume actions")
-    func blockedGatesInjectZeroMediaEvents() async throws {
+    func blockedGatesInjectZeroMediaEvents() async {
         let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
         let viewOnlyPhase = SessionPhase.active(peerID: "c1", inputEnabled: false, activeDisplayID: 1)
         let sampleActions: [SystemAction] = [.brightnessUp, .mediaPlayPause, .volumeDown]

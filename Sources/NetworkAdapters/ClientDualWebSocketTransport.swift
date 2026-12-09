@@ -94,6 +94,17 @@ public actor ClientDualWebSocketTransport {
         let continuation: CheckedContinuation<Result<Void, NetworkAdapterError>, Never>?
     }
 
+    struct PendingHandshake {
+        let generation: UUID
+        let session: URLSession
+        let delegate: DualWebSocketSessionDelegate
+        var controlTask: URLSessionWebSocketTask?
+        var mediaTask: URLSessionWebSocketTask?
+        var controlPrefetch: FirstControlReadBox?
+        var inProvisionalSASCallback = false
+        var cleanupWaiters: [CheckedContinuation<Void, Never>] = []
+    }
+
     public let clientStaticKey: NoisePrivateKey
     let maxPendingMediaFrames: Int
     let heartbeatPolicy: ControlHeartbeatPolicy
@@ -125,7 +136,12 @@ public actor ClientDualWebSocketTransport {
     var heartbeatTask: Task<Void, Never>?
     var controlHeartbeat: ControlHeartbeat?
     var isClosing = false
+    var activeDialGeneration: UUID?
+    var pendingHandshake: PendingHandshake?
     var dropOutboundHeartbeatPongs = false
+    var openedControlSocketCountForTesting = 0
+    var openedMediaSocketCountForTesting = 0
+    var beforeMediaOpenHookForTesting: (@Sendable () async -> Void)?
     var controlWriteInterceptor: (
         @Sendable (
             Data,
@@ -138,7 +154,7 @@ public actor ClientDualWebSocketTransport {
     }
 
     var hasOpenLanes: Bool {
-        controlTask != nil || mediaTask != nil || urlSession != nil
+        controlTask != nil || mediaTask != nil || urlSession != nil || pendingHandshake != nil
     }
 
     var queuedMediaFrameCount: Int {
@@ -147,6 +163,10 @@ public actor ClientDualWebSocketTransport {
 
     var queuedControlFrameCount: Int {
         controlQueue.count
+    }
+
+    var pendingCleanupWaiterCountForTesting: Int {
+        pendingHandshake?.cleanupWaiters.count ?? 0
     }
 
     public init(
@@ -162,6 +182,10 @@ public actor ClientDualWebSocketTransport {
 
     func setDropOutboundHeartbeatPongsForTesting(_ drop: Bool) {
         dropOutboundHeartbeatPongs = drop
+    }
+
+    func setBeforeMediaOpenHookForTesting(_ hook: (@Sendable () async -> Void)?) {
+        beforeMediaOpenHookForTesting = hook
     }
 
     func setControlWriteInterceptorForTesting(
@@ -261,6 +285,11 @@ public actor ClientDualWebSocketTransport {
     }
 
     public func close() async {
+        activeDialGeneration = nil
+        await closeInternal()
+    }
+
+    private func closeInternal() async {
         isClosing = true
         sessionGeneration = UUID()
         heartbeatTask?.cancel()
@@ -291,7 +320,20 @@ public actor ClientDualWebSocketTransport {
         urlSession?.invalidateAndCancel()
         urlSession = nil
         delegate = nil
+        let pending = pendingHandshake
+        pending?.controlTask?.cancel(with: .normalClosure, reason: nil)
+        pending?.mediaTask?.cancel(with: .normalClosure, reason: nil)
+        pending?.session.invalidateAndCancel()
+        let pendingPrefetch = pending?.controlPrefetch
+        let inProvisionalSAS = pending?.inProvisionalSASCallback ?? false
+        if inProvisionalSAS, let pendingGeneration = pending?.generation {
+            finishPendingHandshake(generation: pendingGeneration)
+        }
         await prefetch?.cancel()
+        await pendingPrefetch?.cancel()
+        if !inProvisionalSAS, let pendingGeneration = pending?.generation {
+            await waitForPendingHandshakeCleanup(generation: pendingGeneration)
+        }
     }
 }
 
@@ -306,7 +348,7 @@ extension ClientDualWebSocketTransport {
         case reconnect
     }
 
-    private struct ConnectDeadlines {
+    struct ConnectDeadlines {
         let handshake: ContinuousClock.Instant
         let overall: ContinuousClock.Instant
         let sessionTimeout: TimeInterval
@@ -321,72 +363,120 @@ extension ClientDualWebSocketTransport {
         }
     }
 
+    struct MediaLaneHandshakeRequest {
+        let endpoint: DualWebSocketEndpoint
+        let session: URLSession
+        let delegate: DualWebSocketSessionDelegate
+        let finalized: FinalizedDualWebSocketSession
+        let prefetch: FirstControlReadBox
+        let handshakeDeadline: ContinuousClock.Instant
+        let overallDeadline: ContinuousClock.Instant
+        let generation: UUID
+    }
+
+    struct EstablishedHandshakeRequest {
+        let endpoint: DualWebSocketEndpoint
+        let hostPublicKey: NoisePublicKey
+        let mode: ConnectMode
+        let session: URLSession
+        let delegate: DualWebSocketSessionDelegate
+        let deadlines: ConnectDeadlines
+        let generation: UUID
+    }
+
     func establishSession(
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
         mode: ConnectMode,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
-        await close()
         guard !Task.isCancelled else {
             throw .connectionClosed
         }
+        let handshakeGeneration = UUID()
+        activeDialGeneration = handshakeGeneration
+        await closeInternal()
+        guard activeDialGeneration == handshakeGeneration, !Task.isCancelled else {
+            throw .connectionClosed
+        }
+        sessionGeneration = handshakeGeneration
         isClosing = false
         let deadlines = ConnectDeadlines(timeoutSeconds: timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: deadlines.sessionTimeout)
-        var controlWS: URLSessionWebSocketTask?
-        var controlPrefetch: FirstControlReadBox?
-
+        pendingHandshake = PendingHandshake(
+            generation: handshakeGeneration,
+            session: session,
+            delegate: sessionDelegate
+        )
+        let request = EstablishedHandshakeRequest(
+            endpoint: endpoint,
+            hostPublicKey: hostPublicKey,
+            mode: mode,
+            session: session,
+            delegate: sessionDelegate,
+            deadlines: deadlines,
+            generation: handshakeGeneration
+        )
         do throws(NetworkAdapterError) {
-            let openedControl = try openWebSocketTask(
-                session: session,
-                endpoint: endpoint,
-                path: HostDualWebSocketServer.controlPath,
-                timeoutSeconds: deadlines.sessionTimeout
-            )
-            controlWS = openedControl
-            let finalized = try await runControlHandshake(
-                on: openedControl,
-                hostPublicKey: hostPublicKey,
-                mode: mode,
-                delegate: sessionDelegate,
-                deadline: deadlines.handshake
-            )
-            let prefetch = FirstControlReadBox(controlSession: finalized.controlSession)
-            controlPrefetch = prefetch
-            await prefetch.start(on: openedControl, delegate: sessionDelegate)
-            let (mediaWS, boundMedia) = try await openAndBindMediaLane(
-                endpoint: endpoint,
-                session: session,
-                delegate: sessionDelegate,
-                control: (finalized, prefetch),
-                deadlines: (deadlines.handshake, deadlines.overall)
-            )
-            if let terminal = await prefetch.cachedAuthenticatedTermination() {
-                mediaWS.cancel(with: .normalClosure, reason: nil)
-                throw terminal
-            }
-            guard !Task.isCancelled else {
-                mediaWS.cancel(with: .normalClosure, reason: nil)
-                throw .connectionClosed
-            }
-            installActiveLanes(
-                session: session,
-                delegate: sessionDelegate,
-                control: (openedControl, finalized.controlSession),
-                media: (mediaWS, boundMedia),
-                controlPrefetch: prefetch
-            )
-            return DualWebSocketHandshakeResult(
-                shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
-                hostPublicKey: finalized.controlSession.remoteStaticPublicKey
-            )
+            return try await runEstablishedHandshake(request)
         } catch {
-            controlWS?.cancel(with: .normalClosure, reason: nil)
-            session.invalidateAndCancel()
-            await controlPrefetch?.cancel()
+            await cleanupFailedHandshake(generation: handshakeGeneration, session: session)
             throw error
         }
+    }
+
+    private func runEstablishedHandshake(
+        _ request: EstablishedHandshakeRequest
+    ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
+        openedControlSocketCountForTesting += 1
+        let openedControl = try openWebSocketTask(
+            session: request.session,
+            endpoint: request.endpoint,
+            path: HostDualWebSocketServer.controlPath,
+            timeoutSeconds: request.deadlines.sessionTimeout
+        )
+        setPendingHandshakeControlTask(openedControl, generation: request.generation)
+        let finalized = try await runControlHandshake(on: openedControl, request: request)
+        try ensureHandshakeCurrent(request.generation)
+        let prefetch = FirstControlReadBox(controlSession: finalized.controlSession)
+        setPendingHandshakeControlPrefetch(prefetch, generation: request.generation)
+        await prefetch.start(on: openedControl, delegate: request.delegate)
+        if let hook = beforeMediaOpenHookForTesting {
+            await hook()
+        }
+        try ensureHandshakeCurrent(request.generation)
+        let mediaRequest = MediaLaneHandshakeRequest(
+            endpoint: request.endpoint,
+            session: request.session,
+            delegate: request.delegate,
+            finalized: finalized,
+            prefetch: prefetch,
+            handshakeDeadline: request.deadlines.handshake,
+            overallDeadline: request.deadlines.overall,
+            generation: request.generation
+        )
+        let (mediaWS, boundMedia) = try await openAndBindMediaLane(mediaRequest)
+        if let terminal = await prefetch.cachedAuthenticatedTermination() {
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+            throw terminal
+        }
+        guard isHandshakeCurrent(request.generation) else {
+            mediaWS.cancel(with: .normalClosure, reason: nil)
+            throw .connectionClosed
+        }
+        finishPendingHandshake(generation: request.generation)
+        installActiveLanes(
+            generation: request.generation,
+            session: request.session,
+            delegate: request.delegate,
+            control: (openedControl, finalized.controlSession),
+            media: (mediaWS, boundMedia),
+            controlPrefetch: prefetch
+        )
+        return DualWebSocketHandshakeResult(
+            shortAuthenticationString: finalized.controlSession.shortAuthenticationString,
+            hostPublicKey: finalized.controlSession.remoteStaticPublicKey
+        )
     }
 }
