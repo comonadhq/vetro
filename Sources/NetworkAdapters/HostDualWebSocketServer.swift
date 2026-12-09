@@ -143,8 +143,12 @@ public actor HostDualWebSocketServer {
     }
 
     public func setRouteMode(_ mode: HostDualWebSocketRouteMode, generation: UInt64? = nil) async {
-        if let generation, generation <= latestRouteModeGeneration { return }
-        if let generation { latestRouteModeGeneration = generation }
+        if let generation {
+            guard generation > latestRouteModeGeneration else {
+                return
+            }
+            latestRouteModeGeneration = generation
+        }
         let shouldInvalidate = shouldInvalidateForRouteModeTransition(from: routeMode, to: mode)
         routeMode = mode
         switch mode {
@@ -190,12 +194,7 @@ public actor HostDualWebSocketServer {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcpOptions)
-        let nwPort: NWEndpoint.Port
-        if port == 0 {
-            nwPort = .any
-        } else if let validPort = NWEndpoint.Port(rawValue: port) {
-            nwPort = validPort
-        } else {
+        guard let nwPort: NWEndpoint.Port = port == 0 ? .any : NWEndpoint.Port(rawValue: port) else {
             throw .listenerFailed("invalid loopback port \(port)")
         }
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: nwPort)
@@ -267,10 +266,7 @@ public actor HostDualWebSocketServer {
         for bind in pendingBinds {
             bind.bindWaiter?.resume(returning: .failure(.connectionClosed))
         }
-        for stream in activeInFlightStreams {
-            await stream.close()
-        }
-        for stream in unattachedStreams {
+        for stream in activeInFlightStreams + unattachedStreams {
             await stream.close()
         }
         for connection in pendingConnections {

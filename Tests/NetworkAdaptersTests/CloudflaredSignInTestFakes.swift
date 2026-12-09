@@ -119,7 +119,11 @@ import TransportCore
 
     final class BlockingLoginRunner: CloudflaredProvisioningProcessRunning {
         let handle: BlockingLoginHandle
-        init(handle: BlockingLoginHandle) { self.handle = handle }
+
+        init(handle: BlockingLoginHandle) {
+            self.handle = handle
+        }
+
         func launch(
             _: CloudflaredProcessLaunch
         ) throws(NetworkAdapterError) -> any CloudflaredProvisioningProcessHandle {

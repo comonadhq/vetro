@@ -242,13 +242,29 @@ final class BlockingCloseWireChannel: HostSessionWireChannel, @unchecked Sendabl
     }
 
     func sendHandshakeBytes(_: Data) async throws(NetworkAdapterError) {}
-    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data { Data() }
+
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data {
+        Data()
+    }
+
     func sendEncryptedFrame(
         _: Data,
         performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
-    ) async throws(NetworkAdapterError) -> Bool { true }
-    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data { Data() }
+    ) async throws(NetworkAdapterError) -> Bool {
+        true
+    }
+
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        Data()
+    }
+
     func setDisconnectHandler(_: (@Sendable () -> Void)?) async {}
-    func close() async { await gate.pauseOnce() }
-    func closeGracefully() async { await close() }
+
+    func close() async {
+        await gate.pauseOnce()
+    }
+
+    func closeGracefully() async {
+        await close()
+    }
 }
