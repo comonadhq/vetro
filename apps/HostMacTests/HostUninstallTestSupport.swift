@@ -131,7 +131,9 @@ extension HostUninstallTests {
         ]
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
-        try Data(repeating: 0xAB, count: 4096).write(to: macOS.appendingPathComponent("AppBinary"))
+        let binaryURL = macOS.appendingPathComponent("AppBinary")
+        try Data(repeating: 0xAB, count: 4096).write(to: binaryURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binaryURL.path)
         return appURL
     }
 

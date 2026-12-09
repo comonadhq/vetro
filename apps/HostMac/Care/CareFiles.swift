@@ -137,22 +137,13 @@ struct CareFiles: CareFilePort {
 
     func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
         let fallbackName = URL(fileURLWithPath: bundlePath).deletingPathExtension().lastPathComponent
-        guard let data = Self.readBoundedInfoPlist(atBundlePath: bundlePath),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        guard let bundleParts = CarePathNormalizer.components(of: bundlePath),
+              case let .success(contentsFD) = Self.openDirectoryNoFollow(components: bundleParts + ["Contents"])
         else {
             return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
         }
-        let displayName = (plist["CFBundleDisplayName"] as? String)
-            ?? (plist["CFBundleName"] as? String)
-        let trimmedName = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedName = (trimmedName?.isEmpty == false ? trimmedName : nil) ?? fallbackName
-        let rawBundleID = (plist["CFBundleIdentifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let bundleID = rawBundleID?.isEmpty == false ? rawBundleID : nil
-        let packageType = (plist["CFBundlePackageType"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let executable = (plist["CFBundleExecutable"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasValidPackageType = packageType == "APPL" || (packageType == nil && executable?.isEmpty == false)
-        let isValidAppBundle = bundleID != nil && hasValidPackageType
-        return CareAppBundleMetadata(name: resolvedName, bundleID: bundleID, isValidAppBundle: isValidAppBundle)
+        defer { close(contentsFD) }
+        return Self.readAppBundleMetadata(inContentsFD: contentsFD, fallbackName: fallbackName)
     }
 
     func remove(
@@ -263,13 +254,50 @@ extension CareFiles {
         return .success(currentFD)
     }
 
-    static func readBoundedInfoPlist(atBundlePath bundlePath: String) -> Data? {
-        guard let bundleParts = CarePathNormalizer.components(of: bundlePath),
-              case let .success(contentsFD) = openDirectoryNoFollow(components: bundleParts + ["Contents"]) else {
-            return nil
+    static func readAppBundleMetadata(inContentsFD contentsFD: Int32, fallbackName: String) -> CareAppBundleMetadata {
+        guard let data = readBoundedInfoPlist(inContentsFD: contentsFD),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else {
+            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
         }
-        defer { close(contentsFD) }
+        let displayName = (plist["CFBundleDisplayName"] as? String)
+            ?? (plist["CFBundleName"] as? String)
+        let trimmedName = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = (trimmedName?.isEmpty == false ? trimmedName : nil) ?? fallbackName
+        let rawBundleID = (plist["CFBundleIdentifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleID = rawBundleID?.isEmpty == false ? rawBundleID : nil
+        let packageType = (plist["CFBundlePackageType"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let executable = (plist["CFBundleExecutable"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasValidPackageType = packageType == nil || packageType == "APPL"
+        let hasValidExecutable = hasRegularExecutable(named: executable, inContentsFD: contentsFD)
+        let isValidAppBundle = bundleID != nil && hasValidPackageType && hasValidExecutable
+        return CareAppBundleMetadata(name: resolvedName, bundleID: bundleID, isValidAppBundle: isValidAppBundle)
+    }
 
+    static func hasRegularExecutable(named executable: String?, inContentsFD contentsFD: Int32) -> Bool {
+        guard let executable,
+              !executable.isEmpty,
+              executable != ".",
+              executable != "..",
+              !executable.contains("/")
+        else {
+            return false
+        }
+        let macOSFD = openat(contentsFD, "MacOS", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard macOSFD >= 0 else {
+            return false
+        }
+        defer { close(macOSFD) }
+        var execStat = stat()
+        guard fstatat(macOSFD, executable, &execStat, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return false
+        }
+        let isRegular = (execStat.st_mode & S_IFMT) == S_IFREG
+        let isExecutable = (execStat.st_mode & 0o111) != 0
+        return isRegular && isExecutable
+    }
+
+    static func readBoundedInfoPlist(inContentsFD contentsFD: Int32) -> Data? {
         let plistFD = openat(contentsFD, "Info.plist", O_RDONLY | O_NOFOLLOW)
         guard plistFD >= 0 else {
             return nil

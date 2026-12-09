@@ -298,4 +298,37 @@ struct HostUninstallTests {
         }
         #expect(outcome.payload.isSizeEstimatePartial == true)
     }
+
+    @Test("App folder without a regular executable binary in Contents/MacOS is refused")
+    func bundleWithoutRegularExecutableIsRefused() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+
+        let noBinApp = fixture.appsDir.appendingPathComponent("NoBinary.app", isDirectory: true)
+        let noBinContents = noBinApp.appendingPathComponent("Contents", isDirectory: true)
+        try fm.createDirectory(at: noBinContents, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundleDisplayName": "NoBinary",
+            "CFBundleIdentifier": "org.example.nobinary",
+            "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "MissingBin"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: noBinContents.appendingPathComponent("Info.plist"))
+
+        let symBinApp = fixture.appsDir.appendingPathComponent("SymBinary.app", isDirectory: true)
+        let symBinMacOS = symBinApp.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        try fm.createDirectory(at: symBinMacOS, withIntermediateDirectories: true)
+        try plistData.write(to: symBinApp.appendingPathComponent("Contents/Info.plist"))
+        try fm.createSymbolicLink(
+            at: symBinMacOS.appendingPathComponent("MissingBin"),
+            withDestinationURL: URL(fileURLWithPath: "/bin/sh")
+        )
+
+        let files = CareFiles()
+        #expect(files.readAppBundleMetadata(at: noBinApp.path).isValidAppBundle == false)
+        #expect(files.readAppBundleMetadata(at: symBinApp.path).isValidAppBundle == false)
+        #expect(files.readAppBundleMetadata(at: fixture.sketchApp.path).isValidAppBundle == true)
+    }
 }
