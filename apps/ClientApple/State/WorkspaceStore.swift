@@ -139,6 +139,7 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     @ObservationIgnored var activeConnectToken: UUID?
+    @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
     @ObservationIgnored var failoverGeneration: UInt64 = 0

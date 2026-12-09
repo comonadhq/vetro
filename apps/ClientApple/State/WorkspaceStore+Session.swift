@@ -162,6 +162,8 @@ extension WorkspaceStore {
             activeConnectToken = nil
             operationState = .idle
         }
+        activeConnectDialTask?.cancel()
+        activeConnectDialTask = nil
         await drainTask?.value
         guard activeSessionToken == token else {
             return

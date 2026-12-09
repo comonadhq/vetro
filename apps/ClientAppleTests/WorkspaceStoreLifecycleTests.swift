@@ -1,8 +1,11 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
+import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroClient
 
 @MainActor
@@ -191,6 +194,57 @@ struct WorkspaceStoreLifecycleTests {
         #expect(weakServer == nil)
     }
 
+    @Test("Closing TailnetPathTransportSession while path.use is suspended prevents opening the backend")
+    func closedTailnetTransportRejectsLateDialBeforeOpeningBackend() async throws {
+        let closeGate = LifecycleGate()
+        let firstEndpoint = QuicDialEndpoint(host: "127.0.0.1", port: 41001)
+        let secondEndpoint = QuicDialEndpoint(host: "127.0.0.1", port: 41002)
+        let resolveIndex = Mutex(0)
+        let scope = TailnetDialScope(
+            resolve: { _ in
+                let index = resolveIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return index == 1 ? firstEndpoint : secondEndpoint
+            },
+            close: { endpoint in
+                if endpoint == firstEndpoint {
+                    await closeGate.enterAndWait()
+                }
+            }
+        )
+        guard case let .tailnet(route) = try TransportRoute.parse("ts://mac.tail752981.ts.net") else {
+            Issue.record("expected tailnet route")
+            return
+        }
+        _ = await scope.dialEndpoint(for: route)
+        _ = await scope.dialEndpoint(for: route)
+
+        let base = CountingBaseTransport()
+        let session = TailnetPathTransportSession(base: base, dials: scope)
+        let hostKey = NoisePrivateKey().publicKey
+        _ = try await session.connect(host: firstEndpoint.host, port: firstEndpoint.port, hostPublicKey: hostKey)
+        #expect(await base.connectCallCount == 1)
+
+        let lateDial = Task {
+            try await session.connect(
+                host: secondEndpoint.host,
+                port: secondEndpoint.port,
+                hostPublicKey: hostKey,
+                timeoutSeconds: 15.0
+            )
+        }
+        await closeGate.waitUntilEntered()
+        await session.close()
+        await closeGate.release()
+
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            _ = try await lateDial.value
+        }
+        #expect(await base.connectCallCount == 1)
+    }
+
     private func waitUntilMainActor(
         timeout: Duration = .seconds(3),
         condition: @MainActor () -> Bool
@@ -246,4 +300,93 @@ private final class ReloadFailingKeychainBackend: ClientKeychainBackend, Sendabl
             }
         }
     }
+}
+
+private actor LifecycleGate {
+    private var entered = false
+    private var released = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func enterAndWait() async {
+        entered = true
+        for waiter in enteredWaiters {
+            waiter.resume()
+        }
+        enteredWaiters.removeAll()
+        if released {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if released {
+                continuation.resume()
+            } else {
+                releaseWaiters.append(continuation)
+            }
+        }
+    }
+
+    func waitUntilEntered() async {
+        if entered {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            if entered {
+                continuation.resume()
+            } else {
+                enteredWaiters.append(continuation)
+            }
+        }
+    }
+
+    func release() {
+        released = true
+        for waiter in releaseWaiters {
+            waiter.resume()
+        }
+        releaseWaiters.removeAll()
+    }
+}
+
+private actor CountingBaseTransport: ClientTransportSession {
+    private(set) var connectCallCount = 0
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey,
+        timeoutSeconds _: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        connectCallCount += 1
+        return "111111"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        throw .connectionClosed
+    }
+
+    func close() async {}
 }

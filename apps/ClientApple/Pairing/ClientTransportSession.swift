@@ -143,6 +143,7 @@ actor TailnetPathTransportSession: ClientTransportSession {
     nonisolated let dials: TailnetDialScope
     private let base: any ClientTransportSession
     private let path: TailnetTransportPath
+    private var isClosed = false
 
     init(base: any ClientTransportSession, dials: TailnetDialScope) {
         self.base = base
@@ -248,6 +249,7 @@ actor TailnetPathTransportSession: ClientTransportSession {
     }
 
     func close() async {
+        isClosed = true
         await base.close()
         await path.release()
     }
@@ -256,9 +258,22 @@ actor TailnetPathTransportSession: ClientTransportSession {
         _ endpoint: QuicDialEndpoint?,
         _ open: () async throws(NetworkAdapterError) -> String
     ) async throws(NetworkAdapterError) -> String {
+        guard !isClosed, !Task.isCancelled else {
+            throw .connectionClosed
+        }
         await path.use(endpoint)
+        guard !isClosed, !Task.isCancelled else {
+            await path.release()
+            throw .connectionClosed
+        }
         do throws(NetworkAdapterError) {
-            return try await open()
+            let sas = try await open()
+            guard !isClosed, !Task.isCancelled else {
+                await base.close()
+                await path.release()
+                throw .connectionClosed
+            }
+            return sas
         } catch {
             await path.release()
             throw error
@@ -285,6 +300,7 @@ actor LiveClientTransportSession: ClientTransportSession {
     private let heartbeatPolicy: ControlHeartbeatPolicy
     private var backend: ActiveBackend?
     private var backendGeneration: UInt64 = 0
+    private var isClosed = false
 
     init(
         clientStaticKey: NoisePrivateKey,
@@ -424,6 +440,11 @@ actor LiveClientTransportSession: ClientTransportSession {
     }
 
     func close() async {
+        isClosed = true
+        await closeActiveBackend()
+    }
+
+    private func closeActiveBackend() async {
         backendGeneration &+= 1
         let previous = backend
         backend = nil
@@ -434,8 +455,12 @@ actor LiveClientTransportSession: ClientTransportSession {
         _ candidate: ActiveBackend,
         operation: @Sendable () async throws(NetworkAdapterError) -> String
     ) async throws(NetworkAdapterError) -> String {
-        await close()
-        guard !Task.isCancelled else {
+        guard !isClosed, !Task.isCancelled else {
+            await candidate.close()
+            throw .connectionClosed
+        }
+        await closeActiveBackend()
+        guard !isClosed, !Task.isCancelled else {
             await candidate.close()
             throw .connectionClosed
         }
@@ -444,7 +469,7 @@ actor LiveClientTransportSession: ClientTransportSession {
         backend = candidate
         do throws(NetworkAdapterError) {
             let sas = try await operation()
-            guard backendGeneration == generation, !Task.isCancelled else {
+            guard !isClosed, backendGeneration == generation, !Task.isCancelled else {
                 await candidate.close()
                 if backendGeneration == generation {
                     backend = nil

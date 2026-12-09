@@ -229,8 +229,17 @@ extension WorkspaceStore {
             },
             hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
         )
+        let dialTask = Task<(sas: String, route: TransportRoute), Error> {
+            try await dialer.dialInitialConnection(context: context)
+        }
+        activeConnectDialTask = dialTask
+        defer {
+            if activeConnectToken == token {
+                activeConnectDialTask = nil
+            }
+        }
         do {
-            let dialed = try await dialer.dialInitialConnection(context: context)
+            let dialed = try await dialTask.value
             await transport.dials.end()
             return dialed
         } catch {
