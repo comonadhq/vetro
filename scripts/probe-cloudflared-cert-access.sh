@@ -51,8 +51,9 @@ if not match:
 
 payload = json.loads(base64.b64decode(re.sub(r"\s+", "", match.group(1))).decode("utf-8"))
 for key in ("zoneID", "accountID", "apiToken"):
-    if not payload.get(key):
-        sys.stderr.write(f"error: {key} missing from cert.pem token\n")
+    val = payload.get(key)
+    if not isinstance(val, str) or not val or any(c in val for c in '\r\n"\\'):
+        sys.stderr.write(f"error: {key} missing or invalid in cert.pem token\n")
         sys.exit(1)
 
 print(f"CF_ZONE_ID={shlex.quote(payload['zoneID'])}")
@@ -64,15 +65,15 @@ PY
 echo "Parsed cert.pem: zoneID=$CF_ZONE_ID accountID=$CF_ACCOUNT_ID (apiToken redacted)"
 
 ZONE_OUT="$STAGING_DIR/zone.json"
-ZONE_HTTP=$(curl -sS -o "$ZONE_OUT" -w "%{http_code}" \
-  -H "Authorization: Bearer $CF_API_TOKEN" \
+ZONE_HTTP=$(printf 'header = "Authorization: Bearer %s"\n' "$CF_API_TOKEN" | \
+  curl -sS -K - -o "$ZONE_OUT" -w "%{http_code}" \
   -H "Accept: application/json" \
   "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID")
 echo "GET /zones/{zoneID} -> HTTP $ZONE_HTTP"
 
 ACCESS_OUT="$STAGING_DIR/access.json"
-ACCESS_HTTP=$(curl -sS -o "$ACCESS_OUT" -w "%{http_code}" \
-  -H "Authorization: Bearer $CF_API_TOKEN" \
+ACCESS_HTTP=$(printf 'header = "Authorization: Bearer %s"\n' "$CF_API_TOKEN" | \
+  curl -sS -K - -o "$ACCESS_OUT" -w "%{http_code}" \
   -H "Accept: application/json" \
   "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/access/apps?per_page=1")
 
