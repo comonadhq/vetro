@@ -259,29 +259,52 @@ private extension ThirdPartyNoticeAudit {
         return identities
     }
 
+    static func stripYAMLInlineComment(_ line: String) -> String {
+        var inSingleQuote = false
+        var inDoubleQuote = false
+        var previousWasWhitespace = true
+        var result = ""
+        for character in line {
+            if character == "'", !inDoubleQuote {
+                inSingleQuote.toggle()
+            } else if character == "\"", !inSingleQuote {
+                inDoubleQuote.toggle()
+            } else if character == "#", !inSingleQuote, !inDoubleQuote, previousWasWhitespace {
+                break
+            }
+            result.append(character)
+            previousWasWhitespace = character.isWhitespace
+        }
+        return result
+    }
+
     static func extractProjectYAMLPackages(from yaml: String) -> [String: String] {
         var result: [String: String] = [:]
         var inPackages = false
         var currentPackage: String?
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let line = String(rawLine)
-            if line == "packages:" {
+            let line = stripYAMLInlineComment(String(rawLine))
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                continue
+            }
+            let indent = line.prefix { $0 == " " }.count
+            if indent == 0, trimmed == "packages:" {
                 inPackages = true
                 currentPackage = nil
                 continue
             }
-            if inPackages, !line.isEmpty, !line.hasPrefix(" ") {
+            if inPackages, indent == 0 {
                 break
             }
             guard inPackages else {
                 continue
             }
-            if line.hasPrefix("  "), !line.hasPrefix("    "), line.trimmingCharacters(in: .whitespaces).hasSuffix(":") {
-                currentPackage = String(line.trimmingCharacters(in: .whitespaces).dropLast())
-            } else if let name = currentPackage,
-                      line.trimmingCharacters(in: .whitespaces).hasPrefix("url:") {
-                let rawURL = line.trimmingCharacters(in: .whitespaces)
+            if indent == 2, trimmed.hasSuffix(":") {
+                currentPackage = String(trimmed.dropLast())
+            } else if let name = currentPackage, trimmed.hasPrefix("url:") {
+                let rawURL = trimmed
                     .dropFirst(4)
                     .trimmingCharacters(in: .whitespaces)
                     .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
@@ -321,28 +344,33 @@ private extension ThirdPartyNoticeAudit {
         var inDependencies = false
 
         for rawLine in yaml.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            let line = String(rawLine)
-            if line == "targets:" {
+            let line = stripYAMLInlineComment(String(rawLine))
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                continue
+            }
+            let indent = line.prefix { $0 == " " }.count
+            if indent == 0, trimmed == "targets:" {
                 inTargets = true
                 currentTarget = nil
                 inDependencies = false
                 continue
             }
-            if inTargets, !line.isEmpty, !line.hasPrefix(" ") {
+            if inTargets, indent == 0 {
                 break
             }
             guard inTargets else {
                 continue
             }
-            if line.hasPrefix("  "), !line.hasPrefix("    "), line.trimmingCharacters(in: .whitespaces).hasSuffix(":") {
-                currentTarget = String(line.trimmingCharacters(in: .whitespaces).dropLast())
+            if indent == 2, trimmed.hasSuffix(":") {
+                currentTarget = String(trimmed.dropLast())
                 inDependencies = false
-            } else if line == "    dependencies:" {
+            } else if indent == 4, trimmed == "dependencies:" {
                 inDependencies = true
-            } else if inDependencies, line.hasPrefix("    "), !line.hasPrefix("      ") {
+            } else if inDependencies, indent <= 4 {
                 inDependencies = false
             } else if inDependencies, let target = currentTarget {
-                recordDependencyLine(line, for: target, into: &graph)
+                recordDependencyLine(trimmed, for: target, into: &graph)
             }
         }
         return graph

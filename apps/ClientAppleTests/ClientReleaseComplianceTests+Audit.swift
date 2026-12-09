@@ -137,14 +137,17 @@ extension ClientReleaseComplianceTests {
         let goModModules = sampleGoModModules()
         let sharedDependencyYAML = """
         packages:
+        # Shared Host package
           Shared:
             url: https://github.com/example/Shared.git
+        # Client package
           ClientKit:
             url: https://github.com/example/ClientKit.git
         targets:
           VetroHost:
             dependencies:
               - package: Shared
+        # Column-zero comment before VetroClient
           VetroClient:
             dependencies:
               - package: ClientKit
