@@ -120,12 +120,16 @@ extension HostSessionController {
 
     func careAuthorityRefusalStatus(
         for sessionID: UUID,
+        grant: CareConfirmGrant? = nil,
         expectedEpoch: UInt64? = nil
     ) -> CareActionStatus? {
         guard isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return .refusedNotReady
         }
         if isViewOnly || isForcedViewOnly {
+            return .refusedViewOnly
+        }
+        if let grant, !care.authorityGate.isValid(grant) {
             return .refusedViewOnly
         }
         if let expectedEpoch, care.previewEpoch != expectedEpoch {
@@ -271,7 +275,7 @@ extension HostSessionController {
         case let .cleanup(targets): targets.map(\.displayPath)
         case let .uninstall(target): [target.bundlePath]
         }
-        await recordCareAudit(
+        let auditOK = await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -281,8 +285,9 @@ extension HostSessionController {
             ),
             peer: peer
         )
+        let deliveredStatus: CareActionStatus = auditOK ? .cancelled : .failed
         await sendCareResult(
-            try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: .cancelled),
+            try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: deliveredStatus),
             peer: peer
         )
     }
@@ -380,96 +385,69 @@ extension HostSessionController {
         await sendCareMessage(.careActionResult(result), peer: peer)
     }
 
-    func recordPreNegotiationCareRefusal(_ rejection: PreNegotiationCareRejection) async {
-        let summary: CareAuditSummary? = switch rejection.message {
-        case let .listCareApps(requestID):
-            CareAuditSummary(requestID: requestID, action: .listApps, result: .refusedNotReady)
-        case let .requestCarePreview(requestID, .cleanup):
-            CareAuditSummary(requestID: requestID, action: .cleanupPreview, result: .refusedNotReady)
-        case let .requestCarePreview(requestID, .uninstall(bundlePath)):
-            CareAuditSummary(
-                requestID: requestID,
-                action: .uninstallPreview,
-                paths: [bundlePath],
-                result: .refusedNotReady
-            )
-        case let .confirmCarePreview(requestID, previewID, kind):
-            CareAuditSummary(
-                requestID: requestID,
-                previewID: previewID,
-                action: kind.confirmAction,
-                result: .refusedNotReady
-            )
-        case let .cancelCarePreview(requestID, previewID, kind):
-            CareAuditSummary(
-                requestID: requestID,
-                previewID: previewID,
-                action: kind.cancelAction,
-                result: .refusedNotReady
-            )
-        default:
-            nil
+    func authorizeCareReadRequest(
+        action: CareActionKind,
+        requestID: UUID,
+        peer: CareSessionPeer
+    ) async -> CareConfirmGrant? {
+        guard await verifyCareActionAllowed(
+            action: action,
+            requestID: requestID,
+            previewID: nil,
+            peer: peer
+        ) else {
+            return nil
         }
-        guard let summary else {
+        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
+            await refuseAndAuditCareAction(
+                action: action,
+                status: .refusedViewOnly,
+                requestID: requestID,
+                previewID: nil,
+                peer: peer
+            )
+            return nil
+        }
+        return grant
+    }
+
+    func commitAuditedCareReply(
+        _ summary: CareAuditSummary,
+        grant: CareConfirmGrant,
+        expectedEpoch: UInt64? = nil,
+        peer: CareSessionPeer,
+        deliver: @MainActor () async -> Void
+    ) async {
+        let auditOK = await recordCareAudit(summary, peer: peer)
+        guard auditOK else {
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: .failed
+                ),
+                peer: peer
+            )
             return
         }
-        let deviceName = pairedPeers
-            .first(where: { $0.publicKeyHex == rejection.peerPublicKey.hexString })?.name ?? "Paired Client"
-        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: rejection.peerPublicKey)
-        let ok = await care.auditWriter.record(CareAuditAttempt(
-            deviceName: deviceName,
-            peerKeyFingerprint: fingerprint,
-            sessionID: rejection.sessionID,
-            requestID: summary.requestID,
-            previewID: summary.previewID,
-            action: summary.action,
-            paths: summary.paths,
-            denials: [CareAuditDenial(path: summary.paths.first, reason: "refused_not_ready")],
-            result: .refusedNotReady
-        ))
-        if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        if let refusalStatus = careAuthorityRefusalStatus(
+            for: peer.sessionID,
+            grant: grant,
+            expectedEpoch: expectedEpoch
+        ) {
+            await sendCareResult(
+                try? CareActionResult(
+                    requestID: summary.requestID,
+                    previewID: summary.previewID,
+                    action: summary.action,
+                    status: refusalStatus
+                ),
+                peer: peer
+            )
+            return
         }
-    }
-
-    func deliverConfirmAuditResult(
-        _ result: CareActionResult,
-        auditOK: Bool,
-        peer: CareSessionPeer
-    ) async {
-        let deliveredResult: CareActionResult = if auditOK {
-            result
-        } else {
-            (try? CareActionResult(
-                requestID: result.requestID,
-                previewID: result.previewID,
-                action: result.action,
-                status: .failed,
-                removedCount: result.removedCount,
-                freedBytes: result.freedBytes,
-                skippedEntries: result.skippedEntries,
-                omittedSkippedCount: result.omittedSkippedCount
-            )) ?? result
-        }
-        await sendCareResult(deliveredResult, peer: peer)
-    }
-
-    func refuseReservedConfirmAction(
-        _ summary: CareAuditSummary,
-        reservation: CareAuditReservationToken,
-        peer: CareSessionPeer
-    ) async {
-        let auditOK = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
-        let deliveredStatus: CareActionStatus = auditOK ? summary.result : .failed
-        await sendCareResult(
-            try? CareActionResult(
-                requestID: summary.requestID,
-                previewID: summary.previewID,
-                action: summary.action,
-                status: deliveredStatus
-            ),
-            peer: peer
-        )
+        await deliver()
     }
 
     func refuseAndAuditCareAction(
@@ -480,7 +458,7 @@ extension HostSessionController {
         peer: CareSessionPeer
     ) async {
         let reason = CareAuditFormatter.statusLabel(status)
-        await recordCareAudit(
+        let auditOK = await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
@@ -490,8 +468,14 @@ extension HostSessionController {
             ),
             peer: peer
         )
+        let deliveredStatus: CareActionStatus = auditOK ? status : .failed
         await sendCareResult(
-            try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: status),
+            try? CareActionResult(
+                requestID: requestID,
+                previewID: previewID,
+                action: action,
+                status: deliveredStatus
+            ),
             peer: peer
         )
     }

@@ -265,14 +265,15 @@ struct HostCleanupTests {
         let fixture = try makeTempHomeFixture()
         defer { fixture.cleanup() }
 
-        let blockedAuditPath = fixture.homeDir.appendingPathComponent("blocked-audit-file")
-        try Data("not-a-directory".utf8).write(to: blockedAuditPath)
-        let auditLog = HostAuditLog(directoryURL: blockedAuditPath)
+        let auditLog = HostAuditLog(directoryURL: fixture.auditDir)
         let controller = try makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
         let client = try await startPairedCareSession(on: controller)
 
         try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
         let preview = try await receiveCleanupPreview(on: client)
+
+        try FileManager.default.removeItem(at: fixture.auditDir)
+        try Data("not-a-directory".utf8).write(to: fixture.auditDir)
 
         try await sendControl(
             .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .cleanup),

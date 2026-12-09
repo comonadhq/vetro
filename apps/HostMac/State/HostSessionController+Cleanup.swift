@@ -4,10 +4,9 @@ import NetworkAdapters
 
 extension HostSessionController {
     func handleRequestCleanupPreview(requestID: UUID, peer: CareSessionPeer) async {
-        guard await verifyCareActionAllowed(
+        guard let grant = await authorizeCareReadRequest(
             action: .cleanupPreview,
             requestID: requestID,
-            previewID: nil,
             peer: peer
         ) else {
             return
@@ -20,7 +19,11 @@ extension HostSessionController {
             cleanupWorker.buildPreview(requestID: requestID, sessionID: sessionID)
         }.value
 
-        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
+        if let refusalStatus = careAuthorityRefusalStatus(
+            for: peer.sessionID,
+            grant: grant,
+            expectedEpoch: expectedEpoch
+        ) {
             await refuseAndAuditCareAction(
                 action: .cleanupPreview,
                 status: refusalStatus,
@@ -34,7 +37,7 @@ extension HostSessionController {
         let denials = outcome.payload.skippedEntries.map {
             CareAuditDenial(path: $0.path, reason: CareAuditFormatter.denialReasonLabel($0.reason))
         }
-        await recordCareAudit(
+        await commitAuditedCareReply(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: outcome.payload.previewID,
@@ -43,20 +46,13 @@ extension HostSessionController {
                 denials: denials,
                 result: .done
             ),
+            grant: grant,
+            expectedEpoch: expectedEpoch,
             peer: peer
-        )
-        if let refusalStatus = careAuthorityRefusalStatus(for: peer.sessionID, expectedEpoch: expectedEpoch) {
-            await refuseAndAuditCareAction(
-                action: .cleanupPreview,
-                status: refusalStatus,
-                requestID: requestID,
-                previewID: outcome.payload.previewID,
-                peer: peer
-            )
-            return
+        ) {
+            care.previewLedger.record(outcome.preview)
+            await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
         }
-        care.previewLedger.record(outcome.preview)
-        await sendCareMessage(.carePreview(.cleanup(outcome.payload)), peer: peer)
     }
 
     func executeConfirmedCleanup(
@@ -117,5 +113,97 @@ extension HostSessionController {
             peer: peer
         )
         await deliverConfirmAuditResult(outcome.result, auditOK: auditOK, peer: peer)
+    }
+
+    func deliverConfirmAuditResult(
+        _ result: CareActionResult,
+        auditOK: Bool,
+        peer: CareSessionPeer
+    ) async {
+        let deliveredResult: CareActionResult = if auditOK {
+            result
+        } else {
+            (try? CareActionResult(
+                requestID: result.requestID,
+                previewID: result.previewID,
+                action: result.action,
+                status: .failed,
+                removedCount: result.removedCount,
+                freedBytes: result.freedBytes,
+                skippedEntries: result.skippedEntries,
+                omittedSkippedCount: result.omittedSkippedCount
+            )) ?? result
+        }
+        await sendCareResult(deliveredResult, peer: peer)
+    }
+
+    func refuseReservedConfirmAction(
+        _ summary: CareAuditSummary,
+        reservation: CareAuditReservationToken,
+        peer: CareSessionPeer
+    ) async {
+        let auditOK = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+        let deliveredStatus: CareActionStatus = auditOK ? summary.result : .failed
+        await sendCareResult(
+            try? CareActionResult(
+                requestID: summary.requestID,
+                previewID: summary.previewID,
+                action: summary.action,
+                status: deliveredStatus
+            ),
+            peer: peer
+        )
+    }
+
+    func recordPreNegotiationCareRefusal(_ rejection: PreNegotiationCareRejection) async {
+        let summary: CareAuditSummary? = switch rejection.message {
+        case let .listCareApps(requestID):
+            CareAuditSummary(requestID: requestID, action: .listApps, result: .refusedNotReady)
+        case let .requestCarePreview(requestID, .cleanup):
+            CareAuditSummary(requestID: requestID, action: .cleanupPreview, result: .refusedNotReady)
+        case let .requestCarePreview(requestID, .uninstall(bundlePath)):
+            CareAuditSummary(
+                requestID: requestID,
+                action: .uninstallPreview,
+                paths: [bundlePath],
+                result: .refusedNotReady
+            )
+        case let .confirmCarePreview(requestID, previewID, kind):
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: kind.confirmAction,
+                result: .refusedNotReady
+            )
+        case let .cancelCarePreview(requestID, previewID, kind):
+            CareAuditSummary(
+                requestID: requestID,
+                previewID: previewID,
+                action: kind.cancelAction,
+                result: .refusedNotReady
+            )
+        default:
+            nil
+        }
+        guard let summary else {
+            return
+        }
+        let deviceName = pairedPeers
+            .first(where: { $0.publicKeyHex == rejection.peerPublicKey.hexString })?.name ?? "Paired Client"
+        let fingerprint = CareAuditFormatter.peerKeyFingerprint(for: rejection.peerPublicKey)
+        let ok = await care.auditWriter.record(CareAuditAttempt(
+            deviceName: deviceName,
+            peerKeyFingerprint: fingerprint,
+            sessionID: rejection.sessionID,
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            paths: summary.paths,
+            denials: [CareAuditDenial(path: summary.paths.first, reason: "refused_not_ready")],
+            result: .refusedNotReady
+        ))
+        if !ok {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        }
     }
 }

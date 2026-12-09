@@ -15,6 +15,7 @@ private final class GatedCareAuditLog: CareAuditLogging {
         var gateAction: CareActionKind?
         var gateReserve = false
         var failCompleteConfirm = false
+        var failRecord = false
         var didEnter = false
     }
 
@@ -28,6 +29,14 @@ private final class GatedCareAuditLog: CareAuditLogging {
             $0.gateAction = action
             $0.didEnter = false
         }
+    }
+
+    func armFailRecord(_ shouldFail: Bool) {
+        state.withLock { $0.failRecord = shouldFail }
+    }
+
+    func snapshot() -> [CareAuditEntry] {
+        inner.snapshot()
     }
 
     func armReserveGate(failCompleteConfirm: Bool) {
@@ -86,15 +95,18 @@ private final class GatedCareAuditLog: CareAuditLogging {
 
     @discardableResult
     func record(_ attempt: CareAuditAttempt) -> Bool {
-        let shouldGate = state.withLock { current -> Bool in
-            guard current.gateAction == attempt.action, attempt.outcome == .status(.done) else {
-                return false
+        let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
+            let gate = current.gateAction == attempt.action && attempt.outcome == .status(.done)
+            if gate {
+                current.gateAction = nil
             }
-            current.gateAction = nil
-            return true
+            return (gate, current.failRecord)
         }
         if shouldGate {
             notifyEnteredAndWaitForRelease()
+        }
+        if shouldFail {
+            return false
         }
         return inner.record(attempt)
     }
@@ -216,6 +228,75 @@ struct HostCareAuthorityHardeningTests {
         await controller.stopHosting()
     }
 
+    @Test("App list revoked then re-enabled during audit wait is still refused with a single audit entry")
+    @MainActor
+    func appListRevokedThenReenabledDuringAuditWaitIsRefusedWithSingleAuditEntry() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+
+        let listReq = UUID()
+        auditLog.armRecordGate(for: .listApps)
+        try await HostCleanupTestSupport.sendControl(.listCareApps(requestID: listReq), on: client)
+        #expect(await auditLog.waitUntilEntered())
+        await controller.setViewOnly(true)
+        await controller.setViewOnly(false)
+        auditLog.releaseGate()
+
+        let reply = try await receiveControl(on: client)
+        guard case let .careActionResult(result) = reply else {
+            Issue.record("Expected refusedViewOnly for revoked-then-restored app list, got \(reply)")
+            return
+        }
+        #expect(result.requestID == listReq)
+        #expect(result.action == .listApps)
+        #expect(result.status == .refusedViewOnly)
+        #expect(auditLog.snapshot().filter { $0.requestID == listReq.uuidString }.count == 1)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
+    @Test("Failed audit write blocks list and preview replies instead of replying unaudited")
+    @MainActor
+    func failedAuditWriteBlocksListAndPreviewReplies() async throws {
+        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
+        defer { fixture.cleanup() }
+        let appsDir = fixture.homeDir.appendingPathComponent("Applications", isDirectory: true)
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        let appURL = try createMinimalApp(in: appsDir, name: "SampleApp", bundleID: "org.example.sample")
+        let appPath = CareFiles.canonicalRealPath(appURL.path)
+
+        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
+        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
+        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
+        auditLog.armFailRecord(true)
+
+        let requests: [(CareActionKind, ControlMessage)] = [
+            (.listApps, .listCareApps(requestID: UUID())),
+            (.cleanupPreview, .requestCarePreview(requestID: UUID(), target: .cleanup)),
+            (.uninstallPreview, .requestCarePreview(requestID: UUID(), target: .uninstall(bundlePath: appPath)))
+        ]
+        for (expectedAction, message) in requests {
+            try await HostCleanupTestSupport.sendControl(message, on: client)
+            let reply = try await receiveControl(on: client)
+            guard case let .careActionResult(result) = reply else {
+                Issue.record("Expected failed result when audit write fails for \(expectedAction), got \(reply)")
+                continue
+            }
+            #expect(result.action == expectedAction)
+            #expect(result.status == .failed)
+        }
+        #expect(controller.care.previewLedger.latestPreview == nil)
+        #expect(controller.lastError != nil)
+        #expect(auditLog.snapshot().isEmpty)
+
+        await client.close()
+        await controller.stopHosting()
+    }
+
     @MainActor
     private func assertViewOnlyDuringAuditWaitRefuses(
         message: ControlMessage,
@@ -224,6 +305,7 @@ struct HostCareAuthorityHardeningTests {
         controller: HostSessionController,
         client: ClientQuicTransport
     ) async throws {
+        let countBefore = auditLog.snapshot().count
         auditLog.armRecordGate(for: gatedAction)
         try await HostCleanupTestSupport.sendControl(message, on: client)
         #expect(await auditLog.waitUntilEntered())
@@ -236,6 +318,7 @@ struct HostCareAuthorityHardeningTests {
         }
         #expect(result.action == gatedAction)
         #expect(result.status == .refusedViewOnly)
+        #expect(auditLog.snapshot().count == countBefore + 1)
     }
 
     private func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
