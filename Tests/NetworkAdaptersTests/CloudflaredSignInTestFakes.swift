@@ -322,18 +322,23 @@ import TransportCore
         }
     }
 
-    final class WebSocketOpenWaitDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
-        private let opened = Mutex<Bool>(false)
-        private let waiter = Mutex<CheckedContinuation<Void, any Error>?>(nil)
+    final class WebSocketOpenWaitDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
+        private let stream: AsyncStream<Result<Void, any Error>>
+        private let continuation: AsyncStream<Result<Void, any Error>>.Continuation
+
+        override init() {
+            let (stream, continuation) = AsyncStream<Result<Void, any Error>>.makeStream()
+            self.stream = stream
+            self.continuation = continuation
+            super.init()
+        }
 
         func waitUntilOpened() async throws {
-            try await withCheckedThrowingContinuation { cont in
-                if opened.withLock({ $0 }) {
-                    cont.resume()
-                } else {
-                    waiter.withLock { $0 = cont }
-                }
+            for await result in stream {
+                try result.get()
+                return
             }
+            throw NetworkAdapterError.connectionClosed
         }
 
         func urlSession(
@@ -341,25 +346,15 @@ import TransportCore
             webSocketTask _: URLSessionWebSocketTask,
             didOpenWithProtocol _: String?
         ) {
-            let cont = waiter.withLock { current -> CheckedContinuation<Void, any Error>? in
-                opened.withLock { $0 = true }
-                let captured = current
-                current = nil
-                return captured
-            }
-            cont?.resume()
+            continuation.yield(.success(()))
+            continuation.finish()
         }
 
         func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
-            guard let error else {
-                return
+            if let error {
+                continuation.yield(.failure(error))
             }
-            let cont = waiter.withLock { current -> CheckedContinuation<Void, any Error>? in
-                let captured = current
-                current = nil
-                return captured
-            }
-            cont?.resume(throwing: error)
+            continuation.finish()
         }
     }
 #endif
