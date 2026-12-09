@@ -141,13 +141,14 @@ import TransportCore
         public typealias UnexpectedExitHandler = @Sendable (UInt64?, Int32) async -> Void
 
         private let binaryProvider: any CloudflaredBinaryProviding
-        private let processRunner: any CloudflaredProcessRunning
+        let processRunner: any CloudflaredProcessRunning
         private let clock: Clock
         private let quickTunnelStartupTimeoutSeconds: TimeInterval
         private let quickTunnelPollIntervalSeconds: TimeInterval
 
-        private var activeHandle: (any CloudflaredProcessHandle)?
-        private var monitorTask: Task<Void, Never>?
+        var activeHandle: (any CloudflaredProcessHandle)?
+        var activeConfigDirectory: URL?
+        var monitorTask: Task<Void, Never>?
         private var expiryTask: Task<Void, Never>?
         private var quickTunnelActivityChecker: ActivityChecker?
         private var onQuickTunnelExpired: ExpiryHandler?
@@ -211,42 +212,6 @@ import TransportCore
                 return expiresAt
             }
             return nil
-        }
-
-        public func startNamedTunnel(
-            hostname: String,
-            tunnelToken: String,
-            startEpoch: UInt64? = nil
-        ) async throws(NetworkAdapterError) -> TransportRoute {
-            let trimmedToken = tunnelToken.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedToken.isEmpty else {
-                throw .cloudflaredUnavailable("Cloudflare Named Tunnel token is empty")
-            }
-            let route: TransportRoute
-            do {
-                route = try TransportRoute.parse("cf://\(hostname.trimmingCharacters(in: .whitespacesAndNewlines))")
-            } catch {
-                throw .cloudflaredUnavailable("invalid Cloudflare Named Tunnel hostname")
-            }
-            let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
-            let launch = CloudflaredProcessLaunch(
-                executableURL: binaryURL,
-                arguments: ["tunnel", "--no-autoupdate", "run"],
-                environment: ["TUNNEL_TOKEN": trimmedToken]
-            )
-            let handle = try processRunner.launch(launch)
-            activeHandle = handle
-            state = .runningNamed(route: route)
-            monitorTask = Task {
-                let code = await handle.waitUntilExit()
-                await self.handleProcessExit(
-                    handle: handle,
-                    expectedGeneration: startGeneration,
-                    startEpoch: startEpoch,
-                    status: code
-                )
-            }
-            return route
         }
 
         public func startQuickTunnel(
@@ -324,7 +289,7 @@ import TransportCore
             }
         }
 
-        private func prepareLaunchBinary(
+        func prepareLaunchBinary(
             startEpoch: UInt64?
         ) async throws(NetworkAdapterError) -> (UInt64, URL) {
             guard isEpochAllowed(startEpoch) else {
@@ -372,7 +337,20 @@ import TransportCore
             activeHandle = nil
             state = .stopped
             await handle?.terminate()
+            removeActiveConfigDirectory()
             return currentGeneration
+        }
+
+        private func removeActiveConfigDirectory() {
+            guard let configDir = activeConfigDirectory else {
+                return
+            }
+            activeConfigDirectory = nil
+            try? FileManager.default.removeItem(at: configDir)
+        }
+
+        func setRunningNamedState(route: TransportRoute) {
+            state = .runningNamed(route: route)
         }
 
         public static func parseQuickTunnelRoute(fromLogLine line: String) -> TransportRoute? {
@@ -476,7 +454,7 @@ import TransportCore
             }
         }
 
-        private func handleProcessExit(
+        func handleProcessExit(
             handle: any CloudflaredProcessHandle,
             expectedGeneration: UInt64,
             startEpoch: UInt64?,
@@ -486,6 +464,7 @@ import TransportCore
                 return
             }
             activeHandle = nil
+            removeActiveConfigDirectory()
             expiryTask?.cancel()
             expiryTask = nil
             state = .failed("cloudflared exited with status \(status)")

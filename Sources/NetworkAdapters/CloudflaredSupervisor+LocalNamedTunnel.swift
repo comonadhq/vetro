@@ -1,0 +1,124 @@
+import Foundation
+import TransportCore
+
+#if os(macOS)
+    public extension CloudflaredSupervisor {
+        func startNamedTunnel(
+            hostname: String,
+            tunnelToken: String,
+            startEpoch: UInt64? = nil
+        ) async throws(NetworkAdapterError) -> TransportRoute {
+            let trimmedToken = tunnelToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedToken.isEmpty else {
+                throw .cloudflaredUnavailable("Cloudflare Named Tunnel token is empty")
+            }
+            let route: TransportRoute
+            do {
+                route = try TransportRoute.parse("cf://\(hostname.trimmingCharacters(in: .whitespacesAndNewlines))")
+            } catch {
+                throw .cloudflaredUnavailable("invalid Cloudflare Named Tunnel hostname")
+            }
+            let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
+            let launch = CloudflaredProcessLaunch(
+                executableURL: binaryURL,
+                arguments: ["tunnel", "--no-autoupdate", "run"],
+                environment: ["TUNNEL_TOKEN": trimmedToken]
+            )
+            let handle = try processRunner.launch(launch)
+            installRunningNamedHandle(
+                handle,
+                route: route,
+                configDirectory: nil,
+                startGeneration: startGeneration,
+                startEpoch: startEpoch
+            )
+            return route
+        }
+
+        func startLocallyManagedNamedTunnel(
+            hostname: CloudflareHostname,
+            credentials: CloudflareTunnelCredentials,
+            loopbackPort: UInt16,
+            startEpoch: UInt64? = nil
+        ) async throws(NetworkAdapterError) -> TransportRoute {
+            guard loopbackPort > 0 else {
+                throw .cloudflaredUnavailable("loopback Dual-WSS listener port must be bound before Named Tunnel")
+            }
+            let credentialsJSON: String
+            do {
+                credentialsJSON = try credentials.encodedJSONString()
+            } catch {
+                throw .cloudflaredUnavailable("invalid Cloudflare Tunnel credentials")
+            }
+            let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
+            let configDir = try writeEphemeralIngressConfig(hostname: hostname, loopbackPort: loopbackPort)
+            let configFile = configDir.appendingPathComponent("config.yml")
+            let launch = CloudflaredProcessLaunch(
+                executableURL: binaryURL,
+                arguments: ["tunnel", "--no-autoupdate", "--config", configFile.path, "run", credentials.tunnelID],
+                environment: ["TUNNEL_CRED_CONTENTS": credentialsJSON]
+            )
+            let handle: any CloudflaredProcessHandle
+            do {
+                handle = try processRunner.launch(launch)
+            } catch {
+                try? FileManager.default.removeItem(at: configDir)
+                throw error
+            }
+            let route = hostname.transportRoute
+            installRunningNamedHandle(
+                handle,
+                route: route,
+                configDirectory: configDir,
+                startGeneration: startGeneration,
+                startEpoch: startEpoch
+            )
+            return route
+        }
+    }
+
+    extension CloudflaredSupervisor {
+        private func writeEphemeralIngressConfig(
+            hostname: CloudflareHostname,
+            loopbackPort: UInt16
+        ) throws(NetworkAdapterError) -> URL {
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("vetro-cfd-ingress-\(UUID().uuidString)", isDirectory: true)
+            let configFile = dir.appendingPathComponent("config.yml")
+            let yaml = renderCloudflaredIngressYAML(hostname: hostname, loopbackPort: loopbackPort)
+            do {
+                try FileManager.default.createDirectory(
+                    at: dir,
+                    withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700]
+                )
+                try Data(yaml.utf8).write(to: configFile, options: .atomic)
+            } catch {
+                try? FileManager.default.removeItem(at: dir)
+                throw .cloudflaredUnavailable("failed to write cloudflared ingress config")
+            }
+            return dir
+        }
+
+        func installRunningNamedHandle(
+            _ handle: any CloudflaredProcessHandle,
+            route: TransportRoute,
+            configDirectory: URL?,
+            startGeneration: UInt64,
+            startEpoch: UInt64?
+        ) {
+            activeHandle = handle
+            activeConfigDirectory = configDirectory
+            setRunningNamedState(route: route)
+            monitorTask = Task {
+                let code = await handle.waitUntilExit()
+                await self.handleProcessExit(
+                    handle: handle,
+                    expectedGeneration: startGeneration,
+                    startEpoch: startEpoch,
+                    status: code
+                )
+            }
+        }
+    }
+#endif

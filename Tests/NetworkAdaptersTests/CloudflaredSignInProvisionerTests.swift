@@ -1,0 +1,248 @@
+import CryptoKit
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+#if os(macOS)
+    @Suite(
+        "Cloudflared Sign-In Provisioner, Local Named Tunnel, and Live Policy Eviction",
+        .serialized,
+        .timeLimit(.minutes(1))
+    )
+    struct CloudflaredSignInProvisionerTests {
+        @Test(
+            "Sign-in provisions tunnel, checks Access, and deletes cert.pem [control:cf-zero-api-token]"
+        )
+        func signInProvisionsTunnelChecksAccessAndDeletesCertPEM() async throws {
+            let stagingRoot = try makeTempStagingRoot(prefix: "vetro-cf-test")
+            defer { try? FileManager.default.removeItem(at: stagingRoot) }
+
+            let tunnelID = "11111111-2222-3333-4444-555555555555"
+            let secret = Data(repeating: 0x33, count: 32).base64EncodedString()
+            let signInURL =
+                "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Ftok123"
+            let pem = makeFakeOriginCertPEM(
+                zoneID: "zone-abc",
+                accountID: "acct-xyz",
+                apiToken: "ephemeral-api-token-99"
+            )
+            let runner = ScriptedProvisioningRunner(
+                onLogin: { launch in
+                    try writeStagedCertPEM(pem, for: launch)
+                    return (
+                        lines: ["A browser window should have opened at the following URL:", signInURL],
+                        exitCode: 0
+                    )
+                },
+                onCreate: { launch in
+                    try writeStagedCredJSON(accountTag: "acct-xyz", secret: secret, tunnelID: tunnelID, for: launch)
+                    return (lines: [#"{"id":"\#(tunnelID)","name":"studio-mac-vetro"}"#], exitCode: 0)
+                },
+                onRouteDNS: { _ in
+                    (lines: ["Added CNAME studio-mac-vetro.example.com"], exitCode: 0)
+                }
+            )
+            let apiClient = FakeCloudflareAPIClient(
+                zoneNameResult: .success("example.com"),
+                accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
+            )
+            let provisioner = makeTestProvisioner(runner: runner, apiClient: apiClient, stagingRoot: stagingRoot)
+
+            let capturedURLs = Mutex<[URL]>([])
+            let result = try await provisioner.signInAndProvision(
+                preferredSubdomain: CloudflareTunnelName.vetroTunnel(deviceName: "Studio Mac"),
+                onSignInURL: { url in capturedURLs.withLock { $0.append(url) } },
+                onPhaseChange: { _ in }
+            )
+
+            #expect(capturedURLs.withLock { $0 }.map(\.absoluteString) == [signInURL])
+            #expect(result.tunnelID == tunnelID)
+            #expect(result.tunnelName == "studio-mac-vetro")
+            #expect(result.hostname == "studio-mac-vetro.example.com")
+            #expect(result.zoneName == "example.com")
+            #expect(result.credentials.tunnelID == tunnelID)
+            #expect(result.accessCapability == .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109))
+            #expect(apiClient.recordedTokens == ["ephemeral-api-token-99", "ephemeral-api-token-99"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: stagingRoot.path).isEmpty)
+            #expect(try !result.credentials.encodedJSONString().contains("ephemeral-api-token-99"))
+        }
+
+        @Test("Sign-in deletes cert.pem on route DNS failure and retries create once on name collision")
+        func signInDeletesCertOnFailureAndRetriesCreateCollision() async throws {
+            let stagingRoot = try makeTempStagingRoot(prefix: "vetro-cf-fail")
+            defer { try? FileManager.default.removeItem(at: stagingRoot) }
+
+            let tunnelID = "22222222-3333-4444-5555-666666666666"
+            let secret = Data(repeating: 0x77, count: 32).base64EncodedString()
+            let pem = makeFakeOriginCertPEM(zoneID: "zone-1", accountID: "acct-1", apiToken: "secret-api-tok-fail")
+            let createAttempts = Mutex<[String]>([])
+            let runner = ScriptedProvisioningRunner(
+                onLogin: { launch in
+                    try writeStagedCertPEM(pem, for: launch)
+                    return (lines: [], exitCode: 0)
+                },
+                onCreate: { launch in
+                    let name = try #require(launch.arguments.last)
+                    let attempt = createAttempts.withLock { list -> Int in
+                        list.append(name)
+                        return list.count
+                    }
+                    if attempt == 1 {
+                        return (lines: ["failed to create tunnel: tunnel with name already exists"], exitCode: 1)
+                    }
+                    try writeStagedCredJSON(accountTag: "acct-1", secret: secret, tunnelID: tunnelID, for: launch)
+                    return (lines: [#"{"id":"\#(tunnelID)","name":"\#(name)"}"#], exitCode: 0)
+                },
+                onRouteDNS: { _ in (lines: ["Failed to add route: DNS error"], exitCode: 1) }
+            )
+            let provisioner = makeTestProvisioner(
+                runner: runner,
+                apiClient: FakeCloudflareAPIClient(
+                    zoneNameResult: .success("example.com"),
+                    accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: nil)
+                ),
+                stagingRoot: stagingRoot
+            )
+
+            await #expect(throws: CloudflareSignInFailure.dnsRouteFailed) {
+                _ = try await provisioner.signInAndProvision(
+                    preferredSubdomain: CloudflareTunnelName.vetroTunnel(deviceName: "Studio Mac"),
+                    onSignInURL: { _ in },
+                    onPhaseChange: { _ in }
+                )
+            }
+            let names = createAttempts.withLock { $0 }
+            #expect(names.count == 2)
+            #expect(names[0] == "studio-mac-vetro")
+            #expect(names[1].hasPrefix("studio-mac-vetro-"))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: stagingRoot.path).isEmpty)
+        }
+
+        @Test("Cancelling browser sign-in terminates cloudflared and removes staging directory")
+        func cancellingBrowserSignInTerminatesChildAndCleansStagingDir() async throws {
+            let stagingRoot = try makeTempStagingRoot(prefix: "vetro-cf-cancel")
+            defer { try? FileManager.default.removeItem(at: stagingRoot) }
+
+            let handle = BlockingLoginHandle()
+            let runner = BlockingLoginRunner(handle: handle)
+            let provisioner = makeTestProvisioner(
+                runner: runner,
+                apiClient: FakeCloudflareAPIClient(
+                    zoneNameResult: .success("example.com"),
+                    accessProbeResult: .manualDashboardSetupRequired(httpStatus: 403, apiCode: nil)
+                ),
+                stagingRoot: stagingRoot
+            )
+
+            let signInTask = Task {
+                try await provisioner.signInAndProvision(
+                    preferredSubdomain: CloudflareTunnelName.vetroTunnel(deviceName: "Studio Mac"),
+                    onSignInURL: { _ in },
+                    onPhaseChange: { _ in }
+                )
+            }
+            await handle.waitUntilLaunched()
+            signInTask.cancel()
+
+            await #expect(throws: CloudflareSignInFailure.signInCancelled) {
+                _ = try await signInTask.value
+            }
+            #expect(handle.wasTerminated)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: stagingRoot.path).isEmpty)
+        }
+
+        @Test("Locally-managed Named Tunnel keeps TUNNEL_CRED_CONTENTS in env, writes non-secret YAML, and cleans up")
+        func locallyManagedNamedTunnelKeepsSecretsOutOfArgsAndConfig() async throws {
+            let runner = ProvisioningRecordingSupervisorRunner()
+            let supervisor = CloudflaredSupervisor(
+                binaryProvider: StaticProvisioningBinaryProvider(),
+                processRunner: runner,
+                clock: { 1_800_000_000 }
+            )
+            let secret = Data(repeating: 0x55, count: 32).base64EncodedString()
+            let creds = try CloudflareTunnelCredentials(
+                accountTag: "acct-999",
+                tunnelSecret: secret,
+                tunnelID: "33333333-4444-5555-6666-777777777777"
+            )
+            let hostname = try #require(CloudflareHostname(validating: "studio-mac-vetro.example.com"))
+            let route = try await supervisor.startLocallyManagedNamedTunnel(
+                hostname: hostname,
+                credentials: creds,
+                loopbackPort: 41779
+            )
+            #expect(route == .cloudflareNamedTunnel(hostname: "studio-mac-vetro.example.com"))
+
+            let launch = try #require(runner.recordedLaunches.last)
+            let expectedCredsJSON = try creds.encodedJSONString()
+            #expect(launch.environment["TUNNEL_CRED_CONTENTS"] == expectedCredsJSON)
+            #expect(!launch.arguments.contains(secret))
+            #expect(!launch.arguments.contains(expectedCredsJSON))
+            #expect(launch.arguments.last == creds.tunnelID)
+
+            let configFlagIdx = try #require(launch.arguments.firstIndex(of: "--config"))
+            let configPath = launch.arguments[configFlagIdx + 1]
+            let configText = try String(contentsOfFile: configPath, encoding: .utf8)
+            #expect(configText.contains("hostname: studio-mac-vetro.example.com"))
+            #expect(configText.contains("service: http://127.0.0.1:41779"))
+            #expect(configText.contains("service: http_status:404"))
+            #expect(!configText.contains(secret))
+
+            await supervisor.stop()
+            #expect(!FileManager.default.fileExists(atPath: configPath))
+        }
+
+        @Test("Applying a Cloudflare Access policy live disconnects active unauthenticated Named Tunnel sessions")
+        func applyingAccessPolicyDisconnectsPrePolicyNamedSession() async throws {
+            let hostKey = NoisePrivateKey()
+            let clientKey = NoisePrivateKey()
+            let peerStore = InMemoryPeerStore()
+            try await peerStore.savePeer(
+                PairedPeer(id: "p1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+            )
+            let server = HostDualWebSocketServer(
+                hostStaticKey: hostKey,
+                peerStore: peerStore,
+                routeMode: .namedTunnel(accessValidator: nil),
+                clock: { 1_800_000_000 }
+            )
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+
+            let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await client.close() } }
+            let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .none)
+            _ = try await client.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey.publicKey)
+            #expect(await server.arbiter.activeSessionID != nil)
+
+            let jwk = try makeProvisionerTestES256Fixture(kid: "live-pol-1")
+            let jwksData = try JSONSerialization.data(withJSONObject: ["keys": [jwk.jwk]])
+            let policy = CloudflareAccessPolicy(
+                teamDomain: "comonad.cloudflareaccess.com",
+                requiredAudience: "vetro-aud",
+                allowedEmails: ["owner@comonad.co.uk"]
+            )
+            let validator = try CloudflareAccessJWKSValidator(
+                policy: policy,
+                fetcher: StaticProvisionerJWKSFetcher(data: jwksData),
+                clock: { 1_800_000_000 }
+            )
+            await server.setRouteMode(.namedTunnel(accessValidator: validator))
+            #expect(await server.arbiter.activeSessionID == nil)
+
+            let retryClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await retryClient.close() } }
+            await #expect(throws: NetworkAdapterError.self) {
+                _ = try await retryClient.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey.publicKey)
+            }
+
+            let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
+            let authEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(jwt))
+            _ = try await retryClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
+            #expect(await server.arbiter.activeSessionID != nil)
+        }
+    }
+#endif

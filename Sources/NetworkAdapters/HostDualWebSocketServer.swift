@@ -141,7 +141,8 @@ public actor HostDualWebSocketServer {
 
     public func setRouteMode(_ mode: HostDualWebSocketRouteMode) async {
         routeMode = mode
-        if case let .quickTunnel(policyGuard, startedAt) = mode {
+        switch mode {
+        case let .quickTunnel(policyGuard, startedAt):
             quickTunnelLastActivityUnixSeconds = startedAt
             let isStillActive = (try? policyGuard.validateActive(
                 startedAtUnixSeconds: startedAt,
@@ -150,8 +151,11 @@ public actor HostDualWebSocketServer {
             if !isStillActive {
                 await arbiter.disconnectSessions(forTransportKind: .cloudflareQuickTunnel)
             }
-        } else {
+        case let .namedTunnel(accessValidator):
             quickTunnelLastActivityUnixSeconds = nil
+            if accessValidator != nil {
+                await arbiter.disconnectSessions(forTransportKind: .cloudflareNamedTunnel)
+            }
         }
     }
 
