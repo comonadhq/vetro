@@ -357,6 +357,7 @@ extension HostSessionArbiter {
             }
             return false
         } catch {
+            activeConnection = latest
             if frame.channel == .control,
                let message = try? ControlMessage.decode(frame.payload),
                PreNegotiationCareRejection.isClientCareControlMessage(message),
@@ -367,7 +368,6 @@ extension HostSessionArbiter {
                     message: message
                 ))
             }
-            activeConnection = latest
             throw .protocolViolation(error)
         }
         activeConnection = latest

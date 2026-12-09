@@ -19,7 +19,7 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private final class Harness: Sendable {
+    fileprivate final class Harness: Sendable {
         let hostKey: NoisePrivateKey
         let clientKey: NoisePrivateKey
         let arbiter: HostSessionArbiter
@@ -223,7 +223,38 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private actor WriteGate {
+    @Test("Pre-negotiation care audit callback does not restore replaced connection on resume")
+    func preNegotiationCareAuditCallbackDoesNotOverwriteReplacementConnection() async throws {
+        let h = try await makeHarness()
+        defer { Task { await h.server.stop() } }
+        let gate = WriteGate()
+        await h.arbiter.setRejectedPreNegotiationCareHandler { _ in
+            await gate.waitUntilReleasedIfFirst()
+        }
+
+        let first = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await first.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await first.close() } }
+        let firstID = try #require(await h.arbiter.activeSessionID)
+
+        let preHelloCare = try ControlMessage.listCareApps(requestID: UUID()).encode()
+        try await first.sendFrame(WireFrame(channel: .control, payload: preHelloCare))
+        #expect(await gate.waitUntilEntered(timeout: .seconds(2)))
+
+        let second = ClientQuicTransport(clientStaticKey: h.clientKey)
+        _ = try await second.connect(host: "127.0.0.1", port: h.port, hostPublicKey: h.hostKey.publicKey)
+        defer { Task { await second.close() } }
+        let secondID = try #require(await h.arbiter.activeSessionID)
+        #expect(secondID != firstID)
+
+        await gate.release()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await h.arbiter.activeSessionID == secondID)
+    }
+}
+
+private extension HostArbiterSleepGuardTests {
+    actor WriteGate {
         private var interceptedFirst = false
         private var entered = false
         private var released = false
@@ -255,7 +286,7 @@ struct HostArbiterSleepGuardTests {
         }
     }
 
-    private func sendWithinTimeout(
+    func sendWithinTimeout(
         frame: WireFrame,
         sessionID: UUID,
         on arbiter: HostSessionArbiter,
@@ -278,7 +309,7 @@ struct HostArbiterSleepGuardTests {
         return true
     }
 
-    private func makeHarness() async throws -> Harness {
+    func makeHarness() async throws -> Harness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore(initialPeers: [
@@ -300,7 +331,7 @@ struct HostArbiterSleepGuardTests {
         return harness
     }
 
-    private func awaitDisplacementWaiters(
+    func awaitDisplacementWaiters(
         count expected: Int,
         for sessionID: UUID,
         on arbiter: HostSessionArbiter,
@@ -314,7 +345,7 @@ struct HostArbiterSleepGuardTests {
         #expect(observed >= expected)
     }
 
-    private func awaitNegotiatedSession(in check: () -> Bool) async throws {
+    func awaitNegotiatedSession(in check: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(2)
         while !check(), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
