@@ -64,6 +64,10 @@
       "obligation": "CLIENT-NOTICES-1"
     },
     {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+YAML.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
       "path": "apps/ClientApple/UI/Settings/ThirdPartyNotices.swift",
       "obligation": "CLIENT-NOTICES-1"
     },

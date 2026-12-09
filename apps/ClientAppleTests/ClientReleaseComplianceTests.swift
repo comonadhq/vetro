@@ -255,18 +255,21 @@ struct ClientReleaseComplianceTests {
             "url": "https://github.com/example/QuotedClient.git"
           O'Brien: # plain alias containing an apostrophe
             url: https://github.com/example/actual-id.git
+          vendor-'tools: # plain alias with dash before apostrophe
+            url: https://github.com/example/vendor-tools-id.git
         "targets":
           "VetroClient":
             "dependenc\\u0069es":
               - "package": "QuotedClient"
               - package: O'Brien
+              - package: vendor-'tools # inline comment after plain value
         """
         let quotedGraph = ThirdPartyNoticeAudit.parseSwiftPackageGraph(
             packageSwiftFiles: [],
             projectYAML: quotedKeysYAML,
             packageResolvedJSON: nil
         )
-        #expect(quotedGraph.directClientPackages == ["quotedclient", "actual-id"])
+        #expect(quotedGraph.directClientPackages == ["quotedclient", "actual-id", "vendor-tools-id"])
     }
 }
 
