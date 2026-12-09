@@ -322,6 +322,30 @@ import TransportCore
         }
     }
 
+    struct PairedNamedTunnelTestServer {
+        let server: HostDualWebSocketServer
+        let port: UInt16
+        let hostKey: NoisePrivateKey
+        let clientKey: NoisePrivateKey
+    }
+
+    func makePairedNamedTunnelTestServer() async throws -> PairedNamedTunnelTestServer {
+        let hostKey = NoisePrivateKey()
+        let clientKey = NoisePrivateKey()
+        let peerStore = InMemoryPeerStore()
+        try await peerStore.savePeer(
+            PairedPeer(id: "p1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        )
+        let server = HostDualWebSocketServer(
+            hostStaticKey: hostKey,
+            peerStore: peerStore,
+            routeMode: .namedTunnel(accessValidator: nil),
+            clock: { 1_800_000_000 }
+        )
+        let port = try await server.listen(port: 0)
+        return PairedNamedTunnelTestServer(server: server, port: port, hostKey: hostKey, clientKey: clientKey)
+    }
+
     final class WebSocketOpenWaitDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
         private let stream: AsyncStream<Result<Void, any Error>>
         private let continuation: AsyncStream<Result<Void, any Error>>.Continuation

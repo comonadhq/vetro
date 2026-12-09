@@ -402,19 +402,8 @@ import TransportCore
     extension CloudflaredSignInProvisionerTests {
         @Test("Overlapping live Access policy applies keep monotonic arbiter epoch so valid handshakes succeed")
         func overlappingAccessPolicyAppliesPreserveNewestArbiterEpoch() async throws {
-            let hostKey = NoisePrivateKey()
-            let clientKey = NoisePrivateKey()
-            let peerStore = InMemoryPeerStore()
-            try await peerStore.savePeer(
-                PairedPeer(id: "p1", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
-            )
-            let server = HostDualWebSocketServer(
-                hostStaticKey: hostKey,
-                peerStore: peerStore,
-                routeMode: .namedTunnel(accessValidator: nil),
-                clock: { 1_800_000_000 }
-            )
-            let port = try await server.listen(port: 0)
+            let fixture = try await makePairedNamedTunnelTestServer()
+            let (server, port, hostKey, clientKey) = (fixture.server, fixture.port, fixture.hostKey, fixture.clientKey)
             defer { Task { await server.stop() } }
 
             let jwk1 = try makeProvisionerTestES256Fixture(kid: "overlap-1")
@@ -459,6 +448,49 @@ import TransportCore
             let jwt2 = try jwk2.signOwnerJWT(email: "owner@comonad.co.uk")
             let endpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .accessJWT(jwt2))
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
+            #expect(await server.arbiter.activeSessionID != nil)
+        }
+
+        @Test("Listener replacement during live Access apply still evicts pre-policy active sessions")
+        func listenerReplacementDoesNotSkipLiveAccessPolicyEviction() async throws {
+            let fixture = try await makePairedNamedTunnelTestServer()
+            let (server, port, hostKey, clientKey) = (fixture.server, fixture.port, fixture.hostKey, fixture.clientKey)
+            defer { Task { await server.stop() } }
+
+            let prePolicyClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await prePolicyClient.close() } }
+            let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .none)
+            _ = try await prePolicyClient.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey.publicKey)
+            #expect(await server.arbiter.activeSessionID != nil)
+
+            let jwk = try makeProvisionerTestES256Fixture(kid: "s17-replace")
+            let validator = try jwk.makeAccessValidator()
+            let (policyEntered, policyEnteredCont) = AsyncStream<Void>.makeStream()
+            let (releasePolicy, releasePolicyCont) = AsyncStream<Void>.makeStream()
+            await server.setPolicyInvalidationHook {
+                policyEnteredCont.yield(())
+                policyEnteredCont.finish()
+                for await _ in releasePolicy {
+                    break
+                }
+            }
+
+            let applyTask = Task { await server.setRouteMode(.namedTunnel(accessValidator: validator)) }
+            for await _ in policyEntered {
+                break
+            }
+            let replacedPort = try await server.listen(port: 0)
+            releasePolicyCont.yield(())
+            releasePolicyCont.finish()
+            await applyTask.value
+
+            #expect(await server.arbiter.activeSessionID == nil)
+
+            let validClient = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+            defer { Task { await validClient.close() } }
+            let jwt = try jwk.signOwnerJWT(email: "owner@comonad.co.uk")
+            let authEndpoint = try DualWebSocketEndpoint(loopbackPort: replacedPort, auth: .accessJWT(jwt))
+            _ = try await validClient.connect(endpoint: authEndpoint, hostPublicKey: hostKey.publicKey)
             #expect(await server.arbiter.activeSessionID != nil)
         }
     }

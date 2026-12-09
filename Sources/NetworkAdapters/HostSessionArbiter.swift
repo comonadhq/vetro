@@ -216,7 +216,7 @@ public actor HostSessionArbiter {
     let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
 
-    var listenerEpochs: [UUID: UInt64] = [:]
+    var listenerEpochs: [UUID: ListenerEpochState] = [:]
     var activeConnection: ActiveConnection?
     var displacedConnections: [UUID: ActiveConnection] = [:]
     var displacementWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
@@ -367,12 +367,8 @@ public actor HostSessionArbiter {
         controlWriteInterceptor = interceptor
     }
 
-    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
-        listenerEpochs[listenerID] = max(listenerEpochs[listenerID] ?? 0, epoch)
-    }
-
     func isListenerEpochValid(listenerID: UUID, epoch: UInt64) -> Bool {
-        listenerEpochs[listenerID] == epoch
+        listenerEpochs[listenerID]?.current == epoch
     }
 
     func ensureListenerEpochValid(listenerID: UUID, epoch: UInt64) throws(NetworkAdapterError) {

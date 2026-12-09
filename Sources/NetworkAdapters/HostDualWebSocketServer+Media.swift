@@ -461,7 +461,7 @@ extension HostDualWebSocketServer {
         if let policyInvalidationHook {
             await policyInvalidationHook()
         }
-        if hasActiveListener, policyEpoch == serverEpoch {
+        if hasActiveListener {
             await arbiter.advanceListenerEpoch(policyEpoch, for: listenerID)
         }
         for stream in staleStreams {

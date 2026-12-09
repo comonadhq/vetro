@@ -9,21 +9,35 @@ public enum ActiveSessionSleepOutcome: Equatable, Sendable {
     case sleepAccepted
 }
 
+struct ListenerEpochState {
+    var current: UInt64
+    var evicted: UInt64
+}
+
 extension HostSessionArbiter {
+    func registerListenerEpoch(_ epoch: UInt64, for listenerID: UUID) {
+        let previous = listenerEpochs[listenerID]
+        listenerEpochs[listenerID] = ListenerEpochState(
+            current: max(previous?.current ?? 0, epoch),
+            evicted: previous?.evicted ?? 0
+        )
+    }
+
     func invalidateListener(_ listenerID: UUID) async {
-        await closeListenerState(listenerID, nextEpoch: nil)
+        await closeListenerState(listenerID, nextState: nil)
     }
 
     func advanceListenerEpoch(_ epoch: UInt64, for listenerID: UUID) async {
-        guard let current = listenerEpochs[listenerID], epoch > current else {
+        guard let state = listenerEpochs[listenerID], epoch > state.evicted else {
             return
         }
-        await closeListenerState(listenerID, nextEpoch: epoch)
+        let nextState = ListenerEpochState(current: max(state.current, epoch), evicted: epoch)
+        await closeListenerState(listenerID, nextState: nextState)
     }
 
-    private func closeListenerState(_ listenerID: UUID, nextEpoch: UInt64?) async {
-        if let nextEpoch {
-            listenerEpochs[listenerID] = nextEpoch
+    private func closeListenerState(_ listenerID: UUID, nextState: ListenerEpochState?) async {
+        if let nextState {
+            listenerEpochs[listenerID] = nextState
         } else {
             listenerEpochs.removeValue(forKey: listenerID)
         }
