@@ -43,12 +43,28 @@ extension HostSessionController {
         }
         let snapshot = try requiredDraftAccessSnapshot()
         let validator = try makeNamedTunnelValidator(accessPolicy: snapshot.policy)
+        cloudflareAccessApplyGeneration &+= 1
+        let applyGeneration = cloudflareAccessApplyGeneration
+        let applyEpoch = cloudflareEpoch
+        let applyHostingEpoch = hostingEpoch
         let preApplySessionID: UUID? = activeTransportKind == .cloudflareNamedTunnel ? activeSessionID : nil
-        await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
+        await wsServer.setRouteMode(.namedTunnel(accessValidator: validator), generation: applyGeneration)
+        try ensureAccessApplyCurrent(
+            generation: applyGeneration,
+            epoch: applyEpoch,
+            hostingEpoch: applyHostingEpoch,
+            wsServer: wsServer
+        )
         if let preApplySessionID, activeSessionID == preApplySessionID {
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(preApplySessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+            try ensureAccessApplyCurrent(
+                generation: applyGeneration,
+                epoch: applyEpoch,
+                hostingEpoch: applyHostingEpoch,
+                wsServer: wsServer
+            )
         }
         try persistUpdatedCloudflareAccessPolicy(snapshot)
         if case let .running(summary) = cloudflareState.signInState {
@@ -62,6 +78,21 @@ extension HostSessionController {
             )
             cloudflareState.signInState = .running(updated)
             cloudflareState.savedLocalTunnelSummary = updated
+        }
+    }
+
+    private func ensureAccessApplyCurrent(
+        generation: UInt64,
+        epoch: UInt64,
+        hostingEpoch expectedHostingEpoch: UInt64,
+        wsServer: HostDualWebSocketServer
+    ) throws(NetworkAdapterError) {
+        guard cloudflareAccessApplyGeneration == generation,
+              cloudflareEpoch == epoch,
+              hostingEpoch == expectedHostingEpoch,
+              dualWebSocketServer === wsServer
+        else {
+            throw .connectionClosed
         }
     }
 

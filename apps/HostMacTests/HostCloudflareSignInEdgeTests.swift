@@ -4,6 +4,7 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import SwiftUI
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -361,5 +362,66 @@ extension HostCloudflareSignInEdgeTests {
         try await applyTask.value
 
         #expect(controller.activeSessionID == newSessionID)
+    }
+
+    @Test("Overlapping Access applies reject the superseded apply before persisting stale policy")
+    func overlappingAccessAppliesPersistOnlyNewestSnapshot() async throws {
+        let jwkFixture = try makeHostES256Fixture(kid: "c2-overlap")
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "ffff6666-7777-8888-9999-000011112222",
+            accountTag: "acct-c2",
+            secretByte: 0x22
+        )
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: configStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            jwk: jwkFixture.jwk
+        )
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let wsServer = try #require(controller.dualWebSocketServer)
+        let hookCalls = Mutex<Int>(0)
+        let (firstEntered, firstEnteredCont) = AsyncStream<Void>.makeStream()
+        let (releaseFirst, releaseFirstCont) = AsyncStream<Void>.makeStream()
+        await wsServer.setPolicyInvalidationHook {
+            let count = hookCalls.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            if count == 1 {
+                firstEnteredCont.yield(())
+                firstEnteredCont.finish()
+                for await _ in releaseFirst {
+                    break
+                }
+            }
+        }
+
+        controller.cloudflareState.accessTeamDomain = "team-a.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "aud-a"
+        let applyA = Task { @MainActor in
+            try await controller.applyCloudflareAccessPolicy()
+        }
+        for await _ in firstEntered {
+            break
+        }
+
+        controller.cloudflareState.accessTeamDomain = "team-b.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "aud-b"
+        try await controller.applyCloudflareAccessPolicy()
+
+        releaseFirstCont.yield(())
+        releaseFirstCont.finish()
+        await #expect(throws: NetworkAdapterError.self) {
+            try await applyA.value
+        }
+
+        let persisted = try #require(try configStore.loadConfig())
+        #expect(persisted.accessTeamDomain == "team-b.cloudflareaccess.com")
+        #expect(persisted.accessAudience == "aud-b")
     }
 }

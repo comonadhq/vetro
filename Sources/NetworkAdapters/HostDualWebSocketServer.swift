@@ -38,6 +38,7 @@ public actor HostDualWebSocketServer {
     var serverEpoch: UInt64 = 0
     var nextServerEpoch: UInt64 = 0
     private var stopCount: UInt64 = 0
+    private var latestRouteModeGeneration: UInt64 = 0
     private var connectingConnections: [UUID: NWConnection] = [:]
     var inFlightStreams: [UUID: LoopbackWebSocketStream] = [:]
     private var inFlightTasks: [UUID: Task<Void, Never>] = [:]
@@ -141,7 +142,9 @@ public actor HostDualWebSocketServer {
         listeningPort
     }
 
-    public func setRouteMode(_ mode: HostDualWebSocketRouteMode) async {
+    public func setRouteMode(_ mode: HostDualWebSocketRouteMode, generation: UInt64? = nil) async {
+        if let generation, generation <= latestRouteModeGeneration { return }
+        if let generation { latestRouteModeGeneration = generation }
         let shouldInvalidate = shouldInvalidateForRouteModeTransition(from: routeMode, to: mode)
         routeMode = mode
         switch mode {
