@@ -113,6 +113,68 @@ struct WorkspaceStoreConnectHardeningTests {
         #expect(store.connectionState == .disconnected)
     }
 
+    @Test("Cancelled Connection Check caller does not hijack a live check and propagates cancellation")
+    func cancelledConnectionCheckCallerDoesNotHijackAndPropagatesCancellation() async throws {
+        let probeGate = LifecycleGate()
+        let probeCount = Mutex(0)
+        let probeObservedCancel = Mutex(false)
+        let keychain = InMemoryClientKeychainBackend()
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
+                let call = probeCount.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                if call == 1 {
+                    await probeGate.enterAndWait()
+                    return 25
+                }
+                if call == 2 {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(5))
+                    }
+                    probeObservedCancel.withLock { $0 = true }
+                    throw .connectionClosed
+                }
+                return 99
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let host = makeHost("Studio Mac", endpoints: ["cf://studio.example.com"])
+        var assignedGeneration: UInt64?
+        let activeCheck = Task { @MainActor in
+            await store.runConnectionCheck(for: host) { assignedGeneration = $0 }
+        }
+        await probeGate.waitUntilEntered()
+        let liveGeneration = try #require(assignedGeneration)
+        store.cancelConnectionCheck(generation: liveGeneration - 1, forHostPublicKeyHex: host.publicKeyHex)
+
+        let cancelledCaller = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            await store.runConnectionCheck(for: host)
+        }
+        await cancelledCaller.value
+        await probeGate.release()
+        await activeCheck.value
+
+        #expect(probeCount.withLock { $0 } == 1)
+        #expect(store.diagnosticResults.first?.status == .reachable(latencyMs: 25))
+
+        let cancellableCheck = Task { @MainActor in
+            await store.runConnectionCheck(for: host)
+        }
+        try await waitUntilMainActor { probeCount.withLock { $0 } == 2 }
+        cancellableCheck.cancel()
+        await cancellableCheck.value
+        #expect(probeObservedCancel.withLock { $0 } == true)
+    }
+
     private func makeStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,

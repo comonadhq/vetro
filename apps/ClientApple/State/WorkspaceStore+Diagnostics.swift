@@ -6,11 +6,16 @@ import TransportCore
 extension WorkspaceStore {
     func runConnectionCheck(
         for host: PairedHostRecord,
-        timeoutSeconds: TimeInterval = 5.0
+        timeoutSeconds: TimeInterval = 5.0,
+        onAssignedGeneration: ((UInt64) -> Void)? = nil
     ) async {
+        guard !Task.isCancelled else {
+            return
+        }
         connectionCheckTask?.cancel()
         connectionCheckGeneration &+= 1
         let generation = connectionCheckGeneration
+        onAssignedGeneration?(generation)
         if diagnosticHost?.publicKeyHex != host.publicKeyHex {
             diagnosticResults = []
         }
@@ -51,10 +56,22 @@ extension WorkspaceStore {
             self.isRunningConnectionCheck = false
         }
         connectionCheckTask = task
-        await task.value
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelConnectionCheck(generation: generation)
+            }
+        }
     }
 
-    func cancelConnectionCheck(forHostPublicKeyHex expectedHostPublicKeyHex: String? = nil) {
+    func cancelConnectionCheck(
+        generation expectedGeneration: UInt64? = nil,
+        forHostPublicKeyHex expectedHostPublicKeyHex: String? = nil
+    ) {
+        if let expectedGeneration, connectionCheckGeneration != expectedGeneration {
+            return
+        }
         if let expectedHostPublicKeyHex,
            diagnosticHost?.publicKeyHex != expectedHostPublicKeyHex {
             return

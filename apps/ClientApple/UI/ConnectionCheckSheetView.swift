@@ -13,6 +13,7 @@ struct ConnectionCheckSheetView: View {
     @State private var connectingRoute: TransportRoute?
     @State private var cloudflareAuthHostname: String?
     @State private var checkGeneration = 0
+    @State private var ownedCheckGeneration: UInt64?
     @State private var isSheetActive = true
 
     private var isCheckingThisHost: Bool {
@@ -41,7 +42,7 @@ struct ConnectionCheckSheetView: View {
             subtitle: hostSubtitle,
             onClose: {
                 isSheetActive = false
-                store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
+                cancelOwnedConnectionCheck()
                 dismiss()
             },
             content: {
@@ -69,11 +70,13 @@ struct ConnectionCheckSheetView: View {
             }
         )
         .task(id: "\(host.publicKeyHex)#\(checkGeneration)") {
-            await store.runConnectionCheck(for: host)
+            await store.runConnectionCheck(for: host) { generation in
+                ownedCheckGeneration = generation
+            }
         }
         .onDisappear {
             isSheetActive = false
-            store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
+            cancelOwnedConnectionCheck()
         }
         .sheet(
             isPresented: Binding(
@@ -138,9 +141,17 @@ struct ConnectionCheckSheetView: View {
 
     private func openUpgrade(_ reason: UpgradePromptReason) {
         isSheetActive = false
-        store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
+        cancelOwnedConnectionCheck()
         dismiss()
         onUpgrade(reason)
+    }
+
+    private func cancelOwnedConnectionCheck() {
+        guard let generation = ownedCheckGeneration else {
+            return
+        }
+        ownedCheckGeneration = nil
+        store.cancelConnectionCheck(generation: generation, forHostPublicKeyHex: host.publicKeyHex)
     }
 
     private func connect(using route: TransportRoute) {
@@ -152,7 +163,7 @@ struct ConnectionCheckSheetView: View {
         Task {
             defer { connectingRoute = nil }
             do {
-                store.cancelConnectionCheck(forHostPublicKeyHex: host.publicKeyHex)
+                cancelOwnedConnectionCheck()
                 try await store.connect(to: host, preferredRoute: route, replacePendingConnect: true)
                 if store.activeConnectedHostPublicKeyHex == host.publicKeyHex {
                     dismiss()
