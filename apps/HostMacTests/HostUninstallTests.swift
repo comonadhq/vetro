@@ -369,4 +369,45 @@ extension HostUninstallTests {
         )
         #expect(expiredMeta.isValidAppBundle == false)
     }
+
+    @Test("Concurrent bundle swap before Trash move is restored intact and refused")
+    func concurrentBundleSwapBeforeTrashIsRestoredAndNotTrashed() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+
+        let targetPath = fixture.sketchApp.path
+        let rootPath = fixture.appsDir.path
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
+        let stagingReplacement = try createDummyApp(
+            in: fixture.homeDir,
+            folderName: "Replacement.app",
+            name: "Replacement",
+            bundleID: "org.example.replacement"
+        )
+
+        let files = CareFiles(
+            trashDirectoryOverride: fixture.trashDir,
+            onBeforeTrashStage: {
+                let backup = fixture.homeDir.appendingPathComponent("OldSketch.app")
+                _ = Darwin.rename(targetPath, backup.path)
+                _ = Darwin.rename(stagingReplacement.path, targetPath)
+            }
+        )
+        let result = files.trash(
+            at: targetPath,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: rootPath,
+            expectedRootIdentity: rootIdentity
+        )
+        if case .failure(.disappeared) = result {
+        } else {
+            Issue.record("Expected .failure(.disappeared), got \(result)")
+        }
+        #expect(FileManager.default.fileExists(atPath: targetPath))
+        #expect(CareFiles().readAppBundleMetadata(at: targetPath).bundleID == "org.example.replacement")
+        #expect(!FileManager.default.fileExists(atPath: fixture.trashDir.appendingPathComponent("Sketch.app").path))
+        let rootNames = try FileManager.default.contentsOfDirectory(atPath: rootPath)
+        #expect(!rootNames.contains { $0.hasPrefix(".vetro-care-stage-") })
+    }
 }

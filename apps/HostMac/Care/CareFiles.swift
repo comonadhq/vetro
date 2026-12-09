@@ -8,13 +8,16 @@ struct CareFiles: CareFilePort {
 
     private let trashDirectoryOverride: URL?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
+    private let onBeforeTrashStage: (@Sendable () -> Void)?
 
     init(
         trashDirectoryOverride: URL? = nil,
-        onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil
+        onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
+        onBeforeTrashStage: (@Sendable () -> Void)? = nil
     ) {
         self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
+        self.onBeforeTrashStage = onBeforeTrashStage
     }
 
     static func canonicalRealPath(_ path: String) -> String {
@@ -211,28 +214,64 @@ struct CareFiles: CareFilePort {
         at path: String,
         expectedIdentity: CareFileIdentity? = nil,
         withinRoot rootPath: String? = nil,
-        expectedRootIdentity: CareFileIdentity? = nil
+        expectedRootIdentity: CareFileIdentity? = nil,
+        expectedBundleID: String? = nil
     ) -> Result<URL, CareDenialReason> {
-        if let rootPath, let expectedRootIdentity {
-            guard Self.verifiedDirectoryIdentity(at: rootPath) == expectedRootIdentity else {
+        guard let rootPath,
+              let rootParts = CarePathNormalizer.components(of: rootPath),
+              let targetParts = CarePathNormalizer.components(of: path),
+              targetParts.count == rootParts.count + 1,
+              CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
+              let bundleName = targetParts.last
+        else {
+            return .failure(.outsideAllowlist)
+        }
+        let rootFD: Int32
+        switch Self.openDirectoryNoFollow(components: rootParts) {
+        case let .success(opened):
+            rootFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        defer { close(rootFD) }
+
+        var rootStat = stat()
+        guard fstat(rootFD, &rootStat) == 0, (rootStat.st_mode & S_IFMT) == S_IFDIR else {
+            return .failure(.symlink)
+        }
+        if let expectedRootIdentity {
+            let liveRootID = CareFileIdentity(device: UInt64(rootStat.st_dev), inode: UInt64(rootStat.st_ino))
+            guard liveRootID == expectedRootIdentity else {
                 return .failure(.symlink)
             }
         }
+        var initialStat = stat()
+        guard fstatat(rootFD, bundleName, &initialStat, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return .failure(Self.mapErrno(errno))
+        }
         if let expectedIdentity {
-            guard Self.verifiedDirectoryIdentity(at: path) == expectedIdentity else {
+            let liveID = CareFileIdentity(device: UInt64(initialStat.st_dev), inode: UInt64(initialStat.st_ino))
+            guard liveID == expectedIdentity else {
                 return .failure(.disappeared)
             }
         }
-        let sourceURL = URL(fileURLWithPath: path, isDirectory: true)
-        if let trashDirectoryOverride {
-            return moveToTestTrash(sourceURL: sourceURL, trashDirectory: trashDirectoryOverride)
-        }
-        var resultingURL: NSURL?
-        do {
-            try FileManager.default.trashItem(at: sourceURL, resultingItemURL: &resultingURL)
-            return .success((resultingURL as URL?) ?? sourceURL)
-        } catch let error as NSError {
-            return .failure(Self.mapCocoaError(error))
+        onBeforeTrashStage?()
+        return stageAndTrashAppBundle(
+            in: rootFD,
+            bundleName: bundleName,
+            expectedIdentity: expectedIdentity,
+            expectedBundleID: expectedBundleID
+        ) { stagedURL in
+            if let trashDirectoryOverride {
+                return moveToTestTrash(sourceURL: stagedURL, trashDirectory: trashDirectoryOverride)
+            }
+            var resultingURL: NSURL?
+            do {
+                try FileManager.default.trashItem(at: stagedURL, resultingItemURL: &resultingURL)
+                return .success((resultingURL as URL?) ?? stagedURL)
+            } catch let error as NSError {
+                return .failure(Self.mapCocoaError(error))
+            }
         }
     }
 }
@@ -400,73 +439,5 @@ extension CareFiles {
             }
         }
         return CareDirectorySizeResult(bytes: total, didHitTimeLimit: false)
-    }
-
-    func moveToTestTrash(sourceURL: URL, trashDirectory: URL) -> Result<URL, CareDenialReason> {
-        let fileManager = FileManager.default
-        do {
-            try fileManager.createDirectory(at: trashDirectory, withIntermediateDirectories: true)
-            var destination = trashDirectory.appendingPathComponent(sourceURL.lastPathComponent, isDirectory: true)
-            if fileManager.fileExists(atPath: destination.path) {
-                let stem = sourceURL.deletingPathExtension().lastPathComponent
-                let ext = sourceURL.pathExtension
-                let uniqueName = ext.isEmpty ? "\(stem)-\(UUID().uuidString)" : "\(stem)-\(UUID().uuidString).\(ext)"
-                destination = trashDirectory.appendingPathComponent(uniqueName, isDirectory: true)
-            }
-            try fileManager.moveItem(at: sourceURL, to: destination)
-            return .success(destination)
-        } catch let error as NSError {
-            return .failure(Self.mapCocoaError(error))
-        }
-    }
-
-    static func detectSymlinkAncestor(for path: String) -> Bool {
-        guard let parts = CarePathNormalizer.components(of: path), parts.count > 1 else {
-            return false
-        }
-        var current = ""
-        for idx in 0 ..< (parts.count - 1) {
-            current += "/\(parts[idx])"
-            var ancestorStat = stat()
-            if lstat(current, &ancestorStat) == 0, (ancestorStat.st_mode & S_IFMT) == S_IFLNK {
-                return true
-            }
-        }
-        return false
-    }
-
-    static func resolveRealPath(of path: String) -> String? {
-        guard let resolved = realpath(path, nil) else {
-            return nil
-        }
-        defer { free(resolved) }
-        return String(cString: resolved)
-    }
-
-    static func mapErrno(_ code: Int32) -> CareDenialReason {
-        switch code {
-        case ENOENT: .disappeared
-        case EACCES, EPERM, EROFS: .permissionDenied
-        case ELOOP: .symlink
-        case EISDIR, ENOTDIR: .notRegularFile
-        default: .removalFailed
-        }
-    }
-
-    static func mapCocoaError(_ error: NSError) -> CareDenialReason {
-        if error.domain == NSCocoaErrorDomain {
-            switch error.code {
-            case NSFileReadNoPermissionError, NSFileWriteNoPermissionError, NSFileWriteVolumeReadOnlyError:
-                return .permissionDenied
-            case NSFileNoSuchFileError, NSFileReadNoSuchFileError:
-                return .disappeared
-            default:
-                return .removalFailed
-            }
-        }
-        if error.domain == NSPOSIXErrorDomain {
-            return mapErrno(Int32(error.code))
-        }
-        return .removalFailed
     }
 }

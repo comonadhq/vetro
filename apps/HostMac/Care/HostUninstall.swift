@@ -190,7 +190,8 @@ struct HostUninstall: Sendable {
                     at: target.bundlePath,
                     expectedIdentity: target.bundleIdentity,
                     withinRoot: target.rootPath,
-                    expectedRootIdentity: target.rootIdentity
+                    expectedRootIdentity: target.rootIdentity,
+                    expectedBundleID: target.bundleID
                 )
             }) else {
                 return makeRefusalConfirm(

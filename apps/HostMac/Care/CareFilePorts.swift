@@ -99,13 +99,29 @@ protocol CareFilePort: Sendable {
         at path: String,
         expectedIdentity: CareFileIdentity?,
         withinRoot rootPath: String?,
-        expectedRootIdentity: CareFileIdentity?
+        expectedRootIdentity: CareFileIdentity?,
+        expectedBundleID: String?
     ) -> Result<URL, CareDenialReason>
 }
 
 extension CareFilePort {
     func readAppBundleMetadata(at bundlePath: String) -> CareAppBundleMetadata {
         readAppBundleMetadata(at: bundlePath, deadline: nil, now: { ContinuousClock.now })
+    }
+
+    func trash(
+        at path: String,
+        expectedIdentity: CareFileIdentity?,
+        withinRoot rootPath: String?,
+        expectedRootIdentity: CareFileIdentity?
+    ) -> Result<URL, CareDenialReason> {
+        trash(
+            at: path,
+            expectedIdentity: expectedIdentity,
+            withinRoot: rootPath,
+            expectedRootIdentity: expectedRootIdentity,
+            expectedBundleID: nil
+        )
     }
 }
 
@@ -155,7 +171,8 @@ struct InertCareFilePort: CareFilePort {
         at _: String,
         expectedIdentity _: CareFileIdentity?,
         withinRoot _: String?,
-        expectedRootIdentity _: CareFileIdentity?
+        expectedRootIdentity _: CareFileIdentity?,
+        expectedBundleID _: String?
     ) -> Result<URL, CareDenialReason> {
         .failure(.permissionDenied)
     }
