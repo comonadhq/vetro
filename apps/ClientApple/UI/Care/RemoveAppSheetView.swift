@@ -52,9 +52,16 @@ struct RemoveAppSheetView: View {
             ? "At least \(ClientCareCopy.formatBytes(preview.bundleSizeBytes))"
             : ClientCareCopy.formatBytes(preview.bundleSizeBytes)
         let notice = ClientCareCopy.preservedDataNotice(for: preview.preservedData)
-        let footer = preview.isSizeEstimatePartial
-            ? "\(notice) Size scan stopped at the 5-second limit."
-            : notice
+        let footer: String = switch preview.partialSizeReason {
+        case nil:
+            notice
+        case .timeLimit:
+            "\(notice) Size scan stopped at the 5-second limit."
+        case .unreadableEntries:
+            "\(notice) Some folders inside this app could not be read."
+        case .timeLimitAndUnreadableEntries:
+            "\(notice) Size scan stopped at the 5-second limit and skipped unreadable folders."
+        }
         return KitSection(header: "App Preview", footer: footer) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),

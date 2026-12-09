@@ -137,6 +137,12 @@ public struct CleanupPreviewPayload: Equatable, Sendable {
     }
 }
 
+public enum CarePartialSizeReason: UInt8, CaseIterable, Equatable, Sendable {
+    case timeLimit = 1
+    case unreadableEntries = 2
+    case timeLimitAndUnreadableEntries = 3
+}
+
 public struct UninstallPreviewPayload: Equatable, Sendable {
     public let requestID: UUID
     public let previewID: UUID
@@ -144,8 +150,12 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
     public let bundleID: String?
     public let bundlePath: String
     public let bundleSizeBytes: UInt64
-    public let isSizeEstimatePartial: Bool
+    public let partialSizeReason: CarePartialSizeReason?
     public let preservedData: [CarePreservedDataKind]
+
+    public var isSizeEstimatePartial: Bool {
+        partialSizeReason != nil
+    }
 
     public init(
         requestID: UUID,
@@ -154,7 +164,7 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
         bundleID: String?,
         bundlePath: String,
         bundleSizeBytes: UInt64,
-        isSizeEstimatePartial: Bool = false,
+        partialSizeReason: CarePartialSizeReason? = nil,
         preservedData: [CarePreservedDataKind] = CarePreservedDataKind.allCases
     ) throws(ProtocolError) {
         try CareWireLimits.validateNonEmptyString(appName, maxBytes: CareWireLimits.maxAppNameBytes, label: "app name")
@@ -175,7 +185,7 @@ public struct UninstallPreviewPayload: Equatable, Sendable {
         self.bundleID = bundleID
         self.bundlePath = bundlePath
         self.bundleSizeBytes = bundleSizeBytes
-        self.isSizeEstimatePartial = isSizeEstimatePartial
+        self.partialSizeReason = partialSizeReason
         self.preservedData = preservedData
     }
 }

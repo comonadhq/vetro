@@ -30,6 +30,22 @@ struct CareAppBundleMetadata: Equatable, Sendable {
 struct CareDirectorySizeResult: Equatable, Sendable {
     let bytes: UInt64
     let didHitTimeLimit: Bool
+    let hadReadError: Bool
+
+    init(bytes: UInt64, didHitTimeLimit: Bool, hadReadError: Bool = false) {
+        self.bytes = bytes
+        self.didHitTimeLimit = didHitTimeLimit
+        self.hadReadError = hadReadError
+    }
+
+    var partialReason: CarePartialSizeReason? {
+        switch (didHitTimeLimit, hadReadError) {
+        case (true, true): .timeLimitAndUnreadableEntries
+        case (true, false): .timeLimit
+        case (false, true): .unreadableEntries
+        case (false, false): nil
+        }
+    }
 }
 
 protocol RunningApplicationsPort: Sendable {

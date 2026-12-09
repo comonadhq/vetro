@@ -298,6 +298,7 @@ struct HostUninstallTests {
             return
         }
         #expect(outcome.payload.isSizeEstimatePartial == true)
+        #expect(outcome.payload.partialSizeReason == .timeLimit)
     }
 
     @Test("App folder without a regular executable binary in Contents/MacOS is refused")
@@ -443,5 +444,36 @@ extension HostUninstallTests {
         #expect(existingRefusal.reason == .outsideAllowlist)
         #expect(missingRefusal.status == .refusedPolicy)
         #expect(missingRefusal.reason == .outsideAllowlist)
+    }
+
+    @Test("Unreadable subfolder inside an app bundle marks the preview size estimate as partial")
+    func unreadableBundleSubfolderMarksPartialSizeEstimate() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let lockedSubdir = fixture.sketchApp.appendingPathComponent("Contents/Resources/Private", isDirectory: true)
+        try FileManager.default.createDirectory(at: lockedSubdir, withIntermediateDirectories: true)
+        try Data(repeating: 0xCC, count: 2048).write(to: lockedSubdir.appendingPathComponent("hidden.bin"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: lockedSubdir.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: lockedSubdir.path)
+        }
+
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort()
+        )
+        let result = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.sketchApp.path
+        )
+        guard case let .success(outcome) = result else {
+            Issue.record("Expected uninstall preview with unreadable subfolder")
+            return
+        }
+        #expect(outcome.payload.isSizeEstimatePartial == true)
+        #expect(outcome.payload.partialSizeReason == .unreadableEntries)
     }
 }

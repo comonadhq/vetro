@@ -123,7 +123,7 @@ struct CareFiles: CareFilePort {
         }
         var rootStat = stat()
         guard lstat(path, &rootStat) == 0 else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
+            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false, hadReadError: true)
         }
         let rootMode = rootStat.st_mode & S_IFMT
         if rootMode == S_IFLNK {
@@ -415,15 +415,17 @@ extension CareFiles {
         now: @Sendable () -> ContinuousClock.Instant
     ) -> CareDirectorySizeResult {
         var total: UInt64 = 0
+        var hadReadError = false
         var stack: [String] = [rootPath]
         while let current = stack.popLast() {
             if now() >= deadline {
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true)
+                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
             }
             let result = forEachDirectoryEntry(at: current, deadline: deadline, now: now) { child in
                 let childPath = CarePathNormalizer.join(current, child)
                 var childStat = stat()
                 guard lstat(childPath, &childStat) == 0 else {
+                    hadReadError = true
                     return
                 }
                 let mode = childStat.st_mode & S_IFMT
@@ -434,10 +436,15 @@ extension CareFiles {
                     stack.append(childPath)
                 }
             }
-            if case .success(true) = result {
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true)
+            switch result {
+            case .success(true):
+                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
+            case .success(false):
+                break
+            case .failure:
+                hadReadError = true
             }
         }
-        return CareDirectorySizeResult(bytes: total, didHitTimeLimit: false)
+        return CareDirectorySizeResult(bytes: total, didHitTimeLimit: false, hadReadError: hadReadError)
     }
 }

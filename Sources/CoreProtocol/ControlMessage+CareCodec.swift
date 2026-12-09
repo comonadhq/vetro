@@ -266,7 +266,7 @@ extension ControlMessage {
         }
         try writer.writeString(payload.bundlePath, maxBytes: CareWireLimits.maxPathBytes)
         writer.writeUInt64(payload.bundleSizeBytes)
-        writer.writeBool(payload.isSizeEstimatePartial)
+        writer.writeUInt8(payload.partialSizeReason?.rawValue ?? 0)
         writer.writeUInt8(UInt8(payload.preservedData.count))
         for kind in payload.preservedData {
             writer.writeUInt8(kind.rawValue)
@@ -284,7 +284,15 @@ extension ControlMessage {
             : nil
         let bundlePath = try reader.readString(maxBytes: CareWireLimits.maxPathBytes)
         let bundleSizeBytes = try reader.readUInt64()
-        let isSizeEstimatePartial = try reader.readBool()
+        let rawPartialReason = try reader.readUInt8()
+        let partialSizeReason: CarePartialSizeReason?
+        if rawPartialReason == 0 {
+            partialSizeReason = nil
+        } else if let reason = CarePartialSizeReason(rawValue: rawPartialReason) {
+            partialSizeReason = reason
+        } else {
+            throw .valueOutOfRange("unknown partial size reason \(rawPartialReason)")
+        }
         let preservedCount = try Int(reader.readUInt8())
         guard preservedCount > 0, preservedCount <= CarePreservedDataKind.allCases.count else {
             throw .valueOutOfRange("preserved data count out of range \(preservedCount)")
@@ -305,7 +313,7 @@ extension ControlMessage {
             bundleID: bundleID,
             bundlePath: bundlePath,
             bundleSizeBytes: bundleSizeBytes,
-            isSizeEstimatePartial: isSizeEstimatePartial,
+            partialSizeReason: partialSizeReason,
             preservedData: preserved
         )
     }

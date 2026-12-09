@@ -127,6 +127,13 @@ struct CareControlFuzz {
             ? "com.example." + rng.nextString(from: Self.pathAlphabet, maxLength: 16)
             : nil
         let path = "/Applications/" + rng.nextString(from: Self.pathAlphabet, maxLength: 20) + ".app"
+        let reasonIndex = rng.next() % 4
+        let partialReason: CarePartialSizeReason? = switch reasonIndex {
+        case 1: .timeLimit
+        case 2: .unreadableEntries
+        case 3: .timeLimitAndUnreadableEntries
+        default: nil
+        }
         if let payload = try? UninstallPreviewPayload(
             requestID: requestID,
             previewID: previewID,
@@ -134,7 +141,7 @@ struct CareControlFuzz {
             bundleID: bundleID,
             bundlePath: path,
             bundleSizeBytes: rng.next() % 1_000_000_000,
-            isSizeEstimatePartial: rng.next() & 1 == 0,
+            partialSizeReason: partialReason,
             preservedData: CarePreservedDataKind.allCases
         ) {
             verifyRoundTrip(.carePreview(.uninstall(payload)), label: "uninstallPreview")

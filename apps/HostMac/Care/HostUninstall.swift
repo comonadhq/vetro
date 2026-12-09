@@ -135,7 +135,7 @@ struct HostUninstall: Sendable {
                 bundleID: info.metadata.bundleID,
                 bundlePath: info.bundlePath,
                 bundleSizeBytes: sizeResult.bytes,
-                isSizeEstimatePartial: sizeResult.didHitTimeLimit,
+                partialSizeReason: sizeResult.partialReason,
                 preservedData: [.documents, .containers, .caches]
             ) else {
                 return .failure(HostUninstallRefusal(
