@@ -95,12 +95,18 @@ private struct FuzzConfig {
 struct VetroFuzzCLI {
     static func main() throws {
         let config = FuzzConfig.parse(arguments: CommandLine.arguments)
+        let summary = try runFuzzLoop(config: config)
+        print(summary)
+    }
+
+    private static func runFuzzLoop(config: FuzzConfig) throws -> String {
         var rng = SplitMix64(seed: config.seed)
         var pairingRNG = SplitMix64(seed: config.seed ^ PairingFuzz.streamSalt)
         var signInRNG = SplitMix64(seed: config.seed ^ SignInRequestFuzz.streamSalt)
         var productivityRNG = SplitMix64(seed: config.seed ^ MediaProductivityFuzz.streamSalt)
         var powerResourcesRNG = SplitMix64(seed: config.seed ^ PowerResourcesFuzz.streamSalt)
         var careControlRNG = SplitMix64(seed: config.seed ^ CareControlFuzz.streamSalt)
+        var cloudflareSignInRNG = SplitMix64(seed: config.seed ^ CloudflareSignInFuzz.streamSalt)
 
         let hostStatic = NoisePrivateKey()
         let psk = NoisePreSharedKey.generate()
@@ -110,51 +116,63 @@ struct VetroFuzzCLI {
         let productivityFuzz = try MediaProductivityFuzz()
         let powerResourcesFuzz = try PowerResourcesFuzz()
         let careControlFuzz = try CareControlFuzz()
-        var acceptedDecodings = 0
-        var seededPairingDecodes = 0
-        var seededSignInDecodes = 0
-        var seededProductivityDecodes = 0
-        var seededPowerResourcesDecodes = 0
-        var seededCarePreviewDecodes = 0
-        var seededCareAppListDecodes = 0
-        var seededCareControlDecodes = 0
-        var approvalURLPasses = 0
+        let cloudflareSignInFuzz = CloudflareSignInFuzz()
+        var counts = FuzzSummaryCounts()
 
         for iteration in 0 ..< config.iterations {
             let randomData = rng.nextBytes(maxLength: 256)
-            acceptedDecodings += fuzzParsers(randomData)
+            counts.acceptedDecodings += fuzzParsers(randomData)
             fuzzNoise(randomData, hostStatic: hostStatic, psk: psk, session: &session, iteration: iteration)
             fuzzRateControl(rng: &rng)
             fuzzFailoverPlanner(rng: &rng)
             pairingFuzz.roundTripGeneratedPayload(rng: &pairingRNG)
-            seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
+            counts.seededPairingDecodes += pairingFuzz.decodeMutatedSeed(rng: &pairingRNG)
             signInFuzz.roundTripGeneratedRequest(rng: &signInRNG)
-            seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
-            approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
+            counts.seededSignInDecodes += signInFuzz.decodeMutatedSeed(rng: &signInRNG)
+            counts.approvalURLPasses += signInFuzz.checkMutatedApprovalURL(rng: &signInRNG)
             productivityFuzz.roundTripGenerated(rng: &productivityRNG)
-            seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
+            counts.seededProductivityDecodes += productivityFuzz.decodeMutatedSeeds(rng: &productivityRNG)
             powerResourcesFuzz.roundTripGenerated(rng: &powerResourcesRNG)
-            seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
+            counts.seededPowerResourcesDecodes += powerResourcesFuzz.decodeMutatedSeeds(rng: &powerResourcesRNG)
             careControlFuzz.roundTripGeneratedPreview(rng: &careControlRNG)
             careControlFuzz.roundTripGeneratedAppList(rng: &careControlRNG)
-            seededCarePreviewDecodes += careControlFuzz.decodeMutatedPreview(rng: &careControlRNG)
-            seededCareAppListDecodes += careControlFuzz.decodeMutatedAppList(rng: &careControlRNG)
-            seededCareControlDecodes += careControlFuzz.decodeMutatedControl(rng: &careControlRNG)
+            counts.seededCarePreviewDecodes += careControlFuzz.decodeMutatedPreview(rng: &careControlRNG)
+            counts.seededCareAppListDecodes += careControlFuzz.decodeMutatedAppList(rng: &careControlRNG)
+            counts.seededCareControlDecodes += careControlFuzz.decodeMutatedControl(rng: &careControlRNG)
+            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
+            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
+            counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
         }
-
-        print(
-            "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
-                + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(session.receiveNonce == 0), "
-                + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
-                + "seededProductivityDecodes=\(seededProductivityDecodes), "
-                + "seededPowerResourcesDecodes=\(seededPowerResourcesDecodes), "
-                + "seededCarePreviewDecodes=\(seededCarePreviewDecodes), "
-                + "seededCareAppListDecodes=\(seededCareAppListDecodes), "
-                + "seededCareControlDecodes=\(seededCareControlDecodes), "
-                + "approvalURLPasses=\(approvalURLPasses)"
-        )
+        return counts.formatLine(config: config, nonceStable: session.receiveNonce == 0)
     }
+}
 
+private struct FuzzSummaryCounts {
+    var acceptedDecodings = 0
+    var seededPairingDecodes = 0
+    var seededSignInDecodes = 0
+    var seededProductivityDecodes = 0
+    var seededPowerResourcesDecodes = 0
+    var seededCarePreviewDecodes = 0
+    var seededCareAppListDecodes = 0
+    var seededCareControlDecodes = 0
+    var approvalURLPasses = 0
+    var cloudflareSignInPasses = 0
+
+    func formatLine(config: FuzzConfig, nonceStable: Bool) -> String {
+        "VetroFuzz OK: \(config.iterations) iterations, seed=\(config.seed), "
+            + "validRandomDecodes=\(acceptedDecodings), nonceStable=\(nonceStable), "
+            + "seededPairingDecodes=\(seededPairingDecodes), seededSignInDecodes=\(seededSignInDecodes), "
+            + "seededProductivityDecodes=\(seededProductivityDecodes), "
+            + "seededPowerResourcesDecodes=\(seededPowerResourcesDecodes), "
+            + "seededCarePreviewDecodes=\(seededCarePreviewDecodes), "
+            + "seededCareAppListDecodes=\(seededCareAppListDecodes), "
+            + "seededCareControlDecodes=\(seededCareControlDecodes), "
+            + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
+    }
+}
+
+extension VetroFuzzCLI {
     private static func fuzzParsers(_ data: Data) -> Int {
         var validCount = 0
         var streamBuffer = data
@@ -201,6 +219,9 @@ struct VetroFuzzCLI {
             _ = try? PairingPayload.decodeURI(text, nowUnixSeconds: 1_700_000_000)
             _ = try? TransportRoute.parse(text)
             _ = SignInRequestFuzz.checkApprovalURLLaw(text)
+            _ = CloudflareSignInFuzz.checkSignInURLLaw(text)
+            _ = parseOriginCertPEM(text)
+            _ = CloudflareTunnelCredentials.decode(from: data)
         }
         return validCount
     }
