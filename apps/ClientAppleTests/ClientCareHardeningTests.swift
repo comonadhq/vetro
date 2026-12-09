@@ -323,6 +323,17 @@ extension ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Screen export care fixtures render populated cleanup and app previews")
+    func careScreenFixturesRenderPopulatedPreviews() throws {
+        let cleanupStrings = try renderedAccessibilityStrings(for: CareFixture.cleanupPreview)
+        #expect(cleanupStrings.contains { $0.contains("Space to Free") })
+        #expect(cleanupStrings.contains { $0.contains("com.figma.Desktop") })
+
+        let appStrings = try renderedAccessibilityStrings(for: CareFixture.appPreview)
+        #expect(appStrings.contains { $0.contains("Sketch") })
+        #expect(appStrings.contains { $0.contains("Move Sketch to Trash") })
+    }
+
     private func renderedAccessibilityStrings(for view: some View) throws -> [String] {
         let scene = try #require(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

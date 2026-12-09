@@ -50,6 +50,7 @@
         }
 
         private static func seedCleanupPreview(on store: WorkspaceStore) {
+            let requestID = UUID()
             guard let entry1 = try? CleanupPreviewEntry(
                       path: "~/Library/Caches/com.figma.Desktop/GPUCache/data_3",
                       sizeBytes: 184_549_376,
@@ -70,7 +71,7 @@
                       reason: .appleOwnedPath
                   ),
                   let preview = try? CleanupPreviewPayload(
-                      requestID: UUID(),
+                      requestID: requestID,
                       previewID: UUID(),
                       entries: [entry1, entry2, entry3],
                       skippedEntries: [skipped],
@@ -82,12 +83,15 @@
             else {
                 return
             }
+            store.productivity.care.activeSheet = .cleanup
+            store.productivity.care.pendingRequest = .cleanupPreview(requestID: requestID)
             store.handleIncomingCarePreview(.cleanup(preview))
         }
 
         private static func seedUninstallPreview(on store: WorkspaceStore) {
+            let requestID = UUID()
             guard let preview = try? UninstallPreviewPayload(
-                requestID: UUID(),
+                requestID: requestID,
                 previewID: UUID(),
                 appName: "Sketch",
                 bundleID: "com.bohemiancoding.sketch3",
@@ -97,6 +101,8 @@
             ) else {
                 return
             }
+            store.productivity.care.activeSheet = .removeApp
+            store.productivity.care.pendingRequest = .uninstallPreview(requestID: requestID)
             store.handleIncomingCarePreview(.uninstall(preview))
         }
     }
