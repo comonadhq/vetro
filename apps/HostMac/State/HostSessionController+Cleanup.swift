@@ -60,7 +60,8 @@ extension HostSessionController {
         targets: [CareCleanupTargetItem],
         requestID: UUID,
         previewID: UUID,
-        peer: CareSessionPeer
+        peer: CareSessionPeer,
+        grant: CareConfirmGrant
     ) async {
         guard await verifyCareAuditWritable(
             action: .cleanupConfirm,
@@ -70,7 +71,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
+        guard care.authorityGate.isValid(grant) else {
             await refuseAndAuditCareAction(
                 action: .cleanupConfirm,
                 status: .refusedViewOnly,

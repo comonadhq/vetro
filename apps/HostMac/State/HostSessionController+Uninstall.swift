@@ -88,7 +88,8 @@ extension HostSessionController {
         target: CareUninstallTargetItem,
         requestID: UUID,
         previewID: UUID,
-        peer: CareSessionPeer
+        peer: CareSessionPeer,
+        grant: CareConfirmGrant
     ) async {
         guard await verifyCareAuditWritable(
             action: .uninstallConfirm,
@@ -98,7 +99,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
+        guard care.authorityGate.isValid(grant) else {
             await refuseAndAuditCareAction(
                 action: .uninstallConfirm,
                 status: .refusedViewOnly,
