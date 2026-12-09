@@ -30,6 +30,7 @@
     "docs/reference/b19-s1-app-rename-contract.md",
     "docs/reference/b18-s2-lock-screen-probe.md",
     "docs/reference/b19-s2-client-release-contract.md",
+    "docs/reference/b16-s1-energy-method.md",
     "docs/reference/b10-s3-cloudflare-signin-contract.md"
   ],
   "tests": [
@@ -149,6 +150,7 @@
     "apps/ClientAppleTests/ClientReleaseComplianceTests.swift",
     "Packages/VetroTailnet/go/capi/notices_test.go",
     "scripts/verify-client-release-archive.sh",
+    "scripts/verify-b16-energy-method.sh",
     "Tests/TransportCoreTests/CloudflareSignInTests.swift",
     "Tests/NetworkAdaptersTests/CloudflaredSignInProvisionerTests.swift",
     "apps/HostMacTests/HostCloudflareSignInTests.swift",
@@ -1008,6 +1010,12 @@
         "client-third-party-notices",
         "client-go-notices-coverage",
         "client-release-archive"
+      ]
+    },
+    {
+      "criterion": "ENERGY-METHOD-1",
+      "controls": [
+        "b16-energy-method-spec"
       ]
     },
     {
