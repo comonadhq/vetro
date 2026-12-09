@@ -294,6 +294,9 @@ extension HostSessionController {
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
         cloudflareState.statusSummary = "Off"
+        if case .running = cloudflareState.signInState {
+            cloudflareState.signInState = .signedOut
+        }
     }
 
     func cleanupFailedCloudflareStart(

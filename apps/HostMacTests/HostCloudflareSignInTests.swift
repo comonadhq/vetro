@@ -263,6 +263,40 @@ struct HostCloudflareSignInTests {
         #expect(controller.cloudflareState.signInState == .signedOut)
         await controller.stopHosting()
     }
+}
+
+extension HostCloudflareSignInTests {
+    @Test("Switching to Quick Tunnel clears running sign-in state and refuses applyCloudflareAccessPolicy")
+    func switchingToQuickTunnelClearsRunningSignInAndBlocksAccessApply() async throws {
+        let jwkFixture = try makeHostES256Fixture(kid: "s3-quick")
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://switch-fox.trycloudflare.com"])
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "55555555-6666-7777-8888-999999999999",
+            accountTag: "acct-s3",
+            secretByte: 0x31
+        )
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: HostCloudflareConfigStore(backend: RecordingCFKeychainBackend()),
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .success(provisioned)),
+            jwk: jwkFixture.jwk
+        )
+
+        await controller.signInToCloudflare(loopbackPort: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let quickRoute = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        #expect(quickRoute == .cloudflareQuickTunnel(hostname: "switch-fox.trycloudflare.com"))
+        #expect(controller.cloudflareState.signInState == .signedOut)
+
+        controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
+        controller.cloudflareState.accessAudience = "vetro-aud"
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.applyCloudflareAccessPolicy()
+        }
+        #expect(controller.cloudflareState.isQuickTunnelEnabled)
+        #expect(controller.cloudflareState.activeRoute == quickRoute)
+    }
 
     private func makeSampleProvisionedTunnel(
         tunnelID: String,

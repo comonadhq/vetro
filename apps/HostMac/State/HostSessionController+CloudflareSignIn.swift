@@ -78,15 +78,21 @@ extension HostSessionController {
 
     func applyCloudflareAccessPolicy() async throws(NetworkAdapterError) {
         clearError(in: .tunnel)
+        guard case .cloudflareNamedTunnel = cloudflareState.activeRoute,
+              !cloudflareState.isQuickTunnelEnabled,
+              let wsServer = dualWebSocketServer
+        else {
+            let message = "Start a Cloudflare Named Tunnel before applying an Access policy."
+            lastError = HostErrorNotice(area: .tunnel, message: message)
+            throw .connectionFailed(message)
+        }
         guard let policy = try draftCloudflareAccessPolicy() else {
             let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }
         let validator = try makeNamedTunnelValidator(accessPolicy: policy)
-        if let wsServer = dualWebSocketServer {
-            await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
-        }
+        await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
         if activeTransportKind == .cloudflareNamedTunnel, let sessionID = activeSessionID {
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()
