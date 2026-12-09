@@ -210,7 +210,7 @@ actor FirstControlReadBox {
 
 extension ClientDualWebSocketTransport {
     func isHandshakeCurrent(_ generation: UUID) -> Bool {
-        sessionGeneration == generation && !isClosing && !Task.isCancelled
+        sessionGeneration == generation && activeDialGeneration == generation && !isClosing && !Task.isCancelled
     }
 
     func ensureHandshakeCurrent(_ generation: UUID) throws(NetworkAdapterError) {
@@ -247,6 +247,9 @@ extension ClientDualWebSocketTransport {
     }
 
     func finishPendingHandshake(generation: UUID) {
+        if activeDialGeneration == generation {
+            activeDialGeneration = nil
+        }
         guard pendingHandshake?.generation == generation else {
             return
         }

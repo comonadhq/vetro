@@ -135,8 +135,10 @@ public actor ClientDualWebSocketTransport {
     var heartbeatTask: Task<Void, Never>?
     var controlHeartbeat: ControlHeartbeat?
     var isClosing = false
+    var activeDialGeneration: UUID?
     var pendingHandshake: PendingHandshake?
     var dropOutboundHeartbeatPongs = false
+    var openedControlSocketCountForTesting = 0
     var openedMediaSocketCountForTesting = 0
     var beforeMediaOpenHookForTesting: (@Sendable () async -> Void)?
     var controlWriteInterceptor: (
@@ -160,6 +162,10 @@ public actor ClientDualWebSocketTransport {
 
     var queuedControlFrameCount: Int {
         controlQueue.count
+    }
+
+    var pendingCleanupWaiterCountForTesting: Int {
+        pendingHandshake?.cleanupWaiters.count ?? 0
     }
 
     public init(
@@ -278,6 +284,11 @@ public actor ClientDualWebSocketTransport {
     }
 
     public func close() async {
+        activeDialGeneration = nil
+        await closeInternal()
+    }
+
+    private func closeInternal() async {
         isClosing = true
         sessionGeneration = UUID()
         heartbeatTask?.cancel()
@@ -374,11 +385,15 @@ extension ClientDualWebSocketTransport {
         mode: ConnectMode,
         timeoutSeconds: TimeInterval
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
-        await close()
         guard !Task.isCancelled else {
             throw .connectionClosed
         }
         let handshakeGeneration = UUID()
+        activeDialGeneration = handshakeGeneration
+        await closeInternal()
+        guard activeDialGeneration == handshakeGeneration, !Task.isCancelled else {
+            throw .connectionClosed
+        }
         sessionGeneration = handshakeGeneration
         isClosing = false
         let deadlines = ConnectDeadlines(timeoutSeconds: timeoutSeconds)
@@ -409,6 +424,7 @@ extension ClientDualWebSocketTransport {
     private func runEstablishedHandshake(
         _ request: EstablishedHandshakeRequest
     ) async throws(NetworkAdapterError) -> DualWebSocketHandshakeResult {
+        openedControlSocketCountForTesting += 1
         let openedControl = try openWebSocketTask(
             session: request.session,
             endpoint: request.endpoint,
