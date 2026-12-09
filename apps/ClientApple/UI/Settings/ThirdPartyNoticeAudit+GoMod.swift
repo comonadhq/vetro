@@ -104,92 +104,101 @@ extension ThirdPartyNoticeAudit {
 
 private extension ThirdPartyNoticeAudit {
     static func tokenizeGoModLine(_ rawLine: Substring) -> [String] {
+        let scalars = rawLine.unicodeScalars
         var tokens: [String] = []
-        var index = rawLine.startIndex
-        while index < rawLine.endIndex {
-            let char = rawLine[index]
-            if char.isWhitespace {
-                index = rawLine.index(after: index)
+        var index = scalars.startIndex
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            if scalar.properties.isWhitespace {
+                index = scalars.index(after: index)
                 continue
             }
-            let nextIndex = rawLine.index(after: index)
-            if char == "/", nextIndex < rawLine.endIndex, rawLine[nextIndex] == "/" {
+            let nextIndex = scalars.index(after: index)
+            if scalar == "/", nextIndex < scalars.endIndex, scalars[nextIndex] == "/" {
                 break
             }
-            if char == "(" || char == ")" {
-                tokens.append(String(char))
+            if scalar == "(" || scalar == ")" {
+                tokens.append(String(scalar))
                 index = nextIndex
-            } else if char == "\"" || char == "`" {
-                tokens.append(readQuotedGoModToken(in: rawLine, from: &index, quote: char))
+            } else if scalar == "\"" || scalar == "`" {
+                tokens.append(readQuotedGoModToken(in: scalars, from: &index, quote: scalar))
             } else {
-                tokens.append(readBareGoModToken(in: rawLine, from: &index))
+                tokens.append(readBareGoModToken(in: scalars, from: &index))
             }
         }
         return tokens
     }
 
     static func readQuotedGoModToken(
-        in line: Substring,
-        from index: inout Substring.Index,
-        quote: Character
+        in scalars: Substring.UnicodeScalarView,
+        from index: inout Substring.UnicodeScalarView.Index,
+        quote: UnicodeScalar
     ) -> String {
-        index = line.index(after: index)
+        index = scalars.index(after: index)
         if quote == "`" {
             let start = index
-            while index < line.endIndex, line[index] != "`" {
-                index = line.index(after: index)
+            while index < scalars.endIndex, scalars[index] != "`" {
+                index = scalars.index(after: index)
             }
-            let token = String(line[start ..< index])
-            if index < line.endIndex {
-                index = line.index(after: index)
+            let token = String(scalars[start ..< index])
+            if index < scalars.endIndex {
+                index = scalars.index(after: index)
             }
             return token
         }
         var bytes: [UInt8] = []
-        while index < line.endIndex {
-            let char = line[index]
-            index = line.index(after: index)
-            if char == "\"" {
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            index = scalars.index(after: index)
+            if scalar == "\"" {
                 break
             }
-            if char == "\\", index < line.endIndex {
-                appendDecodedGoEscape(in: line, from: &index, to: &bytes)
+            if scalar == "\\", index < scalars.endIndex {
+                appendDecodedGoEscape(in: scalars, from: &index, to: &bytes)
             } else {
-                bytes.append(contentsOf: String(char).utf8)
+                bytes.append(contentsOf: String(scalar).utf8)
             }
         }
-        return String(bytes: bytes, encoding: .utf8) ?? ""
+        return decodeGoBytes(bytes)
+    }
+
+    static func decodeGoBytes(_ bytes: [UInt8]) -> String {
+        if let utf8 = String(bytes: bytes, encoding: .utf8) {
+            return utf8
+        }
+        let hex = bytes.map { String(format: "%02x", $0) }.joined()
+        return "\u{0000}bytes:\(hex)"
     }
 
     static func appendDecodedGoEscape(
-        in line: Substring,
-        from index: inout Substring.Index,
+        in scalars: Substring.UnicodeScalarView,
+        from index: inout Substring.UnicodeScalarView.Index,
         to bytes: inout [UInt8]
     ) {
-        let esc = line[index]
-        index = line.index(after: index)
+        let esc = scalars[index]
+        index = scalars.index(after: index)
         if let simpleByte = simpleGoEscapeByte(esc) {
             bytes.append(simpleByte)
             return
         }
         switch esc {
         case "x":
-            if let value = readFixedRadixDigits(in: line, from: &index, count: 2, radix: 16),
+            if let value = readFixedRadixDigits(in: scalars, from: &index, count: 2, radix: 16),
                let byte = UInt8(exactly: value) {
                 bytes.append(byte)
             }
         case "u":
-            if let value = readFixedRadixDigits(in: line, from: &index, count: 4, radix: 16),
+            if let value = readFixedRadixDigits(in: scalars, from: &index, count: 4, radix: 16),
                let scalar = UnicodeScalar(value) {
                 bytes.append(contentsOf: String(scalar).utf8)
             }
         case "U":
-            if let value = readFixedRadixDigits(in: line, from: &index, count: 8, radix: 16),
+            if let value = readFixedRadixDigits(in: scalars, from: &index, count: 8, radix: 16),
                let scalar = UnicodeScalar(value) {
                 bytes.append(contentsOf: String(scalar).utf8)
             }
         case "0" ... "7":
-            if let rest = readFixedRadixDigits(in: line, from: &index, count: 2, radix: 8),
+            if let rest = readFixedRadixDigits(in: scalars, from: &index, count: 2, radix: 8),
                let firstDigit = UInt32(String(esc), radix: 8),
                let byte = UInt8(exactly: (firstDigit << 6) | rest) {
                 bytes.append(byte)
@@ -199,8 +208,8 @@ private extension ThirdPartyNoticeAudit {
         }
     }
 
-    static func simpleGoEscapeByte(_ char: Character) -> UInt8? {
-        switch char {
+    static func simpleGoEscapeByte(_ scalar: UnicodeScalar) -> UInt8? {
+        switch scalar {
         case "a": 0x07
         case "b": 0x08
         case "f": 0x0C
@@ -215,19 +224,19 @@ private extension ThirdPartyNoticeAudit {
     }
 
     static func readFixedRadixDigits(
-        in line: Substring,
-        from index: inout Substring.Index,
+        in scalars: Substring.UnicodeScalarView,
+        from index: inout Substring.UnicodeScalarView.Index,
         count: Int,
         radix: Int
     ) -> UInt32? {
         var digits = ""
         var cursor = index
         for _ in 0 ..< count {
-            guard cursor < line.endIndex else {
+            guard cursor < scalars.endIndex else {
                 return nil
             }
-            digits.append(line[cursor])
-            cursor = line.index(after: cursor)
+            digits.append(Character(scalars[cursor]))
+            cursor = scalars.index(after: cursor)
         }
         guard let value = UInt32(digits, radix: radix) else {
             return nil
@@ -236,20 +245,23 @@ private extension ThirdPartyNoticeAudit {
         return value
     }
 
-    static func readBareGoModToken(in line: Substring, from index: inout Substring.Index) -> String {
+    static func readBareGoModToken(
+        in scalars: Substring.UnicodeScalarView,
+        from index: inout Substring.UnicodeScalarView.Index
+    ) -> String {
         let start = index
-        while index < line.endIndex {
-            let char = line[index]
-            if char.isWhitespace || char == "(" || char == ")" {
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            if scalar.properties.isWhitespace || scalar == "(" || scalar == ")" {
                 break
             }
-            let nextIndex = line.index(after: index)
-            if char == "/", nextIndex < line.endIndex, line[nextIndex] == "/" {
+            let nextIndex = scalars.index(after: index)
+            if scalar == "/", nextIndex < scalars.endIndex, scalars[nextIndex] == "/" {
                 break
             }
             index = nextIndex
         }
-        return String(line[start ..< index])
+        return String(scalars[start ..< index])
     }
 
     static func recordGoRequireFields(_ fields: [String], into requires: inout [GoModRequire]) {

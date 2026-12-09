@@ -363,6 +363,31 @@ extension ClientReleaseComplianceTests {
             )
         )
     }
+
+    @Test("go.mod quoted decoder preserves combining marks after hex escapes and distinct raw bytes")
+    func goModQuotedDecoderHandlesCombiningMarksAndRawBytes() {
+        let combiningAndRawGoMod = """
+        module github.com/comonadhq/vetro/tailnet
+
+        go 1.27.4
+
+        require (
+        \texample.com/accent v1.0.0
+        \texample.com/raw1 v1.0.0
+        \texample.com/raw2 v1.1.0
+        )
+
+        replace (
+        \texample.com/accent => "example.com/\\x65\u{0301}" v1.2.0
+        \texample.com/raw1 => "./\\xff"
+        \texample.com/raw2 => "./\\xfe"
+        )
+        """
+        let decoded = ThirdPartyNoticeAudit.parseGoMod(combiningAndRawGoMod)
+        #expect(decoded.modules["example.com/e\u{0301}"] == "v1.2.0")
+        #expect(decoded.versionConflicts.isEmpty)
+        #expect(decoded.modules.count == 3)
+    }
 }
 
 private extension ClientReleaseComplianceTests {
