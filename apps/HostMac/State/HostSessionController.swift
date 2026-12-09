@@ -169,6 +169,7 @@ final class HostSessionController {
     var cancelledQuickTunnelApprovalAttempts: Set<UUID> = []
     @ObservationIgnored var cloudflareEpoch: UInt64 = 0
     @ObservationIgnored var cloudflareSignInTask: Task<Void, Never>?
+    @ObservationIgnored var cloudflareSignInAttemptID: UUID?
     var inputPolicyEpoch: UInt64 = 0
     var inputPolicyTask: Task<Void, Never>?
     @ObservationIgnored var tunnelCongestionTask: Task<Void, Never>?

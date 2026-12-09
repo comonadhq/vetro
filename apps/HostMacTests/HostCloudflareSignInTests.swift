@@ -351,6 +351,62 @@ extension HostCloudflareSignInTests {
         #expect(controller.cloudflareState.accessAudience == "vetro-aud")
     }
 
+    @Test("Cancelling sign-in during tunnel startup aborts launch and leaves zero saved credentials or route")
+    func cancellingDuringTunnelStartupLeavesNoRunningTunnelOrSavedCredentials() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let gate = HostTestPauseGate()
+        let supervisor = CloudflaredSupervisor(
+            binaryProvider: GatedBinaryProvider(gate: gate),
+            processRunner: runner,
+            clock: { 1_800_000_000 }
+        )
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "77777777-8888-9999-aaaa-bbbbbbbbbbbb",
+            accountTag: "acct-s5",
+            secretByte: 0x55
+        )
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            hostName: "Studio Mac",
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            captureSource: StubDisplayCaptureSource(
+                displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+            ),
+            inputInjector: StubHIDInjector(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            displayBoundsResolver: { _ in .defaultBounds },
+            lanAddressResolver: { "192.168.1.40" },
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            cloudflaredSupervisor: supervisor,
+            cloudflareConfigStore: configStore,
+            cloudflaredSignInProvisioner: StubCloudflaredSignInProvisioner(
+                signInURL: nil,
+                result: .success(provisioned)
+            ),
+            clock: { 1_800_000_000 }
+        )
+
+        let signInTask = Task { @MainActor in
+            await controller.signInToCloudflare(loopbackPort: 0)
+        }
+        await gate.waitUntilPaused()
+        controller.cancelCloudflareSignIn()
+        await gate.release()
+        await signInTask.value
+        defer { Task { await controller.stopHosting() } }
+
+        #expect(controller.cloudflareState.signInState == .signedOut)
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.dualWebSocketServer == nil)
+        #expect(try configStore.loadLocalCredentials() == nil)
+        #expect(try configStore.loadConfig() == nil)
+        #expect(runner.launches.isEmpty)
+    }
+
     private func makeSampleProvisionedTunnel(
         tunnelID: String,
         accountTag: String,
@@ -405,59 +461,5 @@ extension HostCloudflareSignInTests {
             clock: { 1_800_000_000 },
             openURL: openURL
         )
-    }
-}
-
-private final class RecordingCFKeychainBackend: KeychainRecordBackend, @unchecked Sendable {
-    private let values = Mutex<[String: Data]>([:])
-
-    var allStoredStrings: [String] {
-        values.withLock { dict in
-            dict.values.compactMap { String(data: $0, encoding: .utf8) }
-        }
-    }
-
-    func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
-        values.withLock { $0["\(service):\(account)"] }
-    }
-
-    func writeData(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
-        values.withLock { $0["\(service):\(account)"] = data }
-    }
-
-    func deleteData(service: String, account: String) throws(NetworkAdapterError) {
-        values.withLock { _ = $0.removeValue(forKey: "\(service):\(account)") }
-    }
-}
-
-private struct StubCloudflaredSignInProvisioner: CloudflaredSignInProvisioning {
-    let signInURL: URL?
-    let result: Result<CloudflareProvisionedTunnel, CloudflareSignInFailure>
-
-    func signInAndProvision(
-        preferredSubdomain _: CloudflareTunnelName,
-        onSignInURL: @escaping @Sendable (URL) async -> Void,
-        onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
-    ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
-        if let signInURL {
-            await onSignInURL(signInURL)
-            await onPhaseChange(.awaitingBrowserSignIn(signInURL: signInURL))
-        }
-        await onPhaseChange(.provisioningTunnel)
-        return try result.get()
-    }
-}
-
-private struct BlockingCloudflaredSignInProvisioner: CloudflaredSignInProvisioning {
-    let gate: HostTestPauseGate
-
-    func signInAndProvision(
-        preferredSubdomain _: CloudflareTunnelName,
-        onSignInURL _: @escaping @Sendable (URL) async -> Void,
-        onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
-    ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
-        await onPhaseChange(.awaitingBrowserSignIn(signInURL: nil))
-        await gate.pauseOnce()
-        throw .signInCancelled
     }
 }

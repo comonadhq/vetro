@@ -112,6 +112,10 @@
       "obligation": "CF-HOST-SIGNIN-1"
     },
     {
+      "path": "apps/HostMacTests/HostCloudflareSignInTestFakes.swift",
+      "obligation": "CF-HOST-SIGNIN-1"
+    },
+    {
       "path": "apps/HostMacTests/ScreenFixtures/RemoteAccess.swift",
       "obligation": "CF-HOST-SIGNIN-1"
     },
