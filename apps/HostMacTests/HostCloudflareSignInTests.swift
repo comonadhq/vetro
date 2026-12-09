@@ -298,6 +298,59 @@ extension HostCloudflareSignInTests {
         #expect(controller.cloudflareState.activeRoute == quickRoute)
     }
 
+    @Test("Restarting hosting enforces persisted Access policy even if editable draft fields were cleared")
+    func restartHostingEnforcesPersistedAccessPolicyOverClearedDrafts() async throws {
+        let jwkFixture = try makeHostES256Fixture(kid: "s4-persist")
+        let configStore = HostCloudflareConfigStore(backend: RecordingCFKeychainBackend())
+        let peerStore = InMemoryPeerStore()
+        let clientKey = NoisePrivateKey()
+        try await peerStore.savePeer(
+            PairedPeer(id: "p4", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1_800_000_000)
+        )
+        let creds = try CloudflareTunnelCredentials(
+            accountTag: "acct-s4",
+            tunnelSecret: Data(repeating: 0x44, count: 32).base64EncodedString(),
+            tunnelID: "66666666-7777-8888-9999-aaaaaaaaaaaa"
+        )
+        let savedConfig = HostCloudflareNamedConfig(
+            hostname: "studio-mac-vetro.example.com",
+            loopbackPort: 0,
+            accessTeamDomain: "comonad.cloudflareaccess.com",
+            accessAudience: "vetro-aud",
+            accessAllowedEmails: ["owner@comonad.co.uk"],
+            tunnelID: creds.tunnelID,
+            tunnelName: "studio-mac-vetro",
+            zoneName: "example.com",
+            authKind: .localCredentials
+        )
+        try configStore.save(config: savedConfig, localCredentials: creds)
+
+        let controller = try makeSignInController(
+            runner: StubHostCloudflaredRunner(stderrLines: []),
+            configStore: configStore,
+            peerStore: peerStore,
+            provisioner: StubCloudflaredSignInProvisioner(signInURL: nil, result: .failure(.signInCancelled)),
+            jwk: jwkFixture.jwk
+        )
+        controller.cloudflareState.accessTeamDomain = ""
+        controller.cloudflareState.accessAudience = ""
+        controller.cloudflareState.accessAllowedEmails = ""
+
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+
+        let port = try #require(controller.cloudflareState.loopbackPort)
+        let hostKey = try #require(controller.hostPublicKey)
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey)
+        defer { Task { await client.close() } }
+        let unauthEndpoint = try DualWebSocketEndpoint(loopbackPort: port, auth: .none)
+        await #expect(throws: NetworkAdapterError.self) {
+            _ = try await client.connect(endpoint: unauthEndpoint, hostPublicKey: hostKey)
+        }
+        #expect(controller.cloudflareState.accessTeamDomain == "comonad.cloudflareaccess.com")
+        #expect(controller.cloudflareState.accessAudience == "vetro-aud")
+    }
+
     private func makeSampleProvisionedTunnel(
         tunnelID: String,
         accountTag: String,

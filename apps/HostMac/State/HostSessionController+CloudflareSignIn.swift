@@ -76,6 +76,34 @@ extension HostSessionController {
         openURL(url)
     }
 
+    private struct ValidatedAccessSnapshot {
+        let teamDomain: String
+        let audience: String
+        let allowedEmails: [String]
+        let policy: CloudflareAccessPolicy
+
+        init?(config: HostCloudflareNamedConfig) {
+            guard let policy = config.accessPolicy else {
+                return nil
+            }
+            teamDomain = config.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+            audience = config.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
+            allowedEmails = Array(Set(
+                config.accessAllowedEmails
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+            )).sorted()
+            self.policy = policy
+        }
+
+        init(teamDomain: String, audience: String, allowedEmails: [String], policy: CloudflareAccessPolicy) {
+            self.teamDomain = teamDomain
+            self.audience = audience
+            self.allowedEmails = allowedEmails
+            self.policy = policy
+        }
+    }
+
     func applyCloudflareAccessPolicy() async throws(NetworkAdapterError) {
         clearError(in: .tunnel)
         guard case .cloudflareNamedTunnel = cloudflareState.activeRoute,
@@ -86,19 +114,15 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }
-        guard let policy = try draftCloudflareAccessPolicy() else {
-            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
-            lastError = HostErrorNotice(area: .tunnel, message: message)
-            throw .connectionFailed(message)
-        }
-        let validator = try makeNamedTunnelValidator(accessPolicy: policy)
+        let snapshot = try requiredDraftAccessSnapshot()
+        let validator = try makeNamedTunnelValidator(accessPolicy: snapshot.policy)
         await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
         if activeTransportKind == .cloudflareNamedTunnel, let sessionID = activeSessionID {
             stopTunnelCongestionSampler()
             let revokedGrant = clearActiveSessionState()
             await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
         }
-        persistUpdatedCloudflareAccessPolicy(policy)
+        persistUpdatedCloudflareAccessPolicy(snapshot)
         if case let .running(summary) = cloudflareState.signInState {
             let updated = CloudflareManagedTunnelSummary(
                 tunnelID: summary.tunnelID,
@@ -148,6 +172,14 @@ extension HostSessionController {
         await renewStaleQRCodeOffer()
     }
 
+    private struct LocalTunnelStartRequest {
+        let summary: CloudflareManagedTunnelSummary
+        let hostname: CloudflareHostname
+        let credentials: CloudflareTunnelCredentials
+        let loopbackPort: UInt16
+        let accessSnapshot: ValidatedAccessSnapshot?
+    }
+
     func restoreSavedCloudflareTunnelIfConfigured(expectedEpoch epoch: UInt64) async {
         guard isHosting,
               hostingEpoch == epoch,
@@ -162,14 +194,17 @@ extension HostSessionController {
         else {
             return
         }
+        let persistedAccess = ValidatedAccessSnapshot(config: config)
+        let request = LocalTunnelStartRequest(
+            summary: summary,
+            hostname: validatedHost,
+            credentials: credentials,
+            loopbackPort: config.loopbackPort,
+            accessSnapshot: persistedAccess
+        )
         do {
-            try await startLocallyManagedCloudflareTunnel(
-                summary: summary,
-                hostname: validatedHost,
-                credentials: credentials,
-                loopbackPort: config.loopbackPort,
-                persistToKeychain: false
-            )
+            try await startLocallyManagedCloudflareTunnel(request, persistToKeychain: false)
+            syncAccessDraftFields(from: persistedAccess)
         } catch {
             if hostingEpoch == epoch {
                 cloudflareState.signInState = .failed(.tunnelStartFailed)
@@ -236,39 +271,41 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
             return
         }
-        let existingPolicy: CloudflareAccessPolicy? = (try? draftCloudflareAccessPolicy()).flatMap(\.self)
+        let accessSnapshot = optionalDraftAccessSnapshot()
         let summary = CloudflareManagedTunnelSummary(
             tunnelID: provisioned.tunnelID,
             tunnelName: provisioned.tunnelName,
             hostname: validatedHost.rawValue,
             zoneName: provisioned.zoneName,
-            accessConfigured: existingPolicy != nil,
+            accessConfigured: accessSnapshot != nil,
             accessCapability: provisioned.accessCapability
         )
+        let request = LocalTunnelStartRequest(
+            summary: summary,
+            hostname: validatedHost,
+            credentials: provisioned.credentials,
+            loopbackPort: loopbackPort,
+            accessSnapshot: accessSnapshot
+        )
         do {
-            try await startLocallyManagedCloudflareTunnel(
-                summary: summary,
-                hostname: validatedHost,
-                credentials: provisioned.credentials,
-                loopbackPort: loopbackPort,
-                persistToKeychain: true
-            )
+            try await startLocallyManagedCloudflareTunnel(request, persistToKeychain: true)
         } catch {
             cloudflareState.signInState = .failed(.tunnelStartFailed)
         }
     }
 
     private func startLocallyManagedCloudflareTunnel(
-        summary: CloudflareManagedTunnelSummary,
-        hostname: CloudflareHostname,
-        credentials: CloudflareTunnelCredentials,
-        loopbackPort: UInt16,
+        _ request: LocalTunnelStartRequest,
         persistToKeychain: Bool
     ) async throws(NetworkAdapterError) {
         guard isHosting, let arbiter = sessionArbiter else {
             throw .connectionClosed
         }
-        let validator = try makeNamedTunnelValidator(accessPolicy: nil)
+        let validator: CloudflareAccessJWKSValidator? = if let accessSnapshot = request.accessSnapshot {
+            try makeNamedTunnelValidator(accessPolicy: accessSnapshot.policy)
+        } else {
+            nil
+        }
         let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         let wsServer = HostDualWebSocketServer(
             arbiter: arbiter,
@@ -279,18 +316,18 @@ extension HostSessionController {
         let boundPort: UInt16
         let route: TransportRoute
         do throws(NetworkAdapterError) {
-            boundPort = try await wsServer.listen(port: loopbackPort)
+            boundPort = try await wsServer.listen(port: request.loopbackPort)
             try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
             if let supervisor = cloudflaredSupervisor {
                 await configureCloudflaredSupervisorCallbacks(on: supervisor)
                 route = try await supervisor.startLocallyManagedNamedTunnel(
-                    hostname: hostname,
-                    credentials: credentials,
+                    hostname: request.hostname,
+                    credentials: request.credentials,
                     loopbackPort: boundPort,
                     startEpoch: startEpoch
                 )
             } else {
-                route = hostname.transportRoute
+                route = request.hostname.transportRoute
             }
             try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
         } catch {
@@ -298,35 +335,69 @@ extension HostSessionController {
             throw error
         }
 
-        cloudflareState.namedHostname = hostname.rawValue
+        cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
         cloudflareState.activeRoute = route
         cloudflareState.loopbackPort = boundPort
         cloudflareState.isQuickTunnelEnabled = false
         cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
-        cloudflareState.statusSummary = "Named: \(hostname.rawValue)"
-        cloudflareState.savedLocalTunnelSummary = summary
-        cloudflareState.signInState = .running(summary)
+        cloudflareState.statusSummary = "Named: \(request.hostname.rawValue)"
+        cloudflareState.savedLocalTunnelSummary = request.summary
+        cloudflareState.signInState = .running(request.summary)
 
         if persistToKeychain, let store = cloudflareConfigStore {
-            let emails = Array(Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)).sorted()
             let config = HostCloudflareNamedConfig(
-                hostname: hostname.rawValue,
-                loopbackPort: loopbackPort,
-                accessTeamDomain: cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines),
-                accessAudience: cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines),
-                accessAllowedEmails: emails,
-                tunnelID: summary.tunnelID,
-                tunnelName: summary.tunnelName,
-                zoneName: summary.zoneName,
+                hostname: request.hostname.rawValue,
+                loopbackPort: request.loopbackPort,
+                accessTeamDomain: request.accessSnapshot?.teamDomain ?? "",
+                accessAudience: request.accessSnapshot?.audience ?? "",
+                accessAllowedEmails: request.accessSnapshot?.allowedEmails ?? [],
+                tunnelID: request.summary.tunnelID,
+                tunnelName: request.summary.tunnelName,
+                zoneName: request.summary.zoneName,
                 authKind: .localCredentials
             )
-            try? store.save(config: config, localCredentials: credentials)
+            try? store.save(config: config, localCredentials: request.credentials)
         }
         await renewStaleQRCodeOffer()
     }
 
-    private func persistUpdatedCloudflareAccessPolicy(_ policy: CloudflareAccessPolicy) {
+    private func optionalDraftAccessSnapshot() -> ValidatedAccessSnapshot? {
+        let domain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+        let audience = cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !domain.isEmpty, !audience.isEmpty else {
+            return nil
+        }
+        let emails = Array(Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)).sorted()
+        let policy = CloudflareAccessPolicy(
+            teamDomain: domain,
+            requiredAudience: audience,
+            allowedEmails: emails.isEmpty ? nil : Set(emails)
+        )
+        return ValidatedAccessSnapshot(
+            teamDomain: domain,
+            audience: audience,
+            allowedEmails: emails,
+            policy: policy
+        )
+    }
+
+    private func requiredDraftAccessSnapshot() throws(NetworkAdapterError) -> ValidatedAccessSnapshot {
+        guard let snapshot = optionalDraftAccessSnapshot() else {
+            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            lastError = HostErrorNotice(area: .tunnel, message: message)
+            throw .connectionFailed(message)
+        }
+        return snapshot
+    }
+
+    private func syncAccessDraftFields(from snapshot: ValidatedAccessSnapshot?) {
+        cloudflareState.accessTeamDomain = snapshot?.teamDomain ?? ""
+        cloudflareState.accessAudience = snapshot?.audience ?? ""
+        cloudflareState.accessAllowedEmails = snapshot?.allowedEmails.joined(separator: ", ") ?? ""
+    }
+
+    private func persistUpdatedCloudflareAccessPolicy(_ snapshot: ValidatedAccessSnapshot) {
         guard let store = cloudflareConfigStore else {
             return
         }
@@ -334,9 +405,9 @@ extension HostSessionController {
             hostname: cloudflareState.namedHostname,
             loopbackPort: cloudflareState.loopbackPort ?? HostDualWebSocketServer.defaultLoopbackPort
         )
-        existing.accessTeamDomain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
-        existing.accessAudience = policy.requiredAudience
-        existing.accessAllowedEmails = Array(policy.allowedEmails ?? []).sorted()
+        existing.accessTeamDomain = snapshot.teamDomain
+        existing.accessAudience = snapshot.audience
+        existing.accessAllowedEmails = snapshot.allowedEmails
         try? store.saveConfigOnly(existing)
     }
 }
