@@ -326,7 +326,7 @@ extension CareFiles {
         let rawBundleID = (plist["CFBundleIdentifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let bundleID = rawBundleID?.isEmpty == false ? rawBundleID : nil
         let packageType = (plist["CFBundlePackageType"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let executable = (plist["CFBundleExecutable"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let executable = plist["CFBundleExecutable"] as? String
         let hasValidPackageType = packageType == nil || packageType == "APPL"
         let hasValidExecutable = hasRegularExecutable(named: executable, inContentsFD: contentsFD)
         let isValidAppBundle = bundleID != nil && hasValidPackageType && hasValidExecutable
@@ -338,7 +338,8 @@ extension CareFiles {
               !executable.isEmpty,
               executable != ".",
               executable != "..",
-              !executable.contains("/")
+              !executable.contains("/"),
+              !executable.utf8.contains(0)
         else {
             return false
         }

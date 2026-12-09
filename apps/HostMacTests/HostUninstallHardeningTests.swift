@@ -183,4 +183,36 @@ extension HostUninstallTests {
         await client.close()
         await controller.stopHosting()
     }
+
+    @Test("App bundle executable lookup rejects trimmed whitespace and embedded NUL bytes")
+    func executableLookupRejectsWhitespaceAndEmbeddedNUL() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+
+        func makeApp(folder: String, declaredExecutable: String, diskExecutable: String) throws -> URL {
+            let appURL = fixture.appsDir.appendingPathComponent(folder, isDirectory: true)
+            let macOSDir = appURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
+            try fm.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+            let plist: [String: Any] = [
+                "CFBundleDisplayName": folder,
+                "CFBundleIdentifier": "org.example.\(folder.lowercased())",
+                "CFBundlePackageType": "APPL",
+                "CFBundleExecutable": declaredExecutable
+            ]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+            try data.write(to: appURL.appendingPathComponent("Contents/Info.plist"))
+            let binURL = macOSDir.appendingPathComponent(diskExecutable)
+            try Data("#!/bin/sh\n".utf8).write(to: binURL)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binURL.path)
+            return appURL
+        }
+
+        let paddedApp = try makeApp(folder: "Padded.app", declaredExecutable: " Runner ", diskExecutable: "Runner")
+        let nulApp = try makeApp(folder: "Nul.app", declaredExecutable: "Runner\0ignored", diskExecutable: "Runner")
+
+        let files = CareFiles()
+        #expect(files.readAppBundleMetadata(at: paddedApp.path).isValidAppBundle == false)
+        #expect(files.readAppBundleMetadata(at: nulApp.path).isValidAppBundle == false)
+    }
 }
