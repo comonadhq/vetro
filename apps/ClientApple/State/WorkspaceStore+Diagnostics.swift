@@ -220,13 +220,16 @@ extension WorkspaceStore {
         token: UUID
     ) async throws -> (sas: String, route: TransportRoute) {
         let dialer = makeRouteDialer(dials: transport.dials)
+        let preferRemoteOverLocalNetwork = lastNetworkPathSnapshot.map {
+            $0.isSatisfied && $0.kind == .cellular
+        } ?? false
         let context = InitialDialContext(
             transport: transport,
             record: record,
             hostKey: hostKey,
             preferredRoute: preferredRoute,
             discoveredHosts: discoveredHosts,
-            hasLocalNetworkInterface: lastNetworkPathSnapshot?.hasLocalNetworkInterface ?? true,
+            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
             isActive: { [weak self] in
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token

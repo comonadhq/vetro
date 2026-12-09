@@ -9,7 +9,7 @@ struct InitialDialContext: Sendable {
     let hostKey: NoisePublicKey
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
-    let hasLocalNetworkInterface: Bool
+    let preferRemoteOverLocalNetwork: Bool
     let isActive: @Sendable () async -> Bool
     let hostAllowance: @Sendable () async -> HostAllowance
 
@@ -52,7 +52,7 @@ extension ClientRouteDialer {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
         let fingerprint = String(context.record.publicKeyHex.prefix(16))
-        if context.hasLocalNetworkInterface,
+        if !context.preferRemoteOverLocalNetwork,
            let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             do throws(NetworkAdapterError) {
                 let sas = try await context.transport.connect(
@@ -93,7 +93,7 @@ extension ClientRouteDialer {
         _ routes: [TransportRoute],
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
-        let candidateRoutes: [TransportRoute] = if !context.hasLocalNetworkInterface,
+        let candidateRoutes: [TransportRoute] = if context.preferRemoteOverLocalNetwork,
                                                    routes.contains(where: { !$0.isLocalNetwork }) {
             routes.filter { !$0.isLocalNetwork }
         } else {

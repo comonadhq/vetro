@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import NetworkAdapters
 import Synchronization
 import Testing
@@ -256,6 +257,83 @@ struct ClientTailscaleDialTests {
             tailnetDialEndpoint: { QuicDialEndpoint.vetroRelay(of: $0) }
         )
     }
+
+    @Test("LAN skip applies only on satisfied cellular while Wi-Fi Bonjour, explicit LAN, and 15s Tailscale hold")
+    func initialDialSkipsLANOnlyOnSatisfiedCellularAndHonorsBonjourExplicitLANAndTimeouts() async throws {
+        let transport = try InitialDialPathMatrixTransport(hostName: "Studio Mac")
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            clock: { 1500 },
+            transportFactory: { _ in transport },
+            hostAddressResolver: { host in
+                host == "192.168.1.148" ? ["192.168.1.148"] : ["100.80.12.5"]
+            },
+            tailnetDialEndpoint: { _ in QuicDialEndpoint(host: "127.0.0.1", port: 47800) },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+
+        let hostKey = NoisePrivateKey().publicKey
+        let mixedHost = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: hostKey.hexString,
+            endpoints: ["lan://192.168.1.148:56534", studioTailnetEndpoint, "cf://studio.example.com"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await hostStore.saveHost(mixedHost)
+        await store.loadPairedHosts()
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .other)
+        try await store.connect(to: mixedHost)
+        #expect(await transport.hostDials.first?.host == "192.168.1.148")
+        #expect(await transport.hostDials.first?.timeout == 5.0)
+        await store.disconnect(reason: "other done")
+        await transport.reset()
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+        try await store.connect(to: mixedHost)
+        #expect(await transport.hostDials.first?.host == "192.168.1.148")
+        await store.disconnect(reason: "unsatisfied done")
+        await transport.reset()
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .wifi)
+        store.setDiscoveredHostsForTesting([
+            DiscoveredLocalHost(
+                serviceName: "Studio Mac",
+                domain: "local.",
+                hostPublicKeyFingerprint: String(hostKey.hexString.prefix(16)),
+                port: 56534,
+                endpoint: .hostPort(host: "192.168.1.148", port: 56534)
+            )
+        ])
+        try await store.connect(to: mixedHost)
+        #expect(await transport.bonjourDialCount == 1)
+        #expect(await transport.hostDials.isEmpty)
+        await store.disconnect(reason: "wifi bonjour done")
+        await transport.reset()
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
+        let explicitLAN = TransportRoute.localNetwork(host: "192.168.1.148", port: 56534)
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            try await store.connect(to: mixedHost, preferredRoute: explicitLAN)
+        }
+        #expect(await transport.hostDials == [.init(host: "192.168.1.148", timeout: 5.0)])
+        await transport.reset()
+
+        await transport.setAcceptTailnetHost("127.0.0.1")
+        try await store.connect(to: mixedHost)
+        #expect(await transport.bonjourDialCount == 0)
+        #expect(await transport.hostDials == [.init(host: "127.0.0.1", timeout: 15.0)])
+        #expect(try store.activeTransportRoute == studioTailnetRoute())
+        await store.disconnect(reason: "cellular tailscale done")
+    }
 }
 
 private actor DialDNSGate {
@@ -290,4 +368,108 @@ private func makeDialTestWelcomeFrame(hostName: String) throws -> WireFrame {
         inputEnabled: true
     ).encode()
     return try WireFrame(channel: .control, payload: payload)
+}
+
+private actor InitialDialPathMatrixTransport: ClientTransportSession {
+    struct HostDial: Equatable, Sendable {
+        let host: String
+        let timeout: TimeInterval
+    }
+
+    private let welcomeFrame: WireFrame
+    private var acceptTailnetHost: String?
+    private var deliveredWelcome = false
+    private var closed = false
+    private var receiveContinuation: CheckedContinuation<Void, Never>?
+    private(set) var bonjourDialCount = 0
+    private(set) var hostDials: [HostDial] = []
+
+    init(hostName: String) throws {
+        welcomeFrame = try makeDialTestWelcomeFrame(hostName: hostName)
+    }
+
+    func setAcceptTailnetHost(_ host: String?) {
+        acceptTailnetHost = host
+    }
+
+    func reset() {
+        bonjourDialCount = 0
+        hostDials = []
+        deliveredWelcome = false
+        closed = false
+        wakeReceiver()
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        bonjourDialCount += 1
+        return "222222"
+    }
+
+    func connect(
+        host: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: 0, hostPublicKey: NoisePrivateKey().publicKey, timeoutSeconds: 5.0)
+    }
+
+    func connect(
+        host: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        hostDials.append(HostDial(host: host, timeout: timeoutSeconds))
+        if let acceptTailnetHost, host == acceptTailnetHost {
+            return "333333"
+        }
+        throw .requestTimedOut
+    }
+
+    func connect(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        "444444"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if !deliveredWelcome, !closed {
+            deliveredWelcome = true
+            return welcomeFrame
+        }
+        if !closed {
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if closed || Task.isCancelled {
+                        continuation.resume()
+                    } else {
+                        receiveContinuation = continuation
+                    }
+                }
+            } onCancel: {
+                Task { await self.wakeReceiver() }
+            }
+        }
+        throw .connectionClosed
+    }
+
+    private func wakeReceiver() {
+        receiveContinuation?.resume()
+        receiveContinuation = nil
+    }
+
+    func close() async {
+        closed = true
+        wakeReceiver()
+    }
 }
