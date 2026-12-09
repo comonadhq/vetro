@@ -277,7 +277,7 @@
       "parseCloudflaredSignInURL accepts only https://dash.cloudflare.com/argotunnel with no user info, port, or fragment",
       "CloudflaredSignInProvisioner deletes its isolated cert.pem staging directory on success, failure, and cancel, and persists zero Cloudflare API tokens",
       "CloudflaredSupervisor starts locally-managed tunnels with TUNNEL_CRED_CONTENTS in environment and non-secret ingress YAML",
-      "HostDualWebSocketServer.setRouteMode disconnects active pre-policy Named Tunnel Sessions when an Access policy validator applies",
+      "HostDualWebSocketServer.setRouteMode disconnects active pre-policy Named Tunnel Sessions and invalidates pending pre-policy handshakes when an Access policy validator applies",
       "Client Settings lists Cloudflare after Tailscale with paired tunnel Access states, Connection Check, and Free-tier Personal gating"
     ],
     "deletionTest": "Removing CloudflareSignInTests, CloudflaredSignInProvisionerTests, HostCloudflareSignInTests, and ClientCloudflareSettingsTests allows spoofed sign-in URLs, leaked cert.pem or API tokens, unauthenticated pre-policy Named Tunnel Sessions surviving Access apply, or missing Client Settings Cloudflare controls to ship.",
@@ -304,7 +304,7 @@
       },
       {
         "concrete": {
-          "path": "apps/HostMac/State/HostSessionController+CloudflareSignIn.swift",
+          "path": "apps/HostMac/State/HostSessionController+CloudflareAccess.swift",
           "symbol": "applyCloudflareAccessPolicy"
         },
         "modelAction": "ApplyAccessPolicyLive"

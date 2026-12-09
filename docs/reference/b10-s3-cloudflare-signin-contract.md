@@ -17,12 +17,13 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - A `defer` block removes that staging directory and its `cert.pem` on success, failure and cancellation.
 - The provisioner runs a read-only `GET /accounts/{id}/access/apps?per_page=1` check with the ephemeral token during sign-in.
 - `CloudflaredSupervisor.startLocallyManagedNamedTunnel` writes a non-secret `config.yml` and passes tunnel credentials only through `TUNNEL_CRED_CONTENTS` (`Sources/NetworkAdapters/CloudflaredSupervisor+LocalNamedTunnel.swift`).
-- `HostDualWebSocketServer.setRouteMode` disconnects active `cloudflareNamedTunnel` Sessions when a non-nil Access validator applies (`Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
+- `HostDualWebSocketServer.setRouteMode` disconnects active `cloudflareNamedTunnel` Sessions and invalidates pending pre-policy handshakes when a non-nil Access validator applies (`Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
 
 ## Host Remote Setup and Client Settings
 
-- `HostCloudflareConfigStore` persists `HostCloudflareNamedConfig` and `CloudflareTunnelCredentials` in Keychain and stores 0 Cloudflare API tokens (`apps/HostMac/Security/HostCloudflareConfigStore.swift`).
-- `HostSessionController+CloudflareSignIn` runs browser sign-in, starts the local tunnel, includes `cf://` in the Pairing QR, applies Access values live and preserves Pairings on Sign Out (`apps/HostMac/State/HostSessionController+CloudflareSignIn.swift`).
+- `HostCloudflareConfigStore` persists `HostCloudflareNamedConfig` and `CloudflareTunnelCredentials` as one atomic Keychain record and stores 0 Cloudflare API tokens (`apps/HostMac/Security/HostCloudflareConfigStore.swift`).
+- `HostSessionController+CloudflareSignIn` runs browser sign-in, starts or resumes the local tunnel, includes `cf://` in the Pairing QR and preserves Pairings on Sign Out (`apps/HostMac/State/HostSessionController+CloudflareSignIn.swift`).
+- `HostSessionController+CloudflareAccess` validates and applies pasted Access policies live (`apps/HostMac/State/HostSessionController+CloudflareAccess.swift`).
 - `HostCloudflareSectionView` shows Sign in to Cloudflare, browser progress, Access dashboard guidance, Pair and Sign Out (`apps/HostMac/UI/HostCloudflareSectionView.swift`).
 - `SettingsIndex` places the Cloudflare row after Tailscale in the connections group (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
 - `CloudflareSettingsView` shows paired Cloudflare tunnels, Access credential status, Connection Check, and a Personal prompt on the Free tier (`apps/ClientApple/UI/Settings/CloudflareSettingsView.swift`).
@@ -32,7 +33,7 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone and a physical Mac and iPhone.
 
 1. Run `./scripts/probe-cloudflared-cert-access.sh` on the owner Mac.
-2. Complete browser sign-in for the Cloudflare zone and record whether `cert.pem` can manage Access apps.
+2. Complete browser sign-in for the Cloudflare zone and record whether `cert.pem` can list Access apps.
 3. Open Vetro for Mac Settings, open Remote Access, and click "Sign in to Cloudflare".
 4. Make sure the `cf://` route starts, then open the Cloudflare dashboard.
 5. Create a Self-hosted Access app and paste Team Domain and AUD into Vetro for Mac.
