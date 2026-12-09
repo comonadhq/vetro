@@ -12,7 +12,8 @@ The owner runs this method unchanged for both Step 2 (baseline before Step 4) an
 
 ## Fixed setup
 
-Keep every field below identical between the baseline run (Step 2) and the after run (Step 8).
+Keep `Device`, `iOS`, `Transport`, `Duration`, `Brightness`, `Host content`, and `Readout` identical between Step 2 and Step 8.
+Change only `Build` from the pre-Step-4 build (Step 2) to the post-Step-7 build (Step 8).
 
 Device. One physical iPhone (same unit for both baseline and after runs). Charge above 80% and unplug power. Turn Low Power Mode off and set Auto-Lock to Never.
 
@@ -26,7 +27,7 @@ Brightness. Manual display brightness locked at 50% on the iPhone slider. Turn A
 
 Host content. One paired Mac on the same Wi-Fi with signed Vetro for Mac, display awake, and Host audio off. Run one repeatable 60-minute workload with window motion, text scroll, and key entry bursts.
 
-Build. Baseline uses the latest TestFlight or Release build from `main` before `B16/S1` Step 4 merges. Record the marketing version, build number, and git commit SHA for both apps.
+Build. Step 2 uses the latest TestFlight or Release build from `main` before `B16/S1` Step 4 merges. Step 8 uses the matching TestFlight or Release build after `B16/S1` Steps 4 to 7 merge. Record the marketing version, build number, and git commit SHA for both apps.
 
 Readout. Record start and end battery percent from iPhone Settings, Battery, plus an untethered 60-minute power trace. Capture the trace with iOS Developer Energy Logging (imported into Xcode Instruments) or wireless Xcode Instruments over Wi-Fi. Do not plug USB or MagSafe power into the iPhone during a run.
 
