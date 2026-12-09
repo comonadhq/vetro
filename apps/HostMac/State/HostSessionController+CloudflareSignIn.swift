@@ -18,11 +18,7 @@ extension HostSessionController {
     }
 
     var preferredCloudflareSubdomain: CloudflareTunnelName {
-        let draft = cloudflareState.subdomainDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !draft.isEmpty, let validated = CloudflareTunnelName(validating: draft) {
-            return validated
-        }
-        return CloudflareTunnelName.vetroTunnel(deviceName: hostDisplayName)
+        CloudflareTunnelName.vetroTunnel(deviceName: hostDisplayName)
     }
 
     func signInToCloudflare(

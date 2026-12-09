@@ -43,7 +43,6 @@ struct HostCloudflareState: Equatable, Sendable {
     var quickTunnelExpiresAtUnixSeconds: Int64?
     var pendingQuickTunnelApproval: PendingQuickTunnelApprovalPrompt?
     var signInState: CloudflareSignInState = .signedOut
-    var subdomainDraft = ""
     var signOutConfirmation: CloudflareSignOutConfirmation?
     var savedLocalTunnelSummary: CloudflareManagedTunnelSummary?
 }
