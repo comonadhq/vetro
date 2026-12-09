@@ -6,7 +6,7 @@ The plan in `docs/plans/vetro-v1/B18.md` holds the block decisions and open ques
 
 ## Environment and probe method
 
-- [criterion:PROBE-LOCK-1] `./scripts/probe-lock-screen.sh` compiles with Swift 6 `-warnings-as-errors` and 0 `as!` or `try!`. Default mode runs read-only with 0 locks and 0 passwords, refuses unguarded `--post-single-a-when-locked`, and reports Secure Input, `-34018`, and virtual HID `nil` controls.
+- [criterion:PROBE-LOCK-1] `./scripts/probe-lock-screen.sh` compiles with Swift 6 `-warnings-as-errors` and 0 `as!` or `try!`. Default mode runs read-only with 0 locks and 0 passwords and refuses unguarded `--post-single-a-when-locked`. It captures at least 1 complete `ScreenCaptureKit` image frame and reports Secure Input, `-34018`, and virtual HID `nil` controls.
 - Measured host OS. macOS `27.2.1` (Build `26B131`).
 - Measured toolchain. Xcode `27.2` (Build `27B52`), `MacOSX27.2.sdk`, Swift 6 with `-warnings-as-errors`.
 - Probe command. `./scripts/probe-lock-screen.sh` (read-only default mode, 0 screen locks, 0 posted keystrokes, 0 stored secrets).
