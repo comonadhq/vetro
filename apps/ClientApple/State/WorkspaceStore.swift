@@ -140,7 +140,7 @@ final class WorkspaceStore {
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
-    @ObservationIgnored var pendingTransportTeardownTask: Task<Void, Never>?
+    @ObservationIgnored var pendingTransportTeardownsByHost: [String: PendingTransportTeardown] = [:]
     @ObservationIgnored var pendingTransportTeardownGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckGeneration: UInt64 = 0
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?

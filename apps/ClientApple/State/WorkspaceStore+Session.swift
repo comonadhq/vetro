@@ -4,6 +4,11 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+struct PendingTransportTeardown {
+    let generation: UInt64
+    let task: Task<Void, Never>
+}
+
 private struct ConnectedSessionDraft {
     let record: PairedHostRecord
     let transport: any ClientTransportSession
@@ -36,7 +41,11 @@ extension WorkspaceStore {
                 }
             }
         }
-        await performDisconnect(reason: "switching host", clearConnectingOperation: false)
+        await performDisconnect(
+            reason: "switching host",
+            clearConnectingOperation: false,
+            waitForHostPublicKeyHex: record.publicKeyHex
+        )
         guard activeConnectToken == token else {
             return
         }
@@ -62,15 +71,6 @@ extension WorkspaceStore {
             await prepared.transport.close()
             return
         }
-        try await enforcePostDialEntitlement(
-            record: record,
-            route: handshakeResult.route,
-            transport: prepared.transport,
-            token: token
-        )
-        guard activeSessionToken == token, activeConnectToken == token else {
-            return
-        }
         let draft = ConnectedSessionDraft(
             record: record,
             transport: prepared.transport,
@@ -78,7 +78,20 @@ extension WorkspaceStore {
             sas: handshakeResult.sas,
             route: handshakeResult.route
         )
-        handedOffToReceiveLoop = try await activateConnectedSession(draft)
+        handedOffToReceiveLoop = try await finishDialedConnection(draft)
+    }
+
+    private func finishDialedConnection(_ draft: ConnectedSessionDraft) async throws -> Bool {
+        try await enforcePostDialEntitlement(
+            record: draft.record,
+            route: draft.route,
+            transport: draft.transport,
+            token: draft.token
+        )
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            return false
+        }
+        return try await activateConnectedSession(draft)
     }
 
     private func activateConnectedSession(_ draft: ConnectedSessionDraft) async throws -> Bool {
@@ -135,7 +148,17 @@ extension WorkspaceStore {
         _ draft: ConnectedSessionDraft,
         access draftAccess: RouteAccess
     ) async throws {
-        await draft.transport.close()
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
+            await draft.transport.close()
+            return
+        }
+        activeTransport = nil
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: draft.transport,
+            hostPublicKeyHex: draft.record.publicKeyHex,
+            expectedSessionToken: nil
+        )
+        await teardownTask.value
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             return
         }
@@ -158,7 +181,11 @@ extension WorkspaceStore {
         await performDisconnect(reason: reason, clearConnectingOperation: true)
     }
 
-    private func performDisconnect(reason: String, clearConnectingOperation: Bool) async {
+    private func performDisconnect(
+        reason: String,
+        clearConnectingOperation: Bool,
+        waitForHostPublicKeyHex: String? = nil
+    ) async {
         let token = activeSessionToken
         let drainTask = enqueueReleaseHeldInputsAndDrag(reason: .sessionDisconnected) ?? sendQueueTail
         connectionState = .disconnected
@@ -178,6 +205,7 @@ extension WorkspaceStore {
             receiveLoopTask?.cancel()
             receiveLoopTask = nil
             let transportToClose = activeTransport
+            let closedHostKey = activeConnectedHostPublicKeyHex
             activeTransport = nil
             sessionStateMachine.close(reason: reason)
             resetClientProductivitySynchronouslyForSessionEnd()
@@ -189,32 +217,46 @@ extension WorkspaceStore {
             activeConnectedHostPublicKeyHex = nil
             activeTransportRoute = nil
             activeHostAccessLevel = .fullControl
-            let teardownTask = enqueueSerializedTransportTeardown(
-                transport: transportToClose,
-                expectedSessionToken: teardownSessionToken
-            )
-            await teardownTask.value
-            return
+            if let transportToClose {
+                let teardownTask = enqueueSerializedTransportTeardown(
+                    transport: transportToClose,
+                    hostPublicKeyHex: closedHostKey,
+                    expectedSessionToken: teardownSessionToken
+                )
+                await teardownTask.value
+            } else {
+                await cancelClientFileDropForSessionEnd(expectedSessionToken: teardownSessionToken)
+            }
         }
-        await pendingTransportTeardownTask?.value
+        if let waitForHostPublicKeyHex,
+           let pending = pendingTransportTeardownsByHost[waitForHostPublicKeyHex] {
+            await pending.task.value
+        }
     }
 
-    private func enqueueSerializedTransportTeardown(
+    func enqueueSerializedTransportTeardown(
         transport: (any ClientTransportSession)?,
-        expectedSessionToken: UUID
+        hostPublicKeyHex: String?,
+        expectedSessionToken: UUID?
     ) -> Task<Void, Never> {
-        let previousTeardown = pendingTransportTeardownTask
+        let hostKey = hostPublicKeyHex ?? ""
+        let previousTeardown = pendingTransportTeardownsByHost[hostKey]?.task
         pendingTransportTeardownGeneration &+= 1
         let generation = pendingTransportTeardownGeneration
         let nextTeardown = Task { @MainActor [weak self] in
             await previousTeardown?.value
-            await self?.cancelClientFileDropForSessionEnd(expectedSessionToken: expectedSessionToken)
+            if let expectedSessionToken {
+                await self?.cancelClientFileDropForSessionEnd(expectedSessionToken: expectedSessionToken)
+            }
             await transport?.close()
-            if let self, self.pendingTransportTeardownGeneration == generation {
-                self.pendingTransportTeardownTask = nil
+            if let self, self.pendingTransportTeardownsByHost[hostKey]?.generation == generation {
+                self.pendingTransportTeardownsByHost[hostKey] = nil
             }
         }
-        pendingTransportTeardownTask = nextTeardown
+        pendingTransportTeardownsByHost[hostKey] = PendingTransportTeardown(
+            generation: generation,
+            task: nextTeardown
+        )
         return nextTeardown
     }
 
@@ -230,7 +272,8 @@ extension WorkspaceStore {
         let wasConnected = connectionState.isConnected
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
-        let droppedHostRecord = activeConnectedHostPublicKeyHex.flatMap { key in
+        let droppedHostKey = activeConnectedHostPublicKeyHex
+        let droppedHostRecord = droppedHostKey.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
         resetScrollTrackingForBlockedInput()
@@ -268,6 +311,7 @@ extension WorkspaceStore {
         resetClientProductivitySynchronouslyForSessionEnd()
         let teardownTask = enqueueSerializedTransportTeardown(
             transport: existing,
+            hostPublicKeyHex: droppedHostKey,
             expectedSessionToken: postTearDownToken
         )
         await teardownTask.value

@@ -194,7 +194,18 @@ extension WorkspaceStore {
         transport: any ClientTransportSession,
         token: UUID
     ) async -> Bool {
-        await transport.close()
+        guard activeSessionToken == token, activeConnectToken == token else {
+            await transport.close()
+            return false
+        }
+        let hostKey = activeConnectedHostPublicKeyHex
+        activeTransport = nil
+        let teardownTask = enqueueSerializedTransportTeardown(
+            transport: transport,
+            hostPublicKeyHex: hostKey,
+            expectedSessionToken: nil
+        )
+        await teardownTask.value
         guard activeSessionToken == token, activeConnectToken == token else {
             return false
         }
