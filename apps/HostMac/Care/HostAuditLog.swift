@@ -51,6 +51,42 @@ final class HostAuditLog: CareAuditLogging {
             .appendingPathComponent("care-audit", isDirectory: true)
     }
 
+    func reserveForRead(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        guard let doneBytes = encodeAttemptLine(attempt)?.count,
+              let refusalBytes = worstCaseReadRefusalByteCount(for: attempt)
+        else {
+            return nil
+        }
+        let neededBytes = max(doneBytes, refusalBytes)
+        guard neededBytes <= maxFileBytes else {
+            return nil
+        }
+        return state.withLock { reservation in
+            guard ensureAuditDirectoryLocked(),
+                  canRotateDestinationLocked(),
+                  let cleanSize = repairActiveFileTailLocked()
+            else {
+                return nil
+            }
+            let otherReserved = reservation.totalReservedBytes
+            let totalNeeded = neededBytes.saturatingAdd(otherReserved)
+            guard totalNeeded <= maxFileBytes else {
+                return nil
+            }
+            if cleanSize > 0, cleanSize.saturatingAdd(totalNeeded) > maxFileBytes {
+                guard reservation.reservedFinalBytesByToken.isEmpty, rotateLocked() else {
+                    return nil
+                }
+            }
+            guard verifyActiveFileWritableLocked(requiredHeadroomBytes: totalNeeded) else {
+                return nil
+            }
+            let token = CareAuditReservationToken()
+            reservation.reservedFinalBytesByToken[token.id] = neededBytes
+            return token
+        }
+    }
+
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         guard let lineData = encodeAttemptLine(attempt),
               let worstFinalBytes = worstCaseFinalRecordByteCount(for: attempt)
@@ -131,6 +167,38 @@ final class HostAuditLog: CareAuditLogging {
         state.withLock { _ in
             readEntriesLocked(from: rotatedFileURL) + readEntriesLocked(from: activeFileURL)
         }
+    }
+
+    private func worstCaseReadRefusalByteCount(for attempt: CareAuditAttempt) -> Int? {
+        let refusal = CareAuditAttempt(
+            deviceName: attempt.deviceName,
+            peerKeyFingerprint: attempt.peerKeyFingerprint,
+            sessionID: attempt.sessionID,
+            requestID: attempt.requestID,
+            previewID: attempt.previewID,
+            action: attempt.action,
+            paths: [],
+            denials: [CareAuditDenial(path: nil, reason: "refused_stale_preview")],
+            result: .refusedStalePreview
+        )
+        return encodeAttemptLine(refusal)?.count
+    }
+
+    private func verifyActiveFileWritableLocked(requiredHeadroomBytes: Int) -> Bool {
+        let fd = open(activeFileURL.path, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, mode_t(0o600))
+        guard fd >= 0 else {
+            return false
+        }
+        defer { close(fd) }
+        var fileStat = stat()
+        guard fstat(fd, &fileStat) == 0,
+              (fileStat.st_mode & S_IFMT) == S_IFREG,
+              fileStat.st_size >= 0,
+              fileStat.st_size <= maxFileBytes
+        else {
+            return false
+        }
+        return Int(fileStat.st_size).saturatingAdd(requiredHeadroomBytes) <= maxFileBytes
     }
 
     private func worstCaseFinalRecordByteCount(for attempt: CareAuditAttempt) -> Int? {

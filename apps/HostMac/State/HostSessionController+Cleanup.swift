@@ -105,8 +105,7 @@ extension HostSessionController {
         context: AuthorizedCareReplyContext,
         peer: CareSessionPeer
     ) async {
-        let auditOK = await recordCareAudit(summary, peer: peer)
-        guard auditOK else {
+        guard let reservation = await reserveCareAuditForRead(summary, peer: peer) else {
             await sendCareResult(
                 try? CareActionResult(
                     requestID: summary.requestID,
@@ -123,13 +122,9 @@ extension HostSessionController {
             grant: context.grant,
             expectedEpoch: context.expectedEpoch
         ) {
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: refusalStatus
-                ),
+            await refuseReservedConfirmAction(
+                makeCareRefusalSummary(from: summary, status: refusalStatus),
+                reservation: reservation,
                 peer: peer
             )
             return
@@ -145,7 +140,7 @@ extension HostSessionController {
             peer: peer,
             isAuthorized: { gate.isValid(grant, expectedEpoch: expectedEpoch) }
         )
-        if !sent {
+        guard sent else {
             if let preview = context.preview,
                care.previewLedger.latestPreview?.previewID == preview.previewID {
                 care.previewLedger.clear(forSession: peer.sessionID)
@@ -155,16 +150,27 @@ extension HostSessionController {
                 grant: grant,
                 expectedEpoch: expectedEpoch
             ) ?? .refusedViewOnly
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: status
-                ),
+            await refuseReservedConfirmAction(
+                makeCareRefusalSummary(from: summary, status: status),
+                reservation: reservation,
                 peer: peer
             )
+            return
         }
+        _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
+    }
+
+    private func makeCareRefusalSummary(
+        from summary: CareAuditSummary,
+        status: CareActionStatus
+    ) -> CareAuditSummary {
+        CareAuditSummary(
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(status))],
+            result: status
+        )
     }
 
     func executeConfirmedCleanup(

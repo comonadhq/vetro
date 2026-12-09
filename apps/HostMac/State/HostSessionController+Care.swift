@@ -335,6 +335,30 @@ extension HostSessionController {
         return ok
     }
 
+    func reserveCareAuditForRead(
+        _ summary: CareAuditSummary,
+        peer: CareSessionPeer
+    ) async -> CareAuditReservationToken? {
+        let attempt = CareAuditAttempt(
+            deviceName: peer.deviceName,
+            peerKeyFingerprint: peer.peerKeyFingerprint,
+            sessionID: peer.sessionID,
+            requestID: summary.requestID,
+            previewID: summary.previewID,
+            action: summary.action,
+            paths: summary.paths,
+            denials: summary.denials,
+            result: summary.result,
+            removedCount: summary.removedCount,
+            freedBytes: summary.freedBytes
+        )
+        let token = await care.auditWriter.reserveForRead(attempt)
+        if token == nil {
+            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+        }
+        return token
+    }
+
     @discardableResult
     func completeConfirmCareAudit(
         _ summary: CareAuditSummary,

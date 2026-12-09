@@ -183,6 +183,7 @@ struct CareAuditReservationToken: Equatable, Hashable, Sendable {
 
 protocol CareAuditLogging: Sendable {
     var protectedDirectoryPath: String { get }
+    func reserveForRead(_ attempt: CareAuditAttempt) -> CareAuditReservationToken?
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken?
     @discardableResult
     func completeConfirm(_ attempt: CareAuditAttempt, reservation: CareAuditReservationToken) -> Bool
@@ -201,6 +202,10 @@ final class InMemoryCareAuditLog: CareAuditLogging {
     ) {
         self.protectedDirectoryPath = protectedDirectoryPath
         self.now = now
+    }
+
+    func reserveForRead(_: CareAuditAttempt) -> CareAuditReservationToken? {
+        CareAuditReservationToken()
     }
 
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {

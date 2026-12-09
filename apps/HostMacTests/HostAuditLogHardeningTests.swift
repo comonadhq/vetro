@@ -253,6 +253,44 @@ extension HostAuditLogTests {
         #expect(log.reserveForConfirm(nextReserve) != nil)
     }
 
+    @Test("Read audit reservation writes zero entries upfront and commits one exact final result")
+    func readAuditReservationWritesZeroUpfrontAndCommitsExactFinalResult() throws {
+        let tempRoot = try makeTempAuditDir()
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let auditDir = tempRoot.appendingPathComponent("audit", isDirectory: true)
+        let log = HostAuditLog(
+            directoryURL: auditDir,
+            maxFileBytes: 1800,
+            now: { Date(timeIntervalSince1970: 1_796_700_000) }
+        )
+
+        let reqID = UUID()
+        let previewAttempt = makeAuditAttempt(
+            requestID: reqID,
+            action: .listApps,
+            paths: ["/Applications/Sketch.app"],
+            result: .done
+        )
+        let token = try #require(log.reserveForRead(previewAttempt))
+        #expect(log.readEntries().isEmpty)
+
+        let refusal = CareAuditAttempt(
+            deviceName: "Alex iPhone",
+            peerKeyFingerprint: "sha256:test",
+            sessionID: previewAttempt.sessionID,
+            requestID: reqID,
+            previewID: nil,
+            action: .listApps,
+            denials: [CareAuditDenial(path: nil, reason: "refused_view_only")],
+            result: .refusedViewOnly
+        )
+        #expect(log.completeConfirm(refusal, reservation: token) == true)
+        let entries = log.readEntries()
+        #expect(entries.count == 1)
+        #expect(entries.first?.requestID == reqID.uuidString)
+        #expect(entries.first?.result == "refused_view_only")
+    }
+
     private func makeTempAuditDir() throws -> URL {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-audit-harden-\(UUID().uuidString)", isDirectory: true)

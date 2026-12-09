@@ -72,6 +72,23 @@ private final class GatedCareAuditLog: CareAuditLogging {
         _ = releaseSemaphore.wait(timeout: .now() + .seconds(5))
     }
 
+    func reserveForRead(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
+        let (shouldGate, shouldFail) = state.withLock { current -> (Bool, Bool) in
+            let gate = current.gateAction == attempt.action && attempt.outcome == .status(.done)
+            if gate {
+                current.gateAction = nil
+            }
+            return (gate, current.failRecord)
+        }
+        if shouldGate {
+            notifyEnteredAndWaitForRelease()
+        }
+        if shouldFail {
+            return nil
+        }
+        return inner.reserveForRead(attempt)
+    }
+
     func reserveForConfirm(_ attempt: CareAuditAttempt) -> CareAuditReservationToken? {
         let shouldGate = state.withLock { current -> Bool in
             guard current.gateReserve else { return false }
@@ -189,6 +206,9 @@ struct HostCareAuthorityHardeningTests {
         #expect(result.requestID == req1)
         #expect(result.status == .refusedStalePreview)
         #expect(controller.care.previewLedger.latestPreview == nil)
+        let matchingEntries = auditLog.snapshot().filter { $0.requestID == req1.uuidString }
+        #expect(matchingEntries.count == 1)
+        #expect(matchingEntries.first?.result == "refused_stale_preview")
 
         await client.close()
         await controller.stopHosting()
@@ -253,7 +273,9 @@ struct HostCareAuthorityHardeningTests {
         #expect(result.requestID == listReq)
         #expect(result.action == .listApps)
         #expect(result.status == .refusedViewOnly)
-        #expect(auditLog.snapshot().filter { $0.requestID == listReq.uuidString }.count == 1)
+        let matchingEntries = auditLog.snapshot().filter { $0.requestID == listReq.uuidString }
+        #expect(matchingEntries.count == 1)
+        #expect(matchingEntries.first?.result == "refused_view_only")
 
         await client.close()
         await controller.stopHosting()
@@ -319,6 +341,7 @@ struct HostCareAuthorityHardeningTests {
         #expect(result.action == gatedAction)
         #expect(result.status == .refusedViewOnly)
         #expect(auditLog.snapshot().count == countBefore + 1)
+        #expect(auditLog.snapshot().last?.result == "refused_view_only")
     }
 
     private func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
