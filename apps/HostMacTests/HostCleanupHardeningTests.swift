@@ -21,21 +21,27 @@ private final class ThreadRecordingCareAuditLog: CareAuditLogging {
     }
 
     func reserveForConfirm(_: CareAuditAttempt) -> CareAuditReservationToken? {
-        if Thread.isMainThread { sawMainThreadOnReserve.withLock { $0 = true } }
+        if Thread.isMainThread {
+            sawMainThreadOnReserve.withLock { $0 = true }
+        }
         reserveCount.withLock { $0 += 1 }
         return CareAuditReservationToken()
     }
 
     @discardableResult
     func completeConfirm(_: CareAuditAttempt, reservation _: CareAuditReservationToken) -> Bool {
-        if Thread.isMainThread { sawMainThreadOnRecord.withLock { $0 = true } }
+        if Thread.isMainThread {
+            sawMainThreadOnRecord.withLock { $0 = true }
+        }
         recordCount.withLock { $0 += 1 }
         return true
     }
 
     @discardableResult
     func record(_: CareAuditAttempt) -> Bool {
-        if Thread.isMainThread { sawMainThreadOnRecord.withLock { $0 = true } }
+        if Thread.isMainThread {
+            sawMainThreadOnRecord.withLock { $0 = true }
+        }
         recordCount.withLock { $0 += 1 }
         return true
     }

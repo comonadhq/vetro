@@ -347,7 +347,9 @@ struct HostCareAuthorityHardeningTests {
 
         try await HostCleanupTestSupport.sendControl(.listCareApps(requestID: listReq), on: client)
         let reply = try await receiveControl(on: client)
-        if case .careAppList = reply {} else { Issue.record("Expected careAppList, got \(reply)") }
+        if case .careAppList = reply {} else {
+            Issue.record("Expected careAppList, got \(reply)")
+        }
 
         let deadline = ContinuousClock.now + .seconds(3)
         while controller.lastError == nil, ContinuousClock.now < deadline {

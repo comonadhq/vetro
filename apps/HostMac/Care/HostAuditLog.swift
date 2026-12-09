@@ -328,7 +328,9 @@ private extension HostAuditLog {
                     off_t(startOffset + offset)
                 )
                 if written < 0 {
-                    if errno == EINTR { continue }
+                    if errno == EINTR {
+                        continue
+                    }
                     return false
                 }
                 if written == 0 {
@@ -350,10 +352,14 @@ private extension HostAuditLog {
             while totalRead < byteCount {
                 let count = Darwin.pread(fd, base.advanced(by: totalRead), byteCount - totalRead, off_t(totalRead))
                 if count < 0 {
-                    if errno == EINTR { continue }
+                    if errno == EINTR {
+                        continue
+                    }
                     return false
                 }
-                if count == 0 { break }
+                if count == 0 {
+                    break
+                }
                 totalRead += count
             }
             return totalRead == byteCount

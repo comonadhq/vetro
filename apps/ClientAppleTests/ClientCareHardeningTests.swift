@@ -206,7 +206,9 @@ extension ClientCareTests {
 
         let sent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(!sent.contains { msg in
-            if case .cancelCarePreview = msg { return true }
+            if case .cancelCarePreview = msg {
+                return true
+            }
             return false
         })
 
@@ -264,7 +266,9 @@ extension ClientCareTests {
 
         let sent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(!sent.contains { msg in
-            if case .cancelCarePreview = msg { return true }
+            if case .cancelCarePreview = msg {
+                return true
+            }
             return false
         })
 

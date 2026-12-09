@@ -308,6 +308,10 @@
       "obligation": "UNINSTALL-1"
     },
     {
+      "path": "apps/HostMacTests/HostPowerControlTests.swift",
+      "obligation": "CARE-1"
+    },
+    {
       "path": "apps/HostMacTests/HostSettingsPaneTests.swift",
       "obligation": "UNINSTALL-1"
     },

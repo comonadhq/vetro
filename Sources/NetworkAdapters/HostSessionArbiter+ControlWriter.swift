@@ -91,7 +91,9 @@ extension HostSessionArbiter {
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else { throw .connectionClosed }
-        if let authorization, !authorization.isAuthorized() { return false }
+        if let authorization, !authorization.isAuthorized() {
+            return false
+        }
         ensureControlWriter(for: sessionID)
         let result: Result<Bool, NetworkAdapterError> = await withCheckedContinuation { continuation in
             guard let current = activeConnection,
@@ -212,7 +214,9 @@ extension HostSessionArbiter {
                 lifetime: lifetime,
                 onTimeout: { [weak self] in await self?.terminateSession(sessionID, cause: .requestTimedOut) },
                 send: {
-                    if let authorization, !authorization.isAuthorized() { return }
+                    if let authorization, !authorization.isAuthorized() {
+                        return
+                    }
                     let sent: Bool
                     if let interceptor {
                         let box = Mutex(true)

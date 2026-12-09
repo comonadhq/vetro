@@ -130,7 +130,9 @@ extension HostSessionController {
             expectedEpoch: context.expectedEpoch,
             onRevoked: { status in
                 capturedRevocation.withLock { current in
-                    if current == nil { current = status }
+                    if current == nil {
+                        current = status
+                    }
                 }
             }
         )

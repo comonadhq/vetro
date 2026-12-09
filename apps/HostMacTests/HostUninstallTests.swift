@@ -199,12 +199,8 @@ struct HostUninstallTests {
             sessionID: UUID(),
             bundlePath: docApp.path
         )
-        var linkRefused = false
-        if case .failure = previewViaLink { linkRefused = true }
-        var targetRefused = false
-        if case .failure = previewViaTarget { targetRefused = true }
-        #expect(linkRefused)
-        #expect(targetRefused)
+        #expect((try? previewViaLink.get()) == nil)
+        #expect((try? previewViaTarget.get()) == nil)
     }
 
     @Test("Plain folders ending in .app and Apple-owned apps outside /System are refused")

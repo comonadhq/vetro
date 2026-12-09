@@ -264,10 +264,14 @@ extension CareFiles {
                 var compStat = stat()
                 let isSymlink = fstatat(currentFD, component, &compStat, AT_SYMLINK_NOFOLLOW) == 0
                     && (compStat.st_mode & S_IFMT) == S_IFLNK
-                if ownsCurrent { close(currentFD) }
+                if ownsCurrent {
+                    close(currentFD)
+                }
                 return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
             }
-            if ownsCurrent { close(currentFD) }
+            if ownsCurrent {
+                close(currentFD)
+            }
             currentFD = nextFD
             ownsCurrent = true
         }

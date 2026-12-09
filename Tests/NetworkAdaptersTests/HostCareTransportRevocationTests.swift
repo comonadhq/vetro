@@ -97,7 +97,9 @@ struct HostCareTransportRevocationTests {
         await fixture.arbiter.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
             writeEntered.set()
             await releaseWrite.wait()
-            if failWithSocketError { throw .connectionClosed }
+            if failWithSocketError {
+                throw .connectionClosed
+            }
             try await proceed()
         }
 

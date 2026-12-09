@@ -270,7 +270,9 @@ private extension HostArbiterSleepGuardTests {
         }
 
         func waitUntilEntered(timeout: Duration) async -> Bool {
-            if entered { return true }
+            if entered {
+                return true
+            }
             let deadline = ContinuousClock.now + timeout
             while !entered, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(5))
@@ -326,7 +328,9 @@ private extension HostArbiterSleepGuardTests {
             port: port
         )
         await arbiter.setFrameHandler { sessionID, action, _ in
-            if case .acceptControl(.hello) = action { harness.negotiated.withLock { _ = $0.insert(sessionID) } }
+            if case .acceptControl(.hello) = action {
+                harness.negotiated.withLock { _ = $0.insert(sessionID) }
+            }
         }
         return harness
     }

@@ -31,7 +31,9 @@ extension HostUninstallTests {
         let completedInTime = finished.withLock { $0 }
         if !completedInTime {
             let unblocker = Darwin.open(plistPath, O_WRONLY | O_NONBLOCK)
-            if unblocker >= 0 { Darwin.close(unblocker) }
+            if unblocker >= 0 {
+                Darwin.close(unblocker)
+            }
         }
         let meta = await task.value
         #expect(completedInTime)
