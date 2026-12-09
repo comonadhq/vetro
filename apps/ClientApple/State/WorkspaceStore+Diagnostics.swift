@@ -3,6 +3,20 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+struct InitialRouteSelectionSnapshot {
+    let preferRemoteOverLocalNetwork: Bool
+    let discoveredHosts: [DiscoveredLocalHost]
+}
+
+struct TransportOpenRequest {
+    let transport: TailnetPathTransportSession
+    let record: PairedHostRecord
+    let hostKey: NoisePublicKey
+    let preferredRoute: TransportRoute?
+    let routeSelection: InitialRouteSelectionSnapshot
+    let token: UUID
+}
+
 extension WorkspaceStore {
     func runConnectionCheck(
         for host: PairedHostRecord,
@@ -135,7 +149,8 @@ extension WorkspaceStore {
 
     func validatePreDialTierAccess(
         record: PairedHostRecord,
-        preferredRoute: TransportRoute?
+        preferredRoute: TransportRoute?,
+        routeSelection: InitialRouteSelectionSnapshot
     ) throws {
         if let preferredRoute {
             if case let .needsPersonal(denial) = access(to: record, over: preferredRoute) {
@@ -144,10 +159,10 @@ extension WorkspaceStore {
             }
             return
         }
-        let preferRemote = preferRemoteOverLocalNetwork
+        let preferRemote = routeSelection.preferRemoteOverLocalNetwork
         let fingerprint = String(record.publicKeyHex.prefix(16))
         if !preferRemote,
-           discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
+           routeSelection.discoveredHosts.contains(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             return
         }
         let candidateRoutes = ClientRouteDialer.initialDialCandidateRoutes(
@@ -255,26 +270,23 @@ extension WorkspaceStore {
     }
 
     func openTransportConnection(
-        transport: TailnetPathTransportSession,
-        record: PairedHostRecord,
-        hostKey: NoisePublicKey,
-        preferredRoute: TransportRoute?,
-        token: UUID
+        _ request: TransportOpenRequest
     ) async throws -> (sas: String, route: TransportRoute) {
-        let dialer = makeRouteDialer(dials: transport.dials)
+        let dialer = makeRouteDialer(dials: request.transport.dials)
+        let token = request.token
         let context = InitialDialContext(
-            transport: transport,
-            record: record,
-            hostKey: hostKey,
-            preferredRoute: preferredRoute,
-            discoveredHosts: discoveredHosts,
-            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
+            transport: request.transport,
+            record: request.record,
+            hostKey: request.hostKey,
+            preferredRoute: request.preferredRoute,
+            discoveredHosts: request.routeSelection.discoveredHosts,
+            preferRemoteOverLocalNetwork: request.routeSelection.preferRemoteOverLocalNetwork,
             isActive: { [weak self] in
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token
                 }
             },
-            hostAllowance: liveHostAllowance(forHostPublicKeyHex: record.publicKeyHex)
+            hostAllowance: liveHostAllowance(forHostPublicKeyHex: request.record.publicKeyHex)
         )
         let dialTask = Task<(sas: String, route: TransportRoute), Error> {
             try await dialer.dialInitialConnection(context: context)
@@ -287,10 +299,10 @@ extension WorkspaceStore {
         }
         do {
             let dialed = try await dialTask.value
-            await transport.dials.end()
+            await request.transport.dials.end()
             return dialed
         } catch {
-            await transport.dials.end()
+            await request.transport.dials.end()
             throw error
         }
     }

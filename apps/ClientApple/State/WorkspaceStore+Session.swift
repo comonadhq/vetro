@@ -32,7 +32,15 @@ extension WorkspaceStore {
         guard canProceed else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
-        try validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
+        let routeSelection = InitialRouteSelectionSnapshot(
+            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
+            discoveredHosts: discoveredHosts
+        )
+        try validatePreDialTierAccess(
+            record: record,
+            preferredRoute: preferredRoute,
+            routeSelection: routeSelection
+        )
         cancelFailover()
         let token = UUID()
         operationState = .connecting
@@ -57,35 +65,45 @@ extension WorkspaceStore {
             return
         }
         let prepared = try preparePendingConnection(for: record, token: token)
+        let openRequest = TransportOpenRequest(
+            transport: prepared.transport,
+            record: record,
+            hostKey: prepared.hostKey,
+            preferredRoute: preferredRoute,
+            routeSelection: routeSelection,
+            token: token
+        )
+        handedOffToReceiveLoop = try await dialAndFinishConnection(openRequest)
+    }
+
+    private func dialAndFinishConnection(_ request: TransportOpenRequest) async throws -> Bool {
         let handshakeResult: (sas: String, route: TransportRoute)
         do {
-            handshakeResult = try await openTransportConnection(
-                transport: prepared.transport,
-                record: record,
-                hostKey: prepared.hostKey,
-                preferredRoute: preferredRoute,
-                token: token
-            )
+            handshakeResult = try await openTransportConnection(request)
         } catch {
-            let wasCurrentAttempt = await handleConnectFailure(error, transport: prepared.transport, token: token)
+            let wasCurrentAttempt = await handleConnectFailure(
+                error,
+                transport: request.transport,
+                token: request.token
+            )
             guard wasCurrentAttempt else {
-                return
+                return false
             }
             throw error
         }
 
-        guard activeSessionToken == token, activeConnectToken == token else {
-            await prepared.transport.close()
-            return
+        guard activeSessionToken == request.token, activeConnectToken == request.token else {
+            await request.transport.close()
+            return false
         }
         let draft = ConnectedSessionDraft(
-            record: record,
-            transport: prepared.transport,
-            token: token,
+            record: request.record,
+            transport: request.transport,
+            token: request.token,
             sas: handshakeResult.sas,
             route: handshakeResult.route
         )
-        handedOffToReceiveLoop = try await finishDialedConnection(draft)
+        return try await finishDialedConnection(draft)
     }
 
     private func finishDialedConnection(_ draft: ConnectedSessionDraft) async throws -> Bool {

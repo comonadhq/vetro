@@ -223,7 +223,52 @@ struct WorkspaceStoreConnectHardeningTests {
         await store.disconnect(reason: "test cleanup")
     }
 
-    private func makeStore(
+    @Test("Path change to cellular during teardown keeps the preflight route selection snapshot")
+    func pathChangeDuringTeardownKeepsPreflightRouteSelectionSnapshot() async throws {
+        let closeGate = LifecycleGate()
+        let firstTransport = try GatedCloseSessionTransport(hostName: "Host A", closeGate: closeGate)
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Host B", priorTransport: firstTransport)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let freeAdapter = StoreKitEntitlementAdapter(
+            entitlementMode: .storeKitManaged,
+            billingClient: CountingStoreKitClient()
+        )
+        let store = makeStore(
+            keychain: keychain,
+            hostStore: hostStore,
+            transports: [firstTransport, secondTransport],
+            entitlementAdapter: freeAdapter
+        )
+        await store.refreshEntitlement()
+        let hostA = makeHost("Host A", endpoints: ["lan://127.0.0.1:54321"])
+        let hostB = makeHost("Host B", endpoints: ["lan://192.168.1.20:54321", "cf://host-b.example.com"])
+        try await hostStore.saveHost(hostA)
+        try await hostStore.saveHost(hostB)
+        await store.loadPairedHosts()
+
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .wifi)
+        try await store.connect(to: hostA)
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        let switchTask = Task { @MainActor in
+            try await store.connect(to: hostB)
+        }
+        await closeGate.waitUntilEntered()
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
+        await closeGate.release()
+
+        try await switchTask.value
+        try await waitUntilMainActor { store.connectionState.isConnected }
+        #expect(store.activeConnectedHostPublicKeyHex == hostB.publicKeyHex)
+        #expect(store.activeTransportRoute == .localNetwork(host: "192.168.1.20", port: 54321))
+        #expect(store.upgradePromptReason == nil)
+        await store.disconnect(reason: "test cleanup")
+    }
+}
+
+private extension WorkspaceStoreConnectHardeningTests {
+    func makeStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,
         transports: [any ClientTransportSession],
@@ -248,7 +293,7 @@ struct WorkspaceStoreConnectHardeningTests {
         )
     }
 
-    private func makeHost(_ name: String, endpoints: [String]) -> PairedHostRecord {
+    func makeHost(_ name: String, endpoints: [String]) -> PairedHostRecord {
         PairedHostRecord(
             hostName: name,
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
@@ -258,7 +303,7 @@ struct WorkspaceStoreConnectHardeningTests {
         )
     }
 
-    private func runBounded(timeout: Duration, operation: @escaping @MainActor () async -> Void) async -> Bool {
+    func runBounded(timeout: Duration, operation: @escaping @MainActor () async -> Void) async -> Bool {
         let opTask = Task { @MainActor in
             await operation()
         }
@@ -285,7 +330,7 @@ struct WorkspaceStoreConnectHardeningTests {
         return completed
     }
 
-    private func waitUntilMainActor(
+    func waitUntilMainActor(
         timeout: Duration = .seconds(3),
         condition: @MainActor () -> Bool
     ) async throws {
