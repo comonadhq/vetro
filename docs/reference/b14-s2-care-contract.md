@@ -19,7 +19,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Each record stores timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords. It opens files with `O_NONBLOCK` and `O_NOFOLLOW` and examines them as regular files.
 - Before rotation or append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
-- Non-mutating attempts (list, preview, cancel, and pre-reservation refusals) write 1 entry. If that write fails, the Host sends `.failed` and sends no preview or app list.
+- Non-mutating attempts (list, preview, cancel, and pre-reservation refusals) write 1 entry with the final result. Each list or preview reserves audit space first. If reservation fails, the Host sends `.failed` and sends no preview or app list.
 - Confirmed mutations reserve a durable `fsync` `"started"` entry first and return a Host-issued `CareAuditReservationToken`. The reservation holds headroom for JSON-encoded recovery paths and blocks rotation while pending.
 - A post-reservation refusal consumes the token, writes 2 entries (`"started"` and the refusal), and removes nothing. This covers revoked authority and delete-time target checks.
 - If rotation or reservation fails, the Host refuses the mutation. If the final append fails later (disk full or external permission loss), the Host releases the token, sets `lastError`, and returns `.failed`. The `"started"` record stays on disk.
@@ -46,7 +46,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `HostUninstall` requires a matching Applications root before it reads candidate paths (`apps/HostMac/Care/HostUninstall+Scanning.swift`, `apps/HostMac/Care/HostUninstall.swift`).
 - It lists apps under one 5-second and 60 KiB cap, and previews one bundle with kept-data labels and `CarePartialSizeReason` (`apps/HostMac/State/HostSessionController+Uninstall.swift`).
 - On confirm, `HostUninstall` re-checks open-app state, staged bundle identity, metadata, and policy, moves only that bundle to the Trash, and records 0 freed bytes.
-- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. It re-checks the monotonic confirm grant and preview generation after audit waits before it records or sends previews or app lists. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
+- `HostSessionController+Care` refuses care actions in view-only, forced view-only, and pre-handshake states. It checks the confirm grant and preview generation after audit waits and inside the `HostSessionArbiter` control writer before it sends a preview or app list. Each refusal echoes the requested `CareOperationKind` (`Sources/NetworkAdapters/PreNegotiationCareRejection.swift`, `Sources/NetworkAdapters/HostSessionArbiter+Termination.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - It clears pending previews and bumps the confirm generation on Session end or view-only switch.
 
 ## Client care sheets and Host App Management row
