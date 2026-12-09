@@ -3,10 +3,10 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import NetworkAdapters
 import SwiftUI
 import Testing
 import TransportCore
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @MainActor
@@ -161,5 +161,66 @@ struct HostCloudflareSignInEdgeTests {
         }.frame(width: 640))
         #expect(rendered.contains("Sign Out"))
         #expect(rendered.contains("Protect with Cloudflare Access"))
+    }
+
+    @Test("Failing older sign-in cleanup never overwrites a newer browser sign-in attempt")
+    func failingOlderSignInCleanupNeverOverwritesNewerBrowserSignIn() async throws {
+        let keychain = RecordingCFKeychainBackend()
+        let configStore = HostCloudflareConfigStore(backend: keychain)
+        let runner = StubHostCloudflaredRunner(stderrLines: [])
+        let failGate = HostTestPauseGate()
+        let secondSignInGate = HostTestPauseGate()
+        let supervisor = CloudflaredSupervisor(
+            binaryProvider: FailingGatedBinaryProvider(gate: failGate),
+            processRunner: runner,
+            clock: { 1_800_000_000 }
+        )
+        let provisioned = try makeSampleProvisionedTunnel(
+            tunnelID: "cccc3333-4444-5555-6666-777788889999",
+            accountTag: "acct-s14b",
+            secretByte: 0x41
+        )
+        let secondURL = try #require(URL(string: "https://dash.cloudflare.com/argotunnel?attempt=2"))
+        let provisioner = TwoAttemptSignInProvisioner(
+            firstResult: provisioned,
+            secondURL: secondURL,
+            secondGate: secondSignInGate
+        )
+        let controller = try makeSignInController(
+            runner: runner,
+            configStore: configStore,
+            provisioner: provisioner,
+            supervisor: supervisor
+        )
+        try await controller.startHosting()
+        defer { Task { await controller.stopHosting() } }
+
+        let firstSignIn = Task { @MainActor in
+            await controller.signInToCloudflare(loopbackPort: 0)
+        }
+        await failGate.waitUntilPaused()
+        let activeWS = try #require(controller.dualWebSocketServer)
+        let arbiter = try #require(controller.sessionArbiter)
+        let closeGate = HostTestPauseGate()
+        _ = await arbiter.trackAcceptedChannel(
+            BlockingCloseWireChannel(gate: closeGate),
+            listenerID: activeWS.listenerID
+        )
+
+        await failGate.release()
+        await closeGate.waitUntilPaused()
+
+        let secondSignIn = Task { @MainActor in
+            await controller.signInToCloudflare(loopbackPort: 0)
+        }
+        await secondSignInGate.waitUntilPaused()
+        await closeGate.release()
+        await firstSignIn.value
+
+        #expect(controller.cloudflareState.signInState == .awaitingBrowserSignIn(signInURL: secondURL))
+        #expect(controller.errorMessage(in: .tunnel) == nil)
+        controller.cancelCloudflareSignIn()
+        await secondSignInGate.release()
+        await secondSignIn.value
     }
 }

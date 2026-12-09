@@ -3,9 +3,9 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import NetworkAdapters
 import Synchronization
 import TransportCore
+@testable import NetworkAdapters
 @testable import VetroHost
 
 func makeSampleProvisionedTunnel(
@@ -191,4 +191,64 @@ final class FirstCallGatedBinaryProvider: CloudflaredBinaryProviding, @unchecked
         }
         return URL(fileURLWithPath: "/usr/bin/true")
     }
+}
+
+struct FailingGatedBinaryProvider: CloudflaredBinaryProviding {
+    let gate: HostTestPauseGate
+
+    func resolveBinaryURL() async throws(NetworkAdapterError) -> URL {
+        await gate.pauseOnce()
+        throw .cloudflaredUnavailable("simulated launch failure")
+    }
+}
+
+final class TwoAttemptSignInProvisioner: CloudflaredSignInProvisioning, @unchecked Sendable {
+    private let firstResult: CloudflareProvisionedTunnel
+    private let secondURL: URL
+    private let secondGate: HostTestPauseGate
+    private let calls = Mutex<Int>(0)
+
+    init(firstResult: CloudflareProvisionedTunnel, secondURL: URL, secondGate: HostTestPauseGate) {
+        self.firstResult = firstResult
+        self.secondURL = secondURL
+        self.secondGate = secondGate
+    }
+
+    func signInAndProvision(
+        preferredSubdomain _: CloudflareTunnelName,
+        onSignInURL: @escaping @Sendable (URL) async -> Void,
+        onPhaseChange: @escaping @Sendable (CloudflareSignInState) async -> Void
+    ) async throws(CloudflareSignInFailure) -> CloudflareProvisionedTunnel {
+        let attempt = calls.withLock { value -> Int in
+            value += 1
+            return value
+        }
+        if attempt == 1 {
+            await onPhaseChange(.provisioningTunnel)
+            return firstResult
+        }
+        await onSignInURL(secondURL)
+        await onPhaseChange(.awaitingBrowserSignIn(signInURL: secondURL))
+        await secondGate.pauseOnce()
+        throw .signInCancelled
+    }
+}
+
+final class BlockingCloseWireChannel: HostSessionWireChannel, @unchecked Sendable {
+    let gate: HostTestPauseGate
+
+    init(gate: HostTestPauseGate) {
+        self.gate = gate
+    }
+
+    func sendHandshakeBytes(_: Data) async throws(NetworkAdapterError) {}
+    func readHandshakeConfirmation() async throws(NetworkAdapterError) -> Data { Data() }
+    func sendEncryptedFrame(
+        _: Data,
+        performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
+    ) async throws(NetworkAdapterError) -> Bool { true }
+    func readEncryptedFrame() async throws(NetworkAdapterError) -> Data { Data() }
+    func setDisconnectHandler(_: (@Sendable () -> Void)?) async {}
+    func close() async { await gate.pauseOnce() }
+    func closeGracefully() async { await close() }
 }

@@ -476,16 +476,19 @@ extension HostSessionController {
         error: NetworkAdapterError
     ) async {
         await cloudflaredSupervisor?.stop(minimumEpoch: startEpoch)
-        if let attemptID, !isSignInAttemptCurrent(attemptID) {
-            if dualWebSocketServer === wsServer {
-                dualWebSocketServer = nil
-            }
-            await wsServer.stop()
+        if dualWebSocketServer === wsServer {
+            dualWebSocketServer = nil
+        }
+        await wsServer.stop()
+        let isAttemptStillCurrent = if let attemptID {
+            isSignInAttemptCurrent(attemptID)
+        } else {
+            cloudflareSignInAttemptID == nil
+        }
+        guard isAttemptStillCurrent, isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
             return
         }
-        await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
-        if isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch {
-            cloudflareState.signInState = .failed(.tunnelStartFailed)
-        }
+        lastError = HostErrorNotice(area: .tunnel, message: "\(error)")
+        cloudflareState.signInState = .failed(.tunnelStartFailed)
     }
 }
