@@ -23,11 +23,12 @@ extension HostUninstall {
             }
             let entryPath = CarePathNormalizer.join(rootPath, name)
             if name.lowercased().hasSuffix(".app") {
-                if let inspected = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline) {
-                    descriptors.append(inspected.descriptor)
-                    if inspected.didHitTimeLimit {
-                        didHitTimeLimit = true
-                    }
+                let inspected = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline)
+                if let descriptor = inspected.descriptor {
+                    descriptors.append(descriptor)
+                }
+                if inspected.didHitTimeLimit {
+                    didHitTimeLimit = true
                 }
             } else if scanSubfolder(entryPath, rootPath: rootPath, deadline: deadline, descriptors: &descriptors) {
                 didHitTimeLimit = true
@@ -62,11 +63,12 @@ extension HostUninstall {
                 return
             }
             let bundlePath = CarePathNormalizer.join(folderPath, name)
-            if let inspected = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline) {
-                descriptors.append(inspected.descriptor)
-                if inspected.didHitTimeLimit {
-                    didHitTimeLimit = true
-                }
+            let inspected = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline)
+            if let descriptor = inspected.descriptor {
+                descriptors.append(descriptor)
+            }
+            if inspected.didHitTimeLimit {
+                didHitTimeLimit = true
             }
         }
         if case .success(true) = result {
@@ -79,9 +81,12 @@ extension HostUninstall {
         at bundlePath: String,
         rootPath: String,
         deadline: ContinuousClock.Instant
-    ) -> (descriptor: InstalledAppDescriptor, didHitTimeLimit: Bool)? {
+    ) -> (descriptor: InstalledAppDescriptor?, didHitTimeLimit: Bool) {
         let attrsResult = files.attributes(at: bundlePath, withinRoot: rootPath)
         let metadata = files.readAppBundleMetadata(at: bundlePath, deadline: deadline, now: now)
+        if metadata.didHitTimeLimit {
+            return (nil, true)
+        }
         let denialReason: CareDenialReason?
         let sizeBytes: UInt64
         var didHitTimeLimit = false
@@ -114,7 +119,7 @@ extension HostUninstall {
             sizeBytes: sizeBytes,
             denialReason: denialReason
         ) else {
-            return nil
+            return (nil, didHitTimeLimit)
         }
         return (descriptor, didHitTimeLimit)
     }
@@ -145,6 +150,13 @@ extension HostUninstall {
             return .failure(HostUninstallRefusal(status: Self.status(for: reason), reason: reason, path: bundlePath))
         case let .success(attrs):
             let metadata = files.readAppBundleMetadata(at: bundlePath, deadline: deadline, now: now)
+            if metadata.didHitTimeLimit {
+                return .failure(HostUninstallRefusal(
+                    status: Self.status(for: .walkTimedOut),
+                    reason: .walkTimedOut,
+                    path: bundlePath
+                ))
+            }
             let candidate = makeUninstallCandidate(
                 from: attrs,
                 metadata: metadata,

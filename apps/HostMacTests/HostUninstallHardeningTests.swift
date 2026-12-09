@@ -235,4 +235,37 @@ extension HostUninstallTests {
         #expect(cleanSize.hadReadError == false)
         #expect(cleanSize.partialReason == nil)
     }
+
+    @Test("Metadata scan reaching the deadline reports walkTimedOut instead of notAppBundle")
+    func metadataScanTimeoutReportsWalkTimedOut() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let start = ContinuousClock.now
+        let ticks = Mutex(0)
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: StubRunningApplicationsPort(),
+            walkTimeLimit: .seconds(5),
+            now: {
+                let count = ticks.withLock { value -> Int in
+                    value += 1
+                    return value
+                }
+                return count <= 2 ? start : start + .seconds(10)
+            }
+        )
+
+        let previewResult = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.sketchApp.path
+        )
+        guard case let .failure(refusal) = previewResult else {
+            Issue.record("Expected walkTimedOut refusal, got \(previewResult)")
+            return
+        }
+        #expect(refusal.reason == .walkTimedOut)
+    }
 }

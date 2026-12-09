@@ -157,7 +157,12 @@ struct CareFiles: CareFilePort {
     ) -> CareAppBundleMetadata {
         let fallbackName = URL(fileURLWithPath: bundlePath).deletingPathExtension().lastPathComponent
         if let deadline, now() >= deadline {
-            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: true
+            )
         }
         guard let bundleParts = CarePathNormalizer.components(of: bundlePath),
               case let .success(contentsFD) = Self.openDirectoryNoFollow(components: bundleParts + ["Contents"])
@@ -323,13 +328,28 @@ extension CareFiles {
         deadline: ContinuousClock.Instant? = nil,
         now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) -> CareAppBundleMetadata {
-        guard let data = readBoundedInfoPlist(inContentsFD: contentsFD, deadline: deadline, now: now),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else {
+        let data: Data
+        switch readBoundedInfoPlist(inContentsFD: contentsFD, deadline: deadline, now: now) {
+        case let .success(readData):
+            data = readData
+        case let .failure(reason):
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: reason == .walkTimedOut
+            )
+        }
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
         }
         if let deadline, now() >= deadline {
-            return CareAppBundleMetadata(name: fallbackName, bundleID: nil, isValidAppBundle: false)
+            return CareAppBundleMetadata(
+                name: fallbackName,
+                bundleID: nil,
+                isValidAppBundle: false,
+                didHitTimeLimit: true
+            )
         }
         let displayName = (plist["CFBundleDisplayName"] as? String)
             ?? (plist["CFBundleName"] as? String)
@@ -373,13 +393,13 @@ extension CareFiles {
         inContentsFD contentsFD: Int32,
         deadline: ContinuousClock.Instant? = nil,
         now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
-    ) -> Data? {
+    ) -> Result<Data, CareDenialReason> {
         if let deadline, now() >= deadline {
-            return nil
+            return .failure(.walkTimedOut)
         }
         let plistFD = openat(contentsFD, "Info.plist", O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard plistFD >= 0 else {
-            return nil
+            return .failure(.notAppBundle)
         }
         defer { close(plistFD) }
 
@@ -389,37 +409,37 @@ extension CareFiles {
               plistStat.st_size > 0,
               plistStat.st_size <= maxInfoPlistBytes
         else {
-            return nil
+            return .failure(.notAppBundle)
         }
         let expectedSize = Int(plistStat.st_size)
         var buffer = Data(count: expectedSize)
         var totalRead = 0
-        let ok = buffer.withUnsafeMutableBytes { rawBuffer -> Bool in
+        let readFailure: CareDenialReason? = buffer.withUnsafeMutableBytes { rawBuffer in
             guard let base = rawBuffer.baseAddress else {
-                return false
+                return .notAppBundle
             }
             while totalRead < expectedSize {
                 if let deadline, now() >= deadline {
-                    return false
+                    return .walkTimedOut
                 }
                 let readCount = Darwin.read(plistFD, base.advanced(by: totalRead), expectedSize - totalRead)
                 if readCount < 0 {
                     if errno == EINTR {
                         continue
                     }
-                    return false
+                    return .notAppBundle
                 }
                 if readCount == 0 {
                     break
                 }
                 totalRead += readCount
             }
-            return totalRead > 0
+            return totalRead > 0 ? nil : .notAppBundle
         }
-        guard ok else {
-            return nil
+        if let readFailure {
+            return .failure(readFailure)
         }
-        return buffer.prefix(totalRead)
+        return .success(buffer.prefix(totalRead))
     }
 
     func walkDirectorySize(

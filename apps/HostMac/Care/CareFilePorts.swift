@@ -25,6 +25,19 @@ struct CareAppBundleMetadata: Equatable, Sendable {
     let name: String
     let bundleID: String?
     let isValidAppBundle: Bool
+    let didHitTimeLimit: Bool
+
+    init(
+        name: String,
+        bundleID: String?,
+        isValidAppBundle: Bool,
+        didHitTimeLimit: Bool = false
+    ) {
+        self.name = name
+        self.bundleID = bundleID
+        self.isValidAppBundle = isValidAppBundle
+        self.didHitTimeLimit = didHitTimeLimit
+    }
 }
 
 struct CareDirectorySizeResult: Equatable, Sendable {
