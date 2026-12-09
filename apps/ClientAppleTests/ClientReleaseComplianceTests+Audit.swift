@@ -348,10 +348,10 @@ extension ClientReleaseComplianceTests {
         )
 
         replace (
-        \texample.com/a => "example.com/fork" v1.1.0
+        \texample.com/a => "example.com/\\x66ork" v1.1.0
         \texample.com/b => example.com/fork v1.2.0
         \texample.com/c => `example.com/direct` v1.4.0
-        \texample.com/d => "example.com/same" v1.0.0
+        \texample.com/d => "example.com/\\u0073\\141\\U0000006de" v1.0.0
         \texample.com/e => example.com/same v1.0.0
         )
         """

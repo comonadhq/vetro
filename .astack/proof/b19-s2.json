@@ -56,6 +56,10 @@
       "obligation": "CLIENT-NOTICES-1"
     },
     {
+      "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+GoMod.swift",
+      "obligation": "CLIENT-NOTICES-1"
+    },
+    {
       "path": "apps/ClientApple/UI/Settings/ThirdPartyNoticeAudit+Parsing.swift",
       "obligation": "CLIENT-NOTICES-1"
     },
