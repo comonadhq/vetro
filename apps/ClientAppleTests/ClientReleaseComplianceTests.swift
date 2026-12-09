@@ -289,6 +289,33 @@ struct ClientReleaseComplianceTests {
         #expect(copyViolations.contains(expectedBilling))
         #expect(copyViolations.contains(expectedURL))
     }
+
+    @Test("go.mod parser handles tab-separated directives and effective replace metadata")
+    func goModParserHandlesTabRequireAndReplaceDirectives() {
+        let goMod = """
+        module github.com/comonadhq/vetro/tailnet
+
+        go\t1.27.4
+
+        require\texample.com/tabmod v1.2.3
+        require\texample.com/orig v1.0.0
+        require (
+        \texample.com/versioned v2.0.0
+        )
+
+        replace\texample.com/orig => example.com/fork v1.9.0
+        replace (
+        \texample.com/versioned v2.0.0 => example.com/versioned-fork v2.1.0
+        )
+        """
+        let parsed = ThirdPartyNoticeAudit.parseGoMod(goMod)
+        #expect(parsed.goVersion == "1.27.4")
+        #expect(parsed.modules["example.com/tabmod"] == "v1.2.3")
+        #expect(parsed.modules["example.com/fork"] == "v1.9.0")
+        #expect(parsed.modules["example.com/orig"] == nil)
+        #expect(parsed.modules["example.com/versioned-fork"] == "v2.1.0")
+        #expect(parsed.modules["example.com/versioned"] == nil)
+    }
 }
 
 private extension ClientReleaseComplianceTests {

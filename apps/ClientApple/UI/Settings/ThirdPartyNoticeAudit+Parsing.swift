@@ -19,39 +19,92 @@ private struct TargetDependencies {
     var packages: Set<String> = []
 }
 
+private enum GoModBlock {
+    case none
+    case require
+    case replace
+}
+
+private struct GoModReplaceRule {
+    let oldPath: String
+    let oldVersion: String?
+    let newPath: String
+    let newVersion: String?
+}
+
+private struct GoModParseState {
+    var goVersion: String?
+    var modules: [String: String] = [:]
+    var replacements: [GoModReplaceRule] = []
+    var block: GoModBlock = .none
+}
+
 extension ThirdPartyNoticeAudit {
     static func parseGoMod(_ contents: String) -> (goVersion: String?, modules: [String: String]) {
-        var goVersion: String?
-        var modules: [String: String] = [:]
-        var inRequireBlock = false
+        var state = GoModParseState()
 
         for rawLine in contents.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let withoutComment = rawLine.split(separator: "//", maxSplits: 1).first ?? ""
-            let line = withoutComment.trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.isEmpty {
+            let fields = withoutComment.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard let first = fields.first else {
                 continue
             }
-            if line.hasPrefix("go ") {
-                goVersion = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            if line == "require (" {
-                inRequireBlock = true
-                continue
-            }
-            if inRequireBlock {
-                if line == ")" {
-                    inRequireBlock = false
-                    continue
-                }
-                recordGoRequire(line, into: &modules)
-                continue
-            }
-            if line.hasPrefix("require ") {
-                recordGoRequire(String(line.dropFirst(8)), into: &modules)
+            if state.block != .none {
+                handleGoModBlockLine(first: first, fields: fields, state: &state)
+            } else {
+                handleGoModTopLevelLine(first: first, fields: fields, state: &state)
             }
         }
-        return (goVersion, modules)
+        applyGoReplacements(state.replacements, to: &state.modules)
+        return (state.goVersion, state.modules)
+    }
+
+    private static func handleGoModBlockLine(
+        first: String,
+        fields: [String],
+        state: inout GoModParseState
+    ) {
+        if first == ")" {
+            state.block = .none
+            return
+        }
+        switch state.block {
+        case .require:
+            recordGoRequireFields(fields, into: &state.modules)
+        case .replace:
+            if let rule = parseGoReplaceFields(fields) {
+                state.replacements.append(rule)
+            }
+        case .none:
+            break
+        }
+    }
+
+    private static func handleGoModTopLevelLine(
+        first: String,
+        fields: [String],
+        state: inout GoModParseState
+    ) {
+        switch first {
+        case "go":
+            if fields.count >= 2 {
+                state.goVersion = fields[1]
+            }
+        case "require":
+            if fields.count >= 2, fields[1] == "(" {
+                state.block = .require
+            } else {
+                recordGoRequireFields(Array(fields.dropFirst()), into: &state.modules)
+            }
+        case "replace":
+            if fields.count >= 2, fields[1] == "(" {
+                state.block = .replace
+            } else if let rule = parseGoReplaceFields(Array(fields.dropFirst())) {
+                state.replacements.append(rule)
+            }
+        default:
+            break
+        }
     }
 
     static func parseSwiftPackageGraph(
@@ -101,12 +154,40 @@ extension ThirdPartyNoticeAudit {
 }
 
 private extension ThirdPartyNoticeAudit {
-    static func recordGoRequire(_ line: String, into modules: inout [String: String]) {
-        let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
+    static func recordGoRequireFields(_ fields: [String], into modules: inout [String: String]) {
         guard fields.count >= 2, fields[0] != selfGoModulePath else {
             return
         }
         modules[fields[0]] = fields[1]
+    }
+
+    static func parseGoReplaceFields(_ fields: [String]) -> GoModReplaceRule? {
+        guard let arrowIndex = fields.firstIndex(of: "=>") else {
+            return nil
+        }
+        let lhs = Array(fields[..<arrowIndex])
+        let rhs = Array(fields[(arrowIndex + 1)...])
+        guard let oldPath = lhs.first, let newPath = rhs.first else {
+            return nil
+        }
+        let oldVersion = lhs.count >= 2 ? lhs[1] : nil
+        let newVersion = rhs.count >= 2 ? rhs[1] : nil
+        return GoModReplaceRule(oldPath: oldPath, oldVersion: oldVersion, newPath: newPath, newVersion: newVersion)
+    }
+
+    static func applyGoReplacements(_ replacements: [GoModReplaceRule], to modules: inout [String: String]) {
+        for rule in replacements {
+            guard let currentVersion = modules[rule.oldPath] else {
+                continue
+            }
+            if let requiredOld = rule.oldVersion, requiredOld != currentVersion {
+                continue
+            }
+            modules.removeValue(forKey: rule.oldPath)
+            if rule.newPath != selfGoModulePath {
+                modules[rule.newPath] = rule.newVersion ?? currentVersion
+            }
+        }
     }
 
     static func extractRemoteSwiftPackageURLs(from manifest: String) -> Set<String> {

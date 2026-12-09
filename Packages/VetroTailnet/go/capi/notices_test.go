@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -166,6 +165,49 @@ func TestAuditGoNoticeCoverageCatchesMissingAndMismatchedModules(t *testing.T) {
 	}
 	if got := auditGoNoticeCoverage(base, "1.27.4", goMod, bumpedLinked); len(got) == 0 {
 		t.Fatalf("expected failure when a linked module version changes")
+	}
+}
+
+func TestParseGoModHandlesTabRequireAndReplaceDirectives(t *testing.T) {
+	dir := t.TempDir()
+	modFile := filepath.Join(dir, "go.mod")
+	contents := "module example.com/test\n\n" +
+		"go\t1.27.4\n\n" +
+		"require\texample.com/tabmod v1.2.3\n" +
+		"require\texample.com/orig v1.0.0\n" +
+		"replace\texample.com/orig => example.com/fork v1.9.0\n"
+	if err := os.WriteFile(modFile, []byte(contents), 0o600); err != nil {
+		t.Fatalf("write temp go.mod: %v", err)
+	}
+	goVersion, modules, err := parseGoModFile(modFile)
+	if err != nil {
+		t.Fatalf("parseGoModFile failed: %v", err)
+	}
+	if goVersion != "1.27.4" {
+		t.Fatalf("goVersion = %q, want 1.27.4", goVersion)
+	}
+	if modules["example.com/tabmod"] != "v1.2.3" {
+		t.Fatalf("missing tab-separated require: got %v", modules)
+	}
+	if modules["example.com/fork"] != "v1.9.0" {
+		t.Fatalf("expected effective replacement example.com/fork v1.9.0, got %v", modules)
+	}
+	if _, hasOld := modules["example.com/orig"]; hasOld {
+		t.Fatalf("replaced module example.com/orig must not remain in effective map: %v", modules)
+	}
+
+	replaced := effectiveGoListModule(&goListModule{
+		Path:    "example.com/orig",
+		Version: "v1.0.0",
+		Dir:     "/old/dir",
+		Replace: &goListModule{
+			Path:    "example.com/fork",
+			Version: "v1.9.0",
+			Dir:     "/fork/dir",
+		},
+	})
+	if replaced.Path != "example.com/fork" || replaced.Version != "v1.9.0" || replaced.Dir != "/fork/dir" {
+		t.Fatalf("effectiveGoListModule returned %+v, want fork metadata", replaced)
 	}
 }
 
@@ -435,59 +477,80 @@ func normalizeNoticeText(text string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
-func parseGoModFile(path string) (string, map[string]string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", nil, err
-	}
-	defer file.Close()
+type goModEditJSON struct {
+	Go      string         `json:"Go"`
+	Require []goModRequire `json:"Require"`
+	Replace []goModReplace `json:"Replace"`
+}
 
-	var goVersion string
-	modules := make(map[string]string)
-	inRequireBlock := false
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if idx := strings.Index(line, "//"); idx >= 0 {
-			line = line[:idx]
-		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(line, "go ") {
-			goVersion = strings.TrimSpace(strings.TrimPrefix(line, "go "))
-			continue
-		}
-		if line == "require (" {
-			inRequireBlock = true
-			continue
-		}
-		if inRequireBlock {
-			if line == ")" {
-				inRequireBlock = false
-				continue
-			}
-			fields := strings.Fields(line)
-			if len(fields) >= 2 && fields[0] != selfModulePath {
-				modules[fields[0]] = fields[1]
-			}
-			continue
-		}
-		if strings.HasPrefix(line, "require ") {
-			fields := strings.Fields(strings.TrimPrefix(line, "require "))
-			if len(fields) >= 2 && fields[0] != selfModulePath {
-				modules[fields[0]] = fields[1]
-			}
-		}
+type goModRequire struct {
+	Path    string `json:"Path"`
+	Version string `json:"Version"`
+}
+
+type goModReplace struct {
+	Old goModRequire `json:"Old"`
+	New goModRequire `json:"New"`
+}
+
+func parseGoModFile(path string) (string, map[string]string, error) {
+	cmd := exec.Command("go", "mod", "edit", "-json", path)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", nil, fmt.Errorf("go mod edit -json %s: %v\n%s", path, err, string(out))
 	}
-	if err := scanner.Err(); err != nil {
-		return "", nil, err
+	var parsed goModEditJSON
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		return "", nil, fmt.Errorf("decode go mod edit json: %w", err)
 	}
-	if goVersion == "" {
+	if parsed.Go == "" {
 		return "", nil, fmt.Errorf("go directive not found in %s", path)
 	}
-	return goVersion, modules, nil
+	modules := make(map[string]string, len(parsed.Require))
+	for _, req := range parsed.Require {
+		if req.Path != "" && req.Path != selfModulePath {
+			modules[req.Path] = req.Version
+		}
+	}
+	for _, rep := range parsed.Replace {
+		currentVer, exists := modules[rep.Old.Path]
+		if !exists {
+			continue
+		}
+		if rep.Old.Version != "" && rep.Old.Version != currentVer {
+			continue
+		}
+		delete(modules, rep.Old.Path)
+		newPath := rep.New.Path
+		newVersion := rep.New.Version
+		if newVersion == "" {
+			newVersion = currentVer
+		}
+		if newPath != "" && newPath != selfModulePath {
+			modules[newPath] = newVersion
+		}
+	}
+	return parsed.Go, modules, nil
+}
+
+func effectiveGoListModule(mod *goListModule) *goListModule {
+	if mod == nil {
+		return nil
+	}
+	if mod.Replace != nil {
+		resolved := *mod.Replace
+		if resolved.Path == "" {
+			resolved.Path = mod.Path
+		}
+		if resolved.Version == "" {
+			resolved.Version = mod.Version
+		}
+		if resolved.Dir == "" {
+			resolved.Dir = mod.Dir
+		}
+		return &resolved
+	}
+	return mod
 }
 
 func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedGoModuleInfo, error) {
@@ -508,17 +571,18 @@ func listLinkedIOSGoModuleInfos(goRoot string, tags string) (map[string]*linkedG
 			} else if err != nil {
 				return nil, fmt.Errorf("decode go list json for ios/%s: %w", arch, err)
 			}
-			if pkg.Module == nil || pkg.Module.Path == "" || pkg.Module.Path == selfModulePath {
+			effective := effectiveGoListModule(pkg.Module)
+			if effective == nil || effective.Path == "" || effective.Path == selfModulePath {
 				continue
 			}
-			info := modules[pkg.Module.Path]
+			info := modules[effective.Path]
 			if info == nil {
 				info = &linkedGoModuleInfo{
-					Version:     pkg.Module.Version,
-					Dir:         pkg.Module.Dir,
+					Version:     effective.Version,
+					Dir:         effective.Dir,
 					PackageDirs: make(map[string]bool),
 				}
-				modules[pkg.Module.Path] = info
+				modules[effective.Path] = info
 			}
 			if pkg.Dir != "" {
 				info.PackageDirs[pkg.Dir] = true
