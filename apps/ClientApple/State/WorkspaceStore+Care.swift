@@ -339,6 +339,8 @@ extension WorkspaceStore {
             guard !productivity.care.isConfirming, activeID == expectedPreviewID else {
                 return false
             }
+        } else if productivity.care == ClientCareState() {
+            return false
         }
         let cancelTarget = pendingCancelTarget()
         advanceCareGeneration()

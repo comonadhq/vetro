@@ -271,6 +271,47 @@ extension ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Repeated closeCareSheet calls leave the first queued cancel intact")
+    func repeatedCloseCareSheetLeavesFirstQueuedCancelIntact() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+
+        let req = try #require(await store.openCleanupSheet())
+        let previewID = UUID()
+        let preview = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: req,
+            previewID: previewID,
+            path: "~/Library/Caches/com.example/double-close.bin",
+            sizeBytes: 512
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == previewID
+        }
+
+        await transport.holdNextSend()
+        let blocker = Task { await store.sendControlMessage(.ping(timestampMs: 21)) }
+        try await ClientCareTestSupport.waitUntilCareCondition { await transport.isHoldingSend }
+
+        let firstClose = Task { await store.closeCareSheet(expectedPreviewID: previewID) }
+        await Task.yield()
+        let secondClose = await store.closeCareSheet()
+        #expect(secondClose == false)
+
+        await transport.releaseHeldSend()
+        _ = await blocker.value
+        #expect(await firstClose.value == true)
+
+        let sent = await ClientCareTestSupport.sentControlMessages(on: transport)
+        #expect(sent.contains { msg in
+            if case let .cancelCarePreview(_, id, kind) = msg {
+                return id == previewID && kind == .cleanup
+            }
+            return false
+        })
+
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("Failed confirm send renders the error banner beside the retained preview in both care sheets")
     func failedConfirmSendShowsErrorBannerBesideRetainedPreview() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
