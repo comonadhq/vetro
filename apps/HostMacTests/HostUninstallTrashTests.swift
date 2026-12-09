@@ -262,4 +262,44 @@ extension HostUninstallTests {
         }
         #expect(fm.fileExists(atPath: movedOutside.appendingPathComponent("VendorTool.app").path))
     }
+
+    @Test("Parent directory moved outside Applications before Trash collision retry refuses and restores")
+    func parentMoveOutsideApplicationsBeforeTrashCollisionRetryRefusesAndRestores() throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let fm = FileManager.default
+        let nestedDir = fixture.appsDir.appendingPathComponent("RetryVendor", isDirectory: true)
+        try fm.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let nestedApp = try createDummyApp(in: nestedDir, name: "RetryTool", bundleID: "org.example.retrytool")
+        try fm.createDirectory(
+            at: fixture.trashDir.appendingPathComponent("RetryTool.app", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        let movedOutside = fixture.homeDir.appendingPathComponent("Documents/MovedRetryVendor", isDirectory: true)
+
+        let targetPath = nestedApp.path
+        let rootPath = fixture.appsDir.path
+        let initialAttrs = try CareFiles().attributes(at: targetPath, withinRoot: rootPath).get()
+        let rootIdentity = try #require(CareFiles.verifiedDirectoryIdentity(at: rootPath))
+
+        let files = CareFiles(
+            trashDirectoryOverride: fixture.trashDir,
+            onBeforeTrashCollisionRetry: {
+                try? FileManager.default.moveItem(at: nestedDir, to: movedOutside)
+            }
+        )
+        let result = files.trash(
+            at: targetPath,
+            expectedIdentity: initialAttrs.identity,
+            withinRoot: rootPath,
+            expectedRootIdentity: rootIdentity,
+            expectedBundleID: "org.example.retrytool"
+        )
+        if case let .failure(error) = result, error.reason == .outsideAllowlist {
+        } else {
+            Issue.record("Expected .failure(.outsideAllowlist), got \(result)")
+        }
+        #expect(fm.fileExists(atPath: movedOutside.appendingPathComponent("RetryTool.app").path))
+        #expect(try fm.contentsOfDirectory(atPath: fixture.trashDir.path) == ["RetryTool.app"])
+    }
 }

@@ -13,6 +13,7 @@ struct CareFiles: CareFilePort {
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
     let onBeforeTrashRename: (@Sendable () -> Void)?
+    let onBeforeTrashCollisionRetry: (@Sendable () -> Void)?
     let onBeforeStageRestore: (@Sendable () -> Void)?
     private let readDirectoryEntry: @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>?
 
@@ -24,6 +25,7 @@ struct CareFiles: CareFilePort {
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
         onBeforeTrashRename: (@Sendable () -> Void)? = nil,
+        onBeforeTrashCollisionRetry: (@Sendable () -> Void)? = nil,
         onBeforeStageRestore: (@Sendable () -> Void)? = nil,
         readDirectoryEntry: @escaping @Sendable (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = {
             readdir($0)
@@ -36,6 +38,7 @@ struct CareFiles: CareFilePort {
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
         self.onBeforeTrashRename = onBeforeTrashRename
+        self.onBeforeTrashCollisionRetry = onBeforeTrashCollisionRetry
         self.onBeforeStageRestore = onBeforeStageRestore
         self.readDirectoryEntry = readDirectoryEntry
     }

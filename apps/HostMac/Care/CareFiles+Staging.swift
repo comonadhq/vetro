@@ -321,6 +321,18 @@ extension CareFiles {
         return nil
     }
 
+    private static func verifyStageContainment(
+        _ stage: StagingDirectory,
+        spec: TrashStagingSpec
+    ) -> CareDenialReason? {
+        verifyDescriptorRemainsAtPath(
+            stage.fd,
+            rootParts: spec.rootParts,
+            expectedParts: spec.expectedParentParts + [stage.name],
+            expectedRootIdentity: spec.expectedRootIdentity
+        )
+    }
+
     private func moveStagedBundleToVerifiedTrash(
         from stage: StagingDirectory,
         spec: TrashStagingSpec
@@ -339,12 +351,7 @@ extension CareFiles {
         let resolvedTrashPath = pathForDescriptor(trashFD) ?? fallbackTrashPath
         onBeforeTrashRename?()
 
-        if let rejection = Self.verifyDescriptorRemainsAtPath(
-            stage.fd,
-            rootParts: spec.rootParts,
-            expectedParts: spec.expectedParentParts + [stage.name],
-            expectedRootIdentity: spec.expectedRootIdentity
-        ) {
+        if let rejection = Self.verifyStageContainment(stage, spec: spec) {
             return .failure(rejection)
         }
 
@@ -360,6 +367,10 @@ extension CareFiles {
             var placedName: String?
             var lastErr = initialErr
             for _ in 0 ..< 8 {
+                onBeforeTrashCollisionRetry?()
+                if let rejection = Self.verifyStageContainment(stage, spec: spec) {
+                    return .failure(rejection)
+                }
                 let candidate = Self.makeBoundedTrashCollisionName(
                     for: bundleName,
                     suffix: String(UUID().uuidString.prefix(8))
