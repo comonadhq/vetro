@@ -1,0 +1,336 @@
+import Foundation
+import NetworkAdapters
+import TransportCore
+
+extension HostSessionController {
+    static let cloudflareAccessDashboardURL = URL(string: "https://one.dash.cloudflare.com/")
+
+    var isCloudflareSignInAvailable: Bool {
+        cloudflaredSignInProvisioner != nil
+    }
+
+    var cloudflareSetupStep: CloudflareSetupStep {
+        TransportCore.cloudflareSetupStep(for: cloudflareState.signInState)
+    }
+
+    var preferredCloudflareSubdomain: CloudflareTunnelName {
+        let draft = cloudflareState.subdomainDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !draft.isEmpty, let validated = CloudflareTunnelName(validating: draft) {
+            return validated
+        }
+        return CloudflareTunnelName.vetroTunnel(deviceName: hostDisplayName)
+    }
+
+    func signInToCloudflare(
+        loopbackPort: UInt16 = HostDualWebSocketServer.defaultLoopbackPort
+    ) async {
+        clearError(in: .tunnel)
+        cloudflareState.signOutConfirmation = nil
+        guard let provisioner = cloudflaredSignInProvisioner else {
+            cloudflareState.signInState = .failed(.cloudflaredUnavailable)
+            lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
+            return
+        }
+        cloudflareSignInTask?.cancel()
+        let subdomain = preferredCloudflareSubdomain
+        let task = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            await runCloudflareSignInFlow(
+                provisioner: provisioner,
+                preferredSubdomain: subdomain,
+                loopbackPort: loopbackPort
+            )
+        }
+        cloudflareSignInTask = task
+        await task.value
+        if cloudflareSignInTask == task {
+            cloudflareSignInTask = nil
+        }
+    }
+
+    func cancelCloudflareSignIn() {
+        cloudflareSignInTask?.cancel()
+        cloudflareSignInTask = nil
+        clearError(in: .tunnel)
+        switch cloudflareState.signInState {
+        case .awaitingBrowserSignIn, .provisioningTunnel, .failed:
+            cloudflareState.signInState = .signedOut
+        case .signedOut, .running:
+            break
+        }
+    }
+
+    func openCloudflareSignInURL() {
+        guard case let .awaitingBrowserSignIn(signInURL?) = cloudflareState.signInState else {
+            return
+        }
+        openURL(signInURL)
+    }
+
+    func openCloudflareAccessDashboard() {
+        guard let url = Self.cloudflareAccessDashboardURL else {
+            return
+        }
+        openURL(url)
+    }
+
+    func applyCloudflareAccessPolicy() async throws(NetworkAdapterError) {
+        clearError(in: .tunnel)
+        guard let policy = try draftCloudflareAccessPolicy() else {
+            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            lastError = HostErrorNotice(area: .tunnel, message: message)
+            throw .connectionFailed(message)
+        }
+        let validator = try makeNamedTunnelValidator(accessPolicy: policy)
+        if let wsServer = dualWebSocketServer {
+            await wsServer.setRouteMode(.namedTunnel(accessValidator: validator))
+        }
+        if activeTransportKind == .cloudflareNamedTunnel, let sessionID = activeSessionID {
+            stopTunnelCongestionSampler()
+            let revokedGrant = clearActiveSessionState()
+            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        }
+        persistUpdatedCloudflareAccessPolicy(policy)
+        if case let .running(summary) = cloudflareState.signInState {
+            let updated = CloudflareManagedTunnelSummary(
+                tunnelID: summary.tunnelID,
+                tunnelName: summary.tunnelName,
+                hostname: summary.hostname,
+                zoneName: summary.zoneName,
+                accessConfigured: true,
+                accessCapability: summary.accessCapability
+            )
+            cloudflareState.signInState = .running(updated)
+            cloudflareState.savedLocalTunnelSummary = updated
+        }
+    }
+
+    func requestCloudflareSignOut() async {
+        if let savedPeers = try? await peerStore.loadPeers() {
+            pairedPeers = savedPeers
+        }
+        let host = cloudflareState.namedHostname.isEmpty
+            ? (cloudflareState.savedLocalTunnelSummary?.hostname ?? "Cloudflare Tunnel")
+            : cloudflareState.namedHostname
+        cloudflareState.signOutConfirmation = CloudflareSignOutConfirmation(
+            hostname: host,
+            pairedCount: pairedPeers.count
+        )
+    }
+
+    func cancelCloudflareSignOut() {
+        cloudflareState.signOutConfirmation = nil
+    }
+
+    func confirmCloudflareSignOut() async {
+        cloudflareState.signOutConfirmation = nil
+        await stopCloudflareTunnel()
+        try? cloudflareConfigStore?.clear()
+        cloudflareState.namedHostname = ""
+        cloudflareState.tunnelTokenDraft = ""
+        cloudflareState.accessTeamDomain = ""
+        cloudflareState.accessAudience = ""
+        cloudflareState.accessAllowedEmails = ""
+        cloudflareState.savedLocalTunnelSummary = nil
+        cloudflareState.signInState = .signedOut
+        clearError(in: .tunnel)
+        if let savedPeers = try? await peerStore.loadPeers() {
+            pairedPeers = savedPeers
+        }
+        await renewStaleQRCodeOffer()
+    }
+
+    func restoreSavedCloudflareTunnelIfConfigured(expectedEpoch epoch: UInt64) async {
+        guard isHosting,
+              hostingEpoch == epoch,
+              cloudflareState.activeRoute == nil,
+              cloudflaredSupervisor != nil,
+              let store = cloudflareConfigStore,
+              let config = try? store.loadConfig(),
+              config.authKind == .localCredentials,
+              let summary = config.managedTunnelSummary,
+              let credentials = try? store.loadLocalCredentials(),
+              let validatedHost = CloudflareHostname(validating: config.hostname)
+        else {
+            return
+        }
+        do {
+            try await startLocallyManagedCloudflareTunnel(
+                summary: summary,
+                hostname: validatedHost,
+                credentials: credentials,
+                loopbackPort: config.loopbackPort,
+                persistToKeychain: false
+            )
+        } catch {
+            if hostingEpoch == epoch {
+                cloudflareState.signInState = .failed(.tunnelStartFailed)
+            }
+        }
+    }
+
+    private func runCloudflareSignInFlow(
+        provisioner: any CloudflaredSignInProvisioning,
+        preferredSubdomain: CloudflareTunnelName,
+        loopbackPort: UInt16
+    ) async {
+        if !isHosting {
+            do {
+                try await startHosting()
+            } catch {
+                cloudflareState.signInState = .failed(.cloudflaredUnavailable)
+                return
+            }
+        }
+        guard !Task.isCancelled else {
+            cloudflareState.signInState = .signedOut
+            return
+        }
+        cloudflareState.signInState = .awaitingBrowserSignIn(signInURL: nil)
+        let provisioned: CloudflareProvisionedTunnel
+        do throws(CloudflareSignInFailure) {
+            provisioned = try await provisioner.signInAndProvision(
+                preferredSubdomain: preferredSubdomain,
+                onSignInURL: { [weak self] url in
+                    await MainActor.run {
+                        guard let self, !Task.isCancelled else { return }
+                        self.cloudflareState.signInState = .awaitingBrowserSignIn(signInURL: url)
+                    }
+                },
+                onPhaseChange: { [weak self] phase in
+                    await MainActor.run {
+                        guard let self, !Task.isCancelled else { return }
+                        self.cloudflareState.signInState = phase
+                    }
+                }
+            )
+        } catch .signInCancelled {
+            cloudflareState.signInState = .signedOut
+            return
+        } catch {
+            cloudflareState.signInState = .failed(error)
+            lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
+            return
+        }
+        guard !Task.isCancelled else {
+            cloudflareState.signInState = .signedOut
+            return
+        }
+        await finishProvisionedTunnel(provisioned, loopbackPort: loopbackPort)
+    }
+
+    private func finishProvisionedTunnel(
+        _ provisioned: CloudflareProvisionedTunnel,
+        loopbackPort: UInt16
+    ) async {
+        guard let validatedHost = CloudflareHostname(validating: provisioned.hostname) else {
+            cloudflareState.signInState = .failed(.zoneResolutionFailed)
+            lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
+            return
+        }
+        let existingPolicy: CloudflareAccessPolicy? = (try? draftCloudflareAccessPolicy()).flatMap(\.self)
+        let summary = CloudflareManagedTunnelSummary(
+            tunnelID: provisioned.tunnelID,
+            tunnelName: provisioned.tunnelName,
+            hostname: validatedHost.rawValue,
+            zoneName: provisioned.zoneName,
+            accessConfigured: existingPolicy != nil,
+            accessCapability: provisioned.accessCapability
+        )
+        do {
+            try await startLocallyManagedCloudflareTunnel(
+                summary: summary,
+                hostname: validatedHost,
+                credentials: provisioned.credentials,
+                loopbackPort: loopbackPort,
+                persistToKeychain: true
+            )
+        } catch {
+            cloudflareState.signInState = .failed(.tunnelStartFailed)
+        }
+    }
+
+    private func startLocallyManagedCloudflareTunnel(
+        summary: CloudflareManagedTunnelSummary,
+        hostname: CloudflareHostname,
+        credentials: CloudflareTunnelCredentials,
+        loopbackPort: UInt16,
+        persistToKeychain: Bool
+    ) async throws(NetworkAdapterError) {
+        guard isHosting, let arbiter = sessionArbiter else {
+            throw .connectionClosed
+        }
+        let validator = try makeNamedTunnelValidator(accessPolicy: nil)
+        let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
+        let wsServer = HostDualWebSocketServer(
+            arbiter: arbiter,
+            routeMode: .namedTunnel(accessValidator: validator),
+            clock: clock
+        )
+        dualWebSocketServer = wsServer
+        let boundPort: UInt16
+        let route: TransportRoute
+        do throws(NetworkAdapterError) {
+            boundPort = try await wsServer.listen(port: loopbackPort)
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+            if let supervisor = cloudflaredSupervisor {
+                await configureCloudflaredSupervisorCallbacks(on: supervisor)
+                route = try await supervisor.startLocallyManagedNamedTunnel(
+                    hostname: hostname,
+                    credentials: credentials,
+                    loopbackPort: boundPort,
+                    startEpoch: startEpoch
+                )
+            } else {
+                route = hostname.transportRoute
+            }
+            try ensureCloudflareStartCurrent(startEpoch: startEpoch, startHostingEpoch: startHostingEpoch)
+        } catch {
+            await cleanupFailedCloudflareStart(wsServer: wsServer, startEpoch: startEpoch, error: error)
+            throw error
+        }
+
+        cloudflareState.namedHostname = hostname.rawValue
+        cloudflareState.tunnelTokenDraft = ""
+        cloudflareState.activeRoute = route
+        cloudflareState.loopbackPort = boundPort
+        cloudflareState.isQuickTunnelEnabled = false
+        cloudflareState.quickTunnelExpiresAtUnixSeconds = nil
+        cloudflareState.statusSummary = "Named: \(hostname.rawValue)"
+        cloudflareState.savedLocalTunnelSummary = summary
+        cloudflareState.signInState = .running(summary)
+
+        if persistToKeychain, let store = cloudflareConfigStore {
+            let emails = Array(Self.parseTailscalePolicyFilterEntries(cloudflareState.accessAllowedEmails)).sorted()
+            let config = HostCloudflareNamedConfig(
+                hostname: hostname.rawValue,
+                loopbackPort: loopbackPort,
+                accessTeamDomain: cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines),
+                accessAudience: cloudflareState.accessAudience.trimmingCharacters(in: .whitespacesAndNewlines),
+                accessAllowedEmails: emails,
+                tunnelID: summary.tunnelID,
+                tunnelName: summary.tunnelName,
+                zoneName: summary.zoneName,
+                authKind: .localCredentials
+            )
+            try? store.save(config: config, localCredentials: credentials)
+        }
+        await renewStaleQRCodeOffer()
+    }
+
+    private func persistUpdatedCloudflareAccessPolicy(_ policy: CloudflareAccessPolicy) {
+        guard let store = cloudflareConfigStore else {
+            return
+        }
+        var existing = (try? store.loadConfig()) ?? HostCloudflareNamedConfig(
+            hostname: cloudflareState.namedHostname,
+            loopbackPort: cloudflareState.loopbackPort ?? HostDualWebSocketServer.defaultLoopbackPort
+        )
+        existing.accessTeamDomain = cloudflareState.accessTeamDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+        existing.accessAudience = policy.requiredAudience
+        existing.accessAllowedEmails = Array(policy.allowedEmails ?? []).sorted()
+        try? store.saveConfigOnly(existing)
+    }
+}

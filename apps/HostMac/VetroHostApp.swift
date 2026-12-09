@@ -67,6 +67,7 @@ enum HostAppBootstrap {
             tailnetSettings: tailnetSettings,
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: HostCloudflareConfigStore(),
+            cloudflaredSignInProvisioner: CloudflaredSignInProvisioner(),
             productivityServices: HostProductivityServices(
                 gestureShortcutReader: SystemSymbolicHotKeyReader()
             ),

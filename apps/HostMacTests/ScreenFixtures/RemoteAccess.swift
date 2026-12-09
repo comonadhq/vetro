@@ -1,4 +1,8 @@
+import CapturePipeline
+import CoreProtocol
+import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
 import SwiftUI
 import Testing
@@ -9,6 +13,7 @@ enum RemoteAccessFixture: View {
     case signedIn
     case signedOut
     case expiring
+    case cloudflareSignedIn
 
     private static let nowUnixSeconds: Int64 = 1_796_558_400
 
@@ -21,6 +26,7 @@ enum RemoteAccessFixture: View {
         case .signedIn: 1090
         case .signedOut: 560
         case .expiring: 1160
+        case .cloudflareSignedIn: 840
         }
     }
 
@@ -35,9 +41,43 @@ enum RemoteAccessFixture: View {
             return try makeSignedInHost(settings: settings, keyExpiry: expiry)
         case .signedOut:
             let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
-            let host = makeRemoteSetupHost(hostTailnet: makeFakeHostTailnet(driver: driver), tailnetSettings: settings)
+            let host = HostSessionController(
+                hostStaticKey: NoisePrivateKey(),
+                hostName: "Studio Mac",
+                enableBonjour: false,
+                peerStore: InMemoryPeerStore(),
+                captureSource: StubDisplayCaptureSource(
+                    displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)]
+                ),
+                inputInjector: StubHIDInjector(),
+                accessibilityChecker: StubAccessibilityChecker(trusted: true),
+                screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+                displayBoundsResolver: { _ in .defaultBounds },
+                hostTailnet: makeFakeHostTailnet(driver: driver),
+                tailnetSettings: settings,
+                cloudflaredSignInProvisioner: CloudflaredSignInProvisioner()
+            )
             host.remoteSetup.nodeState = .signedOut(.notSignedIn)
             host.pairedPeers = [makePairedPeer(name: "iPhone 17 Pro", tailnetNodeID: nil)]
+            return host
+        case .cloudflareSignedIn:
+            let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+            let host = makeRemoteSetupHost(hostTailnet: makeFakeHostTailnet(driver: driver), tailnetSettings: settings)
+            host.isHosting = true
+            host.remoteSetup.nodeState = .signedOut(.notSignedIn)
+            host.pairedPeers = [makePairedPeer(name: "iPhone 17 Pro", tailnetNodeID: nil)]
+            let summary = CloudflareManagedTunnelSummary(
+                tunnelID: "11111111-2222-3333-4444-555555555555",
+                tunnelName: "studio-mac-vetro",
+                hostname: "studio-mac-vetro.example.com",
+                zoneName: "example.com",
+                accessConfigured: false,
+                accessCapability: .manualDashboardSetupRequired(httpStatus: 403, apiCode: 9109)
+            )
+            host.cloudflareState.namedHostname = summary.hostname
+            host.cloudflareState.activeRoute = .cloudflareNamedTunnel(hostname: summary.hostname)
+            host.cloudflareState.statusSummary = "Named: \(summary.hostname)"
+            host.cloudflareState.signInState = .running(summary)
             return host
         }
     }

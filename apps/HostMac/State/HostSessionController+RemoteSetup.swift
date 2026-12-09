@@ -72,12 +72,12 @@ extension HostSessionController {
 
     var hasSavedRemoteRoute: Bool {
         guard let store = cloudflareConfigStore,
-              let hostname = try? store.loadConfig()?.hostname,
-              (try? store.loadTunnelToken()) != nil
+              let config = try? store.loadConfig(),
+              !config.hostname.isEmpty
         else {
             return false
         }
-        return !hostname.isEmpty
+        return (try? store.loadTunnelToken()) != nil || (try? store.loadLocalCredentials()) != nil
     }
 
     var remoteSetupPairedClients: [RemoteSetupPairedClientRow] {
@@ -243,7 +243,10 @@ extension HostSessionController {
     }
 
     func renewStaleQRCodeOffer() async {
-        guard let offer = activePairingOffer, offer.mode == .qrCode, offer.tailnetAdvert != tailnetAdvert else {
+        guard let offer = activePairingOffer,
+              offer.mode == .qrCode,
+              (try? isPairingOfferCurrent(offer)) == false
+        else {
             return
         }
         _ = try? await beginPairing(mode: .qrCode)
