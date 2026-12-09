@@ -67,6 +67,52 @@ struct WorkspaceStoreConnectHardeningTests {
         await store.disconnect(reason: "test cleanup")
     }
 
+    @Test("Pending connect attempt stays visible during teardown wait and Cancel targets only its token")
+    func pendingConnectAttemptStaysVisibleDuringTeardownAndCancelsByToken() async throws {
+        let closeGate = LifecycleGate()
+        let firstTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", closeGate: closeGate)
+        let secondTransport = try GatedCloseSessionTransport(hostName: "Studio Mac", priorTransport: firstTransport)
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let store = makeStore(keychain: keychain, hostStore: hostStore, transports: [firstTransport, secondTransport])
+        await store.refreshEntitlement()
+        let host = makeHost("Studio Mac", endpoints: ["lan://127.0.0.1:54321", "cf://studio.example.com"])
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: host, preferredRoute: .localNetwork(host: "127.0.0.1", port: 54321))
+        try await waitUntilMainActor { store.connectionState.isConnected }
+
+        let disconnectTask = Task { @MainActor in
+            await store.disconnect(reason: "cancel")
+        }
+        await closeGate.waitUntilEntered()
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "studio.example.com")
+        let retryTask = Task { @MainActor in
+            try? await store.connect(to: host, preferredRoute: cfRoute, replacePendingConnect: true)
+        }
+        try await waitUntilMainActor { store.pendingConnectAttempt != nil }
+        let attempt = try #require(store.pendingConnectAttempt)
+        #expect(attempt.hostName == "Studio Mac")
+        #expect(store.connectionState == .disconnected)
+
+        await store.cancelPendingConnect(token: UUID())
+        #expect(store.pendingConnectAttempt == attempt)
+        #expect(store.operationState == .connecting)
+
+        await store.cancelPendingConnect(token: attempt.token)
+        #expect(store.pendingConnectAttempt == nil)
+        #expect(store.operationState == .idle)
+
+        await closeGate.release()
+        await disconnectTask.value
+        await retryTask.value
+        #expect(await secondTransport.connectCallCount == 0)
+        #expect(store.pendingConnectAttempt == nil)
+        #expect(store.connectionState == .disconnected)
+    }
+
     private func makeStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,

@@ -145,6 +145,7 @@ extension WorkspaceStore {
         activeDisplayID = displays.first?.id
         if activeConnectToken == token {
             activeConnectToken = nil
+            pendingConnectAttempt = nil
             if operationState == .connecting {
                 operationState = .idle
             }

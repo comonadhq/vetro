@@ -4,6 +4,11 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+struct PendingConnectAttempt: Equatable, Sendable {
+    let token: UUID
+    let hostName: String
+}
+
 struct PendingTransportTeardown {
     let generation: UInt64
     let task: Task<Void, Never>
@@ -32,10 +37,12 @@ extension WorkspaceStore {
         let token = UUID()
         operationState = .connecting
         activeConnectToken = token
+        pendingConnectAttempt = PendingConnectAttempt(token: token, hostName: record.hostName)
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {
                 activeConnectToken = nil
+                pendingConnectAttempt = nil
                 if operationState == .connecting {
                     operationState = .idle
                 }
@@ -181,6 +188,22 @@ extension WorkspaceStore {
         await performDisconnect(reason: reason, clearConnectingOperation: true)
     }
 
+    func cancelPendingConnect(token: UUID, reason: String = "Cancelled connection attempt.") async {
+        guard activeConnectToken == token else {
+            return
+        }
+        activeConnectToken = nil
+        pendingConnectAttempt = nil
+        if operationState == .connecting {
+            operationState = .idle
+        }
+        activeConnectDialTask?.cancel()
+        activeConnectDialTask = nil
+        if activeSessionToken == token {
+            await disconnect(reason: reason)
+        }
+    }
+
     private func performDisconnect(
         reason: String,
         clearConnectingOperation: Bool,
@@ -198,6 +221,7 @@ extension WorkspaceStore {
         connectionState = .disconnected
         if clearConnectingOperation, operationState == .connecting {
             activeConnectToken = nil
+            pendingConnectAttempt = nil
             operationState = .idle
         }
         activeConnectDialTask?.cancel()
@@ -297,6 +321,7 @@ extension WorkspaceStore {
         activeSessionToken = UUID()
         if activeConnectToken == token {
             activeConnectToken = nil
+            pendingConnectAttempt = nil
             if operationState == .connecting {
                 operationState = .idle
             }

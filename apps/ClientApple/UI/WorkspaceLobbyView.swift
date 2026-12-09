@@ -50,8 +50,8 @@ struct WorkspaceLobbyView: View {
         VStack(spacing: 0) {
             headerBar
             KitScrollPage {
-                if case let .connecting(hostName) = store.connectionState {
-                    connectingCard(hostName: hostName)
+                if let attempt = store.pendingConnectAttempt {
+                    connectingCard(attempt: attempt)
                 }
                 if let errorMessage = store.lastErrorMessage {
                     KitCard {
@@ -330,13 +330,13 @@ struct WorkspaceLobbyView: View {
         }
     }
 
-    private func connectingCard(hostName: String) -> some View {
+    private func connectingCard(attempt: PendingConnectAttempt) -> some View {
         KitCard {
-            KitRow(title: "Connecting to \(hostName)...") {
+            KitRow(title: "Connecting to \(attempt.hostName)...") {
                 ProgressView()
             }
             KitActionRow(title: "Cancel", role: .destructive) {
-                Task { await store.disconnect(reason: "Cancelled connection attempt.") }
+                Task { await store.cancelPendingConnect(token: attempt.token) }
             }
         }
     }
