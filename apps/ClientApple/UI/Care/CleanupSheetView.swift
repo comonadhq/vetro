@@ -126,7 +126,7 @@ struct CleanupSheetView: View {
             }
             .disabled(store.careState.isConfirming)
             KitActionRow(title: "Cancel") {
-                Task { await store.closeCareSheet() }
+                Task { await store.closeCareSheet(expectedPreviewID: tappedPreviewID) }
             }
             .disabled(store.careState.isConfirming)
             .accessibilityIdentifier("care.cleanup.cancelButton")

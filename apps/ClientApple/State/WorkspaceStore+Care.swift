@@ -331,13 +331,21 @@ extension WorkspaceStore {
         return requestID
     }
 
-    func closeCareSheet() async {
+    @discardableResult
+    func closeCareSheet(expectedPreviewID: UUID? = nil) async -> Bool {
+        if let expectedPreviewID {
+            let activeID = productivity.care.cleanupPreview?.previewID
+                ?? productivity.care.uninstallPreview?.previewID
+            guard !productivity.care.isConfirming, activeID == expectedPreviewID else {
+                return false
+            }
+        }
         let pendingCleanupID = productivity.care.cleanupPreview?.previewID
         let pendingUninstallID = productivity.care.uninstallPreview?.previewID
         advanceCareGeneration()
         productivity.care = ClientCareState()
         guard connectionState.isConnected else {
-            return
+            return true
         }
         if let pendingCleanupID {
             _ = await sendControlMessageChecked(
@@ -348,6 +356,7 @@ extension WorkspaceStore {
                 .cancelCarePreview(requestID: UUID(), previewID: pendingUninstallID, kind: .uninstall)
             )
         }
+        return true
     }
 
     func clearCareStateForLockOrPolicy() {

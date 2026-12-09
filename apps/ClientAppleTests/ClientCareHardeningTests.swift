@@ -101,4 +101,60 @@ extension ClientCareTests {
 
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("Delayed cleanup Cancel for an older preview refuses to close or cancel the newer preview")
+    func staleCleanupCancelDoesNotCloseOrCancelNewerPreview() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+
+        let req1 = try #require(await store.openCleanupSheet())
+        let preview1ID = UUID()
+        let preview1 = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: req1,
+            previewID: preview1ID,
+            path: "~/Library/Caches/com.example/old.bin",
+            sizeBytes: 512
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview1)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == preview1ID
+        }
+
+        let req2 = try #require(await store.requestCleanupPreview())
+        let preview2ID = UUID()
+        let preview2 = try ClientCareTestSupport.makeCleanupPreview(
+            requestID: req2,
+            previewID: preview2ID,
+            path: "~/Library/Caches/com.example/new.bin",
+            sizeBytes: 1024
+        )
+        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview2)), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            store.careState.cleanupPreview?.previewID == preview2ID
+        }
+
+        let closedStale = await store.closeCareSheet(expectedPreviewID: preview1ID)
+        #expect(closedStale == false)
+        #expect(store.activeCareSheet == .cleanup)
+        #expect(store.careState.cleanupPreview?.previewID == preview2ID)
+        let sentAfterStale = await ClientCareTestSupport.sentControlMessages(on: transport)
+        #expect(!sentAfterStale.contains { msg in
+            if case .cancelCarePreview = msg {
+                return true
+            }
+            return false
+        })
+
+        let closedCurrent = await store.closeCareSheet(expectedPreviewID: preview2ID)
+        #expect(closedCurrent == true)
+        #expect(store.activeCareSheet == nil)
+        let sentAfterCurrent = await ClientCareTestSupport.sentControlMessages(on: transport)
+        #expect(sentAfterCurrent.contains { msg in
+            if case let .cancelCarePreview(_, id, kind) = msg {
+                return id == preview2ID && kind == .cleanup
+            }
+            return false
+        })
+
+        await store.disconnect(reason: "test complete")
+    }
 }
