@@ -120,7 +120,9 @@ private extension AppDisplayNamingTests {
             ("apps/HostMac", ["swift", "plist"]),
             ("apps/ClientApple", ["swift", "plist"]),
             ("Sources/NetworkAdapters", ["swift"]),
-            ("apps/website/src", ["ts", "tsx"])
+            ("apps/website/src", ["ts", "tsx"]),
+            ("docs/reference", ["md"]),
+            ("docs/plans/vetro-v1", ["md"])
         ]
         var files: [URL] = []
         let fm = FileManager.default
@@ -138,7 +140,10 @@ private extension AppDisplayNamingTests {
                 guard extensions.contains(ext) else {
                     continue
                 }
-                if url.lastPathComponent.hasSuffix(".test.ts") || url.lastPathComponent.hasSuffix(".test.tsx") {
+                if url.lastPathComponent.hasSuffix(".test.ts")
+                    || url.lastPathComponent.hasSuffix(".test.tsx")
+                    || url.lastPathComponent == "B19.md"
+                    || url.lastPathComponent == "b19-s1-app-rename-contract.md" {
                     continue
                 }
                 files.append(url)
@@ -151,8 +156,6 @@ private extension AppDisplayNamingTests {
             "docs/self-building.md",
             "docs/architecture.md",
             "docs/brand.md",
-            "docs/reference/b10-s2-remote-setup-contract.md",
-            "docs/reference/b14-s2-care-contract.md",
             "scripts/package-host-dmg.sh",
             "scripts/generate-host-appcast.sh",
             "scripts/generate-homebrew-cask.sh",
