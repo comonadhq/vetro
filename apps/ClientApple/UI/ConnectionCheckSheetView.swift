@@ -10,6 +10,7 @@ struct ConnectionCheckSheetView: View {
     let onUpgrade: (UpgradePromptReason) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: String?
+    @State private var connectingRoute: TransportRoute?
     @State private var cloudflareAuthHostname: String?
 
     private var hostSubtitle: String {
@@ -41,9 +42,10 @@ struct ConnectionCheckSheetView: View {
                     }
                     KitCard {
                         KitActionRow(title: store.isRunningConnectionCheck ? "Checking..." : "Run Again") {
+                            connectErrorMessage = nil
                             Task { await store.runConnectionCheck(for: host) }
                         }
-                        .disabled(store.isRunningConnectionCheck)
+                        .disabled(store.isRunningConnectionCheck || connectingRoute != nil)
                     }
                 }
             }
@@ -66,6 +68,7 @@ struct ConnectionCheckSheetView: View {
         ) {
             if let hostname = cloudflareAuthHostname {
                 CloudflareAuthSheetView(store: store, hostname: hostname) {
+                    connectErrorMessage = nil
                     Task { await store.runConnectionCheck(for: host) }
                 }
             }
@@ -86,6 +89,8 @@ struct ConnectionCheckSheetView: View {
                 ForEach(store.diagnosticResults) { result in
                     ConnectionCheckRouteRow(
                         result: result,
+                        isConnectingThisRoute: connectingRoute == result.route,
+                        isConnectingAnyRoute: connectingRoute != nil,
                         onConnect: { connect(using: result.route) },
                         onUpgrade: { openUpgrade(for: result.route) },
                         onConfigureCloudflare: { cloudflareAuthHostname = $0 }
@@ -111,12 +116,19 @@ struct ConnectionCheckSheetView: View {
     }
 
     private func connect(using route: TransportRoute) {
+        guard connectingRoute == nil else {
+            return
+        }
         connectErrorMessage = nil
+        connectingRoute = route
         Task {
+            defer { connectingRoute = nil }
             do {
                 store.cancelConnectionCheck()
-                try await store.connect(to: host, preferredRoute: route)
-                dismiss()
+                try await store.connect(to: host, preferredRoute: route, replacePendingConnect: true)
+                if store.activeConnectedHostPublicKeyHex == host.publicKeyHex {
+                    dismiss()
+                }
             } catch let error as ClientPairingError {
                 if case let .routeNeedsPersonal(denial) = error {
                     dismiss()
@@ -131,8 +143,16 @@ struct ConnectionCheckSheetView: View {
     }
 }
 
+private struct ConnectionCheckRouteAction {
+    let title: String
+    let disabled: Bool
+    let perform: () -> Void
+}
+
 private struct ConnectionCheckRouteRow: View {
     let result: RouteDiagnosticResult
+    let isConnectingThisRoute: Bool
+    let isConnectingAnyRoute: Bool
     let onConnect: () -> Void
     let onUpgrade: () -> Void
     let onConfigureCloudflare: (String) -> Void
@@ -165,8 +185,11 @@ private struct ConnectionCheckRouteRow: View {
                 if let action = routeAction {
                     Button(action.title, action: action.perform)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.textAction.color)
+                        .foregroundStyle(
+                            action.disabled ? palette.textSecondary.color : palette.textAction.color
+                        )
                         .buttonStyle(.plain)
+                        .disabled(action.disabled)
                         .padding(.top, 2)
                 }
             }
@@ -212,15 +235,27 @@ private struct ConnectionCheckRouteRow: View {
         }
     }
 
-    private var routeAction: (title: String, perform: () -> Void)? {
+    private var routeAction: ConnectionCheckRouteAction? {
         switch result.status {
         case .reachable:
-            ("Connect via \(result.label)", onConnect)
+            ConnectionCheckRouteAction(
+                title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.label)",
+                disabled: isConnectingAnyRoute,
+                perform: onConnect
+            )
         case .tierRestricted:
-            ("Upgrade to Vetro Personal", onUpgrade)
+            ConnectionCheckRouteAction(
+                title: "Upgrade to Vetro Personal",
+                disabled: isConnectingAnyRoute,
+                perform: onUpgrade
+            )
         case .authFailed:
             if case let .cloudflareNamedTunnel(hostname) = result.route {
-                ("Configure Cloudflare Access", { onConfigureCloudflare(hostname) })
+                ConnectionCheckRouteAction(
+                    title: "Configure Cloudflare Access",
+                    disabled: isConnectingAnyRoute,
+                    perform: { onConfigureCloudflare(hostname) }
+                )
             } else {
                 nil
             }

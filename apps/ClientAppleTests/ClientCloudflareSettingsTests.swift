@@ -1,7 +1,10 @@
+import CoreProtocol
 import CryptoKit
 import CryptoNoise
 import Foundation
+import Network
 import NetworkAdapters
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -103,6 +106,101 @@ struct ClientCloudflareSettingsTests {
             )
             return
         }
+    }
+
+    @Test("Cellular initial connect skips unreachable LAN route and dials Cloudflare Tunnel immediately")
+    func cellularInitialDialSkipsLANRouteAndConnectsOverCloudflare() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let transport = try CellularDialRecordingTransport(hostName: "Cloud Mac")
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .cellular)
+
+        let host = makeHost(
+            "Cloud Mac",
+            hex: "e",
+            endpoints: ["lan://192.168.1.148:56534", "cf://cloud-mac.example.com"]
+        )
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        try await store.connect(to: host)
+        #expect(await transport.lanDialCount == 0)
+        #expect(await transport.dualWSSDialCount == 1)
+        #expect(store.activeTransportRoute == .cloudflareNamedTunnel(hostname: "cloud-mac.example.com"))
+        await store.disconnect(reason: "test complete")
+
+        let lanOnlyHost = makeHost("LAN Mac", hex: "f", endpoints: ["lan://192.168.1.148:56534"])
+        try await hostStore.saveHost(lanOnlyHost)
+        await store.loadPairedHosts()
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            try await store.connect(to: lanOnlyHost)
+        }
+        #expect(await transport.lanDialCount == 1)
+        #expect(await transport.lastLANTimeout == 5.0)
+    }
+
+    @Test("Explicit Cloudflare route selection replaces a stuck connecting dial")
+    func explicitCloudflareRouteReplacesStuckConnectingAttempt() async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let stuckTransport = try CellularDialRecordingTransport(hostName: "Cloud Mac", pauseOnLAN: true)
+        let replacementTransport = try CellularDialRecordingTransport(hostName: "Cloud Mac")
+        let nextIndex = Mutex(0)
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            transportFactory: { _ in
+                let index = nextIndex.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                return index == 1 ? stuckTransport : replacementTransport
+            },
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        let host = makeHost(
+            "Cloud Mac",
+            hex: "e",
+            endpoints: ["lan://192.168.1.148:56534", "cf://cloud-mac.example.com"]
+        )
+        try await hostStore.saveHost(host)
+        await store.loadPairedHosts()
+
+        let stuckTask = Task { @MainActor in
+            try? await store.connect(to: host)
+        }
+        await stuckTransport.waitUntilLANDialPaused()
+        #expect(store.operationState == .connecting)
+
+        let cfRoute = TransportRoute.cloudflareNamedTunnel(hostname: "cloud-mac.example.com")
+        try await store.connect(to: host, preferredRoute: cfRoute, replacePendingConnect: true)
+        await stuckTask.value
+
+        #expect(await stuckTransport.wasClosed)
+        #expect(await replacementTransport.dualWSSDialCount == 1)
+        #expect(store.activeTransportRoute == cfRoute)
+        for _ in 0 ..< 100 where !store.connectionState.isConnected {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.connectionState.isConnected)
+        #expect(store.operationState == .idle)
+        await store.disconnect(reason: "test complete")
     }
 
     private func makeHost(_ name: String, hex: String, endpoints: [String]) -> PairedHostRecord {
@@ -226,5 +324,110 @@ private func makeSettingsTestES256Fixture(kid: String) throws -> SettingsES256Fi
         let signingInput = "\(headerEncoded).\(payloadEncoded)"
         let sig = try privateKey.signature(for: Data(signingInput.utf8)).rawRepresentation
         return "\(signingInput).\(NoiseEncoding.encodeBase64URL(sig))"
+    }
+}
+
+private actor CellularDialRecordingTransport: ClientTransportSession {
+    private let welcomeFrame: WireFrame
+    private let pauseOnLAN: Bool
+    private var deliveredWelcome = false
+    private var closed = false
+    private var lanPauseContinuation: CheckedContinuation<Void, Never>?
+    private var lanEnteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var lanDialCount = 0
+    private(set) var dualWSSDialCount = 0
+    private(set) var lastLANTimeout: TimeInterval?
+
+    var wasClosed: Bool {
+        closed
+    }
+
+    init(hostName: String, pauseOnLAN: Bool = false) throws {
+        let display = DisplayDescriptor(id: 1, name: "Built-in", width: 640, height: 360, scaleFactor: 2)
+        let payload = try ControlMessage.welcome(
+            protocolVersion: ControlMessage.currentProtocolVersion,
+            hostName: hostName,
+            displays: [display],
+            inputEnabled: true
+        ).encode()
+        welcomeFrame = try WireFrame(channel: .control, payload: payload)
+        self.pauseOnLAN = pauseOnLAN
+    }
+
+    func waitUntilLANDialPaused() async {
+        if lanDialCount > 0 {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            lanEnteredWaiters.append(continuation)
+        }
+    }
+
+    func pair(
+        parameters _: TransportPairingParameters,
+        onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        throw .connectionClosed
+    }
+
+    func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
+        lanDialCount += 1
+        throw .requestTimedOut
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: "", port: 0, hostPublicKey: NoisePrivateKey().publicKey, timeoutSeconds: 5.0)
+    }
+
+    func connect(
+        host _: String,
+        port _: UInt16,
+        hostPublicKey _: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        lanDialCount += 1
+        lastLANTimeout = timeoutSeconds
+        for waiter in lanEnteredWaiters {
+            waiter.resume()
+        }
+        lanEnteredWaiters.removeAll()
+        if pauseOnLAN, !closed {
+            await withCheckedContinuation { continuation in
+                if closed {
+                    continuation.resume()
+                } else {
+                    lanPauseContinuation = continuation
+                }
+            }
+        }
+        throw .requestTimedOut
+    }
+
+    func connect(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        dualWSSDialCount += 1
+        return "654321"
+    }
+
+    func sendFrame(_: WireFrame) async throws(NetworkAdapterError) {}
+
+    func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
+        if !deliveredWelcome, !closed {
+            deliveredWelcome = true
+            return welcomeFrame
+        }
+        throw .connectionClosed
+    }
+
+    func close() async {
+        closed = true
+        lanPauseContinuation?.resume()
+        lanPauseContinuation = nil
     }
 }

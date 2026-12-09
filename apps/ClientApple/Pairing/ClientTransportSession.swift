@@ -38,6 +38,13 @@ protocol ClientTransportSession: Sendable {
     ) async throws(NetworkAdapterError) -> String
 
     func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String
+
+    func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String
@@ -64,6 +71,15 @@ extension ClientTransportSession {
         onProvisionalSAS _: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(NetworkAdapterError) -> String {
         throw .connectionFailed("Dual-WSS transport is unavailable on this session.")
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds _: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey)
     }
 
     func connect(
@@ -111,7 +127,7 @@ extension ClientQuicTransport: ClientTransportSession {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        try await connect(endpoint: endpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+        try await connect(endpoint: endpoint, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
     }
 
     func connect(
@@ -119,7 +135,7 @@ extension ClientQuicTransport: ClientTransportSession {
         port: UInt16,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 30.0)
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
     }
 }
 
@@ -176,6 +192,23 @@ actor TailnetPathTransportSession: ClientTransportSession {
         let endpoint = QuicDialEndpoint(host: host, port: port)
         return try await dial(endpoint) { () async throws(NetworkAdapterError) -> String in
             try await base.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+        }
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        let endpoint = QuicDialEndpoint(host: host, port: port)
+        return try await dial(endpoint) { () async throws(NetworkAdapterError) -> String in
+            try await base.connect(
+                host: host,
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
         }
     }
 
@@ -311,9 +344,23 @@ actor LiveClientTransportSession: ClientTransportSession {
         port: UInt16,
         hostPublicKey: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
+        try await connect(host: host, port: port, hostPublicKey: hostPublicKey, timeoutSeconds: 5.0)
+    }
+
+    func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
         let quic = ClientQuicTransport(clientStaticKey: clientStaticKey)
         return try await runFencedBackend(.quic(quic)) { () async throws(NetworkAdapterError) -> String in
-            try await quic.connect(host: host, port: port, hostPublicKey: hostPublicKey)
+            try await quic.connect(
+                host: host,
+                port: port,
+                hostPublicKey: hostPublicKey,
+                timeoutSeconds: timeoutSeconds
+            )
         }
     }
 

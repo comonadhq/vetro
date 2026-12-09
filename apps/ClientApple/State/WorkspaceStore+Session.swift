@@ -13,10 +13,16 @@ private struct ConnectedSessionDraft {
 }
 
 extension WorkspaceStore {
-    func connect(to record: PairedHostRecord, preferredRoute: TransportRoute? = nil) async throws {
-        guard operationState == .idle else {
+    func connect(
+        to record: PairedHostRecord,
+        preferredRoute: TransportRoute? = nil,
+        replacePendingConnect: Bool = false
+    ) async throws {
+        let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
+        guard canProceed else {
             throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
         }
+        try validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
         cancelFailover()
         let token = UUID()
         operationState = .connecting
@@ -29,10 +35,6 @@ extension WorkspaceStore {
                     operationState = .idle
                 }
             }
-        }
-        try await validatePreDialTierAccess(record: record, preferredRoute: preferredRoute)
-        guard activeConnectToken == token else {
-            return
         }
         await performDisconnect(reason: "switching host", clearConnectingOperation: false)
         guard activeConnectToken == token else {
@@ -83,22 +85,9 @@ extension WorkspaceStore {
         )) ?? false
         await loadPairedHosts()
         let draftAccess = access(to: draft.record, over: draft.route)
-        guard persisted, draftAccess == .allowed, activeSessionToken == draft.token else {
-            await draft.transport.close()
-            if case let .needsPersonal(denial) = draftAccess {
-                presentRouteDenial(denial)
-            }
-            if activeSessionToken == draft.token {
-                activeSessionToken = UUID()
-                activeTransport = nil
-                activeConnectedHostPublicKeyHex = nil
-                activeTransportRoute = nil
-                activeHostAccessLevel = .fullControl
-                connectionState = .disconnected
-            }
-            if case let .needsPersonal(denial) = draftAccess {
-                throw ClientPairingError.routeNeedsPersonal(denial)
-            }
+        let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
+        guard persisted, draftAccess == .allowed, isCurrentAttempt else {
+            try await rollbackRejectedConnectedSession(draft, access: draftAccess)
             return false
         }
 
@@ -123,7 +112,7 @@ extension WorkspaceStore {
                 supportsHEVC: true
             )
         )
-        guard activeSessionToken == draft.token else {
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             await draft.transport.close()
             return false
         }
@@ -137,6 +126,27 @@ extension WorkspaceStore {
             )
         }
         return true
+    }
+
+    private func rollbackRejectedConnectedSession(
+        _ draft: ConnectedSessionDraft,
+        access draftAccess: RouteAccess
+    ) async throws {
+        await draft.transport.close()
+        if case let .needsPersonal(denial) = draftAccess {
+            presentRouteDenial(denial)
+        }
+        if activeSessionToken == draft.token {
+            activeSessionToken = UUID()
+            activeTransport = nil
+            activeConnectedHostPublicKeyHex = nil
+            activeTransportRoute = nil
+            activeHostAccessLevel = .fullControl
+            connectionState = .disconnected
+        }
+        if case let .needsPersonal(denial) = draftAccess {
+            throw ClientPairingError.routeNeedsPersonal(denial)
+        }
     }
 
     func disconnect(reason: String) async {

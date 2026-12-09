@@ -111,7 +111,7 @@ extension WorkspaceStore {
     func validatePreDialTierAccess(
         record: PairedHostRecord,
         preferredRoute: TransportRoute?
-    ) async throws {
+    ) throws {
         if let preferredRoute {
             if case let .needsPersonal(denial) = access(to: record, over: preferredRoute) {
                 presentRouteDenial(denial)
@@ -221,6 +221,7 @@ extension WorkspaceStore {
             hostKey: hostKey,
             preferredRoute: preferredRoute,
             discoveredHosts: discoveredHosts,
+            hasLocalNetworkInterface: lastNetworkPathSnapshot?.hasLocalNetworkInterface ?? true,
             isActive: { [weak self] in
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token

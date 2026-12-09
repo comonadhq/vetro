@@ -50,6 +50,9 @@ struct WorkspaceLobbyView: View {
         VStack(spacing: 0) {
             headerBar
             KitScrollPage {
+                if case let .connecting(hostName) = store.connectionState {
+                    connectingCard(hostName: hostName)
+                }
                 if let errorMessage = store.lastErrorMessage {
                     KitCard {
                         KitRow(
@@ -283,7 +286,7 @@ struct WorkspaceLobbyView: View {
         }
         if let lanRoute = host.localNetworkRoute {
             Button("Connect via LAN") {
-                Task { try? await store.connect(to: host, preferredRoute: lanRoute) }
+                Task { try? await store.connect(to: host, preferredRoute: lanRoute, replacePendingConnect: true) }
             }
         }
         if let tailscaleRoute = host.tailscaleRoute {
@@ -321,9 +324,20 @@ struct WorkspaceLobbyView: View {
     private func connect(to host: PairedHostRecord, over route: TransportRoute) {
         switch store.access(to: host, over: route) {
         case .allowed:
-            Task { try? await store.connect(to: host, preferredRoute: route) }
+            Task { try? await store.connect(to: host, preferredRoute: route, replacePendingConnect: true) }
         case let .needsPersonal(denial):
             onOpenUpgrade(store.upgradeReason(for: denial))
+        }
+    }
+
+    private func connectingCard(hostName: String) -> some View {
+        KitCard {
+            KitRow(title: "Connecting to \(hostName)...") {
+                ProgressView()
+            }
+            KitActionRow(title: "Cancel", role: .destructive) {
+                Task { await store.disconnect(reason: "Cancelled connection attempt.") }
+            }
         }
     }
 }
