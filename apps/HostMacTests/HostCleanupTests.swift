@@ -271,6 +271,7 @@ struct HostCleanupTests {
 
         try await sendControl(.requestCarePreview(requestID: UUID(), target: .cleanup), on: client)
         let preview = try await receiveCleanupPreview(on: client)
+        try await waitUntilMain { auditLog.readEntries().count == 2 }
 
         try FileManager.default.removeItem(at: fixture.auditDir)
         try Data("not-a-directory".utf8).write(to: fixture.auditDir)
@@ -373,7 +374,8 @@ extension HostCleanupTests {
         let previewReq = UUID()
         try await sendControl(.requestCarePreview(requestID: previewReq, target: .cleanup), on: client)
         let preview = try await receiveCleanupPreview(on: client)
-        #expect(auditLog.readEntries().count == 2)
+        try await waitUntilMain { auditLog.readEntries().count == 2 }
+        #expect(auditLog.readEntries().map(\.result) == ["started", "done"])
 
         try FileManager.default.createDirectory(at: auditLog.rotatedFileURL, withIntermediateDirectories: true)
         try Data("block".utf8).write(to: auditLog.rotatedFileURL.appendingPathComponent("blocker"))

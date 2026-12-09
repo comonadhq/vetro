@@ -220,6 +220,7 @@ struct HostCareAuthorityHardeningTests {
             on: client
         )
         let preview = try await HostCleanupTestSupport.receiveCleanupPreview(on: client)
+        try await waitUntilMain { auditLog.snapshot().count == 2 }
         auditLog.armReserveGate(failCompleteConfirm: true)
         let confirmReq = UUID()
         try await HostCleanupTestSupport.sendControl(
@@ -399,9 +400,11 @@ struct HostCareAuthorityHardeningTests {
         await client.close()
         await controller.stopHosting()
     }
+}
 
+private extension HostCareAuthorityHardeningTests {
     @MainActor
-    private func assertViewOnlyDuringAuditWaitRefuses(
+    func assertViewOnlyDuringAuditWaitRefuses(
         message: ControlMessage,
         gatedAction: CareActionKind,
         auditLog: GatedCareAuditLog,
@@ -425,7 +428,7 @@ struct HostCareAuthorityHardeningTests {
         #expect(added.map(\.result) == ["started", "refused_view_only"])
     }
 
-    private func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
+    func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
         for _ in 0 ..< 8 {
             let frame = try await client.receiveFrame()
             if frame.channel == .control,
@@ -441,7 +444,7 @@ struct HostCareAuthorityHardeningTests {
         throw CancellationError()
     }
 
-    private func createMinimalApp(in dir: URL, name: String, bundleID: String) throws -> URL {
+    func createMinimalApp(in dir: URL, name: String, bundleID: String) throws -> URL {
         let appURL = dir.appendingPathComponent("\(name).app", isDirectory: true)
         let macOSDir = appURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
         try FileManager.default.createDirectory(at: macOSDir, withIntermediateDirectories: true)
