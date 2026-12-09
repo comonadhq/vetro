@@ -10,6 +10,7 @@ struct SettingsIndexTests {
         #expect(all.map(\.destination) == [
             .macs,
             .tailscale,
+            .cloudflare,
             .general,
             .keyboardTrackpad,
             .security,
@@ -24,6 +25,12 @@ struct SettingsIndexTests {
 
         let trimmedUpper = SettingsIndex.settingsSearch("  TAILSCALE  ")
         #expect(trimmedUpper.map(\.destination) == [.tailscale])
+
+        let cloudflareMatches = SettingsIndex.settingsSearch("cloudflare")
+        #expect(cloudflareMatches.map(\.destination) == [.cloudflare])
+
+        let dualWSSMatches = SettingsIndex.settingsSearch("dual-wss")
+        #expect(dualWSSMatches.map(\.destination) == [.cloudflare])
 
         let noticeMatches = SettingsIndex.settingsSearch("notices")
         #expect(noticeMatches.map(\.destination) == [.about])

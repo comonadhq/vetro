@@ -26,6 +26,7 @@
         case failoverBanner = "failover-banner"
         case settings
         case settingsSearchEmpty = "settings-search-empty"
+        case settingsCloudflare = "settings-cloudflare"
         case settingsGeneral = "settings-general"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
         case settingsSecurity = "settings-security"
@@ -91,6 +92,7 @@
             case .failoverBanner: SheetFixture.failoverBanner
             case .settings: SettingsFixture.root
             case .settingsSearchEmpty: SettingsFixture.searchEmpty
+            case .settingsCloudflare: SettingsFixture.cloudflare
             case .settingsGeneral: SettingsFixture.general
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
             case .settingsSecurity: SettingsFixture.security
