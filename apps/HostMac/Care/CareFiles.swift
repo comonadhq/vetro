@@ -7,6 +7,8 @@ struct CareFiles: CareFilePort {
     static let maxInfoPlistBytes = 1_048_576
 
     private let trashDirectoryOverride: URL?
+    private let homeDirectoryPath: String
+    private let volumeMountPathForDescriptor: @Sendable (Int32) -> String?
     private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
     let onBeforeTrashRename: (@Sendable () -> Void)?
@@ -15,6 +17,8 @@ struct CareFiles: CareFilePort {
 
     init(
         trashDirectoryOverride: URL? = nil,
+        homeDirectoryPath: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        volumeMountPathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.mountPath(forOpenDescriptor:),
         onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
         onBeforeTrashRename: (@Sendable () -> Void)? = nil,
@@ -23,7 +27,9 @@ struct CareFiles: CareFilePort {
             readdir($0)
         }
     ) {
-        self.trashDirectoryOverride = trashDirectoryOverride?.standardizedFileURL
+        self.trashDirectoryOverride = trashDirectoryOverride
+        self.homeDirectoryPath = homeDirectoryPath
+        self.volumeMountPathForDescriptor = volumeMountPathForDescriptor
         self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
         self.onBeforeTrashStage = onBeforeTrashStage
         self.onBeforeTrashRename = onBeforeTrashRename
@@ -269,30 +275,46 @@ struct CareFiles: CareFilePort {
             }
         }
         onBeforeTrashStage?()
-        let trashDirectoryURL = resolvedTrashDirectoryURL(forRootPath: rootPath)
         return stageAndTrashAppBundle(
             in: parentFD,
             bundleName: bundleName,
             expectedIdentity: expectedIdentity,
-            expectedBundleID: expectedBundleID,
-            trashDirectoryURL: trashDirectoryURL
+            expectedBundleID: expectedBundleID
         )
     }
 
-    private func resolvedTrashDirectoryURL(forRootPath rootPath: String?) -> URL {
+    func openVerifiedTrashDirectory(forStageFD stageFD: Int32, stageDevice: dev_t) -> Result<Int32, CareDenialReason> {
+        let uid = geteuid()
         if let trashDirectoryOverride {
-            return trashDirectoryOverride
+            let normalized = CarePathNormalizer.normalizeAbsolutePath(trashDirectoryOverride.path)
+            guard let parts = CarePathNormalizer.components(of: normalized),
+                  let leafName = parts.last
+            else {
+                return .failure(.outsideAllowlist)
+            }
+            let trashParentFD: Int32
+            switch Self.openDirectoryNoFollow(components: Array(parts.dropLast())) {
+            case let .success(opened):
+                trashParentFD = opened
+            case let .failure(reason):
+                return .failure(reason)
+            }
+            defer { close(trashParentFD) }
+            return Self.openOrCreateChildDirectory(
+                in: trashParentFD,
+                name: leafName,
+                expectedDevice: stageDevice,
+                allowedUIDs: [uid],
+                openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+            )
         }
-        if let rootPath,
-           let systemTrash = try? FileManager.default.url(
-               for: .trashDirectory,
-               in: .userDomainMask,
-               appropriateFor: URL(fileURLWithPath: rootPath, isDirectory: true),
-               create: false
-           ) {
-            return systemTrash
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
+        return Self.openVerifiedTrashDirectory(
+            forStageFD: stageFD,
+            stageDevice: stageDevice,
+            homeDirectoryPath: homeDirectoryPath,
+            uid: uid,
+            mountPathProvider: volumeMountPathForDescriptor
+        )
     }
 }
 

@@ -65,8 +65,7 @@ extension CareFiles {
         in parentFD: Int32,
         bundleName: String,
         expectedIdentity: CareFileIdentity?,
-        expectedBundleID: String?,
-        trashDirectoryURL: URL
+        expectedBundleID: String?
     ) -> Result<URL, CareFileMutationError> {
         let stageDirName = ".vetro-care-stage-\(UUID().uuidString)"
         guard mkdirat(parentFD, stageDirName, mode_t(0o700)) == 0 else {
@@ -111,8 +110,7 @@ extension CareFiles {
         switch moveStagedBundleToVerifiedTrash(
             from: stageFD,
             stageDevice: stageStat.st_dev,
-            bundleName: bundleName,
-            trashDirectoryURL: trashDirectoryURL
+            bundleName: bundleName
         ) {
         case let .success(url):
             return .success(url)
@@ -273,11 +271,10 @@ extension CareFiles {
     private func moveStagedBundleToVerifiedTrash(
         from stageFD: Int32,
         stageDevice: dev_t,
-        bundleName: String,
-        trashDirectoryURL: URL
+        bundleName: String
     ) -> Result<URL, CareDenialReason> {
         let trashFD: Int32
-        switch Self.openVerifiedTrashDirectory(at: trashDirectoryURL, matchingDevice: stageDevice) {
+        switch openVerifiedTrashDirectory(forStageFD: stageFD, stageDevice: stageDevice) {
         case let .success(opened):
             trashFD = opened
         case let .failure(reason):
@@ -316,65 +313,147 @@ extension CareFiles {
             }
             movedName = placedName
         }
-        guard let finalName = movedName else {
+        guard let finalName = movedName, let resolvedTrashPath = Self.pathForOpenDescriptor(trashFD) else {
             return .failure(.removalFailed)
         }
-        let resolvedTrashPath = Self.pathForOpenDescriptor(trashFD) ?? trashDirectoryURL.path
         return .success(
             URL(fileURLWithPath: resolvedTrashPath, isDirectory: true)
                 .appendingPathComponent(finalName, isDirectory: true)
         )
     }
 
-    private static func openVerifiedTrashDirectory(
-        at trashURL: URL,
-        matchingDevice expectedDevice: dev_t
-    ) -> Result<Int32, CareDenialReason> {
-        let parentPath = CarePathNormalizer.normalizeAbsolutePath(trashURL.deletingLastPathComponent().path)
-        let leafName = trashURL.lastPathComponent
-        guard !leafName.isEmpty, leafName != "/", leafName != ".", leafName != ".." else {
-            return .failure(.outsideAllowlist)
+    static func mountPath(forOpenDescriptor fd: Int32) -> String? {
+        var fsStat = statfs()
+        guard fstatfs(fd, &fsStat) == 0 else {
+            return nil
         }
-        let canonicalParent = canonicalRealPath(parentPath)
-        let trashParentFD: Int32
-        switch openDirectoryNoFollow(at: canonicalParent) {
+        return withUnsafeBytes(of: fsStat.f_mntonname) { rawBuffer in
+            let bytes = rawBuffer.prefix { $0 != 0 }
+            guard !bytes.isEmpty else {
+                return nil
+            }
+            return String(bytes: bytes, encoding: .utf8)
+        }
+    }
+
+    static func openVerifiedTrashDirectory(
+        forStageFD stageFD: Int32,
+        stageDevice: dev_t,
+        homeDirectoryPath: String,
+        uid: uid_t = geteuid(),
+        mountPathProvider: @Sendable (Int32) -> String? = mountPath(forOpenDescriptor:)
+    ) -> Result<Int32, CareDenialReason> {
+        let normalizedHome = CarePathNormalizer.normalizeAbsolutePath(homeDirectoryPath)
+        let homeFD: Int32
+        switch openDirectoryNoFollow(at: normalizedHome) {
         case let .success(opened):
-            trashParentFD = opened
+            homeFD = opened
         case let .failure(reason):
             return .failure(reason)
         }
-        defer { close(trashParentFD) }
+        defer { close(homeFD) }
 
+        var homeStat = stat()
+        guard fstat(homeFD, &homeStat) == 0, (homeStat.st_mode & S_IFMT) == S_IFDIR else {
+            return .failure(.permissionDenied)
+        }
+        if homeStat.st_dev == stageDevice {
+            return openOrCreateChildDirectory(
+                in: homeFD,
+                name: ".Trash",
+                expectedDevice: stageDevice,
+                allowedUIDs: [uid],
+                openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+            )
+        }
+        guard let mountPath = mountPathProvider(stageFD) else {
+            return .failure(.permissionDenied)
+        }
+        return openVerifiedVolumeTrash(atMountPath: mountPath, expectedDevice: stageDevice, uid: uid)
+    }
+
+    static func openVerifiedVolumeTrash(
+        atMountPath mountPath: String,
+        expectedDevice: dev_t,
+        uid: uid_t = geteuid()
+    ) -> Result<Int32, CareDenialReason> {
+        let normalizedMount = CarePathNormalizer.normalizeAbsolutePath(mountPath)
+        let mountFD: Int32
+        switch openDirectoryNoFollow(at: normalizedMount) {
+        case let .success(opened):
+            mountFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        defer { close(mountFD) }
+
+        var mountStat = stat()
+        guard fstat(mountFD, &mountStat) == 0,
+              (mountStat.st_mode & S_IFMT) == S_IFDIR,
+              mountStat.st_dev == expectedDevice
+        else {
+            return .failure(.permissionDenied)
+        }
+        let trashesFD: Int32
+        switch openOrCreateChildDirectory(
+            in: mountFD,
+            name: ".Trashes",
+            expectedDevice: expectedDevice,
+            allowedUIDs: [uid, 0, 99],
+            openFlags: O_SEARCH | O_DIRECTORY | O_NOFOLLOW
+        ) {
+        case let .success(opened):
+            trashesFD = opened
+        case let .failure(reason):
+            return .failure(reason)
+        }
+        defer { close(trashesFD) }
+        return openOrCreateChildDirectory(
+            in: trashesFD,
+            name: String(uid),
+            expectedDevice: expectedDevice,
+            allowedUIDs: [uid],
+            openFlags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+        )
+    }
+
+    static func openOrCreateChildDirectory(
+        in parentFD: Int32,
+        name: String,
+        expectedDevice: dev_t,
+        allowedUIDs: Set<uid_t>,
+        openFlags: Int32
+    ) -> Result<Int32, CareDenialReason> {
         var leafStat = stat()
-        if fstatat(trashParentFD, leafName, &leafStat, AT_SYMLINK_NOFOLLOW) != 0 {
+        if fstatat(parentFD, name, &leafStat, AT_SYMLINK_NOFOLLOW) != 0 {
             let err = errno
             guard err == ENOENT else {
                 return .failure(mapErrno(err))
             }
-            guard mkdirat(trashParentFD, leafName, mode_t(0o700)) == 0 || errno == EEXIST else {
+            guard mkdirat(parentFD, name, mode_t(0o700)) == 0 || errno == EEXIST else {
                 return .failure(mapErrno(errno))
             }
         } else if (leafStat.st_mode & S_IFMT) == S_IFLNK {
             return .failure(.symlink)
         }
 
-        let trashFD = openat(trashParentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-        guard trashFD >= 0 else {
+        let dirFD = openat(parentFD, name, openFlags)
+        guard dirFD >= 0 else {
             let err = errno
             var checkStat = stat()
-            let isSymlink = fstatat(trashParentFD, leafName, &checkStat, AT_SYMLINK_NOFOLLOW) == 0
+            let isSymlink = fstatat(parentFD, name, &checkStat, AT_SYMLINK_NOFOLLOW) == 0
                 && (checkStat.st_mode & S_IFMT) == S_IFLNK
             return .failure(isSymlink || err == ELOOP ? .symlink : mapErrno(err))
         }
-        var trashStat = stat()
-        guard fstat(trashFD, &trashStat) == 0,
-              (trashStat.st_mode & S_IFMT) == S_IFDIR,
-              trashStat.st_uid == geteuid(),
-              trashStat.st_dev == expectedDevice
+        var dirStat = stat()
+        guard fstat(dirFD, &dirStat) == 0,
+              (dirStat.st_mode & S_IFMT) == S_IFDIR,
+              allowedUIDs.contains(dirStat.st_uid),
+              dirStat.st_dev == expectedDevice
         else {
-            close(trashFD)
+            close(dirFD)
             return .failure(.permissionDenied)
         }
-        return .success(trashFD)
+        return .success(dirFD)
     }
 }
