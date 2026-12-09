@@ -345,6 +345,18 @@ private extension HostArbiterSleepGuardTests {
         #expect(observed >= expected)
     }
 
+    func awaitQueuedControlSends(
+        count expected: Int,
+        for sessionID: UUID,
+        on arbiter: HostSessionArbiter
+    ) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await arbiter.queuedControlSendCount(for: sessionID) < expected, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(await arbiter.queuedControlSendCount(for: sessionID) >= expected)
+    }
+
     func awaitNegotiatedSession(in check: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(2)
         while !check(), ContinuousClock.now < deadline {
@@ -396,7 +408,7 @@ private extension HostArbiterSleepGuardTests {
         let listTask = Task {
             try await h.arbiter.sendFrameIfAuthorized(listFrame, forSession: sessionID) { authorized.withLock { $0 } }
         }
-        try await Task.sleep(for: .milliseconds(30))
+        await awaitQueuedControlSends(count: 1, for: sessionID, on: h.arbiter)
         authorized.withLock { $0 = false }
         releaseFirstWrite.withLock { $0 = true }
 

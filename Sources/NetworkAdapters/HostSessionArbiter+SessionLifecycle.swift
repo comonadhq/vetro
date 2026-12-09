@@ -19,6 +19,10 @@ struct SessionInstallRequest: Sendable {
 }
 
 extension HostSessionArbiter {
+    func queuedControlSendCount(for sessionID: UUID) -> Int {
+        controlSendQueues[sessionID]?.count ?? 0
+    }
+
     public func flushAudio(forSession sessionID: UUID? = nil) async {
         guard let active = activeConnection, sessionID == nil || active.id == sessionID else { return }
         if let mediaSender = active.mediaSender {
