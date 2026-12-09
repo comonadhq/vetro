@@ -4,6 +4,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
+import Vision
 @testable import VetroClient
 
 extension ClientCareTests {
@@ -288,11 +289,11 @@ extension ClientCareTests {
         }
         await transport.failNextSend()
         #expect(await store.confirmCleanupPreview(previewID: cleanupID) == nil)
-        let cleanupStrings = try renderedAccessibilityStrings(
+        let cleanupText = try await renderedVisibleText(
             for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
         )
-        #expect(cleanupStrings.contains { $0.contains("Space to Free") })
-        #expect(cleanupStrings.contains { $0.contains("Could not send request to this Mac.") })
+        #expect(cleanupText.contains("Space to Free"))
+        #expect(cleanupText.contains("Could not send request to this Mac."))
 
         _ = try #require(await store.openRemoveAppSheet())
         let sketch = try InstalledAppDescriptor(
@@ -314,59 +315,47 @@ extension ClientCareTests {
         }
         await transport.failNextSend()
         #expect(await store.confirmUninstallPreview(previewID: uninstallID) == nil)
-        let uninstallStrings = try renderedAccessibilityStrings(
+        let uninstallText = try await renderedVisibleText(
             for: RemoveAppSheetView(store: store, hostName: "Studio Mac") {}
         )
-        #expect(uninstallStrings.contains { $0.contains("Sketch") })
-        #expect(uninstallStrings.contains { $0.contains("Could not send request to this Mac.") })
+        #expect(uninstallText.contains("Sketch"))
+        #expect(uninstallText.contains("Could not send request to this Mac."))
 
         await store.disconnect(reason: "test complete")
     }
 
     @Test("Screen export care fixtures render populated cleanup and app previews")
-    func careScreenFixturesRenderPopulatedPreviews() throws {
-        let cleanupStrings = try renderedAccessibilityStrings(for: CareFixture.cleanupPreview)
-        #expect(cleanupStrings.contains { $0.contains("Space to Free") })
-        #expect(cleanupStrings.contains { $0.contains("com.figma.Desktop") })
+    func careScreenFixturesRenderPopulatedPreviews() async throws {
+        let cleanupText = try await renderedVisibleText(for: CareFixture.cleanupPreview)
+        #expect(cleanupText.contains("Space to Free"))
+        #expect(cleanupText.contains("com.figma.Desktop"))
 
-        let appStrings = try renderedAccessibilityStrings(for: CareFixture.appPreview)
-        #expect(appStrings.contains { $0.contains("Sketch") })
-        #expect(appStrings.contains { $0.contains("Move Sketch to Trash") })
+        let appText = try await renderedVisibleText(for: CareFixture.appPreview)
+        #expect(appText.contains("Sketch"))
+        #expect(appText.contains("Move Sketch to Trash"))
     }
 
-    private func renderedAccessibilityStrings(for view: some View) throws -> [String] {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        )
-        let controller = UIHostingController(rootView: view)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = controller
-        window.makeKeyAndVisible()
-        let hostedView = try #require(controller.view)
-        hostedView.setNeedsLayout()
-        hostedView.layoutIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        var strings: [String] = []
-        collectAccessibilityStrings(from: hostedView, into: &strings)
-        window.isHidden = true
-        return strings
-    }
-
-    private func collectAccessibilityStrings(from object: Any, into results: inout [String]) {
-        if let view = object as? UIView {
-            if let label = view.accessibilityLabel { results.append(label) }
-            if let id = view.accessibilityIdentifier { results.append(id) }
-            if let elements = view.accessibilityElements {
-                for element in elements { collectAccessibilityStrings(from: element, into: &results) }
+    private func renderedVisibleText(for view: some View) async throws -> String {
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            let controller = UIHostingController(rootView: view)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(50))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            let image = renderer.image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
-            for subview in view.subviews { collectAccessibilityStrings(from: subview, into: &results) }
-        } else if let obj = object as? NSObject {
-            if let label = obj.accessibilityLabel { results.append(label) }
-            if let value = obj.accessibilityValue { results.append(value) }
-            if let elements = obj.accessibilityElements {
-                for element in elements { collectAccessibilityStrings(from: element, into: &results) }
-            }
+            let cgImage = try #require(image.cgImage)
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            try VNImageRequestHandler(cgImage: cgImage).perform([request])
+            return (request.results ?? [])
+                .compactMap { $0.topCandidates(1).first?.string }
+                .joined(separator: " ")
         }
     }
 }
