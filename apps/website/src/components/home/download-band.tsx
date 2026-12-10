@@ -34,7 +34,7 @@ export function DownloadBand() {
               />
               <h3 className="mt-5 text-2xl font-semibold tracking-tight">Vetro for Mac</h3>
               <p className="mt-2 text-sm text-muted-foreground">
-                Public beta {site.version} · macOS 26+ · Apple silicon &amp; Intel
+                Version {site.version} (public beta). macOS 26 or later, Apple silicon or Intel.
               </p>
             </div>
 
@@ -60,17 +60,15 @@ export function DownloadBand() {
                 src="/icons/vetro-appicon-ios.svg"
                 width={80}
               />
-              <h3 className="mt-5 text-2xl font-semibold tracking-tight">Vetro for iPhone &amp; iPad</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                iOS 26 or iPadOS 26+ · Free for 1 Mac (Wi-Fi + Tailscale)
+              <h3 className="mt-5 text-2xl font-semibold tracking-tight">Vetro for iPhone and iPad</h3>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+                iOS 26 or iPadOS 26 or later. It will be listed as {site.appStoreName}, and it {"isn't"} on the App
+                Store yet.
               </p>
             </div>
 
             <div className="mt-7 flex flex-col items-center">
-              <span className="inline-flex items-center rounded-full border border-dashed border-border bg-surface-elevated px-4 py-2 text-sm font-medium text-muted-foreground">
-                Coming to the App Store
-              </span>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
                   className="h-11 px-5"
                   render={<Link href="/guides/build-vetro-yourself" />}

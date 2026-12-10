@@ -21,25 +21,24 @@ export function Hero() {
             {heroEyebrow}
           </p>
           <h1 className="mt-5 text-4xl leading-[0.98] font-bold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.5rem]">
-            <span className="hero-accent">Control</span> your Mac from{" "}
-            <span className="hero-accent">anywhere</span>, with your iPhone or iPad
+            {site.h1}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-balance text-muted-foreground sm:text-lg sm:leading-8">
             <RichText runs={heroLead} />
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <DownloadForMac />
-            <Button className="h-12 px-5 text-base" render={<a href="#screens" />} variant="outline">
+            <Button
+              className="h-12 px-5 text-base"
+              render={<a href={site.githubUrl} rel="noopener noreferrer" target="_blank" />}
+              variant="outline"
+            >
+              <span>Read the source</span>
+              <ArrowUpRight aria-hidden className="size-4" />
+            </Button>
+            <Button className="h-12 px-4 text-base text-muted-foreground" render={<a href="#screens" />} variant="ghost">
               <span>See the app</span>
               <ArrowDown aria-hidden className="size-4" />
-            </Button>
-            <Button
-              className="h-12 px-4 text-base text-muted-foreground"
-              render={<a href={site.githubUrl} rel="noopener noreferrer" target="_blank" />}
-              variant="ghost"
-            >
-              <span>GitHub</span>
-              <ArrowUpRight aria-hidden className="size-4" />
             </Button>
           </div>
           <p className="mt-4 max-w-2xl text-sm text-muted-foreground">{heroFinePrint}</p>

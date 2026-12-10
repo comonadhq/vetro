@@ -1,6 +1,5 @@
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
-import { encryptionRuns, reportingRuns, routeRuns } from "@/lib/technical-copy";
 
 export type PlanCard = {
   readonly title: string;
@@ -11,67 +10,55 @@ export type PlanCard = {
   readonly highlights: readonly string[];
 };
 
-export const plansHeading = "Free for one Mac. Fair when you grow.";
+export const plansHeading = "What it costs";
 
-export const plansSubheading = "No Vetro account. Upgrade only for multiple Macs or Cloudflare Tunnels.";
+export const plansSubheading = "No Vetro account for any of these.";
 
 export const plans: readonly PlanCard[] = [
   {
-    title: "Free.",
-    price: "$0",
-    cadence: "Vetro for Mac is always free",
+    title: "Vetro for Mac",
+    price: "Free",
+    cadence: "One paired Mac",
     body: [
-      text("Full controls for one paired Mac—at home on your Wi-Fi and away over built-in Tailscale."),
+      text(
+        "Vetro for Mac is free. One paired Mac is free, with every version 1.0 control, over your Wi-Fi or Tailscale.",
+      ),
     ],
     highlights: [
-      "1 paired Mac with every version 1.0 control",
-      "Home Wi-Fi and built-in Tailscale included",
+      "Every version 1.0 control",
+      "Your Wi-Fi or Tailscale",
       "Vetro Display, Focus Window and Mac care",
     ],
   },
   {
-    title: "Vetro Personal.",
+    title: "Vetro Personal",
     price: "$15.99/yr",
-    cadence: "or $39.99 once (USD)",
+    cadence: "or $39.99 once, in US dollars",
     featured: true,
     body: [
       text(
-        "$15.99 a year or $39.99 once in US dollars for unlimited Macs, Device Groups, and your own Cloudflare Tunnel or Quick Tunnel.",
+        "$15.99 a year or $39.99 once, in US dollars, bought in the iPhone and iPad app. It adds unlimited Macs, Device Groups, and your own Cloudflare Tunnel or Quick Tunnel.",
       ),
     ],
     highlights: [
-      "Unlimited Macs at home or over Tailscale",
-      "Custom Device Groups (Home, Work, Servers)",
-      "Your own Cloudflare Tunnel or opt-in Quick Tunnel",
+      "Unlimited Macs",
+      "Device Groups",
+      "Your own Cloudflare Tunnel or Quick Tunnel",
     ],
   },
   {
-    title: "Build it yourself.",
+    title: "The source",
     price: "MIT",
-    cadence: "Open source on GitHub",
+    cadence: "Read it, change it, build both apps",
     body: [
-      text("Read every line, audit the encryption, or compile both apps from the "),
+      text("MIT licence. Read it, change it, and build both apps yourself from the "),
       link("repository", site.selfBuildUrl),
       text("."),
     ],
     highlights: [
-      "Full Swift 6 source for macOS, iOS and iPadOS",
+      "Mac app, iPhone and iPad app, and the protocol",
       "Official Noise test vectors and parser fuzzing",
-      "Use, modify and share under MIT",
+      "The Mac app is free either way",
     ],
   },
-];
-
-export const curious = [
-  { heading: "Encryption", runs: encryptionRuns },
-  { heading: "Routes", runs: routeRuns },
-  {
-    heading: "Updates and releases",
-    runs: [
-      text(
-        "The Mac app checks an Ed25519-signed Sparkle feed. Tagged releases are notarised and carry build provenance. Install with the disk image or Homebrew.",
-      ),
-    ],
-  },
-  { heading: "Reporting a problem", runs: reportingRuns },
 ];

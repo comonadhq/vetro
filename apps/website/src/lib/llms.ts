@@ -62,7 +62,7 @@ export function llmsTxt(): string {
     `> ${site.entityDefinition}`,
     "",
     "Key facts:",
-    `- Name: Vetro for Mac on the Mac. The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`,
+    `- Name: Vetro for Mac on the Mac. The iPhone and iPad app will be listed as ${site.appStoreName}. Subtitle: ${site.appStoreSubtitle}. It isn't on the App Store yet.`,
     "- Maker: Comonad Limited. Licence: MIT.",
     `- Source: ${site.githubUrl}`,
     `- Price: free for one Mac on Wi-Fi and over Tailscale. Vetro Personal is $15.99 a year or $39.99 once, in US dollars. No Vetro account.`,

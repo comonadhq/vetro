@@ -3,7 +3,7 @@
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
 import { MacWindowFrame, ThemeScreen } from "@/components/theme-screen";
-import { macAppHeading, macAppSubheading, macAppTabs } from "@/lib/page-copy";
+import { macAppHeading, macAppSubheading, macAppTabs, macSharingNote } from "@/lib/page-copy";
 
 export function MacSpotlight() {
   return (
@@ -56,6 +56,9 @@ export function MacSpotlight() {
             ))}
           </div>
         </Tabs>
+        <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-6 text-muted-foreground sm:text-base">
+          Sharing indicator. {macSharingNote}
+        </p>
       </div>
     </section>
   );

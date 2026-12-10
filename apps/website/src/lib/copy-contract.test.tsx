@@ -7,11 +7,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import GuidePage from "@/app/guides/[slug]/page";
 import { DownloadBand } from "@/components/home/download-band";
+import { Hero } from "@/components/home/hero";
 import { Specs } from "@/components/home/specs";
 import { Steps } from "@/components/home/steps";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
-import { curious, plans } from "@/lib/features";
+import { plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
 import { guideIndexSlugs } from "@/lib/guide-topics";
@@ -20,14 +21,18 @@ import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
 import { socialMetadata } from "@/lib/metadata";
 import {
+  abilityBlocks,
+  codePoints,
   heroBeta,
   heroFinePrint,
   heroLead,
   macAppTabs,
-  problems,
+  routeCards,
+  routeScreens,
   showcaseSlides,
   specsRows,
   steps,
+  whereItems,
 } from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
@@ -59,10 +64,11 @@ test("the Tailscale setup step shows the sign-in action", () => {
   const markup = renderToStaticMarkup(<Steps />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1])
-    .find((item) => item.includes("Sign in to Tailscale and"));
+    .find((item) => item.includes("client-tailnet-sign-in-light.webp"));
   assert.ok(step, "the home page needs a Tailscale setup step");
-  assert.match(step, /client-tailnet-sign-in-light\.webp/);
+  assert.match(step, /Sign in to Tailscale/);
   assert.match(step, /choose Sign In Here/);
+  assert.doesNotMatch(step, /Optional/);
 });
 
 test("guide figures have both theme assets and each guide is listed once", () => {
@@ -107,14 +113,45 @@ function visibleText(markup: string) {
 }
 
 test("home title, description, and h1", () => {
-  assert.equal(site.title, "Remote control your Mac from iPhone or iPad | Vetro for Mac");
+  assert.equal(site.title, "Open-source Mac remote control for iPhone and iPad | Vetro");
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro for Mac is free remote control from iPhone or iPad, at home or from anywhere, over Wi-Fi, Tailscale or a Cloudflare Tunnel. Encrypted, open source.",
+    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. Read the code, build the apps yourself. End-to-end encrypted. One Mac is free.",
   );
   assert.ok(site.description.length <= 155);
-  assert.equal(site.h1, "Control your Mac from anywhere, with your iPhone or iPad");
+  assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
+  const hero = renderToStaticMarkup(<Hero />);
+  assert.match(hero, /<h1[^>]*>Open-source Mac remote for iPhone and iPad<\/h1>/);
+  const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
+    .map((match) => match[0])
+    .filter((tag) => tag.includes('rel="preload"'));
+  const hrefs = [...new Set(preloads.map((tag) => /href="([^"]+)"/.exec(tag)?.[1]))];
+  assert.deepEqual(hrefs.sort(), [
+    "/screens/client-workspace-trackpad-dark.webp",
+    "/screens/client-workspace-trackpad-light.webp",
+  ]);
+  const home = readFileSync("src/app/page.tsx", "utf8");
+  const order = [
+    "<Hero",
+    "<CodeSection",
+    "<RoutesSection",
+    "<Showcase",
+    "<WhereSection",
+    "<MacSpotlight",
+    "<Steps",
+    "<Plans",
+    "<Specs",
+    "<Faq",
+    "<GuidesSection",
+    "<DownloadBand",
+  ];
+  let at = -1;
+  for (const tag of order) {
+    const next = home.indexOf(tag);
+    assert.ok(next > at, tag);
+    at = next;
+  }
 });
 
 function protocolVersion(swiftSource: string): number {
@@ -153,8 +190,8 @@ test("software application offers match the on-page prices", () => {
   assert.deepEqual(prices, ["0", "15.99", "39.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
   assert.equal("aggregateRating" in data, false);
-  const personalPlan = plans.find((plan) => plan.title === "Vetro Personal.");
-  const freeAnswer = faqs.find((item) => item.question === "Is Vetro free?");
+  const personalPlan = plans.find((plan) => plan.title === "Vetro Personal");
+  const freeAnswer = faqs.find((item) => item.question === "What does Vetro cost, and what is free?");
   assert.ok(personalPlan);
   assert.ok(freeAnswer);
   for (const visible of [plainText(personalPlan.body), faqAnswerText(freeAnswer)]) {
@@ -184,9 +221,9 @@ test("faq json-ld matches the visible answer text", () => {
 
 test("feature answers have no release-status label [control:site-faq-labels]", () => {
   const shipped = [
-    "Can I dictate, hear Mac sound, share the clipboard or send files?",
-    "Can I check Mac load or clear caches safely?",
-    "Can I keep my Mac awake, or sleep or lock it?",
+    "Can I check disk space and clear caches from my phone?",
+    "Can I use a Mac mini that has no monitor?",
+    "Can I reach my Mac away from home without the Tailscale app?",
   ];
   for (const item of faqs) {
     const answer = faqAnswerText(item);
@@ -197,6 +234,13 @@ test("feature answers have no release-status label [control:site-faq-labels]", (
       assert.match(answer, /^Yes\./, item.question);
     }
   }
+  const power = faqs.find((item) => item.question === "What can I do about sleep, lock and keeping the Mac awake?");
+  assert.ok(power);
+  const powerAnswer = faqAnswerText(power);
+  assert.match(powerAnswer, /keeps the Mac awake/);
+  assert.match(powerAnswer, /lock the Mac/);
+  assert.match(powerAnswer, /put it to sleep/);
+  assert.doesNotMatch(powerAnswer, /\bwake\b/);
   const files = walk("src").filter((file) => (file.endsWith(".ts") || file.endsWith(".tsx")) && !file.endsWith(".test.tsx"));
   for (const file of files) {
     const source = readFileSync(file, "utf8");
@@ -253,12 +297,15 @@ function laterCopy(value: unknown): string[] {
 test("version 1.0 features have no availability label, and wake is not offered [control:site-feature-labels]", () => {
   const copy = labelledCopy([
     heroLead,
-    problems,
+    codePoints,
+    routeCards,
+    routeScreens,
+    abilityBlocks,
     showcaseSlides,
+    whereItems,
     macAppTabs,
     steps,
     plans,
-    curious,
     faqs,
     guides,
     specsRows,
@@ -276,16 +323,21 @@ test("version 1.0 features have no availability label, and wake is not offered [
   const specs = visibleText(renderToStaticMarkup(<Specs />));
   assert.doesNotMatch(specs, /Coming in 1\.0/);
   assert.doesNotMatch(specs, /\bLater\b/);
-  assert.match(specs, /keep awake while connected, sleep and lock/);
-  assert.match(specs, /On-device voice dictation/);
+  assert.match(specs, /public beta/);
+  const abilities = abilityBlocks.map((block) => plainText(block.body)).join(" ");
+  assert.match(abilities, /keeps the Mac awake/);
+  assert.match(abilities, /sleep or lock/);
+  assert.match(abilities, /transcription stays on the device/);
   const laterLines = laterCopy([
     heroLead,
-    problems,
+    codePoints,
+    routeCards,
+    abilityBlocks,
     showcaseSlides,
+    whereItems,
     macAppTabs,
     steps,
     plans,
-    curious,
     faqs,
     guides,
     specsRows,
@@ -297,6 +349,7 @@ test("version 1.0 features have no availability label, and wake is not offered [
 test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
   const assetPaths = [
     ...showcaseSlides.flatMap((slide) => [slide.lightSrc, slide.darkSrc]),
+    ...routeScreens.flatMap((screen) => [screen.lightSrc, screen.darkSrc]),
     ...macAppTabs.flatMap((tab) => [tab.lightSrc, tab.darkSrc]),
     "/screens/ipad-workspace-keyboard-light.webp",
     "/screens/ipad-workspace-keyboard-dark.webp",
@@ -403,7 +456,19 @@ function copyStrings(value: unknown): string[] {
 }
 
 test("each offer of a Cloudflare Tunnel says that it is part of Vetro Personal", () => {
-  const sentences = copyStrings([problems, showcaseSlides, macAppTabs, faqs, guides, plans, steps, specsRows]).flatMap(
+  const sentences = copyStrings([
+    codePoints,
+    routeCards,
+    abilityBlocks,
+    whereItems,
+    showcaseSlides,
+    macAppTabs,
+    faqs,
+    guides,
+    plans,
+    steps,
+    specsRows,
+  ]).flatMap(
     (copy) => copy.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0),
   );
   const offers = sentences.flatMap((sentence, index) =>
@@ -505,7 +570,11 @@ test("llms files, sitemap dates, language and structured data stay in sync", () 
   assert.equal("aggregateRating" in (graph.find((node) => node["@type"] === "SoftwareApplication") ?? {}), false);
   assert.match(readFileSync("src/app/guides/page.tsx", "utf8"), /ItemList|guidesIndexJsonLd/);
   assert.match(readFileSync("src/app/guides/[slug]/page.tsx", "utf8"), /Updated /);
-  assert.equal(site.appStoreName, "Vetro: Mac Remote Control");
-  assert.match(heroBeta, /Vetro: Mac Remote Control/);
+  assert.equal(site.appStoreName, "Vetro: Open-Source Mac Remote");
+  assert.equal(site.appStoreSubtitle, "Open-source remote for Mac");
+  assert.ok(site.appStoreName.length <= 30);
+  assert.ok(site.appStoreSubtitle.length <= 30);
+  assert.match(heroBeta, /Vetro: Open-Source Mac Remote/);
   assert.match(heroBeta, /isn't on the App Store yet/);
+  assert.match(llms, /Open-source remote for Mac/);
 });

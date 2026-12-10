@@ -14,8 +14,14 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { RichText } from "@/components/rich-text";
 import { PhoneFrame, ThemeScreen } from "@/components/theme-screen";
-import { showcaseHeading, showcaseSlides, showcaseSubheading, workspaceScreenNote } from "@/lib/page-copy";
+import {
+  abilitiesHeading,
+  abilityBlocks,
+  showcaseSlides,
+  workspaceScreenNote,
+} from "@/lib/page-copy";
 
 export function Showcase() {
   const [carousel] = useState(createCarouselController);
@@ -23,12 +29,11 @@ export function Showcase() {
   return (
     <section className="overflow-x-clip border-b border-border py-16 md:py-24" id="screens">
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-6 px-4 md:px-6">
-        <div className="max-w-2xl">
-          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">In the app</p>
+        <div className="max-w-3xl">
+          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">On your phone</p>
           <h2 className="mt-3 text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
-            {showcaseHeading}
+            {abilitiesHeading}
           </h2>
-          <p className="mt-3 text-base leading-7 text-muted-foreground sm:text-lg">{showcaseSubheading}</p>
         </div>
         <div className="flex items-center gap-2">
           <CarouselPrevious
@@ -47,6 +52,17 @@ export function Showcase() {
           </CarouselNext>
         </div>
       </div>
+
+      <ul className="mx-auto mt-10 grid max-w-6xl gap-4 px-4 md:px-6 lg:grid-cols-2">
+        {abilityBlocks.map((block) => (
+          <li className="rounded-3xl border border-border bg-surface p-6 sm:p-8" key={block.title}>
+            <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance">{block.title}</h3>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+              <RichText runs={block.body} />
+            </p>
+          </li>
+        ))}
+      </ul>
 
       <Carousel align="start" aria-label="Vetro iPhone screens" className="mt-10" controller={carousel}>
         <CarouselViewport className="no-scrollbar px-4 pb-2 sm:px-6 lg:px-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))]">
