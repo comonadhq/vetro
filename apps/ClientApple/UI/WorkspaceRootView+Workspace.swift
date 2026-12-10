@@ -107,13 +107,17 @@ extension WorkspaceRootView {
                     hostName: hostName,
                     hostInputEnabled: hostInputEnabled
                 )
-                .frame(width: containerSize.width, height: containerSize.height, alignment: .topTrailing)
+                .frame(width: containerSize.width, height: containerSize.height, alignment: .top)
                 .zIndex(2)
             } else {
-                statusPillRow(
+                WorkspaceTopStripView(
+                    store: store,
                     hostName: hostName,
-                    hostInputEnabled: hostInputEnabled,
-                    height: min(32, layout.utilityStripFrame.height)
+                    route: store.activeTransportRoute,
+                    badge: accessBadge(hostInputEnabled: hostInputEnabled),
+                    height: layout.utilityStripFrame.height,
+                    onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
+                    onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
                 )
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(utilityStripFrame: $0) })
                 .frame(width: layout.utilityStripFrame.width, height: layout.utilityStripFrame.height)
@@ -146,45 +150,57 @@ extension WorkspaceRootView {
     ) -> some View {
         let badge = accessBadge(hostInputEnabled: hostInputEnabled)
         let showsKeyboardAction = store.inputMode == .macKeyboard || (isPadIdiom && hasHardwareInput)
+        let openConnectionCheck = activeHost.map { host in { connectionCheckHost = host } }
         let menuActions: [DeckAction] = [
             .displayFocus,
             .inputCheck,
             .connectionCheck
         ]
             + (store.workspaceSignInAction != nil ? [.signIn] : [])
-            + [.disconnect]
 
         return HStack(spacing: 8) {
+            WorkspaceDisconnectButton(size: 36) {
+                Task { await WorkspaceTopStripActions.disconnectImmediately(store: store) }
+            }
+            Spacer(minLength: 0)
             WorkspaceStatusPill(
                 hostName: hostName,
                 route: store.activeTransportRoute,
                 badge: badge,
                 height: 36,
+                onTap: openConnectionCheck,
                 onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
             )
-            showDeckButton(showsKeyboardAction: showsKeyboardAction)
-            TailnetActionScope(
-                store: store,
-                retryHost: nil,
-                onUpgrade: { store.upgradePromptReason = $0 },
-                onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                content: { perform in
-                    DeckMoreMenuButton(
-                        actions: menuActions,
-                        store: store,
-                        buttonSize: 36,
-                        onOpenInputCheck: { showingInputCheck = true },
-                        onOpenConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                        onHideDeck: hideDeck,
-                        performTailnetAction: perform,
-                        onOpenFileImporter: { showingFileImporter = true }
-                    )
-                }
-            )
+            .layoutPriority(-1)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                showDeckButton(showsKeyboardAction: showsKeyboardAction)
+                TailnetActionScope(
+                    store: store,
+                    retryHost: nil,
+                    onUpgrade: { store.upgradePromptReason = $0 },
+                    onOpenSignIn: { store.tailnetSignInSheet = $0 },
+                    content: { perform in
+                        DeckMoreMenuButton(
+                            mode: .fullScreen,
+                            actions: menuActions,
+                            store: store,
+                            buttonSize: 36,
+                            onOpenInputCheck: { showingInputCheck = true },
+                            onOpenConnectionCheck: openConnectionCheck,
+                            onHideDeck: hideDeck,
+                            performTailnetAction: perform,
+                            onOpenFileImporter: { showingFileImporter = true }
+                        )
+                    }
+                )
+            }
         }
+        .frame(maxWidth: .infinity)
         .background(measureRegionFrame { WorkspaceMeasuredFrames(floatingBarFrame: $0) })
         .environment(\.colorScheme, .dark)
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
     }
 
     private func hideDeck() {
@@ -202,7 +218,7 @@ extension WorkspaceRootView {
                 hasHardwareInput: hasHardwareInput
             )
         } label: {
-            Image(systemName: showsKeyboardAction ? "keyboard" : "rectangle.and.hand.point.up.left")
+            Image(systemName: showsKeyboardAction ? "keyboard" : "arrow.down.right.and.arrow.up.left")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.textBarGlyph.color)
                 .frame(width: 36, height: 36)
@@ -212,20 +228,6 @@ extension WorkspaceRootView {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel(showsKeyboardAction ? "Show Keyboard" : "Show Trackpad")
         .accessibilityIdentifier("workspace.showDeckButton")
-    }
-
-    func statusPillRow(hostName: String, hostInputEnabled: Bool, height: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            WorkspaceStatusPill(
-                hostName: hostName,
-                route: store.activeTransportRoute,
-                badge: accessBadge(hostInputEnabled: hostInputEnabled),
-                height: height,
-                onReadOnlyTap: { store.upgradePromptReason = .readOnlyHost(hostName: hostName) }
-            )
-            Spacer(minLength: 0)
-        }
     }
 
     func accessBadge(hostInputEnabled: Bool) -> WorkspaceAccessBadge? {

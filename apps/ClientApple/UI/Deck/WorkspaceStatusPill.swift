@@ -13,31 +13,99 @@ struct WorkspaceStatusPill: View {
     let route: TransportRoute?
     let badge: WorkspaceAccessBadge?
     let height: CGFloat
+    var onTap: (() -> Void)?
     let onReadOnlyTap: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(KitTint.green.color)
-                .frame(width: 7, height: 7)
-                .accessibilityHidden(true)
-            Text(hostName)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
-            if let routeName {
-                Text(routeName)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            badgeView
+        ViewThatFits(in: .horizontal) {
+            pillContent(showRoute: true, compactBadge: false, horizontalPadding: 12)
+            pillContent(showRoute: false, compactBadge: false, horizontalPadding: 10)
+            pillContent(showRoute: false, compactBadge: true, horizontalPadding: 8)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .padding(.horizontal, 14)
         .frame(height: height)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+        .glassEffect(
+            onTap != nil
+                ? .regular.tint(palette.barButton.color).interactive()
+                : .regular.tint(palette.barButton.color),
+            in: .capsule
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workspace.statusPill")
+    }
+
+    func triggerPrimaryTap() {
+        onTap?()
+    }
+
+    func triggerReadOnlyTap() {
+        onReadOnlyTap()
+    }
+
+    private func pillContent(showRoute: Bool, compactBadge: Bool, horizontalPadding: CGFloat) -> some View {
+        HStack(spacing: compactBadge ? 4 : 6) {
+            statusButton(showRoute: showRoute, compactBadge: compactBadge)
+            if badge == .readOnly {
+                Button(action: onReadOnlyTap) {
+                    badgeLabel("Read-Only", systemImage: "lock.fill", compact: compactBadge)
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel("Read-Only")
+                .accessibilityHint("Opens Vetro Personal upgrade options")
+                .accessibilityIdentifier("workspace.readOnlyBadgeButton")
+            }
+        }
+        .padding(.horizontal, horizontalPadding)
+    }
+
+    private func statusButton(showRoute: Bool, compactBadge: Bool) -> some View {
+        Button {
+            onTap?()
+        } label: {
+            HStack(spacing: compactBadge ? 4 : 6) {
+                Circle()
+                    .fill(KitTint.green.color)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+                Text(hostName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textPrimary.color)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
+                if showRoute, let routeName {
+                    Text(routeName)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(palette.textSecondary.color)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .layoutPriority(0)
+                }
+                if badge == .viewOnly {
+                    badgeLabel("View-Only", systemImage: "eye.fill", compact: compactBadge)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            .minimumScaleFactor(0.8)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onTap == nil)
+        .accessibilityLabel(primaryAccessibilityLabel)
+        .accessibilityHint(onTap != nil ? "Opens Connection Check" : "")
+        .accessibilityIdentifier("workspace.statusPillButton")
+    }
+
+    private var primaryAccessibilityLabel: String {
+        var parts = [hostName]
+        if let routeName {
+            parts.append(routeName)
+        }
+        if badge == .viewOnly {
+            parts.append("View-Only")
+        }
+        return parts.joined(separator: ", ")
     }
 
     private var routeName: String? {
@@ -51,31 +119,26 @@ struct WorkspaceStatusPill: View {
     }
 
     @ViewBuilder
-    private var badgeView: some View {
-        switch badge {
-        case .readOnly:
-            Button(action: onReadOnlyTap) {
-                badgeLabel("Read-Only", systemImage: "lock.fill")
-            }
-            .buttonStyle(.plain)
-        case .viewOnly:
-            badgeLabel("View-Only", systemImage: "eye.fill")
-        case nil:
-            EmptyView()
-        }
-    }
-
-    private func badgeLabel(_ title: String, systemImage: String) -> some View {
-        Label {
-            Text(title)
-                .foregroundStyle(palette.textBadge.color)
-        } icon: {
+    private func badgeLabel(_ title: String, systemImage: String, compact: Bool) -> some View {
+        if compact {
             Image(systemName: systemImage)
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(KitTint.orange.color)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(palette.badge.color, in: .capsule)
+        } else {
+            Label {
+                Text(title)
+                    .foregroundStyle(palette.textBadge.color)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(KitTint.orange.color)
+            }
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(palette.badge.color, in: .capsule)
         }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(palette.badge.color, in: .capsule)
     }
 }

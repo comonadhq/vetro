@@ -22,12 +22,12 @@ enum DeckPose: CaseIterable, Sendable {
 enum DeckAction: CaseIterable, Sendable {
     case inputSwitch
     case zoom
+    case dictation
     case displayFocus
     case hideDeck
     case inputCheck
     case connectionCheck
     case signIn
-    case disconnect
 }
 
 enum DeckBarItem: Hashable, Sendable {
@@ -50,11 +50,12 @@ struct DeckContext: Equatable, Sendable {
 struct DeckBar: Equatable, Sendable {
     static let roomyWidth: CGFloat = 700
     static let overflowOrder: [DeckAction] = [
-        .signIn, .connectionCheck, .inputCheck, .hideDeck, .displayFocus, .inputSwitch, .zoom
+        .signIn, .connectionCheck, .inputCheck, .dictation, .hideDeck, .displayFocus, .inputSwitch, .zoom
     ]
 
     let edge: DeckBarEdge
     let leading: [DeckBarItem]
+    let center: [DeckBarItem]
     let trailing: [DeckBarItem]
     let more: [DeckAction]
 }
@@ -63,20 +64,133 @@ func deckBarItems(for context: DeckContext) -> DeckBar {
     let offered = DeckAction.allCases.filter { $0 != .signIn || context.offersSignIn }
     let isRoomy = context.width >= DeckBar.roomyWidth
     let leadingActions: [DeckAction] = isRoomy ? [.inputSwitch, .zoom, .inputCheck] : [.inputSwitch, .zoom]
+    let centerActions: [DeckAction] = [.dictation]
     let trailingActions: [DeckAction] = (isRoomy ? [.connectionCheck, .signIn] : []) + [.displayFocus, .hideDeck]
     func bar(keeping kept: [DeckAction]) -> DeckBar {
         DeckBar(
             edge: context.pose == .tabletop ? .belowInput : .aboveInput,
             leading: [.shortcutSlot] + leadingActions.filter(kept.contains).map(DeckBarItem.action),
+            center: centerActions.filter(kept.contains).map(DeckBarItem.action),
             trailing: trailingActions.filter(kept.contains).map(DeckBarItem.action) + [.more],
             more: offered.filter { !kept.contains($0) }
         )
     }
-    let preferred = (leadingActions + trailingActions).filter(offered.contains)
+    let preferred = (leadingActions + centerActions + trailingActions).filter(offered.contains)
     let kept = DeckBar.overflowOrder.reduce(preferred) { kept, action in
         DeckMetrics.minimumWidth(of: bar(keeping: kept), barHeight: DeckMetrics.barHeight) > context.width
             ? kept.filter { $0 != action }
             : kept
     }
     return bar(keeping: kept)
+}
+
+enum WorkspaceMacMenuItem: Equatable, Hashable, Sendable {
+    case macResources
+    case lockMac
+    case sleepMac
+    case clearCaches
+    case removeApp
+
+    static func items(canControlHostPower: Bool, canControlHostCare: Bool) -> [Self] {
+        var result: [Self] = [.macResources]
+        if canControlHostPower {
+            result.append(contentsOf: [.lockMac, .sleepMac])
+        }
+        if canControlHostCare {
+            result.append(contentsOf: [.clearCaches, .removeApp])
+        }
+        return result
+    }
+}
+
+enum WorkspaceMoreMenuMode: Equatable, Sendable {
+    case split
+    case fullScreen
+}
+
+enum WorkspaceMoreQuickTool: Equatable, Hashable, Sendable {
+    case audio
+    case shortcutBar
+    case dictation
+    case sendClipboard
+    case clipboardSync
+    case fileTransfer
+}
+
+enum WorkspaceMoreDiagnosticsItem: Equatable, Hashable, Sendable {
+    case touchGestures
+    case customizeToolbar
+    case inputCheck
+    case connectionCheck
+    case signIn
+}
+
+struct WorkspaceMoreMenuContext: Equatable, Sendable {
+    let mode: WorkspaceMoreMenuMode
+    let overflowActions: [DeckAction]
+    let hasFileImporter: Bool
+    let fileTransferMode: ClientFileTransferMenuMode
+    let canControlHostPower: Bool
+    let canControlHostCare: Bool
+}
+
+struct WorkspaceMoreMenuLayout: Equatable, Sendable {
+    let overflowBarActions: [DeckAction]
+    let quickTools: [WorkspaceMoreQuickTool]
+    let macItems: [WorkspaceMacMenuItem]
+    let diagnosticsItems: [WorkspaceMoreDiagnosticsItem]
+
+    var topLevelRowCount: Int {
+        overflowBarActions.count
+            + quickTools.count
+            + (macItems.isEmpty ? 0 : 1)
+            + (diagnosticsItems.isEmpty ? 0 : 1)
+    }
+
+    static func build(for context: WorkspaceMoreMenuContext) -> Self {
+        let diagnosticActions: Set<DeckAction> = [.inputCheck, .connectionCheck, .signIn]
+        let overflowBarActions = context.overflowActions.filter { !diagnosticActions.contains($0) }
+
+        var quickTools: [WorkspaceMoreQuickTool] = [.audio]
+        switch context.mode {
+        case .split:
+            quickTools.append(.shortcutBar)
+        case .fullScreen:
+            if !overflowBarActions.contains(.dictation) {
+                quickTools.append(.dictation)
+            }
+        }
+        quickTools.append(contentsOf: [.sendClipboard, .clipboardSync])
+        if context.fileTransferMode != .send || context.hasFileImporter {
+            quickTools.append(.fileTransfer)
+        }
+
+        let macItems: [WorkspaceMacMenuItem] = switch context.mode {
+        case .split:
+            []
+        case .fullScreen:
+            WorkspaceMacMenuItem.items(
+                canControlHostPower: context.canControlHostPower,
+                canControlHostCare: context.canControlHostCare
+            )
+        }
+
+        var diagnosticsItems: [WorkspaceMoreDiagnosticsItem] = [.touchGestures, .customizeToolbar]
+        if context.overflowActions.contains(.inputCheck) {
+            diagnosticsItems.append(.inputCheck)
+        }
+        if context.overflowActions.contains(.connectionCheck) {
+            diagnosticsItems.append(.connectionCheck)
+        }
+        if context.overflowActions.contains(.signIn) {
+            diagnosticsItems.append(.signIn)
+        }
+
+        return Self(
+            overflowBarActions: overflowBarActions,
+            quickTools: quickTools,
+            macItems: macItems,
+            diagnosticsItems: diagnosticsItems
+        )
+    }
 }
