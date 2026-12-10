@@ -311,7 +311,7 @@ extension QRScannerAdapter {
                 routeDenial = routeDenial ?? denial
             case let .definitiveFailure(error):
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-                throw .transportFailed("\(String(describing: error))")
+                throw .transportFailed("Transport error: \(String(describing: error))")
             case let .retryableFailure(error):
                 lastError = error ?? lastError
                 if case .tailscalePeerDenied? = error {
@@ -335,7 +335,7 @@ extension QRScannerAdapter {
         if let routeDenial, !hasUnresolvedTailnetRoute {
             throw .routeNeedsPersonal(routeDenial)
         }
-        throw .transportFailed("\(String(describing: lastError ?? .connectionClosed))")
+        throw .transportFailed("Transport error: \(String(describing: lastError ?? .connectionClosed))")
     }
 
     func attemptDialTarget(

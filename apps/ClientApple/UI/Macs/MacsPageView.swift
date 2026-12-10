@@ -43,7 +43,7 @@ struct MacsPageView: View {
                     action: openDeviceGroups,
                     trailing: {
                         HStack(spacing: 8) {
-                            Text("\(store.deviceGroups.count)")
+                            Text(verbatim: "\(store.deviceGroups.count)")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(palette.textBadge.color)
                                 .padding(.horizontal, 9)

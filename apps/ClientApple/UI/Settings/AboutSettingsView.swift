@@ -58,7 +58,7 @@ struct AboutSettingsView: View {
                     action: onOpenThirdPartyNotices,
                     trailing: {
                         HStack(spacing: 6) {
-                            Text("\(content.thirdPartyNotices.count)")
+                            Text(verbatim: "\(content.thirdPartyNotices.count)")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(palette.textSecondary.color)
                             Image(systemName: "chevron.forward")

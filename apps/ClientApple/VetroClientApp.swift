@@ -190,7 +190,7 @@ enum ClientRuntimeInfo {
         case .selfBuilt:
             "Self-built client ready"
         case .storeKitManaged:
-            "Client ready"
+            String(localized: "Client ready")
         }
     }
 }

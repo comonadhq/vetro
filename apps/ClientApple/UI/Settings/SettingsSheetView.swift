@@ -170,7 +170,7 @@ struct SettingsSheetView: View {
     private func trailingValue(for destination: SettingsDestination) -> some View {
         switch destination {
         case .macs:
-            Text("\(store.pairedHosts.count)")
+            Text(verbatim: "\(store.pairedHosts.count)")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(palette.textBadge.color)
                 .padding(.horizontal, 9)

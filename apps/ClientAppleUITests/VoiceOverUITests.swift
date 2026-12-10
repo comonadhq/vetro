@@ -113,6 +113,23 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: resources, screen: "mac-resources")
     }
 
+    func testFrenchSessionLaunchRendersLocalizedTextAndPassesAudit() throws {
+        let app = launch(
+            "workspace-trackpad",
+            extraArguments: ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+        )
+
+        XCTAssertTrue(app.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "Déconnecter")
+        XCTAssertEqual(app.buttons["workspace.macMenuButton"].label, "Mac")
+        XCTAssertEqual(app.buttons["workspace.inputSwitch"].label, "Saisie")
+        XCTAssertEqual(app.buttons["workspace.deckDictationButton"].label, "Lancer la dictée")
+        XCTAssertEqual(app.buttons["workspace.hideDeckButton"].label, "Masquer le trackpad")
+        XCTAssertEqual(app.buttons["workspace.moreButton"].label, "Plus")
+
+        try performStrictAudit(on: app, screen: "workspace-trackpad-fr")
+    }
+
     func testUnlabeledButtonFailsAccessibilityAuditNegativeControl() throws {
         let app = launch("workspace-trackpad", extraArguments: ["--vetro-ui-test-unlabeled-button"])
         XCTAssertTrue(app.buttons["vetro.uiTest.unlabeledButton"].waitForExistence(timeout: 10))

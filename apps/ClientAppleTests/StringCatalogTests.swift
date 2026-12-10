@@ -1,4 +1,6 @@
+import CoreProtocol
 import Foundation
+import NetworkAdapters
 import Testing
 @testable import VetroClient
 
@@ -184,6 +186,82 @@ struct StringCatalogTests {
         #expect(fallback == english)
     }
 
+    @Test("Plural resources resolve singular and plural forms in British English and French")
+    func pluralResourcesResolveInBritishEnglishAndFrench() {
+        let enLocale = Locale(identifier: "en-GB")
+        let frLocale = Locale(identifier: "fr")
+
+        let enOneMac = String(
+            localized: LocalizedStringResource("\(1) Macs", locale: enLocale, bundle: .main)
+        )
+        let enTwoMacs = String(
+            localized: LocalizedStringResource("\(2) Macs", locale: enLocale, bundle: .main)
+        )
+        let frOneDay = String(
+            localized: LocalizedStringResource("Sign-in expires in \(1) days", locale: frLocale, bundle: .main)
+        )
+        let frThreeDays = String(
+            localized: LocalizedStringResource("Sign-in expires in \(3) days", locale: frLocale, bundle: .main)
+        )
+        let enOneItem = String(
+            localized: LocalizedStringResource(
+                "Removed \(1) items and freed \("4 MB").",
+                locale: enLocale,
+                bundle: .main
+            )
+        )
+        let enTwoItems = String(
+            localized: LocalizedStringResource(
+                "Removed \(2) items and freed \("4 MB").",
+                locale: enLocale,
+                bundle: .main
+            )
+        )
+
+        #expect(enOneMac == "1 Mac")
+        #expect(enTwoMacs == "2 Macs")
+        #expect(frOneDay == "La connexion expire dans 1 jour")
+        #expect(frThreeDays == "La connexion expire dans 3 jours")
+        #expect(enOneItem == "Removed 1 item and freed 4 MB.")
+        #expect(enTwoItems == "Removed 2 items and freed 4 MB.")
+    }
+
+    @Test("Every revoke reason, gesture guide, and accessibility copy key exists in Localizable.xcstrings")
+    func coreModelKeysExistInLocalizableCatalog() throws {
+        let localizableURL = repositoryRootURL().appendingPathComponent("apps/ClientApple/Localizable.xcstrings")
+        let localizable = try StringCatalogFile.load(from: localizableURL)
+
+        var keys: [String] = []
+        keys.append(contentsOf: RevokeSessionReason.allCases.map(\.clientMessage.key))
+        keys.append(contentsOf: TouchGestureCategory.allCases.map(\.title.key))
+        keys.append(
+            contentsOf: TouchGestureCatalog.allEntries.flatMap {
+                [$0.title.key, $0.gesture.key, $0.detail.key, $0.spokenLabel.key]
+            }
+        )
+        keys.append(contentsOf: [
+            WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key,
+            WorkspaceAccessibilityCopy.trackpadLabel.key,
+            WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: false)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: true)
+                .key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: false).key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: true).key,
+            WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
+            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
+            WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
+            WorkspaceAccessibilityCopy.fullScreenTrackpadHint(isInputEnabled: true).key
+        ])
+
+        for key in keys {
+            #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")
+        }
+    }
+
     private func loadUsageDescriptions(from infoPlistURL: URL) throws -> [String: String] {
         let data = try Data(contentsOf: infoPlistURL)
         let plist = try #require(
@@ -203,284 +281,5 @@ struct StringCatalogTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-    }
-}
-
-struct StringCatalogFile: Decodable, Sendable {
-    let sourceLanguage: String
-    let strings: [String: StringCatalogEntry]
-    let version: String
-
-    static func load(from url: URL) throws -> Self {
-        let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode(Self.self, from: data)
-    }
-}
-
-struct StringCatalogEntry: Decodable, Sendable {
-    let comment: String?
-    let extractionState: String?
-    let shouldTranslate: Bool?
-    let localizations: [String: StringCatalogLocalization]?
-}
-
-struct StringCatalogLocalization: Decodable, Sendable {
-    let stringUnit: StringCatalogUnit?
-    let variations: StringCatalogVariations?
-    let substitutions: [String: StringCatalogSubstitution]?
-}
-
-struct StringCatalogUnit: Decodable, Sendable {
-    let state: String?
-    let value: String
-}
-
-struct StringCatalogVariations: Decodable, Sendable {
-    let plural: [String: StringCatalogLocalization]?
-}
-
-struct StringCatalogSubstitution: Decodable, Sendable {
-    let argNum: Int?
-    let formatSpecifier: String
-    let variations: StringCatalogVariations?
-}
-
-enum StringCatalogViolation: Equatable, Sendable {
-    case unexpectedSourceLanguage(expected: String, actual: String)
-    case missingRequiredKey(String)
-    case missingLanguage(key: String, language: String)
-    case emptyValue(key: String, language: String)
-    case missingPluralForm(key: String, language: String, form: String)
-    case placeholderMismatch(key: String, language: String)
-    case forbiddenSelfBuildOrWebLink(key: String, language: String, token: String)
-}
-
-enum StringCatalogAudit {
-    static let forbiddenTokens: [String] = [
-        "VETRO_DISABLE_BILLING",
-        "self-build",
-        "self-built",
-        "self-building",
-        "billing disabled",
-        "comonadhq",
-        "vetro.comonad",
-        "comonad.co.uk",
-        "homebrew",
-        "sparkle",
-        "github",
-        "http://",
-        "https://",
-        "www."
-    ]
-
-    static func requiredPluralForms(for language: String) -> [String] {
-        switch language {
-        case "zh-Hans", "ja", "ko":
-            ["other"]
-        default:
-            ["one", "other"]
-        }
-    }
-
-    static func audit(
-        catalog: StringCatalogFile,
-        requiredLanguages: [String],
-        expectedSourceLanguage: String,
-        requiredKeys: [String] = []
-    ) -> [StringCatalogViolation] {
-        var violations: [StringCatalogViolation] = []
-        if catalog.sourceLanguage != expectedSourceLanguage {
-            violations.append(
-                .unexpectedSourceLanguage(expected: expectedSourceLanguage, actual: catalog.sourceLanguage)
-            )
-        }
-        for requiredKey in requiredKeys where catalog.strings[requiredKey] == nil {
-            violations.append(.missingRequiredKey(requiredKey))
-        }
-        for key in catalog.strings.keys.sorted() {
-            guard let entry = catalog.strings[key], entry.shouldTranslate != false else {
-                continue
-            }
-            auditEntry(
-                key: key,
-                entry: entry,
-                requiredLanguages: requiredLanguages,
-                sourceLanguage: expectedSourceLanguage,
-                violations: &violations
-            )
-        }
-        return violations
-    }
-
-    private static func auditEntry(
-        key: String,
-        entry: StringCatalogEntry,
-        requiredLanguages: [String],
-        sourceLanguage: String,
-        violations: inout [StringCatalogViolation]
-    ) {
-        let localizations = entry.localizations ?? [:]
-        let expectedPlaceholders = localizations[sourceLanguage].map {
-            effectivePlaceholders(in: $0, fallbackKey: key)
-        } ?? extractPlaceholders(from: key)
-
-        for language in requiredLanguages {
-            guard let localization = localizations[language] else {
-                violations.append(.missingLanguage(key: key, language: language))
-                continue
-            }
-            auditLocalization(
-                key: key,
-                language: language,
-                localization: localization,
-                expectedPlaceholders: expectedPlaceholders,
-                violations: &violations
-            )
-        }
-    }
-
-    private static func auditLocalization(
-        key: String,
-        language: String,
-        localization: StringCatalogLocalization,
-        expectedPlaceholders: [Int: String],
-        violations: inout [StringCatalogViolation]
-    ) {
-        let leafValues = collectLeafValues(from: localization)
-        if leafValues.isEmpty || leafValues
-            .contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            violations.append(.emptyValue(key: key, language: language))
-        }
-        for text in leafValues {
-            let lowered = text.lowercased()
-            for token in forbiddenTokens where lowered.contains(token.lowercased()) {
-                violations.append(.forbiddenSelfBuildOrWebLink(key: key, language: language, token: token))
-            }
-        }
-        auditPluralForms(key: key, language: language, localization: localization, violations: &violations)
-        let actualPlaceholders = effectivePlaceholders(in: localization, fallbackKey: nil)
-        if actualPlaceholders != expectedPlaceholders {
-            violations.append(.placeholderMismatch(key: key, language: language))
-        }
-    }
-
-    private static func auditPluralForms(
-        key: String,
-        language: String,
-        localization: StringCatalogLocalization,
-        violations: inout [StringCatalogViolation]
-    ) {
-        let requiredForms = requiredPluralForms(for: language)
-        if let plural = localization.variations?.plural {
-            for form in requiredForms where plural[form]?.stringUnit?.value
-                .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
-                violations.append(.missingPluralForm(key: key, language: language, form: form))
-            }
-        }
-        if let substitutions = localization.substitutions {
-            for name in substitutions.keys.sorted() {
-                if let plural = substitutions[name]?.variations?.plural {
-                    for form in requiredForms where plural[form]?.stringUnit?.value
-                        .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
-                        violations.append(.missingPluralForm(key: key, language: language, form: form))
-                    }
-                }
-            }
-        }
-    }
-
-    private static func collectLeafValues(from localization: StringCatalogLocalization) -> [String] {
-        var values: [String] = []
-        if let unit = localization.stringUnit {
-            values.append(unit.value)
-        }
-        if let plural = localization.variations?.plural {
-            for form in plural.keys.sorted() {
-                if let nested = plural[form] {
-                    values.append(contentsOf: collectLeafValues(from: nested))
-                }
-            }
-        }
-        if let substitutions = localization.substitutions {
-            for name in substitutions.keys.sorted() {
-                if let plural = substitutions[name]?.variations?.plural {
-                    for form in plural.keys.sorted() {
-                        if let nested = plural[form] {
-                            values.append(contentsOf: collectLeafValues(from: nested))
-                        }
-                    }
-                }
-            }
-        }
-        return values
-    }
-
-    private static func effectivePlaceholders(
-        in localization: StringCatalogLocalization,
-        fallbackKey: String?
-    ) -> [Int: String] {
-        if let unit = localization.stringUnit {
-            var map = extractPlaceholders(from: unit.value)
-            if let substitutions = localization.substitutions {
-                let subSpecs = extractSubstitutionRefs(from: unit.value)
-                for (position, name) in subSpecs {
-                    if let sub = substitutions[name] {
-                        let resolvedPos = sub.argNum ?? position
-                        map[resolvedPos] = sub.formatSpecifier
-                    }
-                }
-            }
-            return map
-        }
-        if let plural = localization.variations?.plural {
-            let merged = plural.values.compactMap { $0.stringUnit?.value }.map(extractPlaceholders)
-            if let first = merged.first, merged.allSatisfy({ $0 == first }) {
-                return first
-            }
-            return [-1: "inconsistent-plural"]
-        }
-        return fallbackKey.map(extractPlaceholders) ?? [:]
-    }
-
-    private static func extractSubstitutionRefs(from text: String) -> [(Int, String)] {
-        let pattern = #"%(\d+)\$#@([A-Za-z0-9_]+)@"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
-        }
-        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
-        var results: [(Int, String)] = []
-        for match in regex.matches(in: text, range: range) {
-            if let posRange = Range(match.range(at: 1), in: text),
-               let nameRange = Range(match.range(at: 2), in: text),
-               let pos = Int(text[posRange]) {
-                results.append((pos, String(text[nameRange])))
-            }
-        }
-        return results
-    }
-
-    static func extractPlaceholders(from text: String) -> [Int: String] {
-        let sanitized = text.replacingOccurrences(of: "%%", with: "")
-        let pattern = #"%(\d+\$)?(?:[+\-# 0]*\d*(?:\.\d+)?)?(hh|h|ll|l|q|L|z|t|j)?([@dDuUxXoOfeEgGcCsSpFaA])"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return [:]
-        }
-        let range = NSRange(sanitized.startIndex ..< sanitized.endIndex, in: sanitized)
-        var result: [Int: String] = [:]
-        var nextImplicitPosition = 1
-        for match in regex.matches(in: sanitized, range: range) {
-            let position: Int
-            if let posRange = Range(match.range(at: 1), in: sanitized) {
-                let digits = sanitized[posRange].dropLast()
-                position = Int(digits) ?? nextImplicitPosition
-            } else {
-                position = nextImplicitPosition
-                nextImplicitPosition += 1
-            }
-            let lengthMod = Range(match.range(at: 2), in: sanitized).map { String(sanitized[$0]) } ?? ""
-            let spec = Range(match.range(at: 3), in: sanitized).map { String(sanitized[$0]) } ?? ""
-            result[position] = lengthMod + spec
-        }
-        return result
     }
 }
