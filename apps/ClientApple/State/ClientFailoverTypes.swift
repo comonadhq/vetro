@@ -42,8 +42,8 @@ struct FailoverConfiguration: Sendable {
 enum FailoverStatus: Equatable, Sendable {
     case idle
     case reconnecting(hostName: String, activeRoute: TransportRoute?, cycle: Int, maxCycles: Int)
-    case waitingForNetwork(hostName: String, detail: String)
-    case exhausted(hostName: String, detail: String)
+    case waitingForNetwork(hostName: String, detail: LocalizedStringResource)
+    case exhausted(hostName: String, detail: LocalizedStringResource)
 
     var isReconnecting: Bool {
         if case .reconnecting = self {
@@ -56,7 +56,7 @@ enum FailoverStatus: Equatable, Sendable {
         self != .idle
     }
 
-    var titleText: String {
+    var titleText: LocalizedStringResource {
         switch self {
         case .idle:
             ""
@@ -73,7 +73,7 @@ enum FailoverStatus: Equatable, Sendable {
         }
     }
 
-    var detailText: String {
+    var detailText: LocalizedStringResource {
         switch self {
         case .idle:
             ""
@@ -84,17 +84,8 @@ enum FailoverStatus: Equatable, Sendable {
         }
     }
 
-    static func routeBadge(for route: TransportRoute) -> String {
-        switch route {
-        case .localNetwork:
-            "LAN"
-        case .tailnet:
-            "Tailscale"
-        case .cloudflareNamedTunnel:
-            "Cloudflare"
-        case .cloudflareQuickTunnel:
-            "Quick Tunnel"
-        }
+    static func routeBadge(for route: TransportRoute) -> LocalizedStringResource {
+        route.localizedShortBadge
     }
 }
 
@@ -126,7 +117,7 @@ struct EstablishedFailoverSession: Sendable {
 }
 
 extension RevokeSessionReason {
-    var clientMessage: String {
+    var clientMessage: LocalizedStringResource {
         switch self {
         case .peerRevoked:
             "This Mac revoked access for this device. Pair again to reconnect."

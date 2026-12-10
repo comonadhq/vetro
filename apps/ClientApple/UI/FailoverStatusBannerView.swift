@@ -10,6 +10,7 @@ struct FailoverStatusBannerView: View {
             HStack(spacing: 10) {
                 statusIcon
                     .frame(width: 22)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.failoverStatus.titleText)
                         .font(.footnote.weight(.semibold))

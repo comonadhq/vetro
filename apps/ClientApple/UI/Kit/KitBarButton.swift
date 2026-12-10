@@ -13,7 +13,7 @@ enum KitBarButtonKind: Sendable {
         }
     }
 
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .close: "Close"
         case .back: "Back"
@@ -37,6 +37,6 @@ struct KitBarButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .accessibilityLabel(kind.label)
+        .accessibilityLabel(Text(kind.label))
     }
 }

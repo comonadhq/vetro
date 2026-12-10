@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreProtocol
+import Foundation
 
 nonisolated extension MacKeyboardView {
     struct KeyCap: Identifiable, Equatable, Sendable {
@@ -35,7 +36,7 @@ nonisolated extension MacKeyboardView {
             }
         }
 
-        var accessibilityTitle: String {
+        var accessibilityTitle: LocalizedStringResource {
             switch self {
             case .systemActions: "System Actions"
             case .mediaControls: "Media Controls"

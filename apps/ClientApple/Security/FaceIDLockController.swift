@@ -41,14 +41,16 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
         let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &availabilityError)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
-            return .unavailable(availabilityError?.localizedDescription ?? presentation.unavailableMessage)
+            return .unavailable(
+                availabilityError?.localizedDescription ?? String(localized: presentation.unavailableMessage)
+            )
         }
         do {
             let success = try await context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
                 localizedReason: reason
             )
-            return success ? .authenticated : .failed(presentation.failedMessage)
+            return success ? .authenticated : .failed(String(localized: presentation.failedMessage))
         } catch let error as LAError {
             switch error.code {
             case .userCancel, .appCancel, .systemCancel:
@@ -143,7 +145,7 @@ final class FaceIDLockController {
             return false
         }
         if enabled, !authPort.canEvaluateBiometrics() {
-            lastAuthOutcome = .unavailable(lockPresentation.unavailableMessage)
+            lastAuthOutcome = .unavailable(String(localized: lockPresentation.unavailableMessage))
             return false
         }
         isLockEnabled = enabled
@@ -203,7 +205,7 @@ final class FaceIDLockController {
         let attemptGeneration = lockGeneration
         isAuthenticating = true
         defer { isAuthenticating = false }
-        let outcome = await authPort.authenticate(reason: "Unlock Vetro session")
+        let outcome = await authPort.authenticate(reason: String(localized: "Unlock Vetro session"))
         guard attemptGeneration == lockGeneration, sceneState != .background else {
             isLocked = true
             isPrivacyBlanked = true

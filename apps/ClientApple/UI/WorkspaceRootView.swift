@@ -340,7 +340,7 @@ extension WorkspaceRootView {
         if case let .connected(hostName, _, _) = store.connectionState {
             return hostName
         }
-        return activeHost?.hostName ?? "Mac"
+        return activeHost?.hostName ?? String(localized: "Mac")
     }
 }
 

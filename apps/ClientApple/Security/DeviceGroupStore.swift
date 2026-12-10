@@ -1,7 +1,7 @@
 import Foundation
 
 struct DeviceGroup: Codable, Equatable, Hashable, Identifiable, Sendable {
-    static let suggestedPresetNames = ["Home", "Work", "Servers"]
+    static let suggestedPresetNames: [LocalizedStringResource] = ["Home", "Work", "Servers"]
 
     let id: String
     let name: String

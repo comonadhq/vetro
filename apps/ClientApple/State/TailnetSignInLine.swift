@@ -2,11 +2,11 @@ import Foundation
 import TransportCore
 
 enum TailnetSignInLine: Equatable, Sendable {
-    case progress(String)
+    case progress(LocalizedStringResource)
     case continueSignIn
     case signIn
-    case blocked(reason: String)
-    case signInAgain(reason: String)
+    case blocked(reason: LocalizedStringResource)
+    case signInAgain(reason: LocalizedStringResource)
 
     init?(state: TailnetNodeState, isStalled: Bool, isBrowserClosed: Bool) {
         switch state {

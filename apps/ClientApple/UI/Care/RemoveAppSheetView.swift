@@ -10,7 +10,7 @@ struct RemoveAppSheetView: View {
         let preview = store.careState.uninstallPreview
         KitSheet(
             title: preview == nil ? "Remove App" : "Confirm App Removal",
-            subtitle: hostName,
+            verbatimSubtitle: hostName,
             onBack: (preview == nil || store.careState.isConfirming) ? nil : {
                 if let tappedPreviewID = preview?.previewID {
                     Task { await store.cancelCarePreview(previewID: tappedPreviewID) }
@@ -51,29 +51,33 @@ struct RemoveAppSheetView: View {
     }
 
     private func uninstallPreviewSection(_ preview: UninstallPreviewPayload) -> some View {
-        let sizeText = preview.isSizeEstimatePartial
-            ? "At least \(ClientCareCopy.formatBytes(preview.bundleSizeBytes))"
-            : ClientCareCopy.formatBytes(preview.bundleSizeBytes)
+        let formattedSize = ClientCareCopy.formatBytes(preview.bundleSizeBytes)
         let notice = ClientCareCopy.preservedDataNotice(for: preview.preservedData)
-        let footer: String = switch preview.partialSizeReason {
+        let footer: LocalizedStringResource = switch preview.partialSizeReason {
         case nil:
             notice
         case .timeLimit:
-            "\(notice) Size scan stopped at the 5-second limit."
+            "\(String(localized: notice)) Size scan stopped at the 5-second limit."
         case .unreadableEntries:
-            "\(notice) Some folders inside this app could not be read."
+            "\(String(localized: notice)) Some folders inside this app could not be read."
         case .timeLimitAndUnreadableEntries:
-            "\(notice) Size scan stopped at the 5-second limit and skipped unreadable folders."
+            "\(String(localized: notice)) Size scan stopped at the 5-second limit and skipped unreadable folders."
         }
         return KitSection(header: "App Preview", footer: footer) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
-                title: preview.appName,
-                subtitle: preview.bundlePath
+                verbatimTitle: preview.appName,
+                verbatimSubtitle: preview.bundlePath
             ) {
-                Text(sizeText)
-                    .font(.body.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(KitPalette.standard.textPrimary.color)
+                Group {
+                    if preview.isSizeEstimatePartial {
+                        Text("At least \(formattedSize)")
+                    } else {
+                        Text(verbatim: formattedSize)
+                    }
+                }
+                .font(.body.weight(.semibold).monospacedDigit())
+                .foregroundStyle(KitPalette.standard.textPrimary.color)
             }
             .accessibilityIdentifier("care.uninstall.previewApp")
 
@@ -108,7 +112,7 @@ struct RemoveAppSheetView: View {
         }
     }
 
-    private func resultBannerSection(message: String, isWarning: Bool = false) -> some View {
+    private func resultBannerSection(message: LocalizedStringResource, isWarning: Bool = false) -> some View {
         KitSection(header: isWarning ? "Notice" : "Result") {
             KitRow(
                 glyph: KitRowGlyph(
@@ -159,41 +163,51 @@ struct RemoveAppSheetView: View {
         }
     }
 
-    private func appListFooter(for appList: CareAppList) -> String {
-        let omitted = appList.omittedAppCount
-        let omittedText = "\(omitted) more app\(omitted == 1 ? "" : "s") omitted for size limit."
-        switch (appList.didHitTimeLimit, omitted > 0) {
+    private func appListFooter(for appList: CareAppList) -> LocalizedStringResource {
+        let omitted = Int(appList.omittedAppCount)
+        return switch (appList.didHitTimeLimit, omitted > 0) {
         case (true, true):
-            return "Scan stopped at the 5-second limit. \(omittedText)"
+            "Scan stopped at the 5-second limit. \(omitted) more apps omitted for size limit."
         case (true, false):
-            return "Scan stopped at the 5-second limit. Some installed apps may be missing."
+            "Scan stopped at the 5-second limit. Some installed apps may be missing."
         case (false, true):
-            return omittedText
+            "\(omitted) more apps omitted for size limit."
         case (false, false):
-            return "Select an app to preview its bundle before moving it to the Trash."
+            "Select an app to preview its bundle before moving it to the Trash."
         }
     }
 
+    @ViewBuilder
     private func appRow(_ app: InstalledAppDescriptor) -> some View {
-        let subtitle: String = if let reason = app.denialReason {
-            ClientCareCopy.denialReasonLabel(reason)
+        let glyph = KitRowGlyph(
+            systemImage: app.isRemovable ? "app" : "lock.fill",
+            tint: app.isRemovable ? .blue : .gray
+        )
+        let action: (() -> Void)? = app.isRemovable ? {
+            Task { await store.requestUninstallPreview(for: app) }
+        } : nil
+        if let reason = app.denialReason {
+            KitRow(
+                glyph: glyph,
+                verbatimTitle: app.name,
+                subtitle: ClientCareCopy.denialReasonLabel(reason),
+                action: action
+            ) {
+                Text(verbatim: ClientCareCopy.formatBytes(app.sizeBytes))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(KitPalette.standard.textSecondary.color)
+            }
         } else {
-            app.bundlePath
-        }
-        return KitRow(
-            glyph: KitRowGlyph(
-                systemImage: app.isRemovable ? "app" : "lock.fill",
-                tint: app.isRemovable ? .blue : .gray
-            ),
-            title: app.name,
-            subtitle: subtitle,
-            action: app.isRemovable ? {
-                Task { await store.requestUninstallPreview(for: app) }
-            } : nil
-        ) {
-            Text(ClientCareCopy.formatBytes(app.sizeBytes))
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(KitPalette.standard.textSecondary.color)
+            KitRow(
+                glyph: glyph,
+                verbatimTitle: app.name,
+                verbatimSubtitle: app.bundlePath,
+                action: action
+            ) {
+                Text(verbatim: ClientCareCopy.formatBytes(app.sizeBytes))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(KitPalette.standard.textSecondary.color)
+            }
         }
     }
 }

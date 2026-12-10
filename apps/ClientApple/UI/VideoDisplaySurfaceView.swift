@@ -31,7 +31,7 @@ struct VideoDisplaySurfaceView: View {
                     .frame(width: fittedRect.width, height: fittedRect.height, alignment: .topLeading)
                     .offset(x: fittedRect.origin.x, y: fittedRect.origin.y)
                 }
-                if renderer.renderedFrameCount == 0 {
+                if !renderer.hasRenderedFrame {
                     VStack(spacing: 8) {
                         Image(systemName: "display")
                             .font(.system(size: 28, weight: .regular))
@@ -51,6 +51,7 @@ struct VideoDisplaySurfaceView: View {
                 }
             }
             .clipped()
+            .accessibilityHidden(true)
         }
     }
 }
@@ -88,6 +89,8 @@ final class PredictedCursorIndicatorUIView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
         backgroundColor = .clear
         accessibilityIdentifier = "predicted-cursor"
         layer.cornerRadius = 14

@@ -4,11 +4,30 @@ import SwiftUI
 
 struct ResourceDisplayMetric: Equatable, Identifiable, Sendable {
     let id: String
-    let title: String
+    let title: LocalizedStringResource
     let value: String
-    let subtitle: String?
+    let spokenValue: String
+    let subtitle: LocalizedStringResource?
     let systemImage: String
     let tint: KitTint
+
+    init(
+        id: String,
+        title: LocalizedStringResource,
+        value: String,
+        spokenValue: String? = nil,
+        subtitle: LocalizedStringResource?,
+        systemImage: String,
+        tint: KitTint
+    ) {
+        self.id = id
+        self.title = title
+        self.value = value
+        self.spokenValue = spokenValue ?? value
+        self.subtitle = subtitle
+        self.systemImage = systemImage
+        self.tint = tint
+    }
 }
 
 enum ResourceSheetFormatter {
@@ -50,6 +69,7 @@ enum ResourceSheetFormatter {
                 id: "uptime",
                 title: "Uptime",
                 value: formatUptime(seconds: snapshot.uptimeSeconds),
+                spokenValue: formatSpokenUptime(seconds: snapshot.uptimeSeconds),
                 subtitle: nil,
                 systemImage: "clock",
                 tint: .gray
@@ -96,6 +116,17 @@ enum ResourceSheetFormatter {
         }
         return "\(max(1, minutes))m"
     }
+
+    static func formatSpokenUptime(seconds: UInt64) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = seconds >= 86400
+            ? [.day, .hour, .minute]
+            : (seconds >= 3600 ? [.hour, .minute] : [.minute])
+        formatter.maximumUnitCount = 3
+        let interval = TimeInterval(max(60, seconds))
+        return formatter.string(from: interval) ?? formatUptime(seconds: seconds)
+    }
 }
 
 struct ResourceSheetView: View {
@@ -106,15 +137,17 @@ struct ResourceSheetView: View {
     var body: some View {
         KitSheet(
             title: "Mac Resources",
-            subtitle: hostName,
+            verbatimSubtitle: hostName,
             onClose: onDismiss
         ) {
             KitScrollPage {
                 if let snapshot = store.latestResourceSnapshot {
                     KitSection(
                         header: "Live System Load",
-                        footer: "Updates every 2 seconds while this sheet is open. " +
-                            "Counters only, with no files or process lists."
+                        footer: """
+                        Updates every 2 seconds while this sheet is open. \
+                        Counters only, with no files or process lists.
+                        """
                     ) {
                         ForEach(ResourceSheetFormatter.metrics(for: snapshot)) { metric in
                             KitRow(
@@ -122,10 +155,12 @@ struct ResourceSheetView: View {
                                 title: metric.title,
                                 subtitle: metric.subtitle
                             ) {
-                                Text(metric.value)
+                                Text(verbatim: metric.value)
                                     .font(.body.monospacedDigit())
                                     .foregroundStyle(KitPalette.standard.textPrimary.color)
+                                    .accessibilityLabel(Text(verbatim: metric.spokenValue))
                             }
+                            .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("macResources.row.\(metric.id)")
                         }
                     }

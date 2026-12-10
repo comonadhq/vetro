@@ -37,7 +37,9 @@ struct SettingsIndexTests {
 
         let emptyMatches = SettingsIndex.settingsSearch("zzz")
         #expect(emptyMatches.isEmpty)
-        #expect(SettingsIndex.emptyMessage(for: "zzz") == "No Results for “zzz”")
+        let emptyMessage = SettingsIndex.emptyMessage(for: "zzz")
+        #expect(emptyMessage.key == "No Results for “%@”")
+        #expect(String(localized: emptyMessage) == "No Results for “zzz”")
     }
 
     @Test("About page contains zero web addresses and all notices contain zero self-build links")

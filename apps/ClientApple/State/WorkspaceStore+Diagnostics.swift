@@ -46,7 +46,7 @@ extension WorkspaceStore {
         } catch {
             if connectionCheckGeneration == generation {
                 isRunningConnectionCheck = false
-                lastErrorMessage = "\(error)"
+                lastErrorMessage = "Connection check failed: \(String(describing: error))"
             }
             return
         }
@@ -194,7 +194,8 @@ extension WorkspaceStore {
             identity = try identityStore.loadOrCreateStaticKey()
             hostKey = try record.noisePublicKey()
         } catch {
-            let message = (error as? ClientPairingError)?.userMessage ?? "\(error)"
+            let message: LocalizedStringResource = (error as? ClientPairingError)?.userMessage
+                ?? "Connection failed: \(String(describing: error))"
             connectionState = .failed(message)
             lastErrorMessage = message
             throw error
@@ -258,11 +259,12 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         activeHostAccessLevel = .fullControl
-        let message: String = if let adapterError = error as? NetworkAdapterError,
-                                 case let .protocolViolation(.unsupportedProtocolVersion(version)) = adapterError {
+        let message: LocalizedStringResource = if let adapterError = error as? NetworkAdapterError,
+                                                  case let .protocolViolation(.unsupportedProtocolVersion(version)) =
+                                                  adapterError {
             unsupportedProtocolVersionMessage(version)
         } else {
-            (error as? ClientPairingError)?.userMessage ?? "\(error)"
+            (error as? ClientPairingError)?.userMessage ?? "Connection failed: \(String(describing: error))"
         }
         connectionState = .failed(message)
         lastErrorMessage = message

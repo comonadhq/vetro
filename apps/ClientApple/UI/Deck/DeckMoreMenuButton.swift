@@ -12,7 +12,7 @@ struct DeckMoreMenuSnapshot: Equatable, Sendable {
     let fileTransferMenuMode: ClientFileTransferMenuMode
     let isFocusedWindowActive: Bool
     let inputMode: WorkspaceInputSurfaceMode
-    let signInTitle: String?
+    let signInTitle: LocalizedStringResource?
 
     @MainActor
     init(
@@ -106,6 +106,7 @@ struct DeckMoreMenuButton: View {
         }
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
         .accessibilityLabel("More")
+        .accessibilityHint("Opens audio, shortcuts, clipboard, and diagnostics")
         .accessibilityIdentifier("workspace.moreButton")
     }
 
@@ -139,6 +140,10 @@ struct DeckMoreMenuButton: View {
                 Label("Send Clipboard to Mac", systemImage: "doc.on.clipboard")
             }
             .disabled(!snapshot.isEffectiveInputEnabled)
+            .accessibilityHint(
+                WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: snapshot.isEffectiveInputEnabled)
+                    .map { Text($0) } ?? Text("")
+            )
         case .clipboardSync:
             Button {
                 Task { await store.setClipboardSyncEnabled(!snapshot.isClipboardSyncEnabled) }
@@ -171,6 +176,10 @@ struct DeckMoreMenuButton: View {
                     Label("Send File to Mac…", systemImage: "arrow.up.doc")
                 }
                 .disabled(!snapshot.isEffectiveInputEnabled)
+                .accessibilityHint(
+                    WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: snapshot.isEffectiveInputEnabled)
+                        .map { Text($0) } ?? Text("")
+                )
             }
         }
     }
@@ -212,15 +221,24 @@ struct DeckMoreMenuButton: View {
                 )
             )
         } label: {
-            Label(
-                menuTitle(of: action, snapshot: snapshot),
-                systemImage: menuSystemImage(of: action, snapshot: snapshot)
-            )
+            Label {
+                Text(menuTitle(of: action, snapshot: snapshot))
+            } icon: {
+                Image(systemName: menuSystemImage(of: action, snapshot: snapshot))
+            }
         }
         .disabled(isActionDisabled(action, snapshot: snapshot))
+        .accessibilityHint(
+            action == .dictation
+                ? Text(WorkspaceAccessibilityCopy.dictationHint(
+                    isInputEnabled: snapshot.isEffectiveInputEnabled,
+                    isActive: snapshot.isDictationActive
+                ))
+                : Text("")
+        )
     }
 
-    private func menuTitle(of action: DeckAction, snapshot: DeckMoreMenuSnapshot) -> String {
+    private func menuTitle(of action: DeckAction, snapshot: DeckMoreMenuSnapshot) -> LocalizedStringResource {
         switch action {
         case .inputSwitch: "Switch Input"
         case .zoom: "Zoom"

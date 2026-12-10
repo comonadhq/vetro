@@ -1,5 +1,38 @@
 import CoreProtocol
+import SwiftUI
 import UIKit
+
+struct IndirectPointerCaptureView: UIViewRepresentable {
+    let store: WorkspaceStore
+    var hostName: String = ""
+    var isRelativeTrackpadModeActive = false
+    var isInputEnabled = true
+    var hasRenderedFrame = false
+
+    func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
+        let view = IndirectPointerCaptureUIView(
+            store: store,
+            isRelativeTrackpadModeActive: isRelativeTrackpadModeActive,
+            hostName: hostName
+        )
+        view.syncAccessibility(
+            hostName: hostName,
+            isInputEnabled: isInputEnabled,
+            hasRenderedFrame: hasRenderedFrame
+        )
+        return view
+    }
+
+    func updateUIView(_ uiView: IndirectPointerCaptureUIView, context _: Context) {
+        uiView.store = store
+        uiView.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
+        uiView.syncAccessibility(
+            hostName: hostName,
+            isInputEnabled: isInputEnabled,
+            hasRenderedFrame: hasRenderedFrame
+        )
+    }
+}
 
 extension IndirectPointerCaptureUIView {
     func suppressAndCancelDirectPictureTouches(emitScrollCancel: Bool = true) {

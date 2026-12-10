@@ -2,23 +2,6 @@ import CoreProtocol
 import SwiftUI
 import UIKit
 
-extension EnvironmentValues {
-    @Entry var trackpadPreviewTouch: UnitPoint?
-}
-
-struct TrackpadSurfaceView: UIViewRepresentable {
-    let store: WorkspaceStore
-
-    func makeUIView(context _: Context) -> TrackpadControlUIView {
-        TrackpadControlUIView(store: store)
-    }
-
-    func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
-        uiView.store = store
-        uiView.previewTouch = context.environment.trackpadPreviewTouch
-    }
-}
-
 @MainActor
 final class TrackpadControlUIView: UIView {
     var store: WorkspaceStore
@@ -54,6 +37,7 @@ final class TrackpadControlUIView: UIView {
         clipsToBounds = true
         dotRenderer.attach(to: self)
         installIndirectPointerGestures()
+        syncAccessibility()
     }
 
     @available(*, unavailable)

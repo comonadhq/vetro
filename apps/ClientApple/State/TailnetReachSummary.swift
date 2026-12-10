@@ -9,11 +9,11 @@ struct TailnetReachSummary: Equatable, Sendable {
         action: .renew
     )
 
-    let word: String
-    let line: String
+    let word: LocalizedStringResource
+    let line: LocalizedStringResource
     let action: TailnetJoinAction?
 
-    init(word: String, line: String, action: TailnetJoinAction?) {
+    init(word: LocalizedStringResource, line: LocalizedStringResource, action: TailnetJoinAction?) {
         self.word = word
         self.line = line
         self.action = action
@@ -24,8 +24,10 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .lanOnly:
             self.init(
                 word: "LAN only",
-                line: "\(hostName) has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings "
-                    + "on the Mac and scan its code.",
+                line: """
+                \(hostName) has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings \
+                on the Mac and scan its code.
+                """,
                 action: nil
             )
         case let .upgrade(denial):
@@ -50,14 +52,7 @@ struct TailnetReachSummary: Equatable, Sendable {
                 action: .openAdminConsole
             )
         case let .wrongAccount(mismatch):
-            let hostAccount = mismatch.hostSignerLoginName.map { "uses \($0) on \(mismatch.hostTailnet)" }
-                ?? "is on \(mismatch.hostTailnet)"
-            self.init(
-                word: "Sign in",
-                line: "This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). "
-                    + "\(hostName) \(hostAccount).",
-                action: .useAnotherAccount
-            )
+            self.init(wrongAccount: mismatch, hostName: hostName)
         case .contactingTailscale, .findingRoute:
             self.init(progressOf: reach, hostName: hostName, isStalled: isStalled)
         case .offline:
@@ -67,6 +62,21 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .ready, .connected:
             self.init(reachedBy: reach)
         }
+    }
+
+    private init(wrongAccount mismatch: TailnetAccountMismatch, hostName: String) {
+        let line: LocalizedStringResource = if let hostSigner = mismatch.hostSignerLoginName {
+            """
+            This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). \
+            \(hostName) uses \(hostSigner) on \(mismatch.hostTailnet).
+            """
+        } else {
+            """
+            This device uses \(mismatch.nodeLoginName) on \(mismatch.nodeTailnet). \
+            \(hostName) is on \(mismatch.hostTailnet).
+            """
+        }
+        self.init(word: "Sign in", line: line, action: .useAnotherAccount)
     }
 
     private init(reachedBy reach: TailnetReach) {
@@ -80,8 +90,8 @@ struct TailnetReachSummary: Equatable, Sendable {
 
     private init(progressOf reach: TailnetReach, hostName: String, isStalled: Bool) {
         let isContacting = reach == .contactingTailscale
-        let progressLine = isContacting ? "Contacting Tailscale" : "Finding a route"
-        let stalledLine = isContacting
+        let progressLine: LocalizedStringResource = isContacting ? "Contacting Tailscale" : "Finding a route"
+        let stalledLine: LocalizedStringResource = isContacting
             ? Self.reason(of: .node(.controlUnreachable))
             : "\(hostName) did not answer on the tailnet. Make sure Vetro runs on it."
         self.init(
@@ -91,7 +101,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         )
     }
 
-    private static func word(of failure: TailnetReachFailure) -> String {
+    private static func word(of failure: TailnetReachFailure) -> LocalizedStringResource {
         switch failure {
         case .node:
             "Offline"
@@ -100,7 +110,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         }
     }
 
-    static func reason(of failure: TailnetReachFailure) -> String {
+    static func reason(of failure: TailnetReachFailure) -> LocalizedStringResource {
         switch failure {
         case .node(.controlUnreachable):
             "Tailscale did not answer. Check the network."
@@ -109,7 +119,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .node(.library):
             "The tailnet node stopped. Try again."
         case let .route(reason):
-            reason
+            LocalizedStringResource(String.LocalizationValue(stringLiteral: reason))
         }
     }
 

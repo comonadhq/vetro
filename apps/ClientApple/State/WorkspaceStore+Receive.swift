@@ -21,7 +21,11 @@ extension WorkspaceStore {
                 frame = try await transport.receiveFrame()
             } catch {
                 if activeSessionToken == token {
-                    await tearDownDroppedSession(reason: "\(error)", token: token, allowAutoFailover: true)
+                    await tearDownDroppedSession(
+                        reason: "Connection lost: \(String(describing: error))",
+                        token: token,
+                        allowAutoFailover: true
+                    )
                 }
                 return
             }

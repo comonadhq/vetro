@@ -14,7 +14,7 @@ enum ClientClipboardPushStatus: Equatable, Sendable {
     case tooLarge
     case duplicate
 
-    var noticeText: String? {
+    var noticeText: LocalizedStringResource? {
         switch self {
         case .idle:
             nil

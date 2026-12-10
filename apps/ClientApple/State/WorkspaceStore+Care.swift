@@ -49,7 +49,7 @@ struct ClientCareState: Equatable, Sendable {
     var installedApps: CareAppList?
     var uninstallPreview: UninstallPreviewPayload?
     var lastResult: CareActionResult?
-    var statusMessage: String?
+    var statusMessage: LocalizedStringResource?
 }
 
 enum ClientCareCopy {
@@ -62,7 +62,7 @@ enum ClientCareCopy {
         return formatter.string(fromByteCount: Int64(min(bytes, UInt64(Int64.max))))
     }
 
-    static func denialReasonLabel(_ reason: CareDenialReason) -> String {
+    static func denialReasonLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
         switch reason {
         case .vetroHostProtected: "Vetro for Mac cannot be removed remotely"
         case .runningApp: "App is currently open"
@@ -78,30 +78,30 @@ enum ClientCareCopy {
         }
     }
 
-    static func preservedDataNotice(for kinds: [CarePreservedDataKind]) -> String {
+    static func preservedDataNotice(for kinds: [CarePreservedDataKind]) -> LocalizedStringResource {
         let labels = kinds.map { kind -> String in
             switch kind {
-            case .documents: "documents"
-            case .containers: "containers"
-            case .caches: "caches"
+            case .documents: String(localized: "documents")
+            case .containers: String(localized: "containers")
+            case .caches: String(localized: "caches")
             }
         }
         guard !labels.isEmpty else {
             return "Only the app bundle moves to the Trash."
         }
-        let joined = labels.count > 1
-            ? labels.dropLast().joined(separator: ", ") + ", and " + (labels.last ?? "")
-            : (labels.first ?? "")
+        let joined = labels.formatted(.list(type: .and))
         return "Only the app bundle moves to the Trash. Your \(joined) stay on this Mac."
     }
 
-    static func statusMessage(for result: CareActionResult) -> String {
+    static func statusMessage(for result: CareActionResult) -> LocalizedStringResource {
         switch result.status {
         case .done:
             doneMessage(for: result)
         case .partial:
-            "Removed \(result.removedCount) item\(result.removedCount == 1 ? "" : "s") "
-                + "(\(formatBytes(result.freedBytes))), skipped \(result.totalSkippedCount)."
+            """
+            Removed \(Int(result.removedCount)) items (\(formatBytes(result.freedBytes))), \
+            skipped \(Int(result.totalSkippedCount)).
+            """
         case .cancelled:
             "Cancelled. Nothing was removed."
         case .refusedViewOnly:
@@ -123,11 +123,10 @@ enum ClientCareCopy {
         }
     }
 
-    private static func doneMessage(for result: CareActionResult) -> String {
+    private static func doneMessage(for result: CareActionResult) -> LocalizedStringResource {
         switch result.action {
         case .cleanupConfirm:
-            "Removed \(result.removedCount) item\(result.removedCount == 1 ? "" : "s") "
-                + "and freed \(formatBytes(result.freedBytes))."
+            "Removed \(Int(result.removedCount)) items and freed \(formatBytes(result.freedBytes))."
         case .uninstallConfirm:
             "Moved app bundle to the Trash on this Mac."
         case .listApps, .cleanupPreview, .cleanupCancel, .uninstallPreview, .uninstallCancel:
@@ -135,7 +134,7 @@ enum ClientCareCopy {
         }
     }
 
-    private static func extendedDenialLabel(_ reason: CareDenialReason) -> String {
+    private static func extendedDenialLabel(_ reason: CareDenialReason) -> LocalizedStringResource {
         switch reason {
         case .outsideAllowlist: "Outside allowed folders"
         case .notRegularFile: "Not a regular file"

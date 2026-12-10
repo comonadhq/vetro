@@ -56,7 +56,7 @@ struct SignInApprovalSection: View {
         }
     }
 
-    private var footer: String {
+    private var footer: LocalizedStringResource {
         switch status {
         case .ready, .failed:
             "\(offer.hostName) asks you to click Open Sign-In Page. Then sign-in finishes in its browser."

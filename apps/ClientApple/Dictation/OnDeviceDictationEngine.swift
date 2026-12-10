@@ -22,7 +22,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
     case audioEngineFailed(String)
     case analyzerFailed(String)
 
-    var userMessage: String {
+    var userMessage: LocalizedStringResource {
         switch self {
         case .cancelled:
             ""

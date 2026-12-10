@@ -235,7 +235,7 @@ struct TransportIntegrationTests {
             hostAllowance: .personal,
             timeoutSeconds: 0.1
         )
-        #expect(result.status == .unreachable(reason: "Connection timed out."))
+        #expect(result.status == .unreachable(.timedOut))
     }
 
     @Test("ConnectionCheckEngine reports LocalAPI unavailability as unreachable instead of policy authFailed")

@@ -33,17 +33,31 @@
         }
     }
 
+    private struct WorkspaceFixtureFlags {
+        let isReadOnly: Bool
+        let isViewOnly: Bool
+        let showShortcutBar: Bool
+        let showsUnlabeledButtonControl: Bool
+
+        init(arguments: [String]) {
+            isReadOnly = arguments.contains("--vetro-ui-test-read-only")
+            isViewOnly = arguments.contains("--vetro-ui-test-view-only")
+            showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
+            showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
+        }
+    }
+
     private struct WorkspaceFixtureScreen: View {
         let fixture: WorkspaceFixture
         private let hostStore: PairedHostStore
         private let studioHost: PairedHostRecord
-        private let isReadOnlyUITest: Bool
+        private let flags: WorkspaceFixtureFlags
         @State private var store: WorkspaceStore
 
         init(fixture: WorkspaceFixture) {
             self.fixture = fixture
-            let readOnly = ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-read-only")
-            isReadOnlyUITest = readOnly
+            let flags = WorkspaceFixtureFlags(arguments: ProcessInfo.processInfo.arguments)
+            self.flags = flags
             let backend = InMemoryClientKeychainBackend()
             let hostStore = PairedHostStore(backend: backend)
             self.hostStore = hostStore
@@ -59,7 +73,7 @@
                 backend: backend,
                 hostStore: hostStore,
                 host: studioHost,
-                isReadOnlyUITest: readOnly
+                flags: flags
             )
             _store = State(initialValue: initialStore)
         }
@@ -72,10 +86,25 @@
                     deckVisibilityOverride: (fixture == .fullScreen || fixture == .fullScreenTrackpad) ? .hidden : nil
                 )
             }
+            .overlay(alignment: .bottomTrailing) {
+                if flags.showsUnlabeledButtonControl {
+                    Button(
+                        action: {},
+                        label: {
+                            Color.clear
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
+                        }
+                    )
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("vetro.uiTest.unlabeledButton")
+                    .padding(16)
+                }
+            }
             .environment(\.trackpadPreviewTouch, fixture == .trackpad ? UnitPoint(x: 0.62, y: 0.44) : nil)
             .defaultAppStorage(keyboardDefaults)
             .task {
-                if isReadOnlyUITest {
+                if flags.isReadOnly {
                     let primaryHost = PairedHostRecord(
                         hostName: "Office Mac",
                         publicKeyHex: String(repeating: "b", count: 64),
@@ -114,14 +143,14 @@
             backend: InMemoryClientKeychainBackend,
             hostStore: PairedHostStore,
             host: PairedHostRecord,
-            isReadOnlyUITest: Bool
+            flags: WorkspaceFixtureFlags
         ) -> WorkspaceStore {
             let store = WorkspaceStore(
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(
-                    entitlementMode: isReadOnlyUITest ? .storeKitManaged : .selfBuilt
+                    entitlementMode: flags.isReadOnly ? .storeKitManaged : .selfBuilt
                 ),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
@@ -129,10 +158,17 @@
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
-            store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+            store.connectionState = .connected(
+                hostName: "Studio Mac",
+                displays: [display],
+                hostInputEnabled: !flags.isViewOnly
+            )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if isReadOnlyUITest {
+            if flags.isReadOnly {
                 store.activeHostAccessLevel = .readOnlyDueToTierLimit
+            }
+            if flags.showShortcutBar {
+                store.setShortcutBarVisible(true)
             }
             store.inputMode = fixture.inputMode
             if fixture == .fullScreenTrackpad {

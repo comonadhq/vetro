@@ -18,9 +18,9 @@ struct DeviceGroupManagerSheetView: View {
                         ForEach(store.deviceGroups) { group in
                             KitRow(
                                 glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
-                                title: group.name
+                                verbatimTitle: group.name
                             ) {
-                                Text(macCountLine(store.hosts(inGroupID: group.id).count))
+                                Text("\(store.hosts(inGroupID: group.id).count) Macs")
                                     .foregroundStyle(palette.textSecondary.color)
                             }
                             .groupRowStyle()
@@ -73,9 +73,9 @@ struct DeviceGroupManagerSheetView: View {
     private var presetButtons: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(DeviceGroup.suggestedPresetNames, id: \.self) { preset in
+                ForEach(DeviceGroup.suggestedPresetNames, id: \.key) { preset in
                     Button(preset) {
-                        Task { _ = await store.createDeviceGroup(named: preset) }
+                        Task { _ = await store.createDeviceGroup(named: String(localized: preset)) }
                     }
                     .buttonStyle(.glass)
                 }
@@ -83,10 +83,6 @@ struct DeviceGroupManagerSheetView: View {
             .padding(.vertical, 6)
         }
         .scrollClipDisabled()
-    }
-
-    private func macCountLine(_ count: Int) -> String {
-        count == 1 ? "1 Mac" : "\(count) Macs"
     }
 }
 

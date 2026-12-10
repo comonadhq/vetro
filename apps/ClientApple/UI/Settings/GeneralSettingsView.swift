@@ -75,8 +75,10 @@ struct GeneralSettingsView: View {
             }
             KitSection(
                 header: "Clipboard",
-                footer: "Receive Mac clipboard copies while active and unlocked. "
-                    + "Send from this device only when tapped."
+                footer: """
+                Receive Mac clipboard copies while active and unlocked. \
+                Send from this device only when tapped.
+                """
             ) {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "doc.on.clipboard.fill", tint: .teal),

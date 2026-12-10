@@ -90,6 +90,7 @@ extension WorkspaceRootView {
         ZStack(alignment: .topLeading) {
             WorkspaceVideoRegionView(
                 store: store,
+                hostName: hostName,
                 isFullScreen: layout.pose == .fullScreen,
                 cornerRadius: layout.pose == .fullScreen ? 0 : DeckMetrics.panelRadius
             )
@@ -279,6 +280,7 @@ extension WorkspaceRootView {
 
 private struct WorkspaceVideoRegionView: View {
     let store: WorkspaceStore
+    let hostName: String
     let isFullScreen: Bool
     let cornerRadius: CGFloat
 
@@ -287,7 +289,10 @@ private struct WorkspaceVideoRegionView: View {
             .overlay {
                 IndirectPointerCaptureView(
                     store: store,
-                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode
+                    hostName: hostName,
+                    isRelativeTrackpadModeActive: isFullScreen && store.isFullScreenTrackpadMode,
+                    isInputEnabled: store.isEffectiveInputEnabled,
+                    hasRenderedFrame: store.videoRenderer.hasRenderedFrame
                 )
             }
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
@@ -314,11 +319,11 @@ struct WorkspaceStatusBannersOverlay: View {
             bannerSlot {
                 fileTransferBanner(transferText)
             }
-        } else if let dictationText = store.dictationState.bannerText,
+        } else if let dictationBanner = store.dictationState.banner,
                   store.connectionState.isConnected,
                   !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
-                dictationBanner(dictationText)
+                dictationBannerView(dictationBanner)
             }
         } else if let clipText = store.clipboardPushStatus.noticeText,
                   store.connectionState.isConnected,
@@ -359,7 +364,7 @@ struct WorkspaceStatusBannersOverlay: View {
         }
     }
 
-    private func fileTransferBanner(_ message: String) -> some View {
+    private func fileTransferBanner(_ message: LocalizedStringResource) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.fileTransferProgress.symbolName)
                 .foregroundStyle(KitTint.blue.color)
@@ -392,7 +397,7 @@ struct WorkspaceStatusBannersOverlay: View {
         .padding(.top, 6)
     }
 
-    private func surfaceNoticeBanner(_ message: String) -> some View {
+    private func surfaceNoticeBanner(_ message: LocalizedStringResource) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "display.trianglebadge.exclamationmark")
                 .foregroundStyle(KitTint.orange.color)
@@ -416,15 +421,22 @@ struct WorkspaceStatusBannersOverlay: View {
         .padding(.top, 6)
     }
 
-    private func dictationBanner(_ message: String) -> some View {
+    private func dictationBannerView(_ banner: ClientDictationBanner) -> some View {
         HStack(spacing: 10) {
             Image(systemName: store.dictationState.isActive ? "mic.fill" : "mic.slash")
                 .foregroundStyle(store.dictationState.isActive ? KitTint.blue.color : KitTint.orange.color)
                 .accessibilityHidden(true)
-            Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
+            Group {
+                switch banner {
+                case let .localized(resource):
+                    Text(resource)
+                case let .verbatim(text):
+                    Text(verbatim: text)
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(palette.textPrimary.color)
+            .lineLimit(2)
             Spacer(minLength: 4)
             if store.dictationState.isActive {
                 Button("Stop") {
@@ -450,7 +462,7 @@ struct WorkspaceStatusBannersOverlay: View {
     }
 
     private func dismissibleStatusBanner(
-        _ message: String,
+        _ message: LocalizedStringResource,
         systemImage: String,
         onDismiss: @escaping () -> Void
     ) -> some View {

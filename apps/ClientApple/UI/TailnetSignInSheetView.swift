@@ -148,7 +148,7 @@ struct TailnetSignInSheetView: View {
     }
 
     private func blockedRow(
-        reason: String,
+        reason: LocalizedStringResource,
         action: TailnetJoinAction,
         perform: @escaping () -> Void
     ) -> some View {

@@ -9,7 +9,7 @@ struct ConnectionCheckSheetView: View {
     let host: PairedHostRecord
     let onUpgrade: (UpgradePromptReason) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var connectErrorMessage: String?
+    @State private var connectErrorMessage: LocalizedStringResource?
     @State private var connectingRoute: TransportRoute?
     @State private var cloudflareAuthHostname: String?
     @State private var checkGeneration = 0
@@ -31,9 +31,9 @@ struct ConnectionCheckSheetView: View {
         return results
     }
 
-    private var hostSubtitle: String {
+    private var hostSubtitle: LocalizedStringResource {
         let count = host.parsedRoutes.count
-        return "\(host.hostName) · \(count) \(count == 1 ? "route" : "routes")"
+        return "\(host.hostName) · \(count) routes"
     }
 
     var body: some View {
@@ -176,14 +176,14 @@ struct ConnectionCheckSheetView: View {
                 }
                 connectErrorMessage = error.userMessage
             } catch {
-                connectErrorMessage = "\(error)"
+                connectErrorMessage = "Connection failed: \(String(describing: error))"
             }
         }
     }
 }
 
 private struct ConnectionCheckRouteAction {
-    let title: String
+    let title: LocalizedStringResource
     let disabled: Bool
     let perform: () -> Void
 }
@@ -204,13 +204,13 @@ private struct ConnectionCheckRouteRow: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(result.label)
+                    Text(result.route.localizedDisplayName)
                         .font(.body)
                         .foregroundStyle(palette.textPrimary.color)
                     Spacer(minLength: 4)
                     statusBadge
                 }
-                Text(result.route.canonicalString)
+                Text(verbatim: result.route.canonicalString)
                     .font(.caption.monospaced())
                     .foregroundStyle(palette.textSecondary.color)
                     .lineLimit(1)
@@ -222,14 +222,16 @@ private struct ConnectionCheckRouteRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let action = routeAction {
-                    Button(action.title, action: action.perform)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(
-                            action.disabled ? palette.textSecondary.color : palette.textAction.color
-                        )
-                        .buttonStyle(.plain)
-                        .disabled(action.disabled)
-                        .padding(.top, 2)
+                    Button(action: action.perform) {
+                        Text(action.title)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(
+                        action.disabled ? palette.textSecondary.color : palette.textAction.color
+                    )
+                    .buttonStyle(.plain)
+                    .disabled(action.disabled)
+                    .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -261,24 +263,15 @@ private struct ConnectionCheckRouteRow: View {
         }
     }
 
-    private var detailLine: String? {
-        switch result.status {
-        case .reachable:
-            nil
-        case let .tierRestricted(reason),
-             let .authFailed(reason),
-             let .peerDeniedByHost(reason),
-             let .unreachable(reason),
-             let .unsupportedInRelease(reason):
-            reason
-        }
+    private var detailLine: LocalizedStringResource? {
+        result.status.localizedDetail
     }
 
     private var routeAction: ConnectionCheckRouteAction? {
         switch result.status {
         case .reachable:
             ConnectionCheckRouteAction(
-                title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.label)",
+                title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.route.localizedDisplayName)",
                 disabled: isConnectingAnyRoute,
                 perform: onConnect
             )
@@ -298,32 +291,28 @@ private struct ConnectionCheckRouteRow: View {
             } else {
                 nil
             }
-        case .peerDeniedByHost, .unreachable, .unsupportedInRelease:
+        case .peerDeniedByHost, .unreachable:
             nil
         }
     }
 
     private var statusBadge: some View {
-        let (title, dotColor): (String, Color) = switch result.status {
-        case let .reachable(latencyMs):
-            ("Reachable · \(latencyMs) ms", KitTint.green.color)
+        let dotColor: Color = switch result.status {
+        case .reachable:
+            KitTint.green.color
         case .tierRestricted:
-            ("Personal", KitTint.orange.color)
-        case .authFailed:
-            ("Auth Failed", KitTint.red.color)
-        case .peerDeniedByHost:
-            ("Denied", KitTint.red.color)
+            KitTint.orange.color
+        case .authFailed, .peerDeniedByHost:
+            KitTint.red.color
         case .unreachable:
-            ("Unreachable", KitTint.gray.color)
-        case .unsupportedInRelease:
-            ("Unavailable", KitTint.gray.color)
+            KitTint.gray.color
         }
         return HStack(spacing: 5) {
             Circle()
                 .fill(dotColor)
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
-            Text(title)
+            Text(result.status.localizedBadgeTitle)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(palette.textBadge.color)
                 .lineLimit(1)

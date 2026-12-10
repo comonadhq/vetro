@@ -186,11 +186,10 @@ enum ClientRuntimeInfo {
     }
 
     static var statusSummary: String {
-        switch entitlementMode {
-        case .selfBuilt:
+        #if VETRO_DISABLE_BILLING
             "Self-built client ready"
-        case .storeKitManaged:
-            "Client ready"
-        }
+        #else
+            String(localized: "Client ready")
+        #endif
     }
 }

@@ -3,21 +3,63 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 struct KitSheet<Content: View>: View {
-    private let title: String
-    private let subtitle: String?
+    private let titleText: Text
+    private let subtitleText: Text?
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
     private let content: Content
 
     init(
-        title: String,
-        subtitle: String? = nil,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource? = nil,
         onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
-        self.title = title
-        self.subtitle = subtitle
+        titleText = Text(title)
+        subtitleText = subtitle.map { Text($0) }
+        self.onBack = onBack
+        self.onClose = onClose
+        self.content = content()
+    }
+
+    init(
+        verbatimTitle: String,
+        subtitle: LocalizedStringResource? = nil,
+        onBack: (() -> Void)? = nil,
+        onClose: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        titleText = Text(verbatim: verbatimTitle)
+        subtitleText = subtitle.map { Text($0) }
+        self.onBack = onBack
+        self.onClose = onClose
+        self.content = content()
+    }
+
+    init(
+        title: LocalizedStringResource,
+        verbatimSubtitle: String?,
+        onBack: (() -> Void)? = nil,
+        onClose: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        titleText = Text(title)
+        subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.onBack = onBack
+        self.onClose = onClose
+        self.content = content()
+    }
+
+    init(
+        verbatimTitle: String,
+        verbatimSubtitle: String?,
+        onBack: (() -> Void)? = nil,
+        onClose: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        titleText = Text(verbatim: verbatimTitle)
+        subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
         self.onBack = onBack
         self.onClose = onClose
         self.content = content()
@@ -42,7 +84,7 @@ struct KitSheet<Content: View>: View {
                     KitBarButton(kind: .back) {}
                         .hidden()
                 }
-                Text(title)
+                titleText
                     .font(.headline)
                     .foregroundStyle(palette.textPrimary.color)
                     .lineLimit(1)
@@ -50,8 +92,8 @@ struct KitSheet<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 KitBarButton(kind: .close, action: onClose)
             }
-            if let subtitle {
-                Text(subtitle)
+            if let subtitleText {
+                subtitleText
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
                     .multilineTextAlignment(.center)
@@ -88,11 +130,15 @@ struct KitScrollPage<Content: View>: View {
 }
 
 struct KitSection<Content: View>: View {
-    private let header: String?
-    private let footer: String?
+    private let header: LocalizedStringResource?
+    private let footer: LocalizedStringResource?
     private let content: Content
 
-    init(header: String? = nil, footer: String? = nil, @ViewBuilder content: () -> Content) {
+    init(
+        header: LocalizedStringResource? = nil,
+        footer: LocalizedStringResource? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
         self.header = header
         self.footer = footer
         self.content = content()
@@ -113,93 +159,14 @@ struct KitSection<Content: View>: View {
     }
 }
 
-struct KitRowGlyph: Sendable {
-    let systemImage: String
-    let tint: KitTint
-}
-
-struct KitRow<Trailing: View>: View {
-    private let glyph: KitRowGlyph?
-    private let title: String
-    private let subtitle: String?
-    private let action: (() -> Void)?
-    private let trailing: Trailing
-
-    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
-    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
-
-    init(
-        glyph: KitRowGlyph? = nil,
-        title: String,
-        subtitle: String? = nil,
-        action: (() -> Void)? = nil,
-        @ViewBuilder trailing: () -> Trailing
-    ) {
-        self.glyph = glyph
-        self.title = title
-        self.subtitle = subtitle
-        self.action = action
-        self.trailing = trailing()
-    }
-
-    var body: some View {
-        Group {
-            if let action {
-                Button(action: action) {
-                    row
-                }
-                .buttonStyle(.plain)
-            } else {
-                row
-            }
-        }
-        .containerValue(
-            \.kitDividerLeading,
-            glyph == nil ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
-        )
-    }
-
-    private var row: some View {
-        HStack(spacing: KitMetrics.tileGap) {
-            if let glyph {
-                KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: tileSize)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .foregroundStyle(palette.textPrimary.color)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
-        }
-        .font(.body)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
-        .contentShape(.rect)
-    }
-}
-
-extension KitRow where Trailing == EmptyView {
-    init(glyph: KitRowGlyph? = nil, title: String, subtitle: String? = nil, action: (() -> Void)? = nil) {
-        self.init(glyph: glyph, title: title, subtitle: subtitle, action: action) {
-            EmptyView()
-        }
-    }
-}
-
 struct KitFieldRow<Field: View>: View {
-    private let title: String
+    private let title: LocalizedStringResource
     private let field: Field
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: String, @ViewBuilder field: () -> Field) {
+    init(title: LocalizedStringResource, @ViewBuilder field: () -> Field) {
         self.title = title
         self.field = field()
     }
@@ -216,7 +183,7 @@ struct KitFieldRow<Field: View>: View {
                 .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .foregroundStyle(palette.textPrimary.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(title)
+                .accessibilityLabel(Text(title))
         }
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
@@ -231,7 +198,7 @@ enum KitActionRole: Sendable {
 }
 
 struct KitActionRow: View {
-    let title: String
+    let title: LocalizedStringResource
     var role: KitActionRole = .standard
     let action: () -> Void
 
@@ -264,7 +231,7 @@ struct KitActionRow: View {
 }
 
 struct KitPrimaryButton: View {
-    let title: String
+    let title: LocalizedStringResource
     var systemImage: String?
     let action: () -> Void
 
@@ -272,7 +239,11 @@ struct KitPrimaryButton: View {
         Button(action: action) {
             Group {
                 if let systemImage {
-                    Label(title, systemImage: systemImage)
+                    Label {
+                        Text(title)
+                    } icon: {
+                        Image(systemName: systemImage)
+                    }
                 } else {
                     Text(title)
                 }

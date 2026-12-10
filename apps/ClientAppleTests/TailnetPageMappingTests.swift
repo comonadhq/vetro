@@ -6,23 +6,40 @@ import TransportCore
 
 @Suite("Tailscale Page and Reach Mapping")
 struct TailnetPageMappingTests {
+    struct ExpectedReachSummary: Equatable, Sendable {
+        let word: String
+        let line: String
+        let action: TailnetJoinAction?
+    }
+
+    struct ExpectedPageStatus: Equatable, Sendable {
+        let tone: TailnetPageStatusTone
+        let word: String
+        let title: String
+        let line: String
+        let action: TailnetJoinAction?
+        let showsProgress: Bool
+    }
+
     @Test("Each reach case gives one Host row word, one reach line and one action")
     func eachReachCaseGivesOneWordLineAndAction() throws {
         for (reach, expected) in try Self.reachRows() {
-            #expect(TailnetReachSummary(reach: reach, hostName: "Studio Mac") == expected, "\(reach)")
+            let actual = TailnetReachSummary(reach: reach, hostName: "Studio Mac")
+            #expect(Self.rendered(actual) == expected, "\(reach)")
         }
     }
 
     @Test("Each Client node state and the switch off give one page word and one page action")
     func eachNodeStateGivesOnePageAction() throws {
-        #expect(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped) == Self.page(
+        #expect(Self.rendered(TailnetPageStatus(isRemoteAccessOn: false, node: .stopped)) == Self.page(
             "Off",
             "Remote access is off",
             "Turn on remote access to reach your Macs from anywhere.",
             .turnOn
         ))
         for (node, expected) in try Self.pageRows() {
-            #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node) == expected, "\(node)")
+            let actual = TailnetPageStatus(isRemoteAccessOn: true, node: node)
+            #expect(Self.rendered(actual) == expected, "\(node)")
         }
     }
 
@@ -47,8 +64,9 @@ struct TailnetPageMappingTests {
             (.ready, true, summary("Ready", "Ready on Wi-Fi and cellular"))
         ]
     )
-    func reachCardStall(reach: TailnetReach, isStalled: Bool, expected: TailnetReachSummary) {
-        #expect(TailnetReachSummary(reach: reach, hostName: "Studio Mac", isStalled: isStalled) == expected)
+    func reachCardStall(reach: TailnetReach, isStalled: Bool, expected: ExpectedReachSummary) {
+        let actual = TailnetReachSummary(reach: reach, hostName: "Studio Mac", isStalled: isStalled)
+        #expect(Self.rendered(actual) == expected)
     }
 
     @Test(
@@ -64,23 +82,25 @@ struct TailnetPageMappingTests {
                     "Waiting for approval",
                     "Waiting for approval",
                     "A tailnet admin must approve this device.",
-                    .openAdminConsole
+                    .openAdminConsole,
+                    tone: .attention
                 )
             )
         ]
     )
-    func pageStall(node: TailnetNodeState, expected: TailnetPageStatus) {
-        #expect(TailnetPageStatus(isRemoteAccessOn: true, node: node, isStalled: true) == expected)
+    func pageStall(node: TailnetNodeState, expected: ExpectedPageStatus) {
+        let actual = TailnetPageStatus(isRemoteAccessOn: true, node: node, isStalled: true)
+        #expect(Self.rendered(actual) == expected)
     }
 
     @Test(
         "Connection rows come from the node status and show Never when the sign-in never expires",
         arguments: [
-            (nil, "Never"),
-            (Date(timeIntervalSince1970: 1_811_808_000), "1 Jun 2027")
-        ] as [(Date?, String)]
+            (nil, TailnetPageRowValue.localized("Never")),
+            (Date(timeIntervalSince1970: 1_811_808_000), .verbatim("1 Jun 2027"))
+        ] as [(Date?, TailnetPageRowValue)]
     )
-    func connectionRowsShowExpiryDateOrNever(keyExpiry: Date?, expiryText: String) throws {
+    func connectionRowsShowExpiryDateOrNever(keyExpiry: Date?, expiryValue: TailnetPageRowValue) throws {
         let snapshot = try TailnetStatusSnapshot(
             node: Self.node(keyExpiry: keyExpiry),
             homeRelayRegion: "lhr",
@@ -95,9 +115,9 @@ struct TailnetPageMappingTests {
         )
 
         #expect(tailnetConnectionRows(from: snapshot, expiryFormat: expiryFormat) == [
-            TailnetPageRow(title: "Address", value: "100.80.12.20"),
-            TailnetPageRow(title: "Sign-in expires", value: expiryText),
-            TailnetPageRow(title: "Relay", value: "lhr")
+            TailnetPageRow(id: "address", title: "Address", value: .verbatim("100.80.12.20")),
+            TailnetPageRow(id: "expiry", title: "Sign-in expires", value: expiryValue),
+            TailnetPageRow(id: "relay", title: "Relay", value: .verbatim("lhr"))
         ])
     }
 
@@ -133,10 +153,12 @@ struct TailnetPageMappingTests {
         #expect(rows.map(\.nodeName) == ["studio-2-vetro", "mini-vetro", "office-vetro"])
         #expect(rows.map(\.pathWord) == ["Direct", "Peer relay", "Offline"])
     }
+}
 
-    private static let renewLine = "Renew sign-in to keep remote access. This device keeps its name and its pairings."
+private extension TailnetPageMappingTests {
+    static let renewLine = "Renew sign-in to keep remote access. This device keeps its name and its pairings."
 
-    private static func reachRows() throws -> [(TailnetReach, TailnetReachSummary)] {
+    static func reachRows() throws -> [(TailnetReach, ExpectedReachSummary)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         return [
             (
@@ -191,7 +213,7 @@ struct TailnetPageMappingTests {
         ] + wrongAccountRows()
     }
 
-    private static func wrongAccountRows() -> [(TailnetReach, TailnetReachSummary)] {
+    static func wrongAccountRows() -> [(TailnetReach, ExpectedReachSummary)] {
         let mismatch = TailnetAccountMismatch(
             nodeLoginName: "sam@example.com",
             nodeTailnet: "tail9z9z9.ts.net",
@@ -224,7 +246,11 @@ struct TailnetPageMappingTests {
         ]
     }
 
-    private static func pageRows() throws -> [(TailnetNodeState, TailnetPageStatus)] {
+    static func pageRows() throws -> [(TailnetNodeState, ExpectedPageStatus)] {
+        try signedOutPageRows() + activeAndFailedPageRows()
+    }
+
+    static func signedOutPageRows() throws -> [(TailnetNodeState, ExpectedPageStatus)] {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let signIn = page(
             "Signed out",
@@ -232,8 +258,8 @@ struct TailnetPageMappingTests {
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )
-        let renew = page("Expired", "Sign-in expired", renewLine, .renew)
-        return try [
+        let renew = page("Expired", "Sign-in expired", renewLine, .renew, tone: .attention)
+        return [
             (.stopped, signIn),
             (.signedOut(.notSignedIn), signIn),
             (.signedOut(.keyExpired), renew),
@@ -248,20 +274,38 @@ struct TailnetPageMappingTests {
                     "Waiting for approval",
                     "Waiting for approval",
                     "A tailnet admin must approve this device.",
-                    .openAdminConsole
+                    .openAdminConsole,
+                    tone: .attention
                 )
-            ),
+            )
+        ]
+    }
+
+    static func activeAndFailedPageRows() throws -> [(TailnetNodeState, ExpectedPageStatus)] {
+        try [
             (
                 .starting,
                 page("Connecting", "Contacting Tailscale", "This can take a few seconds.", nil, showsProgress: true)
             ),
             (
                 .running(node()),
-                page("Connected", "Signed in to your tailnet", "alex@example.com on tail1a2b3.ts.net", nil)
+                page(
+                    "Connected",
+                    "Signed in to your tailnet",
+                    "alex@example.com on tail1a2b3.ts.net",
+                    nil,
+                    tone: .connected
+                )
             ),
             (
                 .failed(.controlUnreachable),
-                page("Offline", "Remote access stopped", "Tailscale did not answer. Check the network.", .retry)
+                page(
+                    "Offline",
+                    "Remote access stopped",
+                    "Tailscale did not answer. Check the network.",
+                    .retry,
+                    tone: .attention
+                )
             ),
             (
                 .failed(.stateUnreadable),
@@ -269,35 +313,69 @@ struct TailnetPageMappingTests {
                     "Offline",
                     "Remote access stopped",
                     "The tailnet state on this device does not open. Sign in again.",
-                    .signInAgain
+                    .signInAgain,
+                    tone: .attention
                 )
             ),
             (
                 .failed(.library(code: 7)),
-                page("Offline", "Remote access stopped", "The tailnet node stopped. Try again.", .retry)
+                page(
+                    "Offline",
+                    "Remote access stopped",
+                    "The tailnet node stopped. Try again.",
+                    .retry,
+                    tone: .attention
+                )
             )
         ]
     }
 
-    private static func summary(
+    static func rendered(_ summary: TailnetReachSummary) -> ExpectedReachSummary {
+        ExpectedReachSummary(
+            word: String(localized: summary.word),
+            line: String(localized: summary.line),
+            action: summary.action
+        )
+    }
+
+    static func rendered(_ status: TailnetPageStatus) -> ExpectedPageStatus {
+        ExpectedPageStatus(
+            tone: status.tone,
+            word: String(localized: status.word),
+            title: String(localized: status.title),
+            line: String(localized: status.line),
+            action: status.action,
+            showsProgress: status.showsProgress
+        )
+    }
+
+    static func summary(
         _ word: String,
         _ line: String,
         _ action: TailnetJoinAction? = nil
-    ) -> TailnetReachSummary {
-        TailnetReachSummary(word: word, line: line, action: action)
+    ) -> ExpectedReachSummary {
+        ExpectedReachSummary(word: word, line: line, action: action)
     }
 
-    private static func page(
+    static func page(
         _ word: String,
         _ title: String,
         _ line: String,
         _ action: TailnetJoinAction?,
-        showsProgress: Bool = false
-    ) -> TailnetPageStatus {
-        TailnetPageStatus(word: word, title: title, line: line, action: action, showsProgress: showsProgress)
+        showsProgress: Bool = false,
+        tone: TailnetPageStatusTone = .neutral
+    ) -> ExpectedPageStatus {
+        ExpectedPageStatus(
+            tone: tone,
+            word: word,
+            title: title,
+            line: line,
+            action: action,
+            showsProgress: showsProgress
+        )
     }
 
-    private static func node(keyExpiry: Date? = nil) throws -> TailnetSelf {
+    static func node(keyExpiry: Date? = nil) throws -> TailnetSelf {
         try TailnetSelf(
             stableNodeID: TailnetStableNodeID(validating: "nPhone1CNTRL"),
             nodeName: TailnetNodeName(validating: "iphone-17-pro-vetro"),
@@ -311,7 +389,7 @@ struct TailnetPageMappingTests {
         )
     }
 
-    private static func host(_ name: String, route: String, stableNodeID: String?) -> PairedHostRecord {
+    static func host(_ name: String, route: String, stableNodeID: String?) -> PairedHostRecord {
         PairedHostRecord(
             hostName: name,
             publicKeyHex: name,
@@ -340,6 +418,6 @@ extension TailnetPageMappingTests {
         let returned = try TailnetNodeName(validating: "iphone-17-pro-vetro")
         let savedName = try saved.map { try TailnetNodeName(validating: $0) }
 
-        #expect(tailnetDeviceNameFooter(savedName: savedName, returnedName: returned) == footer)
+        #expect(String(localized: tailnetDeviceNameFooter(savedName: savedName, returnedName: returned)) == footer)
     }
 }

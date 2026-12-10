@@ -336,7 +336,7 @@ extension WorkspaceStore {
     }
 
     func tearDownDroppedSession(
-        reason: String,
+        reason: LocalizedStringResource,
         token: UUID,
         allowAutoFailover: Bool,
         preserveVirtualDisplayForFailover: Bool? = nil
@@ -366,7 +366,7 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         let existing = activeTransport
         activeTransport = nil
-        sessionStateMachine.close(reason: reason)
+        sessionStateMachine.close(reason: String(localized: reason))
         resetDisplayFocusStateForSessionEnd(
             preserveVirtualDisplayForFailover: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
         )

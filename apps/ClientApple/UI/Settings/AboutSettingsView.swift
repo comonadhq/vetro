@@ -28,16 +28,16 @@ struct AboutSettingsView: View {
             .padding(.vertical, 8)
 
             KitSection(header: "Build") {
-                KitValueRow(title: "Version", value: content.version)
-                KitValueRow(title: "Build", value: content.build)
-                KitValueRow(title: "Mode", value: content.buildMode)
+                KitValueRow(title: "Version", verbatimValue: content.version)
+                KitValueRow(title: "Build", verbatimValue: content.build)
+                KitValueRow(title: "Mode", verbatimValue: content.buildMode)
             }
 
             KitSection(header: "Open-Source Licenses") {
                 ForEach(content.primaryLicenses) { entry in
                     KitRow(
-                        title: entry.name,
-                        subtitle: entry.notice,
+                        verbatimTitle: entry.name,
+                        verbatimSubtitle: entry.notice,
                         action: { selectedLicense = entry },
                         trailing: {
                             HStack(spacing: 6) {
@@ -58,7 +58,7 @@ struct AboutSettingsView: View {
                     action: onOpenThirdPartyNotices,
                     trailing: {
                         HStack(spacing: 6) {
-                            Text("\(content.thirdPartyNotices.count)")
+                            Text(verbatim: "\(content.thirdPartyNotices.count)")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(palette.textSecondary.color)
                             Image(systemName: "chevron.forward")

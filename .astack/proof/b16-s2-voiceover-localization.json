@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "change": "b16-s2-voiceover-localization",
+  "base": "bdcc169c15cd89687f10a189ac53e2483c76df24",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "EXPORT-1"
+    },
+    {
+      "path": "docs/reference/b16-s2-voiceover-localization-contract.md",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "scripts/check-client-localizations.sh",
+      "obligation": "EXPORT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ConnectionCheckStaggeredProbe.swift",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Info.plist",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/InfoPlist.xcstrings",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/VetroClientApp.swift",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Billing/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Clipboard/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Dictation/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/FileDrop/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Input/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Pairing/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/Security/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/State/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/**",
+      "obligation": "VO-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/**",
+      "obligation": "VO-1"
+    },
+    {
+      "path": "apps/ClientApple/Video/HardwareVideoRenderer.swift",
+      "obligation": "VO-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/VoiceOverAccessibilityTests.swift",
+      "obligation": "VO-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "CATALOG-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/VoiceOverUITests.swift",
+      "obligation": "VO-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+      "symbol": "RouteDiagnosticStatus"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Transport Route",
+      "Predicted Cursor",
+      "Entitlement Mode"
+    ],
+    "invariants": [
+      {
+        "name": "No input events forward while the Session is paused, blurred, disconnected, or in View-Only Mode",
+        "modelRef": "NoForwardingWhilePausedOrDisconnected"
+      },
+      {
+        "name": "No held key or drag stays active when the workspace blurs, disconnects, or enters View-Only Mode",
+        "modelRef": "NoHeldKeysWhenBlurredOrDisconnected"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0003-pure-core-swift6-modules.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0004-storekit-and-self-build.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CATALOG-1",
+        "VO-1",
+        "EXPORT-1"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "TransportRoute",
+        "link": {
+          "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+          "symbol": "TransportRoute"
+        }
+      },
+      {
+        "name": "RouteUnreachableReason",
+        "link": {
+          "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
+          "symbol": "RouteUnreachableReason"
+        }
+      },
+      {
+        "name": "RouteAuthFailureReason",
+        "link": {
+          "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
+          "symbol": "RouteAuthFailureReason"
+        }
+      },
+      {
+        "name": "RouteDiagnosticStatus",
+        "link": {
+          "path": "Sources/NetworkAdapters/ConnectionCheckEngine.swift",
+          "symbol": "RouteDiagnosticStatus"
+        }
+      },
+      {
+        "name": "LocalizedStringResource",
+        "link": {
+          "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+          "symbol": "LocalizedStringResource"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "localizedDisplayName",
+        "from": "TransportRoute",
+        "to": "LocalizedStringResource",
+        "link": {
+          "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+          "symbol": "localizedDisplayName"
+        },
+        "effects": []
+      },
+      {
+        "name": "localizedBadgeTitle",
+        "from": "RouteDiagnosticStatus",
+        "to": "LocalizedStringResource",
+        "link": {
+          "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+          "symbol": "localizedBadgeTitle"
+        },
+        "effects": []
+      },
+      {
+        "name": "localizedDetail",
+        "from": "RouteUnreachableReason",
+        "to": "LocalizedStringResource",
+        "link": {
+          "path": "apps/ClientApple/State/RouteDiagnosticCopy.swift",
+          "symbol": "localizedDetail"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Equatable value equality on RouteAuthFailureReason, RouteUnreachableReason, RouteDiagnosticStatus, and LocalizedStringResource keys",
+    "laws": [],
+    "typedWitness": "apps/ClientApple/State/RouteDiagnosticCopy.swift"
+  },
+  "abstraction": {
+    "hides": "Nine-language String Catalog storage, typed adapter failure reasons, and VoiceOver accessibility element attributes behind LocalizedStringResource, RouteDiagnosticCopy, and WorkspaceAccessibilityCopy",
+    "callersKnow": [
+      "Every key in Localizable.xcstrings and InfoPlist.xcstrings has non-empty values in all nine CFBundleLocalizations languages with matching placeholders, CLDR plural forms, and zero self-build words or web URLs",
+      "ConnectionCheckEngine returns typed RouteAuthFailureReason and RouteUnreachableReason values with zero English sentences, while Client views map every adapter and Host revoke reason through exhaustive LocalizedStringResource switches",
+      "Every Session control exposes a VoiceOver label and trait, the video picture and trackpad allow direct interaction, and View-Only Mode controls announce that input is unavailable"
+    ],
+    "deletionTest": "Removing bundleDeclaresNineLanguagesAndCatalogsPassAudit, connectionCheckEngineContainsZeroEnglishSentences, and testViewOnlyAndForcedReadOnlySessionVoiceOverAudit lets missing translations, hardcoded English adapter text, self-build leaks, and unlabeled Session controls ship undetected.",
+    "alternatives": [
+      {
+        "name": "Translate English strings emitted by NetworkAdapters using runtime lookup tables or regex matching",
+        "rejectedBecause": "Runtime string matching silently drifts when adapter copy changes; returning typed enums lets Swift exhaustive switches guarantee every reason has a localized Client resource at compile time"
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceAccessibilityCopy.swift",
+          "symbol": "videoSurfaceHint"
+        },
+        "modelAction": "HostSetViewOnly"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "clearConnectedSessionMetadata"
+        },
+        "modelAction": "DisconnectSession"
+      }
+    ],
+    "omitted": [
+      "ClientWorkspaceSafety.tla does not model String Catalog JSON files, CLDR plural rules, compiled .lproj bundle directories, or UIAccessibility traits and hints; StringCatalogTests, ConnectionCheckEngineLocalizationTests, VoiceOverAccessibilityTests, VoiceOverUITests, and scripts/check-client-localizations.sh verify those concrete properties directly."
+    ]
+  },
+  "model": {
+    "module": "formal/ClientWorkspaceSafety.tla",
+    "config": "formal/ClientWorkspaceSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two physical keys, three decoder states, three delta frame outcomes, active drag boolean, workspace focus, and Host View-Only Mode toggle"
+    ],
+    "fairness": [
+      "WF_vars(ReceiveKeyframe)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoForwardingWhilePausedOrDisconnected",
+      "NoHeldKeysWhenBlurredOrDisconnected",
+      "NoStuckDragWhenBlurredOrDisconnected",
+      "SingleKeyframeRequestPerFailure"
+    ],
+    "properties": [
+      "RecoveryReachesStreaming"
+    ]
+  },
+  "negative": {
+    "file": "formal/ClientWorkspaceSafety.tla",
+    "action": "BlurWorkspace",
+    "original": "    /\\ dragActive' = FALSE\n",
+    "replacement": "    /\\ dragActive' = dragActive\n",
+    "defect": "Leaving dragActive unchanged in BlurWorkspace keeps a drag active after workspace blur, violating NoStuckDragWhenBlurredOrDisconnected",
+    "expect": {
+      "kind": "invariant",
+      "name": "NoStuckDragWhenBlurredOrDisconnected"
+    }
+  },
+  "limits": [
+    "The finite TLA+ model proves workspace focus, Session disconnect, View-Only Mode, and active drag cleanup invariants; it does not model String Catalog translations, UIAccessibility audit checks, or Release bundle .lproj export.",
+    "Nine-language catalogue completeness, placeholder parity, typed ConnectionCheckEngine reasons, VoiceOver accessibility audits across Session states, French runtime rendering, and Release .lproj export scanning are verified by StringCatalogTests, ConnectionCheckEngineLocalizationTests, RouteDiagnosticCopyTests, VoiceOverAccessibilityTests, VoiceOverUITests, and scripts/check-client-localizations.sh.",
+    "Native-speaker review of the eight drafted languages (Step 5) and physical iPhone VoiceOver walkthrough (Step 7) remain for owner approval before merge or release."
+  ]
+}

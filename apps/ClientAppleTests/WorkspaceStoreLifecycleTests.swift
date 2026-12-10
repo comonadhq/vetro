@@ -89,7 +89,8 @@ struct WorkspaceStoreLifecycleTests {
         #expect(store.operationState == .idle)
         #expect(await transport.closed)
         #expect(store.isEffectiveInputEnabled == false)
-        #expect(store.lastErrorMessage?.contains("simulated keychain reload error") == true)
+        #expect(store.lastErrorMessage
+            .map { String(localized: $0).contains("simulated keychain reload error") } == true)
     }
 
     @Test("Old transport drop while draining disconnect does not abort a new Mac connection")

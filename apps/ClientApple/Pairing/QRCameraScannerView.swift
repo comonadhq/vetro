@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 struct QRCameraScannerView: View {
-    static let manualEntryButtonTitle = "Enter Details Instead"
+    static let manualEntryButtonTitle: LocalizedStringResource = "Enter Details Instead"
 
     let resetToken: Int
     let onScannedCode: (String) -> Void

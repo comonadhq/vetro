@@ -207,10 +207,12 @@ struct ClientPowerControlTests {
     @Test("Every RevokeSessionReason maps to Client copy [control:client-revoke-reason-copy]")
     func revokeReasonCodesMapToExpectedClientCopy() async throws {
         for reason in RevokeSessionReason.allCases {
-            #expect(!reason.clientMessage.isEmpty)
+            #expect(!String(localized: reason.clientMessage).isEmpty)
         }
-        #expect(RevokeSessionReason.hostSleeping.clientMessage.localizedCaseInsensitiveContains("sleep"))
-        #expect(RevokeSessionReason.peerRevoked.clientMessage.localizedCaseInsensitiveContains("revoked"))
+        #expect(String(localized: RevokeSessionReason.hostSleeping.clientMessage)
+            .localizedCaseInsensitiveContains("sleep"))
+        #expect(String(localized: RevokeSessionReason.peerRevoked.clientMessage)
+            .localizedCaseInsensitiveContains("revoked"))
 
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)

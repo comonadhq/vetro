@@ -8,8 +8,8 @@ struct CloudflareAuthSheetView: View {
 
     @State private var clientID = ""
     @State private var clientSecret = ""
-    @State private var statusMessage: String?
-    @State private var errorMessage: String?
+    @State private var statusMessage: LocalizedStringResource?
+    @State private var errorMessage: LocalizedStringResource?
     @State private var isBusy = false
     @State private var storedCredential: StoredCloudflareCredential?
 
@@ -28,7 +28,7 @@ struct CloudflareAuthSheetView: View {
         KitSheet(title: "Cloudflare Access", onClose: { dismiss() }, content: {
             KitScrollPage {
                 KitSection(header: "Tunnel Host") {
-                    KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), title: hostname)
+                    KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), verbatimTitle: hostname)
                         .monospaced()
                     if let statusMessage {
                         KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: statusMessage)
@@ -81,7 +81,7 @@ struct CloudflareAuthSheetView: View {
     }
 
     private var webSignInSection: some View {
-        let title = if isBusy {
+        let title: LocalizedStringResource = if isBusy {
             "Signing In..."
         } else if isBrowserSignedIn {
             "Sign In Again"
@@ -146,7 +146,7 @@ struct CloudflareAuthSheetView: View {
             } catch let signInError as CloudflareWebSignInError {
                 errorMessage = signInError.userMessage
             } catch {
-                errorMessage = "\(error)"
+                errorMessage = "Could not sign in with Cloudflare Access: \(error.localizedDescription)"
             }
         }
     }

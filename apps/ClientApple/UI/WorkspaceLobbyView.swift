@@ -104,7 +104,7 @@ struct WorkspaceLobbyView: View {
 
     private func lobbyBarButton(
         systemImage: String,
-        label: String,
+        label: LocalizedStringResource,
         identifier: String,
         action: @escaping () -> Void
     ) -> some View {
@@ -151,11 +151,11 @@ struct WorkspaceLobbyView: View {
     private var deviceGroupFilterRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                groupChip(title: "All", isSelected: store.selectedGroupID == nil) {
+                groupChip(label: Text("All"), isSelected: store.selectedGroupID == nil) {
                     store.selectedGroupID = nil
                 }
                 ForEach(store.deviceGroups) { group in
-                    groupChip(title: group.name, isSelected: store.selectedGroupID == group.id) {
+                    groupChip(label: Text(verbatim: group.name), isSelected: store.selectedGroupID == group.id) {
                         store.selectedGroupID = group.id
                     }
                 }
@@ -163,17 +163,20 @@ struct WorkspaceLobbyView: View {
         }
     }
 
-    private func groupChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(
-                isSelected ? KitTint.blue.color : palette.card.color,
-                in: .capsule
-            )
-            .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
-            .buttonStyle(.plain)
+    private func groupChip(label: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            label
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(
+            isSelected ? KitTint.blue.color : palette.card.color,
+            in: .capsule
+        )
+        .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -213,14 +216,14 @@ struct WorkspaceLobbyView: View {
     private func pairedMacRow(_ host: PairedHostRecord) -> some View {
         let reach = store.tailnetReach(for: host)
         let kind = MacDeviceKind.resolve(for: host)
-        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? "Local Network"
+        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
         let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
         let isReadOnly = store.accessLevel(for: host) == .readOnlyDueToTierLimit
 
         return KitRow(
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
-            title: host.hostName,
-            subtitle: address,
+            verbatimTitle: host.hostName,
+            verbatimSubtitle: address,
             action: { Task { try? await store.connect(to: host) } },
             trailing: {
                 HStack(spacing: 10) {
@@ -267,7 +270,7 @@ struct WorkspaceLobbyView: View {
     private var discoveredHostsSection: some View {
         KitSection(header: "Discovered on LAN") {
             ForEach(store.discoveredHosts, id: \.self) { host in
-                KitValueRow(title: host.serviceName, value: "Port \(host.port)")
+                KitValueRow(verbatimTitle: host.serviceName, value: "Port \(host.port)")
             }
         }
     }

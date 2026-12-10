@@ -112,7 +112,8 @@ struct ClientDisplayPolicyTests {
         await store.loadPairedHosts()
         try await store.connect(to: record)
         try await waitForClientCondition {
-            !store.connectionState.isConnected && (store.lastErrorMessage?.contains("protocol version 1") ?? false)
+            !store.connectionState.isConnected
+                && (store.lastErrorMessage.map { String(localized: $0).contains("protocol version 1") } ?? false)
         }
         #expect(store.failoverStatus == .idle)
 

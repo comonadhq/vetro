@@ -83,7 +83,7 @@ struct ClientCareTests {
         try await waitUntilCareCondition {
             store.careState.cleanupPreview == nil && store.careState.lastResult == doneResult
         }
-        #expect(store.careState.statusMessage?.contains("Removed 1 item") == true)
+        #expect(store.careState.statusMessage.map { String(localized: $0).contains("Removed 1 item") } == true)
 
         await store.disconnect(reason: "test complete")
     }
@@ -112,7 +112,7 @@ struct ClientCareTests {
         try await enqueueControl(.carePreview(.uninstall(preview)), on: transport)
         try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
 
-        let notice = ClientCareCopy.preservedDataNotice(for: preview.preservedData)
+        let notice = String(localized: ClientCareCopy.preservedDataNotice(for: preview.preservedData))
         #expect(notice.contains("documents"))
         #expect(notice.contains("containers"))
         #expect(notice.contains("caches"))

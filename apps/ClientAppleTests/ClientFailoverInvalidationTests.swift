@@ -89,8 +89,8 @@ struct ClientFailoverInvalidationTests {
 
         await pauseGate.waitUntilEntered()
         #expect(store.failoverStatus.isReconnecting)
-        #expect(store.failoverStatus.titleText.contains("Banner Mac"))
-        #expect(store.failoverStatus.titleText.contains("LAN"))
+        #expect(String(localized: store.failoverStatus.titleText).contains("Banner Mac"))
+        #expect(String(localized: store.failoverStatus.titleText).contains("LAN"))
         #expect(store.connectionState == .reconnecting(hostName: "Banner Mac"))
 
         monitor.emit(NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied))
@@ -100,7 +100,7 @@ struct ClientFailoverInvalidationTests {
             }
             return false
         }
-        #expect(store.failoverStatus.titleText.contains("Waiting for network"))
+        #expect(String(localized: store.failoverStatus.titleText).contains("Waiting for network"))
         #expect(store.connectionState == .disconnected)
 
         store.cancelFailover()
@@ -316,7 +316,7 @@ private extension ClientFailoverInvalidationTests {
             failoverConfig: makeFastFailoverConfig(maxCycles: 3, staggerDelay: .milliseconds(80))
         )
         await store.loadPairedHosts()
-        store.beginAutomaticFailover(for: record, reason: "test \(error)")
+        store.beginAutomaticFailover(for: record, reason: "test \(String(describing: error))")
         try await waitUntilFailoverCondition {
             if case .failed = store.connectionState {
                 return true
@@ -357,7 +357,7 @@ private extension ClientFailoverInvalidationTests {
             failoverConfig: makeFastFailoverConfig(maxCycles: 2, staggerDelay: .milliseconds(1))
         )
         await store.loadPairedHosts()
-        store.beginAutomaticFailover(for: record, reason: "test Access \(error)")
+        store.beginAutomaticFailover(for: record, reason: "test Access \(String(describing: error))")
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(try store.activeTransportRoute == studioTailnetRoute())
         await store.disconnect(reason: "done")

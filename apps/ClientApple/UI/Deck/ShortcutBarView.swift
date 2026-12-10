@@ -24,7 +24,7 @@ struct ShortcutBarView: View {
     }
 
     private var presetBadge: some View {
-        Text(store.activeShortcutPreset.displayName)
+        Text(store.activeShortcutPreset.localizedDisplayName)
             .font(.caption.weight(.semibold))
             .foregroundStyle(palette.textSecondary.color)
             .padding(.horizontal, 10)
@@ -34,13 +34,14 @@ struct ShortcutBarView: View {
     }
 
     private func shortcutButton(_ binding: ShortcutBinding) -> some View {
-        Button {
+        let localizedTitle = store.activeShortcutPreset.localizedTitle(for: binding.action)
+        return Button {
             Task { await store.triggerShortcut(binding) }
         } label: {
             HStack(spacing: 5) {
-                Text(binding.title)
+                Text(localizedTitle)
                     .font(.caption.weight(.semibold))
-                Text(binding.keyLegend)
+                Text(verbatim: binding.keyLegend)
                     .font(.caption2.monospaced())
                     .foregroundStyle(palette.textSecondary.color)
             }
@@ -52,7 +53,11 @@ struct ShortcutBarView: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .disabled(!store.isEffectiveInputEnabled)
-        .accessibilityLabel("\(binding.title) \(binding.keyLegend)")
+        .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
+        .accessibilityHint(
+            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+                .map { Text($0) } ?? Text("")
+        )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
     }
 
@@ -74,6 +79,13 @@ struct ShortcutBarView: View {
             in: .capsule
         )
         .disabled(!store.isEffectiveInputEnabled && !isActive)
+        .accessibilityLabel(isActive ? "Stop Dictation" : "Start Dictation")
+        .accessibilityHint(
+            Text(WorkspaceAccessibilityCopy.dictationHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                isActive: isActive
+            ))
+        )
         .accessibilityIdentifier("workspace.dictationButton")
     }
 
@@ -91,6 +103,62 @@ struct ShortcutBarView: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .disabled(!store.isEffectiveInputEnabled)
+        .accessibilityHint(
+            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+                .map { Text($0) } ?? Text("")
+        )
         .accessibilityIdentifier("workspace.pushClipboardButton")
+    }
+}
+
+extension ShortcutPreset {
+    var localizedDisplayName: LocalizedStringResource {
+        switch self {
+        case .universal: "Mac"
+        case .terminal: "Terminal"
+        case .xcode: "Xcode"
+        case .browser: "Browser"
+        case .finder: "Finder"
+        case .codeEditor: "Editor"
+        }
+    }
+
+    func localizedTitle(for action: ShortcutAction) -> LocalizedStringResource {
+        if self == .xcode, action == .quickOpen {
+            return "Open Quickly"
+        }
+        return Self.commonLocalizedTitle(for: action) ?? Self.appLocalizedTitle(for: action)
+    }
+
+    private static func commonLocalizedTitle(for action: ShortcutAction) -> LocalizedStringResource? {
+        switch action {
+        case .copy: "Copy"
+        case .paste: "Paste"
+        case .undo: "Undo"
+        case .find: "Find"
+        case .newTab: "New Tab"
+        case .closeTab: "Close Tab"
+        case .interrupt: "Interrupt"
+        case .clearScreen: "Clear"
+        case .build: "Build"
+        case .run, .stop, .commandPalette, .quickOpen, .reload, .addressBar, .goToFolder, .newFolder, .getInfo:
+            nil
+        }
+    }
+
+    private static func appLocalizedTitle(for action: ShortcutAction) -> LocalizedStringResource {
+        switch action {
+        case .run: "Run"
+        case .stop: "Stop"
+        case .commandPalette: "Commands"
+        case .quickOpen: "Quick Open"
+        case .reload: "Reload"
+        case .addressBar: "Address"
+        case .goToFolder: "Go to Folder"
+        case .newFolder: "New Folder"
+        case .getInfo: "Get Info"
+        case .copy, .paste, .undo, .find, .newTab, .closeTab, .interrupt, .clearScreen, .build:
+            preconditionFailure("Unhandled common shortcut action \(action)")
+        }
     }
 }

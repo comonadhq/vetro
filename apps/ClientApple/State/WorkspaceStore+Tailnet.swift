@@ -212,7 +212,9 @@ extension WorkspaceStore {
         guard case let .running(node) = tailnetNodeState, node.account.loginName == pending.deniedNodeLoginName else {
             return .passed
         }
-        return .deniedByHost(reason: "\(pending.hostName) does not allow this device on its tailnet.")
+        return .deniedByHost(
+            reason: String(localized: "\(pending.hostName) does not allow this device on its tailnet.")
+        )
     }
 
     @discardableResult
@@ -472,8 +474,9 @@ extension WorkspaceStore {
             )
             await dials.end()
         } catch {
-            tailnetRouteTests[host.publicKeyHex] =
-                .failed(reason: "The saved pairing of \(host.hostName) does not open.")
+            tailnetRouteTests[host.publicKeyHex] = .failed(
+                reason: String(localized: "The saved pairing of \(host.hostName) does not open.")
+            )
             return
         }
         guard tailnetStatus != nil else {
@@ -486,11 +489,10 @@ extension WorkspaceStore {
         switch status {
         case .reachable:
             .passed
-        case let .peerDeniedByHost(reason):
-            .deniedByHost(reason: reason)
-        case let .tierRestricted(reason), let .authFailed(reason), let .unreachable(reason),
-             let .unsupportedInRelease(reason):
-            .failed(reason: reason)
+        case .peerDeniedByHost:
+            .deniedByHost(reason: String(localized: status.localizedDetail ?? "Tailscale access denied."))
+        case .tierRestricted, .authFailed, .unreachable:
+            .failed(reason: String(localized: status.localizedDetail ?? "Route check failed."))
         }
     }
 }

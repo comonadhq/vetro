@@ -92,13 +92,13 @@ struct PairingSheetView: View {
     @State private var page: PairingSheetPage
     @State private var qrURIText = ""
     @State private var manualInput = ManualPairingInput()
-    @State private var errorMessage: String?
+    @State private var errorMessage: LocalizedStringResource?
     @State private var isPairing = false
     @State private var scanResetToken = 0
     @State private var pairingTask: Task<Void, Never>?
     @State private var authState = PairingCloudflareAuthState()
     @State private var joinedHost: PairedHostRecord?
-    @State private var updateNotice: String?
+    @State private var updateNotice: LocalizedStringResource?
 
     init(store: WorkspaceStore, startPage: PairingSheetPage = .scanner) {
         self.store = store
@@ -149,7 +149,7 @@ struct PairingSheetView: View {
         }
     }
 
-    private var sheetTitle: String {
+    private var sheetTitle: LocalizedStringResource {
         guard joinedHost == nil else {
             return "Paired"
         }
@@ -159,7 +159,7 @@ struct PairingSheetView: View {
         }
     }
 
-    private var sheetSubtitle: String? {
+    private var sheetSubtitle: LocalizedStringResource? {
         guard joinedHost == nil else {
             return nil
         }
@@ -385,7 +385,7 @@ private extension PairingSheetView {
                     title: provisionalSAS == nil ? "Completing Noise pairing..." : "Confirm Code on Mac"
                 ) {
                     if let provisionalSAS {
-                        Text(provisionalSAS)
+                        Text(verbatim: provisionalSAS)
                             .font(.title2.monospacedDigit().bold())
                             .foregroundStyle(palette.textPrimary.color)
                     }
@@ -424,11 +424,11 @@ private extension PairingSheetView {
             VStack(spacing: 6) {
                 KitGlyphTile(systemImage: "laptopcomputer", tint: .green, size: 64)
                     .padding(.bottom, 6)
-                Text(host.hostName)
+                Text(verbatim: host.hostName)
                     .font(.title2.bold())
                     .foregroundStyle(palette.textPrimary.color)
                 if let address = host.endpoints.first {
-                    Text(address)
+                    Text(verbatim: address)
                         .font(.subheadline.monospaced())
                         .foregroundStyle(palette.textSecondary.color)
                         .textSelection(.enabled)

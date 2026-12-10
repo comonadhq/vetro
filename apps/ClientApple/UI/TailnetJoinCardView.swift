@@ -77,7 +77,7 @@ struct TailnetActionScope<Content: View>: View {
                 TailnetSignInSheetView(store: store, hasStarted: isRenewing)
             }
             .confirmationDialog(
-                confirmation?.title ?? "",
+                confirmation?.title ?? LocalizedStringResource(""),
                 isPresented: Binding(
                     get: { !store.faceIDLockController.shouldBlockVideoFrames && confirmation != nil },
                     set: { isPresented in
@@ -207,7 +207,7 @@ struct TailnetJoinCardContent: View {
 }
 
 struct PairingUpdateNoticeView: View {
-    let message: String
+    let message: LocalizedStringResource
 
     var body: some View {
         KitCard {

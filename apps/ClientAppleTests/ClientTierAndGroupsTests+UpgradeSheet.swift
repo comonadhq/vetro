@@ -7,8 +7,8 @@ import TransportCore
 extension ClientTierAndGroupsTests {
     @Test("An extra-Host denial names the Free limit, and a Cloudflare denial names your own Tunnel and Personal")
     func eachRouteDenialOpensThePromptForItsLimit() {
-        let extraHost = UpgradePromptReason(.extraHost, includedHostName: nil).headline
-        let cloudflare = UpgradePromptReason(.cloudflareTunnel, includedHostName: nil).headline
+        let extraHost = String(localized: UpgradePromptReason(.extraHost, includedHostName: nil).headline)
+        let cloudflare = String(localized: UpgradePromptReason(.cloudflareTunnel, includedHostName: nil).headline)
 
         #expect(extraHost.hasPrefix("Free includes 1 Mac on the local network or Tailscale."))
         #expect(cloudflare.hasPrefix("Your own Cloudflare Tunnel needs Vetro Personal."))
@@ -52,7 +52,8 @@ extension ClientTierAndGroupsTests {
         ] as [(String?, String?)]
     )
     func countryLineNamesTheStorefrontCountry(countryCode: String?, line: String?) {
-        #expect(PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode) == line)
+        let actual = PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode).map { String(localized: $0) }
+        #expect(actual == line)
     }
 
     @Test("A GBR test storefront reaches the upgrade sheet as the United Kingdom line")
@@ -67,8 +68,9 @@ extension ClientTierAndGroupsTests {
                 return
             }
 
-            #expect(PersonalUpgradeCopy
-                .appStoreCountryLine(countryCode: countryCode) == "App Store country or region: United Kingdom")
+            let actual = PersonalUpgradeCopy.appStoreCountryLine(countryCode: countryCode)
+                .map { String(localized: $0) }
+            #expect(actual == "App Store country or region: United Kingdom")
         }
         #expect(await Storefront.current?.countryCode == "USA")
     }
@@ -91,7 +93,7 @@ extension ClientTierAndGroupsTests {
 
         await store.loadStoreProducts()
 
-        #expect(store.productLoad == .failed(reason: URLError(.notConnectedToInternet).localizedDescription))
+        #expect(store.productLoad == .failed(.storeError(URLError(.notConnectedToInternet).localizedDescription)))
         #expect(PersonalUpgradePlanRow.rows(for: [yearly]).map(\.price) == ["15,99 €"])
     }
 

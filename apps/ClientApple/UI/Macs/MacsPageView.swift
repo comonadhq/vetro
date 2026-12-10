@@ -43,7 +43,7 @@ struct MacsPageView: View {
                     action: openDeviceGroups,
                     trailing: {
                         HStack(spacing: 8) {
-                            Text("\(store.deviceGroups.count)")
+                            Text(verbatim: "\(store.deviceGroups.count)")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(palette.textBadge.color)
                                 .padding(.horizontal, 9)
@@ -89,14 +89,14 @@ struct MacsPageView: View {
     private func macRow(_ host: PairedHostRecord) -> some View {
         let reach = store.tailnetReach(for: host)
         let kind = MacDeviceKind.resolve(for: host)
-        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? "Local Network"
+        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
         let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
         let isReadOnly = store.accessLevel(for: host) == .readOnlyDueToTierLimit
 
         return KitRow(
             glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
-            title: host.hostName,
-            subtitle: address,
+            verbatimTitle: host.hostName,
+            verbatimSubtitle: address,
             action: { onConnectHost(host) },
             trailing: {
                 HStack(spacing: 10) {

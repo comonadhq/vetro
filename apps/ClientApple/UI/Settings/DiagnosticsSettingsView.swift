@@ -14,25 +14,27 @@ struct DiagnosticsSettingsView: View {
         let traceSummary = trace.liveSummary
         KitScrollPage {
             KitSection(header: "Client") {
-                KitValueRow(title: "Mode", value: ClientRuntimeInfo.statusSummary)
-                KitValueRow(title: "Protocol", value: "v\(ControlMessage.currentProtocolVersion)")
+                KitValueRow(title: "Mode", verbatimValue: ClientRuntimeInfo.statusSummary)
+                KitValueRow(title: "Protocol", verbatimValue: "v\(ControlMessage.currentProtocolVersion)")
                 KitValueRow(title: "Session", value: sessionStatusLabel)
                 KitValueRow(title: "Active Route", value: activeRouteLabel)
             }
 
             KitSection(header: "Video Decoder") {
-                KitValueRow(title: "Rendered Frames", value: "\(store.videoRenderer.renderedFrameCount)")
-                KitValueRow(title: "Keyframe Requests", value: "\(store.videoRenderer.keyframeRequestCount)")
+                KitValueRow(title: "Rendered Frames", verbatimValue: "\(store.videoRenderer.renderedFrameCount)")
+                KitValueRow(title: "Keyframe Requests", verbatimValue: "\(store.videoRenderer.keyframeRequestCount)")
                 KitValueRow(
                     title: "Dropped Awaiting IDR",
-                    value: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
+                    verbatimValue: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
                 )
             }
 
             KitSection(
                 header: "Walk Trace",
-                footer: "Records frame present and input-to-next-frame times locally. " +
-                    "Use a 240 fps camera spot check for end-to-end latency."
+                footer: """
+                Records frame present and input-to-next-frame times locally. \
+                Use a 240 fps camera spot check for end-to-end latency.
+                """
             ) {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "waveform.path.ecg", tint: .blue),
@@ -47,15 +49,18 @@ struct DiagnosticsSettingsView: View {
                     )
                     .labelsHidden()
                 }
-                KitValueRow(title: "Recorded Frames", value: "\(traceSummary.frameCount)")
+                KitValueRow(title: "Recorded Frames", verbatimValue: "\(traceSummary.frameCount)")
                 if traceSummary.unmeasuredFrameCount > 0 {
-                    KitValueRow(title: "Unmeasured Frames", value: "\(traceSummary.unmeasuredFrameCount)")
+                    KitValueRow(title: "Unmeasured Frames", verbatimValue: "\(traceSummary.unmeasuredFrameCount)")
                 }
-                KitValueRow(title: "Recorded Inputs", value: "\(traceSummary.inputCount)")
-                KitValueRow(title: "p95 Frame Interval", value: formattedMilliseconds(traceSummary.p95FrameIntervalMs))
+                KitValueRow(title: "Recorded Inputs", verbatimValue: "\(traceSummary.inputCount)")
+                KitValueRow(
+                    title: "p95 Frame Interval",
+                    verbatimValue: formattedMilliseconds(traceSummary.p95FrameIntervalMs)
+                )
                 KitValueRow(
                     title: "p95 Input to Next Frame",
-                    value: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
+                    verbatimValue: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
                 )
                 ShareLink(
                     item: WalkTraceExportDocument { try trace.exportJSONData() },
@@ -92,7 +97,7 @@ struct DiagnosticsSettingsView: View {
         return String(format: "%.2f ms", value)
     }
 
-    private var sessionStatusLabel: String {
+    private var sessionStatusLabel: LocalizedStringResource {
         switch store.connectionState {
         case .disconnected:
             "Idle"
@@ -109,19 +114,7 @@ struct DiagnosticsSettingsView: View {
         }
     }
 
-    private var activeRouteLabel: String {
-        guard let route = store.activeTransportRoute else {
-            return "None"
-        }
-        switch route {
-        case .localNetwork:
-            return "Local Network"
-        case .tailnet:
-            return "Tailscale"
-        case .cloudflareNamedTunnel:
-            return "Cloudflare Tunnel"
-        case .cloudflareQuickTunnel:
-            return "Quick Tunnel"
-        }
+    private var activeRouteLabel: LocalizedStringResource {
+        store.activeTransportRoute?.localizedDisplayName ?? "None"
     }
 }

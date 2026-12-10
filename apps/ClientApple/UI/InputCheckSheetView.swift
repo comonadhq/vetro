@@ -12,23 +12,26 @@ struct InputCheckSheetView: View {
             KitScrollPage {
                 KitSection(header: "Physical Keyboard Forwarding") {
                     KitValueRow(title: "State", value: forwarder.isForwardingPaused ? "Paused" : "Active")
-                    KitValueRow(title: "Held Keys", value: "\(forwarder.heldScancodes.count)")
-                    KitValueRow(title: "Keys Pressed", value: "\(counters.keysPressedCount)")
-                    KitValueRow(title: "Keys Released", value: "\(counters.keysReleasedCount)")
-                    KitValueRow(title: "Synthetic Blur Releases", value: "\(counters.syntheticReleasesCount)")
+                    KitValueRow(title: "Held Keys", verbatimValue: "\(forwarder.heldScancodes.count)")
+                    KitValueRow(title: "Keys Pressed", verbatimValue: "\(counters.keysPressedCount)")
+                    KitValueRow(title: "Keys Released", verbatimValue: "\(counters.keysReleasedCount)")
+                    KitValueRow(title: "Synthetic Blur Releases", verbatimValue: "\(counters.syntheticReleasesCount)")
                 }
                 KitSection(header: "Pointer, Scroll, and Shortcuts") {
-                    KitValueRow(title: "Pointer Events", value: "\(counters.pointerEventsCount)")
-                    KitValueRow(title: "Scroll Events", value: "\(counters.scrollEventsCount)")
-                    KitValueRow(title: "System Actions", value: "\(counters.systemActionsCount)")
+                    KitValueRow(title: "Pointer Events", verbatimValue: "\(counters.pointerEventsCount)")
+                    KitValueRow(title: "Scroll Events", verbatimValue: "\(counters.scrollEventsCount)")
+                    KitValueRow(title: "System Actions", verbatimValue: "\(counters.systemActionsCount)")
                     KitValueRow(title: "Last Event", value: counters.lastEventSummary)
                 }
                 KitSection(header: "Video Decoder") {
-                    KitValueRow(title: "Rendered Frames", value: "\(store.videoRenderer.renderedFrameCount)")
-                    KitValueRow(title: "Keyframe Requests", value: "\(store.videoRenderer.keyframeRequestCount)")
+                    KitValueRow(title: "Rendered Frames", verbatimValue: "\(store.videoRenderer.renderedFrameCount)")
+                    KitValueRow(
+                        title: "Keyframe Requests",
+                        verbatimValue: "\(store.videoRenderer.keyframeRequestCount)"
+                    )
                     KitValueRow(
                         title: "Dropped Awaiting IDR",
-                        value: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
+                        verbatimValue: "\(store.videoRenderer.droppedFramesAwaitingKeyframe)"
                     )
                 }
             }

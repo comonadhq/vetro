@@ -2,19 +2,198 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct KitRowGlyph: Sendable {
+    let systemImage: String
+    let tint: KitTint
+}
+
+struct KitRow<Trailing: View>: View {
+    private let glyph: KitRowGlyph?
+    private let titleText: Text
+    private let subtitleText: Text?
+    private let action: (() -> Void)?
+    private let trailing: Trailing
+
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource? = nil,
+        action: (() -> Void)? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.glyph = glyph
+        titleText = Text(title)
+        subtitleText = subtitle.map { Text($0) }
+        self.action = action
+        self.trailing = trailing()
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        verbatimTitle: String,
+        subtitle: LocalizedStringResource? = nil,
+        action: (() -> Void)? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.glyph = glyph
+        titleText = Text(verbatim: verbatimTitle)
+        subtitleText = subtitle.map { Text($0) }
+        self.action = action
+        self.trailing = trailing()
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        title: LocalizedStringResource,
+        verbatimSubtitle: String?,
+        action: (() -> Void)? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.glyph = glyph
+        titleText = Text(title)
+        subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.action = action
+        self.trailing = trailing()
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        verbatimTitle: String,
+        verbatimSubtitle: String?,
+        action: (() -> Void)? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.glyph = glyph
+        titleText = Text(verbatim: verbatimTitle)
+        subtitleText = verbatimSubtitle.map { Text(verbatim: $0) }
+        self.action = action
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        Group {
+            if let action {
+                Button(action: action) {
+                    row
+                }
+                .buttonStyle(.plain)
+            } else {
+                row
+            }
+        }
+        .containerValue(
+            \.kitDividerLeading,
+            glyph == nil ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+        )
+    }
+
+    private var row: some View {
+        HStack(spacing: KitMetrics.tileGap) {
+            if let glyph {
+                KitGlyphTile(systemImage: glyph.systemImage, tint: glyph.tint, size: tileSize)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                titleText
+                    .foregroundStyle(palette.textPrimary.color)
+                if let subtitleText {
+                    subtitleText
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+        .font(.body)
+        .padding(.horizontal, KitMetrics.rowInset)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        .contentShape(.rect)
+    }
+}
+
+extension KitRow where Trailing == EmptyView {
+    init(
+        glyph: KitRowGlyph? = nil,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(glyph: glyph, title: title, subtitle: subtitle, action: action) {
+            EmptyView()
+        }
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        verbatimTitle: String,
+        subtitle: LocalizedStringResource? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(glyph: glyph, verbatimTitle: verbatimTitle, subtitle: subtitle, action: action) {
+            EmptyView()
+        }
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        title: LocalizedStringResource,
+        verbatimSubtitle: String?,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(glyph: glyph, title: title, verbatimSubtitle: verbatimSubtitle, action: action) {
+            EmptyView()
+        }
+    }
+
+    init(
+        glyph: KitRowGlyph? = nil,
+        verbatimTitle: String,
+        verbatimSubtitle: String?,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(glyph: glyph, verbatimTitle: verbatimTitle, verbatimSubtitle: verbatimSubtitle, action: action) {
+            EmptyView()
+        }
+    }
+}
+
 struct KitValueRow: View {
-    let title: String
-    let value: String
+    private let titleText: Text
+    private let valueText: Text
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    init(title: LocalizedStringResource, value: LocalizedStringResource) {
+        titleText = Text(title)
+        valueText = Text(value)
+    }
+
+    init(title: LocalizedStringResource, verbatimValue: String) {
+        titleText = Text(title)
+        valueText = Text(verbatim: verbatimValue)
+    }
+
+    init(verbatimTitle: String, value: LocalizedStringResource) {
+        titleText = Text(verbatim: verbatimTitle)
+        valueText = Text(value)
+    }
+
+    init(verbatimTitle: String, verbatimValue: String) {
+        titleText = Text(verbatim: verbatimTitle)
+        valueText = Text(verbatim: verbatimValue)
+    }
+
     var body: some View {
         let textLayout = kitRowLayout(for: dynamicTypeSize)
         textLayout {
-            Text(title)
+            titleText
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value)
+            valueText
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.body)

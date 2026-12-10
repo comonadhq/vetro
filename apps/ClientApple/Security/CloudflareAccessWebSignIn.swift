@@ -11,7 +11,7 @@ enum CloudflareWebSignInError: Error, Equatable, Sendable {
     case nonceMismatch
     case sessionFailed(String)
 
-    var userMessage: String {
+    var userMessage: LocalizedStringResource {
         switch self {
         case .invalidHostname:
             "Invalid Cloudflare Tunnel hostname."

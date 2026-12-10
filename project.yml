@@ -2,6 +2,7 @@ name: Vetro
 
 options:
   bundleIdPrefix: uk.co.comonad.vetro
+  developmentLanguage: en-GB
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -338,9 +339,15 @@ targets:
       - path: apps/ClientApple
         excludes:
           - Info.plist
+          - InfoPlist.xcstrings
+          - Localizable.xcstrings
           - VetroClientDebug.entitlements
           - PrivacyInfo.xcprivacy
           - Resources/ThirdPartyNotices.json
+      - path: apps/ClientApple/InfoPlist.xcstrings
+        buildPhase: resources
+      - path: apps/ClientApple/Localizable.xcstrings
+        buildPhase: resources
       - path: apps/ClientApple/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: apps/ClientApple/Resources/ThirdPartyNotices.json
@@ -349,6 +356,16 @@ targets:
       path: apps/ClientApple/Info.plist
       properties:
         CFBundleDisplayName: Vetro
+        CFBundleLocalizations:
+          - en-GB
+          - zh-Hans
+          - ja
+          - ko
+          - de
+          - fr
+          - es
+          - pt-BR
+          - it
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false

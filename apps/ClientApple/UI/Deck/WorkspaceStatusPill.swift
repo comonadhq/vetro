@@ -74,7 +74,7 @@ struct WorkspaceStatusPill: View {
                 .fill(KitTint.green.color)
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
-            Text(hostName)
+            Text(verbatim: hostName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.textPrimary.color)
                 .lineLimit(1)
@@ -101,15 +101,15 @@ struct WorkspaceStatusPill: View {
     private var primaryAccessibilityLabel: String {
         var parts = [hostName]
         if let routeName {
-            parts.append(routeName)
+            parts.append(String(localized: routeName))
         }
         if badge == .viewOnly {
-            parts.append("View-Only")
+            parts.append(String(localized: "View-Only"))
         }
         return parts.joined(separator: ", ")
     }
 
-    private var routeName: String? {
+    private var routeName: LocalizedStringResource? {
         switch route {
         case .localNetwork: "Local Network"
         case .tailnet: "Tailscale"
@@ -120,7 +120,7 @@ struct WorkspaceStatusPill: View {
     }
 
     @ViewBuilder
-    private func badgeLabel(_ title: String, systemImage: String, compact: Bool) -> some View {
+    private func badgeLabel(_ title: LocalizedStringResource, systemImage: String, compact: Bool) -> some View {
         if compact {
             Image(systemName: systemImage)
                 .font(.caption2.weight(.semibold))
@@ -128,6 +128,7 @@ struct WorkspaceStatusPill: View {
                 .padding(.horizontal, 5)
                 .padding(.vertical, 3)
                 .background(palette.badge.color, in: .capsule)
+                .accessibilityHidden(true)
         } else {
             Label {
                 Text(title)

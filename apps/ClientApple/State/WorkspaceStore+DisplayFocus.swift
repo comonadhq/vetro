@@ -19,7 +19,7 @@ struct ClientDisplayFocusState: Equatable, Sendable {
     var pendingWindowListRequestID: UUID?
     var isLoadingWindows = false
     var isDisplayFocusSheetPresented = false
-    var surfaceNoticeBanner: String?
+    var surfaceNoticeBanner: LocalizedStringResource?
     var desiredVirtualDisplayRequest: VirtualDisplayRequest?
     var activeVirtualDisplayAspect: DisplayAspect?
     var lastViewportPixels: ViewportPixels?
@@ -291,16 +291,18 @@ extension WorkspaceStore {
         await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
     }
 
-    func protocolErrorMessage(for error: ProtocolError) -> String {
+    func protocolErrorMessage(for error: ProtocolError) -> LocalizedStringResource {
         if case let .unsupportedProtocolVersion(version) = error {
             return unsupportedProtocolVersionMessage(version)
         }
-        return "Session closed due to protocol error: \(error)"
+        return "Session closed due to protocol error: \(String(describing: error))"
     }
 
-    func unsupportedProtocolVersionMessage(_ version: UInt16) -> String {
-        "Incompatible Vetro protocol version \(version). "
-            + "Update both Mac and iPhone/iPad apps to protocol v\(ControlMessage.currentProtocolVersion)."
+    func unsupportedProtocolVersionMessage(_ version: UInt16) -> LocalizedStringResource {
+        """
+        Incompatible Vetro protocol version \(version). \
+        Update both Mac and iPhone/iPad apps to protocol v\(ControlMessage.currentProtocolVersion).
+        """
     }
 
     private func sendSurfaceRequest(
@@ -453,7 +455,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func rejectionMessage(for rejection: SurfaceRejectionReason) -> String {
+    private func rejectionMessage(for rejection: SurfaceRejectionReason) -> LocalizedStringResource {
         switch rejection {
         case .viewOnlyBlocked:
             "View-Only mode does not allow Vetro Display changes."
@@ -474,7 +476,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func unavailableMessage(for reason: SurfaceUnavailableReason) -> String {
+    private func unavailableMessage(for reason: SurfaceUnavailableReason) -> LocalizedStringResource {
         switch reason {
         case .noDisplays:
             "No display is available on your Mac."

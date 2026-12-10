@@ -43,7 +43,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
-    var summaryText: String? {
+    var summaryText: LocalizedStringResource? {
         switch self {
         case .idle:
             return nil
@@ -63,7 +63,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
-    private static func failureMessage(_ failure: FileTransferFailure) -> String {
+    private static func failureMessage(_ failure: FileTransferFailure) -> LocalizedStringResource {
         switch failure {
         case .cancelledByClient: "Cancelled"
         case .viewOnly: "Blocked in View-Only mode"

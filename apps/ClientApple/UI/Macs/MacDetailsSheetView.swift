@@ -40,7 +40,7 @@ struct MacDetailsSheetView: View {
     }
 
     private var primaryAddress: String {
-        currentHost.tailnetRoute?.magicDNSName ?? currentHost.endpoints.first ?? "Local Network"
+        currentHost.tailnetRoute?.magicDNSName ?? currentHost.endpoints.first ?? String(localized: "Local Network")
     }
 
     var body: some View {
@@ -49,8 +49,8 @@ struct MacDetailsSheetView: View {
         let routes = MacDetailsModel.routeRows(for: activeHost, in: store)
 
         KitSheet(
-            title: activeHost.hostName,
-            subtitle: primaryAddress,
+            verbatimTitle: activeHost.hostName,
+            verbatimSubtitle: primaryAddress,
             onClose: { dismiss() },
             content: {
                 KitScrollPage {
@@ -130,7 +130,7 @@ struct MacDetailsSheetView: View {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: row.systemImage, tint: row.tint),
                         title: row.title,
-                        subtitle: row.address
+                        verbatimSubtitle: row.address
                     ) {
                         Text(row.stateWord)
                             .font(.subheadline)
@@ -177,7 +177,7 @@ struct MacDetailsSheetView: View {
                     ) {
                         Text("Ungrouped").tag("")
                         ForEach(store.deviceGroups) { group in
-                            Text(group.name).tag(group.id)
+                            Text(verbatim: group.name).tag(group.id)
                         }
                     }
                     .labelsHidden()

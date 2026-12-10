@@ -45,6 +45,7 @@ extension VideoSampleDisplaySink {
 final class HardwareVideoRenderer {
     private(set) var recoveryState: VideoRecoveryState = .awaitingKeyframe
     private(set) var renderedFrameCount = 0
+    private(set) var hasRenderedFrame = false
     private(set) var droppedFramesAwaitingKeyframe = 0
     private(set) var keyframeRequestCount = 0
     private(set) var activeCodec: VideoCodec?
@@ -102,6 +103,9 @@ final class HardwareVideoRenderer {
         converter.reset()
         recoveryState = .awaitingKeyframe
         renderedFrameCount = 0
+        if hasRenderedFrame {
+            hasRenderedFrame = false
+        }
         droppedFramesAwaitingKeyframe = 0
         keyframeRequestCount = 0
         keyframeRequestInFlight = false
@@ -284,6 +288,9 @@ final class HardwareVideoRenderer {
                 flushedEarlySurfaceRevision = 0
             }
             renderedFrameCount += 1
+            if !hasRenderedFrame {
+                hasRenderedFrame = true
+            }
             activeCodec = packet.codec
             videoSize = CGSize(width: Int(packet.width), height: Int(packet.height))
             lastSequence = packet.sequence

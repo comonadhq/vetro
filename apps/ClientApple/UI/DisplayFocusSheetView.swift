@@ -67,12 +67,20 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
+    nonisolated static func virtualDisplayFooter(canMutate: Bool) -> LocalizedStringResource {
+        canMutate
+            ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
+            : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+    }
+
+    nonisolated static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
+        WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: canMutate)
+    }
+
     private var virtualDisplaySection: some View {
         KitSection(
             header: "Vetro Display",
-            footer: store.canMutateVirtualDisplay
-                ? "Creates a private Retina display on your Mac matched to this screen or 16:10 Retina."
-                : "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
+            footer: Self.virtualDisplayFooter(canMutate: store.canMutateVirtualDisplay)
         ) {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
@@ -81,6 +89,10 @@ struct DisplayFocusSheetView: View {
                 Toggle("Vetro Display", isOn: virtualDisplayToggleBinding)
                     .labelsHidden()
                     .disabled(!store.canMutateVirtualDisplay || isRequestPending)
+                    .accessibilityHint(
+                        Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
+                            .map { Text($0) } ?? Text(verbatim: "")
+                    )
                     .accessibilityIdentifier("displayFocus.vetroDisplayToggle")
             }
             if store.isVirtualDisplayActive {
@@ -90,6 +102,10 @@ struct DisplayFocusSheetView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(!store.canMutateVirtualDisplay || isRequestPending)
+                .accessibilityHint(
+                    Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
+                        .map { Text($0) } ?? Text(verbatim: "")
+                )
                 .accessibilityIdentifier("displayFocus.aspectPicker")
                 .padding(.horizontal, KitMetrics.rowInset)
                 .padding(.vertical, 12)
@@ -105,8 +121,8 @@ struct DisplayFocusSheetView: View {
                 ForEach(displays, id: \.id) { display in
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "display", tint: .blue),
-                        title: display.name,
-                        subtitle: "\(display.width)x\(display.height) @\(display.scaleFactor)x",
+                        verbatimTitle: display.name,
+                        verbatimSubtitle: "\(display.width)x\(display.height) @\(display.scaleFactor)x",
                         action: { Task { await store.selectDisplay(display.id) } },
                         trailing: {
                             if store.activeDisplayID == display.id, store.focusedWindowInfo == nil {
@@ -142,7 +158,7 @@ struct DisplayFocusSheetView: View {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "macwindow", tint: .purple),
                         title: "Focused: \(focused.applicationName)",
-                        subtitle: focused.title.isEmpty ? nil : focused.title
+                        verbatimSubtitle: focused.title.isEmpty ? nil : focused.title
                     ) {
                         Button("Exit Focus") {
                             Task { await store.exitFocusWindow() }
@@ -168,8 +184,8 @@ struct DisplayFocusSheetView: View {
             ForEach(store.displayFocusState.availableWindows, id: \.identity.windowID) { window in
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
-                    title: window.title.isEmpty ? window.applicationName : window.title,
-                    subtitle: window.applicationName,
+                    verbatimTitle: window.title.isEmpty ? window.applicationName : window.title,
+                    verbatimSubtitle: window.applicationName,
                     action: { Task { await store.focusWindow(window.identity) } },
                     trailing: {
                         if store.focusedWindowInfo?.identity == window.identity {
