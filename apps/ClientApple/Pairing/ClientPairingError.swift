@@ -1,6 +1,11 @@
 import Foundation
 import TransportCore
 
+enum CloudflareAccessFailureReason: Equatable, Sendable {
+    case signInRequired
+    case policyDenied
+}
+
 enum ClientPairingError: Error, Equatable, Sendable {
     case cameraPermissionDenied
     case invalidQRCode(String)
@@ -11,7 +16,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     case tailnetPeerDenied
     case tierLimitReached
     case routeNeedsPersonal(RouteDenial)
-    case cloudflareAccessRequired(hostname: String, reason: String)
+    case cloudflareAccessRequired(hostname: String, reason: CloudflareAccessFailureReason)
     case hostAppOutdated
     case clientAppOutdated
 
@@ -40,8 +45,10 @@ enum ClientPairingError: Error, Equatable, Sendable {
             """
         case .routeNeedsPersonal(.cloudflareTunnel):
             "Your own Cloudflare Tunnel requires Vetro Personal. Your local network pairings stay active."
-        case let .cloudflareAccessRequired(hostname, reason):
-            "Cloudflare Access credentials are required for \(hostname): \(reason)"
+        case let .cloudflareAccessRequired(hostname, .signInRequired):
+            "Cloudflare Access sign-in is required for \(hostname)."
+        case let .cloudflareAccessRequired(hostname, .policyDenied):
+            "Cloudflare Access policy denied access to \(hostname)."
         case .hostAppOutdated:
             "Update Vetro on this Mac"
         case .clientAppOutdated:

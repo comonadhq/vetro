@@ -287,7 +287,7 @@ extension QRScannerAdapter {
         var routeDenial = plan.routeDenial
         var hasUnresolvedTailnetRoute = false
         var isDeniedByTailnetHost = false
-        var cloudflareAuthFailure: (hostname: String, reason: String)?
+        var cloudflareAuthFailure: (hostname: String, reason: CloudflareAccessFailureReason)?
         for route in plan.dialRoutes {
             if Task.isCancelled {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)

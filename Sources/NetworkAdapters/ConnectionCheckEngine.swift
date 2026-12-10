@@ -4,8 +4,8 @@ import TransportCore
 
 public enum RouteAuthFailureReason: Equatable, Sendable {
     case hostRejectedClientKey
-    case cloudflareAccessSignInRequired(detail: String)
-    case cloudflareAccessDenied(detail: String)
+    case cloudflareAccessSignInRequired
+    case cloudflareAccessDenied
     case quickTunnelApprovalDenied
 }
 
@@ -391,10 +391,10 @@ private extension ConnectionCheckEngine {
 
     func mapCloudflareProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus? {
         switch error {
-        case let .cloudflareAccessUnauthorized(reason):
-            .authFailed(.cloudflareAccessSignInRequired(detail: reason))
-        case let .cloudflareAccessForbidden(reason):
-            .authFailed(.cloudflareAccessDenied(detail: reason))
+        case .cloudflareAccessUnauthorized:
+            .authFailed(.cloudflareAccessSignInRequired)
+        case .cloudflareAccessForbidden:
+            .authFailed(.cloudflareAccessDenied)
         case let .cloudflareJWKSUnavailable(reason):
             .unreachable(.cloudflareJWKSUnavailable(detail: reason))
         case .quickTunnelDisabled:

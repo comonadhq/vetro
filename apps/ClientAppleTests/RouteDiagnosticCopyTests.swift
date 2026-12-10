@@ -7,12 +7,7 @@ import TransportCore
 
 extension RouteAuthFailureReason {
     var isEmpty: Bool {
-        switch self {
-        case let .cloudflareAccessSignInRequired(detail), let .cloudflareAccessDenied(detail):
-            detail.isEmpty
-        case .hostRejectedClientKey, .quickTunnelApprovalDenied:
-            false
-        }
+        false
     }
 }
 
@@ -56,12 +51,12 @@ struct RouteDiagnosticCopyTests {
                 == "Host rejected this Client key. Re-pair if this device was revoked."
         )
         #expect(
-            RouteDiagnosticStatus.authFailed(.cloudflareAccessSignInRequired(detail: "HTTP 302")).localizedDetail?.key
-                == "Cloudflare Access sign-in required: %@"
+            RouteDiagnosticStatus.authFailed(.cloudflareAccessSignInRequired).localizedDetail?.key
+                == "Cloudflare Access sign-in is required."
         )
         #expect(
-            RouteDiagnosticStatus.authFailed(.cloudflareAccessDenied(detail: "HTTP 403")).localizedDetail?.key
-                == "Cloudflare Access denied: %@"
+            RouteDiagnosticStatus.authFailed(.cloudflareAccessDenied).localizedDetail?.key
+                == "Cloudflare Access policy denied access."
         )
         #expect(
             RouteDiagnosticStatus.authFailed(.quickTunnelApprovalDenied).localizedDetail?.key
@@ -97,6 +92,40 @@ struct RouteDiagnosticCopyTests {
             #expect(RouteDiagnosticStatus.unreachable(reason).localizedBadgeTitle.key == "Unreachable")
             #expect(RouteDiagnosticStatus.unreachable(reason).localizedDetail?.key == expectedKey)
         }
+    }
+
+    @Test("Cloudflare Access failures produce complete localized sentences without English adapter detail")
+    func cloudflareAccessFailuresOmitEnglishAdapterDetail() throws {
+        let frLocale = Locale(identifier: "fr")
+
+        var checkSignIn = try #require(
+            RouteDiagnosticStatus.authFailed(.cloudflareAccessSignInRequired).localizedDetail
+        )
+        checkSignIn.locale = frLocale
+        var checkDenied = try #require(
+            RouteDiagnosticStatus.authFailed(.cloudflareAccessDenied).localizedDetail
+        )
+        checkDenied.locale = frLocale
+        var pairingSignIn = ClientPairingError.cloudflareAccessRequired(
+            hostname: "mac.example.com",
+            reason: .signInRequired
+        ).userMessage
+        pairingSignIn.locale = frLocale
+        var pairingDenied = ClientPairingError.cloudflareAccessRequired(
+            hostname: "mac.example.com",
+            reason: .policyDenied
+        ).userMessage
+        pairingDenied.locale = frLocale
+
+        let frCheckSignIn = String(localized: checkSignIn)
+        let frCheckDenied = String(localized: checkDenied)
+        let frPairingSignIn = String(localized: pairingSignIn)
+        let frPairingDenied = String(localized: pairingDenied)
+
+        #expect(frCheckSignIn == "La connexion à Cloudflare Access est requise.")
+        #expect(frCheckDenied == "La politique Cloudflare Access a refusé l’accès.")
+        #expect(frPairingSignIn == "La connexion à Cloudflare Access est requise pour mac.example.com.")
+        #expect(frPairingDenied == "La politique Cloudflare Access a refusé l’accès à mac.example.com.")
     }
 
     @Test("Host RevokeSessionReason maps to localized client text [control:client-route-and-revoke-copy]")

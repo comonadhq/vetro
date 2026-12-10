@@ -46,10 +46,10 @@ extension RouteAuthFailureReason {
         switch self {
         case .hostRejectedClientKey:
             "Host rejected this Client key. Re-pair if this device was revoked."
-        case let .cloudflareAccessSignInRequired(detail):
-            "Cloudflare Access sign-in required: \(detail)"
-        case let .cloudflareAccessDenied(detail):
-            "Cloudflare Access denied: \(detail)"
+        case .cloudflareAccessSignInRequired:
+            "Cloudflare Access sign-in is required."
+        case .cloudflareAccessDenied:
+            "Cloudflare Access policy denied access."
         case .quickTunnelApprovalDenied:
             "Host denied Quick Tunnel Pairing approval."
         }

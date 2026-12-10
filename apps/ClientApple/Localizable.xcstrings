@@ -7914,120 +7914,120 @@
         }
       }
     },
-    "Cloudflare Access credentials are required for %@: %@" : {
+    "Cloudflare Access policy denied access to %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access-Anmeldedaten erforderlich für %@: %@"
+            "value" : "Die Cloudflare Access-Richtlinie hat den Zugriff auf %@ verweigert."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access credentials are required for %@: %@"
+            "value" : "Cloudflare Access policy denied access to %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se requieren credenciales de Cloudflare Access para %@: %@"
+            "value" : "La política de Cloudflare Access denegó el acceso a %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Identifiants Cloudflare Access requis pour %@ : %@"
+            "value" : "La politique Cloudflare Access a refusé l’accès à %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Credenziali Cloudflare Access richieste per %@: %@"
+            "value" : "La policy di Cloudflare Access ha negato l’accesso a %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ には Cloudflare Access の認証情報が必要です：%@"
+            "value" : "Cloudflare Accessのポリシーにより%@へのアクセスが拒否されました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에 Cloudflare Access 자격 증명이 필요합니다: %@"
+            "value" : "Cloudflare Access 정책에 의해 %@에 대한 액세스가 거부되었습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Credenciais do Cloudflare Access são obrigatórias para %@: %@"
+            "value" : "A política do Cloudflare Access negou o acesso a %@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 需要 Cloudflare Access 凭据：%@"
+            "value" : "Cloudflare Access 策略拒绝了对 %@ 的访问。"
           }
         }
       }
     },
-    "Cloudflare Access denied: %@" : {
+    "Cloudflare Access policy denied access." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access verweigert: %@"
+            "value" : "Die Cloudflare Access-Richtlinie hat den Zugriff verweigert."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access denied: %@"
+            "value" : "Cloudflare Access policy denied access."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access denegado: %@"
+            "value" : "La política de Cloudflare Access denegó el acceso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access refusé : %@"
+            "value" : "La politique Cloudflare Access a refusé l’accès."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access negato: %@"
+            "value" : "La policy di Cloudflare Access ha negato l’accesso."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Accessにより拒否されました：%@"
+            "value" : "Cloudflare Accessのポリシーによりアクセスが拒否されました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access 거부됨: %@"
+            "value" : "Cloudflare Access 정책에 의해 액세스가 거부되었습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access negado: %@"
+            "value" : "A política do Cloudflare Access negou o acesso."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access 已拒绝：%@"
+            "value" : "Cloudflare Access 策略拒绝了访问。"
           }
         }
       }
@@ -8209,61 +8209,120 @@
         }
       }
     },
-    "Cloudflare Access sign-in required: %@" : {
+    "Cloudflare Access sign-in is required for %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anmeldung bei Cloudflare Access erforderlich: %@"
+            "value" : "Anmeldung bei Cloudflare Access für %@ erforderlich."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access sign-in required: %@"
+            "value" : "Cloudflare Access sign-in is required for %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se requiere iniciar sesión en Cloudflare Access: %@"
+            "value" : "Se requiere iniciar sesión en Cloudflare Access para %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connexion à Cloudflare Access requise : %@"
+            "value" : "La connexion à Cloudflare Access est requise pour %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accesso a Cloudflare Access richiesto: %@"
+            "value" : "È richiesto l’accesso a Cloudflare Access per %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Accessへのサインインが必要です：%@"
+            "value" : "%@にはCloudflare Accessへのサインインが必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cloudflare Access 로그인 필요: %@"
+            "value" : "%@에 Cloudflare Access 로그인이 필요합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Login no Cloudflare Access obrigatório: %@"
+            "value" : "É necessário iniciar sessão no Cloudflare Access para %@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要登录 Cloudflare Access：%@"
+            "value" : "%@ 需要登录 Cloudflare Access。"
+          }
+        }
+      }
+    },
+    "Cloudflare Access sign-in is required." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung bei Cloudflare Access erforderlich."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare Access sign-in is required."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere iniciar sesión en Cloudflare Access."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion à Cloudflare Access est requise."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È richiesto l’accesso a Cloudflare Access."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare Accessへのサインインが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloudflare Access 로그인이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É necessário iniciar sessão no Cloudflare Access."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要登录 Cloudflare Access。"
           }
         }
       }

@@ -71,13 +71,15 @@ extension QRScannerAdapter {
     func extractCloudflareAccessFailure(
         from error: NetworkAdapterError?,
         route: TransportRoute
-    ) -> (hostname: String, reason: String)? {
+    ) -> (hostname: String, reason: CloudflareAccessFailureReason)? {
         guard let error, case let .cloudflareNamedTunnel(hostname) = route else {
             return nil
         }
         switch error {
-        case let .cloudflareAccessUnauthorized(reason), let .cloudflareAccessForbidden(reason):
-            return (hostname, reason)
+        case .cloudflareAccessUnauthorized:
+            return (hostname, .signInRequired)
+        case .cloudflareAccessForbidden:
+            return (hostname, .policyDenied)
         default:
             return nil
         }
