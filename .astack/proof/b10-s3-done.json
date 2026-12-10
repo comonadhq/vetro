@@ -109,7 +109,7 @@
     "alternatives": [
       {
         "name": "Keep B10/S3 marked State. now until B10/S4 Tailscale owner walks complete",
-        "rejectedBecause": "B10/S3 shipped in PR #112 and PR #113, passed live D40 and 5G cellular verification on real hardware, and closed #27; B10 D44 separates completed sessions from remaining owner-gate sessions"
+        "rejectedBecause": "B10/S3 shipped in PR #112 and PR #113, recorded the live read-only cert.pem Access list probe and D45 dashboard 5G cellular walk on real hardware, and closed #27; B10 D44 separates completed sessions from remaining owner-gate sessions"
       },
       {
         "name": "Delete the entire Domain and effects block from B10.md when collapsing B10/S3",
