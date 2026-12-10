@@ -37,19 +37,14 @@ struct ProductivityProtocolTests {
             #expect(try ControlMessage.decode(encoded) == message)
         }
 
-        let helloV6 = try ControlMessage.hello(protocolVersion: 6, deviceName: "iPhone", supportsHEVC: true).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) {
-            _ = try ControlMessage.decode(helloV6)
-        }
-        let welcomeV6 = try ControlMessage.welcome(
-            protocolVersion: 6,
-            hostName: "Mac",
-            displays: [],
-            inputEnabled: true
+        let helloV6 = try ControlMessage.hello(
+            HelloPayload(protocolVersion: 6, deviceName: "iPhone", supportsHEVC: true)
         ).encode()
-        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) {
-            _ = try ControlMessage.decode(welcomeV6)
-        }
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) { _ = try ControlMessage.decode(helloV6) }
+        let welcomeV6 = try ControlMessage.welcome(
+            WelcomePayload(protocolVersion: 6, hostName: "Mac", displays: [], inputEnabled: true)
+        ).encode()
+        #expect(throws: ProtocolError.unsupportedProtocolVersion(6)) { _ = try ControlMessage.decode(welcomeV6) }
     }
 
     @Test("Control tags 18 to 21 enforce role direction and negotiation phase")
@@ -73,11 +68,7 @@ struct ProductivityProtocolTests {
         }
         let hello = try WireFrame(
             channel: .control,
-            payload: ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPhone",
-                supportsHEVC: true
-            ).encode()
+            payload: ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true)).encode()
         )
         _ = try host.handleIncomingFrame(hello)
         for msg in clientOnly {
@@ -96,10 +87,7 @@ struct ProductivityProtocolTests {
         let welcome = try WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Mac",
-                displays: [],
-                inputEnabled: true
+                WelcomePayload(hostName: "Mac", displays: [], inputEnabled: true)
             ).encode()
         )
         _ = try client.handleIncomingFrame(welcome)

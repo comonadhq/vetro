@@ -185,10 +185,7 @@ func makeDisplayFocusClientFixture(
         WireFrame(
             channel: .control,
             payload: ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "Studio Mac",
-                displays: [primary, secondary],
-                inputEnabled: inputEnabled
+                WelcomePayload(hostName: "Studio Mac", displays: [primary, secondary], inputEnabled: inputEnabled)
             ).encode()
         )
     ]

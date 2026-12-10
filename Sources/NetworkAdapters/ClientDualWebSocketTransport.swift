@@ -43,13 +43,16 @@ public struct DualWebSocketEndpoint: Equatable, Sendable {
         self.isQuickTunnel = isQuickTunnel
     }
 
+    public var isLoopback: Bool {
+        let host = baseURL.host?.lowercased() ?? ""
+        return host == "127.0.0.1" || host == "::1" || host == "localhost"
+    }
+
     func url(forPath path: String) throws(NetworkAdapterError) -> URL {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw .connectionFailed("malformed Dual-WSS base URL")
         }
         let scheme = components.scheme?.lowercased() ?? ""
-        let host = components.host?.lowercased() ?? ""
-        let isLoopback = host == "127.0.0.1" || host == "::1" || host == "localhost"
         guard scheme == "wss" || (scheme == "ws" && isLoopback) else {
             throw .connectionFailed("non-loopback Dual-WSS connections must use wss://")
         }
@@ -403,7 +406,11 @@ extension ClientDualWebSocketTransport {
         isClosing = false
         let deadlines = ConnectDeadlines(timeoutSeconds: timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
-        let session = makeURLSession(delegate: sessionDelegate, timeoutSeconds: deadlines.sessionTimeout)
+        let session = makeURLSession(
+            delegate: sessionDelegate,
+            timeoutSeconds: deadlines.sessionTimeout,
+            isLoopback: endpoint.isLoopback
+        )
         pendingHandshake = PendingHandshake(
             generation: handshakeGeneration,
             session: session,

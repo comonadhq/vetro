@@ -22,13 +22,10 @@ extension ControlMessage {
 
     private func encodeCoreMessage(_ writer: inout BinaryWriter) throws(ProtocolError) -> Bool {
         switch self {
-        case let .hello(version, deviceName, supportsHEVC):
-            writer.writeUInt8(Tag.hello.rawValue)
-            writer.writeUInt16(version)
-            try writer.writeString(deviceName, maxBytes: Self.maxNameBytes)
-            writer.writeBool(supportsHEVC)
-        case let .welcome(version, hostName, displays, inputEnabled):
-            try Self.encodeWelcome(version, hostName, displays, inputEnabled, into: &writer)
+        case let .hello(hello):
+            try Self.encodeHello(hello, into: &writer)
+        case let .welcome(welcome):
+            try Self.encodeWelcome(welcome, into: &writer)
         case let .setInputEnabled(enabled):
             writer.writeUInt8(Tag.setInputEnabled.rawValue)
             writer.writeBool(enabled)
@@ -188,42 +185,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeHello(_ reader: inout BinaryReader) throws(ProtocolError) -> Self {
-        let version = try reader.readUInt16()
-        guard version == Self.currentProtocolVersion else {
-            throw .unsupportedProtocolVersion(version)
-        }
-        let deviceName = try reader.readString(maxBytes: Self.maxNameBytes)
-        let supportsHEVC = try reader.readBool()
-        return .hello(protocolVersion: version, deviceName: deviceName, supportsHEVC: supportsHEVC)
-    }
-
-    private static func encodeWelcome(
-        _ version: UInt16,
-        _ hostName: String,
-        _ displays: [DisplayDescriptor],
-        _ inputEnabled: Bool,
-        into writer: inout BinaryWriter
-    ) throws(ProtocolError) {
-        writer.writeUInt8(Tag.welcome.rawValue)
-        writer.writeUInt16(version)
-        try writer.writeString(hostName, maxBytes: maxNameBytes)
-        try encodeDisplays(displays, into: &writer)
-        writer.writeBool(inputEnabled)
-    }
-
-    private static func decodeWelcome(_ reader: inout BinaryReader) throws(ProtocolError) -> Self {
-        let version = try reader.readUInt16()
-        guard version == Self.currentProtocolVersion else {
-            throw .unsupportedProtocolVersion(version)
-        }
-        let hostName = try reader.readString(maxBytes: Self.maxNameBytes)
-        let displays = try decodeDisplays(&reader)
-        let inputEnabled = try reader.readBool()
-        return .welcome(protocolVersion: version, hostName: hostName, displays: displays, inputEnabled: inputEnabled)
-    }
-
-    private static func encodeDisplays(
+    static func encodeDisplays(
         _ displays: [DisplayDescriptor],
         into writer: inout BinaryWriter
     ) throws(ProtocolError) {
@@ -240,7 +202,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeDisplays(_ reader: inout BinaryReader) throws(ProtocolError) -> [DisplayDescriptor] {
+    static func decodeDisplays(_ reader: inout BinaryReader) throws(ProtocolError) -> [DisplayDescriptor] {
         let count = try Int(reader.readUInt8())
         guard count <= Self.maxDisplays else {
             throw .valueOutOfRange("display count exceeds \(Self.maxDisplays)")

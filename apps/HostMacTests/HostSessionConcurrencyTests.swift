@@ -118,13 +118,15 @@ struct HostSessionConcurrencyTests {
         #expect(try ControlMessage.decode(secondUpdate.payload) == .setInputEnabled(false))
 
         await captureSource.setStartFailure(nil)
-        let secondReply = try await sendHelloAndAwaitWelcomeWithSurface(
-            on: client,
-            deviceName: "NoCapture iPhone",
-            supportsHEVC: true
-        )
-        #expect(secondReply.inputEnabled)
-        let activeRevision = try #require(secondReply.outcome?.surfaceRevision)
+        let selectPayload = try ControlMessage.selectDisplay(requestID: UUID(), displayID: 1).encode()
+        try await client.sendFrame(WireFrame(channel: .control, payload: selectPayload))
+        guard case let .surfaceChanged(recoveredOutcome) = try await ControlMessage
+            .decode(client.receiveFrame().payload) else {
+            Issue.record("Expected surfaceChanged after selectDisplay recovery")
+            return
+        }
+        #expect(try await ControlMessage.decode(client.receiveFrame().payload) == .setInputEnabled(true))
+        let activeRevision = recoveredOutcome.surfaceRevision
         #expect(activeRevision > 0)
         #expect(controller.isCaptureActive)
         #expect(await isSessionInputEnabled(controller.server?.sessionPhase(for: sessionID)))
@@ -402,9 +404,7 @@ struct HostWelcomeGateTests {
         let sessionID = try #require(controller.activeSessionID)
 
         let helloPayload = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            deviceName: "ManyDisplay iPhone",
-            supportsHEVC: true
+            HelloPayload(deviceName: "ManyDisplay iPhone", supportsHEVC: true)
         ).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
         try await waitUntilMain { controller.lastErrorMessage != nil || controller.activeSessionWelcomeSent }

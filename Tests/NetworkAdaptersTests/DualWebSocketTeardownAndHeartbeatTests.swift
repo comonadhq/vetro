@@ -175,7 +175,11 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         )
         let message1 = try initiator.writeMessage()
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: false)
-        let urlSession = URLSession(configuration: .ephemeral, delegate: sessionDelegate, delegateQueue: nil)
+        let urlSession = URLSession(
+            configuration: loopbackTestSessionConfig(),
+            delegate: sessionDelegate,
+            delegateQueue: nil
+        )
         defer { urlSession.invalidateAndCancel() }
         let controlURL = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
         let ws = urlSession.webSocketTask(with: controlURL)

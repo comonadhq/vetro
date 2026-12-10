@@ -1,0 +1,86 @@
+import Foundation
+
+public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
+    public let rawValue: UInt64
+
+    public init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+
+    public static let virtualDisplay = Self(rawValue: 1 << 0)
+    public static let systemAudio = Self(rawValue: 1 << 1)
+    public static let fileDrop = Self(rawValue: 1 << 2)
+    public static let clipboardSync = Self(rawValue: 1 << 3)
+    public static let frontmostAppShortcuts = Self(rawValue: 1 << 4)
+    public static let trackpadGestures = Self(rawValue: 1 << 5)
+    public static let hardwareMediaKeys = Self(rawValue: 1 << 6)
+    public static let powerAndResources = Self(rawValue: 1 << 7)
+    public static let hostCare = Self(rawValue: 1 << 8)
+
+    public static let v1Baseline: Self = [
+        .virtualDisplay,
+        .systemAudio,
+        .fileDrop,
+        .clipboardSync,
+        .frontmostAppShortcuts,
+        .trackpadGestures,
+        .hardwareMediaKeys,
+        .powerAndResources,
+        .hostCare
+    ]
+
+    public static let knownMask: UInt64 = v1Baseline.rawValue
+
+    public var knownFeatures: Self {
+        Self(rawValue: rawValue & Self.knownMask)
+    }
+
+    public var unknownBits: UInt64 {
+        rawValue & ~Self.knownMask
+    }
+
+    public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {
+        local.intersection(remote)
+    }
+}
+
+public struct HelloPayload: Equatable, Sendable {
+    public let protocolVersion: UInt16
+    public let deviceName: String
+    public let supportsHEVC: Bool
+    public let features: ProtocolFeatureSet
+
+    public init(
+        protocolVersion: UInt16 = ControlMessage.currentProtocolVersion,
+        deviceName: String,
+        supportsHEVC: Bool,
+        features: ProtocolFeatureSet = .v1Baseline
+    ) {
+        self.protocolVersion = protocolVersion
+        self.deviceName = deviceName
+        self.supportsHEVC = supportsHEVC
+        self.features = features
+    }
+}
+
+public struct WelcomePayload: Equatable, Sendable {
+    public let protocolVersion: UInt16
+    public let hostName: String
+    public let displays: [DisplayDescriptor]
+    public let inputEnabled: Bool
+    public let features: ProtocolFeatureSet
+
+    public init(
+        protocolVersion: UInt16 = ControlMessage.currentProtocolVersion,
+        hostName: String,
+        displays: [DisplayDescriptor],
+        inputEnabled: Bool,
+        features: ProtocolFeatureSet = .v1Baseline
+    ) {
+        self.protocolVersion = protocolVersion
+        self.hostName = hostName
+        self.displays = displays
+        self.inputEnabled = inputEnabled
+        self.features = features
+    }
+}

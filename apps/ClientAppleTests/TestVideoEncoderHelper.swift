@@ -339,10 +339,7 @@ extension TestVideoEncoderHelper {
         inputEnabled: Bool = true
     ) throws -> [WireFrame] {
         let welcomePayload = try ControlMessage.welcome(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            hostName: hostName,
-            displays: [display],
-            inputEnabled: inputEnabled
+            WelcomePayload(hostName: hostName, displays: [display], inputEnabled: inputEnabled)
         ).encode()
         return try [WireFrame(channel: .control, payload: welcomePayload)]
             + makeInitialSurfaceFrames(display: display)

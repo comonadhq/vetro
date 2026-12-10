@@ -1,7 +1,6 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import Synchronization
 import TransportCore
 
 extension ClientDualWebSocketTransport {
@@ -307,11 +306,30 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    func makeURLSession(delegate: DualWebSocketSessionDelegate, timeoutSeconds: TimeInterval) -> URLSession {
+    static func makeURLSessionConfiguration(
+        timeoutSeconds: TimeInterval,
+        isLoopback: Bool
+    ) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeoutSeconds
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.waitsForConnectivity = false
+        if isLoopback {
+            config.connectionProxyDictionary = [:]
+        }
+        return config
+    }
+
+    func makeURLSession(
+        delegate: DualWebSocketSessionDelegate,
+        timeoutSeconds: TimeInterval,
+        isLoopback: Bool = false
+    ) -> URLSession {
+        let config = Self.makeURLSessionConfiguration(timeoutSeconds: timeoutSeconds, isLoopback: isLoopback)
         return URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     }
 
@@ -353,7 +371,7 @@ extension ClientDualWebSocketTransport {
         deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) {
         let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
+        lifetime.register(abort: { (task as URLSessionTask).cancel() })
         do throws(NetworkAdapterError) {
             try await sendWithSocketDeadline(deadline, lifetime: lifetime) {
                 try await task.send(.data(data))
@@ -369,7 +387,7 @@ extension ClientDualWebSocketTransport {
         deadline: ContinuousClock.Instant
     ) async throws(NetworkAdapterError) -> Data {
         let lifetime = CompositeSocketLifetime()
-        lifetime.register(abort: { task.cancel(with: .goingAway, reason: nil) })
+        lifetime.register(abort: { (task as URLSessionTask).cancel() })
         do throws(NetworkAdapterError) {
             let message = try await withSocketDeadline(
                 deadline,
@@ -408,57 +426,6 @@ extension ClientDualWebSocketTransport {
             throw sessionDelegate.mapTransportFailure(for: task, fallback: error)
         } catch {
             throw sessionDelegate.mapTransportFailure(for: task, fallback: .connectionClosed)
-        }
-    }
-}
-
-final class DualWebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate, URLSessionTaskDelegate,
-    Sendable {
-    private let isQuickTunnel: Bool
-    private let statusByTaskID = Mutex<[Int: Int]>([:])
-
-    init(isQuickTunnel: Bool) {
-        self.isQuickTunnel = isQuickTunnel
-    }
-
-    func urlSession(
-        _: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest _: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        statusByTaskID.withLock { $0[task.taskIdentifier] = response.statusCode }
-        completionHandler(nil)
-    }
-
-    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError _: (any Error)?) {
-        if let http = task.response as? HTTPURLResponse {
-            statusByTaskID.withLock { current in
-                if current[task.taskIdentifier] == nil {
-                    current[task.taskIdentifier] = http.statusCode
-                }
-            }
-        }
-    }
-
-    func mapTransportFailure(for task: URLSessionTask, fallback: NetworkAdapterError) -> NetworkAdapterError {
-        let recorded = statusByTaskID.withLock { $0[task.taskIdentifier] }
-        let status = recorded ?? (task.response as? HTTPURLResponse)?.statusCode
-        guard let status else {
-            return fallback
-        }
-        switch status {
-        case 301, 302, 303, 307, 308:
-            return .cloudflareAccessUnauthorized("Cloudflare Access web sign-in required")
-        case 401:
-            return .cloudflareAccessUnauthorized("Cloudflare Access rejected missing or expired credentials")
-        case 403:
-            return .cloudflareAccessForbidden("Cloudflare Access policy denied access")
-        case 503:
-            return isQuickTunnel ? .quickTunnelExpired : .connectionFailed("Host Dual-WSS returned HTTP 503")
-        default:
-            return fallback
         }
     }
 }

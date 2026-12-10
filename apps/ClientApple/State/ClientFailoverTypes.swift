@@ -102,6 +102,19 @@ struct FailoverWelcomePayload: Equatable, Sendable {
     let hostName: String
     let displays: [DisplayDescriptor]
     let inputEnabled: Bool
+    let features: ProtocolFeatureSet
+
+    init(
+        hostName: String,
+        displays: [DisplayDescriptor],
+        inputEnabled: Bool,
+        features: ProtocolFeatureSet = .v1Baseline
+    ) {
+        self.hostName = hostName
+        self.displays = displays
+        self.inputEnabled = inputEnabled
+        self.features = features
+    }
 }
 
 struct EstablishedFailoverSession: Sendable {

@@ -66,11 +66,7 @@ func assertWelcomeAndProfile(
     controller: HostSessionController,
     lastBitrate: () -> Int?
 ) async throws {
-    let helloPayload = try ControlMessage.hello(
-        protocolVersion: ControlMessage.currentProtocolVersion,
-        deviceName: "Alex iPhone",
-        supportsHEVC: true
-    ).encode()
+    let helloPayload = try ControlMessage.hello(HelloPayload(deviceName: "Alex iPhone", supportsHEVC: true)).encode()
     try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
     let welcomeFrame = try await client.receiveFrame()
     let welcome = try ControlMessage.decode(welcomeFrame.payload)

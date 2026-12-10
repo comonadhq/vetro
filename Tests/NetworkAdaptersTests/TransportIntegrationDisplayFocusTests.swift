@@ -166,16 +166,12 @@
             _ = try await client.connect(endpoint: endpoint, hostPublicKey: rig.hostKey.publicKey)
             defer { Task { await client.close() } }
 
-            let hello = try ControlMessage.hello(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                deviceName: "iPad",
-                supportsHEVC: true
-            ).encode()
+            let hello = try ControlMessage.hello(HelloPayload(deviceName: "iPad", supportsHEVC: true)).encode()
             try await client.sendFrame(WireFrame(channel: .control, payload: hello))
             let welcomeFrame = try await client.receiveFrame()
-            guard case .welcome(ControlMessage.currentProtocolVersion, _, _, true) = try ControlMessage.decode(
-                welcomeFrame.payload
-            ) else {
+            guard case let .welcome(welcome) = try ControlMessage.decode(welcomeFrame.payload),
+                  welcome.protocolVersion == ControlMessage.currentProtocolVersion,
+                  welcome.inputEnabled else {
                 Issue.record("Expected a current-version welcome")
                 return
             }
@@ -247,7 +243,9 @@
 
             let v2Hello = try WireFrame(
                 channel: .control,
-                payload: ControlMessage.hello(protocolVersion: 2, deviceName: "Beta", supportsHEVC: true).encode()
+                payload: ControlMessage.hello(
+                    HelloPayload(protocolVersion: 2, deviceName: "Beta", supportsHEVC: true)
+                ).encode()
             )
             for oldHello in try [makeRawV1HelloWireFrame(), v2Hello] {
                 let quicClient = ClientQuicTransport(clientStaticKey: clientKey)
@@ -409,10 +407,7 @@
             onEncodedPacket: { _ in }
         ) else { return }
         if let welcomeBytes = try? ControlMessage.welcome(
-               protocolVersion: ControlMessage.currentProtocolVersion,
-               hostName: "Studio",
-               displays: context.displays,
-               inputEnabled: true
+               WelcomePayload(hostName: "Studio", displays: context.displays, inputEnabled: true)
            ).encode(),
            let welcomeFrame = try? WireFrame(channel: .control, payload: welcomeBytes),
            let outcome = try? SurfaceOutcome(

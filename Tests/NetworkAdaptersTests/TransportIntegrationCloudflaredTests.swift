@@ -296,7 +296,7 @@ private func runControlOnlyReconnectWithoutMediaBind(
     hostPublicKey: NoisePublicKey
 ) async throws {
     let url = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
-    let session = URLSession(configuration: .ephemeral)
+    let session = URLSession(configuration: loopbackTestSessionConfig())
     defer { session.invalidateAndCancel() }
     let ws = session.webSocketTask(with: url)
     ws.resume()

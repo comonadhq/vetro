@@ -174,10 +174,7 @@ private actor RecordingResourceControlTransport: ClientTransportSession {
             initialFramesQueued = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: "View-Only Mac",
-                displays: [display],
-                inputEnabled: false
+                WelcomePayload(hostName: "View-Only Mac", displays: [display], inputEnabled: false)
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
                 inboundQueue.append(frame)

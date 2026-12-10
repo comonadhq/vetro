@@ -260,10 +260,11 @@ extension ClientTailscaleTests {
 
     func makeWelcomeFrame(hostName: String) throws -> WireFrame {
         let payload = try ControlMessage.welcome(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            hostName: hostName,
-            displays: [DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)],
-            inputEnabled: true
+            WelcomePayload(
+                hostName: hostName,
+                displays: [DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)],
+                inputEnabled: true
+            )
         ).encode()
         return try WireFrame(channel: .control, payload: payload)
     }

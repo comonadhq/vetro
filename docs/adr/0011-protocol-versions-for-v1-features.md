@@ -51,6 +51,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-08: B14/S2 raises `ControlMessage.currentProtocolVersion` from 9 to 10. `ControlMessage` allocates reserved tags 33 to 39 (`listCareApps`, `careAppList`, `requestCarePreview`, `carePreview`, `confirmCarePreview`, `cancelCarePreview`, `careActionResult`) with a 60 KiB wire cap on care messages (`CareWireLimits.maxPayloadBytes`) inside `ControlMessage+CareCodec.swift`. `SessionStateMachine` enforces Client-to-Host vs Host-to-Client direction and post-negotiation (`hasExchangedHello`) gating on tags 33 to 39. Version 9 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(9)`.
 
+> Amended 2026-12-10: B06/S1 raises `ControlMessage.currentProtocolVersion` from 10 to 11. `ControlMessage.hello` carries `HelloPayload`, and `ControlMessage.welcome` carries `WelcomePayload`. Both payloads append an 8-byte big-endian `ProtocolFeatureSet` bitmask (`UInt64`, bits 0 to 8 for `v1Baseline`, bits 9 to 63 preserved for future features). `SessionStateMachine` computes `negotiatedFeatures` once per Session through `ProtocolFeatureSet.negotiateFeatures` and rejects a second `hello` or `welcome` in the same Session. Version 10 peers fail at handshake readiness and `hello` or `welcome` with `unsupportedProtocolVersion(10)`.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

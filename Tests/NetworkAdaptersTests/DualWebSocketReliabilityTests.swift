@@ -147,12 +147,11 @@ struct DualWebSocketReliabilityTests {
                 return
             }
             try? await Task.sleep(for: .milliseconds(380))
-            let welcome = ControlMessage.welcome(
-                protocolVersion: ControlMessage.currentProtocolVersion,
+            let welcome = ControlMessage.welcome(WelcomePayload(
                 hostName: "Studio Mac",
                 displays: [DisplayDescriptor(id: 1, name: "Main", width: 640, height: 360, scaleFactor: 1)],
                 inputEnabled: true
-            )
+            ))
             if let payload = try? welcome.encode(),
                let frame = try? WireFrame(channel: .control, payload: payload) {
                 try? await host.sendFrame(frame, forSession: sessionID)
@@ -169,19 +168,15 @@ struct DualWebSocketReliabilityTests {
         )
         defer { Task { await client.close() } }
 
-        let helloPayload = try ControlMessage.hello(
-            protocolVersion: ControlMessage.currentProtocolVersion,
-            deviceName: "iPhone",
-            supportsHEVC: true
-        ).encode()
+        let helloPayload = try ControlMessage.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true)).encode()
         try await client.sendFrame(WireFrame(channel: .control, payload: helloPayload))
         let reply = try await client.receiveFrame()
         let decoded = try ControlMessage.decode(reply.payload)
-        guard case let .welcome(_, hostName, _, _) = decoded else {
+        guard case let .welcome(welcomePayload) = decoded else {
             Issue.record("Expected .welcome after slow handler, got \(decoded)")
             return
         }
-        #expect(hostName == "Studio Mac")
+        #expect(welcomePayload.hostName == "Studio Mac")
         #expect(await arbiter.activeSessionID != nil)
     }
 
