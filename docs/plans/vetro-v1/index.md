@@ -74,7 +74,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D28 | rule | Ship the v1.0 App Store listing in the same nine languages as the Client, with British English screenshots (B06/S3) | Ship the App Store listing in British English only | two-way | user R4 | plan |
 | D29 | rule | Open the standard Apple EULA from the #76 Terms of Use entry (B06/S3) | Draft a custom Vetro terms page | two-way | user R4 | plan |
 | D30 | goal | Defer #62 (B16/S1 energy measurement and hidden-picture video pause) out of M3 and v1.0 because a live iPhone Session works cleanly for the owner (B16 D20). Keep `docs/reference/b16-s1-energy-method.md` ready if battery issues appear later | Block v1.0 and B16/S2 on #62 battery runs | two-way | user R5 | plan |
-| D31 | rule | Run owner device walks as 4 batched walks on shared builds (Walk A, Walk B, Walk C, Release Walk) plus a separate B16/S2 VoiceOver walk | One walk per session (about 12 walks), or unit tests only for B14 and B15 | two-way | user R5 | plan |
+| D31 | rule | Batch walks into 4 runs plus B16/S2 VoiceOver, with 1 beta Host tag per wire walk. Walk A (after #75): B10/S4 step 1, B11/S2 step 2, #24, #39, #69 expiry, 3 #70 bursts, #10 LAN baseline. B15/S4 walk B, B14/S3 walk C, B06/S3 release | ~12 walks, or unit tests only | two-way | user R5 | plan |
 
 ## Milestones
 
@@ -124,7 +124,7 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 - M4 multi-region VPS provider, idle relay slot timeout, App Intents and Control Center toggles.
 - B07 stub notes. B07/S1 relay ADR and service, B07/S2 relay route, B07/S3 Tunnels product (B16 D14).
 - B08 stub notes. B08/S1 waits on M3 only. Its Lock Screen widget shows a generic label (B16 D18).
-- B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 5). Browser cipher passes Noise vectors.
+- B17 stub notes. B17/S1 waits on B06/S3 and B10/S3 (draft, question 4). Browser cipher passes Noise vectors.
 
 ## Premises
 
