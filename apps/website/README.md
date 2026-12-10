@@ -33,4 +33,10 @@ Create a Vercel project from this repository with:
 
 No environment variables are required. The install command, DMG URL, and version string live in `src/lib/site.ts`. Update that file when a new Mac release is published.
 
+## Analytics
+
+Production deployments (`VERCEL_ENV=production`) load Plausible for page views on `vetro.comonad.co.uk`. Local dev and Vercel preview deployments do not. `PLAUSIBLE_DOMAIN` overrides that domain. The default is `vetro.comonad.co.uk`, so the Vercel project needs no setting.
+
+Add `vetro.comonad.co.uk` in the Plausible dashboard or visits are dropped. The script also counts outbound link clicks and file downloads. `.dmg` is one of Plausible's default download types. The Mac download is hosted on GitHub, so that click is recorded as an outbound link.
+
 GitHub Actions runs lint, type-check, and build only when `apps/website` or `.github/workflows/website.yml` changes. The macOS CI workflow ignores those paths.

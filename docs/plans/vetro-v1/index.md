@@ -8,7 +8,7 @@ delegate: on
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
 execute: none
-reviewed: 2026-12-09
+reviewed: 2026-12-10
 terms: [Host, Client, Pairing, Session, Transport Route, Dual-WSS, Predicted Cursor, Vetro Display, Focus Window, Device Group, Entitlement Mode, Tailnet Node, Remote Setup]
 ---
 
@@ -27,9 +27,10 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 - In. Native macOS 26 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 26 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
 - In. Drag haptics, physical keyboard and mouse, on-device dictation, iOS 27.1+ foldable poses, Device Groups, and StoreKit 2 plus `VETRO_DISABLE_BILLING`.
 - In. Noise across LAN, Tailscale, and BYO Cloudflare Named or Quick Tunnel (`Dual-WSS` + JWKS), notarized DMG, Homebrew Cask, and M4 relay plus WebCodecs PWA.
-- In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, 1.0 manifest/notices and lower battery use (B13 to B16, B19, D21).
+- In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, and 1.0 manifest/notices (B13 to B16, B19, D21, D30).
 - Out. Gamified achievements in v1.0, third-party analytics or purchase SDKs, Comonad-paid Cloudflare Tunnel hosting, and bypassing macOS Lock Screen or FileVault.
 - Out. Wake, the Lock Screen probe and the #63 unlock in v1.0. B18 in M4 holds them (D21).
+- Out. Client energy measurement and hidden-picture video pause (#62, B16/S1) in v1.0, because a live iPhone Session works cleanly (D30).
 
 ## Lanes
 
@@ -72,6 +73,7 @@ Done when. iPhone and iPad Clients control the macOS Host over all 3 transports 
 | D27 | rule | Set `ITSAppUsesNonExemptEncryption` to true after a check with counsel, add the compliance code to `Info.plist`, and file the yearly self-classification report (B06/S3) | Keep false, or remove the Tailnet Node from App Store builds | two-way | user R4 | plan |
 | D28 | rule | Ship the v1.0 App Store listing in the same nine languages as the Client, with British English screenshots (B06/S3) | Ship the App Store listing in British English only | two-way | user R4 | plan |
 | D29 | rule | Open the standard Apple EULA from the #76 Terms of Use entry (B06/S3) | Draft a custom Vetro terms page | two-way | user R4 | plan |
+| D30 | goal | Defer #62 (B16/S1 energy measurement and hidden-picture video pause) out of M3 and v1.0 because a live iPhone Session works cleanly for the owner (B16 D20). Keep `docs/reference/b16-s1-energy-method.md` ready if battery issues appear later | Block v1.0 and B16/S2 on #62 battery runs | two-way | user R5 | plan |
 
 ## Milestones
 
@@ -99,9 +101,9 @@ Blocks.
 - B13 Make each gate pass on a busy Mac, and fix B10 and iOS 27 bugs (#34, #35, #66, #67, #68, #70, #77, #78, #85). Lane. b. Brief. B13.md.
 - B14 Keep a paired Mac awake, lock and sleep it, read its load and free its disk (#45, #46, #47, #48, #49). Lane. b. Depends on. B12. Brief. B14.md.
 - B15 Give the Client touch gestures that act like a Mac trackpad (#53, #54, #56, #57, #58, #60). Lane. c. Depends on. B12. Brief. B15.md.
-- B16 Cut frame work for a hidden picture, and add VoiceOver and nine languages (#61, #62). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
+- B16 Add VoiceOver and nine languages (#61), with #62 battery work deferred out of M3 (D30). Lane. c. Depends on. B05, B12, B14, B15. Brief. B16.md.
 - B19 Rename apps to Vetro and Vetro for Mac, and add Client 1.0 version, privacy manifest and notices (#81, #82). Lane. d. Brief. B19.md.
-- B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B16, B19. Brief. stub.
+- B06 Audit the final protocol, fix critical or high findings, and ship v1.0.0 Host and v1.0 Client (#10, #16, #17, #76). Lane. d. Depends on. B05, B10, B11, B12, B13, B14, B15, B19. Brief. stub.
 
 ### M4 Tunnels Plan E2EE Relay, OS Surfaces, and WebCodecs Client
 
@@ -143,5 +145,5 @@ Fog. Multi-region VPS relay topology, App Intents widget refresh budget, and And
 1. Should the M4 Comonad E2EE relay use Go? A. Go, which reuses the Go toolchain, CI gates and UDP relay code of `Packages/VetroTailnet/go`. B. Rust, for steady memory with no GC pauses. Recommended. A, because CI already builds and tests Go (principle subtract before you add). Rejected. B, which adds a toolchain. Binds. B07/S1. Decide by. M4.
 2. Should v1.0 keep the Lock Screen rule, with the #63 probe and its safe form before any stored-password exception in M4? A. Yes. B. Grant the exception in M3 with an ADR and 7 text edits. C. Keep the rule and close #63. Recommended. A, because the bot text of #63 is no owner grant, and no probe shows Lock Screen frames yet. Rejected. B adds an unproven unlock before the audit. C drops the #63 need. Binds. B18. Decide by. M4.
 3. Should wake send Wake-on-LAN from a Client on the same network, after the owner asks Apple for the multicast entitlement? A. Yes. B. Network wake through a sleep proxy only. C. Both. Recommended. A, because it needs no second device and gives a clear failure. Rejected. B needs a proxy device. C doubles the walks. Binds. B18. Decide by. M4.
-4. Should the owner walks run as 4 batched walks on shared builds? A. Walk A runs on the first TestFlight build after PR #75 merges. It holds B10/S4 step 1, B11/S2 step 2, #24, #39, a #69 expiry run, 3 #70 bursts and a #10 LAN baseline. B15/S4 holds walk B, B14/S3 walk C and B06/S3 the release walk. The #62 battery runs and the B16/S2 VoiceOver walk stay separate. Each wire walk needs 1 beta Host tag. B. One walk for each session, approximately 12 walks. C. Unit tests only for B14 and B15. Recommended. A, because each feature still gets a device run within 2 waves. Rejected. B costs 8 more walks. C ships gestures that no device ran. Binds. B13/S4, B14/S3, B15/S4. Decide by. M3.
+4. Should the owner walks run as 4 batched walks on shared builds? A. Walk A runs on the first TestFlight build after PR #75 merges. It holds B10/S4 step 1, B11/S2 step 2, #24, #39, a #69 expiry run, 3 #70 bursts and a #10 LAN baseline. B15/S4 holds walk B, B14/S3 walk C and B06/S3 the release walk. The B16/S2 VoiceOver walk stays separate. Each wire walk needs 1 beta Host tag. B. One walk for each session, approximately 12 walks. C. Unit tests only for B14 and B15. Recommended. A, because each feature still gets a device run within 2 waves. Rejected. B costs 8 more walks. C ships gestures that no device ran. Binds. B13/S4, B14/S3, B15/S4. Decide by. M3.
 5. Should the Host serve the browser Client through the own Cloudflare Tunnel of the user, at no cost and with no B07 dependency? A. Yes. B. Comonad hosts it for Tunnels plan users only. C. A first, then B after B07. Recommended. A, because B needs an account, and the website says "No Vetro account". Rejected. B needs a plan proof with no account. C builds two paths. Binds. B17. Decide by. M4.

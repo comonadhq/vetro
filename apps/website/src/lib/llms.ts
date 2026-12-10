@@ -8,6 +8,7 @@ import {
   type GuideBlock,
 } from "@/lib/guides";
 import { guideStep } from "@/lib/guide-types";
+import { websiteAnalyticsNote } from "@/lib/page-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -67,6 +68,7 @@ export function llmsTxt(): string {
     `- Price: free for one Mac on Wi-Fi and over Tailscale. Vetro Personal is $15.99 a year or $39.99 once, in US dollars. No Vetro account.`,
     "- Security: every frame and keystroke is encrypted on the Mac with the Noise protocol before it leaves, on every route. Vetro does not bypass the Lock Screen, Secure Input or FileVault.",
     `- Requirements: macOS 26 or later on Apple silicon or Intel. iOS 26 or iPadOS 26 or later. Current Mac download: ${site.version}.`,
+    `- Website: ${websiteAnalyticsNote}`,
     "",
     "## Guides",
     "",
